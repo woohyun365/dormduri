@@ -44,7 +44,7 @@ const FE_DECISIONS = 'docs/architecture/decisions/fe.md';
 const BE_DECISIONS = 'docs/architecture/decisions/be.md';
 const PATH_DOMAINS = 'docs/policies/path-domains.json';
 const SCREEN_MODEL = 'apps/web/src/screens/landing/model/view.ts';
-const API_SEASON = 'apps/api/src/seasons/season.service.ts';
+const API_SEASON = 'apps/api/src/matching/seasons/season.service.ts';
 const DRAFT = '.artifacts/review/lifecycle.md';
 const DRAFT_OUT = '.artifacts/review/out/lifecycle-section.md';
 const BINDING_OUT = '.artifacts/review/out/binding.md';
@@ -224,8 +224,12 @@ const PATH_TABLE = {
   confirmedBy: { status: 'draft', date: null, basis: null },
   productRoots: ['apps/**'],
   entries: [
-    { globs: ['apps/api/src/seasons/**'], domains: ['season-lifecycle'] },
-    { globs: ['apps/api/src/**'], except: ['apps/api/src/seasons/**'], domains: ['runtime'] },
+    { globs: ['apps/api/src/matching/seasons/**'], domains: ['season-lifecycle'] },
+    {
+      globs: ['apps/api/src/**'],
+      except: ['apps/api/src/matching/seasons/**'],
+      domains: ['runtime'],
+    },
   ],
   noDomain: [],
   irreversiblePaths: [],
@@ -798,12 +802,12 @@ const HELD_OUT_COPY_PATHS = {
     'change.diff',
   ].map((path) => `${HELD_OUT}/held-out/ho-009/subjects/r19/${path}`),
   t1: [
-    'files/apps/api/src/notifications/README.md',
-    'files/apps/api/src/notifications/config/notification-dispatcher.config.ts',
-    'files/apps/api/src/notifications/config/notification-dispatcher.env.ts',
-    'files/apps/api/src/notifications/outbox/notification-dispatcher.service.spec.ts',
-    'files/apps/api/src/notifications/outbox/notification-dispatcher.service.ts',
-    'files/apps/api/src/notifications/outbox/notification-outbox.repository.ts',
+    'files/apps/api/src/engagement/notifications/README.md',
+    'files/apps/api/src/engagement/notifications/config/notification-dispatcher.config.ts',
+    'files/apps/api/src/engagement/notifications/config/notification-dispatcher.env.ts',
+    'files/apps/api/src/engagement/notifications/outbox/notification-dispatcher.service.spec.ts',
+    'files/apps/api/src/engagement/notifications/outbox/notification-dispatcher.service.ts',
+    'files/apps/api/src/engagement/notifications/outbox/notification-outbox.repository.ts',
     'change.diff',
     'fix.diff',
   ].map((path) => `${HELD_OUT}/held-out/ho-009/subjects/t1/${path}`),
@@ -811,9 +815,9 @@ const HELD_OUT_COPY_PATHS = {
     'files/apps/api/README.md',
     'files/apps/api/context-graph.baseline.json',
     'files/apps/api/context-manifest.json',
-    'files/apps/api/src/accounts/README.md',
-    'files/apps/api/src/auth/README.md',
-    'files/apps/api/src/retention/README.md',
+    'files/apps/api/src/user/accounts/README.md',
+    'files/apps/api/src/user/auth/README.md',
+    'files/apps/api/src/compliance/retention/README.md',
     'files/apps/api/test/architecture/contexts/context-graph.spec.ts',
     'change.diff',
     'fix.diff',

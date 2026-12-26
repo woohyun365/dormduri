@@ -2,7 +2,7 @@
 
 공지 화면과 띠·창의 controller입니다. 화면은 [`screens/notices`](../screens/notices/README.md), 표시 자리·닫기 기억·반영 시각의 규칙은
 [알림함 정책](../../../../docs/policies/notification-inbox.md) `NI-R7`~`NI-R9`, API는
-[사용자 API notices](../../../api/src/notices/README.md)가 소유합니다. 개인 알림함과 문의는 다루지 않습니다.
+[사용자 API notices](../../../api/src/engagement/notices/README.md)가 소유합니다. 개인 알림함과 문의는 다루지 않습니다.
 
 | 파일                                                 | 책임                                                                  |
 | ---------------------------------------------------- | --------------------------------------------------------------------- |

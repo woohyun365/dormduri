@@ -92,7 +92,7 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
 
 ## api-design-contract
 
-공개 법적 문서 endpoint와 응답 계약은 [legal README](../../../apps/api/src/legal/README.md)와 Legal contract library
+공개 법적 문서 endpoint와 응답 계약은 [legal README](../../../apps/api/src/compliance/legal/README.md)와 Legal contract library
 `@repo/legal-contract`(`packages/legal/contract`)가 소유합니다.
 
 #### be.api.compatibility/legal

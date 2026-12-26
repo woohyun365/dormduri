@@ -26,17 +26,17 @@ pnpm --dir apps/api exec vitest run \
   --config ./vitest.config.unit.ts \
   --maxWorkers=50% \
   src/auth/contracts/auth-shared-contract.spec.ts \
-  src/account-lifecycle/registration/auth-registration-use-cases.service.spec.ts \
-  src/account-lifecycle/registration/signup-nickname-validation-admission.service.spec.ts \
-  src/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
-  src/account-lifecycle/registration/signup-submission-admission.service.spec.ts \
-  src/account-lifecycle/registration/signup.command.spec.ts \
-  src/auth/application/auth-password-hasher.service.spec.ts \
-  src/auth/credentials/change-password-admission.service.spec.ts \
-  src/auth/credentials/change-password.command.spec.ts \
-  src/profiles/identity/display/display-identity-nickname-policy.service.spec.ts \
-  src/profiles/identity/display/display-identity.repository.spec.ts \
-  src/profiles/identity/display/update-display-identity.command.spec.ts \
+  src/user/account-lifecycle/registration/auth-registration-use-cases.service.spec.ts \
+  src/user/account-lifecycle/registration/signup-nickname-validation-admission.service.spec.ts \
+  src/user/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
+  src/user/account-lifecycle/registration/signup-submission-admission.service.spec.ts \
+  src/user/account-lifecycle/registration/signup.command.spec.ts \
+  src/user/auth/application/auth-password-hasher.service.spec.ts \
+  src/user/auth/credentials/change-password-admission.service.spec.ts \
+  src/user/auth/credentials/change-password.command.spec.ts \
+  src/user/profiles/identity/display/display-identity-nickname-policy.service.spec.ts \
+  src/user/profiles/identity/display/display-identity.repository.spec.ts \
+  src/user/profiles/identity/display/update-display-identity.command.spec.ts \
   test/operations/platform/observability-infra.spec.ts
 ```
 
@@ -48,8 +48,8 @@ Nickname parse/moderation/current availability는 Profiles Display Identity owne
 pnpm --dir apps/api exec vitest run \
   --config ./vitest.config.integration.ts \
   --maxWorkers=1 \
-  test/integration/auth/auth-lifecycle.integration.spec.ts \
-  test/integration/profiles/display-identity/user-identity-transaction.integration.spec.ts
+  test/integration/user/auth/auth-lifecycle.integration.spec.ts \
+  test/integration/user/profiles/display-identity/user-identity-transaction.integration.spec.ts
 ```
 
 각 suite는 disposable PostgreSQL schema에 baseline migration을 적용한다. 필수 확인 항목은 다음과 같다.

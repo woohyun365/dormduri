@@ -5,7 +5,7 @@ import { expect, test } from '../support/ops-recording';
 import { BACKOFFICE_WEB_URL, USER_WEB_URL } from '../support/ports';
 
 const ANSWERS = { first: '처음 올린 답이에요.', changed: '운영자가 고친 답이에요.' };
-/** The user API keeps the public questions for 30 seconds (apps/api/src/support/cache/support-faq.cache.ts). */
+/** The user API keeps the public questions for 30 seconds (apps/api/src/engagement/support/cache/support-faq.cache.ts). */
 const SHOWN_WITHIN_MS = 45_000;
 
 /** Opens the page until it shows the answer under the question. */

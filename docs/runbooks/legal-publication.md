@@ -3,7 +3,7 @@
 공개 법적 문서(이용약관·개인정보 처리방침·개인정보 수집·이용 동의·만 14세 이상 확인)의 판을 백오피스에서 만들고, 승인하고,
 철회하는 절차다. 규칙은 [legal basis](../policies/legal-basis.md)(`LB-R6` 판·`LB-R10` 고지·`LB-R11` 재동의)가 소유하고, 검사와
 기록은 [백오피스 API](../../apps/backoffice-api/README.md) §8, 화면은 [백오피스 Web](../../apps/backoffice-web/README.md) §8,
-공개 열람은 [사용자 API legal README](../../apps/api/src/legal/README.md)가 소유한다. 이 문서는 그 규칙을 운영자가 적용하는
+공개 열람은 [사용자 API legal README](../../apps/api/src/compliance/legal/README.md)가 소유한다. 이 문서는 그 규칙을 운영자가 적용하는
 순서만 적는다.
 
 ## 역할과 승인

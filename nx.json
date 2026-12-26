@@ -80,7 +80,7 @@
       "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/terms-of-service-first-revision.draft.json",
       "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/version-seed-rows.json"
     ],
-    "webAuthMailFixtures": ["{workspaceRoot}/apps/api/src/auth/mail/__fixtures__/**/*"],
+    "webAuthMailFixtures": ["{workspaceRoot}/apps/api/src/user/auth/mail/__fixtures__/**/*"],
     "projectSources": ["{projectRoot}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
     "testRunnerConfigs": [
       "{workspaceRoot}/**/vitest.config*.{ts,mts,mjs,js}",
@@ -105,9 +105,9 @@
       "{workspaceRoot}/apps/api/tsconfig.build.json",
       "{workspaceRoot}/apps/api/src/app/restore-replay/restore-replay.cli.ts",
       "{workspaceRoot}/apps/api/src/platform/background-jobs/README.md",
-      "{workspaceRoot}/apps/api/src/chat/README.md",
+      "{workspaceRoot}/apps/api/src/matching/chat/README.md",
       "{workspaceRoot}/apps/api/src/platform/database/README.md",
-      "{workspaceRoot}/apps/api/src/retention/README.md",
+      "{workspaceRoot}/apps/api/src/compliance/retention/README.md",
       "{workspaceRoot}/docs/README.md",
       "{workspaceRoot}/docs/architecture/decisions/infra.md",
       "{workspaceRoot}/docs/architecture/decisions/security-privacy.md",

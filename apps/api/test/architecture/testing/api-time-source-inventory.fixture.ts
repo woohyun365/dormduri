@@ -42,29 +42,29 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'the last-success gauge records wall-clock seconds for staleness alerts; it is not a persisted business time.',
   }),
   entry({
-    path: 'src/auth/verification/request/auth-verification-timing.policy.ts',
-    owner: 'auth/verification',
+    path: 'src/user/auth/verification/request/auth-verification-timing.policy.ts',
+    owner: 'user/auth/verification',
     category: 'duration-metric',
     rationale:
       'auth instrumentation measures elapsed duration; it is not a persisted business time.',
   }),
   entry({
-    path: 'src/legal/queries/legal-published-version.reader.ts',
-    owner: 'legal',
+    path: 'src/compliance/legal/queries/legal-published-version.reader.ts',
+    owner: 'compliance/legal',
     category: 'date-arithmetic',
     rationale:
       'when the database read fails, the memory answer adds monotonic elapsed time to the last database-now; it never reads the server wall clock.',
   }),
   entry({
-    path: 'src/legal/queries/legal-revision-notice.query.ts',
-    owner: 'legal',
+    path: 'src/compliance/legal/queries/legal-revision-notice.query.ts',
+    owner: 'compliance/legal',
     category: 'parser',
     rationale:
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
   }),
   entry({
-    path: 'src/account-lifecycle/retention/user-account-disposal.task.ts',
-    owner: 'account-lifecycle/retention',
+    path: 'src/user/account-lifecycle/retention/user-account-disposal.task.ts',
+    owner: 'user/account-lifecycle/retention',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
@@ -84,136 +84,136 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'the SES credential file carries its Expiration as an ISO string; the reader parses it into a Date and only compares it to an injectable now whose default is the wall clock.',
   }),
   entry({
-    path: 'src/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
-    owner: 'auth/operations',
+    path: 'src/user/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
+    owner: 'user/auth/operations',
     category: 'date-arithmetic',
     rationale:
       'disposal cutoffs and deadlines are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/auth/mail/auth-mail-outbox-writer.service.ts',
-    owner: 'auth/mail',
+    path: 'src/user/auth/mail/auth-mail-outbox-writer.service.ts',
+    owner: 'user/auth/mail',
     category: 'date-arithmetic',
     rationale:
       'password-change mail expiry is derived from the explicit transaction-scoped now supplied by the owning credential command.',
   }),
   entry({
-    path: 'src/auth/mail/auth-mail-outbox.repository.ts',
-    owner: 'auth/mail',
+    path: 'src/user/auth/mail/auth-mail-outbox.repository.ts',
+    owner: 'user/auth/mail',
     category: 'date-arithmetic',
     rationale:
       'outbox stale-claim cutoff is derived from the explicit dispatcher-owned now supplied to the repository.',
   }),
   entry({
-    path: 'src/auth/sessions/issue-session.command.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/issue-session.command.ts',
+    owner: 'user/auth/sessions',
     category: 'date-arithmetic',
     rationale:
       'session TTL values are calculated from PrismaService.getDatabaseNow() issued/database time.',
   }),
   entry({
-    path: 'src/auth/sessions/renew-session.command.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/renew-session.command.ts',
+    owner: 'user/auth/sessions',
     category: 'date-arithmetic',
     rationale: 'renewal rotation TTL values are calculated from transaction-scoped databaseNow.',
   }),
   entry({
-    path: 'src/auth/sessions/session-lifecycle.policy.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/session-lifecycle.policy.ts',
+    owner: 'user/auth/sessions',
     category: 'date-arithmetic',
     rationale:
       'session lifecycle policy accepts an injectable now and compares persisted session timestamps.',
   }),
   entry({
-    path: 'src/auth/verification/auth-verification.service.ts',
-    owner: 'auth/verification',
+    path: 'src/user/auth/verification/auth-verification.service.ts',
+    owner: 'user/auth/verification',
     category: 'duration-metric',
     rationale:
       'verification instrumentation measures elapsed duration; it is not persisted business time.',
   }),
   entry({
-    path: 'src/auth/verification/request/auth-verification-request.repository.ts',
-    owner: 'auth/verification',
+    path: 'src/user/auth/verification/request/auth-verification-request.repository.ts',
+    owner: 'user/auth/verification',
     category: 'date-arithmetic',
     rationale:
       'verification code expiry is derived from the database-issued timestamp supplied to the transaction.',
   }),
   entry({
-    path: 'src/auth/verification/challenge/auth-verification-challenge.repository.ts',
-    owner: 'auth/verification/challenge',
+    path: 'src/user/auth/verification/challenge/auth-verification-challenge.repository.ts',
+    owner: 'user/auth/verification/challenge',
     category: 'date-arithmetic',
     rationale:
       'verification grant expiry is derived from the database verification timestamp inside the challenge transaction.',
   }),
   entry({
-    path: 'src/chat/application/chat.service.ts',
-    owner: 'chat/application',
+    path: 'src/matching/chat/application/chat.service.ts',
+    owner: 'matching/chat/application',
     category: 'parser',
     rationale: 'chat facade rehydrates lifecycle event timestamps from persisted event payloads.',
   }),
   entry({
-    path: 'src/chat/outbox/chat-realtime-outbox.repository.ts',
-    owner: 'chat/outbox',
+    path: 'src/matching/chat/outbox/chat-realtime-outbox.repository.ts',
+    owner: 'matching/chat/outbox',
     category: 'date-arithmetic',
     rationale: 'outbox lease and replay cutoffs are derived from an explicit caller-supplied now.',
   }),
   entry({
-    path: 'src/chat/outbox/chat-realtime-outbox.service.ts',
-    owner: 'chat/outbox',
+    path: 'src/matching/chat/outbox/chat-realtime-outbox.service.ts',
+    owner: 'matching/chat/outbox',
     category: 'dispatcher-default',
     rationale:
       'outbox event creation accepts occurredAt and keeps a testable fallback for dispatcher-owned events.',
   }),
   entry({
-    path: 'src/chat/outbox/chat-realtime-replay.service.ts',
-    owner: 'chat/outbox',
+    path: 'src/matching/chat/outbox/chat-realtime-replay.service.ts',
+    owner: 'matching/chat/outbox',
     category: 'date-arithmetic',
     rationale: 'replay window cutoff is derived from an explicit caller-supplied now.',
   }),
   entry({
-    path: 'src/chat/queries/chat-thread-list-cursor.ts',
-    owner: 'chat/queries',
+    path: 'src/matching/chat/queries/chat-thread-list-cursor.ts',
+    owner: 'matching/chat/queries',
     category: 'parser',
     rationale:
       'query cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/social-safety/enforcements/queries/enforcement-notice-list.cursor.ts',
-    owner: 'social-safety/enforcements',
+    path: 'src/safety/enforcements/queries/enforcement-notice-list.cursor.ts',
+    owner: 'safety/enforcements',
     category: 'parser',
     rationale:
       'enforcement notice cursor decodes an ISO updatedAt timestamp string for pagination only.',
   }),
   entry({
-    path: 'src/social-safety/enforcements/policies/registration-block.policy.ts',
-    owner: 'social-safety/enforcements',
+    path: 'src/safety/enforcements/policies/registration-block.policy.ts',
+    owner: 'safety/enforcements',
     category: 'date-arithmetic',
     rationale:
       'registration block ends are derived from the explicit deletion time and sanction ends; the start of the rule is a fixed literal.',
   }),
   entry({
-    path: 'src/social-safety/retention/safety-record-disposal.tasks.ts',
-    owner: 'social-safety/retention',
+    path: 'src/safety/retention/safety-record-disposal.tasks.ts',
+    owner: 'safety/retention',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline derive from the explicit database now of the sweep.',
   }),
   entry({
-    path: 'src/social-safety/reports/commands/create-report.command.ts',
-    owner: 'social-safety/reports',
+    path: 'src/safety/reports/commands/create-report.command.ts',
+    owner: 'safety/reports',
     category: 'date-arithmetic',
     rationale: 'the rate limit look-back start derives from the database now of the write.',
   }),
   entry({
-    path: 'src/social-safety/reports/policies/report-rate-limit.policy.ts',
-    owner: 'social-safety/reports',
+    path: 'src/safety/reports/policies/report-rate-limit.policy.ts',
+    owner: 'safety/reports',
     category: 'date-arithmetic',
     rationale:
       'the time a full window frees a place derives from report receipt times and explicit now input.',
   }),
   entry({
-    path: 'src/social-safety/reports/queries/report-list.cursor.ts',
-    owner: 'social-safety/reports',
+    path: 'src/safety/reports/queries/report-list.cursor.ts',
+    owner: 'safety/reports',
     category: 'parser',
     rationale: 'report list cursor decodes an ISO receivedAt timestamp string for pagination only.',
   }),
@@ -225,15 +225,15 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'in-memory realtime allow limiter uses a monotonic-ish process clock for local rate limiting only.',
   }),
   entry({
-    path: 'src/chat/realtime/chat-realtime-dispatcher.service.ts',
-    owner: 'chat/realtime',
+    path: 'src/matching/chat/realtime/chat-realtime-dispatcher.service.ts',
+    owner: 'matching/chat/realtime',
     category: 'dispatcher-default',
     rationale:
       'dispatcher accepts injected now and uses a fallback only for worker claim/retry scheduling.',
   }),
   entry({
-    path: 'src/chat/realtime/chat-realtime-rate-limiter.service.ts',
-    owner: 'chat/realtime',
+    path: 'src/matching/chat/realtime/chat-realtime-rate-limiter.service.ts',
+    owner: 'matching/chat/realtime',
     category: 'cache-ttl',
     rationale: 'in-memory realtime rate limiter uses process time for local throttling only.',
   }),
@@ -244,8 +244,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'in-memory realtime connection limiter uses process time for local throttling only.',
   }),
   entry({
-    path: 'src/auth/realtime-tickets/auth-realtime-ticket.repository.ts',
-    owner: 'auth/realtime-tickets',
+    path: 'src/user/auth/realtime-tickets/auth-realtime-ticket.repository.ts',
+    owner: 'user/auth/realtime-tickets',
     category: 'date-arithmetic',
     rationale:
       'realtime ticket expiry adds the TTL to the database clock read once, so every API instance judges it alike.',
@@ -258,15 +258,15 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'metrics last-failure timestamp is an operational response/telemetry value, not domain state.',
   }),
   entry({
-    path: 'src/chat/retention/conversation-retained-body.service.ts',
-    owner: 'chat/retention',
+    path: 'src/matching/chat/retention/conversation-retained-body.service.ts',
+    owner: 'matching/chat/retention',
     category: 'parser',
     rationale:
       'retained body service rehydrates archived event timestamps from persisted retention payloads.',
   }),
   entry({
-    path: 'src/dormitories/selection-catalog/prisma-dormitory-selection-catalog.adapter.ts',
-    owner: 'dormitories/selection-catalog',
+    path: 'src/matching/dormitories/selection-catalog/prisma-dormitory-selection-catalog.adapter.ts',
+    owner: 'matching/dormitories/selection-catalog',
     category: 'date-arithmetic',
     rationale: 'selection catalog derives UTC date bounds from explicit KST domain date input.',
   }),
@@ -317,46 +317,46 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'retention sweep scheduler measures elapsed run duration for observability only; the tasks receive the database-now.',
   }),
   entry({
-    path: 'src/matches/active/persistence/active-match-locks.ts',
-    owner: 'matches/active',
+    path: 'src/matching/matches/active/persistence/active-match-locks.ts',
+    owner: 'matching/matches/active',
     category: 'business-db-now',
     rationale: 'parses the DB time that the active match row lock returns.',
   }),
   entry({
-    path: 'src/matches/active/presenters/active-match.presenter.ts',
-    owner: 'matches/active',
+    path: 'src/matching/matches/active/presenters/active-match.presenter.ts',
+    owner: 'matching/matches/active',
     category: 'date-arithmetic',
     rationale: 'presenter converts room-selection local date into response timestamp metadata.',
   }),
   entry({
-    path: 'src/matches/history/application/match-history-query.service.ts',
-    owner: 'matches/history',
+    path: 'src/matching/matches/history/application/match-history-query.service.ts',
+    owner: 'matching/matches/history',
     category: 'date-arithmetic',
     rationale: 'history query derives a date-only cutoff from explicit query now input.',
   }),
   entry({
-    path: 'src/matches/history/materialization/ended-season-history.loader.ts',
-    owner: 'matches/history',
+    path: 'src/matching/matches/history/materialization/ended-season-history.loader.ts',
+    owner: 'matching/matches/history',
     category: 'date-arithmetic',
     rationale:
       'ended-season loader derives a date-only cutoff from explicit materialization now input.',
   }),
   entry({
-    path: 'src/matches/history/materialization/match-history-materialization.policy.ts',
-    owner: 'matches/history',
+    path: 'src/matching/matches/history/materialization/match-history-materialization.policy.ts',
+    owner: 'matching/matches/history',
     category: 'date-arithmetic',
     rationale: 'history materialization policy converts season end date into a KST boundary Date.',
   }),
   entry({
-    path: 'src/matches/overview/current-match-activity.presenter.ts',
-    owner: 'matches/overview',
+    path: 'src/matching/matches/overview/current-match-activity.presenter.ts',
+    owner: 'matching/matches/overview',
     category: 'parser',
     rationale:
       'current activity presenter parses contract ISO timestamps only for deterministic ordering.',
   }),
   entry({
-    path: 'src/matches/requests/policies/match-request-expiration.policy.ts',
-    owner: 'matches/requests',
+    path: 'src/matching/matches/requests/policies/match-request-expiration.policy.ts',
+    owner: 'matching/matches/requests',
     category: 'date-arithmetic',
     rationale:
       'match request expiration is calculated from explicit request/room-selection reference dates.',
@@ -375,62 +375,62 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'structured logger emits operational log timestamps for observability only.',
   }),
   entry({
-    path: 'src/notifications/mail/notification-mail-dispatcher.service.ts',
-    owner: 'notifications/mail',
+    path: 'src/engagement/notifications/mail/notification-mail-dispatcher.service.ts',
+    owner: 'engagement/notifications/mail',
     category: 'date-arithmetic',
     rationale:
       'notification mail retry time is derived from the database time or the injected dispatcher now.',
   }),
   entry({
-    path: 'src/notifications/mail/notification-mail-outbox.repository.ts',
-    owner: 'notifications/mail',
+    path: 'src/engagement/notifications/mail/notification-mail-outbox.repository.ts',
+    owner: 'engagement/notifications/mail',
     category: 'date-arithmetic',
     rationale: 'notification mail lease cutoff is derived from explicit dispatcher now input.',
   }),
   entry({
-    path: 'src/notifications/outbox/notification-dispatcher.service.ts',
-    owner: 'notifications/outbox',
+    path: 'src/engagement/notifications/outbox/notification-dispatcher.service.ts',
+    owner: 'engagement/notifications/outbox',
     category: 'dispatcher-default',
     rationale:
       'notification dispatcher accepts injected now and uses fallback only for worker claim/retry scheduling.',
   }),
   entry({
-    path: 'src/notifications/outbox/notification-outbox.repository.ts',
-    owner: 'notifications/outbox',
+    path: 'src/engagement/notifications/outbox/notification-outbox.repository.ts',
+    owner: 'engagement/notifications/outbox',
     category: 'date-arithmetic',
     rationale: 'notification outbox lease cutoff is derived from explicit dispatcher now input.',
   }),
   entry({
-    path: 'src/notifications/queries/notification-list-cursor.ts',
-    owner: 'notifications/queries',
+    path: 'src/engagement/notifications/queries/notification-list-cursor.ts',
+    owner: 'engagement/notifications/queries',
     category: 'parser',
     rationale:
       'notification cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/notifications/retention/user-notification-disposal.task.ts',
-    owner: 'notifications/retention',
+    path: 'src/engagement/notifications/retention/user-notification-disposal.task.ts',
+    owner: 'engagement/notifications/retention',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/notices/queries/global-notice-list.cursor.ts',
-    owner: 'notices/queries',
+    path: 'src/engagement/notices/queries/global-notice-list.cursor.ts',
+    owner: 'engagement/notices/queries',
     category: 'parser',
     rationale:
       'global notice cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/notices/cache/global-notice.cache.ts',
-    owner: 'notices/cache',
+    path: 'src/engagement/notices/cache/global-notice.cache.ts',
+    owner: 'engagement/notices/cache',
     category: 'cache-ttl',
     rationale:
       'the end of the scheduled-start search is the database-now plus the reuse time; it never reads the server wall clock.',
   }),
   entry({
-    path: 'src/notices/repositories/notice-dismissal.repository.ts',
-    owner: 'notices/repositories',
+    path: 'src/engagement/notices/repositories/notice-dismissal.repository.ts',
+    owner: 'engagement/notices/repositories',
     category: 'date-arithmetic',
     rationale:
       'the start of the just-withdrawn window is the database-now minus the given length; it never reads the server wall clock.',
@@ -456,157 +456,157 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'KST helper converts explicit dates and local date strings without owning product time policy.',
   }),
   entry({
-    path: 'src/retention/archive-jobs/archive-job-transition.policy.ts',
-    owner: 'retention/archive-jobs',
+    path: 'src/compliance/retention/archive-jobs/archive-job-transition.policy.ts',
+    owner: 'compliance/retention/archive-jobs',
     category: 'date-arithmetic',
     rationale: 'archive retry scheduling is derived from explicit worker now input.',
   }),
   entry({
-    path: 'src/retention/archive-jobs/archive-job.payload.ts',
-    owner: 'retention/archive-jobs',
+    path: 'src/compliance/retention/archive-jobs/archive-job.payload.ts',
+    owner: 'compliance/retention/archive-jobs',
     category: 'parser',
     rationale: 'archive payload parsing reads the deletion time from the explicit payload date.',
   }),
   entry({
-    path: 'src/retention/archive-jobs/archive-job.repository.ts',
-    owner: 'retention/archive-jobs',
+    path: 'src/compliance/retention/archive-jobs/archive-job.repository.ts',
+    owner: 'compliance/retention/archive-jobs',
     category: 'date-arithmetic',
     rationale: 'archive job claim lease is derived from explicit worker now input.',
   }),
   entry({
-    path: 'src/retention/application/retention-core-disposal.tasks.ts',
-    owner: 'retention/application',
+    path: 'src/compliance/retention/application/retention-core-disposal.tasks.ts',
+    owner: 'compliance/retention/application',
     category: 'date-arithmetic',
     rationale:
       'disposal record cutoff and deadline are derived from the explicit sweep now and the stored KST disposal date.',
   }),
   entry({
-    path: 'src/retention/application/retention-sweep.service.ts',
-    owner: 'retention/application',
+    path: 'src/compliance/retention/application/retention-sweep.service.ts',
+    owner: 'compliance/retention/application',
     category: 'parser',
     rationale:
       'retention sweep service parses the ISO deadline a disposal run returns to compute how overdue it is against the given now.',
   }),
   entry({
-    path: 'src/retention/retained-identities/retained-identity-decision.policy.ts',
-    owner: 'retention/retained-identities',
+    path: 'src/compliance/retention/retained-identities/retained-identity-decision.policy.ts',
+    owner: 'compliance/retention/retained-identities',
     category: 'date-arithmetic',
     rationale: 'retained identity hold dates are derived from explicit deletion date input.',
   }),
   entry({
-    path: 'src/seasons/operations/clear-season-override.command.ts',
-    owner: 'seasons/operations',
+    path: 'src/matching/seasons/operations/clear-season-override.command.ts',
+    owner: 'matching/seasons/operations',
     category: 'parser',
     rationale: 'operation command parses expectedUpdatedAt for optimistic concurrency input only.',
   }),
   entry({
-    path: 'src/seasons/operations/season-operational-metrics.service.ts',
-    owner: 'seasons/operations',
+    path: 'src/matching/seasons/operations/season-operational-metrics.service.ts',
+    owner: 'matching/seasons/operations',
     category: 'response-timestamp',
     rationale:
       'season operational metrics timestamp is operator-facing telemetry and accepts recordedAt input.',
   }),
   entry({
-    path: 'src/seasons/operations/season-operations.policy.ts',
-    owner: 'seasons/operations',
+    path: 'src/matching/seasons/operations/season-operations.policy.ts',
+    owner: 'matching/seasons/operations',
     category: 'parser',
     rationale: 'season operations policy parses request timestamps to validate schedule ordering.',
   }),
   entry({
-    path: 'src/seasons/operations/update-season-override.command.ts',
-    owner: 'seasons/operations',
+    path: 'src/matching/seasons/operations/update-season-override.command.ts',
+    owner: 'matching/seasons/operations',
     category: 'parser',
     rationale: 'operation command parses override and expectedUpdatedAt request fields.',
   }),
   entry({
-    path: 'src/seasons/operations/update-season-schedule.command.ts',
-    owner: 'seasons/operations',
+    path: 'src/matching/seasons/operations/update-season-schedule.command.ts',
+    owner: 'matching/seasons/operations',
     category: 'parser',
     rationale: 'operation command parses schedule dates and expectedUpdatedAt request fields.',
   }),
   entry({
-    path: 'src/seasons/runtime/current-season-context.query.ts',
-    owner: 'seasons/runtime',
+    path: 'src/matching/seasons/runtime/current-season-context.query.ts',
+    owner: 'matching/seasons/runtime',
     category: 'duration-metric',
     rationale: 'current season context query measures elapsed duration for query telemetry only.',
   }),
   entry({
-    path: 'src/seasons/runtime/season-runtime.policy.ts',
-    owner: 'seasons/runtime',
+    path: 'src/matching/seasons/runtime/season-runtime.policy.ts',
+    owner: 'matching/seasons/runtime',
     category: 'parser',
     rationale:
       'runtime policy parses persisted override timestamps for comparison against explicit reference time.',
   }),
   entry({
-    path: 'src/season-participants/profile-history/get-previous-season-profile.query.ts',
-    owner: 'season-participants/profile-history',
+    path: 'src/matching/season-participants/profile-history/get-previous-season-profile.query.ts',
+    owner: 'matching/season-participants/profile-history',
     category: 'date-arithmetic',
     rationale:
       'previous profile query derives ended-season lookup windows from explicit query now input.',
   }),
   entry({
-    path: 'src/social-safety/blocks/queries/block-list.query.ts',
-    owner: 'social-safety/blocks',
+    path: 'src/safety/blocks/queries/block-list.query.ts',
+    owner: 'safety/blocks',
     category: 'parser',
     rationale:
       'block list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/social-safety/blocks/retention/user-block-disposal.task.ts',
-    owner: 'social-safety/blocks',
+    path: 'src/safety/blocks/retention/user-block-disposal.task.ts',
+    owner: 'safety/blocks',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/bookmarks/queries/bookmark-list.query.ts',
-    owner: 'bookmarks',
+    path: 'src/matching/bookmarks/queries/bookmark-list.query.ts',
+    owner: 'matching/bookmarks',
     category: 'parser',
     rationale:
       'bookmark list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/support/commands/close-idle-support-tickets.command.ts',
-    owner: 'support/commands',
+    path: 'src/engagement/support/commands/close-idle-support-tickets.command.ts',
+    owner: 'engagement/support/commands',
     category: 'date-arithmetic',
     rationale: 'the 14-day cutoff derives from the database-now the lifecycle sweep passes in.',
   }),
   entry({
-    path: 'src/support/commands/append-support-ticket-message.command.ts',
-    owner: 'support/commands',
+    path: 'src/engagement/support/commands/append-support-ticket-message.command.ts',
+    owner: 'engagement/support/commands',
     category: 'date-arithmetic',
     rationale: 'the reply limit look-back start derives from the database now of the write.',
   }),
   entry({
-    path: 'src/support/commands/create-support-ticket.command.ts',
-    owner: 'support/commands',
+    path: 'src/engagement/support/commands/create-support-ticket.command.ts',
+    owner: 'engagement/support/commands',
     category: 'date-arithmetic',
     rationale: 'the rate limit look-back start derives from the database now of the write.',
   }),
   entry({
-    path: 'src/support/retention/support-ticket-disposal.tasks.ts',
-    owner: 'support/retention',
+    path: 'src/engagement/support/retention/support-ticket-disposal.tasks.ts',
+    owner: 'engagement/support/retention',
     category: 'date-arithmetic',
     rationale:
       'disposal cutoffs and deadlines are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/support/policies/support-ticket-rate-limit.policy.ts',
-    owner: 'support/policies',
+    path: 'src/engagement/support/policies/support-ticket-rate-limit.policy.ts',
+    owner: 'engagement/support/policies',
     category: 'date-arithmetic',
     rationale:
       'the time a full window frees a place derives from ticket creation times and explicit now input.',
   }),
   entry({
-    path: 'src/support/queries/support-ticket-list.cursor.ts',
-    owner: 'support/queries',
+    path: 'src/engagement/support/queries/support-ticket-list.cursor.ts',
+    owner: 'engagement/support/queries',
     category: 'parser',
     rationale:
       'support ticket cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/profiles/identity/academic/academic-college-change-allowance.repository.ts',
-    owner: 'profiles/identity/academic',
+    path: 'src/user/profiles/identity/academic/academic-college-change-allowance.repository.ts',
+    owner: 'user/profiles/identity/academic',
     category: 'date-arithmetic',
     rationale: 'college-change allowance derives a date-only cutoff from explicit now input.',
   }),
@@ -615,18 +615,18 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
 export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
   sqlEntry({
     path: 'prisma/sql/consumeAuthRealtimeTicket.sql',
-    owner: 'auth/realtime-tickets',
+    owner: 'user/auth/realtime-tickets',
     rationale:
       'realtime ticket consumption deletes the row only before its expiry by DB CURRENT_TIMESTAMP.',
   }),
   sqlEntry({
     path: 'prisma/sql/getActiveLoginLock.sql',
-    owner: 'auth/login-attempts',
+    owner: 'user/auth/login-attempts',
     rationale: 'login lock remaining time and active lock predicate are DB-time based.',
   }),
   sqlEntry({
     path: 'prisma/sql/getActiveVerificationRecord.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     rationale: 'active verification lookup uses DB CURRENT_TIMESTAMP for expiry.',
   }),
   sqlEntry({
@@ -641,28 +641,28 @@ export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/getVerificationBackstopRetryAfterSeconds.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     rationale: 'verification backstop cooldown window is filtered with DB CURRENT_TIMESTAMP.',
   }),
   sqlEntry({
     path: 'prisma/sql/getVerificationRetryAfterSeconds.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     rationale: 'verification cooldown retry-after is calculated against DB CURRENT_TIMESTAMP.',
   }),
   sqlEntry({
     path: 'prisma/sql/lockActiveMatchRow.sql',
-    owner: 'matches/active',
+    owner: 'matching/matches/active',
     rationale:
       'the time of an unmatch write is read under the active match lock, not at the start.',
   }),
   sqlEntry({
     path: 'prisma/sql/recordLoginFailure.sql',
-    owner: 'auth/login-attempts',
+    owner: 'user/auth/login-attempts',
     rationale: 'login failure attempts and lockout timestamps are stamped with DB NOW().',
   }),
   sqlEntry({
     path: 'prisma/sql/recordVerificationCodeFailure.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     rationale: 'verification failure consume/expiry logic is evaluated with DB CURRENT_TIMESTAMP.',
   }),
 ];

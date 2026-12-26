@@ -1,5 +1,5 @@
 // The blocks of a mail this service sends, shared by the card HTML and the text part. Each owner writes its own words
-// (auth/mail, notifications/mail).
+// (user/auth/mail, engagement/notifications/mail).
 
 export type MailCode = { label: string; value: string; expiry: string };
 

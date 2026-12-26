@@ -13,10 +13,10 @@ export function pathDomains({ confirmedBy, ...overrides } = {}) {
     productRoots: ['apps/**', 'infra/**'],
     entries: [
       {
-        globs: ['apps/api/src/matches/**'],
+        globs: ['apps/api/src/matching/matches/**'],
         domains: ['matching-lifecycle', 'matching-algorithm'],
       },
-      { globs: ['apps/api/src/chat/**'], domains: ['chat-lifecycle'] },
+      { globs: ['apps/api/src/matching/chat/**'], domains: ['chat-lifecycle'] },
       {
         globs: ['apps/web/src/landing/**'],
         except: ['apps/web/src/landing/README.md'],
@@ -93,8 +93,8 @@ export const POLICY_DOCUMENTS = {
 };
 
 export const PRODUCT_FILES = [
-  'apps/api/src/matches/matches.service.ts',
-  'apps/api/src/chat/chat.service.ts',
+  'apps/api/src/matching/matches/matches.service.ts',
+  'apps/api/src/matching/chat/chat.service.ts',
   'apps/web/src/landing/LandingPage.tsx',
   'apps/web/src/landing/README.md',
   'apps/api/test/matches.spec.ts',

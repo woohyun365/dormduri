@@ -61,7 +61,7 @@ domain data-access library(`type:data-access-api`, `scope:account`)입니다. �
   계산을 바꾸면 저장된 값을 더 찾지 못하므로 두 API가 이 함수 하나만 씁니다.
 - `code-request-limits.ts`: 코드 요청 제한의 기본값(창 600초, production 5·그 밖 20).
 - 사용자 API의 `auth.config.ts`는 배포 env 목록 검사가 database client 없이 불러오므로 이 library를 import하지 않고, 제한과 HMAC의 기본값을
-  같은 값으로 따로 적습니다. `apps/api/src/auth/config/auth.config.spec.ts`가 두 값이 같은지 봅니다.
+  같은 값으로 따로 적습니다. `apps/api/src/user/auth/config/auth.config.spec.ts`가 두 값이 같은지 봅니다.
 
 감사와 응답 형식은 부르는 app이 소유합니다. 이 library는 감사 없이 회원 정보를 주고 session을 끝내고 기회를 열므로, 부르는 쪽이 같은 transaction에서
 열람 감사나 조치 감사를 씁니다.

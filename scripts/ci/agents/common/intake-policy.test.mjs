@@ -98,7 +98,7 @@ test('preserves typed fact, inference, gap, confidence, constraints, and candida
       {
         domain: 'auth',
         confidence: 'high',
-        evidence: ['apps/api/src/auth', 'request term: Auth'],
+        evidence: ['apps/api/src/user/auth', 'request term: Auth'],
       },
     ],
     constraints: [{ source: 'user', statement: '새 dependency를 추가하지 않는다.' }],
@@ -106,7 +106,7 @@ test('preserves typed fact, inference, gap, confidence, constraints, and candida
       {
         kind: 'fact',
         statement: 'Auth module exists.',
-        source: 'apps/api/src/auth/auth.module.ts',
+        source: 'apps/api/src/user/auth/auth.module.ts',
         confidence: 'high',
       },
       {

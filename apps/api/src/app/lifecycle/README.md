@@ -13,7 +13,7 @@
 - `LIFECYCLE_BOUNDARY_SCHEDULE`: season boundary schedule provider token이다.
 - `LifecycleSweepTaskPort`: 상태 전이 task adapter가 구현하는 port다. task별 DB transaction/ACID 책임은 owning domain service에 남는다.
 - Retention archive job 단계와 파기 작업 실행은 `RetentionModule`이 export하는 `RETENTION_SWEEP_PORT` narrow surface를 통해 연결한다. 끝에 같은 port로 archive job·key gauge를 낸다.
-- 데이터 owner의 파기 작업(지금은 `AuthOperationsModule`의 `AuthRetentionDisposalTasks`와 support의 상수 `SUPPORT_TICKET_DISPOSAL_TASKS`, social-safety의 상수 `SAFETY_RECORD_DISPOSAL_TASKS`와 `userBlockDisposalTask`, notifications의 `userNotificationDisposalTask`, account-lifecycle의 `userAccountDisposalTask`)은 보존 contract `retention/disposal`의 `RetentionDisposalTask`를 구현하고, 이 module이 `RETENTION_SWEEP_TASKS`에 넘긴다. 계정 행 작업은 맨 끝에 둔다. 계정을 붙잡는 기록을 앞 작업이 먼저 지우면 같은 실행에서 계정 행도 지울 수 있어서다.
+- 데이터 owner의 파기 작업(지금은 `AuthOperationsModule`의 `AuthRetentionDisposalTasks`와 support의 상수 `SUPPORT_TICKET_DISPOSAL_TASKS`, social-safety의 상수 `SAFETY_RECORD_DISPOSAL_TASKS`와 `userBlockDisposalTask`, notifications의 `userNotificationDisposalTask`, account-lifecycle의 `userAccountDisposalTask`)은 보존 contract `compliance/retention/disposal`의 `RetentionDisposalTask`를 구현하고, 이 module이 `RETENTION_SWEEP_TASKS`에 넘긴다. 계정 행 작업은 맨 끝에 둔다. 계정을 붙잡는 기록을 앞 작업이 먼저 지우면 같은 실행에서 계정 행도 지울 수 있어서다.
 - 다른 module이 남긴 보존 요청의 작업(지금은 social-safety의 보류 걸기 `safetyRetentionRequestTask`와 그다음의 보류 풀기 `createSafetyHoldReleaseRequestTask`, account-lifecycle의 운영자가 요청한 탈퇴 `createAccountDeletionRequestTask`)도 이 module이 넘긴다. 요청이 기한 지난 행을 붙잡을 수 있어 archive job 다음, 파기 작업 앞에 둔다. 보류 풀기는 탈퇴와 같은 `AccountDeletionHoldSourcesQuery`로 hold 원천을 다시 읽는다. 원천의 구현이 하나라도 없으면 API가 시작하지 않고, 조회도 기록이 없다고 답하지 않고 실패한다.
 - Bookmark expiration cleanup은 owning service를 lifecycle task adapter로 감싼다.
 - 14일 동안 회원 글이 없는 문의(추가 정보를 기다리는 이의는 뺌)의 자동 닫힘(`supportTicketAutoClose`)은 `SupportModule`이 export하는 `CloseIdleSupportTicketsCommand`를 lifecycle task adapter로 감싼다. 한 번에 100건까지 닫는다.
@@ -42,7 +42,7 @@
 - Lifecycle은 product policy를 직접 구현하지 않는다. match transition, chat cutoff, participant backfill, auth cleanup, retention disposal/retry 정책은 owning domain service/repository가 소유한다.
 - Lifecycle runner/service는 `MatchesService`, `SeasonParticipantsService`, `ChatService` 같은 concrete domain service를 직접 import하지 않는다. Concrete wiring은 adapter/module composition에 둔다.
 - 한 task 실패/observability 실패가 다른 task나 전체 app lifecycle을 깨지 않도록 task마다 격리한다. 하나라도 실패하면 그 실행은 실패로 센다. 각 task의 product consistency 책임은 owning domain이 검증한다.
-- `RetentionWorkerPrismaService`는 retention core(`retention/application/retention-sweep.service.ts`)만 잡고 파기 작업에는 batch transaction을 넘긴다. 이 module과 파기 작업 owner는 그 연결을 직접 주입하지 않는다. 새 DB role을 추가할 때는 RDS connection budget과 grant spec을 먼저 갱신한다.
+- `RetentionWorkerPrismaService`는 retention core(`compliance/retention/application/retention-sweep.service.ts`)만 잡고 파기 작업에는 batch transaction을 넘긴다. 이 module과 파기 작업 owner는 그 연결을 직접 주입하지 않는다. 새 DB role을 추가할 때는 RDS connection budget과 grant spec을 먼저 갱신한다.
 - 새 `forwardRef()`나 business `@Global()` module로 cycle을 숨기지 않는다.
 - User-facing product behavior, response/error code, route policy는 lifecycle refactor로 변경하지 않는다.
 
@@ -62,7 +62,7 @@
   Public/manual `runSweep`, `runPeriodicSweep`, `runBoundarySweep`는 이 guard를 거치지 않는다.
 - Retention sweep 실행 하나가 120초를 넘으면 남은 task를 다음 실행의 앞에서 시작한다. 그 위치는 process 안에만 있어
   재시작하면 첫 task부터 돈다. 파기 작업 하나는 batch 500행·문장 시간 제한 10초(batch transaction 안에서만)로 기한 지난
-  행이 없거나 10초가 될 때까지 batch를 되풀이한다(`retention/application/retention-disposal-runner.ts`).
+  행이 없거나 10초가 될 때까지 batch를 되풀이한다(`compliance/retention/application/retention-disposal-runner.ts`).
 - 예약 실행 한 번이 끝나면 공통 작업 metric `job="lifecycle_sweep"`·`job="retention_sweep"`에 실행 성공 시각이나 실패
   수를, task마다 성공 시각과 실패 수를 기록한다(`../../platform/background-jobs/README.md`). 수동 실행은 기록하지 않는다.
 - Destroy는 이 instance를 closing으로 전환하고 현재 periodic interval, retention interval과 lifecycle boundary cron을 제거한다.
@@ -100,11 +100,11 @@ concurrency/shutdown 동작의 증거가 아니다.
 - Task isolation, 꺼진 task, run time limit과 다음 시작 위치: `sweep-task-runner.ts`.
 - Task ordering or task list composition: `adapters/lifecycle-sweep-tasks.adapter.ts`, `adapters/retention-sweep-tasks.adapter.ts`, `lifecycle.module.ts`.
 - Season boundary job calculation: `adapters/season-boundary-schedule.adapter.ts`.
-- Individual product convergence behavior: owning domain service/adapter, not lifecycle runner. Match active lifecycle convergence lives in `matches/active/lifecycle` behind `MATCH_LIFECYCLE_SWEEP_PORT`.
-- Retention sweep contract: `retention/application/ports/retention-sweep.port.ts` and `retention/application/retention-sweep.service.ts`.
-- Bookmark expiration cleanup contract: `bookmarks/application/bookmark-lifecycle.service.ts`.
-- Auth 기록 파기 작업: `auth/operations/cleanup/auth-retention-disposal.tasks.ts`. 차단: `social-safety/blocks/retention/`, 알림: `notifications/retention/`, 탈퇴한 계정 행: `account-lifecycle/retention/user-account-disposal.task.ts`.
-- 파기 batch 상한과 문장 시간 제한: `retention/application/retention-disposal-runner.ts`.
+- Individual product convergence behavior: owning domain service/adapter, not lifecycle runner. Match active lifecycle convergence lives in `matching/matches/active/lifecycle` behind `MATCH_LIFECYCLE_SWEEP_PORT`.
+- Retention sweep contract: `compliance/retention/application/ports/retention-sweep.port.ts` and `compliance/retention/application/retention-sweep.service.ts`.
+- Bookmark expiration cleanup contract: `matching/bookmarks/application/bookmark-lifecycle.service.ts`.
+- Auth 기록 파기 작업: `user/auth/operations/cleanup/auth-retention-disposal.tasks.ts`. 차단: `safety/blocks/retention/`, 알림: `engagement/notifications/retention/`, 탈퇴한 계정 행: `user/account-lifecycle/retention/user-account-disposal.task.ts`.
+- 파기 batch 상한과 문장 시간 제한: `compliance/retention/application/retention-disposal-runner.ts`.
 - Sweep result type shape: `lifecycle-sweep.types.ts`, `retention-sweep.types.ts`.
 
 ## Useful verification
@@ -116,10 +116,10 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   test/architecture/platform/runtime-process-state-boundary.spec.ts \
   test/architecture/cross-domain/chat-boundary.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
-  test/integration/account-lifecycle/account-deletion.integration.spec.ts \
-  test/integration/matches/match-history.integration.spec.ts \
-  test/integration/seasons/season-transition.integration.spec.ts \
-  test/integration/matches/unmatch.integration.spec.ts
+  test/integration/user/account-lifecycle/account-deletion.integration.spec.ts \
+  test/integration/matching/matches/match-history.integration.spec.ts \
+  test/integration/matching/seasons/season-transition.integration.spec.ts \
+  test/integration/matching/matches/unmatch.integration.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed files without apps/api prefix>
 git diff --check

@@ -2655,7 +2655,7 @@ test('review output names the subject paths no path key matched', (t) => {
 // Reviewer context inputs (review-context-inputs.mjs): beside the subject a review reads the product intent, the
 // decision record of each selected layer, the policy document of each judged policy domain, the binding rows tied
 // to the selected criteria and the draft's Lifecycle section; the two extracts are files under the review's own id.
-const CONTEXT_PATH = 'apps/api/src/seasons/season.service.ts';
+const CONTEXT_PATH = 'apps/api/src/matching/seasons/season.service.ts';
 const CONTEXT_INPUTS = [
   'docs/product/intent.md',
   'docs/architecture/decisions/be.md',
@@ -2690,7 +2690,7 @@ function contextRepo(t, { conventions = false } = {}) {
     schema: 'lifecycle-path-domains/v1',
     confirmedBy: { status: 'draft', date: null, basis: null },
     productRoots: ['apps/**'],
-    entries: [{ globs: ['apps/api/src/seasons/**'], domains: ['season-lifecycle'] }],
+    entries: [{ globs: ['apps/api/src/matching/seasons/**'], domains: ['season-lifecycle'] }],
     noDomain: [],
     irreversiblePaths: [],
   };

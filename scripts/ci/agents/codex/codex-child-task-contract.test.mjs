@@ -20,7 +20,7 @@ const repoRoot = resolve(import.meta.dirname, '../../../..');
 const legalEvidence = [
   { path: 'docs/policies/legal-basis.md', kind: 'policy' },
   { path: 'apps/web/src/legal/README.md', kind: 'owner-readme' },
-  { path: 'apps/api/src/legal/legal.controller.ts', kind: 'controller' },
+  { path: 'apps/api/src/compliance/legal/legal.controller.ts', kind: 'controller' },
   { path: 'packages/shared/src/backoffice/legal/contract.ts', kind: 'contract' },
   { path: 'apps/web/src/screens/legal/LegalDocumentScreen.test.tsx', kind: 'test' },
 ];
@@ -161,7 +161,7 @@ test('context inputs cannot inject history/tools, widen evidence scope or silent
       v.failures = ['x'.repeat(301)];
     },
     (v) => {
-      v.evidencePointers = ['apps/api/src/auth'];
+      v.evidencePointers = ['apps/api/src/user/auth'];
     },
     (v) => {
       v.runtime = { freshness: 'current-turn', scopedFork: true };
@@ -404,7 +404,7 @@ test('keeps ambiguous, dependent, low-benefit, and missing-Pass-2 work child-fre
       implementationLane(contextPack, {
         id: 'dependent-lane',
         dependencies: ['prior-result'],
-        writeOwnership: ['apps/api/src/legal'],
+        writeOwnership: ['apps/api/src/compliance/legal'],
       }),
     ],
   });
@@ -448,7 +448,10 @@ test('a base gate defers a lane without its own reasons for the gate reason (S18
   const direct = recommendDelegation({
     envelope,
     contextPack,
-    laneCandidates: [lane, { ...lane, id: 'second-lane', readScope: ['apps/api/src/legal'] }],
+    laneCandidates: [
+      lane,
+      { ...lane, id: 'second-lane', readScope: ['apps/api/src/compliance/legal'] },
+    ],
   });
   assert.equal(direct.execution, 'direct');
   assert.equal(
@@ -527,8 +530,11 @@ test('a lane keeps its own reasons under a base gate and the gate-free path is u
 test('a child-kind lane that owns writes fails closed', () => {
   const { envelope, contextPack } = legalFlow();
   for (const overrides of [
-    { allowedTools: ['repository-read', 'workspace-edit'], writeOwnership: ['apps/api/src/legal'] },
-    { taskKind: 'lookup', writeOwnership: ['apps/api/src/legal'] },
+    {
+      allowedTools: ['repository-read', 'workspace-edit'],
+      writeOwnership: ['apps/api/src/compliance/legal'],
+    },
+    { taskKind: 'lookup', writeOwnership: ['apps/api/src/compliance/legal'] },
   ])
     assert.throws(
       () =>
@@ -544,7 +550,9 @@ test('a child-kind lane that owns writes fails closed', () => {
   const lead = recommendDelegation({
     envelope,
     contextPack,
-    laneCandidates: [implementationLane(contextPack, { writeOwnership: ['apps/api/src/legal'] })],
+    laneCandidates: [
+      implementationLane(contextPack, { writeOwnership: ['apps/api/src/compliance/legal'] }),
+    ],
   });
   assert.deepEqual(lead.recommendedChildren, []);
 });
@@ -568,7 +576,7 @@ test('rejects lexical risk substitution and keeps implementation lanes with the 
       implementationLane(contextPack, {
         id: 'api-writer',
         priority: 'high',
-        writeOwnership: ['apps/api/src/legal'],
+        writeOwnership: ['apps/api/src/compliance/legal'],
       }),
       implementationLane(contextPack, {
         id: 'web-writer',
@@ -720,7 +728,7 @@ function repositoryLane(contextPack, overrides = {}) {
     question: 'Which current repository owners and executable boundaries implement Legal?',
     allowedEvidence: ['repo', 'test'],
     allowedTools: ['repository-read'],
-    readScope: ['docs/policies', 'apps/web/src/legal', 'apps/api/src/legal'],
+    readScope: ['docs/policies', 'apps/web/src/legal', 'apps/api/src/compliance/legal'],
     writeOwnership: [],
     dependencies: [],
     expectedOutputFields: ['owners', 'paths', 'contracts', 'tests'],

@@ -50,7 +50,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimAuthMailOutboxEvents.sql',
-    owner: 'auth/mail',
+    owner: 'user/auth/mail',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"AuthMailOutboxEvent"/i,
@@ -65,7 +65,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimChatRealtimeOutboxEvents.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"ChatRealtimeOutboxEvent"/i,
@@ -80,7 +80,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimNotificationMailOutboxEvents.sql',
-    owner: 'notifications/mail',
+    owner: 'engagement/notifications/mail',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"NotificationMailOutboxEvent"/i,
@@ -94,7 +94,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimNotificationOutboxEvents.sql',
-    owner: 'notifications/outbox',
+    owner: 'engagement/notifications/outbox',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"NotificationOutboxEvent"/i,
@@ -108,7 +108,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimRetentionArchiveJobs.sql',
-    owner: 'retention/archive-jobs',
+    owner: 'compliance/retention/archive-jobs',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"ArchiveJob"/i,
@@ -122,7 +122,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/consumeAuthRealtimeTicket.sql',
-    owner: 'auth/realtime-tickets',
+    owner: 'user/auth/realtime-tickets',
     category: 'db-time',
     requiredPatterns: [
       /DELETE\s+FROM\s+"AuthRealtimeTicket"/i,
@@ -135,7 +135,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/closeIdleSupportTickets.sql',
-    owner: 'support/repositories',
+    owner: 'engagement/support/repositories',
     category: 'worker-claim',
     requiredPatterns: [
       /status\s+IN\s+\('WAITING_USER',\s*'RESOLVED'\)/i,
@@ -151,7 +151,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeClosedSupportTickets.sql',
-    owner: 'support/retention',
+    owner: 'engagement/support/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /status\s+=\s+'CLOSED'/i,
@@ -167,7 +167,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDueRetainedIdentities.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"RetainedIdentity"/i,
@@ -186,7 +186,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDetachedRetainedIdentityArchiveJobs.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"ArchiveJob"/i,
@@ -204,7 +204,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDueRetainedVaultObjects.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"RetainedVaultObject"/i,
@@ -221,7 +221,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDueRetentionAccessLogs.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"RetentionAccessLog"/i,
@@ -237,7 +237,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeEndedRegistrationBlocks.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"RegistrationBlock"/i,
@@ -253,7 +253,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldContentMeasures.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"ContentMeasure"/i,
@@ -269,7 +269,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldReportCases.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"ReportCase"\s+report/i,
@@ -287,7 +287,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldSanctions.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"Sanction"\s+sanction/i,
@@ -305,7 +305,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeEndedUserAccounts.sql',
-    owner: 'account-lifecycle/retention',
+    owner: 'user/account-lifecycle/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /DELETE\s+FROM\s+"AuthMailOutboxEvent"\s+mail\s+WHERE\s+mail\."targetUserId"\s+=\s+ANY\(\$1::text\[\]\)/i,
@@ -318,7 +318,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeEndedUserBlocks.sql',
-    owner: 'social-safety/blocks',
+    owner: 'safety/blocks',
     category: 'cleanup-delete',
     requiredPatterns: [
       /"unblockedAt"\s+<=\s+\$1/i,
@@ -335,7 +335,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeExpiredUserNotifications.sql',
-    owner: 'notifications/retention',
+    owner: 'engagement/notifications/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /"createdAt"\s+<=\s+\$1/i,
@@ -351,7 +351,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldDataDisposalRecords.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"DataDisposalRecord"/i,
@@ -368,7 +368,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOrphanRetentionCases.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"RetentionCase"\s+retention_case/i,
@@ -385,7 +385,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findChatRealtimeOutboxRecipients.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ChatRealtimeEventRecipient"/i,
@@ -396,7 +396,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findOldestDueReportCase.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ReportCase"\s+report/i,
@@ -409,7 +409,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findOldestDueSanction.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"Sanction"\s+sanction/i,
@@ -422,7 +422,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findOldestOrphanRetentionCase.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"RetentionCase"\s+retention_case/i,
@@ -437,7 +437,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findChatRealtimeReplayCursor.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ChatRealtimeEventRecipient"/i,
@@ -448,7 +448,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findChatRealtimeReplayEvents.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ChatRealtimeEventRecipient"\s+AS\s+recipient/i,
@@ -498,7 +498,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findActiveChatThreadSearchMetadata.sql',
-    owner: 'chat/queries',
+    owner: 'matching/chat/queries',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ConversationThread"\s+AS\s+conversation/i,
@@ -513,7 +513,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findDirectionLimitReachedMatchRequestSearchMetadata.sql',
-    owner: 'matches/requests',
+    owner: 'matching/matches/requests',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"MatchRequest"/i,
@@ -527,7 +527,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findPendingMatchRequestSearchMetadata.sql',
-    owner: 'matches/requests',
+    owner: 'matching/matches/requests',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"MatchRequest"/i,
@@ -541,7 +541,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/getActiveLoginLock.sql',
-    owner: 'auth/login-attempts',
+    owner: 'user/auth/login-attempts',
     category: 'db-time',
     requiredPatterns: [
       /CURRENT_TIMESTAMP/i,
@@ -552,7 +552,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/getActiveVerificationRecord.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     category: 'db-time',
     requiredPatterns: [
       /"codeExpiresAt"\s+>\s+CURRENT_TIMESTAMP/i,
@@ -599,7 +599,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/getVerificationBackstopRetryAfterSeconds.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     category: 'db-time',
     requiredPatterns: [
       /COUNT\(\*\)::int\s+AS\s+"requestCount"/i,
@@ -610,7 +610,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/getVerificationRetryAfterSeconds.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     category: 'db-time',
     requiredPatterns: [
       /"retryAfterSeconds"/i,
@@ -634,7 +634,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockActiveMatchRow.sql',
-    owner: 'matches/active',
+    owner: 'matching/matches/active',
     category: 'db-time',
     requiredPatterns: [
       /EXTRACT\s*\(\s*EPOCH\s+FROM\s+clock_timestamp\s*\(\s*\)\s*\)/i,
@@ -670,7 +670,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockEndedUserAccounts.sql',
-    owner: 'account-lifecycle/retention',
+    owner: 'user/account-lifecycle/retention',
     category: 'worker-claim',
     requiredPatterns: [
       /account\."deletedAt"\s+<=\s+\$1/i,
@@ -685,14 +685,14 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockMatchRequestRow.sql',
-    owner: 'matches/requests',
+    owner: 'matching/matches/requests',
     category: 'row-lock',
     requiredPatterns: [/FROM\s+"MatchRequest"/i, /WHERE\s+id\s+=\s+\$1/i, /FOR\s+UPDATE/i],
     rationale: 'match request mutation paths explicitly lock the aggregate row.',
   }),
   sqlEntry({
     path: 'prisma/sql/lockRetainedIdentityRow.sql',
-    owner: 'retention/data-access',
+    owner: 'compliance/retention/data-access',
     category: 'row-lock',
     requiredPatterns: [
       /FROM\s+"RetainedIdentity"/i,
@@ -704,7 +704,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockRetainedVaultObjectRow.sql',
-    owner: 'retention/data-access',
+    owner: 'compliance/retention/data-access',
     category: 'row-lock',
     requiredPatterns: [
       /FROM\s+"RetainedVaultObject"/i,
@@ -716,7 +716,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockOrphanRetentionCases.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"RetentionCase"\s+retention_case/i,
@@ -732,7 +732,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockRetentionCaseRow.sql',
-    owner: 'retention/vault',
+    owner: 'compliance/retention/vault',
     category: 'row-lock',
     requiredPatterns: [
       /FROM\s+"RetentionCase"/i,
@@ -744,7 +744,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/notifyChannel.sql',
-    owner: 'notifications/outbox, auth/sessions',
+    owner: 'engagement/notifications/outbox, user/auth/sessions',
     category: 'typedsql-query',
     requiredPatterns: [/\bpg_notify\s*\(\s*\$1,\s*\$2\s*\)/i],
     rationale:
@@ -823,7 +823,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneExpiredAuthRealtimeTickets.sql',
-    owner: 'auth/operations',
+    owner: 'user/auth/operations',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"AuthRealtimeTicket"/i,
@@ -837,7 +837,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneExpiredAuthSessions.sql',
-    owner: 'auth/operations',
+    owner: 'user/auth/operations',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"AuthSession"/i,
@@ -850,7 +850,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneExpiredChatRealtimeOutboxEvents.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'cleanup-delete',
     requiredPatterns: [
       /DELETE\s+FROM\s+"ChatRealtimeOutboxEvent"/i,
@@ -861,7 +861,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneExpiredVerificationCodes.sql',
-    owner: 'auth/operations',
+    owner: 'user/auth/operations',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"VerificationCode"/i,
@@ -875,7 +875,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneOldAuthSecurityEvents.sql',
-    owner: 'auth/operations',
+    owner: 'user/auth/operations',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"AuthSecurityEvent"/i,
@@ -889,7 +889,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneOldAuthVerificationMails.sql',
-    owner: 'auth/mail',
+    owner: 'user/auth/mail',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"AuthMailOutboxEvent"/i,
@@ -904,7 +904,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneOldLoginAttempts.sql',
-    owner: 'auth/operations',
+    owner: 'user/auth/operations',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"LoginAttempt"/i,
@@ -917,7 +917,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneOldVerificationCodeRequestLogs.sql',
-    owner: 'auth/operations',
+    owner: 'user/auth/operations',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"VerificationCodeRequestLog"/i,
@@ -981,7 +981,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/recordLoginFailure.sql',
-    owner: 'auth/login-attempts',
+    owner: 'user/auth/login-attempts',
     category: 'db-time',
     requiredPatterns: [
       /INSERT\s+INTO\s+"LoginAttempt"/i,
@@ -993,7 +993,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/recordVerificationCodeFailure.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     category: 'db-time',
     requiredPatterns: [
       /UPDATE\s+"VerificationCode"/i,
@@ -1005,7 +1005,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/setTransactionStatementTimeout.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'typedsql-query',
     requiredPatterns: [/SELECT\s+set_config\('statement_timeout',\s*\$1,\s*true\)/i],
     rationale:

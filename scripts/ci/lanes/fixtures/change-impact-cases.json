@@ -26,7 +26,7 @@
   },
   {
     "name": "api-only",
-    "paths": ["apps/api/src/auth/auth.controller.ts"],
+    "paths": ["apps/api/src/user/auth/auth.controller.ts"],
     "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e"]
   },
   {

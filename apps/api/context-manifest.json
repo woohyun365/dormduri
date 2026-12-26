@@ -14,9 +14,9 @@
     {
       "name": "compliance",
       "modules": {
-        "legal": "legal",
-        "retention": "retention",
-        "privacy": "privacy"
+        "legal": "compliance/legal",
+        "retention": "compliance/retention",
+        "privacy": "compliance/privacy"
       },
       "public": [
         "legal/ports/**",
@@ -50,12 +50,12 @@
     {
       "name": "user",
       "modules": {
-        "accounts": "accounts",
-        "auth": "auth",
-        "profiles": "profiles",
-        "account-lifecycle": "account-lifecycle",
-        "members": "members",
-        "identity": "identity"
+        "accounts": "user/accounts",
+        "auth": "user/auth",
+        "profiles": "user/profiles",
+        "account-lifecycle": "user/account-lifecycle",
+        "members": "user/members",
+        "identity": "user/identity"
       },
       "public": [
         "members/**",
@@ -70,24 +70,24 @@
     {
       "name": "engagement",
       "modules": {
-        "notifications": "notifications",
-        "notices": "notices",
-        "support": "support"
+        "notifications": "engagement/notifications",
+        "notices": "engagement/notices",
+        "support": "engagement/support"
       },
       "public": ["notifications/notifications.module.ts", "notifications/application/ports/**"]
     },
     {
       "name": "matching",
       "modules": {
-        "seasons": "seasons",
-        "season-participants": "season-participants",
-        "roommate-search": "roommate-search",
-        "matches": "matches",
-        "chat": "chat",
-        "dormitories": "dormitories",
-        "home": "home-dashboard",
-        "public-profiles": "public-profiles",
-        "bookmarks": "bookmarks"
+        "seasons": "matching/seasons",
+        "season-participants": "matching/season-participants",
+        "roommate-search": "matching/roommate-search",
+        "matches": "matching/matches",
+        "chat": "matching/chat",
+        "dormitories": "matching/dormitories",
+        "home": "matching/home",
+        "public-profiles": "matching/public-profiles",
+        "bookmarks": "matching/bookmarks"
       },
       "public": [
         "chat/chat.module.ts",
@@ -109,7 +109,7 @@
     {
       "name": "safety",
       "modules": {
-        "safety": "social-safety"
+        "safety": "safety"
       },
       "public": []
     }
@@ -234,7 +234,7 @@
         "*.ts"
       ],
       "to": ["account-lifecycle/**", "app/restore-replay/**"],
-      "message": "탈퇴 port를 구현하는 기능(chat·season-participants·social-safety·support)만 account-lifecycle의 port를 import합니다."
+      "message": "탈퇴 port를 구현하는 기능(chat·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
     },
     {
       "id": "config-assembly-through-registry",

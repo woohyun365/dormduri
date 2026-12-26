@@ -16,15 +16,15 @@
 
 ## 현재 경계
 
-| 책임                       | 현재 owner                                   |
-| -------------------------- | -------------------------------------------- |
-| opaque token 생성·hash     | `apps/api/src/auth/sessions/opaque-token.ts` |
-| session issue/renew/revoke | `apps/api/src/auth/sessions/`                |
-| route guard                | `apps/api/src/auth/access/`                  |
-| 접근 선언과 token 추출     | `apps/api/src/platform/security/access/`     |
-| actor context projection   | `apps/api/src/auth/application/`             |
-| cookie/BFF transport       | `apps/web/src/app/api/_bff/auth/`            |
-| TTL·공개 정책              | `docs/policies/authentication.md`            |
+| 책임                       | 현재 owner                                        |
+| -------------------------- | ------------------------------------------------- |
+| opaque token 생성·hash     | `apps/api/src/user/auth/sessions/opaque-token.ts` |
+| session issue/renew/revoke | `apps/api/src/user/auth/sessions/`                |
+| route guard                | `apps/api/src/user/auth/access/`                  |
+| 접근 선언과 token 추출     | `apps/api/src/platform/security/access/`          |
+| actor context projection   | `apps/api/src/user/auth/application/`             |
+| cookie/BFF transport       | `apps/web/src/app/api/_bff/auth/`                 |
+| TTL·공개 정책              | `docs/policies/authentication.md`                 |
 
 ## 불변식
 

@@ -7,97 +7,29 @@
       "dormduri-source": "./src/platform/*.ts",
       "default": "./dist/platform/*.js"
     },
-    "#compliance/legal/*.js": {
-      "dormduri-source": "./src/legal/*.ts",
-      "default": "./dist/legal/*.js"
-    },
-    "#compliance/retention/*.js": {
-      "dormduri-source": "./src/retention/*.ts",
-      "default": "./dist/retention/*.js"
-    },
-    "#compliance/privacy/*.js": {
-      "dormduri-source": "./src/privacy/*.ts",
-      "default": "./dist/privacy/*.js"
+    "#compliance/*.js": {
+      "dormduri-source": "./src/compliance/*.ts",
+      "default": "./dist/compliance/*.js"
     },
     "#moderation/*.js": {
       "dormduri-source": "./src/moderation/*.ts",
       "default": "./dist/moderation/*.js"
     },
-    "#user/accounts/*.js": {
-      "dormduri-source": "./src/accounts/*.ts",
-      "default": "./dist/accounts/*.js"
+    "#user/*.js": {
+      "dormduri-source": "./src/user/*.ts",
+      "default": "./dist/user/*.js"
     },
-    "#user/auth/*.js": {
-      "dormduri-source": "./src/auth/*.ts",
-      "default": "./dist/auth/*.js"
+    "#engagement/*.js": {
+      "dormduri-source": "./src/engagement/*.ts",
+      "default": "./dist/engagement/*.js"
     },
-    "#user/profiles/*.js": {
-      "dormduri-source": "./src/profiles/*.ts",
-      "default": "./dist/profiles/*.js"
-    },
-    "#user/account-lifecycle/*.js": {
-      "dormduri-source": "./src/account-lifecycle/*.ts",
-      "default": "./dist/account-lifecycle/*.js"
-    },
-    "#user/members/*.js": {
-      "dormduri-source": "./src/members/*.ts",
-      "default": "./dist/members/*.js"
-    },
-    "#user/identity/*.js": {
-      "dormduri-source": "./src/identity/*.ts",
-      "default": "./dist/identity/*.js"
-    },
-    "#engagement/notifications/*.js": {
-      "dormduri-source": "./src/notifications/*.ts",
-      "default": "./dist/notifications/*.js"
-    },
-    "#engagement/notices/*.js": {
-      "dormduri-source": "./src/notices/*.ts",
-      "default": "./dist/notices/*.js"
-    },
-    "#engagement/support/*.js": {
-      "dormduri-source": "./src/support/*.ts",
-      "default": "./dist/support/*.js"
-    },
-    "#matching/seasons/*.js": {
-      "dormduri-source": "./src/seasons/*.ts",
-      "default": "./dist/seasons/*.js"
-    },
-    "#matching/season-participants/*.js": {
-      "dormduri-source": "./src/season-participants/*.ts",
-      "default": "./dist/season-participants/*.js"
-    },
-    "#matching/roommate-search/*.js": {
-      "dormduri-source": "./src/roommate-search/*.ts",
-      "default": "./dist/roommate-search/*.js"
-    },
-    "#matching/matches/*.js": {
-      "dormduri-source": "./src/matches/*.ts",
-      "default": "./dist/matches/*.js"
-    },
-    "#matching/chat/*.js": {
-      "dormduri-source": "./src/chat/*.ts",
-      "default": "./dist/chat/*.js"
-    },
-    "#matching/dormitories/*.js": {
-      "dormduri-source": "./src/dormitories/*.ts",
-      "default": "./dist/dormitories/*.js"
-    },
-    "#matching/home/*.js": {
-      "dormduri-source": "./src/home-dashboard/*.ts",
-      "default": "./dist/home-dashboard/*.js"
-    },
-    "#matching/public-profiles/*.js": {
-      "dormduri-source": "./src/public-profiles/*.ts",
-      "default": "./dist/public-profiles/*.js"
-    },
-    "#matching/bookmarks/*.js": {
-      "dormduri-source": "./src/bookmarks/*.ts",
-      "default": "./dist/bookmarks/*.js"
+    "#matching/*.js": {
+      "dormduri-source": "./src/matching/*.ts",
+      "default": "./dist/matching/*.js"
     },
     "#safety/*.js": {
-      "dormduri-source": "./src/social-safety/*.ts",
-      "default": "./dist/social-safety/*.js"
+      "dormduri-source": "./src/safety/*.ts",
+      "default": "./dist/safety/*.js"
     },
     "#api-test/*.js": {
       "dormduri-source": "./test/*.ts"

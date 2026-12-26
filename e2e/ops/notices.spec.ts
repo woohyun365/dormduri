@@ -15,7 +15,7 @@ import { expect, test } from '../support/ops-recording';
 import { BACKOFFICE_WEB_URL, USER_WEB_URL } from '../support/ports';
 
 const DAY_MS = 24 * 60 * 60_000;
-/** The user API keeps the public notices for 30 seconds (apps/api/src/notices/cache/global-notice.cache.ts). */
+/** The user API keeps the public notices for 30 seconds (apps/api/src/engagement/notices/cache/global-notice.cache.ts). */
 const SHOWN_WITHIN_MS = 45_000;
 
 /** A `datetime-local` value of the Korean day after tomorrow at an hour. */

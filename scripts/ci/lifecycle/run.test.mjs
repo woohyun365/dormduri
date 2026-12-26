@@ -117,8 +117,8 @@ test('run.mjs registers the policy-first, area criteria and review snapshot chec
 
 test('the gate diffs from the merge-base, reads the current body and fails on a grounded-less product change', async (t) => {
   const repo = fixtureRepository(t, {
-    head: { 'apps/api/src/matches/matches.service.ts': '// changed\n' },
-    moved: { 'apps/api/src/chat/chat.service.ts': '// dev moved\n' },
+    head: { 'apps/api/src/matching/matches/matches.service.ts': '// changed\n' },
+    moved: { 'apps/api/src/matching/chat/chat.service.ts': '// dev moved\n' },
   });
   const { env, summaryPath } = pullRequestEnv(t, repo);
 
@@ -147,7 +147,7 @@ test('the gate diffs from the merge-base, reads the current body and fails on a 
 
 test('a pull request body API error fails the job closed', async (t) => {
   const repo = fixtureRepository(t, {
-    head: { 'apps/api/src/matches/matches.service.ts': '// x\n' },
+    head: { 'apps/api/src/matching/matches/matches.service.ts': '// x\n' },
   });
   const { env, summaryPath } = pullRequestEnv(t, repo);
 
@@ -176,7 +176,7 @@ test('a malformed path table or tracking record fails the job closed', async (t)
     ['docs/product/artifact-map.json', '[]', /docs\/product\/artifact-map\.json 형식 오류/u],
   ]) {
     const repo = fixtureRepository(t, {
-      head: { [path]: text, 'apps/api/src/matches/matches.service.ts': '// x\n' },
+      head: { [path]: text, 'apps/api/src/matching/matches/matches.service.ts': '// x\n' },
     });
     const { env, summaryPath } = pullRequestEnv(t, repo);
 
@@ -207,7 +207,7 @@ test('an unknown base commit fails the job closed instead of falling back', asyn
 
 test('the author and base branch come from the REST response, not the event payload', async (t) => {
   const repo = fixtureRepository(t, {
-    head: { 'apps/api/src/matches/matches.service.ts': '// x\n' },
+    head: { 'apps/api/src/matching/matches/matches.service.ts': '// x\n' },
   });
   const { env, summaryPath } = pullRequestEnv(t, repo);
 

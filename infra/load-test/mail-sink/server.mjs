@@ -14,7 +14,7 @@ const MAX_DELAY_MS = 5_000;
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_ADDRESSES = 50_000;
 const RUN_ID = /^[a-z0-9]{6,12}$/u;
-// 인증 code는 100000~999999의 여섯 자리다(apps/api/src/auth). 앞뒤가 숫자면 code가 아니다.
+// 인증 code는 100000~999999의 여섯 자리다(apps/api/src/user/auth). 앞뒤가 숫자면 code가 아니다.
 const CODE = /(?<!\d)[1-9]\d{5}(?!\d)/gu;
 
 class RequestError extends Error {

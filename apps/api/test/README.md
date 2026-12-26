@@ -53,7 +53,8 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
 - Test 위치: unit은 source 옆 `src/**/*.spec.ts`, DB integration은 `test/integration/**/*.integration.spec.ts`, 실제 HTTP e2e는
   `test/e2e/**/*.e2e-spec.ts`, 정적 계약은 `test/architecture/`·`test/operations/`다. 배치 값은
   [binding의 고른 값](../../../docs/development/agent-workflows/domain/knu-binding.md#고른-값) `infra.arch.test-placement` 행이 소유한다.
-- Route 계약: 빠른 route·command 계약은 그 domain의 `src/<domain>/contracts/*.spec.ts`(unit lane, 저장소 대역. HTTP 응답까지 보는
+- Route 계약: 빠른 route·command 계약은 그 module의 `contracts/*.spec.ts`(사용자 API는 `src/<context>/<module>/contracts/`, 백오피스 API는
+  `src/<domain>/contracts/`. unit lane, 저장소 대역. HTTP 응답까지 보는
   계약은 Nest test module과 supertest)이고, 실제 HTTP·DB를 잇는 journey는 `test/e2e`나 integration이다. 백오피스 API는 e2e lane이
   없어 integration이 HTTP·DB journey를 맡는다.
 - 사용자 API의 import 방향·공개 entry·좁은 금지는 `test/architecture/contexts/context-graph.spec.ts`가 `context-manifest.json`으로 판정하고

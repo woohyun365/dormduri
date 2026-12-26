@@ -11,7 +11,7 @@
 - `database/RetentionWorkerPrismaService`: retention worker 전용 DB credential boundary다.
 - `database/DatabaseTableStatsModule`: AppModule이 import하는 watched table 통계 gauge reader다. 공통 작업 metric을 쓰려고 제품 module을 import하지 않는 `background-jobs`에 의존한다.
 - `http/`: controller/filter/error/request parsing 공통 primitive다. 제품별 error code/schema는 owning domain 또는 pure shared vocabulary가 소유한다.
-- `security/`: opaque HMAC token, stable JSON serialization 같은 reusable crypto/serialization primitive다. 제품별 token lifecycle/state machine은 owning domain이 소유한다. `security/access/`는 모든 context의 controller가 쓰는 인증 접근 선언(접근 표시·capability·현재 사용자·요청 정보 decorator, actor type)이다. 선언을 읽어 요청을 막는 guard는 `auth/access`에 있다.
+- `security/`: opaque HMAC token, stable JSON serialization 같은 reusable crypto/serialization primitive다. 제품별 token lifecycle/state machine은 owning domain이 소유한다. `security/access/`는 모든 context의 controller가 쓰는 인증 접근 선언(접근 표시·capability·현재 사용자·요청 정보 decorator, actor type)이다. 선언을 읽어 요청을 막는 guard는 `user/auth/access`에 있다.
 - `time/`: KST local-date helper 같은 domain-neutral date primitive를 제공한다.
 - `cache/SharedReadCache`: 공개 답을 process memory에 정한 시간만 다시 쓰고 같은 key의 겹친 읽기를 합치는 저장 class다. 무엇을 얼마나 담는지는 owning domain의 cache class가 정한다.
 - `mail/`: 메일 provider 층이다. SES 설정·자격 증명·client·오류 분류·배포 전 확인(`ses-*.ts`, `email.*.ts`), provider 선택(`mail-provider.ts`), 메일 카드 HTML·글자 모양(`mail-*.ts`)을 두고, auth 메일과 알림 메일이 함께 쓴다. 문구, 대기열, 발송 기록은 각 owning domain이 소유한다.
@@ -62,7 +62,7 @@ Platform boundary는 `apps/api/test/architecture/platform/`의 module, Prisma, m
 - Process memory read cache storage: `cache/shared-read.cache.ts`.
 - Required port registry and its start check: `composition/required-port.ts`, `composition/required-ports-check.module.ts`.
 - Generic route context metadata primitive: `domain-context/domain-context.decorator.ts`.
-- Domain requirement type/guard behavior: owning domain under `chat/context`, `matches/context`, `season-participants/context`; not platform.
+- Domain requirement type/guard behavior: owning domain under `matching/chat/context`, `matching/matches/context`, `matching/season-participants/context`; not platform.
 
 ## Useful verification
 

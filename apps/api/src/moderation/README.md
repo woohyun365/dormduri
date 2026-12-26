@@ -58,11 +58,11 @@ Import 방향과 공개 entry는 `apps/api/test/architecture/contexts/context-gr
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   src/moderation \
-  src/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
-  src/profiles/identity/display/display-identity-nickname-policy.service.spec.ts \
-  src/profiles/current-user/current-user.service.spec.ts \
-  src/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts \
-  src/matches/application/matches.service.spec.ts \
+  src/user/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
+  src/user/profiles/identity/display/display-identity-nickname-policy.service.spec.ts \
+  src/user/profiles/current-user/current-user.service.spec.ts \
+  src/user/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts \
+  src/matching/matches/application/matches.service.spec.ts \
   test/architecture/platform/module-boundary.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed files without apps/api prefix>

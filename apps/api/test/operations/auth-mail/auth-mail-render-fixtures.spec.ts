@@ -7,7 +7,7 @@ import { legalRevisionNoticeMailInput } from '#user/auth/mail/auth-mail-legal-no
 import { renderAuthMail } from '#user/auth/mail/auth-mail-render.js';
 
 // The rendered mails kept for the Web mail preview stories: each confirmed mail as renderAuthMail
-// sends it (subject, HTML and text part), one JSON file per mail in src/auth/mail/__fixtures__ beside
+// sends it (subject, HTML and text part), one JSON file per mail in src/user/auth/mail/__fixtures__ beside
 // the renderer, so the Web needs no renderer of its own. A render change fails here until the same PR
 // rewrites the fixtures. Rewrite them from apps/api with:
 //   pnpm exec vitest run --config ./vitest.config.unit.ts test/operations/auth-mail/auth-mail-render-fixtures.spec.ts -u
@@ -15,7 +15,7 @@ import { renderAuthMail } from '#user/auth/mail/auth-mail-render.js';
 // list check. Vitest does not delete the file of a mail this spec stops rendering: delete it by hand.
 // The fixtures are data: nest build compiles .ts files only, so they never reach the runtime image.
 
-const FIXTURES = new URL('../../../src/auth/mail/__fixtures__/', import.meta.url);
+const FIXTURES = new URL('../../../src/user/auth/mail/__fixtures__/', import.meta.url);
 const SECOND_REVISION_DRAFT = new URL(
   '../../../prisma/seed-data/reference/legal/privacy-policy-second-revision.draft.json',
   import.meta.url,

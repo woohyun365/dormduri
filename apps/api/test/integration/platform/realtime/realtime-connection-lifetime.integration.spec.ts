@@ -41,16 +41,16 @@ import { RealtimeClusterAdapterService } from '#platform/realtime/transport/real
 import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
 import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
-import { createAuthHttpBoundary } from '../../auth/auth-http-boundary.fixture.js';
+import { createAuthHttpBoundary } from '../../user/auth/auth-http-boundary.fixture.js';
 import {
   endMemberSessionsForOperator,
   restrictMemberForOperator,
-} from '../../auth/end-member-sessions.fixture.js';
+} from '../../user/auth/end-member-sessions.fixture.js';
 import {
   createSessionHttp,
   SESSION_PASSWORD,
   type SignedIn,
-} from '../../auth/session-http.fixture.js';
+} from '../../user/auth/session-http.fixture.js';
 
 const ORIGIN = 'https://realtime.example';
 const NEW_PASSWORD = 'Changed13579';

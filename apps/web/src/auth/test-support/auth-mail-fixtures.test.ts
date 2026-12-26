@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AUTH_MAIL_FIXTURES } from './auth-mail-fixtures';
 
-const FIXTURES = new URL('../../../../api/src/auth/mail/__fixtures__/', import.meta.url);
+const FIXTURES = new URL('../../../../api/src/user/auth/mail/__fixtures__/', import.meta.url);
 const names = Object.keys(AUTH_MAIL_FIXTURES) as (keyof typeof AUTH_MAIL_FIXTURES)[];
 
 describe('rendered auth mail fixtures', () => {

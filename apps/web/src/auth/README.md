@@ -150,7 +150,7 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
 
 ## Test support
 
-`test-support/auth-mail-fixtures.ts`는 API가 렌더한 인증 메일의 결과 fixture(`apps/api/src/auth/mail/__fixtures__/*.json`)를 이름으로
+`test-support/auth-mail-fixtures.ts`는 API가 렌더한 인증 메일의 결과 fixture(`apps/api/src/user/auth/mail/__fixtures__/*.json`)를 이름으로
 묶어 메일 미리보기 story(`@/screens/auth`의 `Auth/Mail`)와 test에 준다. 메일은 API가 렌더해 보내므로 제품 code는 이 디렉터리를 읽지
 않는다(`apps/web/eslint.config.mjs` 제한 zone, `test/architecture/auth-mail-fixtures-import-lint.spec.ts`).
 

@@ -20,7 +20,7 @@ FE와 API가 함께 해석해야 하는 lifestyle enum, runtime schema, TypeScri
 
 - Shared schema: `packages/profile/contract/src/lifestyle/schema.ts`
 - Shared exports: `packages/profile/contract/src/lifestyle/index.ts`(`@repo/profile-contract` entry가 다시 내보냄)
-- API persistence mapping: `apps/api/src/season-participants/lifestyle/lifestyle-persistence.mapper.ts`
+- API persistence mapping: `apps/api/src/matching/season-participants/lifestyle/lifestyle-persistence.mapper.ts`
 - Public profile projection: `packages/profile/contract/src/public.ts`
 
 ## 선택 근거

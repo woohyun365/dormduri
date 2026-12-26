@@ -36,17 +36,19 @@ test/integration/
 │   ├── integration-app.ts
 │   ├── integration-db.ts
 │   └── integration-suite.ts
-├── auth/
-│   ├── auth-lifecycle.integration.spec.ts
-│   ├── auth-service.integration-cases.ts
-│   ├── auth-users-transaction.integration-cases.ts
-│   └── verification/
-├── profiles/display-identity/
-├── chat/chat-lifecycle.integration.spec.ts
-├── retention/retention-lifecycle.integration.spec.ts
-├── roommate-search/roommate-search-lifecycle.integration.spec.ts
-├── season-participants/season-registration-lifecycle.integration.spec.ts
-└── <small-domain>/            # 한 책임이면 불필요한 하위 디렉터리를 만들지 않음
+├── user/
+│   ├── auth/
+│   │   ├── auth-lifecycle.integration.spec.ts
+│   │   ├── auth-service.integration-cases.ts
+│   │   ├── auth-users-transaction.integration-cases.ts
+│   │   └── verification/
+│   └── profiles/display-identity/
+├── matching/
+│   ├── chat/chat-lifecycle.integration.spec.ts
+│   ├── roommate-search/roommate-search-lifecycle.integration.spec.ts
+│   └── season-participants/season-registration-lifecycle.integration.spec.ts
+├── compliance/retention/retention-lifecycle.integration.spec.ts
+└── <context>/<module>/        # 한 책임이면 불필요한 하위 디렉터리를 만들지 않음
 ```
 
 대형 suite의 공통 setup은 수집되지 않는 `*.integration-cases.ts` registrar가 보존한다. 같은 fixture와
@@ -71,9 +73,9 @@ Mutation test는 visible preflight 후 authoritative state를 바꾸고, transac
 ## Targeted commands
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/auth/auth-lifecycle.integration.spec.ts
-pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/chat/chat-lifecycle.integration.spec.ts
-pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/roommate-search/roommate-search-lifecycle.integration.spec.ts
+pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/user/auth/auth-lifecycle.integration.spec.ts
+pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/matching/chat/chat-lifecycle.integration.spec.ts
+pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/matching/roommate-search/roommate-search-lifecycle.integration.spec.ts
 ```
 
 경로 이동 시 `test/architecture/testing/api-acid-coverage.spec.ts`의 concrete coverage reference와 관련 runbook, shard 실행 시간 표 `test/setup/integration-shard-durations.json`의 key(옮긴 spec은 새 경로로, 지운 spec은 key를 지움)를 함께 갱신한다. 표에 남은 지운 경로는 `test/architecture/testing/integration-shard-sequencer.spec.ts`가 거부하지만, 표에 없는 새 spec은 기본 배정이라 막지 않는다. exact file inventory guard는 만들지 않는다.

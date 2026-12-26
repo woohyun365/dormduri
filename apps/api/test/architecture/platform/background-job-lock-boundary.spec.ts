@@ -16,12 +16,12 @@ function filesWith(pattern: RegExp) {
 
 /** The jobs that change shared data: only the API that holds the background job lock may run them. */
 const LOCKED_JOBS = [
-  'auth/mail/auth-mail-dispatcher.service.ts',
-  'chat/realtime/chat-realtime-dispatcher.service.ts',
+  'user/auth/mail/auth-mail-dispatcher.service.ts',
+  'matching/chat/realtime/chat-realtime-dispatcher.service.ts',
   'app/lifecycle/lifecycle-sweep.service.ts',
   'app/lifecycle/retention-sweep.scheduler.ts',
-  'notifications/mail/notification-mail-dispatcher.service.ts',
-  'notifications/outbox/notification-dispatcher.service.ts',
+  'engagement/notifications/mail/notification-mail-dispatcher.service.ts',
+  'engagement/notifications/outbox/notification-dispatcher.service.ts',
 ];
 
 /** Repeated work that concerns this process only, so every API runs it. */

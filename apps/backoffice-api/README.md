@@ -203,7 +203,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 8. 공개 법적 문서
 
 공개 법적 문서의 규칙 원본은 [legal basis](../../docs/policies/legal-basis.md)(`LB-R6`·`LB-R10`·`LB-R11`)이고, 사용자 API의 공개
-열람은 [legal README](../api/src/legal/README.md)가 소유한다. 이 API는 백오피스 쪽의 초안·요청·결정을 맡는다(`src/legal`).
+열람은 [legal README](../api/src/compliance/legal/README.md)가 소유한다. 이 API는 백오피스 쪽의 초안·요청·결정을 맡는다(`src/legal`).
 
 - 권한: 초안 편집·가져오기·게시와 철회 요청은 `admin:legal:edit`(`LEGAL_EDITOR`), 승인·거절은 `admin:legal:approve`
   (`LEGAL_APPROVER`)다. `OWNER` 역할도 둘을 갖는다. 결정 때 세는 승인 권한 계정은 `LEGAL_APPROVER`나 `OWNER`를 가진 활성
@@ -234,7 +234,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 9. 공지
 
 모든 회원에게 공개하는 공지의 규칙 원본은 [알림함 정책](../../docs/policies/notification-inbox.md)(`NI-R7`~`NI-R10`)이고, 회원이
-읽는 길과 회원의 닫기 기록은 [사용자 API notices README](../api/src/notices/README.md)가 소유한다. 이 API는 공지를 쓴다(`src/notices`).
+읽는 길과 회원의 닫기 기록은 [사용자 API notices README](../api/src/engagement/notices/README.md)가 소유한다. 이 API는 공지를 쓴다(`src/notices`).
 운영 절차는 [공지 게시 runbook](../../docs/runbooks/notice-publication.md)이다.
 
 - 권한: 목록과 상세는 `admin:notice:edit`나 `admin:notice:publish`, 초안 만들기·저장·버림은 `admin:notice:edit`, 게시·예약 취소·게시 중
@@ -270,7 +270,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 10. 문의 처리
 
 문의 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R1`·`SC-R2`·`SC-R4`)이고, 회원이 쓰는 문의 API와 자동
-닫힘·파기는 [사용자 API support README](../api/src/support/README.md)가, 상태 규칙과 문의를 쓰는 함수는
+닫힘·파기는 [사용자 API support README](../api/src/engagement/support/README.md)가, 상태 규칙과 문의를 쓰는 함수는
 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가 소유한다. 이 API(`src/support`)는 운영자의 목록·상세·답변·
 해결·닫기를 맡는다.
 
@@ -387,7 +387,7 @@ API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser와 보존�
 ## 13. FAQ
 
 FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R6`)이고, 회원과 방문자가 읽는 길과 30초 cache는
-[사용자 API support README](../api/src/support/README.md)가 소유한다. 이 API(`src/faq`)는 FAQ를 쓴다. 운영 절차는
+[사용자 API support README](../api/src/engagement/support/README.md)가 소유한다. 이 API(`src/faq`)는 FAQ를 쓴다. 운영 절차는
 [백오피스 단계 배포 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#faq-고치기)이다.
 
 - 권한: 목록과 상세는 `admin:faq:edit`나 `admin:faq:publish`, 초안 만들기·저장과 문의 수는 `admin:faq:edit`, 게시·내림·게시 중 수정은
@@ -473,7 +473,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 회원 알림: 신고인은 결과를 큰 범위로만, 피신고인은 조치와 사유 분류만 받는다. 어느 알림도 신고나 신고인을 가리키지 않는다(`NI-R14`). 탈퇴한 회원에게는 보내지
   않는다. 이용 정지·영구정지 고지는 메일로도 간다(`NI-R17`).
 - 탈퇴한 피신고인: 보존과 재가입 제한은 이 API가 바꾸지 않고 `SafetyRetentionRequest` 행 둘만 남긴다. 사용자 API의 정리 작업이 남은 근거를 다시 보고
-  정한다([retention README](../api/src/retention/README.md)).
+  정한다([retention README](../api/src/compliance/retention/README.md)).
 - 주기 작업: 켠 지 30초 뒤 처음 돌고 test 환경에서는 돌지 않는다. 한 건이 transaction 하나라 실패한 건이 다른 건을 막지 않는다. 회원에게 알리지 않는다.
   - `ended-suspensions`(5분마다): 기한이 지난 정지의 참여 숨김을 풀고 계정 상태를 다시 맞춘다. 요청을 받는 사용자 API는 정지 기한을 스스로 보므로 이 작업이 늦어도
     로그인은 기한에 열린다. 두 대상 조회는 계정과 참여 숨김 table을 훑는다. table마다 10만 행을 넣고 재도 10ms 안쪽이라 색인을 두지 않는다.
@@ -512,7 +512,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
   메일은 계정을 다시 쓸 수 있게 됐을 때만 간다(`NI-R17`).
 - 탈퇴 실행: 근거는 `ticketId`와 `email` 가운데 하나다. `ticketId`는 그 회원이 로그인해 보낸 탈퇴 요청 문의이고 해결되거나 닫히지 않았을 때만 받는다(`@repo/support-data-access`의
   `isOpenSupportTicket`). `email`은 회원이 메일을 보낸 주소이고 그 계정의 학교 메일일 때만 받으며, 저장·감사·log에 남기지 않는다. 이 API는 요청 행만 쓰고, 사용자 API의 정리 작업이
-  시즌 참여를 철회한 뒤 탈퇴시킨다([account-lifecycle README](../api/src/account-lifecycle/README.md)). 처리하지 못한 이유와 시각은 이력에 보인다. 기다리는 요청이 있으면 `conflict`다.
+  시즌 참여를 철회한 뒤 탈퇴시킨다([account-lifecycle README](../api/src/user/account-lifecycle/README.md)). 처리하지 못한 이유와 시각은 이력에 보인다. 기다리는 요청이 있으면 `conflict`다.
 - 함께 쓰는 함수: `applySanctionRevocation`·`applySanctionReplacement`·`applyContentRestoration`(`sanction-commands.ts`)은 감사 행을 쓴 transaction 안에서 불리고 알림을 쓰지 않고
   돌려준다. 다른 결정이 자기 transaction에서 부르고 자기 알림과 함께 쓴다.
 - 감사: `SANCTION_IMPOSE`(대상 `USER_ACCOUNT`), `SANCTION_REVOKE`·`SANCTION_REPLACE`(`SANCTION`), `CONTENT_MEASURE_RESTORE`(`CONTENT_MEASURE`), `USER_NICKNAME_ENFORCE`(`USER_ACCOUNT`),
@@ -521,7 +521,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 ## 17. 이의와 최종 결정
 
 규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md) `IE-R9`와 [지원 정책](../../docs/policies/support-communication.md)의 이의 신청 절이다. 이의는 `APPEAL` 분류의
-문의라 접수와 회원의 이어 쓰기는 [사용자 API](../api/src/support/README.md)가, 결정을 문의에 쓰는 함수는 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가, 조치를 바꾸는
+문의라 접수와 회원의 이어 쓰기는 [사용자 API](../api/src/engagement/support/README.md)가, 결정을 문의에 쓰는 함수는 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가, 조치를 바꾸는
 함수는 §16이 소유한다. 이 API(`src/appeals`)는 목록·상세·메일 이의의 접수·결정과 그 권한·감사·transaction·알림을 맡는다. 화면은 [백오피스 Web §17](../backoffice-web/README.md#17-이의)이다.
 
 - 권한: 네 route 모두 `admin:appeal:decide`다. 재인증은 제재의 철회와 변경만 받는다. 유지와 가린 글·바꾼 닉네임의 철회(복원)는 받지 않는다(`OA-R4`).
