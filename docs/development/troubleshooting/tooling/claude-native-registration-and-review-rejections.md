@@ -250,7 +250,7 @@
     effort 미지원으로 둔 ID를 포함해 `effort-unobserved`가 됩니다. 판정은 기록되지 않고 관측마다 다시 계산되므로, 그 뒤 transcript가 나타나 오류가 사라져도
     한 번 수명 만료 판정을 받은 task의 결과는 쓰지 않습니다.
   - `effort-transcript-foreign`: 경로·세션·child·prompt가 등록과 맞지 않거나, 정확한 판으로 등록했는데 다른 모델이 있습니다.
-  - `effort-transcript-too-large`: child transcript가 한도(`CHILD_TRANSCRIPT_BYTE_LIMIT`, 32 MiB)를 넘습니다. 한도는 메모리
+  - `effort-transcript-too-large`: child transcript가 한도(`CHILD_TRANSCRIPT_BYTE_LIMIT`, 64 MiB)를 넘습니다. 한도는 메모리
     보호이며, 그 아래에서는 크기와 관계없이 모든 행을 검사합니다.
   - `effort-unobserved`: assistant 행에 `effort`가 없습니다. 이미 기록된 행은 바뀌지 않습니다.
   - `effort-mismatch`: 관측 effort가 역할 파일의 기대값과 다릅니다.

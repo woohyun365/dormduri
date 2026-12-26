@@ -63,8 +63,9 @@ subject는 등록처럼 P2 파일의 범위 diff를 `--out`에 쓰고 새 계획
 수를 `<out-dir>/budget-check.json`과 stdout 한 줄로 냅니다. 12,000자를 넘으면 exit 1입니다. 이어 쓴 record가 없는 회차와 그
 evidence를 준 회차는 등록 때 prompt가 이 값을 넘지 않고, 이어 쓴 record가 있는데 evidence를 주지 않으면 그 보장 밖이라고 출력에
 적습니다. 요청의 입력 경고도 `warnings`와 stdout `warnings=`에 냅니다(runner evidence를 보는 `evidence-*` 경고는 뺌). 이 글자 수와 12,000자 한도는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 표지 줄
-`KNU_NATIVE_TASK:<id>:<digest>`를 붙이므로 `invocationFile`의 `prompt`는 126자 더 깁니다. Runner 파일은
-reviewer read path에 들어가고 prompt 기록이 digest를 결속하므로, 등록 뒤 파일이 바뀌면 `review-runner-file-changed`로 정산을
+`KNU_NATIVE_TASK:<id>:<digest>`(합쳐 126자)를 붙입니다. 사전 검사는 기록 수를 가장 긴 폭으로 세므로 `invocationFile`의 `prompt`는
+사전 검사의 글자 수보다 118~126자 깁니다. RED record가 없는 회차는 사전 검사가 늘 세는 RED 안내 줄이 등록 prompt에 없어 두 값이 거의
+같습니다. Runner 파일은 reviewer read path에 들어가고 prompt 기록이 digest를 결속하므로, 등록 뒤 파일이 바뀌면 `review-runner-file-changed`로 정산을
 거부합니다. Runner 파일 줄이 없는 이전 형식 prompt는 template의 기록과 대조합니다. Reviewer spec은 유일한 reviewer 조합(`knu_reviewer`·`complex-critical`)과
 review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인한 뒤 `prepare`에 넘깁니다. 역할은
 `selectReviewerRole({ planGrade, round, riskTrigger })`가 정합니다. 지금은 모든 입력에 `knu_reviewer`와 이유(입력 값)를 내고 출력
@@ -134,8 +135,10 @@ evidence를 쓰지 않습니다. 저장소나 회차의 값(명령, 시간 상�
 evidence에 넣습니다. 그 step이 없거나 ref가 둘 이상이면 어느 step도 돌기 전에 exit 2입니다. Reviewer를 보내기 전에는
 [`dispatch-stability.mjs`](../../../../scripts/agents/common/dispatch-stability.mjs)가 조율 기록에 같은 checkout의
 `writer-active` 줄이 없고 HEAD·branch·status(index만 바뀐 것 포함)가 정한 시간 동안 그대로인지 봅니다. 마지막 칸이 checkout 이름도
-시각도 아니거나, 칸이 모자란 줄이 checkout 이름으로 끝나면 `main`으로 읽고 `checkout-name-unread`로 이유와 함께 알립니다(판정과
-exit는 그대로). 리뷰 중에는
+시각도 아니거나, 칸이 모자란 줄이 checkout 이름으로 끝나면 `main`으로 읽고 `checkout-name-unread`로 이유와 함께 알립니다. `--checkout`으로
+준 이름이 조율 기록의 어느 줄에도 없으면 `checkout-not-on-board`로 알리니 철자를 확인합니다. 그 checkout에 쓰는 세션도 리뷰하는
+세션도 없으면 줄이 없는 것이 맞습니다. Checkout 칸이 없는 줄이 `main`이므로 `main`은 알리지 않습니다. 두 알림은 판정과 exit를
+바꾸지 않습니다. 리뷰 중에는
 [`review-watch.mjs`](../../../../scripts/agents/common/review-watch.mjs)가 packet 입력 manifest의 파일과 고정 사본, 인자로 준
 파일이 바뀌면 시각과 함께 알립니다. Manifest에는 ignored 입력만 있고 그런 입력이 없는 회차에는 manifest도 없으므로, tracked 리뷰
 대상은 인자로 줍니다. 인자로 준 파일이 없거나 읽을 수 없으면 시작하지 않고 exit 2입니다. 셋 모두 `--out`을 꼭 받고 기본 출력 자리를 두지 않으며, `--help`로 사용법을 냅니다. 앞의 확인과 감시는 미리 알리는 도구이고
@@ -204,7 +207,9 @@ readiness 리뷰는 이 필드를 쓰지 않습니다. Subject의 `request`·`ac
 `layout-owner-not-in-read-paths`는 subject `paths` 아래 tracked·비ignored 파일이
 [workspace layout](../../../../scripts/artifacts/workspace-layout.knu.json) root 아래에 있는데 그 root의 규칙 owner 문서가 read path에
 없을 때(규칙 owner가 추적 예외 목록 파일 `trackedFilesOwner`와 같은 root는 읽을 배치 규칙이 없어 뺌), `policy-history-rule-not-in-read-paths`는 그 파일이 정책 문서 root 아래에 있는데 변경 이력 규칙을 가진 그 root의 규칙 owner
-문서가 read path에 없을 때 나옵니다(규칙 owner마다 한 번). `--basis`가 commit인 Parent subject의 runner evidence가 있으면 둘을 더
+문서가 read path에 없을 때 나옵니다(규칙 owner마다 한 번). `subject-path-absent`는 Parent subject `paths`에 지금 파일에도 HEAD에도 HEAD
+이력에도 없는 경로가 있을 때 그 경로를 모두 적어 냅니다. 철자가 틀렸거나 저장소 root에서 적지 않은 경로이니 고치거나 뺍니다. 지운
+파일, 추적하지 않는 파일, ignored 파일, 디렉터리는 알리지 않습니다. `--basis`가 commit인 Parent subject의 runner evidence가 있으면 둘을 더
 봅니다. `evidence-claim-source-missing`은 basis 대비 바뀐 `docs/evidence/**` 문서의 추가 줄 수치 token이 runner record 출력과
 `docs/evidence/**` 밖 subject `paths` 파일 어디에도 없을 때 나옵니다. 수치 token은 가장 긴 수 run(`.`·`,` 하나로 이은 숫자)이고 그
 앞부분만 token이 되지 않습니다. 수 옆 글자 목록으로 정하지 않고 다음만 뺍니다: 링크 목적지·inline code·URL 안, 한 자리 수, 식별자(왼쪽에

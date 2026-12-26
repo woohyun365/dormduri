@@ -97,7 +97,7 @@ test('absorbed mid-turn task notification uses its delivered typed attachment, n
     assert.equal(isClaudeCompletedNotification({ ...attached, ...change }, nc), false);
 });
 
-// The child transcript bound is one 32 MiB constant; past it a read is refused with its size, and
+// The child transcript bound is one 64 MiB constant; past it a read is refused with its size, and
 // below it a long transcript is still checked row by row.
 const padded = (rows) => [
   rows[0],
@@ -105,7 +105,7 @@ const padded = (rows) => [
   ...rows.slice(1),
 ];
 test('a child transcript over the single limit is refused with its size', () => {
-  assert.equal(CHILD_TRANSCRIPT_BYTE_LIMIT, 32 * 1024 * 1024);
+  assert.equal(CHILD_TRANSCRIPT_BYTE_LIMIT, 64 * 1024 * 1024);
   const over = Buffer.alloc(CHILD_TRANSCRIPT_BYTE_LIMIT + 1, 0x0a);
   assert.throws(
     () => readClaudeStoppedTranscript(over, context),

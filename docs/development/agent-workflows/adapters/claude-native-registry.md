@@ -65,7 +65,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    다시 실행될 수 있으므로 종료 보장으로 취급하지 않습니다. 같은 child/tool의 부모 `task-notification completed`와
    Stop, 한정된 child transcript의 최초 prompt·실제 assistant 모델·handback/마지막 응답을 함께 대조합니다.
    transcript는 CLI 2.1.283 실측 schema이며 지연 flush는 complete에서 같은 Stop에 한해서 재검사합니다.
-   Parent transcript는 줄 단위로 읽어 크기 상한이 없고, 해당 child ID·task marker가 있는 행만 파싱합니다. Child transcript가 32 MiB 한도를 넘으면 gap이지 PASS가 아닙니다. Child 한도는 메모리 보호이며 그 아래에서는 모든 행을 검사합니다. 누락과 재개에 따른 transcript
+   Parent transcript는 줄 단위로 읽어 크기 상한이 없고, 해당 child ID·task marker가 있는 행만 파싱합니다. Child transcript가 64 MiB 한도를 넘으면 gap이지 PASS가 아닙니다. Child 한도는 메모리 보호이며 그 아래에서는 모든 행을 검사합니다. 누락과 재개에 따른 transcript
    변경을 거부하고, 다른 모델은 [기록에 남기며](./claude-model-profiles.md#결과와-observation-경계) 정확한 판으로 등록한 task만 거부합니다. Output은 semantic PASS로 자동 승격하지 않습니다. Bound child에 대한 SendMessage 재개는 새 등록
    없이 허용하지 않습니다. 이 registry가 결속하지 않은 child의 messaging은 이 registry가 소유하지 않습니다.
 7. `node scripts/htyc.mjs claude:native complete --task <taskId> --input <JSON file>`로 결과를 판정합니다. 입력은 공통 `results`,
