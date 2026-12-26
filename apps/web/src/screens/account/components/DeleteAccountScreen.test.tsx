@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { accountMenuCopy } from '../model/accountCopy';
 import { deleteCopy } from '../model/deleteCopy';
@@ -39,6 +39,13 @@ const submitButton = () => screen.getByRole('button', { name: deleteCopy.submit 
 
 // Leaving the service (Owner 2026-12-09).
 describe('DeleteAccountScreen', () => {
+  // The question gives its history entry back after it closes (useBackDismiss); the last case must not end before that.
+  afterEach(async () => {
+    cleanup();
+    await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
+    await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
+  });
+
   it('says what the service does afterwards, each in its own row, then takes the password again', () => {
     const { onSubmit } = renderScreen();
 
