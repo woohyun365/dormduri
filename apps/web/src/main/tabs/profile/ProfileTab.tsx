@@ -135,9 +135,7 @@ export default function ProfileTab({
                 <button
                   onClick={canChangeDormitory ? () => setShowBuildingModal(true) : undefined}
                   className={`flex items-center gap-1 text-sm transition-opacity ${
-                    canChangeDormitory
-                      ? 'opacity-75 hover:opacity-100'
-                      : 'opacity-50 cursor-not-allowed'
+                    canChangeDormitory ? 'opacity-75 hover:opacity-100' : 'opacity-50'
                   }`}
                 >
                   <Building2 className="w-4 h-4" />

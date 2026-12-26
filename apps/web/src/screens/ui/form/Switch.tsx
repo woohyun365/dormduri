@@ -28,7 +28,7 @@ export function Switch({
         aria-labelledby={id}
         aria-disabled={pending ? 'true' : undefined}
         onClick={pending ? undefined : () => onChange?.(!checked)}
-        className="flex min-h-target-primary w-12 shrink-0 items-center rounded-control focus-visible:focus-ring aria-disabled:cursor-not-allowed"
+        className="flex min-h-target-primary w-12 shrink-0 items-center rounded-control focus-visible:focus-ring"
       >
         <span
           aria-hidden="true"

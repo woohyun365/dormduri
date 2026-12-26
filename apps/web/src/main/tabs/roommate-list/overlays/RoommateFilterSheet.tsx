@@ -95,7 +95,7 @@ function RoommateFilterSheetContent({
             type="button"
             disabled={applyDisabled}
             onClick={() => setDraft({})}
-            className="rounded-2xl border border-(--knu-border) py-3 text-sm font-semibold text-(--knu-text-secondary) transition hover:border-(--knu-primary) disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-2xl border border-(--knu-border) py-3 text-sm font-semibold text-(--knu-text-secondary) transition hover:border-(--knu-primary) disabled:opacity-50"
           >
             초기화
           </button>
@@ -107,7 +107,7 @@ function RoommateFilterSheetContent({
               onApply(compactRoommateFilterDraft(draft, manifest));
               onClose();
             }}
-            className="rounded-2xl bg-(--knu-primary) py-3 text-sm font-semibold text-white transition hover:bg-(--knu-primary-hover) disabled:cursor-not-allowed disabled:bg-gray-200"
+            className="rounded-2xl bg-(--knu-primary) py-3 text-sm font-semibold text-white transition hover:bg-(--knu-primary-hover) disabled:bg-gray-200"
           >
             필터 적용
           </button>

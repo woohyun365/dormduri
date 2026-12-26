@@ -29,7 +29,7 @@ export function Checkbox({
   return (
     <div className="flex flex-col">
       <label
-        className={`flex min-h-target-min cursor-pointer items-center gap-3 has-disabled:cursor-not-allowed ${strong ? 'text-body font-medium' : 'text-body-sm'}`}
+        className={`flex min-h-target-min cursor-pointer items-center gap-3 ${strong ? 'text-body font-medium' : 'text-body-sm'}`}
       >
         <span className="relative flex size-5 shrink-0">
           <input
@@ -39,7 +39,7 @@ export function Checkbox({
             onChange={(event) => onChange(event.target.checked)}
             disabled={disabled}
             aria-describedby={description || undefined}
-            className="peer size-5 appearance-none rounded-input border border-stroke-neutral bg-layer-default checked:border-brand-solid checked:bg-brand-solid focus-visible:focus-ring disabled:cursor-not-allowed"
+            className="peer size-5 appearance-none rounded-input border border-stroke-neutral bg-layer-default checked:border-brand-solid checked:bg-brand-solid focus-visible:focus-ring"
           />
           <Check
             aria-hidden="true"

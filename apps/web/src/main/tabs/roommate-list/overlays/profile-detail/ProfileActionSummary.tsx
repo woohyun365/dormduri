@@ -38,7 +38,7 @@ export function ActionSummary({
     target.actions.canStartChat &&
     target.actions.unavailableReasons.includes('SEASON_NOT_ACTIONABLE');
   const primaryButtonClass =
-    'rounded-2xl bg-(--knu-primary) px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60';
+    'rounded-2xl bg-(--knu-primary) px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60';
 
   return (
     <section className="rounded-3xl border border-(--knu-border) bg-white p-4">
@@ -65,7 +65,7 @@ export function ActionSummary({
               type="button"
               disabled={pendingRequestActions.pending || !pendingRequestActions.onCancel}
               onClick={pendingRequestActions.onCancel}
-              className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-700 transition-colors hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-700 transition-colors hover:bg-sky-100 disabled:opacity-60"
             >
               요청 취소
             </button>
@@ -84,7 +84,7 @@ export function ActionSummary({
             <button
               type="button"
               disabled
-              className="rounded-2xl bg-(--knu-background-alt) px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) disabled:cursor-not-allowed"
+              className="rounded-2xl bg-(--knu-background-alt) px-4 py-3 text-sm font-semibold text-(--knu-text-secondary)"
             >
               {pendingMatchRequest.direction === 'SENT'
                 ? '요청 응답 대기 중'
@@ -104,7 +104,7 @@ export function ActionSummary({
           <button
             type="button"
             disabled
-            className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-700 disabled:cursor-not-allowed"
+            className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-700"
           >
             매칭 요청 횟수 초과
           </button>
@@ -129,7 +129,7 @@ export function ActionSummary({
           <button
             type="button"
             disabled
-            className="rounded-2xl bg-(--knu-background-alt) px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) disabled:cursor-not-allowed"
+            className="rounded-2xl bg-(--knu-background-alt) px-4 py-3 text-sm font-semibold text-(--knu-text-secondary)"
           >
             {primaryUnavailableReason
               ? formatTargetActionUnavailableReason(primaryUnavailableReason)
@@ -143,7 +143,7 @@ export function ActionSummary({
               type="button"
               disabled={pending}
               onClick={() => onReport(target)}
-              className="rounded-2xl border border-(--knu-border) bg-white px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) transition-colors hover:border-amber-200 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-2xl border border-(--knu-border) bg-white px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) transition-colors hover:border-amber-200 hover:bg-amber-50 disabled:opacity-60"
             >
               신고하기
             </button>
@@ -153,7 +153,7 @@ export function ActionSummary({
               type="button"
               disabled={pending}
               onClick={() => onBlock(target)}
-              className="rounded-2xl border border-red-100 bg-white px-4 py-3 text-sm font-semibold text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-2xl border border-red-100 bg-white px-4 py-3 text-sm font-semibold text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 disabled:opacity-60"
             >
               차단하기
             </button>

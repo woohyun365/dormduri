@@ -98,7 +98,7 @@ function RoommateBookmarkOnlyToggle({
       aria-label="저장한 후보만 보기"
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition min-[361px]:w-auto disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition min-[361px]:w-auto disabled:opacity-50 ${
         checked
           ? 'border-amber-200 bg-amber-50 text-amber-700'
           : 'border-(--knu-border) bg-white text-(--knu-text-secondary) hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
