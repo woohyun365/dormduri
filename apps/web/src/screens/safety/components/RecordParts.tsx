@@ -1,11 +1,17 @@
-import { MessageSquareText, SearchX } from 'lucide-react';
-import Link from 'next/link';
+import { Scale, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
-import { Bar, EmptyState, Skeleton, StatusBadge, WordsBar } from '@/screens/ui/feedback';
+import {
+  Bar,
+  EmptyState,
+  Skeleton,
+  StatusBadge,
+  WordsBar,
+  type BadgeTone,
+} from '@/screens/ui/feedback';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow } from '@/screens/ui/list';
+import { BlankRow, ItemList, ItemRow } from '@/screens/ui/list';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
 import {
@@ -57,20 +63,45 @@ export function FactsSkeleton({ labels }: { labels: readonly string[] }) {
   );
 }
 
-// The appeal part of a report's or a measure's page: the appeal written, a row that opens its inquiry with the
-// inquiry's state and what was decided on it, or what an appeal does and the way to write one. A measure that came from
-// such a decision says that it takes none.
+/** The appeal written: where it stands, as a badge on its row and a line under it. */
+export type SentAppeal = {
+  readonly inquiryId: string;
+  readonly sentAt: string;
+  readonly badge: { readonly tone: BadgeTone; readonly label: string };
+  readonly note: string;
+  /** What the operators decided on it; only a decided appeal has it. */
+  readonly decision?: AppealLink['decision'];
+};
+
+/** The appeal of a report's or a measure's page, with the state of its inquiry. */
+export function toSentAppeal(appeal: AppealLink | null): SentAppeal | null {
+  if (!appeal) return null;
+  const { inquiryId, sentAt, status, decision } = appeal;
+  return {
+    inquiryId,
+    sentAt,
+    decision,
+    badge: {
+      tone: inquiryTone(status),
+      label: decision ? appealDecisionCopy.badge : supportStatusLabels[status],
+    },
+    note: appealCopy.follow,
+  };
+}
+
+// The appeal part of a report's, a measure's and the restricted member's page: one row, which leads to the way to write
+// one or opens the inquiry of the one written, with what was decided on it. A measure that came from such a decision
+// says that it takes none.
 export function AppealPart({
   appeal,
   takesNone = false,
-  hint,
-  action,
+  line,
   href,
 }: {
-  appeal: AppealLink | null;
+  appeal: SentAppeal | null;
   takesNone?: boolean;
-  hint: string;
-  action: string;
+  /** What to know before writing one, under the row's title. */
+  line: string;
   /** The new inquiry of the appeal kind about this record. */
   href: string;
 }) {
@@ -82,38 +113,37 @@ export function AppealPart({
           <ItemList label={appealCopy.title}>
             <ItemRow
               href={serviceRoute(inquiryPath(appeal.inquiryId))}
-              icon={MessageSquareText}
+              icon={Scale}
               title={appealCopy.written}
               meta={appealCopy.sent(appeal.sentAt)}
-              trailing={
-                <StatusBadge tone={inquiryTone(appeal.status)}>
-                  {appeal.decision ? appealDecisionCopy.badge : supportStatusLabels[appeal.status]}
-                </StatusBadge>
-              }
+              trailing={<StatusBadge tone={appeal.badge.tone}>{appeal.badge.label}</StatusBadge>}
             />
           </ItemList>
-          {appeal.decision ? null : <p className="text-label text-fg-muted">{appealCopy.follow}</p>}
+          {appeal.decision ? null : <p className="text-label text-fg-muted">{appeal.note}</p>}
         </div>
       ) : takesNone ? (
-        <AppealTakesNone />
+        <p className="rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm break-keep text-fg-muted">
+          {appealDecisionCopy.takesNone}
+        </p>
       ) : (
-        <div className="flex flex-col items-start gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4">
-          <p className="text-body-sm break-keep text-fg-muted">{hint}</p>
-          <Link href={serviceRoute(href)} className={secondaryButton}>
-            {action}
-          </Link>
-        </div>
+        <ItemList label={appealCopy.title}>
+          <ItemRow href={serviceRoute(href)} icon={Scale} title={appealCopy.write} meta={line} />
+        </ItemList>
       )}
     </PageSection>
   );
 }
 
-/** In the place of the way to appeal, on a measure that came from the decision on one (IE-R9). */
-export function AppealTakesNone() {
+/** The appeal part while its record is read, with the room of the way to write one. */
+export function AppealSkeleton({ line }: { line: string }) {
   return (
-    <p className="rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm break-keep text-fg-muted">
-      {appealDecisionCopy.takesNone}
-    </p>
+    <PageSection title={appealCopy.title}>
+      <Skeleton>
+        <ItemList>
+          <BlankRow icon title={<WordsBar of={appealCopy.write} />} meta={<WordsBar of={line} />} />
+        </ItemList>
+      </Skeleton>
+    </PageSection>
   );
 }
 

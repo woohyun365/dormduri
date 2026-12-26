@@ -8,12 +8,14 @@ import type {
 } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { onRestrictedRefusal } from '@/auth/api/restricted-refusal';
+import { useRestrictedMark } from './restrictedMark';
 
 export const AUTH_SESSION_CHECK_TIMEOUT_MS = 3_000;
 
 // The restriction the last answered check of this tab told, for the page that opens next. Only a check writes it, so it
-// never holds anything on the server; a full load starts without it.
-let toldRestriction: AccountRestriction | undefined;
+// never holds anything on the server; a full load starts without it. `null` once a check said there is none, or once a
+// login or a logout may have changed the member: the mark the server saw is then out of date.
+let toldRestriction: AccountRestriction | null | undefined;
 
 /**
  * 현재 auth session identity를 반환한다.
@@ -24,6 +26,8 @@ let toldRestriction: AccountRestriction | undefined;
  * `restriction`은 계정이 정지된 동안만 있다(AU-R164). 화면은 그때 재동의보다 먼저 정지 안내로 보낸다.
  * `lastRestriction`은 이 탭에서 마지막으로 답한 확인이 알린 정지다. 이번 확인이 답하기 전에도 있어 정지된 회원의 다음 화면이 처음부터
  * 정지 틀로 그려지게 할 뿐이고, 회원을 다른 화면으로 보내는 근거로 쓰지 않는다.
+ * `expectsRestriction`은 이번 확인이 답하기 전에 정지 틀로 그릴지다. `lastRestriction`이 있거나, 이 탭에서 아직 답한 확인이 없고 server가
+ * 정지 표시 cookie를 봤으면(`@/auth/RestrictedMark`) true다. 이것도 첫 화면의 틀만 고른다.
  *
  * `cancel`은 진행 중인 확인을 끊는다. 이 BFF 응답은 auth cookie를 갱신하거나 지우므로, 로그인·로그아웃처럼 cookie를
  * 바꾸는 요청을 보내기 전에 불러 늦게 온 확인 응답이 그 결과를 덮지 않게 한다. 끊은 확인은 상태를 바꾸지 않는다.
@@ -36,6 +40,7 @@ let toldRestriction: AccountRestriction | undefined;
 export function useAuthSession() {
   const [resolution, setResolution] = useState<BrowserSessionResolution | null>(null);
   const [told, setTold] = useState(() => toldRestriction);
+  const marked = useRestrictedMark();
   const [attempt, setAttempt] = useState(0);
   const stopCheckRef = useRef<() => void>(() => undefined);
   // False while a check runs, so calls refused together ask for one.
@@ -47,7 +52,7 @@ export function useAuthSession() {
   }, []);
 
   const cancel = useCallback(() => {
-    toldRestriction = undefined;
+    toldRestriction = null;
     stopCheckRef.current();
     mayRecheckRef.current = true;
   }, []);
@@ -82,7 +87,7 @@ export function useAuthSession() {
           setUnavailable(result);
           return;
         }
-        toldRestriction = result.status === 'authenticated' ? result.restriction : undefined;
+        toldRestriction = (result.status === 'authenticated' && result.restriction) || null;
         setTold(toldRestriction);
         setResolution(result);
       } catch {
@@ -118,6 +123,7 @@ export function useAuthSession() {
       resolution?.status === 'authenticated' && resolution.reconsentRequired === true,
     ...(restriction ? { restriction } : {}),
     ...(told ? { lastRestriction: told } : {}),
+    ...((told === undefined ? marked : told !== null) ? { expectsRestriction: true as const } : {}),
     isLoading: status === 'loading',
     code: resolution?.status === 'unavailable' ? resolution.code : undefined,
     retry,

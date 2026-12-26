@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 
 import { main } from '../../../agents/common/runner-log-check.mjs';
@@ -1435,6 +1435,131 @@ test('the confirm comparison names a gaps row with an unknown receiver (R8b-4)',
   const { code, out } = confirmCheck(root);
   assert.equal(code, 1, 'R8b-4: the confirm evidence is checked too');
   assert.deepEqual(json(out).reasons, ['carry-confirm-mismatch: gaps[0]']);
+});
+
+// OSS-RL P13 R13-1: a run plan and a CI target list are made for one commit (`head`). Those of another commit passed as
+// long as their rows and names matched.
+const OTHER_COMMIT = 'd'.repeat(40);
+const RUN_PLAN = { schema: 'evidence-selector-run-plan/v1', gaps: [] };
+const CI_TARGETS = { schema: CI_SCHEMA, targets: CI_LIST };
+function commitAll(root) {
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
+  git('add', '-A');
+  git('commit', '-qm', 'base');
+  return git('rev-parse', 'HEAD');
+}
+const writeJson = (root, path, value) => {
+  mkdirSync(resolve(root, dirname(path)), { recursive: true });
+  writeFileSync(resolve(root, path), JSON.stringify(value));
+};
+// Record 1 points at the run plan and record 2 at the CI target list, each made at `head` unless `heads` says otherwise.
+function headCheck(heads, { committed = true, argv = ['--json'] } = {}) {
+  const root = fixture({
+    runner: 'parent',
+    records: [record(), planRecord(), ciRecord('ci/0.json')],
+  });
+  const head = committed ? commitAll(root) : OTHER_COMMIT;
+  writeJson(root, 'plan/run-plan.json', { ...RUN_PLAN, head, ...heads.plan });
+  writeJson(root, 'ci/0.json', { ...CI_TARGETS, head, ...heads.list });
+  const result = run([...argv, '--evidence', 'evidence.json', '--header', HEADER], root);
+  return { ...result, head };
+}
+const placesOf = (found) => found.map(({ record: index, kind, path }) => [index, kind, path]);
+const HEAD_FILES = [
+  ['plan', 1, 'plan/run-plan.json'],
+  ['list', 2, 'ci/0.json'],
+];
+
+test('a run plan or a CI target list of another commit is a violation (OSS-RL P13 R13-1)', () => {
+  for (const [name, index, path] of HEAD_FILES) {
+    const { code, out, head } = headCheck({ [name]: { head: OTHER_COMMIT } });
+    const { violations, warnings } = json(out);
+    assert.deepEqual(
+      placesOf(violations),
+      [[index, 'evidence-of-another-commit', path]],
+      `R13-1: ${name} of another commit`,
+    );
+    assert.ok(
+      [OTHER_COMMIT, head].every((commit) => violations[0].detail.includes(commit)),
+      violations[0].detail,
+    );
+    assert.deepEqual(warnings, []);
+    assert.equal(code, 1);
+  }
+  const both = headCheck({ plan: { head: OTHER_COMMIT }, list: { head: OTHER_COMMIT } });
+  assert.deepEqual(
+    json(both.out).violations.map(({ record: index }) => index),
+    [1, 2],
+  );
+});
+
+test('a run plan or a CI target list whose commit cannot be compared is a warning that keeps the exit (OSS-RL P13 R13-1)', () => {
+  for (const [name, index, path] of HEAD_FILES)
+    for (const head of [undefined, null, '', 7]) {
+      const { code, out } = headCheck({ [name]: { head } });
+      assert.deepEqual(
+        placesOf(json(out).warnings),
+        [[index, 'evidence-commit-unknown', path]],
+        `R13-1: ${name} with head ${JSON.stringify(head)}`,
+      );
+      assert.match(json(out).warnings[0].detail, /does not name the commit/u);
+      assert.deepEqual(json(out).violations, []);
+      assert.equal(code, 0);
+    }
+  const none = headCheck({}, { committed: false });
+  const { warnings } = json(none.out);
+  assert.deepEqual(
+    placesOf(warnings),
+    HEAD_FILES.map(([, index, path]) => [index, 'evidence-commit-unknown', path]),
+    'R13-1: a repository without a commit',
+  );
+  for (const { detail } of warnings) assert.match(detail, /^the HEAD of .+ cannot be read/u);
+  assert.equal(none.code, 0);
+  // The text output names the file: such a warning has no line.
+  assert.match(
+    headCheck({ plan: { head: undefined } }, { argv: [] }).out,
+    /^record 1\twarning evidence-commit-unknown\tplan\/run-plan\.json\t\S/mu,
+    'R13-1: the text output',
+  );
+});
+
+test('a run plan and a CI target list of the HEAD commit pass (OSS-RL P13 R13-1 regression)', () => {
+  const { code, out } = headCheck({});
+  assert.deepEqual([json(out).violations, json(out).warnings], [[], []]);
+  assert.equal(code, 0);
+});
+
+test('the commit of a carried run plan or CI target list is not compared (OSS-RL P13 R13-1)', () => {
+  const outputPaths = ['logs/carried.log', 'plan/run-plan.json', 'ci/0.json'];
+  const [produced] = producedRound().commandsActuallyRun;
+  const digests = { produced: OUTPUT_DIGEST, current: OUTPUT_DIGEST };
+  const round = producedRound({
+    commandsActuallyRun: [{ ...produced, outputPaths }],
+    outputDigests: Object.fromEntries(outputPaths.map((path) => [path, digests])),
+  });
+  const checked = (own) => {
+    const root = carryRoot([carried({ outputPaths }), record(), ...own], {
+      basis: { [PRODUCED]: round },
+    });
+    commitAll(root);
+    writeJson(root, 'plan/run-plan.json', { ...RUN_PLAN, head: OTHER_COMMIT });
+    writeJson(root, 'ci/0.json', CI_TARGETS);
+    writeJson(root, 'ci/1.json', { ...CI_TARGETS, head: OTHER_COMMIT });
+    return carryCheck(root);
+  };
+  const alone = checked([]);
+  assert.deepEqual([json(alone.out).violations, json(alone.out).warnings], [[], []]);
+  assert.equal(alone.code, 0);
+  // A record of this round beside it is compared, under its own place in the evidence.
+  assert.deepEqual(
+    placesOf(json(checked([ciRecord('ci/1.json')]).out).violations),
+    [[2, 'evidence-of-another-commit', 'ci/1.json']],
+    'R13-1: a record of this round after a carried one',
+  );
 });
 
 // S230: a runner that read `$?` too late wrote exit 0 for a step whose tool said it failed: `shasum` could not read a

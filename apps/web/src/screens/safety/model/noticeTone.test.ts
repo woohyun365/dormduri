@@ -10,7 +10,7 @@ describe('the notices of a measure, a report result and leaving under a restrict
     Object.entries({
       suspended,
       banned,
-      appeal: [appeal.once, appeal.reviewing, appeal.asked, appeal.reviewed],
+      appeal: [appeal.reviewing, appeal.asked, appeal.reviewed],
       withdrawal: [
         withdrawalCopy.facts,
         withdrawalCopy.suspended,
@@ -19,8 +19,8 @@ describe('the notices of a measure, a report result and leaving under a restrict
         withdrawalCopy.inquiry.body,
       ],
       records: recordsCopy.description,
-      report: [reportDetailCopy.results, reportDetailCopy.appeal.hint],
-      measure: [measureDetailCopy.closures, measureDetailCopy.appeal.hint],
+      report: reportDetailCopy.results,
+      measure: measureDetailCopy.closures,
     }),
   )('%s is formal', (_, notices) => {
     expect(informalSentences(notices)).toEqual([]);

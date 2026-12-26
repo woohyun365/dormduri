@@ -3,6 +3,7 @@ import {
   notificationKindLines,
 } from '@web/screens/notifications/model/notificationCopy';
 import {
+  appealCopy,
   measureDetailCopy,
   measureLabels,
   measureReasonLabels,
@@ -89,7 +90,7 @@ test('a report ends in a warning, and the warned member appeals it', async ({
   await expect(measure).not.toContainText(reporter.nickname);
   await expect(measure).not.toContainText(REPORT_DETAIL);
 
-  await measure.getByRole('link', { name: measureDetailCopy.appeal.action, exact: true }).click();
+  await measure.getByRole('link', { name: appealCopy.write }).click();
   await receiver.getByLabel(inquiryFormCopy.subject, { exact: true }).fill(APPEAL.subject);
   await receiver.getByLabel(inquiryFormCopy.body, { exact: true }).fill(APPEAL.body);
   await receiver.getByRole('button', { name: inquiryFormCopy.appealSubmit, exact: true }).click();

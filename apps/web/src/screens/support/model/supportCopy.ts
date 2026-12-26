@@ -92,7 +92,8 @@ export const inquiryFormCopy = {
   pickerTitle: (label: string) => `${label} 선택`,
   pickerClose: '닫기',
   subject: '제목',
-  subjectHint: '120자까지 쓸 수 있어요.',
+  subjectHint: (count: number) => `${count} / 50자`,
+  subjectTooLong: '제목이 50자를 넘어요. 50자까지 줄이면 보낼 수 있어요.',
   subjectMissing: '제목을 적어 주세요.',
   body: '내용',
   bodyHint: (count: number) => `${count.toLocaleString('ko-KR')} / 4,000자`,
@@ -135,7 +136,8 @@ export const appealCategoryLabels: Record<SupportAppealCategory, string> = {
   CONTENT_ACTION: '게시물·대화 조치',
 };
 
-// One inquiry (/support/inquiries/[id]): the messages in order and the way to answer while it is open.
+// One inquiry (/support/inquiries/[id]): its text, the answers and the follow-ups in order, and the way to write more
+// while it is open. A follow-up is called the same in the list and over its box (Owner 2026-12-26).
 export const inquiryDetailCopy = {
   title: '문의 내용',
   back: '내 문의',
@@ -151,14 +153,15 @@ export const inquiryDetailCopy = {
     measure: loadCopy('이의 신청한 조치를'),
     report: loadCopy('이의 신청한 신고 결과를'),
   },
-  thread: '주고받은 내용',
-  sender: { USER: '나', OPERATOR: '운영팀', SYSTEM: '안내' },
+  text: '문의 내용',
+  answers: '답변',
+  sender: { USER: '추가 문의', OPERATOR: '운영팀', SYSTEM: '안내' },
   waitingUser: {
     title: '운영팀이 확인을 요청했어요',
-    detail: '운영팀의 글을 읽고 답글을 남겨 주세요.',
+    detail: '운영팀의 답변을 읽고 아래에 답해 주세요.',
   },
   closed: {
-    reason: '닫힌 문의라 답글을 쓸 수 없어요.',
+    reason: '닫힌 문의라 더 쓸 수 없어요.',
     action: '새 문의 남기기',
   },
   unsent: {
@@ -176,17 +179,17 @@ export const inquiryDetailCopy = {
       action: '탈퇴 화면으로 가기',
     },
   },
-  reply: '답글',
-  replyPlaceholder: '답글을 적어 주세요.',
-  replyMissing: '답글을 적어 주세요.',
-  replySend: '답글 보내기',
+  reply: '추가 문의',
+  replyPlaceholder: '더 궁금한 점을 적어 주세요.',
+  replyMissing: '추가 문의를 적어 주세요.',
+  replySend: '보내기',
   replySending: '보내는 중',
   replyFailed: {
-    title: '답글을 보내지 못했어요',
+    title: '추가 문의를 보내지 못했어요',
     detail: '잠시 후 다시 보내 주세요.',
   },
   replyLimited: {
-    title: '지금은 답글을 더 보낼 수 없어요',
+    title: '지금은 추가 문의를 더 보낼 수 없어요',
     detail: (when: string) => `${when}부터 다시 보낼 수 있어요.`,
   },
   mail: {
@@ -202,7 +205,6 @@ export const inquiryDetailCopy = {
     detail: '내 문의에서 다시 골라 주세요.',
     action: '내 문의 보기',
   },
-  created: (when: string) => `${when} 접수`,
 } as const;
 
 // What the operators decided on an appeal against a measure, on the measure's page, the restriction's page and the

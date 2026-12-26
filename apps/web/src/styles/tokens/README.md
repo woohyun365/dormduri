@@ -21,7 +21,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `motion-reduced.tokens.json`             | `motion: reduced` 문맥 값(duration 0ms)                                                              |
 | `build-tokens.mjs`, `build-tokens.d.mts` | 생성기(Node ESM, `node:` 모듈만 사용)와 test용 타입 선언                                             |
 | `tokens.generated.css`                   | 생성 결과. 직접 고치지 않습니다                                                                      |
-| `utilities.css`                          | token을 묶는 `@utility`(focus ring, 깊이, 등장 효과, safe area 여백)                                 |
+| `utilities.css`                          | token을 묶는 `@utility`(focus ring, 깊이, 등장 효과, safe area 여백, 단추가 붙은 입력 칸)            |
 | `__stories__/`                           | Storybook `Foundations` 문서(MDX)와 계산값 견본(`Samples/Tokens`·`Samples/Palettes`)                 |
 
 - JSON을 고친 뒤 `apps/web`에서 `node src/styles/tokens/build-tokens.mjs`로 CSS를 다시 만들고 함께 commit합니다. 원본과 생성

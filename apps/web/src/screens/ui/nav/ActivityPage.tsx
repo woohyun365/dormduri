@@ -38,6 +38,7 @@ export function ActivityPage({
   viewer,
   back = true,
   title,
+  titleSize,
   reading,
   description,
   headerAction,
@@ -52,6 +53,8 @@ export function ActivityPage({
   viewer: ActivityViewer;
   back?: PageBack;
   title: string;
+  /** `record` for a title someone wrote (ServicePage). */
+  titleSize?: 'page' | 'record';
   /** The title is still being read (ServicePage). */
   reading?: boolean;
   description?: ReactNode;
@@ -98,6 +101,7 @@ export function ActivityPage({
       palette={palette}
       topNotice={topNotice}
       title={title}
+      titleSize={titleSize}
       reading={reading}
       description={description}
     >

@@ -90,6 +90,7 @@ export async function POST(request: NextRequest) {
       accessToken: json.accessToken,
       renewalToken: json.renewalToken,
       rememberMe: false,
+      login: { request, restricted: false },
     });
     clearVerificationGrantCookie(nextResponse, 'signup');
   } else if (

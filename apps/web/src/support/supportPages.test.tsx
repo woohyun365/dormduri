@@ -300,8 +300,10 @@ describe('one inquiry', () => {
     await screen.findByText('처음 글');
   };
   function answer() {
-    fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더' } });
-    fireEvent.click(button('답글 보내기'));
+    fireEvent.change(screen.getByRole('textbox', { name: '추가 문의' }), {
+      target: { value: '더' },
+    });
+    fireEvent.click(button('보내기'));
   }
 
   it('joins the answer to the thread, moves the focus to it and empties the box', async () => {
@@ -313,7 +315,7 @@ describe('one inquiry', () => {
     answer();
     const joined = await screen.findByText('더', { selector: 'li p' });
     await waitFor(() => expect(joined.closest('li')).toHaveFocus());
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: '추가 문의' })).toHaveValue('');
     expect(screen.getByText('답변 준비 중')).toBeVisible();
     expect(calls.at(-1)?.body).toEqual({ body: '더' });
   });
@@ -322,8 +324,8 @@ describe('one inquiry', () => {
     stubBff({ [DETAIL]: [detail()], [REPLY]: [refused(500, 'INTERNAL')] });
     await open();
     answer();
-    expect(await screen.findByText('답글을 보내지 못했어요')).toBeVisible();
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('더');
+    expect(await screen.findByText('추가 문의를 보내지 못했어요')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: '추가 문의' })).toHaveValue('더');
   });
 
   it('says when an answer over the limit can be sent again, and keeps its text', async () => {
@@ -334,13 +336,13 @@ describe('one inquiry', () => {
     stubBff({ [DETAIL]: [detail()], [REPLY]: [limited, refused(500, 'INTERNAL')] });
     await open();
     answer();
-    expect(await screen.findByText('지금은 답글을 더 보낼 수 없어요')).toBeVisible();
+    expect(await screen.findByText('지금은 추가 문의를 더 보낼 수 없어요')).toBeVisible();
     expect(screen.getByText(/오후 9:10부터 다시 보낼 수 있어요/)).toBeVisible();
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('더');
+    expect(screen.getByRole('textbox', { name: '추가 문의' })).toHaveValue('더');
 
     // The next try fails for another reason, so the time goes.
-    fireEvent.click(button('답글 보내기'));
-    expect(await screen.findByText('답글을 보내지 못했어요')).toBeVisible();
+    fireEvent.click(button('보내기'));
+    expect(await screen.findByText('추가 문의를 보내지 못했어요')).toBeVisible();
     expect(screen.queryByText(/오후 9:10부터/)).toBeNull();
   });
 
@@ -353,11 +355,11 @@ describe('one inquiry', () => {
     answer();
     expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
     expect(screen.getByText('닫힘')).toBeVisible();
-    const box = screen.getByRole('textbox', { name: '답글' });
+    const box = screen.getByRole('textbox', { name: '추가 문의' });
     expect(box).toHaveValue('더');
     await waitFor(() => expect(box).toHaveFocus());
     expect(box).toHaveAccessibleDescription('문의가 닫혀서 보내지 못했어요.');
-    expect(screen.queryByRole('button', { name: '답글 보내기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '보내기' })).toBeNull();
   });
 
   it('goes on with the refused answer in a new inquiry, once and not in the address', async () => {
@@ -371,7 +373,9 @@ describe('one inquiry', () => {
     await screen.findByText('처음 글');
     answer();
     await screen.findByText('문의가 닫혀서 보내지 못했어요.');
-    fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더요' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '추가 문의' }), {
+      target: { value: '더요' },
+    });
     fireEvent.click(button('새 문의로 이어 쓰기'));
     expect(mockPush).toHaveBeenCalledWith('/support/inquiries/new?category=SEASON&related=e3');
     cleanup();
@@ -442,7 +446,7 @@ describe('one inquiry', () => {
     await open();
     answer();
     expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('더');
+    expect(screen.getByRole('textbox', { name: '추가 문의' })).toHaveValue('더');
     expect(screen.queryByRole('button', { name: '새 문의로 이어 쓰기' })).toBeNull();
   });
 
@@ -472,7 +476,7 @@ describe('one inquiry', () => {
     const closed = { ...ticket('t1', 'CLOSED'), emailReplyConsent: false };
     stubBff({ [DETAIL]: [detail()], [MAIL]: [ok({ ticket: closed })] });
     await open();
-    const box = screen.getByRole('textbox', { name: '답글' });
+    const box = screen.getByRole('textbox', { name: '추가 문의' });
     fireEvent.change(box, { target: { value: '쓰던 글' } });
     const mail = screen.getByRole('switch');
     fireEvent.click(mail);
@@ -717,8 +721,10 @@ describe("a restricted member's inquiries", () => {
       });
       render(<InquiryDetailPageClient id="t1" justSent={false} />);
       await screen.findByText('처음 글');
-      fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더' } });
-      fireEvent.click(button('답글 보내기'));
+      fireEvent.change(screen.getByRole('textbox', { name: '추가 문의' }), {
+        target: { value: '더' },
+      });
+      fireEvent.click(button('보내기'));
       expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
       expect(screen.queryAllByRole('button', { name: '새 문의로 이어 쓰기' })).toHaveLength(
         goesOn ? 1 : 0,
@@ -761,10 +767,12 @@ describe("a restricted member's inquiries", () => {
       });
       render(<InquiryDetailPageClient id="t1" justSent={false} />);
       await screen.findByText('처음 글');
-      fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더' } });
-      fireEvent.click(button('답글 보내기'));
+      fireEvent.change(screen.getByRole('textbox', { name: '추가 문의' }), {
+        target: { value: '더' },
+      });
+      fireEvent.click(button('보내기'));
       expect(await screen.findByRole('link', { name: action })).toHaveAttribute('href', path);
-      const box = screen.getByRole('textbox', { name: '답글' });
+      const box = screen.getByRole('textbox', { name: '추가 문의' });
       expect(box).toHaveValue('더');
       expect(box).toHaveAccessibleDescription(reason);
       expect(screen.queryByRole('button', { name: '새 문의로 이어 쓰기' })).toBeNull();
@@ -777,6 +785,6 @@ describe("a restricted member's inquiries", () => {
     expect(await screen.findByText('처음 글')).toBeVisible();
     expectRestrictedFrame();
     expect(screen.getByText('문의를 보냈어요.')).toBeVisible();
-    expect(screen.getByRole('textbox', { name: '답글' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: '추가 문의' })).toBeEnabled();
   });
 });

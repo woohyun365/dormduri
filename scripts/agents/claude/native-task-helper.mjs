@@ -1734,6 +1734,34 @@ function evidenceSourceWarnings(root, subject, runnerEvidence, selectionBasisRef
   });
   return warnings;
 }
+// The subject paths that name nothing: not in the working tree (ignored files and directories are there too), not in HEAD
+// and not in its history, which holds the deleted ones. The history is read only for a path the first two do not have.
+function absentSubjectPaths(root, paths) {
+  // By the names the directories list: a file system that folds case also finds a path in another case, which git does not.
+  // A name can be stored in a decomposed form, a subject path cannot.
+  const inTree = (path) => {
+    try {
+      return path
+        .split('/')
+        .every((name, index, names) =>
+          readdirSync(join(root, ...names.slice(0, index))).some(
+            (entry) => entry.normalize() === name,
+          ),
+        );
+    } catch {
+      return false;
+    }
+  };
+  return paths.filter(
+    (path) =>
+      !inTree(path) &&
+      !gitOutput(root, ['ls-tree', '--name-only', 'HEAD', '--', literalPathspec(path)]).length &&
+      !gitOutput(root, [
+        ...['log', '-1', '--full-history', '--format=%H', 'HEAD', '--'],
+        literalPathspec(path),
+      ]).length,
+  );
+}
 function completenessWarnings(root, subject, verification, evidence = {}) {
   const warnings = [];
   if (subject.requirements) {
@@ -1762,6 +1790,11 @@ function completenessWarnings(root, subject, verification, evidence = {}) {
       `lifecycle-draft-verification-placeholder: ${subject.lifecycleDraft} still has a placeholder in its ## ${VERIFICATION_HEADING} section (${placeholders.join(', ')}); write what was run before registering, because the reviewer reads the section as it is`,
     );
   if (subject.settlement !== 'parent-adjudication') return warnings;
+  const absent = absentSubjectPaths(root, subject.selectionPaths);
+  if (absent.length)
+    warnings.push(
+      `subject-path-absent: ${absent.join(', ')} ${absent.length === 1 ? 'is' : 'are'} not in the working tree, HEAD or its history, so the reviewer finds nothing there; correct the path, written from the repository root, or take it out`,
+    );
   // The changed files a snapshot binds (tracked or untracked, never ignored) under the subject paths.
   const changed = execFileSync(
     'git',

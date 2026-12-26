@@ -15,6 +15,7 @@ import { PageSection } from '@/screens/ui/frame';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
+  appealCopy,
   recordsCopy,
   reportDetailCopy,
   reportReasonLabels,
@@ -23,16 +24,16 @@ import {
   reportTitle,
 } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
-import { AppealPart, Facts, FactsSkeleton, RecordMissing } from './RecordParts';
+import { AppealPart, Facts, FactsSkeleton, RecordMissing, toSentAppeal } from './RecordParts';
 import { stageTones } from './RecordsScreen';
 
 const stageOrder: readonly ReportRow['stage'][] = ['RECEIVED', 'IN_REVIEW', 'RESOLVED'];
 
 // One report the member made (/account/records/reports/[id], Owner OUX-Q25), where its row and its notifications
-// open. Its stages stand on top with the day each began; a resolved report tells the coarse result only, never who
-// was limited, how or for how long (docs/policies/incident-enforcement.md 신고자 결과 알림), and leads to an appeal
-// against it (APPEAL with REPORT_RESULT) or to the appeal already written. What the member sent closes the page. A
-// report the member cannot see reads as not found.
+// open. It names whom the member reported. Its stages stand on top with the day each began; a resolved report tells the
+// coarse result only, never which measure the reported member got or for how long
+// (docs/policies/incident-enforcement.md 신고인 고지), and leads to an appeal against it (APPEAL with REPORT_RESULT) or to
+// the appeal already written. What the member sent closes the page. A report the member cannot see reads as not found.
 export function ReportDetailScreen({
   report,
   unreadCount,
@@ -144,9 +145,8 @@ function Parts({ report }: { report: ReportDetail }) {
             />
           </PageSection>
           <AppealPart
-            appeal={report.appeal}
-            hint={copy.appeal.hint}
-            action={copy.appeal.action}
+            appeal={toSentAppeal(report.appeal)}
+            line={appealCopy.answered}
             href={reportAppealPath(report.id)}
           />
         </>

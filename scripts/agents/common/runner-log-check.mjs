@@ -27,6 +27,10 @@
 // `ci-targets-missing`), and each has to be in the CI target list that a record of this round points at (a JSON file whose
 // `schema` is `evidence-selector-ci-targets/v1`: `ci-list-missing`, `ci-target-unknown`). The names alone are compared,
 // not whether the target does what the `check` text says. A check with no row in the CI plan is not a `ci` row.
+// A run plan and a CI target list are made for one commit (`head`). One a record of this round points at that was made at
+// another commit than the HEAD of the repository is `evidence-of-another-commit`. Without a `head` in it, or without a HEAD
+// to read, it is the warning `evidence-commit-unknown`. The commit alone is compared: a change that is not committed is
+// not seen. Those of a carried record are of the commit of its round and are left to the carry rules below.
 // A carried record (`carriedFrom`, the review id of the round that made its log) is taken only with a carry basis
 // (`--carry-basis`, written by Claude review-run) that names that round (C1 `carry-basis-missing`), when that round's
 // runner file holds the same record and its outputs are unchanged since (C2 `carried-record-mismatch`), its log starts
@@ -673,6 +677,53 @@ function jsonOutputs(root, records, schema) {
   return found;
 }
 
+// The records of this round: a carried one leaves its place, so the others keep the number they have in the evidence.
+const ownRecords = (evidence) =>
+  evidence.records.map((record) => (record?.carriedFrom === undefined ? record : null));
+
+// The commit the repository is at, or null when there is none to read.
+function headCommit(root) {
+  const run = spawnSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], {
+    encoding: 'utf8',
+  });
+  return run.status === 0 ? run.stdout.trim() : null;
+}
+
+// The files the evidence selector makes for one commit, with what a violation calls them.
+const COMMIT_FILES = [
+  [RUN_PLAN_SCHEMA, 'run plan'],
+  [CI_TARGETS_SCHEMA, 'CI target list'],
+];
+
+// The run plans and CI target lists of this round that were made at another commit, or at one that cannot be told.
+function commitChecks(root, evidence) {
+  const violations = [];
+  const warnings = [];
+  const files = COMMIT_FILES.flatMap(([schema, name]) =>
+    jsonOutputs(root, ownRecords(evidence), schema).map((file) => ({ ...file, name })),
+  );
+  if (!files.length) return { violations, warnings };
+  const head = headCommit(root);
+  for (const { record, path, value, name } of files) {
+    const made = typeof value.head === 'string' && value.head ? value.head : null;
+    if (made === null || head === null)
+      warnings.push({
+        record,
+        kind: 'evidence-commit-unknown',
+        path,
+        detail: `${made === null ? `the ${name} does not name the commit it was made at (head)` : `the HEAD of ${root} cannot be read`}: whether it is the ${name} of this commit is not known`,
+      });
+    else if (made !== head)
+      violations.push({
+        record,
+        kind: 'evidence-of-another-commit',
+        path,
+        detail: `the ${name} was made at ${made} and HEAD is ${head}: what it chose is for that commit, so make it again at this one`,
+      });
+  }
+  return { violations, warnings };
+}
+
 // The gaps rows of the run plans the records point at.
 export const runPlanGaps = (root, records) =>
   jsonOutputs(root, records, RUN_PLAN_SCHEMA).flatMap(({ record, path, value }) =>
@@ -720,11 +771,9 @@ function ciGapChecks(root, evidence) {
   // The run plans above are those of the carried records too: a round that carries one copies its rows. A CI target list
   // is the one of its commit, so a carried record's is left out. With more than one list a name has to be in each. A
   // change whose CI runs no target has a list without a name.
-  const lists = jsonOutputs(
-    root,
-    evidence.records.filter((record) => record?.carriedFrom === undefined),
-    CI_TARGETS_SCHEMA,
-  ).filter(({ value: { targets } }) => isCiTargets(targets) || isDeepStrictEqual(targets, []));
+  const lists = jsonOutputs(root, ownRecords(evidence), CI_TARGETS_SCHEMA).filter(
+    ({ value: { targets } }) => isCiTargets(targets) || isDeepStrictEqual(targets, []),
+  );
   const list = lists.length
     ? {
         path: lists[0].path,
@@ -783,7 +832,10 @@ export function checkRunnerLog({ root, header, evidence, basis }) {
         violations.push({ record: index, ...found });
     }
   });
+  const commits = commitChecks(root, evidence);
+  warnings.push(...commits.warnings);
   violations.push(
+    ...commits.violations,
     ...runPlanGapChecks(root, evidence),
     ...gapReceiverChecks(evidence),
     ...ciGapChecks(root, evidence),
@@ -939,10 +991,12 @@ function format(result) {
     ({ record, gap, kind, path, fragment, detail, suggestion }) =>
       `${place({ record, gap })}\t${kind}\t${path ?? (fragment === undefined ? '' : `\`${fragment}\``)}\t${detail}${suggestion === undefined ? '' : `; use \`${suggestion}\``}`,
   );
-  for (const { record, kind, path, line, fragment, detail } of result.warnings)
+  for (const { record, kind, path, line, fragment, detail } of result.warnings) {
+    const at = line === undefined ? path : `${path}:${line}`;
     lines.push(
-      `record ${record}\twarning ${kind}\t${path === undefined ? `\`${fragment}\`` : `${path}:${line}`}\t${detail}`,
+      `record ${record}\twarning ${kind}\t${path === undefined ? `\`${fragment}\`` : at}\t${detail}`,
     );
+  }
   for (const reason of result.reasons ?? []) lines.push(`reason\t${reason}`);
   lines.push(
     Object.entries(result.summary)

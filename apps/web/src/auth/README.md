@@ -19,6 +19,7 @@ apps/web/src/auth/
   hooks/               # 여러 흐름이 함께 쓰는 session·page gate·redirect·대기 시간·이메일 코드·초점 hook과 page 이동
   model/               # session 확인 상수 (칸 검사는 화면 model: 비밀번호 확인 칸은 @/screens/ui/model/passwordConfirm)
   test-support/        # test·story 전용 인증 메일 렌더 결과 (제품 code는 import하지 않음)
+  RestrictedMark.tsx   # 정지 표시 cookie를 읽어 layout의 page에 넘기는 server component
   flows/
     login/             # /login controller
     find-email/        # /find-email controller
@@ -54,8 +55,14 @@ apps/web/src/auth/
   `useAuthSession`이 확인을 한 번 더 해 같은 gate를 지난다. 다른 403은 알리지 않는다. 그래서 화면은 이 거부를 따로 처리하지 않아도 된다.
   스스로 `/restricted`로 보내는 화면(비밀번호 변경, 탈퇴, 로그인한 기기, 재동의)은 그대로 둔다. 정지 중에도 열리는 새 문의 화면은 gate가
   옮기지 않으므로 스스로 보내야 한다.
+- 정지 표시 cookie(AU-R164, `auth-restricted`)는 첫 화면의 틀만 고르고, 로그인 cookie가 함께 있을 때만 쓴다. 정지라고 답한 로그인과 session 확인의 BFF가 값 없는
+  표시로 남기고, 정지가 아니라는 답과 로그인을 끝내는 답이 지운다. 표시의 수명은 로그인과 갱신이 정하고 그때의 갱신 cookie와 같다. 갱신 없이 정지를 처음 안 확인이
+  남긴 표시는 다음 갱신까지 브라우저와 함께 끝난다. 정지 중에 열리는 `/support`는 layout이 `RestrictedMark`로 읽어 넘기고 `useAuthSession`의 `expectsRestriction`이
+  이 탭의 첫 확인이 답하기 전에만 써서 처음부터 정지 틀로 그린다. 정지 중에 닫힌 알림함(`/notifications`)은 Proxy(`src/proxy.ts`)가 같은 주소에서 `/restricted`
+  화면을 그리고, 그 화면의 확인이 정지라고 답하면 `/restricted`로 옮기고 아니라고 답하면 알림함을 다시 연다(`useRestrictedOnly`). 로그인이 끝났으면 표시가 없을
+  때처럼 로그인 뒤 알림함으로 돌아온다. 그래서 알림함 자체는 요청을 읽지 않고 build 때 한 번 그린다. 표시만 보고 회원을 다른 page로 보내거나 자료를 읽지 않는다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
-- session 확인과 갱신의 BFF는 로그인 cookie가 든 요청에만 cookie를 지우는 답을 보낸다. 로그아웃과 비밀번호 재설정은 끝나면 늘 지운다.
+- session 확인과 갱신의 BFF는 로그인 cookie가 든 요청에만 로그인 cookie를 지우는 답을 보낸다. 로그아웃과 비밀번호 재설정은 끝나면 늘 지운다.
 - 15분 access cookie는 session 확인만 갱신한다(AU-R16·AU-R76). 그래서 로그인한 page의 자기 읽기(기기 목록, 재동의 문서)는 session
   확인이 로그인을 말한 뒤에 시작하고(`useSignedInPage`의 `signedIn`), 계정·재동의 호출(`accountApi`·`reconsentApi`)과 다른 기능의 로그인한 호출(`signedInRequest`)이
   401을 받으면 session 확인을 한 번 거쳐 다시 부른다(`api/session-renewal.ts`). 401은 확인이 로그아웃을 말할 때만 남고, 확인이 답하지 못하면 로그인이

@@ -8,7 +8,8 @@
 // `.artifacts/tools/plan-impact/<spec directory name>/`. `--compare` names the judgment table an earlier run recorded:
 // a run that judges other lines, or the same lines otherwise, fails. Exit 1 when any check fails; exit 2 without output
 // for usage errors and inputs that cannot be read (invalid JSON or config, malformed line ranges, an untracked file or a
-// recorded table that cannot be read) and for a selection value of impact.json that takes no file (selectionNotices).
+// recorded table that cannot be read) and for a selection value of impact.json or a subject of consumers.tsv that takes no
+// file (selectionNotices).
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -169,7 +170,9 @@ export function lineCount(root, path) {
 //   contract-targets.tsv selector<TAB>class<TAB>blocks|file<TAB>reason   blocks: path | path:N | path:N-M |
 //                       path#Heading; file: path only
 //   consumers.tsv       regex<TAB>class<TAB>subjects<TAB>reason   `@exports:<class>[:<path prefix>]` = exports of
-//                       the file targets in that class
+//                       the file targets in that class, whose files are its subjects (the third column is not read).
+//                       subjects: the files the row leaves out, comma-separated paths, a directory with its last `/`.
+//                       Each has to take a file like the values above; a pattern that flags no block is noted
 //   regression.tsv      path<TAB>lines<TAB>class<TAB>reason   review-cited lines that must stay covered
 //   controls.tsv        pattern name<TAB>revision or -<TAB>path   a file the pattern must hit: the version before the
 //                       change or, with `-`, a scanned file of the tree. Once the file is there every pattern needs a
@@ -407,9 +410,17 @@ function historyPaths(root) {
   );
 }
 
-// A selection value that takes no file looks like one without a hit: the scan finds nothing and nothing fails. Each value
-// has to take one of the files the scan reads, by the rule the scan or the block layer uses. A value that takes only
-// files of the history looks for what still names a deleted file, so it is noted and stays valid.
+// A consumer row that starts with this looks for the exports of the file targets, and those modules are its subjects.
+const EXPORTS = '@exports:';
+const consumerSubjects = (cell = '') => cell.split(',').filter(Boolean).map(toPosix);
+// Whether a consumer row leaves a path out: a subject is the path itself or a directory with its last `/`.
+const takesSubject = (subject) => (path) =>
+  path === subject || (subject.endsWith('/') && path.startsWith(subject));
+
+// A selection value that takes no file looks like one without a hit: the scan finds nothing and nothing fails, or a
+// consumer row leaves out nothing. Each value has to take one of the files the scan reads, by the rule the scan or the
+// block layer uses. A value that takes only files of the history looks for what still names a deleted file, so it is noted
+// and stays valid.
 function selectionNotices(root, spec, files) {
   const values = [
     ['universe', spec.universe, (glob) => (path) => globMatch(path, glob)],
@@ -428,10 +439,18 @@ function selectionNotices(root, spec, files) {
     ],
     ['blockFiles.extensions', spec.blockExtensions, (extension) => blockExtension([extension])],
     ['blockFiles.names', spec.blockNames, (name) => (path) => path === name],
+    [
+      'subject',
+      spec.consumers
+        .filter(([pattern]) => !pattern.startsWith(EXPORTS))
+        .flatMap(([, , subjects]) => consumerSubjects(subjects)),
+      takesSubject,
+      'consumers.tsv',
+    ],
   ];
-  const empty = values.flatMap(([field, list, takes]) =>
+  const empty = values.flatMap(([field, list, takes, table]) =>
     list
-      .map((value) => ({ name: `${field} ${value}`, takes: takes(value) }))
+      .map((value) => ({ name: `${field} ${value}`, table, takes: takes(value) }))
       .filter((value) => !files.some(value.takes)),
   );
   if (!empty.length) return [];
@@ -441,12 +460,15 @@ function selectionNotices(root, spec, files) {
     throw new Error(
       wrong
         .map(
-          ({ name }) =>
-            `impact.json: ${name} takes no file the scan reads and none the history of HEAD had; a path is written from the repository root`,
+          ({ name, table }) =>
+            `${table ?? 'impact.json'}: ${name} takes no file the scan reads and none the history of HEAD had; a path is written from the repository root${table ? ', a directory with its last /' : ''}`,
         )
         .join('\n'),
     );
-  return empty.map(({ name }) => `${name} takes no file now, only one the history of HEAD had`);
+  return empty.map(
+    ({ name, table }) =>
+      `${table ? `${table}: ` : ''}${name} takes no file now, only one the history of HEAD had`,
+  );
 }
 
 // Line layer, step 1: pattern hits, import lines into the target modules and anchor links into the target
@@ -736,6 +758,7 @@ function headingRange(lines, heading) {
 // contains.
 export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) {
   const errors = [];
+  const notices = [];
   const passive = spec.passive;
   const ownedOnlyRules = spec.otherOwners;
   const ruleClass = (path) => ruleFor(path, spec.rules)?.cls ?? null;
@@ -845,16 +868,16 @@ export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) 
     if (!hit.length) errors.push(`selector matches no block: ${selector}`);
     for (const block of hit) flag(path, block, classSet(cls), 'contract');
   }
-  for (const [rawPattern, cls, rawSubjects = '', reason] of spec.consumers) {
+  for (const [rawPattern, cls, rawSubjects, reason] of spec.consumers) {
     if (!knownClasses(cls) || !reason?.trim()) {
       errors.push(`consumer ${rawPattern}: bad class or empty reason`);
       continue;
     }
     let pattern = rawPattern;
-    let subjects = rawSubjects.split(',').filter(Boolean).map(toPosix);
-    if (pattern.startsWith('@exports:')) {
+    let subjects = consumerSubjects(rawSubjects);
+    if (pattern.startsWith(EXPORTS)) {
       // `@exports:<class>[:<path prefix>]`: export names of the file targets in that class (under the prefix).
-      const [target, prefix = ''] = pattern.slice('@exports:'.length).split(':');
+      const [target, prefix = ''] = pattern.slice(EXPORTS.length).split(':');
       const modules = fileTargets
         .filter((t) => classSet(t.cls).has(target) && t.path.startsWith(toPosix(prefix)))
         .map((t) => t.path);
@@ -875,20 +898,27 @@ export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) 
       subjects = modules;
     }
     const regex = unicodeRegExp(pattern);
+    let hit = false;
     for (const path of files) {
-      if (subjects.some((s) => path === s || (s.endsWith('/') && path.startsWith(s)))) continue;
+      if (subjects.some((subject) => takesSubject(subject)(path))) continue;
       const fileLines = splitLines(texts.get(path));
       for (const block of blocks.get(path) ?? []) {
         if (fileLines.slice(block[0] - 1, block[1]).some((line) => regex.test(line))) {
           flag(path, block, classSet(cls), 'consumer');
+          hit = true;
         }
       }
     }
+    // A pattern nobody uses and a wrong one look the same, so this fails nothing.
+    if (!hit)
+      notices.push(
+        `consumers.tsv: ${rawPattern} matches no line of a block outside its subjects; check the pattern, or nothing uses it`,
+      );
   }
   const flagged = [...flags.values()].sort((a, b) =>
     a.path !== b.path ? (a.path < b.path ? -1 : 1) : a.start - b.start || a.end - b.end,
   );
-  return { files, blocks, flagged, fileTargets, errors };
+  return { files, blocks, flagged, fileTargets, errors, notices };
 }
 
 // Regression list: every review-cited line must sit in a block flagged with at least one expected class.
@@ -1022,11 +1052,12 @@ export function runImpact({ root, specDirectory, recorded = null }) {
       )
     : null;
   const files = [...tracked, ...(ignored?.files ?? [])];
-  const notices = selectionNotices(root, spec, files);
+  const selection = selectionNotices(root, spec, files);
   const scanned = scan(root, spec, files);
   const controls = controlHits(root, spec, scanned.texts);
   const lines = lineInventory(root, spec, scanned);
   const blocks = blockInventory(root, spec, lines, files);
+  const notices = [...selection, ...blocks.notices];
   const judgments = judgmentRows(scanned, lines);
   const compared = before && compareRecord(judgments, before);
   const regression = regressionCheck(root, spec, blocks, lines);

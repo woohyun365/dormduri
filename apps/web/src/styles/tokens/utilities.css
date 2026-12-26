@@ -343,6 +343,28 @@
   }
 }
 
+/* A box to write in with the one button of its form (screens/ui/form/TextAreaField.tsx). On a phone the row gives the
+   button its own width and the box the rest, and the box starts at one line, grows to about seven and scrolls then.
+   From sm, and in a browser that cannot size a box by its words, it is the large box. */
+@utility composer-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@utility composer-box {
+  min-height: --spacing(36);
+  max-height: --spacing(96);
+  padding-block: --spacing(2.5);
+
+  @variant max-sm {
+    @supports (field-sizing: content) {
+      min-height: var(--spacing-target-primary);
+      max-height: --spacing(50);
+      padding-block: --spacing(2);
+      resize: none;
+    }
+  }
+}
+
 /* What a page still reads from the service (screens/ui/feedback/Skeleton.tsx, fe.ds.loading-skeleton): a bar for one line
    of the text around it, a spot for a round mark. Both turn visible 0.3 seconds after they are put on the page, so a
    quick read shows neither; the wait is not a motion, so reduced motion keeps it. From then on they all glow together,

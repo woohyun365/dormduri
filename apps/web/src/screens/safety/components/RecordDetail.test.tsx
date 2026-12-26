@@ -52,7 +52,7 @@ describe('ReportDetailScreen', () => {
     expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, 'step', null]);
     expect(steps[2]).toHaveTextContent('아직이에요');
     expect(screen.queryByText('처리 결과')).toBeNull();
-    expect(screen.queryByRole('link', { name: '결과에 이의 신청' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
     expect(screen.getByText('남긴 설명이 없어요')).toBeVisible();
   });
 
@@ -85,7 +85,7 @@ describe('ReportDetailScreen', () => {
     render(<ReportDetailScreen report={ready(resolved)} unreadCount={0} palette="dark" />);
 
     expect(screen.getByText('검토했지만 추가 조치는 하지 않았습니다')).toBeVisible();
-    expect(screen.getByRole('link', { name: '결과에 이의 신청' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^이의 신청하기/ })).toHaveAttribute(
       'href',
       '/support/inquiries/new?category=APPEAL&appeal=REPORT_RESULT&related=r3',
     );
@@ -105,7 +105,7 @@ describe('ReportDetailScreen', () => {
     const written = screen.getByRole('link', { name: /보낸 이의 신청/ });
     expect(written).toHaveAttribute('href', '/support/inquiries/q7');
     expect(written).toHaveTextContent('답변 준비 중');
-    expect(screen.queryByRole('link', { name: '결과에 이의 신청' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
   });
 
   it('reads a report it cannot show as not found, with the way back to the records', () => {
@@ -134,7 +134,7 @@ describe('MeasureDetailScreen', () => {
       );
 
       expect(screen.getByText('광고성 요청을 반복하면 그 시즌 매칭을 2주 제한해요.')).toBeVisible();
-      expect(screen.getByRole('link', { name: '이의 신청' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: /^이의 신청하기/ })).toHaveAttribute(
         'href',
         `/support/inquiries/new?category=APPEAL&appeal=${kind}&related=e3`,
       );
@@ -160,7 +160,7 @@ describe('MeasureDetailScreen', () => {
       );
       expect(screen.getByText(state)).toBeVisible();
       expect(screen.getByText(words)).toBeVisible();
-      expect(screen.queryByRole('link', { name: '이의 신청' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
 
       const appeal = { inquiryId: 'q8', status: 'RESOLVED', sentAt: '12월 11일' } as const;
       rerender(
