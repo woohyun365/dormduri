@@ -251,7 +251,7 @@ overrides:
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.9
   '@swc/cli>minimatch': 11.0.21
   '@nestjs/cli>minimatch': 11.0.22
-  nx>minimatch: 11.0.21
+  nx>minimatch: 11.0.22
   '@sentry/bundler-plugins>rollup': '-'
   '@sentry/bundler-plugins>webpack': '-'
 
@@ -11987,7 +11987,7 @@ snapshots:
 
   brace-expansion@5.1.6:
     dependencies:
-      balanced-match: 4.0.4
+      balanced-match: 4.0.3
 
   braces@3.0.3:
     dependencies:
@@ -14102,7 +14102,7 @@ snapshots:
       lines-and-columns: 2.0.3
       log-symbols: 4.1.0
       mimic-fn: 2.1.0
-      minimatch: 11.0.21
+      minimatch: 11.0.22
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0
