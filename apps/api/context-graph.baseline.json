@@ -1,10 +1,10 @@
 {
   "upward": [],
   "nonPublic": [
-    "social-safety/blocks/policies/block-target-policy.evaluator.ts -> matching/season-participants/application/season-participants.service.ts",
-    "social-safety/blocks/policies/block-target-policy.evaluator.ts -> matching/season-participants/participants/season-participant-records.ts",
-    "social-safety/blocks/policies/block-target-policy.evaluator.ts -> matching/seasons/runtime/campus-service-state.query.ts",
-    "social-safety/blocks/queries/block-list.query.ts -> matching/season-participants/participants/season-participant-records.ts",
+    "safety/blocks/policies/block-target-policy.evaluator.ts -> matching/season-participants/application/season-participants.service.ts",
+    "safety/blocks/policies/block-target-policy.evaluator.ts -> matching/season-participants/participants/season-participant-records.ts",
+    "safety/blocks/policies/block-target-policy.evaluator.ts -> matching/seasons/runtime/campus-service-state.query.ts",
+    "safety/blocks/queries/block-list.query.ts -> matching/season-participants/participants/season-participant-records.ts",
     "user/account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> compliance/retention/retained-identities/retained-identity-decision.policy.ts",
     "user/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts -> compliance/retention/retained-identities/retained-identity-decision.policy.ts",
     "user/account-lifecycle/account-deletion/request-account-deletion.command.ts -> compliance/retention/archive-jobs/create-deletion-archive-jobs.command.ts",

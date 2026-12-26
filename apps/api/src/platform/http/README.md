@@ -75,7 +75,7 @@ contains the resolved localized message. Actual shared-schema and HTTP privacy t
 be reviewed field-by-field rather than regenerated to hide differences.
 
 Auth metadata extraction belongs to `platform/security/access/auth-request-context.decorator.ts`; the realtime ticket route
-(`auth/realtime-tickets/`) reads its rate-limit IP through the same extraction, so it is the HTTP trust address. Controllers receive context values/IP strings rather than native requests. Actor and
+(`user/auth/realtime-tickets/`) reads its rate-limit IP through the same extraction, so it is the HTTP trust address. Controllers receive context values/IP strings rather than native requests. Actor and
 domain-context carriers are structural; only guards that read path values require a `params` field.
 [`request-context-binding.spec.ts`](../../app/request-context-binding.spec.ts) (assembly-root test beside `app.module.ts`) locks the
 independent HTTP/realtime proxy settings, metadata and token forwarding, actor identity and ticket rate-limit behavior.

@@ -23,11 +23,11 @@ API spec 책임 분리 전 기준선은 총 439개였다. 파일 수 자체보�
 
 500줄 이상 spec은 LOC만으로 나누지 않고 use-case 경계를 확인했다.
 
-- `matches/match-history`: materialization부터 조회까지 하나의 history lifecycle을 검증한다.
-- `seasons/season-transition`: 시즌 상태 전이 transaction과 후속 정리를 함께 검증한다.
-- `matches/unmatch`: pair unmatch lifecycle을 검증한다.
-- `notifications/notifications`: notification outbox부터 inbox projection까지 하나의 전달 lifecycle을 검증한다.
-- `social-safety/social-safety-block`: block/unblock lifecycle과 연관 surface 차단을 검증한다.
-- `matches/matches`: request/accept/cancel로 이어지는 match request lifecycle을 검증한다.
+- `matching/matches/match-history`: materialization부터 조회까지 하나의 history lifecycle을 검증한다.
+- `matching/seasons/season-transition`: 시즌 상태 전이 transaction과 후속 정리를 함께 검증한다.
+- `matching/matches/unmatch`: pair unmatch lifecycle을 검증한다.
+- `engagement/notifications/notifications`: notification outbox부터 inbox projection까지 하나의 전달 lifecycle을 검증한다.
+- `safety/social-safety-block`: block/unblock lifecycle과 연관 surface 차단을 검증한다.
+- `matching/matches/matches`: request/accept/cancel로 이어지는 match request lifecycle을 검증한다.
 
 반면 account deletion 파일은 계정 삭제, 시즌 철회, registration 경합, retention 폐기가 섞여 있어 각 journey로 분리했다.

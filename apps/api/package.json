@@ -28,8 +28,8 @@
       "default": "./dist/matching/*.js"
     },
     "#safety/*.js": {
-      "dormduri-source": "./src/social-safety/*.ts",
-      "default": "./dist/social-safety/*.js"
+      "dormduri-source": "./src/safety/*.ts",
+      "default": "./dist/safety/*.js"
     },
     "#api-test/*.js": {
       "dormduri-source": "./test/*.ts"

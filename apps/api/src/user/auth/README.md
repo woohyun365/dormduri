@@ -84,7 +84,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - Login account lock은 Postgres `LoginAttempt`의 5회/5분 기준이고, network throttle은 trusted `request.ip` 기준 30회/1분 burst와 120회/10분 sustained bucket이다.
 - Password reset 성공은 grant consume, password update, session revoke와 함께 같은 serializable transaction에서 해당 subject의 `LoginAttempt`를 제거한다.
 - HMAC lookup dimension은 `AUTH_PERSISTENCE_HMAC_KEY_VERSION:digest` 형식이며 key version과 secret을 함께 rotation한다. raw email/IP/UA를 metric label이나 security event dimension에 저장하지 않는다.
-- Signup(가입 command는 `account-lifecycle/registration/`)은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 serializable transaction으로 commit한다.
+- Signup(가입 command는 `user/account-lifecycle/registration/`)은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 serializable transaction으로 commit한다.
 - Change Password는 password CAS, 기존 session 전체 revoke, replacement session, mail outbox, 필수 audit을 하나의 serializable transaction으로 commit한다. 두 흐름 모두 credential만 반영되는 부분 성공 contract를 만들지 않는다.
 - 이메일 확인 비밀번호 변경(AU-R157)은 로그인 회원의 자기 확인된 주소로 code를 보내고(`send-change-password-code`), 확인하면 그
   회원·주소·목적 `CHANGE_PASSWORD`에 묶인 grant를 주며(`verify-change-password-code`), `change-password/email-code`가 그 grant를
@@ -106,7 +106,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - `AuthModule` provider/export list는 `composition/auth.providers.ts`, `composition/auth.exports.ts`가 소유한다. `APP_GUARD` 등록 순서는 AuthLoginThrottlerGuard → AuthenticatedUserGuard → AccountRequestThrottlerGuard로 유지한다. 첫 guard는 주소로, 마지막 guard는 앞 guard가 확인한 계정으로 센다.
 - Top-level `queries/`, `policies/`, `repositories` transition structure는 두지 않는다. Query/policy/repository는 각 owning slice 내부 파일명으로 둔다.
 - Opaque session token primitive는 `sessions/opaque-token.ts`, password hash helper는 `credentials/password-hashing/password-hash.ts`가 canonical owner다.
-- `application/auth-use-cases.service.ts` bucket은 두지 않는다. Workflow orchestration은 `verification/`, `credentials/`, `sessions/` slice-local use-case provider가 소유한다(가입은 `account-lifecycle/registration/`).
+- `application/auth-use-cases.service.ts` bucket은 두지 않는다. Workflow orchestration은 `verification/`, `credentials/`, `sessions/` slice-local use-case provider가 소유한다(가입은 `user/account-lifecycle/registration/`).
 - Session lifecycle은 `sessions/` slice가 소유한다.
 - Verification/credentials use case는 각 slice가 소유한다.
 - Auth-local lifestyle parser와 generic `commands/` directory는 두지 않는다.
@@ -134,23 +134,23 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - 회원의 요청 제한(AU-R165): 확인 전의 주소 기준은 `login-attempts/network-throttle/`, 계정 기준은 `access/account-request-throttler.guard.ts`. Route의 기본값은 `AUTH_THROTTLE_LIMIT`이고, 이 값을 바꾸면 session을 실은 요청의 주소 상한도 같은 비율로 바뀐다. 거절은 `api_auth_member_throttle_total`에 범위로만 센다. 한도는 instance마다 memory에 둔다.
 - Audit/security event sanitize and persistence: `security-events/`.
 - Encrypted auth mail envelope, transactional outbox append, bounded dispatcher, and delivery lifecycle: `mail/`.
-- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/user/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`, drawn by the shared card in `../platform/mail/mail-*.ts`.
+- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/user/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`, drawn by the shared card in `../../platform/mail/mail-*.ts`.
 - Rendered auth mails kept as data for the Web mail preview, so the Web needs no renderer of its own (one JSON per mail with the subject, HTML and text; `nest build` does not compile them), kept equal to the renderer's output by `test/operations/auth-mail/auth-mail-render-fixtures.spec.ts`: `mail/__fixtures__/`.
 - Legal revision notice mail (`LEGAL_REVISION_NOTICE`): the outbox writer queues one row per member that has not withdrawn for a version the legal module hands over through the lifecycle sweep, at five mails a second counted over every notice mail not yet due (`availableAt`; a version's mails start the second after the last queued one), expiring at the effective instant. The dispatcher does not send a notice of a withdrawn version or to a member who withdrew before their mail's turn (account deletion ends the member's queued notices in its transaction; the dispatcher checks a mail it already claimed), and the outbox lag counts from `availableAt`. Document names, the public version address and the no-link body for the two documents without a public page: `mail/auth-mail-legal-notice.ts`.
-- Provider selection, auth mail tags and the monitoring wrapper: `adapters/email/`. SES payload/receipt mapping and the bounded provider error category: `../platform/mail/`.
+- Provider selection, auth mail tags and the monitoring wrapper: `adapters/email/`. SES payload/receipt mapping and the bounded provider error category: `../../platform/mail/`.
 - Shared response/user/session projection helpers: `mappers/`.
 - Auth table disposal tasks (session, login lock, verification code, code request log, security event): `operations/cleanup/auth-retention-disposal.tasks.ts`.
 - Verification/credential/password-hash/mail flow metrics: 각 owning slice의 `*-metrics.service.ts`(가입 metric은 `account-lifecycle`).
 - AuthModule metric definition catalog: `observability/auth-metric.definitions.ts`.
-- Auth route access matrix, domain context matrix, root-only/no-JWT architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-*-boundary.spec.ts`. Import 경계는 `architecture/contexts/context-graph.spec.ts`, `forwardRef` 금지는 `apps/api/eslint.config.mjs`.
-- Password policy source/import boundary: `architecture/domains/auth-password-policy-boundary.spec.ts`.
+- Auth route access matrix, domain context matrix, root-only/no-JWT architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/user/auth-*-boundary.spec.ts`. Import 경계는 `architecture/contexts/context-graph.spec.ts`, `forwardRef` 금지는 `apps/api/eslint.config.mjs`.
+- Password policy source/import boundary: `architecture/domains/user/auth-password-policy-boundary.spec.ts`.
 - Shared auth request/response/policy/session contracts: `packages/account/contract/src/auth/**`; public imports use the single `@repo/account-contract` entry only.
 
 ## Useful verification
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  test/architecture/domains/auth- \
+  test/architecture/domains/user/auth- \
   test/architecture/domains/user/auth-password-policy-boundary.spec.ts \
   test/architecture/security/auth-access-route-matrix.spec.ts \
   test/architecture/domain-context/domain-context-route-matrix.spec.ts \

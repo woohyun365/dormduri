@@ -72,7 +72,7 @@ export function memberWithdrawnAt(member: MemberStateRecord | null | undefined):
 }
 
 // The name other members see. A member who withdrew, and an account that is gone (null), show the withdrawn display of
-// privacy/deidentification/deidentified-display.policy.ts.
+// compliance/privacy/deidentification/deidentified-display.policy.ts.
 export function toMemberDisplayName(member: MemberDisplayNameRecord | null | undefined): string {
   return resolveProfileDisplayName({
     deletedOrDeidentified: !member,

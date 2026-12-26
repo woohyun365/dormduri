@@ -65,7 +65,7 @@
 - 재가입이 제한된 이메일(`docs/policies/incident-enforcement.md` IE-R5)의 가입 제출은 이미 가입된 이메일과 같은 응답으로 끝난다. 제한 행은
   탈퇴 transaction이 만들고, 가입 transaction이 계정을 만들기 직전에 대조한다.
 - Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.
-- 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
+- 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`user/auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
 - 탈퇴는 현재 등록한 참여자면 fail closed한다. 받아들인 탈퇴는 active account identity를 즉시 비식별화하고 user-facing product path로
   retained payload를 복원하지 않는다.
 - hold 원천을 더할 때는 `ACCOUNT_DELETION_HOLD_SOURCES`에 registry를 더하고 그 기록의 owner가 구현을 등록한다. 탈퇴 조회는 그 목록만 읽는다. 원천이

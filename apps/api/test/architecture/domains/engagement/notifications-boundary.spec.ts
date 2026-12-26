@@ -63,7 +63,7 @@ describe('notifications architecture boundary', () => {
     const forbidden = /from\s+['"].*notifications\/(?:outbox|mail|policies|mappers|commands)\//;
 
     expect(offendingFiles(join(apiSourceRoot, 'matching/chat'), forbidden)).toEqual([]);
-    expect(offendingFiles(join(apiSourceRoot, 'social-safety'), forbidden)).toEqual([]);
+    expect(offendingFiles(join(apiSourceRoot, 'safety'), forbidden)).toEqual([]);
     expect(offendingFiles(join(apiSourceRoot, 'matching/bookmarks'), forbidden)).toEqual([]);
     expect(offendingFiles(join(apiSourceRoot, 'engagement/support'), forbidden)).toEqual([]);
   });

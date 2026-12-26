@@ -33,14 +33,14 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
 ## Where to change members behavior
 
 - 기능 domain이 relation으로 고르거나 거르는 회원 열과 '활성 회원' 조건: `relations/member-relation.fragments.ts`.
-- 기능 domain이 읽는 회원 문맥 field나 목록 조건: `context/member-context.reader.ts`. 계정 module 안 읽기(`accounts/records/account-records.reader.ts`)와
+- 기능 domain이 읽는 회원 문맥 field나 목록 조건: `context/member-context.reader.ts`. 계정 module 안 읽기(`user/accounts/records/account-records.reader.ts`)와
   같은 field면 그 port를 재사용한다.
 - 재수출 surface: `current-user/`의 재수출 파일.
 
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/members src/matching/chat src/matching/matches src/matching/season-participants src/social-safety
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/members src/matching/chat src/matching/matches src/matching/season-participants src/safety
 pnpm --dir apps/api exec eslint src/user/members
 pnpm api:typecheck
 ```

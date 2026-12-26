@@ -36,17 +36,19 @@ test/integration/
 │   ├── integration-app.ts
 │   ├── integration-db.ts
 │   └── integration-suite.ts
-├── auth/
-│   ├── auth-lifecycle.integration.spec.ts
-│   ├── auth-service.integration-cases.ts
-│   ├── auth-users-transaction.integration-cases.ts
-│   └── verification/
-├── profiles/display-identity/
-├── chat/chat-lifecycle.integration.spec.ts
-├── retention/retention-lifecycle.integration.spec.ts
-├── roommate-search/roommate-search-lifecycle.integration.spec.ts
-├── season-participants/season-registration-lifecycle.integration.spec.ts
-└── <small-domain>/            # 한 책임이면 불필요한 하위 디렉터리를 만들지 않음
+├── user/
+│   ├── auth/
+│   │   ├── auth-lifecycle.integration.spec.ts
+│   │   ├── auth-service.integration-cases.ts
+│   │   ├── auth-users-transaction.integration-cases.ts
+│   │   └── verification/
+│   └── profiles/display-identity/
+├── matching/
+│   ├── chat/chat-lifecycle.integration.spec.ts
+│   ├── roommate-search/roommate-search-lifecycle.integration.spec.ts
+│   └── season-participants/season-registration-lifecycle.integration.spec.ts
+├── compliance/retention/retention-lifecycle.integration.spec.ts
+└── <context>/<module>/        # 한 책임이면 불필요한 하위 디렉터리를 만들지 않음
 ```
 
 대형 suite의 공통 setup은 수집되지 않는 `*.integration-cases.ts` registrar가 보존한다. 같은 fixture와

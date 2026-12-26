@@ -55,7 +55,7 @@ Import 방향과 다른 context에 여는 공개 entry는 `apps/api/test/archite
 - Root production TypeScript file은 `seasons.controller.ts`, `seasons.module.ts`만 허용한다.
 - `SeasonsService`와 `seasonsErrors`는 root forwarding export 없이 각각 `application/`, `errors/`가 소유한다.
 - `SeasonsService`는 facade delegation 위주이며 direct Prisma query, query shape, reference time resolution을 소유하지 않는다.
-- External production code는 `seasons/operations/**`, `seasons/application/**`, `seasons/errors/**`를 직접 import하지 않는다. `seasons/runtime/**` 중 cross-domain 직접 import는 `campus-service-state.query.ts`로만 제한한다.
+- External production code는 `matching/seasons/operations/**`, `matching/seasons/application/**`, `matching/seasons/errors/**`를 직접 import하지 않는다. `matching/seasons/runtime/**` 중 cross-domain 직접 import는 `campus-service-state.query.ts`로만 제한한다.
 - External production code는 `SEASON_CONTEXT_PORT` / `SeasonContextPort`로 current season context를 소비한다.
 - Operations code는 request cache slice를 import하지 않는다. Admin mutation과 request memoization boundary를 분리한다.
 - `season.utils.ts`와 `season.types.ts` root helper surface는 두지 않는다.

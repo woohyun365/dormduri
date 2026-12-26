@@ -32,7 +32,7 @@ const contextManifest = readManifest(apiRoot);
 
 function importsSafetyOrSupport(path: string, source: string) {
   return importedPaths(contextManifest, path, source).some((target) =>
-    /^src\/(?:social-safety|engagement\/support)\//.test(target),
+    /^src\/(?:safety|engagement\/support)\//.test(target),
   );
 }
 
@@ -320,7 +320,7 @@ describe('cross-domain chat architecture boundary', () => {
       ),
     ).toBe(true);
     expect(
-      ['social-safety', 'matching/bookmarks'].flatMap((module) =>
+      ['safety', 'matching/bookmarks'].flatMap((module) =>
         offendingFiles(
           join(apiSourceRoot, module),
           /from\s+['"].*chat\/application\/chat\.service(?:\.js)?['"]|\bChatService\b|conversationThread\.(?:create|update|updateMany|delete|deleteMany|upsert)|conversationMessage\./,
@@ -336,7 +336,7 @@ describe('cross-domain chat architecture boundary', () => {
 
   it.each([
     ["import { SocialSafetyModule } from '#safety/social-safety.module.js';", true],
-    ["import { SocialSafetyModule } from '../../social-safety/social-safety.module.js';", true],
+    ["import { SocialSafetyModule } from '../../safety/social-safety.module.js';", true],
     ["import { SupportModule } from '#engagement/support/support.module.js';", true],
     ["import { PrismaModule } from '#platform/database/prisma.module.js';", false],
   ])('sees a chat import of social-safety or support in either form: %s', (source, found) => {

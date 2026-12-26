@@ -29,7 +29,7 @@
   "test/integration/matching/season-participants/season-deregistration.integration.spec.ts": 5300,
   "test/integration/matching/season-participants/season-registration-lifecycle.integration.spec.ts": 9900,
   "test/integration/matching/seasons/season-transition.integration.spec.ts": 7600,
-  "test/integration/social-safety/social-safety-block.integration.spec.ts": 6800,
-  "test/integration/social-safety/social-safety-report.integration.spec.ts": 6900,
+  "test/integration/safety/social-safety-block.integration.spec.ts": 6800,
+  "test/integration/safety/social-safety-report.integration.spec.ts": 6900,
   "test/integration/engagement/support/support.integration.spec.ts": 5400
 }

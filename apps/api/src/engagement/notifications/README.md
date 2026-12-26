@@ -10,9 +10,9 @@
 - `NOTIFICATION_WRITER`: social-safety/support/system/chat/matching이 durable `UserNotification` + outbox append를 요청할 때 사용하는 generic writer port다. 받는 회원, 보낸 사람(회원·운영팀·서비스), 원천 사건 키(`notificationSourceEventKeys`), 이동 대상 id, 종류별 payload를 받는다. 같은 사건 키가 이미 있으면 새 행·대기열 행·신호 없이 기존 알림 id를 돌려준다(`docs/policies/notification-inbox.md` NI-R13).
 - `CHAT_THREAD_NOTIFICATION_WRITER`: chat thread created notification을 위한 adapter token이다. 내부 구현은 `NOTIFICATION_WRITER`를 호출한다.
 - `NotificationQueryService`: internal module export가 필요한 read facade다. User-facing HTTP route는 `NotificationsService`와 controller가 소유한다.
-- `NOTIFICATION_SUBJECT_READERS`: 문의 알림이 보이는 문의 제목을 읽는 reader 등록 port다. support가 module 초기화 때 본인 문의 제목 reader를 등록하고(`support/notifications/support-notification-subject.registration.ts`), 목록과 dispatcher는 이 등록부로만 제목을 읽는다. support가 writer 때문에 notifications를 import하므로 알림 module은 support를 import하지 않는다. reader가 등록되지 않았으면 문의 알림을 제목 없이 내보내지 않고 실패한다.
-- `NOTIFICATION_MAIL_CHOICES`: 회원이 그 문의의 답변을 메일로도 받는지, 이의의 결과를 메일로 보내는지 읽는 두 reader의 등록 port다. 문의 제목과 같은 방식으로 support가 등록하고(`support/notifications/support-notification-mail-choice.registration.ts`), 메일 dispatcher가 보내기 직전에 읽는다.
-- `NOTIFICATION_ENFORCEMENT_MAILS`: 이용 정지·영구정지 고지 메일이 말할 조치의 종류와 끝 시각을 읽는 reader 등록 port다. 같은 방식으로 social-safety가 등록하고(`social-safety/enforcements/notifications/enforcement-notification-mail.registration.ts`), 메일 dispatcher가 보내기 직전에 읽는다. 조치가 취소됐거나 바뀌었거나 끝났으면 reader가 없다고 답하고 메일을 보내지 않는다.
+- `NOTIFICATION_SUBJECT_READERS`: 문의 알림이 보이는 문의 제목을 읽는 reader 등록 port다. support가 module 초기화 때 본인 문의 제목 reader를 등록하고(`engagement/support/notifications/support-notification-subject.registration.ts`), 목록과 dispatcher는 이 등록부로만 제목을 읽는다. support가 writer 때문에 notifications를 import하므로 알림 module은 support를 import하지 않는다. reader가 등록되지 않았으면 문의 알림을 제목 없이 내보내지 않고 실패한다.
+- `NOTIFICATION_MAIL_CHOICES`: 회원이 그 문의의 답변을 메일로도 받는지, 이의의 결과를 메일로 보내는지 읽는 두 reader의 등록 port다. 문의 제목과 같은 방식으로 support가 등록하고(`engagement/support/notifications/support-notification-mail-choice.registration.ts`), 메일 dispatcher가 보내기 직전에 읽는다.
+- `NOTIFICATION_ENFORCEMENT_MAILS`: 이용 정지·영구정지 고지 메일이 말할 조치의 종류와 끝 시각을 읽는 reader 등록 port다. 같은 방식으로 social-safety가 등록하고(`safety/enforcements/notifications/enforcement-notification-mail.registration.ts`), 메일 dispatcher가 보내기 직전에 읽는다. 조치가 취소됐거나 바뀌었거나 끝났으면 reader가 없다고 답하고 메일을 보내지 않는다.
 - `NOTIFICATION_REALTIME_PUBLISHER`: notification outbox dispatcher가 realtime publish를 요청하는 port다. 구현은 `realtime/`의 `NotificationRealtimePublisher`이고, external domain은 dispatcher concrete를 직접 import하지 않는다.
 
 ## Directory responsibilities

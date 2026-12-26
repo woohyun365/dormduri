@@ -87,7 +87,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/c
 - `LegalDocumentVersion` 읽기 shape: `repositories/legal-document.repository.ts`.
 - Public response allowlist: `presenters/legal-document.presenter.ts`.
 - 재동의: `commands/legal-reconsent.command.ts`, 완료 port `ports/reconsent-completion.port.ts`, 대기 계산·gate 판정·시행 시각 `queries/legal-reconsent-pending.query.ts`.
-- User-facing error contract: `errors/legal.errors.ts` and auth stale acceptance failure in `auth/errors/auth-failures.ts`.
+- User-facing error contract: `errors/legal.errors.ts` and auth stale acceptance failure in `user/auth/errors/auth-failures.ts`.
 - Legal document seed: 네 문서 배열 `apps/api/prisma/seed-data/reference/legal-document-seed-data.js`, 판 seed 목록·이전 판 본문·첫 개정 초안 JSON `apps/api/prisma/seed-data/reference/legal/`, 읽고 쓰는 code `seed-legal-documents.js`.
 - Persistence schema/migration SQL과 grant: `packages/database/prisma/schema.prisma`, `packages/database/prisma/migrations/`, `packages/database/prisma/role-grants/`.
 - Signup acceptance transaction hook: `apps/api/src/user/account-lifecycle/registration/signup.command.ts`.

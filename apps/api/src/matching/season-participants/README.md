@@ -9,13 +9,13 @@
 - `SeasonParticipantsModule`: current season profile/participation route와 public provider wiring을 제공한다.
 - `SeasonParticipantsService`: controller-facing facade와 lifecycle sweep facade다. 직접 Prisma/Dormitories/Chat concrete dependency를 조립하지 않는다.
 - `CurrentSeasonParticipationViewQuery`: current-user response의 season participation segment를 만든다.
-- `SeasonIdentityEditLock`: 등록을 마친 참가자의 닉네임·학업 정보 잠금 판정이다. profiles가 정한 `profiles/ports/identity-edit-lock.port.ts`에
+- `SeasonIdentityEditLock`: 등록을 마친 참가자의 닉네임·학업 정보 잠금 판정이다. profiles가 정한 `user/profiles/ports/identity-edit-lock.port.ts`에
   구현으로 등록하므로 profiles의 닉네임·학업 정보 수정 code는 이 module을 import하지 않는다. 받은 transaction client로 참가자를 읽는다.
 - `AccountDeletionSeasonQuery`: 탈퇴가 묻는 지금 시즌과 그 시즌의 참여다. account-lifecycle의 port에 구현으로 등록하므로 탈퇴 code는 이 module과
   seasons를 import하지 않는다.
 - `CurrentSeasonParticipantContextGuard`: route-level current-season participant context를 준비한다.
 - `capabilities/index.ts`, `policies/index.ts`, `public-target-policy/index.ts`: 외부 domain이 사용할 수 있는 pure policy/capability barrel이다.
-- Registration readiness는 `identity/account-identity-invariant.ts` pure vocabulary와 `identity/account-identity-invariant.error.ts` HTTP adapter를 소비한다. Users route error namespace를 import하지 않는다.
+- Registration readiness는 `user/identity/account-identity-invariant.ts` pure vocabulary와 `user/identity/account-identity-invariant.error.ts` HTTP adapter를 소비한다. Users route error namespace를 import하지 않는다.
 
 ## Directory responsibilities
 
@@ -70,9 +70,9 @@
 - 닉네임·학업 정보 시즌 잠금: `policies/identity-lock.policy.ts`, `identity-lock/`.
 - Current-season participant guard/context: `context/`.
 - Profile draft behavior: `profile-draft/`.
-- Dormitory selection behavior: `dormitory-selection/` plus `dormitories/selection-catalog/` port implementation.
+- Dormitory selection behavior: `dormitory-selection/` plus `matching/dormitories/selection-catalog/` port implementation.
 - Registration finalize behavior: `registration/`.
-- Registration account identity invariant mapping: `registration/season-registration-readiness.evaluator.ts`, `identity/account-identity-invariant.ts`, `identity/account-identity-invariant.error.ts`.
+- Registration account identity invariant mapping: `registration/season-registration-readiness.evaluator.ts`, `user/identity/account-identity-invariant.ts`, `user/identity/account-identity-invariant.error.ts`.
 - Deregistration behavior: `deregistration/`; chat thread withdrawal과 pending match request cancellation은 owner ports로 위임하고 같은 transaction 안에서 lifecycle event count만 기록한다.
 - Lifecycle event/backfill behavior: `lifecycle/`.
 - Public exposure/action policy: `public-target-policy/`.

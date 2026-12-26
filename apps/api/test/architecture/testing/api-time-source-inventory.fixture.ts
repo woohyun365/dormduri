@@ -178,42 +178,42 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'query cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/social-safety/enforcements/queries/enforcement-notice-list.cursor.ts',
-    owner: 'social-safety/enforcements',
+    path: 'src/safety/enforcements/queries/enforcement-notice-list.cursor.ts',
+    owner: 'safety/enforcements',
     category: 'parser',
     rationale:
       'enforcement notice cursor decodes an ISO updatedAt timestamp string for pagination only.',
   }),
   entry({
-    path: 'src/social-safety/enforcements/policies/registration-block.policy.ts',
-    owner: 'social-safety/enforcements',
+    path: 'src/safety/enforcements/policies/registration-block.policy.ts',
+    owner: 'safety/enforcements',
     category: 'date-arithmetic',
     rationale:
       'registration block ends are derived from the explicit deletion time and sanction ends; the start of the rule is a fixed literal.',
   }),
   entry({
-    path: 'src/social-safety/retention/safety-record-disposal.tasks.ts',
-    owner: 'social-safety/retention',
+    path: 'src/safety/retention/safety-record-disposal.tasks.ts',
+    owner: 'safety/retention',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline derive from the explicit database now of the sweep.',
   }),
   entry({
-    path: 'src/social-safety/reports/commands/create-report.command.ts',
-    owner: 'social-safety/reports',
+    path: 'src/safety/reports/commands/create-report.command.ts',
+    owner: 'safety/reports',
     category: 'date-arithmetic',
     rationale: 'the rate limit look-back start derives from the database now of the write.',
   }),
   entry({
-    path: 'src/social-safety/reports/policies/report-rate-limit.policy.ts',
-    owner: 'social-safety/reports',
+    path: 'src/safety/reports/policies/report-rate-limit.policy.ts',
+    owner: 'safety/reports',
     category: 'date-arithmetic',
     rationale:
       'the time a full window frees a place derives from report receipt times and explicit now input.',
   }),
   entry({
-    path: 'src/social-safety/reports/queries/report-list.cursor.ts',
-    owner: 'social-safety/reports',
+    path: 'src/safety/reports/queries/report-list.cursor.ts',
+    owner: 'safety/reports',
     category: 'parser',
     rationale: 'report list cursor decodes an ISO receivedAt timestamp string for pagination only.',
   }),
@@ -545,15 +545,15 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'previous profile query derives ended-season lookup windows from explicit query now input.',
   }),
   entry({
-    path: 'src/social-safety/blocks/queries/block-list.query.ts',
-    owner: 'social-safety/blocks',
+    path: 'src/safety/blocks/queries/block-list.query.ts',
+    owner: 'safety/blocks',
     category: 'parser',
     rationale:
       'block list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/social-safety/blocks/retention/user-block-disposal.task.ts',
-    owner: 'social-safety/blocks',
+    path: 'src/safety/blocks/retention/user-block-disposal.task.ts',
+    owner: 'safety/blocks',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',

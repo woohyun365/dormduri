@@ -109,7 +109,7 @@
     {
       "name": "safety",
       "modules": {
-        "safety": "social-safety"
+        "safety": "safety"
       },
       "public": []
     }
@@ -234,7 +234,7 @@
         "*.ts"
       ],
       "to": ["account-lifecycle/**", "app/restore-replay/**"],
-      "message": "탈퇴 port를 구현하는 기능(chat·season-participants·social-safety·support)만 account-lifecycle의 port를 import합니다."
+      "message": "탈퇴 port를 구현하는 기능(chat·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
     },
     {
       "id": "config-assembly-through-registry",

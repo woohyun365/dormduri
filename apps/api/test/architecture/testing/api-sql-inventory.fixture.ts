@@ -253,7 +253,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldContentMeasures.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"ContentMeasure"/i,
@@ -269,7 +269,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldReportCases.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"ReportCase"\s+report/i,
@@ -287,7 +287,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldSanctions.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"Sanction"\s+sanction/i,
@@ -318,7 +318,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeEndedUserBlocks.sql',
-    owner: 'social-safety/blocks',
+    owner: 'safety/blocks',
     category: 'cleanup-delete',
     requiredPatterns: [
       /"unblockedAt"\s+<=\s+\$1/i,
@@ -396,7 +396,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findOldestDueReportCase.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ReportCase"\s+report/i,
@@ -409,7 +409,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findOldestDueSanction.sql',
-    owner: 'social-safety/retention',
+    owner: 'safety/retention',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"Sanction"\s+sanction/i,

@@ -39,5 +39,5 @@
 - API shape/response allowlist: `packages/shared/src/social-safety/block.ts` + `presenters/`.
 - Block relation/event persistence: `repositories/` + Prisma schema/migration SQL.
 - Target availability: `policies/block-target-policy.evaluator.ts`.
-- Cross-domain side-effect handoff: `side-effects/block-side-effect.service.ts` and owner ports in `matches/` / `chat/`.
+- Cross-domain side-effect handoff: `side-effects/block-side-effect.service.ts` and owner ports in `matching/matches/` / `matching/chat/`.
 - Shared contract regression: `packages/shared/test/contracts/social-safety/block-contract.spec.ts`.

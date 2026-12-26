@@ -46,7 +46,7 @@
 - 외부 domain production code에서 `../chat/application/chat.service` import 금지.
 - `season-participants`와 `social-safety`에서 `conversationThread` / `conversationMessage` 직접 mutation 금지(direct chat table mutation outside chat 금지).
 - `social-safety`는 `ChatService` concrete가 아니라 chat port contract로만 block/report side-effect와 report target context를 요청한다.
-- `notifications`에서 `chat/realtime/*` concrete class나 `chat/realtime/chat-realtime.config` 직접
+- `notifications`에서 `matching/chat/realtime/*` concrete class나 `chat/realtime/chat-realtime.config` 직접
   import 금지.
 - `ChatThreadContextGuard`는 Prisma를 직접 조회하지 않고 `ChatThreadContextResolver`에 위임한다.
 - `leaveThread`의 user-facing `CHAT_THREAD_LEAVE_NOT_ALLOWED` behavior는 service/command path가 보존한다.
@@ -70,7 +70,7 @@
 - Block side-effect 대상: 같은 season/pair의 non-matched direct `OPEN` thread만 close 대상이다. active match 종료는 matches/report/admin review 경계가 소유한다.
 - Unblock: immediate reopen을 하지 않는다. unblock transaction은 block relation/event만 닫고, chat thread reopen은 사용자의 명시적 `GET /threads/with/:targetUserId` 또는 `POST /messages` send/resume path에서 lazy 처리한다.
 - Explicit resume/send: pair entry query는 active block 양방향 존재 시 resume CTA를 fail-closed로 계산한다. send command는 transaction 내부에서 active block absence를 다시 확인한 뒤, block-closed non-archived direct thread를 새 thread보다 우선 lazy reopen한다.
-- Regression 위치: block side-effect adapter 테스트는 `lifecycle/`, source pointer handoff 테스트는 `social-safety/blocks/{commands,side-effects}/`, send/resume 테스트는 `commands/`, pair entry projection 테스트는 `pairs/`에 둔다. `application/chat.service.spec.ts` god spec에 신규 social-safety/block regression을 추가하지 않는다.
+- Regression 위치: block side-effect adapter 테스트는 `lifecycle/`, source pointer handoff 테스트는 `safety/blocks/{commands,side-effects}/`, send/resume 테스트는 `commands/`, pair entry projection 테스트는 `pairs/`에 둔다. `application/chat.service.spec.ts` god spec에 신규 social-safety/block regression을 추가하지 않는다.
 
 ## Where to change
 
@@ -82,7 +82,7 @@
 - Route-level thread context metadata/guard/resolver: `context/`.
 - Match/season/participant withdrawal side effects: `lifecycle/`.
 - Report target context lookup for social-safety: `reports/`.
-- Realtime thread 구독 판정/gateway/dispatcher/message·subscribe rate-limit behavior와 chat metric recorder: `realtime/`. 연결 인증 순서·연결 한도·Origin·transport는 `src/platform/realtime`(realtime platform), 연결 ticket 발급·소비는 auth(`auth/realtime-tickets/`)가 소유한다. chat namespace는 합성 계정 허용 없이 등록해 합성 계정 연결을 거부한다.
+- Realtime thread 구독 판정/gateway/dispatcher/message·subscribe rate-limit behavior와 chat metric recorder: `realtime/`. 연결 인증 순서·연결 한도·Origin·transport는 `src/platform/realtime`(realtime platform), 연결 ticket 발급·소비는 auth(`user/auth/realtime-tickets/`)가 소유한다. chat namespace는 합성 계정 허용 없이 등록해 합성 계정 연결을 거부한다.
 - Chat/realtime Prometheus definition catalog: `realtime/chat-realtime-metric.definitions.ts`.
 - Transactional outbox and replay behavior: `outbox/`.
 - 실시간 다시 등록: 채팅을 여는 변경이 `composition/chat.providers.ts`의 `CHAT_REALTIME_PROVIDERS`를 `CHAT_PROVIDERS`에 넣고 `chat.module.ts`에 `RealtimeModule`·`BackgroundJobsModule` import를 되살린다. 작업 멈춤·반복 실패 경보(`infra/observability/prometheus/rules/background-job-alerts.yml`)의 `chat_realtime_dispatcher`도 함께 되살린다. 매칭을 먼저 열면 매칭 시작·종료가 채팅 전달 기록을 다시 쓰므로, 그 기록을 7일 뒤 지울 작업도 함께 등록한다([data-retention.md DR-R22](../../../../../docs/policies/data-retention.md)).

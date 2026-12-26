@@ -73,11 +73,7 @@
       "domains": ["chat-lifecycle"]
     },
     {
-      "globs": [
-        "apps/api/src/moderation/**",
-        "apps/api/src/social-safety/**",
-        "packages/moderation/**"
-      ],
+      "globs": ["apps/api/src/moderation/**", "apps/api/src/safety/**", "packages/moderation/**"],
       "domains": ["community-safety", "incident-enforcement"]
     },
     {

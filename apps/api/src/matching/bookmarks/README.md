@@ -1,6 +1,6 @@
 # Bookmark slice
 
-`bookmarks/`는 viewer-private saved candidate relation을 소유하는 matching의 module이다. Import 경계는 [API README 모듈 경계](../../../README.md#9-모듈-경계)를 따른다. root production TS에는 `bookmark.module.ts`, `bookmark.controller.ts`만 두고, facade/write/read/policy/persistence/presentation 책임을 하위 디렉토리로 분리한다. `README.md`는 docs 예외다.
+`matching/bookmarks/`는 viewer-private saved candidate relation을 소유하는 matching의 module이다. Import 경계는 [API README 모듈 경계](../../../README.md#9-모듈-경계)를 따른다. root production TS에는 `bookmark.module.ts`, `bookmark.controller.ts`만 두고, facade/write/read/policy/persistence/presentation 책임을 하위 디렉토리로 분리한다. `README.md`는 docs 예외다.
 
 ## Public surface
 
@@ -8,7 +8,7 @@
 - `POST /api/bookmarks/:targetUserId`: visible/actionable target을 active bookmark로 생성하거나 deleted row를 restore한다.
 - `DELETE /api/bookmarks/:targetUserId`: active bookmark를 soft-delete한다. missing/already-deleted는 idempotent success다.
 - `BookmarkLifecycleService.expireEndedSeasonBookmarks(now)`: ended season active bookmarks를 bounded batch로 `expiredAt` 처리한다. Scheduler 연결은 `LifecycleModule` task adapter가 담당한다.
-- `application/ports/bookmark-block-side-effect.port.ts`: 차단 transaction이 두 회원 사이의 active bookmark를 지울 때 부르는 port다. 차단은 `social-safety/blocks`가 소유한다.
+- `application/ports/bookmark-block-side-effect.port.ts`: 차단 transaction이 두 회원 사이의 active bookmark를 지울 때 부르는 port다. 차단은 `safety/blocks`가 소유한다.
 - `application/ports/bookmark-search-metadata-reader.port.ts`: roommate-search가 보이는 후보의 북마크 여부를 읽는 port다.
 
 ## Directory map

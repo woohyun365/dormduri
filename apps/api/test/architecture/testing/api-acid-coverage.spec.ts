@@ -420,23 +420,23 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'season profile history archive는 source history redaction과 retained vault payload를 atomic하게 묶는다.',
   }),
   entry({
-    path: 'src/social-safety/blocks/commands/create-block.command.ts',
-    owner: 'social-safety/blocks',
+    path: 'src/safety/blocks/commands/create-block.command.ts',
+    owner: 'safety/blocks',
     coverageClass: 'side-effect-rollback',
     coverageRefs: [
-      'src/social-safety/blocks/commands/create-block.command.spec.ts',
-      'test/integration/social-safety/social-safety-block.integration.spec.ts',
+      'src/safety/blocks/commands/create-block.command.spec.ts',
+      'test/integration/safety/social-safety-block.integration.spec.ts',
     ],
     rationale:
       'block create는 block row와 chat/match side effects를 partial write 없이 처리해야 한다.',
   }),
   entry({
-    path: 'src/social-safety/blocks/commands/delete-block.command.ts',
-    owner: 'social-safety/blocks',
+    path: 'src/safety/blocks/commands/delete-block.command.ts',
+    owner: 'safety/blocks',
     coverageClass: 'transaction-atomicity',
     coverageRefs: [
-      'src/social-safety/blocks/commands/create-block.command.spec.ts',
-      'test/integration/social-safety/social-safety-block.integration.spec.ts',
+      'src/safety/blocks/commands/create-block.command.spec.ts',
+      'test/integration/safety/social-safety-block.integration.spec.ts',
     ],
     rationale: 'block delete는 active block 상태와 event append를 동일 transaction에서 해소한다.',
   }),
@@ -463,12 +463,12 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'bookmark delete는 active bookmark 상태와 deletedAt transition을 atomic하게 처리한다.',
   }),
   entry({
-    path: 'src/social-safety/reports/commands/create-report.command.ts',
-    owner: 'social-safety/reports',
+    path: 'src/safety/reports/commands/create-report.command.ts',
+    owner: 'safety/reports',
     coverageClass: 'side-effect-rollback',
     coverageRefs: [
-      'src/social-safety/reports/resolvers/report-target-context.resolver.spec.ts',
-      'test/integration/social-safety/social-safety-report.integration.spec.ts',
+      'src/safety/reports/resolvers/report-target-context.resolver.spec.ts',
+      'test/integration/safety/social-safety-report.integration.spec.ts',
     ],
     rationale:
       'report intake는 case/event/notification/retention reference write를 ghost row 없이 처리해야 한다.',

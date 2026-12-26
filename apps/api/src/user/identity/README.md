@@ -23,9 +23,9 @@
 - Nest provider, controller, module, guard, exception class를 두지 않는다. Nest를 import하는 파일은 `account-identity-invariant.error.ts` 하나다.
 - Prisma client, repository, DB query, transaction helper를 import하지 않는다.
 - HTTP status code와 오류 본문은 `account-identity-invariant.error.ts`만 만든다. 판정 helper는 caller가 넘긴 오류를 던진다.
-- Persistence-backed display/academic identity write behavior는 `profiles/identity/**`가 소유한다.
+- Persistence-backed display/academic identity write behavior는 `user/profiles/identity/**`가 소유한다.
 - Signup orchestration은 `account-lifecycle/registration`, account authentication은 `auth/credentials`, `auth/sessions`가 소유한다.
-- Season registration readiness는 이 invariant vocabulary를 소비할 수 있지만, season-participants route policy와 command transaction은 `season-participants/registration`이 소유한다.
+- Season registration readiness는 이 invariant vocabulary를 소비할 수 있지만, season-participants route policy와 command transaction은 `matching/season-participants/registration`이 소유한다.
 
 ## Architecture guard
 
@@ -39,7 +39,7 @@
 - Invariant failure surface vocabulary: `AccountIdentityInvariantSurface`.
 - HTTP exception/status/body mapping: `account-identity-invariant.error.ts`.
 - User-facing display/academic identity mutation: `profiles/identity/display`, `profiles/identity/academic`.
-- Registration readiness consumption: `season-participants/registration/season-registration-readiness.evaluator.ts`.
+- Registration readiness consumption: `matching/season-participants/registration/season-registration-readiness.evaluator.ts`.
 
 ## Useful verification
 

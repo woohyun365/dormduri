@@ -30,8 +30,8 @@ External domain production code should not import roommate-search internals dire
 ## Hard rules
 
 - Keep `/api/roommate-search` and `/api/roommate-search/manifest` route behavior, response shape, and error code stable during structure refactors.
-- Do not import `profiles` directly. Use the public target reader of `public-profiles/contracts/` for profile materialization.
-- Do not make roommate-search the authority for bookmark/block relation rules. `bookmarks` and `social-safety/blocks` own those relations, and search reads blocks through the `public-profiles` port; search only consumes the minimal metadata needed for the visible result set.
+- Do not import `profiles` directly. Use the public target reader of `matching/public-profiles/contracts/` for profile materialization.
+- Do not make roommate-search the authority for bookmark/block relation rules. `bookmarks` and `safety/blocks` own those relations, and search reads blocks through the `public-profiles` port; search only consumes the minimal metadata needed for the visible result set.
 - Do not leak block direction or raw social-safety metadata in user-facing search responses.
 - Do not add Redis/cache/materialized search projection without operational evidence and an owning design decision.
 - Do not add Web/BFF/rendering/hook/page/component behavior here.
@@ -41,7 +41,7 @@ External domain production code should not import roommate-search internals dire
 Architecture specs own cross-cutting fitness rules:
 
 - Root production TypeScript files are limited to `roommate-search.module.ts` and `roommate-search.controller.ts`.
-- Roommate-search source files do not live under `profiles/` root.
+- Roommate-search source files do not live under `user/profiles/` root.
 - External production code should not import roommate-search slice internals unless a narrow public surface is explicitly exported.
 - Read bookmarks through the `bookmarks` search metadata port and blocks through the block visibility port of `public-profiles`; search code does not interpret either table.
 
@@ -69,7 +69,7 @@ Architecture specs own cross-cutting fitness rules:
 - Search metric definition catalog: `observability/roommate-search-metric.definitions.ts`.
 - Search request/candidate metric recording: `integration/roommate-search.reader.ts`.
 - Profile target materialization: `apps/api/src/matching/public-profiles/contracts` public reader surface.
-- Bookmark relation authority: `apps/api/src/matching/bookmarks`; block relation authority: `apps/api/src/social-safety/blocks`.
+- Bookmark relation authority: `apps/api/src/matching/bookmarks`; block relation authority: `apps/api/src/safety/blocks`.
 - Match score authority: `apps/api/src/matching/matches/scoring` and match score ports.
 
 ## Useful verification

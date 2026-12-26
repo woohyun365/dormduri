@@ -9,7 +9,7 @@ Matches는 2인실 roommate match request, active match, unmatch, match history,
 외부 domain production code는 최종적으로 concrete `MatchesService`를 직접 import/inject하지 않는다. 목적별 port token을 통해 필요한 surface만 사용한다.
 
 - `MatchesModule`: matches HTTP/controller, request/active/history/lifecycle provider wiring을 제공한다.
-- `CurrentUserSeasonStatusQuery`: 현재 사용자 화면의 시즌·매칭 부분이다. profiles가 정한 `profiles/ports/current-user-season-status.port.ts`에
+- `CurrentUserSeasonStatusQuery`: 현재 사용자 화면의 시즌·매칭 부분이다. profiles가 정한 `user/profiles/ports/current-user-season-status.port.ts`에
   구현으로 등록하므로 profiles 현재 사용자 code는 matches를 import하지 않는다.
 - `MATCH_ACTIVE_VIEW_PORT`: public-profiles 공개 상세/search 같은 consumer가 현재 active match snapshot과 participant별 active match map을 읽는 좁은 read surface다.
 - `MATCH_LIFECYCLE_SWEEP_PORT`: top-level lifecycle sweep이 active match cutoff/season-end transition을 요청하는 surface다.

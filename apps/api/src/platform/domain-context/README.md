@@ -35,8 +35,8 @@ Product domains may use this helper to attach route metadata for domain context 
 ## Where to change
 
 - Generic metadata helper shape: `domain-context.decorator.ts`.
-- Season participant context requirement: `season-participants/context`.
-- Chat thread context requirement: `chat/context`.
+- Season participant context requirement: `matching/season-participants/context`.
+- Chat thread context requirement: `matching/chat/context`.
 - Match participant context requirement: matches context owner.
 - Route inventory and matrix guard: `architecture/domain-context`.
 

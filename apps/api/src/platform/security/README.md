@@ -14,7 +14,7 @@ Product domains may import these helpers when they need stable serialization or 
 
 - `opaque-hmac-token.ts`: primitive signing and verification helper. It does not decide session TTL, rotation, reuse detection, or revocation policy.
 - `stable-json.ts`: deterministic serialization helper used by signing primitives.
-- `access/`: what a route declares and what a handler receives. It decides nothing: `auth/access/authenticated-user.guard.ts` reads the metadata, resolves the session and refuses the request.
+- `access/`: what a route declares and what a handler receives. It decides nothing: `user/auth/access/authenticated-user.guard.ts` reads the metadata, resolves the session and refuses the request.
 
 ## Hard rules
 
@@ -25,7 +25,7 @@ Product domains may import these helpers when they need stable serialization or 
 
 ## Architecture guard
 
-- Auth opaque session semantics are owned by `auth/sessions`.
+- Auth opaque session semantics are owned by `user/auth/sessions`.
 - Platform security helpers remain pure and domain-neutral.
 - `access/` does not import `auth` or any other context. The context graph test refuses it.
 - Signed payload serialization must stay stable across equivalent object key order.
@@ -35,7 +35,7 @@ Product domains may import these helpers when they need stable serialization or 
 - Opaque HMAC token primitive: `opaque-hmac-token.ts`.
 - Stable serialization helper: `stable-json.ts`.
 - Route access declarations: `access/`. The access of every route is pinned by `test/architecture/security/auth-access-route-matrix.spec.ts`.
-- Auth session token lifecycle: `auth/sessions`.
+- Auth session token lifecycle: `user/auth/sessions`.
 - Verification code/password/session credential policy: auth owning slice.
 
 ## Useful verification

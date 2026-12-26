@@ -22,7 +22,7 @@ function readSupportSource(relativePath: string) {
 const manifest = readManifest(process.cwd());
 // Folders of support itself and modules of the app.
 const privatePersistence =
-  /^src\/(?:engagement\/support\/(?:tickets|notifications|reports|blocks|bookmarks|retention|users|auth|social-safety|operations)|engagement\/notifications|compliance\/retention|matching\/bookmarks|user\/auth|social-safety)\//;
+  /^src\/(?:engagement\/support\/(?:tickets|notifications|reports|blocks|bookmarks|retention|users|auth|social-safety|operations)|engagement\/notifications|compliance\/retention|matching\/bookmarks|user\/auth|safety)\//;
 
 function importsPrivatePersistence(relativePath: string, source: string) {
   return importedPaths(manifest, `src/engagement/support/${relativePath}`, source).some((target) =>

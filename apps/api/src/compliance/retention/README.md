@@ -37,11 +37,11 @@
 
 Retention core는 queue/case/vault boundary를 소유한다. Source row의 의미와 redaction/tombstone/minimization 규칙은 원래 domain handler가 소유하고, 각 owner module의 등록 provider가 `RetentionTargetHandlerRegistry`에 등록한다.
 
-- profiles identity: `profiles/identity/retention/nickname-audit-archive.handler.ts`, `profiles/identity/retention/academic-identity-audit-archive.handler.ts`, 등록 `profiles/identity/retention/identity-retention-targets.ts`.
-- season-participants: `season-participants/retention/season-profile-history-archive.handler.ts`, 등록 `season-participants/retention/season-participant-retention-targets.ts`.
-- matches: `matches/history/retention/match-history-archive.handler.ts`, 등록 `matches/history/retention/match-retention-targets.ts`.
-- chat: `chat/retention/thread-retention-archive.handler.ts`, `chat/retention/conversation-retained-body.service.ts`, archive 등록 `chat/retention/chat-retention-targets.ts`.
-- account-lifecycle: 탈퇴한 회원의 세션·보안 기록 `account-lifecycle/retention/auth-security-record-archive.handler.ts`, 등록 `account-lifecycle/retention/account-lifecycle-retention-targets.ts`.
+- profiles identity: `user/profiles/identity/retention/nickname-audit-archive.handler.ts`, `user/profiles/identity/retention/academic-identity-audit-archive.handler.ts`, 등록 `user/profiles/identity/retention/identity-retention-targets.ts`.
+- season-participants: `matching/season-participants/retention/season-profile-history-archive.handler.ts`, 등록 `matching/season-participants/retention/season-participant-retention-targets.ts`.
+- matches: `matching/matches/history/retention/match-history-archive.handler.ts`, 등록 `matching/matches/history/retention/match-retention-targets.ts`.
+- chat: `matching/chat/retention/thread-retention-archive.handler.ts`, `matching/chat/retention/conversation-retained-body.service.ts`, archive 등록 `matching/chat/retention/chat-retention-targets.ts`.
+- account-lifecycle: 탈퇴한 회원의 세션·보안 기록 `user/account-lifecycle/retention/auth-security-record-archive.handler.ts`, 등록 `user/account-lifecycle/retention/account-lifecycle-retention-targets.ts`.
 
 이 구분은 같은 용어가 domain마다 다른 bounded context를 가질 수 있기 때문이다. Retention root가 chat/matches/profiles/season-participants/account-lifecycle의 policy와 write semantics를 흡수하지 않는다.
 
@@ -129,7 +129,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - 보존 기간·대상·실행 작업·예외: `catalogue/`(기간 상수는 `catalogue/retention-periods.ts`).
 - Retained identity decision/hold priority: `retained-identities/retained-identity-decision.policy.ts`.
 - Retained identity snapshot transaction: `retained-identities/create-retained-identity-snapshot.command.ts`.
-- 탈퇴 snapshot의 계정 식별자 원천: port `retained-identities/account-identifier-source.port.ts`, 읽기 `accounts/records/account-records.reader.ts`, 등록 `account-lifecycle/retention/account-identifier-source.registration.ts`.
+- 탈퇴 snapshot의 계정 식별자 원천: port `retained-identities/account-identifier-source.port.ts`, 읽기 `user/accounts/records/account-records.reader.ts`, 등록 `user/account-lifecycle/retention/account-identifier-source.registration.ts`.
 - Retained identity metadata validation: `retained-identities/retained-identity-metadata.validator.ts`.
 - Retained identity 봉인 key·식별 HMAC key 읽기: `config/retention-keys.ts`.
 - Retention case updates: `vault/retention-case.repository.ts`, hold와 `disposeAfter`는 `@repo/retention-data-access`(`holds.ts`).

@@ -4,7 +4,7 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 block, 
 
 ## Public boundary
 
-- `blocks`: viewer-specific block relation을 소유한다. Block target policy는 campus operated/current-season service-state를 `seasons/runtime/campus-service-state.query.ts`로 확인한다. Block create는 bookmark 제거와 non-matched direct thread close side-effect를 owner가 정한 port로 요청한다. 공개 프로필과 룸메이트 찾기가 쓰는 차단 판정은 [public-profiles](../matching/public-profiles/README.md)의 port에 등록한다.
+- `blocks`: viewer-specific block relation을 소유한다. Block target policy는 campus operated/current-season service-state를 `matching/seasons/runtime/campus-service-state.query.ts`로 확인한다. Block create는 bookmark 제거와 non-matched direct thread close side-effect를 owner가 정한 port로 요청한다. 공개 프로필과 룸메이트 찾기가 쓰는 차단 판정은 [public-profiles](../matching/public-profiles/README.md)의 port에 등록한다.
 - `reports`: report intake 원장과 내 신고 목록·상세를 소유한다. Intake만으로 participant hidden/deactivated projection이나 계정 제재를 직접 변경하지 않는다.
 - `records`: 회원의 신고·조치 기록 요약(`GET /api/records/summary`)을 소유한다. 시즌마다 끝난 신고 수와 끝난 조치 수를 최신 시즌부터 주고, 시즌이 없거나 없어진 기록은 시즌 밖 한 줄로 준다. 진행 중인 신고와 조치는 세지 않으며, 끝남은 두 목록의 끝난 것 거름과 같은 조건이다.
 - `enforcements`: 회원 조치 고지 목록·상세(`GET /api/enforcements`, `GET /api/enforcements/:enforcementNoticeId`)와 탈퇴 보존 판정이 읽는 제재 기록 원천을 소유한다. 제재(`Sanction`)와 임시조치(`ContentMeasure`) 두 장부를 읽기만 한다. 장부는 백오피스 API가 `packages/safety/data-access`로 쓴다. 닉네임을 바꾼 임시조치가 남아 있는지는 [profiles](../user/profiles/README.md)의 port에 등록해 답한다.
@@ -46,7 +46,7 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 block, 
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/social-safety \
+  src/safety \
   test/architecture/contexts/context-graph.spec.ts \
   test/architecture/cross-domain/chat-boundary.spec.ts
 pnpm --dir packages/shared exec vitest run test/contracts/social-safety
