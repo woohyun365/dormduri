@@ -711,7 +711,7 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   const row = (id: string) => page.getByRole('row').filter({ hasText: id.slice(0, 8) });
   const list = page.getByRole('heading', { level: 1, name: '문의', exact: true });
   const result = (text: string) => page.getByRole('status').filter({ hasText: text });
-  const thread = page.getByRole('region', { name: '주고받은 글' }).getByRole('listitem');
+  const thread = page.getByRole('region', { name: '답변과 추가 문의' }).getByRole('listitem');
   const answer = page.getByRole('textbox', { name: '회원에게 보낼 답변' });
 
   // The list names no title; opening the inquiry is the one recorded view.
@@ -721,11 +721,15 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   expect(await recordedViews(inquiry)).toBe(0);
   await row(inquiry.id).getByRole('link').click();
   await expect(page.getByRole('heading', { name: '결과 화면이 비어 있어요' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '문의 본문' })).toHaveText(
+    '매칭 결과가 안 보입니다.',
+  );
+  await expect(thread).toHaveCount(0);
   await answer.fill('고쳤습니다. 다시 열어 주세요.');
   await page.getByRole('button', { name: '답변 보내기' }).click();
   await expect(result('답변을 보냈습니다.')).toBeFocused();
-  await expect(thread).toHaveCount(2);
-  await expect(thread.nth(1)).toContainText(`운영자 ${OWNER.name}`);
+  await expect(thread).toHaveCount(1);
+  await expect(thread.nth(0)).toContainText(`운영자 ${OWNER.name}`);
   expect(await recordedViews(inquiry)).toBe(1);
 
   // The browser's back and forward show what the answer left, not the pages kept from before it.
@@ -734,8 +738,8 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(row(other.id)).toBeVisible();
   await expect(row(inquiry.id)).toHaveCount(0);
   await page.goForward();
-  await expect(thread).toHaveCount(2);
-  await expect(thread.nth(1)).toContainText('고쳤습니다. 다시 열어 주세요.');
+  await expect(thread).toHaveCount(1);
+  await expect(thread.nth(0)).toContainText('고쳤습니다. 다시 열어 주세요.');
   await expect.poll(() => recordedViews(inquiry)).toBe(2);
 
   // The member writes while the operator does: nothing is sent, the new text shows and the answer stays.
@@ -745,8 +749,8 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
     '문의에 새 내용이 있어 보내지 않았습니다.',
   );
-  await expect(thread).toHaveCount(3);
-  await expect(thread.nth(2)).toContainText('이제 보여요. 고맙습니다.');
+  await expect(thread).toHaveCount(2);
+  await expect(thread.nth(1)).toContainText('이제 보여요. 고맙습니다.');
   await expect(answer).toHaveValue('더 필요한 것이 있으면 알려 주세요.');
   await accessible(page);
   await page.getByLabel('보낸 뒤 상태', { exact: true }).selectOption({ label: '닫힘' });
@@ -756,7 +760,7 @@ test('the owner answers and closes member inquiries, and reads one again only wh
     .getByRole('button', { name: '보내고 닫기' })
     .click();
   await expect(result('답변을 보내고 문의를 닫았습니다.')).toBeFocused();
-  await expect(thread).toHaveCount(4);
+  await expect(thread).toHaveCount(3);
   await expect(answer).toHaveCount(0);
 
   // The other one is closed without an answer.

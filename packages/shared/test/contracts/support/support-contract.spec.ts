@@ -60,6 +60,16 @@ describe('support shared/API contract', () => {
     ).toMatchObject({ category: 'ACCOUNT', emailReplyConsent: false });
   });
 
+  it('새 문의의 제목은 앞뒤 공백을 뺀 50자까지다', () => {
+    const accepts = (subject: string) =>
+      createSupportTicketRequestSchema.safeParse({ category: 'ACCOUNT', subject, body: '본문' })
+        .success;
+
+    expect(accepts('가'.repeat(50))).toBe(true);
+    expect(accepts(` ${'가'.repeat(50)} `)).toBe(true);
+    expect(accepts('가'.repeat(51))).toBe(false);
+  });
+
   it.each(['SANCTION', 'TEMPORARY_RESTRICTION'])(
     '%s 이의는 조치 고지를 relatedEntityId로 가리켜야 한다',
     (appealCategory) => {
@@ -212,6 +222,11 @@ describe('support shared/API contract', () => {
     expect(updateSupportTicketEmailReplyConsentResponseSchema.parse({ ticket })).toEqual({
       ticket,
     });
+    // A subject written before the limit became 50 is still read whole.
+    const longSubject = { ...ticket, subject: '가'.repeat(120) };
+    expect(
+      supportTicketDetailResponseSchema.parse({ ticket: longSubject, messages: [message] }).ticket,
+    ).toEqual(longSubject);
     const privacyTicket = { ...ticket, category: 'PRIVACY_REQUEST' };
     expect(
       supportTicketDetailResponseSchema.parse({ ticket: privacyTicket, messages: [message] })

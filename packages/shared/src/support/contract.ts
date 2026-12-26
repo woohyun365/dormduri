@@ -55,7 +55,9 @@ export const SUPPORT_APPEAL_DECISION_FINAL_CODE = 'SUPPORT_APPEAL_DECISION_FINAL
 /** What an operator decided on an appeal against a measure: it stands, was taken back, or another took its place. */
 export const supportAppealOutcomeSchema = z.enum(['UPHELD', 'REVOKED', 'CHANGED']);
 
-export const supportSubjectSchema = z.string().trim().min(1).max(120);
+/** The longest subject of a new inquiry (support-communication SC-R8). An older, longer one is still read whole. */
+export const SUPPORT_SUBJECT_MAX_LENGTH = 50;
+export const supportSubjectSchema = z.string().trim().min(1).max(SUPPORT_SUBJECT_MAX_LENGTH);
 export const supportMessageBodySchema = z.string().trim().min(1).max(4_000);
 const supportTicketIdSchema = z.string().trim().min(1).max(128);
 const supportCursorSchema = z.string().trim().min(1).max(512);

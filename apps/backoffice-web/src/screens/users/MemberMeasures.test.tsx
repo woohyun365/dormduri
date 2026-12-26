@@ -461,6 +461,16 @@ describe('an appeal the member sent by mail', () => {
     expect(passkey.startAuthentication).not.toHaveBeenCalled();
   });
 
+  it('counts the subject and takes no more of it than the API does', async () => {
+    await show(openEndedMeasures, appeals);
+    await press(APPEAL_SUSPENSION);
+    const subject = screen.getByLabelText('제목');
+    expect(subject).toHaveAccessibleDescription('0 / 50자');
+    await type('제목', '가'.repeat(51));
+    expect(subject).toHaveValue('가'.repeat(50));
+    expect(subject).toHaveAccessibleDescription('50 / 50자');
+  });
+
   it('keeps what the operator typed when the API refuses it', async () => {
     await show(openEndedMeasures, appeals);
     await write();
