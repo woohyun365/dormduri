@@ -69,6 +69,9 @@ function fixture(extra = {}) {
   const root = temporaryDirectory('prototype-probe-');
   writeTree(root, { ...FILES, ...extra });
   git(root, 'init', '-q');
+  // git starts a detached `git maintenance run --auto` after a commit (seen with git 2.55); its lock file would come and go
+  // in .git/objects, which state() lists before and after a run.
+  git(root, 'config', 'maintenance.auto', 'false');
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'fixture');
   writeTree(root, {
