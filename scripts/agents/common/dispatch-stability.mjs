@@ -6,8 +6,10 @@
 // The board is a text file whose lines are `<session> | <state> | <work> | <time> | <checkout>`; a line with no checkout
 // column is the checkout `main`, and any other line of the file is not read. A last column that is neither a checkout name
 // nor a time (`OSS-A`), or a checkout name in a line that is a column short, counts as `main` too, and the check says so
-// with the reason (`checkout-name-unread`, `notices` in --out) without changing its judgment. Every git read runs on a
-// copy of the index (read-git.mjs), so the check takes no index lock from the session that writes.
+// with the reason (`checkout-name-unread`, `notices` in --out) without changing its judgment. A --checkout that no line has
+// is told the same way (`checkout-not-on-board`): it may be free, or misspelled, and then the writer of the right one was
+// not looked for. `main` is not told: it is also the checkout of a line without that column. Every git read runs on a copy
+// of the index (read-git.mjs), so the check takes no index lock from the session that writes.
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
 // Usage: node scripts/agents/common/dispatch-stability.mjs --board <file> --checkout <name> --out <file>
@@ -64,17 +66,35 @@ export function boardLines(text) {
     ];
   });
 }
-// The lines whose checkout column could not be read as one: told, because the writer may be in another checkout.
-const boardNotices = (board) =>
-  boardLines(board)
-    .filter((line) => line.unread !== undefined)
-    .map(({ session, unread, reason, checkout }) => ({
-      kind: 'checkout-name-unread',
-      session,
-      column: unread,
-      reason,
-      readAs: checkout,
-    }));
+// The given checkout when no line has it, and the lines whose checkout column could not be read as one: told, because the
+// writer may be in another checkout.
+function boardNotices(board, checkout) {
+  const lines = boardLines(board);
+  return [
+    ...(checkout === NO_CHECKOUT || lines.some((line) => line.checkout === checkout)
+      ? []
+      : [
+          {
+            kind: 'checkout-not-on-board',
+            checkout,
+            reason: 'no line of the board has this checkout',
+          },
+        ]),
+    ...lines
+      .filter((line) => line.unread !== undefined)
+      .map(({ session, unread, reason, checkout: readAs }) => ({
+        kind: 'checkout-name-unread',
+        session,
+        column: unread,
+        reason,
+        readAs,
+      })),
+  ];
+}
+const noticeText = ({ kind, checkout, session, column, reason, readAs }) =>
+  kind === 'checkout-not-on-board'
+    ? `${checkout}: ${reason}; check the spelling of --checkout (a checkout no session writes or reviews in has no line)`
+    : `${session}: "${column}" is ${reason}, so the line counts as ${readAs}`;
 
 function readBoard(path) {
   try {
@@ -195,13 +215,12 @@ export async function main(
       statusLines: first.status ? first.status.split('\n').length : 0,
       statusDigest: `sha256:${createHash('sha256').update(first.status).digest('hex')}`,
       reasons: reasons.map((reason) => ({ ...reason, at })),
-      notices: boardNotices(board),
+      notices: boardNotices(board, options.checkout),
     };
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
     for (const { kind, detail } of reasons) log(`${kind}\t${detail}`);
-    for (const { kind, session, column, reason, readAs } of record.notices)
-      log(`${kind}\t${session}: "${column}" is ${reason}, so the line counts as ${readAs}`);
+    for (const notice of record.notices) log(`${notice.kind}\t${noticeText(notice)}`);
     log(
       `stable=${record.stable ? 'yes' : 'no'} seconds=${options.seconds} head=${first.head} branch=${first.branch ?? '(detached)'} status-lines=${record.statusLines}`,
     );

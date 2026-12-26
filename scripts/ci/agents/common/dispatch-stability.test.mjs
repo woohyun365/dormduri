@@ -164,6 +164,51 @@ test('a checkout column that is no checkout name is told and still counts as mai
   assert.deepEqual((await check(fixture(t))).record.notices, []);
 });
 
+// OSS-RL P13 R13-4: a misspelled --checkout reads no line of the board, so no writer of the right one was looked for.
+const notOnBoard = (checkout) => ({
+  kind: 'checkout-not-on-board',
+  checkout,
+  reason: 'no line of the board has this checkout',
+});
+test('a checkout no board line has is told, and the judgment stays (OSS-RL P13 R13-4)', async (t) => {
+  for (const [name, board, checkout] of [
+    ['another name', BOARD, 'slot-z'],
+    ['an empty board', [], 'slot-a'],
+  ]) {
+    const run = await check(fixture(t, board), { checkout });
+    assert.equal(run.code, 0, `R13-4: ${name}: ${run.stderr}`);
+    assert.deepEqual(kinds(run), []);
+    assert.deepEqual(run.record.notices, [notOnBoard(checkout)], `R13-4: ${name}`);
+    assert.match(
+      run.stdout,
+      new RegExp(`^checkout-not-on-board\\t${checkout}: .*spelling.*$`, 'mu'),
+    );
+    assert.match(run.stdout, /^stable=yes /mu);
+  }
+  const f = fixture(t);
+  const changed = await check(f, {
+    checkout: 'slot-z',
+    change: () => writeFileSync(join(f.root, 'new.txt'), 'x\n'),
+    seconds: '20',
+  });
+  assert.equal(changed.code, 1);
+  assert.deepEqual(kinds(changed), ['status-changed']);
+  assert.deepEqual(changed.record.notices, [notOnBoard('slot-z')]);
+});
+
+test('a checkout on the board and main without a line are not told (OSS-RL P13 R13-4 regression)', async (t) => {
+  for (const [board, checkout] of [
+    [BOARD, 'slot-a'],
+    [BOARD, 'slot-b'],
+    // A line without a checkout column is the checkout `main`, so no line says nothing about its name.
+    [BOARD, 'main'],
+    [[], 'main'],
+  ]) {
+    const run = await check(fixture(t, board), { checkout });
+    assert.deepEqual(run.record.notices, [], `R13-4: ${checkout}`);
+  }
+});
+
 for (const [name, kind, change] of [
   ['a new file', 'status-changed', ({ root }) => writeFileSync(join(root, 'new.txt'), 'x\n')],
   // The working tree stays as it is: only the index changes.
