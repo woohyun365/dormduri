@@ -32,6 +32,7 @@ import {
   SettingsScreen,
   type ProfileAccount,
 } from '@/screens/settings';
+import { LOADING_QUIET_MS } from '@/screens/ui/model/loadState';
 import {
   FaqScreen,
   InquiriesScreen,
@@ -144,7 +145,7 @@ describe('the end of a read that took a while', () => {
     ['no measure', measurePage(loading), measurePage(missing), '조치를 찾을 수 없어요'],
   ])('is told of %s', (_what, before, after, words) => {
     const { rerender } = render(before);
-    act(() => vi.advanceTimersByTime(300));
+    act(() => vi.advanceTimersByTime(LOADING_QUIET_MS));
     const line = screen
       .getAllByRole('status')
       .find(({ textContent }) => textContent?.endsWith('불러오고 있어요.'));
@@ -488,12 +489,12 @@ describe('a page while it is read', () => {
   it.each(phases)('tells a screen reader of the read and of its end: %s', (_name, page) => {
     const { container, rerender } = render(page.loading);
     const drawn = wordsSeen(container);
-    act(() => vi.advanceTimersByTime(300));
+    act(() => vi.advanceTimersByTime(LOADING_QUIET_MS));
     const lines = screen
       .getAllByRole('status')
       .filter(({ textContent }) => textContent?.endsWith('불러오고 있어요.'));
     expect(lines.length).toBeGreaterThan(0);
-    act(() => vi.advanceTimersByTime(4_699));
+    act(() => vi.advanceTimersByTime(4_999 - LOADING_QUIET_MS));
     for (const line of lines) expect(line).toHaveTextContent(/불러오고 있어요\.$/u);
     act(() => vi.advanceTimersByTime(1));
     for (const line of lines)
@@ -523,7 +524,7 @@ describe('a page while it is read', () => {
     'tells a screen reader that %s could not be read, and goes on',
     (_what, before, after, words) => {
       const { rerender } = render(before);
-      act(() => vi.advanceTimersByTime(300));
+      act(() => vi.advanceTimersByTime(LOADING_QUIET_MS));
       rerender(after);
       expect(heard().some((text) => words.test(text ?? ''))).toBe(true);
       expect(screen.queryByRole('alert')).toBeNull();
@@ -534,7 +535,7 @@ describe('a page while it is read', () => {
 
   it('tells of the inquiries of the help center on their own', () => {
     const { rerender } = render(helpPage({ faqs: loading, inquiries: loading }));
-    act(() => vi.advanceTimersByTime(300));
+    act(() => vi.advanceTimersByTime(LOADING_QUIET_MS));
     const line = screen.getByText('내 문의를 불러오고 있어요.');
     rerender(helpPage({ faqs: ready(faqs), inquiries: ready(inquiries) }));
     expect(line).toBeInTheDocument();

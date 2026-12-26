@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -420,6 +428,34 @@ test('the repository catalog loads and picks documents by the Owner overlap rule
       `${path}: ${picked.join()}`,
     );
   }
+});
+
+// A domain library that no path of its kind's row covers gets the criteria of no layer. The last directory of a library
+// names its kind (AGENTS.md section 2). A kind that is not here fails too, so that a person decides its row.
+const LIBRARY_ROWS = {
+  'data-access': 'repo-structure.be-src',
+  contract: 'repo-structure.shared-contract',
+  util: 'repo-structure.shared-contract',
+};
+test('every domain library of the repository is in the binding row of its kind (OSS-RL P14 R14-2)', () => {
+  const { keys } = loadReviewCriteriaCatalog(root);
+  const below = (path) =>
+    readdirSync(join(root, path), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `${path}/${entry.name}`);
+  const libraries = below('packages')
+    .flatMap(below)
+    .filter((path) => existsSync(join(root, path, 'package.json')));
+  assert.ok(libraries.length > 10, libraries.join(', '));
+  const missing = libraries.filter((path) => {
+    const row = keys[LIBRARY_ROWS[path.split('/').at(-1)]];
+    return !row?.include.some((glob) => matchPathGlob(`${path}/src/index.ts`, glob));
+  });
+  assert.deepEqual(
+    missing,
+    [],
+    `R14-2: ${missing.join(', ')}: add the path to the row of its kind in ${BINDING} (a new kind to LIBRARY_ROWS too)`,
+  );
 });
 
 // Selection reads item headings and `repo-structure.*` rows only: lines added under an item and other
