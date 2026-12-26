@@ -20,7 +20,8 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 - 조치 이름은 여섯입니다(Owner RP8-Q3, `model/safetyCopy.ts` `measureLabels`). 계약에 남은 옛 값 넷은 새로 쓰이지 않아 공통 말로 읽습니다.
 - 이의 신청은 대상과 종류를 고정한 문의 작성 화면으로 갑니다. 글 가림은 임시 제한, 그 밖의 조치는 이용 제한 조치, 신고는 신고 처리
   결과입니다. 이미 보냈으면 그 문의와 상태를 대신 보입니다.
-- 이의 신청은 조치마다 한 번입니다(IE-R9). 화면은 낸 이의의 상태만 말하고 결정의 내용은 그 문의에서 읽게 합니다.
+- 이의 신청 칸은 세 화면(신고 상세, 조치 상세, 정지 안내)이 같은 줄 하나(`AppealPart`)를 씁니다. 보내기 전에는 작성 화면을, 보낸 뒤에는 그 문의를 엽니다.
+- 이의 신청은 조치마다 한 번입니다(IE-R9). 신고 결과에는 이 제한이 없어 줄의 안내에 적지 않습니다. 화면은 낸 이의의 상태만 말하고 결정의 내용은 그 문의에서 읽게 합니다.
 - 정지 안내는 이용이 정지된 회원이 닿는 첫 화면입니다(AU-R164). 조치의 이유·시작·끝, 이의 신청 하나, 정지 중에 할 수 있는 일을 두고,
   신고인·신고 내용·위반 정도·운영자 기록은 보이지 않습니다. 정지가 끝났거나 풀린 회원이 열면 도착 화면으로 보냅니다.
 - 정지된 회원의 화면은 모두 `@/screens/ui/nav` `restrictedFrame`의 틀입니다. 위 줄에는 로그아웃만 있고 로고는 정지 안내로 갑니다.
@@ -41,7 +42,7 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 | `components/BlocksScreen.tsx`            | 차단 목록: 펼치는 카드, 해제 확인, 결과                                   |
 | `components/RestrictedScreen.tsx`        | 정지 안내: 조치 내용, 이의 신청, 지금 할 수 있는 일                       |
 | `components/WithdrawalRequestScreen.tsx` | 정지된 회원의 탈퇴 요청: 확인할 내용, 동의, 보내기                        |
-| `components/RecordParts.tsx`             | 두 상세가 함께 쓰는 이의 칸과 '찾을 수 없음'                              |
+| `components/RecordParts.tsx`             | 두 상세와 정지 안내가 함께 쓰는 이의 줄, '찾을 수 없음'                   |
 | `components/MoreRows.tsx`                | 더 보기: 실패 문구, 눌러서 온 첫 줄로 초점                                |
 | `model/safetyAnswers.ts`                 | API 답을 화면 값으로 바꿈, 조치마다의 이의 종류                           |
 | `model/restriction.ts`                   | 정지 안내의 값: 계정을 막은 조치 고르기, 이의의 상태, 함께 진행 중인 조치 |

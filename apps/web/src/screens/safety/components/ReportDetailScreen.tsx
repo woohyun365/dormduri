@@ -16,6 +16,7 @@ import { isReading } from '@/screens/ui/model/loadState';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
+  appealCopy,
   recordsCopy,
   reportDetailCopy,
   reportReasonLabels,
@@ -24,7 +25,7 @@ import {
   reportTitle,
 } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
-import { AppealPart, Facts, FactsSkeleton, RecordMissing } from './RecordParts';
+import { AppealPart, Facts, FactsSkeleton, RecordMissing, toSentAppeal } from './RecordParts';
 import { stageTones } from './RecordsScreen';
 
 const stageOrder: readonly ReportRow['stage'][] = ['RECEIVED', 'IN_REVIEW', 'RESOLVED'];
@@ -154,9 +155,8 @@ function Parts({ report }: { report: ReportDetail }) {
             />
           </PageSection>
           <AppealPart
-            appeal={report.appeal}
-            hint={copy.appeal.hint}
-            action={copy.appeal.action}
+            appeal={toSentAppeal(report.appeal)}
+            line={appealCopy.answered}
             href={reportAppealPath(report.id)}
           />
         </>

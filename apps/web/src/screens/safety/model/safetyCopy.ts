@@ -70,10 +70,6 @@ export const reportDetailCopy = {
         '신고한 내용만으로는 정책 위반을 확인하지 못했습니다. 다시 같은 일이 생기면 새로 신고해 주세요.',
     },
   },
-  appeal: {
-    hint: '처리 결과에 동의하지 않으면 이의를 신청할 수 있습니다. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드립니다.',
-    action: '결과에 이의 신청',
-  },
   sent: '내가 보낸 신고',
   target: '신고한 것',
   reason: '사유',
@@ -109,10 +105,6 @@ export const measureDetailCopy = {
     REPLACED: '운영팀이 이 조치를 다른 조치로 변경했습니다. 새 조치는 기록에서 볼 수 있습니다.',
     RESTORED: '운영팀이 조치를 취소하고 가린 글을 다시 공개했습니다.',
   },
-  appeal: {
-    hint: '조치에 동의하지 않으면 이의를 신청할 수 있습니다. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드립니다.',
-    action: '이의 신청',
-  },
   missing: {
     title: '조치를 찾을 수 없어요',
     detail: '기록이 정리됐거나 주소가 바뀌었을 수 있어요.',
@@ -121,10 +113,14 @@ export const measureDetailCopy = {
   load: loadCopy('조치를'),
 } as const;
 
-// The appeal part both pages share: the appeal written (an inquiry of the appeal kind, opened from here) or the way
-// to write one. The review answers within seven days (docs/policies/incident-enforcement.md 이의 신청).
+// The appeal part of a report's, a measure's and the restricted member's page: the appeal written (an inquiry of the
+// appeal kind, opened from here) or the way to write one. The review answers within seven days, and a measure takes one
+// appeal at most, a report's result has no such limit (docs/policies/incident-enforcement.md 이의 신청, IE-R9).
 export const appealCopy = {
   title: '이의 신청',
+  write: '이의 신청하기',
+  answered: '7일 안에 결과 안내',
+  once: '한 번만 신청 가능 · 7일 안에 결과 안내',
   written: '보낸 이의 신청',
   sent: (when: string) => `${when} 보냄`,
   follow: '답변과 진행 상황은 문의에서 볼 수 있어요.',

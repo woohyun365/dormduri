@@ -9,6 +9,7 @@ import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
 import {
+  appealCopy,
   closureLine,
   measureDetailCopy,
   measureLabels,
@@ -16,7 +17,7 @@ import {
   recordsCopy,
 } from '../model/safetyCopy';
 import type { MeasureDetail, RecordRead } from '../model/safetyRows';
-import { AppealPart, Facts, FactsSkeleton, RecordMissing } from './RecordParts';
+import { AppealPart, Facts, FactsSkeleton, RecordMissing, toSentAppeal } from './RecordParts';
 import { measurePeriod, measureState } from './RecordsScreen';
 
 // One measure on the member (/account/records/measures/[id], Owner OUX-Q27), where its row and its notification open.
@@ -106,10 +107,9 @@ function Parts({ measure }: { measure: MeasureDetail }) {
       </PageSection>
       {measure.closure && !measure.appeal ? null : (
         <AppealPart
-          appeal={measure.appeal}
+          appeal={toSentAppeal(measure.appeal)}
           takesNone={measure.fromAppeal}
-          hint={copy.appeal.hint}
-          action={copy.appeal.action}
+          line={appealCopy.once}
           href={appealPath(measure.id, measureAppealKind(measure.action))}
         />
       )}

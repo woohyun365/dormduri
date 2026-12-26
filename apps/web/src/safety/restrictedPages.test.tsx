@@ -100,7 +100,7 @@ describe('the restriction', () => {
     expect(facts).toHaveTextContent('성희롱');
     expect(facts).toHaveTextContent('2026년 12월 16일 오후 3:00');
     expect(facts).toHaveTextContent('이용약관 제8조');
-    expect(hrefOf('이의 신청하기')).toBe(
+    expect(hrefOf(/^이의 신청하기/)).toBe(
       '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=sanction.e1',
     );
     expect(hrefOf(/탈퇴 요청/)).toBe('/restricted/withdrawal');
@@ -131,12 +131,10 @@ describe('the restriction', () => {
     sessionIs('authenticated', restriction);
     stubBff({ [ACTIVE]: [list(notice(patch))], [MEASURE]: [read(patch)] });
     render(<RestrictedPageClient />);
-    expect(await screen.findByRole('link', { name: '이의 신청하기' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
     expect(screen.getByText(words)).toBeVisible();
-    expect(
-      screen.getByText('조치마다 한 번만 할 수 있습니다. 7일 안에 결과를 알려 드립니다.'),
-    ).toBeVisible();
+    expect(screen.getByText('한 번만 신청 가능 · 7일 안에 결과 안내')).toBeVisible();
   });
 
   it.each([
@@ -153,7 +151,7 @@ describe('the restriction', () => {
       const written = await screen.findByRole('link', { name: /보낸 이의 신청/ });
       expect(written).toHaveAttribute('href', '/support/inquiries/t1');
       expect(written).toHaveTextContent(badge);
-      expect(screen.queryByRole('link', { name: '이의 신청하기' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
     },
   );
 
@@ -179,7 +177,7 @@ describe('the restriction', () => {
     stubBff({ [ACTIVE]: [offline, list(notice())], [MEASURE]: [read()] });
     render(<RestrictedPageClient />);
     fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
-    expect(await screen.findByRole('link', { name: '이의 신청하기' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(hrefOf(/탈퇴 요청/)).toBe('/restricted/withdrawal');
   });
 
@@ -188,7 +186,7 @@ describe('the restriction', () => {
     stubBff({ [ACTIVE]: [list()] });
     render(<RestrictedPageClient />);
     expect(await screen.findByText('조치 내용을 불러오지 못했어요')).toBeVisible();
-    expect(screen.queryByRole('link', { name: '이의 신청하기' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
     expect(hrefOf(/내 문의/)).toBe('/support/inquiries');
   });
 
@@ -225,7 +223,7 @@ describe('the restriction', () => {
       [LOGOUT]: [answered.promise, ok({ success: true })],
     });
     render(<RestrictedPageClient />);
-    await screen.findByRole('link', { name: '이의 신청하기' });
+    await screen.findByRole('link', { name: /^이의 신청하기/ });
     fireEvent.click(button('로그아웃'));
     fireEvent.click(button('로그아웃'));
     expect(cancelCheck).toHaveBeenCalledOnce();
@@ -396,7 +394,7 @@ describe('one measure on a restricted member', () => {
         <MeasureDetailPageClient id="sanction.e1" />
       </NotificationFeedContext>,
     );
-    expect(await screen.findByRole('link', { name: '이의 신청' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(followNotices).not.toHaveBeenCalled();
     expect(hrefOf(/정지 안내/)).toBe('/restricted');
     expect(button('로그아웃')).toBeVisible();

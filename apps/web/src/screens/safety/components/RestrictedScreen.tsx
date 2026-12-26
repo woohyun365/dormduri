@@ -4,38 +4,23 @@ import {
   CircleHelp,
   LogOut,
   Megaphone,
-  MessageSquareText,
   MessagesSquare,
   ShieldAlert,
   UserRound,
 } from 'lucide-react';
-import Link from 'next/link';
-import { primaryButton } from '@/screens/ui/controls/buttons';
-import {
-  ButtonBar,
-  LoadStatus,
-  Skeleton,
-  StatusBadge,
-  WordsBar,
-  type BadgeTone,
-} from '@/screens/ui/feedback';
+import { LoadStatus, StatusBadge, WordsBar, type BadgeTone } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
 import { isReading, type LoadState } from '@/screens/ui/model/loadState';
-import {
-  appealPath,
-  inquiryPath,
-  measurePath,
-  servicePaths,
-} from '@/screens/ui/model/servicePaths';
+import { appealPath, measurePath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { RestrictedPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
-import { AppealDecisionNotice, inquiryFormPath } from '@/screens/support';
+import { inquiryFormPath } from '@/screens/support';
 import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
-import { measureLabels, measureReasonLabels } from '../model/safetyCopy';
+import { appealCopy, measureLabels, measureReasonLabels } from '../model/safetyCopy';
 import type { MeasureRow } from '../model/safetyRows';
-import { AppealTakesNone, Facts, FactsSkeleton } from './RecordParts';
+import { AppealPart, AppealSkeleton, Facts, FactsSkeleton } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -104,7 +89,18 @@ export function RestrictedScreen({
       {measure ? (
         <>
           <Measure measure={measure} />
-          <Appeal measure={measure} />
+          <AppealPart
+            appeal={
+              measure.appeal && {
+                ...measure.appeal,
+                badge: badges[measure.appeal.state],
+                note: copy.appeal[measure.appeal.state],
+              }
+            }
+            takesNone={measure.fromAppeal}
+            line={appealCopy.once}
+            href={appealPath(measure.id, 'SANCTION')}
+          />
           <Others rows={measure.others} />
         </>
       ) : restriction.status === 'ready' ? (
@@ -114,9 +110,6 @@ export function RestrictedScreen({
     </RestrictedPage>
   );
 }
-
-const appealBox =
-  'flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4';
 
 // The measure and its appeal while they are read: their names, and their boxes blank. The appeal's keeps the room of the
 // way to write one, which is there until the member has.
@@ -128,14 +121,7 @@ function MeasureReading({ banned }: { banned: boolean }) {
           labels={[copy.kind, copy.reason, copy.start, ...(banned ? [] : [copy.end]), copy.basis]}
         />
       </PageSection>
-      <PageSection title={copy.appeal.title}>
-        <Skeleton className={appealBox}>
-          <p className="text-body-sm">
-            <WordsBar of={copy.appeal.once} />
-          </p>
-          <ButtonBar of={copy.appeal.action} />
-        </Skeleton>
-      </PageSection>
+      <AppealSkeleton line={appealCopy.once} />
     </div>
   );
 }
@@ -154,50 +140,6 @@ function Measure({ measure }: { measure: Restriction }) {
           { label: copy.basis, value: measure.basis },
         ]}
       />
-    </PageSection>
-  );
-}
-
-// The one appeal of the measure (IE-R9): the way to write it, or the appeal written with where it stands or what was
-// decided. A measure that came from such a decision takes none.
-function Appeal({ measure }: { measure: Restriction }) {
-  const words = copy.appeal;
-  const { appeal } = measure;
-  if (!appeal && measure.fromAppeal) {
-    return (
-      <PageSection title={words.title}>
-        <AppealTakesNone />
-      </PageSection>
-    );
-  }
-  if (!appeal) {
-    return (
-      <PageSection title={words.title}>
-        <div className={appealBox}>
-          <p className="text-body-sm break-keep">{words.once}</p>
-          <Link href={serviceRoute(appealPath(measure.id, 'SANCTION'))} className={primaryButton}>
-            {words.action}
-          </Link>
-        </div>
-      </PageSection>
-    );
-  }
-  const badge = badges[appeal.state];
-  return (
-    <PageSection title={words.title}>
-      <div className="flex flex-col gap-2">
-        {appeal.decision ? <AppealDecisionNotice outcome={appeal.decision} /> : null}
-        <ItemList label={words.title}>
-          <ItemRow
-            href={serviceRoute(inquiryPath(appeal.inquiryId))}
-            icon={MessageSquareText}
-            title={words.written}
-            meta={words.sent(appeal.sentAt)}
-            trailing={<StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>}
-          />
-        </ItemList>
-        {appeal.decision ? null : <p className="text-label text-fg-muted">{words[appeal.state]}</p>}
-      </div>
     </PageSection>
   );
 }

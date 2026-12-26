@@ -202,7 +202,7 @@ describe('one record', () => {
     ).toBeVisible();
     unmount();
     render(<MeasureDetailPageClient id="sanction.e1" />);
-    expect(await screen.findByRole('link', { name: '이의 신청' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toHaveAttribute(
       'href',
       '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=sanction.e1',
     );

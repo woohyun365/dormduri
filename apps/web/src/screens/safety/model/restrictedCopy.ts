@@ -25,12 +25,8 @@ export const restrictedCopy = {
   noEnd: '검토 후 안내',
   basis: '근거',
   others: '함께 진행 중인 조치',
+  // Where the appeal written stands; the row itself is appealCopy's (safetyCopy.ts).
   appeal: {
-    title: '이의 신청',
-    once: '조치마다 한 번만 할 수 있습니다. 7일 안에 결과를 알려 드립니다.',
-    action: '이의 신청하기',
-    written: '보낸 이의 신청',
-    sent: (when: string) => `${when} 보냄`,
     reviewing: '7일 안에 결과를 알려 드립니다.',
     asked: '운영팀이 추가 확인을 요청했습니다. 이의 신청에서 답변해 주세요.',
     reviewed: '검토를 마쳤습니다. 결과는 이의 신청에서 확인해 주세요.',
