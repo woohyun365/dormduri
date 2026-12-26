@@ -551,6 +551,45 @@ test('a name pattern that selects no test in the first run is unclear (OSS-RL P1
   assert.equal(ended.code, 1);
 });
 
+// A suite can run the tests in a directory of the copy, and a file has the name that directory gives it.
+test('files in which no test ran are known by their path from any directory (OSS-RL P13 R13-2)', async () => {
+  const root = fixture({
+    'pkg/test/one.test.mjs': "import test from 'node:test';\n\ntest('one works', () => {});\n",
+    'pkg/test/two.test.mjs': "import test from 'node:test';\n\ntest('two works', () => {});\n",
+  });
+  const within = (directory, pattern, ...files) => [
+    ...['sh', '-c', `cd ${directory} && exec "$0" "$@"`],
+    ...NODE_TEST(`--test-name-pattern=${pattern}`, ...files),
+  ];
+  const ended = await run(root, {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'none', command: within('pkg', 'no such', 'test/one.test.mjs', 'test/two.test.mjs') },
+      { id: 'deep', command: within('pkg/test', 'no such', 'one.test.mjs') },
+      { id: 'up', command: within('docs', 'no such', '../pkg/test/one.test.mjs') },
+      { id: 'far', command: within('pkg/test', 'no such', '../../test/kept.test.mjs') },
+      { id: 'one', command: within('pkg', 'one works', 'test/one.test.mjs', 'test/two.test.mjs') },
+      { id: 'every', command: within('pkg', 'works', 'test/one.test.mjs', 'test/two.test.mjs') },
+    ],
+  });
+  const { suites } = probe(ended);
+  assert.deepEqual(
+    suites.map(({ id, status, notice }) => [id, status, notice !== undefined]),
+    [
+      ['none', 'unclear', false],
+      ['deep', 'unclear', false],
+      ['up', 'unclear', false],
+      ['far', 'unclear', false],
+      ['one', 'same', true],
+      ['every', 'same', false],
+    ],
+    'R13-2: files by their path from a directory',
+  );
+  assert.match(suites[0].detail, /^before: all 2 that passed are files /u);
+  assert.match(suites[4].notice, /^before: 1 of the 2 that passed is a file /u);
+  assert.equal(ended.code, 1);
+});
+
 test('a file in which a name pattern selects no test is told when another one has one (OSS-RL P13 R13-2)', async () => {
   const root = fixture({
     'test/group.test.mjs':

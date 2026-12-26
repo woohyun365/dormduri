@@ -1737,9 +1737,17 @@ function evidenceSourceWarnings(root, subject, runnerEvidence, selectionBasisRef
 // The subject paths that name nothing: not in the working tree (ignored files and directories are there too), not in HEAD
 // and not in its history, which holds the deleted ones. The history is read only for a path the first two do not have.
 function absentSubjectPaths(root, paths) {
+  // By the names the directories list: a file system that folds case also finds a path in another case, which git does not.
+  // A name can be stored in a decomposed form, a subject path cannot.
   const inTree = (path) => {
     try {
-      return Boolean(lstatSync(join(root, path)));
+      return path
+        .split('/')
+        .every((name, index, names) =>
+          readdirSync(join(root, ...names.slice(0, index))).some(
+            (entry) => entry.normalize() === name,
+          ),
+        );
     } catch {
       return false;
     }

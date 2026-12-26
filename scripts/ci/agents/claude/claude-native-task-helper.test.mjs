@@ -5016,6 +5016,8 @@ function pastRepo(t) {
   rmSync(join(r.root, past[0]));
   add('notes/untracked.md');
   add('.artifacts/plans/helper-test/ignored.md');
+  // The directory lists the name as it was written, here in the decomposed form that a subject path cannot have.
+  add('notes/메모.md'.normalize('NFD'));
   return r;
 }
 const statusWarnings = (r, paths) =>
@@ -5030,6 +5032,9 @@ test('review names the subject paths that are nowhere and still registers (OSS-R
     // A path names itself only: as patterns these two take files of the tree and of the history.
     ['docs/*.md'],
     ['past/[b]efore.md'],
+    // A file system that folds case finds these two and git, which selects the changes, does not.
+    ['SAMPLE.txt'],
+    ['docs/Policies'],
   ]) {
     const told = absentPaths(statusWarnings(r, ['sample.txt', ...absent]));
     assert.equal(told.length, 1, `R13-5: ${absent.join(', ')}: ${told.join(' | ')}`);
@@ -5052,6 +5057,7 @@ test('a subject path that is in the tree, HEAD or its history is not named (OSS-
     ['a tracked file', 'sample.txt'],
     ['an untracked file', 'notes/untracked.md'],
     ['an ignored file', '.artifacts/plans/helper-test/ignored.md'],
+    ['a file whose name is stored in the decomposed form', 'notes/메모.md'],
     ['a directory', 'docs/policies'],
     ['a deleted file that HEAD has', 'past/now.md'],
     ['a deleted directory that HEAD has', 'past'],

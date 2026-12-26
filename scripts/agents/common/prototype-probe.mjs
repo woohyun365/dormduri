@@ -30,8 +30,8 @@
 // failing test is known by its file and title, a moved file by its new path. The node test runner counts a file in which a
 // name pattern selects no test, or that has none, as one test that passed, under the name of the file. When only such files
 // passed in the first run the suite is unclear too; when some of those that passed are, `notice` says how many and the
-// status stays. A title is taken for a file when the copy has a file of that path, so a test titled exactly like one counts
-// as a file, and a suite that runs the tests from a subdirectory prints paths that are not looked for there.
+// status stays. A title is taken for a file when it is the path of a file of the copy from any directory, because a suite
+// can run the tests in one, so a test titled exactly like such a path (`a/b.mjs`, `b.mjs`) counts as a file.
 
 import {
   existsSync,
@@ -351,16 +351,27 @@ function whatIsLeft(copy, places, words) {
 // a line like that of a test but counts as none.
 const PASSED = /^✔ (?<title>.+) \([\d.]+ms\)$/u;
 const SUITE_START = /^▶ (?<title>.+)$/u;
+// The names the reporter can give a file: its path from the directory the tests ran in, the root or one that holds the file.
+// From a directory that does not hold it the path starts with `../`, and what follows is one of these.
+const namesOf = (files) =>
+  new Set(
+    files.flatMap((path) => {
+      const parts = path.split('/');
+      return parts.map((_, index) => parts.slice(index).join('/'));
+    }),
+  );
+const ABOVE = /^(?:\.\.\/)+/u;
 // How many of the tests that passed are files in which no test ran.
-function passedFiles(text, files) {
+function passedFiles(text, names) {
   const lines = splitLines(stripVTControlCharacters(text));
   const titles = (pattern) => lines.flatMap((line) => pattern.exec(line)?.groups.title ?? []);
   const suites = new Set(titles(SUITE_START));
-  return titles(PASSED).filter((title) => files.has(title) && !suites.has(title)).length;
+  return titles(PASSED).filter((title) => names.has(title.replace(ABOVE, '')) && !suites.has(title))
+    .length;
 }
 
 // One run of a suite with its log. The copy's own path is taken out of what is compared: the two copies differ in it.
-async function runSuite(copy, { id, command }, moment, { timeoutMs, environment, out, files }) {
+async function runSuite(copy, { id, command }, moment, { timeoutMs, environment, out, names }) {
   const run = await runCommand(command, copy, timeoutMs, environment);
   writeFileSync(resolve(out, `${id}.${moment}.log`), run.output);
   const text = [realpathSync(copy), copy].reduce(
@@ -374,7 +385,7 @@ async function runSuite(copy, { id, command }, moment, { timeoutMs, environment,
   } = logResults(text, {
     failedLimit: Infinity,
   });
-  return { ...run, counts, failed, files: passedFiles(text, files) };
+  return { ...run, counts, failed, files: passedFiles(text, names) };
 }
 
 function compareRuns(before, after, places) {
@@ -482,7 +493,7 @@ export async function runProbe({ root, plan, out, linkNodeModules: link = false 
       timeoutMs: plan.timeoutMs,
       environment: link ? LINKED_ENVIRONMENT : {},
       out,
-      files: new Set(files),
+      names: namesOf(files),
     };
     const suites = [];
     for (const suite of plan.suites) {
