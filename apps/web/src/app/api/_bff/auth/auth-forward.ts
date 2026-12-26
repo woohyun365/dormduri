@@ -18,8 +18,8 @@ import { pickAuthMutationResponseBody } from './auth-request-guard';
 const ALLOWED_AUTH_METHODS = new Set(['GET', 'POST', 'DELETE']);
 
 // Refusals the API answers before or beside the endpoint's own answer: 401 when the session is gone, 403 for the reconsent
-// gate or a missing capability, and 429 when a request limit is spent, the IP limit of the throttler guard on every route
-// as well as the endpoint's own limits. The answer's contract does not list them all (the IP limit's TOO_MANY_REQUESTS is
+// gate or a missing capability, and 429 when a request limit is spent, the limit of the throttler guards on every route
+// as well as the endpoint's own limits. The answer's contract does not list them all (that limit's TOO_MANY_REQUESTS is
 // in none of the enumerated failure codes), so they reach the screen as the refusal they are.
 const PASSED_REFUSAL_STATUSES = new Set([401, 403, 429]);
 

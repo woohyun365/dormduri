@@ -455,6 +455,7 @@ export function measureRun({ record, k6, samples, statements, notifications }, i
       steps: record.stage === 'public-read' ? PUBLIC_READ_STEPS.length : 0,
       realtimeSeconds: realtime ? realtime.heldSeconds : 0,
       memberLimitsExpected: stage.profile === 'reconnect',
+      members: record.members ?? 0,
     }),
     realtime,
   };

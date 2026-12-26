@@ -2,6 +2,7 @@ import type { Provider } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import emailConfig from '#platform/mail/email.config.js';
+import { AccountRequestThrottlerGuard } from '../access/account-request-throttler.guard.js';
 import { AuthenticatedUserGuard } from '../access/authenticated-user.guard.js';
 import {
   EMAIL_SENDER,
@@ -185,6 +186,11 @@ export const AUTH_ACCESS_PROVIDERS: Provider[] = [
   {
     provide: APP_GUARD,
     useClass: AuthenticatedUserGuard,
+  },
+  // Last: it counts by the account the guard above confirmed.
+  {
+    provide: APP_GUARD,
+    useClass: AccountRequestThrottlerGuard,
   },
 ];
 

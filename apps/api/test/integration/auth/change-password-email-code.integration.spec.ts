@@ -435,7 +435,7 @@ describe('Email-code password change HTTP boundary', () => {
       expect(await verify(latest)).toMatchObject({ success: true });
     });
 
-    it('answers the sixth code check in a minute from one address with 429', async () => {
+    it('answers the sixth code check of one member in a minute with 429', async () => {
       const email = 'change-code-check-limit@kangwon.ac.kr';
       await sessions.createAccount(email);
       const signedIn = await sessions.signIn(email);
@@ -444,6 +444,21 @@ describe('Email-code password change HTTP boundary', () => {
       }
 
       await verifyCode(signedIn.accessToken, '000000').expect(429);
+    });
+
+    it('keeps the code check limit of one member from another on the same network', async () => {
+      const signedIn: SignedIn[] = [];
+      for (const email of ['change-code-first@kangwon.ac.kr', 'change-code-second@kangwon.ac.kr']) {
+        await sessions.createAccount(email);
+        signedIn.push(await sessions.signIn(email));
+      }
+      const [limited, other] = signedIn;
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await verifyCode(limited!.accessToken, '000000').expect(200);
+      }
+      await verifyCode(limited!.accessToken, '000000').expect(429);
+
+      await verifyCode(other!.accessToken, '000000').expect(200);
     });
   });
 
