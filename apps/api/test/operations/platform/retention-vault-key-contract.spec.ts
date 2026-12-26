@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { API_ENV_VALIDATION_SCHEMA } from '../../../src/config/composition/api-config.registry.js';
+import { API_ENV_VALIDATION_SCHEMA } from '../../../src/app/config/composition/api-config.registry.js';
 import { retentionEnvKeys } from '#compliance/retention/config/retention.env.js';
 import {
   parseRetentionVaultKeyPurpose,

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import { hashPassword } from '#user/auth/credentials/password-hashing/password-hash.js';
-import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
+import { RetentionSweepScheduler } from '../../../src/app/lifecycle/retention-sweep.scheduler.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { createIntegrationApp } from './integration-app.js';
 import type { PrismaClient } from '@repo/database/client';

@@ -7,22 +7,6 @@
       "dormduri-source": "./src/platform/*.ts",
       "default": "./dist/platform/*.js"
     },
-    "#platform/config/*.js": {
-      "dormduri-source": "./src/config/*.ts",
-      "default": "./dist/config/*.js"
-    },
-    "#platform/health/*.js": {
-      "dormduri-source": "./src/health/*.ts",
-      "default": "./dist/health/*.js"
-    },
-    "#platform/background-jobs/*.js": {
-      "dormduri-source": "./src/background-jobs/*.ts",
-      "default": "./dist/background-jobs/*.js"
-    },
-    "#platform/realtime/*.js": {
-      "dormduri-source": "./src/realtime/*.ts",
-      "default": "./dist/realtime/*.js"
-    },
     "#compliance/legal/*.js": {
       "dormduri-source": "./src/legal/*.ts",
       "default": "./dist/legal/*.js"
@@ -184,7 +168,7 @@
     "stress:docker:auth-password-capacity": "node test/stress/docker/run-auth-password-capacity.mjs",
     "stress:local:preflight": "node test/stress/docker/local-rehearsal-capacity.mjs",
     "stress:local:auth-password": "node test/stress/docker/run-local-auth-password-rehearsal.mjs",
-    "secrets:inventory": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/secrets/secret-inventory.cli.ts",
+    "secrets:inventory": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/secrets/secret-inventory.cli.ts",
     "auth:ses:smoke": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/operations/release/auth/auth-ses-sandbox-smoke.ts",
     "db:bootstrap-roles": "../../infra/database/bootstrap-roles.sh",
     "db:deploy:migrate": "../../infra/database/migrate-deploy.sh",
@@ -208,8 +192,8 @@
     "ci:test:watch": "vitest --config ./vitest.config.unit.ts --maxWorkers=50%",
     "ci:test:coverage": "vitest run --config ./vitest.config.unit.ts --coverage --maxWorkers=50%",
     "ci:test:debug": "vitest run --inspectBrk --config ./vitest.config.unit.ts --maxWorkers=1",
-    "env:manifest:generate": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts",
-    "env:manifest:check": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts --check",
+    "env:manifest:generate": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/manifest/deployment-env-manifest.cli.ts",
+    "env:manifest:check": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/manifest/deployment-env-manifest.cli.ts --check",
     "ci:schema-diff": "pnpm --dir ../../packages/database exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "ci:compose": "API_IMAGE_TAG=\"${API_IMAGE_TAG:-ci}\" API_RUNTIME_ENV_FILE=\"${API_RUNTIME_ENV_FILE:-../rehearsal/fixtures/empty.runtime-env}\" pnpm --dir ../.. infra:compose -- api-base config >\"${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dormduri-api-compose.yml\""
   },

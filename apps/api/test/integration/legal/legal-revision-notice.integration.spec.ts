@@ -7,7 +7,7 @@ import {
 } from '#user/auth/adapters/email/email-sender.interface.js';
 import { AuthMailDispatcherService } from '#user/auth/mail/auth-mail-dispatcher.service.js';
 import { AuthMailEnvelopeReader } from '#user/auth/mail/auth-mail-envelope-reader.service.js';
-import { LegalRevisionNoticeSweepTask } from '../../../src/lifecycle/adapters/lifecycle-sweep-tasks.adapter.js';
+import { LegalRevisionNoticeSweepTask } from '../../../src/app/lifecycle/adapters/lifecycle-sweep-tasks.adapter.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;

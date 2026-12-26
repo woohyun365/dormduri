@@ -157,7 +157,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   권한이 없다.
 - Grant 표는 LISTEN·NOTIFY를 막지 못한다. PostgreSQL에는 channel 권한이 없어 database에 login하는 모든 role이 어느 channel이든
   듣고 보낼 수 있다. 그래서 channel payload에는 다른 role이 읽어도 되는 값(id·신호)만 싣거나, 실시간 platform의 Socket.IO adapter처럼
-  전용 key로 봉인해 받는 쪽이 인증한다([apps/api/src/realtime/README.md](../../apps/api/src/realtime/README.md)).
+  전용 key로 봉인해 받는 쪽이 인증한다([apps/api/src/platform/realtime/README.md](../../apps/api/src/platform/realtime/README.md)).
 
 ## Release order
 
@@ -218,7 +218,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
    ```
 
 6. API/nginx를 rollout한다. 새 API container를 옛 container 옆에 띄우므로 옛 code가 새 schema 위에서 잠깐 돈다. 정리
-   작업·outbox dispatcher는 [작업 잠금](../../apps/api/src/background-jobs/README.md#작업-잠금)을 쥔 한쪽만 돌린다.
+   작업·outbox dispatcher는 [작업 잠금](../../apps/api/src/platform/background-jobs/README.md#작업-잠금)을 쥔 한쪽만 돌린다.
 7. `/health/ready`를 확인한다.
 8. CloudWatch `DatabaseConnections`, `CPUUtilization`, `FreeableMemory`, `ReadIOPS`, `WriteIOPS`, `DiskQueueDepth`,
    `FreeStorageSpace`를 확인한다.

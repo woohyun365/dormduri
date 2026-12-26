@@ -31,12 +31,12 @@
   },
   {
     "name": "api-config-only",
-    "paths": ["apps/api/src/config/environment/env.validation.ts"],
+    "paths": ["apps/api/src/app/config/environment/env.validation.ts"],
     "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e", "infra-checks"]
   },
   {
     "name": "api-health-only",
-    "paths": ["apps/api/src/health/health.controller.ts"],
+    "paths": ["apps/api/src/platform/health/health.controller.ts"],
     "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e"]
   },
   {

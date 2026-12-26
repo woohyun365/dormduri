@@ -40,7 +40,7 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
 | RDS 관리 master secret(이름은 RDS)   | master user                                                                                                                                     | 사람(break-glass)만                         |
 
 - 각 묶음의 `SecretString`은 key를 이름으로 갖는 JSON object다. 값은 비어 있지 않은 문자열이다.
-- runtime 묶음의 key 목록은 contract가 원본이고, contract는 `apps/api/src/config/composition/api-config.registry.ts`의 production
+- runtime 묶음의 key 목록은 contract가 원본이고, contract는 `apps/api/src/app/config/composition/api-config.registry.ts`의 production
   required secret과 같다(`apps/api/test/operations/platform/lightsail-secret-delivery.spec.ts`).
 - contract의 `requiredFiles`가 바뀐 변경을 `main`에 올리면 runtime 묶음의 key 변경, AWS document `dormduri-api-deploy` 새 버전,
   [Host 도구 document](../release/runbooks/api-stage-deploy.md#host-도구-document) 새 버전과 재전송을 같은 때(그 변경을 담은 `api-cd` 실행의 deploy 승인 전)에 한다. `optionalFiles`의 key는 그 key를 아는 host 도구를 다시

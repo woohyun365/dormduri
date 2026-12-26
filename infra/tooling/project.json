@@ -37,7 +37,8 @@
         {
           "externalDependencies": ["nx", "next"]
         },
-        "{workspaceRoot}/apps/api/src/config/**/*",
+        "{workspaceRoot}/apps/api/src/app/config/**/*",
+        "{workspaceRoot}/apps/api/src/platform/config/**/*",
         "{workspaceRoot}/apps/api/package.json",
         "{workspaceRoot}/packages/shared/src/**/*",
         "{workspaceRoot}/packages/account/contract/src/**/*",

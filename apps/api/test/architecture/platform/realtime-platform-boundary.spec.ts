@@ -6,9 +6,9 @@ import { importedPaths, readManifest } from '../contexts/context-graph.support.j
 
 const apiRoot = process.cwd();
 const srcRoot = join(apiRoot, 'src');
-const realtimeRoot = join(srcRoot, 'realtime');
+const realtimeRoot = join(srcRoot, 'platform/realtime');
 const productDomainRoots = ['chat', 'matches', 'notifications', 'auth'];
-const allowedOutsideRoots = ['config', 'platform'];
+const allowedOutsideRoots = ['platform', 'platform/config'];
 
 function listProductionSources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -27,11 +27,16 @@ function readAppImports(path: string, source = readFileSync(path, 'utf8')): stri
   );
 }
 
+// The platform folder also holds modules of their own; an import of one is not an import of platform itself.
+function outsideRoot(target: string): string {
+  return /^platform\/(?:background-jobs|config|health)(?=\/)|^[^/]+/u.exec(target)![0];
+}
+
 describe('realtime platform boundary', () => {
   const sources = listProductionSources(realtimeRoot);
   const outsideImports = sources.flatMap((path) =>
     readAppImports(path)
-      .filter((target) => !target.startsWith('realtime/'))
+      .filter((target) => !target.startsWith('platform/realtime/'))
       .map((target) => ({ from: relative(srcRoot, path), target })),
   );
 
@@ -42,7 +47,7 @@ describe('realtime platform boundary', () => {
 
   it.each([
     "import { ChatModule } from '#matching/chat/chat.module.js';",
-    "import { ChatModule } from '../chat/chat.module.js';",
+    "import { ChatModule } from '../../chat/chat.module.js';",
   ])('sees an import of a product domain in either form: %s', (source) => {
     expect(readAppImports(join(realtimeRoot, 'realtime.module.ts'), source)).toEqual([
       'chat/chat.module.js',
@@ -59,7 +64,7 @@ describe('realtime platform boundary', () => {
 
   it('limits realtime platform dependencies outside its tree to config and platform', () => {
     const outsideRoots = [
-      ...new Set(outsideImports.map(({ target }) => target.split('/')[0])),
+      ...new Set(outsideImports.map(({ target }) => outsideRoot(target))),
     ].sort();
 
     expect(outsideRoots).toEqual(allowedOutsideRoots);

@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import { readNumberEnv } from '../../config/environment/env.helpers.js';
+import { readNumberEnv } from '../config/environment/env.helpers.js';
 
 export const DEFAULT_NODE_ENV = 'development';
 export const DEFAULT_PORT = 4000;

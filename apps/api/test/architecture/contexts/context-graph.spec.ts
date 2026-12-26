@@ -561,6 +561,47 @@ describe('context graph judgement', () => {
     ).toEqual(['name: secret* (absent)', 'closed: owner/gone/** (absent)']);
   });
 
+  describe.each([
+    ['listed after it', { shell: 'shell', probe: 'shell/probe' }],
+    ['listed before it', { probe: 'shell/probe', shell: 'shell' }],
+  ])('with a module inside the directory of another one, %s', (_, modules) => {
+    const nested: ContextManifest = {
+      ...manifest,
+      contexts: [
+        { name: 'shell', modules, public: ['shell/**', 'probe/index.ts'] },
+        manifest.contexts[2]!,
+      ],
+      restrictions: [
+        { id: 'order', from: ['shell/**'], to: ['probe/**'], message: 'shell stays below probe.' },
+      ],
+    };
+
+    it('gives a file to the deepest module, and a glob only the files of its own module', () => {
+      const { nonPublic, restricted } = judgeContextGraph(nested, {
+        files: [],
+        edges: [
+          edge('feature/feature.ts', 'shell/http/a.ts'),
+          edge('feature/feature.ts', 'shell/probe/index.ts'),
+          edge('feature/feature.ts', 'shell/probe/store.ts'),
+          edge('shell/http/a.ts', 'shell/probe/store.ts'),
+          edge('shell/probe/index.ts', 'shell/probe/store.ts'),
+          edge('shell/probe/index.ts', 'shell/http/a.ts'),
+        ],
+      });
+
+      expect(nonPublic).toEqual(['feature/feature.ts -> shell/probe/store.ts']);
+      expect(restricted).toEqual([
+        'shell/http/a.ts -> shell/probe/store.ts (order: shell stays below probe.)',
+      ]);
+    });
+
+    it('needs one package import for the whole context', () => {
+      const keys = Object.keys(packageImports({ ...nested, specifierRule: true })!);
+
+      expect(keys).toEqual(['#shell/*.js', '#top/feature/*.js', '#api-test/*.js']);
+    });
+  });
+
   it('builds one package import per module once the specifier rule is on', () => {
     expect(packageImports(manifest)).toBeUndefined();
     expect(packageImports({ ...manifest, specifierRule: true })).toMatchObject({

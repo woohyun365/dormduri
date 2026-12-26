@@ -169,7 +169,7 @@ describe('cross-domain chat architecture boundary', () => {
   it('keeps lifecycle sweep on the chat lifecycle sweep port', () => {
     expect(
       offendingFiles(
-        join(apiSourceRoot, 'lifecycle'),
+        join(apiSourceRoot, 'app/lifecycle'),
         /from\s+['"].*chat\/application\/chat\.service(?:\.js)?['"]|\bChatService\b/,
       ),
     ).toEqual([]);
@@ -305,7 +305,7 @@ describe('cross-domain chat architecture boundary', () => {
 
   it('exports the realtime dispatch metrics port from the platform module, not ChatModule', () => {
     const chatExports = readSource(join(apiSourceRoot, 'chat/composition/chat.exports.ts'));
-    const realtimeModule = readSource(join(apiSourceRoot, 'realtime/realtime.module.ts'));
+    const realtimeModule = readSource(join(apiSourceRoot, 'platform/realtime/realtime.module.ts'));
 
     expect(chatExports).not.toContain('REALTIME_DISPATCH_METRICS_PORT');
     expect(realtimeModule).toMatch(/exports:\s*\[[^\]]*\bREALTIME_DISPATCH_METRICS_PORT\b/);

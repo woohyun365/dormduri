@@ -6,11 +6,11 @@ import { importedPaths, readManifest } from '../contexts/context-graph.support.j
 import { expectedRoutes } from '../security/auth-access-route-matrix.fixture.js';
 
 const apiRoot = process.cwd();
-const healthModulePath = join(apiRoot, 'src/health/health.module.ts');
+const healthModulePath = join(apiRoot, 'src/platform/health/health.module.ts');
 
 function crossSliceImports(source: string) {
-  return importedPaths(readManifest(apiRoot), 'src/health/health.module.ts', source)
-    .map((path) => posix.relative('src/health', path))
+  return importedPaths(readManifest(apiRoot), 'src/platform/health/health.module.ts', source)
+    .map((path) => posix.relative('src/platform/health', path))
     .filter((path) => path.startsWith('../'))
     .sort();
 }
@@ -30,16 +30,16 @@ describe('API runtime health boundary', () => {
 
   it('keeps the runtime probe module independent from product domains', () => {
     expect(crossSliceImports(readFileSync(healthModulePath, 'utf8'))).toEqual([
-      '../platform/database/prisma.module.js',
-      '../platform/observability/logging/app-logger.module.js',
-      '../platform/observability/metrics/domain-metric-definitions.module.js',
+      '../database/prisma.module.js',
+      '../observability/logging/app-logger.module.js',
+      '../observability/metrics/domain-metric-definitions.module.js',
     ]);
   });
 
   it.each([
     "import { AuthModule } from '#user/auth/auth.module.js';",
-    "import { AuthModule } from '../auth/auth.module.js';",
+    "import { AuthModule } from '../../auth/auth.module.js';",
   ])('sees an import of a product domain in either form: %s', (source) => {
-    expect(crossSliceImports(source)).toEqual(['../auth/auth.module.js']);
+    expect(crossSliceImports(source)).toEqual(['../../auth/auth.module.js']);
   });
 });

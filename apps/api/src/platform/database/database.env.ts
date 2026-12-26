@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '../config/environment/env-key.definition.js';
 import {
   DEFAULT_DATABASE_ADAPTER_CONNECT_TIMEOUT_MS,
   DEFAULT_DATABASE_ADAPTER_IDLE_TIMEOUT_MS,
@@ -18,7 +18,7 @@ import {
   numberEnv,
   productionRequiredString,
   type EnvSchemaDefinition,
-} from '../../config/environment/joi-helpers.js';
+} from '../config/environment/joi-helpers.js';
 
 export const databaseEnvSchema = {
   DATABASE_URL: productionRequiredString({

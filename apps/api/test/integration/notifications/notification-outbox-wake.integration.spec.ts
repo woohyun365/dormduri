@@ -7,7 +7,7 @@ import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../../src/app.module.js';
+import { AppModule } from '../../../src/app/app.module.js';
 import {
   NOTIFICATION_WRITER,
   type NotificationWriterPort,
