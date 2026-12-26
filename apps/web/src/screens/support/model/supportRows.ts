@@ -75,3 +75,11 @@ export function inquiryTone(status: SupportTicketStatus): StatusTone {
   if (status === 'RESOLVED') return 'positive';
   return 'neutral';
 }
+
+/** What the operators did with an inquiry while its page is open; a new `id` is read out again. */
+export type InquiryAnnouncement = {
+  readonly id: number;
+  readonly text: string;
+  /** Every answer of theirs that came so far, in their order. */
+  readonly answerIds: readonly string[];
+};

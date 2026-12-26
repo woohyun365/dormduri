@@ -21,6 +21,8 @@ import { BACKOFFICE_WEB_URL, USER_WEB_URL } from '../support/ports';
 const INQUIRY = { subject: '프로필 사진이 올라가지 않아요', body: '사진을 고르면 화면이 멈춰요.' };
 const ANSWER = '사진 크기를 줄여 다시 올려 주세요.';
 const SECOND_ANSWER = '사진 크기 제한을 늘렸어요.\n이제 그대로 올릴 수 있어요.';
+const THIRD_ANSWER = '잘 올라갔는지 알려 주세요.';
+const DRAFT = '쓰던 글';
 
 const row = (page: Page, line: string) =>
   page.getByRole('main').getByRole('link', { name: new RegExp(line, 'u') });
@@ -39,7 +41,8 @@ async function answer(operator: Page, body: string, next: string, done: string) 
 
 /**
  * A member writes an inquiry, an operator answers it, and the member's open inbox hears of it over the connection the
- * inbox opened. The second answer comes while the member is offline, and the inbox shows it once the network is back.
+ * inbox opened. The second answer comes while the member is offline, and the inbox shows it once the network is back. The
+ * third joins the inquiry the member has open and is writing in.
  */
 test('an answered inquiry reaches the member in the open inbox, and after a lost connection', async ({
   openRecordedContext,
@@ -102,4 +105,18 @@ test('an answered inquiry reaches the member in the open inbox, and after a lost
   await expect(unread(page, 2)).toBeVisible();
   expect(reopened.events, 'the missed answer was read again, not sent again').toBe(0);
   await expect(page.getByRole('heading', { level: 1, name: notificationCopy.title })).toBeVisible();
+
+  await replied.first().click();
+  await expect(page.getByRole('listitem').filter({ hasText: '이제 그대로' })).toBeVisible();
+  const box = page.getByRole('textbox', { name: inquiryDetailCopy.reply });
+  await box.fill(DRAFT);
+  await answer(
+    operator,
+    THIRD_ANSWER,
+    '회원 답 기다림',
+    '답변을 보냈습니다. 회원의 답을 기다립니다.',
+  );
+  await expect(page.getByRole('listitem').filter({ hasText: THIRD_ANSWER })).toBeVisible();
+  await expect(box, 'the inquiry was not loaded again').toHaveValue(DRAFT);
+  await expect(box).toBeFocused();
 });
