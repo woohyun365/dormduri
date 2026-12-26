@@ -763,9 +763,25 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(thread).toHaveCount(3);
   await expect(answer).toHaveCount(0);
 
-  // The other one is closed without an answer.
+  // The other one stays open while its member writes: the text shows by itself, and only that read is one more view.
   await page.getByRole('link', { name: '답할 문의 보기' }).click();
+  const checked = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === `/api/support/tickets/${other.id}/state`,
+  );
   await row(other.id).getByRole('link').click();
+  await checked;
+  expect(await recordedViews(other)).toBe(1);
+  await writeAsMember(other, '닫아 주셔도 됩니다.');
+  await expect(thread).toHaveCount(1, { timeout: 15_000 });
+  await expect(thread.nth(0)).toContainText('새 글');
+  expect(await recordedViews(other)).toBe(2);
+  await accessible(page);
+  await page.getByRole('button', { name: '새 글 1건 보기' }).click();
+  await expect(thread.nth(0)).toBeFocused();
+  await page.getByRole('button', { name: '새로고침' }).click();
+  await expect.poll(() => recordedViews(other)).toBe(3);
+
+  // It is closed without an answer.
   await page.getByRole('button', { name: '답변 없이 닫기' }).click();
   await page
     .getByRole('alertdialog', { name: '문의 닫기' })
@@ -1907,8 +1923,11 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/sanctions',
       '/api/sanctions/:id/replace',
       '/api/sanctions/:id/revoke',
+      '/api/support/tickets/:id/latest',
+      '/api/support/tickets/:id/read',
       '/api/support/tickets/:id/replies',
       '/api/support/tickets/:id/resolve',
+      '/api/support/tickets/:id/state',
       '/api/retention/lookups/identities',
       '/api/retention/lookups/vault-objects',
       '/api/retention/requests',

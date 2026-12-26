@@ -2,7 +2,7 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import type {
   BackofficeAppealDecisionResponse,
   BackofficeAppealDetailResponse,
@@ -22,6 +22,7 @@ import { useLeaveGuard } from '@/ui/leave-guard';
 import { Notice } from '@/ui/Notice';
 import { Overlay } from '@/ui/Overlay';
 import { PageHeader } from '@/ui/PageHeader';
+import { RefreshButton } from '@/ui/RefreshButton';
 import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
 import { StatusBadge, SUPPORT_STATUS_MEANING } from '@/ui/status';
 import { TimeText } from '@/ui/text';
@@ -98,26 +99,35 @@ export function AppealScreen({
   readonly readId: string;
 }) {
   const removed = useRemovedBySessionEnd(readId);
+  if (!removed) return <Appeal {...appeal} />;
   return (
     <>
-      <PageHeader
-        title="이의"
-        actions={
-          <TextLink href={'/appeals' as Route} className="text-body">
-            열린 이의 보기
-          </TextLink>
-        }
-      />
-      {removed ? (
-        <Notice tone="info" role="status">
-          접속이 끝나 이의 내용을 지웠습니다. 다시 로그인한 뒤 여세요.
-        </Notice>
-      ) : (
-        <Appeal {...appeal} />
-      )}
+      <AppealHeader />
+      <Notice tone="info" role="status">
+        접속이 끝나 이의 내용을 지웠습니다. 다시 로그인한 뒤 여세요.
+      </Notice>
     </>
   );
 }
+
+function AppealHeader({ refresh }: { readonly refresh?: ReactNode }) {
+  return (
+    <PageHeader
+      title="이의"
+      actions={
+        <>
+          {refresh}
+          <TextLink href={'/appeals' as Route} className="text-body">
+            열린 이의 보기
+          </TextLink>
+        </>
+      }
+    />
+  );
+}
+
+/** The appeal whose refresh button was pressed: each read draws a new screen, and the button there takes focus back. */
+let refreshed: string | null = null;
 
 /**
  * What the member wrote, the measure it is about and the one decision. Reading it is recorded as a view
@@ -149,9 +159,14 @@ function Appeal({
   useEffect(() => {
     if (result) resultRef.current?.focus();
   }, [result]);
+  const [reading, startReading] = useTransition();
   useEffect(() => dropKeptReply(), []);
   // The browser's back can bring this page back as it was before a decision or an answer made in this tab.
   const { id: ticketId, statusChangedAt: readAt } = detail.appeal;
+  useEffect(() => {
+    if (refreshed === ticketId) document.getElementById('appeal-refresh')?.focus();
+    refreshed = null;
+  }, [ticketId]);
   useEffect(() => {
     if (ticketIsOld(ticketId, readAt)) router.refresh();
   }, [ticketId, readAt, router]);
@@ -215,11 +230,26 @@ function Appeal({
   /** Another recorded view, so the operator asks for it. */
   function readAgain() {
     keepReply(draftKey, answer);
-    router.refresh();
+    startReading(() => router.refresh());
   }
 
   return (
     <>
+      <AppealHeader
+        refresh={
+          appeal.status === 'CLOSED' ? null : (
+            <RefreshButton
+              id="appeal-refresh"
+              reading={reading}
+              disabled={pending}
+              onClick={() => {
+                refreshed = ticketId;
+                readAgain();
+              }}
+            />
+          )
+        }
+      />
       <Card
         id="appeal"
         title={appeal.subject}
@@ -293,7 +323,7 @@ function Appeal({
           </Notice>
         ) : null}
         {moved ? (
-          <Button tone="secondary" className="self-start" onClick={readAgain}>
+          <Button tone="secondary" className="self-start" disabled={reading} onClick={readAgain}>
             이의 다시 읽기
           </Button>
         ) : null}
@@ -327,7 +357,7 @@ function Appeal({
             <AppealDecisionForm
               detail={detail}
               answer={answer}
-              pending={pending || moved}
+              pending={pending || moved || reading}
               onAnswer={setAnswer}
               onDecide={(decision) => {
                 setDialogFailure(null);

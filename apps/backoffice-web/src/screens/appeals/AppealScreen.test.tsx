@@ -120,6 +120,7 @@ describe('what the appeal shows', () => {
     act(() => showSessionEnd('idle'));
     expect(screen.queryByText(suspensionAppeal.appeal.subject)).toBeNull();
     expect(screen.getByText(/이의 내용을 지웠습니다/u)).toBeVisible();
+    expect(screen.queryByRole('button', { name: '새로고침' })).toBeNull();
   });
 });
 
@@ -262,6 +263,19 @@ describe('a decision', () => {
     unmount();
     show();
     expect(answer()).toHaveValue(ANSWER);
+  });
+
+  it('being written stays through a refresh, and the button there takes focus back', async () => {
+    const { unmount } = show();
+    await choose('결과', 'UPHELD');
+    await userEvent.type(answer(), ANSWER);
+    await press('새로고침');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    unmount();
+    show();
+    expect(answer()).toHaveValue(ANSWER);
+    expect(screen.getByRole('button', { name: '새로고침' })).toHaveFocus();
   });
 
   it('that failed stays in the confirmation to be sent again', async () => {

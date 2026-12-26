@@ -42,7 +42,7 @@
   `SameSite=Strict`·`Path=/`이고 Domain과 만료가 없다(browser를 닫으면 사라진다). page에는 token을 주지 않는다. API가
   `session_required`·`session_expired`로 답한 BFF 응답은 cookie를 지운다. 로그아웃은 API 결과와 관계없이 cookie를 지우고,
   API가 끝냈음을 확인하지 못했으면(닿지 못함·오류) 그 오류로 답해 로그인 화면이 그 사실을 알린다.
-- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`), FAQ 초안 저장(`PUT /faq/articles/:articleId`), 게시 중 FAQ 수정(`PUT /faq/articles/:articleId/published`), 금칙어 수정(`PUT /moderation/terms/:termId`)만 PUT이다. 회원별 제재 이력(`GET /users/:userId/sanctions`)은 GET이고 본문의 칸을 query로 보낸다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
+- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`), FAQ 초안 저장(`PUT /faq/articles/:articleId`), 게시 중 FAQ 수정(`PUT /faq/articles/:articleId/published`), 금칙어 수정(`PUT /moderation/terms/:termId`)만 PUT이다. 회원별 제재 이력(`GET /users/:userId/sanctions`)은 GET이고 본문의 칸을 query로 보낸다. 열어 둔 문의를 다시 확인하고 읽는 셋(`state`·`latest`·`read`, §10)은 본문 없는 GET이다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
   `Sec-Fetch-Site`가 `same-origin`이며 `Host`가 `localhost:4300`인지(하나라도 없거나 다르면 403 `forbidden_origin`), ② path id가
   UUID인지(FAQ는 처음 문안의 글자 id도 받는다. `src/bff/path-ids.ts`. 아니면 404), ③ session이 필요한 route에 cookie가 있는지(없으면 401), ④ 본문이 `application/json`이고(아니면 415)
   64 KiB 이하이며(넘으면 그 자리에서 읽기를 멈춤) shared 요청 schema에 맞는지(아니면 400)를 본 뒤에만 API를 한 번 부른다. 앞 단계에서 거절한 요청은 API에 닿지
@@ -65,8 +65,9 @@
   API가 `not_found`로 답한 page는 없는 화면(404)이다(`readBackofficeTarget`의 `notFound()`). 목록 read의 `not_found`는 읽지 못한
   read라 오류 화면이나 그 줄의 '읽지 못함'이다. page마다 session을 읽고(`GET /auth/session`, React
   `cache`로 요청당 한 번) 없거나 끝났으면 로그인으로(끝난 접속 안내는 아래 표), recovery 범위면 `/recovery`로 보낸다.
-- API는 session으로 온 모든 요청에서 마지막 활동 시각을 옮긴다. 그래서 화면은 session을 주기적으로 묻지 않고 링크 prefetch도
-  끈다(`prefetch={false}`). 셸의 끝난 접속 안내(`SessionEndNotice`)는 idle 안내를 server가 읽은 idle 만료까지 남은 시간으로
+- API는 session으로 온 요청에서 마지막 활동 시각을 옮긴다. 그래서 화면은 session을 주기적으로 묻지 않고 링크 prefetch도
+  끈다(`prefetch={false}`). 예외는 화면이 스스로 보내는 요청(열어 둔 문의의 확인과 다시 읽기, §10)이고, API도 BFF(`background: true`)도
+  활동으로 세지 않는다(`OA-R3`). 셸의 끝난 접속 안내(`SessionEndNotice`)는 idle 안내를 server가 읽은 idle 만료까지 남은 시간으로
   센다. API에 닿은 BFF 호출(BFF가 `x-backoffice-session-activity` header로 알림. API의 권한 거부도 활동이다)이나 page 이동
   뒤에는 15분을 다시 세고 이미 뜬 안내를 지운다. BFF가 스스로 거절했거나 API에 닿지 못한 호출은 세지 않는다. absolute 8시간은
   활동으로 늘지 않는다. 컴퓨터가 잠들면 browser timer가 멈추므로 10초마다 실제 시각을 다시 본다. server가 page를 다시 읽어 남은
@@ -142,7 +143,7 @@ JSON 가져오기 → 편집 → 게시 요청 → 첫 게시의 1인 자기 승
 공지는 새 초안 → 저장 → 지금 게시 → 게시 중 수정 → 내림 → 그 글로 새 초안 → 예약 → 예약 취소 → 초안 버림을 지난다.
 문의는 회원이 쓴 문의를 목록에서 열어 답변 → 회원이 그사이 글을 써 다음 답변이 거절됨 → 새 글을 본 뒤 답변을 보내고 닫기 → 다른 문의를
 답변 없이 닫기를 지난다. 목록만 보면 열람이 기록되지 않고 답변해도 열람 기록이 늘지 않는 것, browser 뒤로 가기로 돌아온 목록에서 답한
-문의가 빠진 것을 함께 본다.
+문의가 빠진 것을 함께 본다. 열어 둔 문의에 회원이 또 쓴 글이 새로고침 없이 보이고 그때만 열람이 한 건 느는 것도 본다.
 FAQ는 처음 문안 하나를 고치다 browser 뒤로 가기의 확인 창에서 머물고, 떠났다가 다시 열어 고친 뒤 → 보일 곳 없는 새 초안 → 순서를 정해
 게시 → 내림을 지난다.
 보존 정보는 global setup이 넣은 탈퇴 회원을 담당 운영자가 email로 찾아 채팅 메시지 열람을 요청하고, owner가 홈에서 들어가 승인하고, 담당자가 한 번
@@ -235,7 +236,7 @@ pnpm backoffice-web:e2e:prepared
 
 - 메뉴: `사건 처리` 묶음의 `문의`(`/support`)이고 `admin:support:read`가 있으면 보인다. 문의 하나(`/support/:ticketId`)는 그 항목의
   아래 경로다. 답변·해결·닫기는 `admin:support:reply`가 있을 때만 보인다. 판정은 API가 한다.
-- 목록과 상세를 나눈다: 문의 하나를 읽을 때마다 API가 열람을 기록하고 1시간 30건을 넘으면 경보를 낸다(`OA-R12`). 그래서 목록은
+- 목록과 상세를 나눈다: 문의 하나를 읽을 때마다 API가 열람을 기록하고 1시간에 서로 다른 대상 30건을 넘으면 경보를 낸다(`OA-R12`). 그래서 목록은
   제목·글·회원을 보이지 않고, 운영자가 고르기 전에는 어떤 문의도 읽지 않는다.
 - 문의 하나의 모양(`SC-R8`): 제목 아래에 처음 글을 본문으로 두고 분류·시각·id는 그 밑에 작게 보인다. 뒤에 쓴 답변과 추가 문의는 `답변과 추가 문의`
   카드에 쓴 차례로 두고, 하나도 없으면 카드를 그리지 않는다. 이의 하나(§17)는 모든 글을 `주고받은 글` 하나로 보인다.
@@ -246,9 +247,17 @@ pnpm backoffice-web:e2e:prepared
   기록된다. browser의 뒤로·앞으로 가기는 바꾸기 전의 page를 되살리므로, 이 tab에서 바꾼 문의의 id와 시각을 기억해
   (`ticket-changes.ts`) 그보다 오래된 목록이나 문의가 보이면 그때만 다시 읽는다.
 - 다른 처리와 겹침: 모든 요청이 화면에 보인 문의의 `statusChangedAt`을 보낸다. 그 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면
-  API가 `conflict`로 거절하고, 화면은 문의를 다시 읽어 바뀐 내용을 보이며 쓰던 답변은 남긴다. 다시 읽는 동안에는 보내지 못하고, 다시 읽기가
-  실패해 오류 화면이 떠도 문의가 다시 열리면 쓰던 답변이 돌아온다(`unsent-reply.ts`, 이 tab의 memory에만 둠). 누가 바꿨는지는 응답에
-  없어 문구도 말하지 않는다.
+  API가 `conflict`로 거절하고, 화면은 문의를 다시 읽어(BFF `read`) 바뀐 내용을 보이며 쓰던 답변은 남긴다. 다시 읽는 동안에는 보내지
+  못하고, 읽지 못해도 화면과 답변은 그대로다. 누가 바꿨는지는 응답에 없어 문구도 말하지 않는다.
+- 열어 둔 문의(`useTicketWatch.ts`): 탭이 보이는 동안 10초마다 상태와 바뀐 시각만 묻고(BFF `state`), 바뀌었을 때만 문의를 한 번 읽는다
+  (BFF `latest`, 열람 한 건). 탭이 다시 보이거나 연결이 돌아오면 바로 묻는다. 실패하면 20·40·60초로 늘리고 두 번째 실패부터 제목 아래에
+  적는다. 접속이 끝났거나 권한이 없거나 route가 없으면(API를 되돌린 때) 묻기를 그치고 새로고침 단추만 남는다. 확인 창이 열렸거나 보내는
+  중이거나 닫힌 문의면 쉰다. 두 요청은 활동이 아니다(§4).
+- 스스로 보인 새 글(`SC-R2`): 새 글에 표시를 붙이고, 답변 칸 위의 띠를 누르면 그 글로 간다. 띠를 누르지 않고 보내거나 해결하거나 닫으면 한 번
+  멈추고 알리며, 그다음 누르면 보낸다. 답변 칸이 비어 있을 때 온 글은 답변을 쓰기 시작하면 본 것이다. 새로고침이나 거절 뒤 읽기로 온 글은
+  바로 본 것으로 친다. 답변을 쓰는 중에 위에 새 글이 들어와도 답변 칸은 화면의 그 자리에 남는다.
+- 새로고침 단추: 목록은 `router.refresh()`로, 문의 하나는 BFF `read`로 읽는다. 목록은 읽은 시각을 건수 옆에 적는다. 닫힌 문의에는 더 바뀔
+  것이 없어 단추가 없다.
 - 조치에 대한 이의는 이 화면에서 끝낼 수 없다. 해결·닫기 자리에 이의 화면(§17)으로 가는 안내를 두고, 회원에게 더 묻는 답변만 보낸다. 이의 문의의 회원 답 기다림 안내에는 저절로 닫힌다는 말이 없다(`SC-R2`).
 - 닫기는 되돌릴 수 없어 확인 창을 지난다(답변을 보내고 닫기, 답변 없이 닫기). 쓰던 답변이 있으면 답변 없는 해결·닫기가 닫히고, 다른 화면으로
   가는 link, browser 뒤로·앞으로 가기와 창 닫기는 확인을 묻는다(`useLeaveGuard`). 닫힌 문의는 읽기만 한다.
@@ -385,5 +394,5 @@ pnpm backoffice-web:e2e:prepared
 - 이의 하나: 열 때마다 열람이 감사에 남는다. 그래서 결정 뒤에 다시 읽지 않고 응답으로 그린다. 주고받은 글, 이의를 신청한 조치, 결정을 한 화면에 둔다. 글 목록은 문의 화면, 조치 고르기는 제재 이력과 같은 부품이다.
 - 결정: 조치가 그대로면 유지·철회·변경(가린 글과 바꾼 닉네임은 유지·철회) 가운데 고르고, 먼저 취소했거나 바꾼 조치면 그 결과로 끝내기만 한다. 회원에게 보낼 답변은 늘 필수다. 결정하면 이의가 닫혀 글을 더할 수 없으므로 어느 결정이든 확인 창을
   지난다. 제재의 철회와 변경은 passkey 재인증도 지나고, 가린 글과 바꾼 닉네임의 철회는 지나지 않는다. 닉네임을 바꾼 조치를 철회하면 닉네임이 돌아왔는지 결과에 적는다.
-- 다른 처리와 겹침: 그사이 회원이 글을 썼거나 다른 운영자가 처리했으면 API가 거절한다. 화면은 저절로 다시 읽지 않고 `이의 다시 읽기`를 눌렀을 때만 읽으며, 쓰던 답변은 남긴다(`unsent-reply.ts`).
+- 다른 처리와 겹침: 그사이 회원이 글을 썼거나 다른 운영자가 처리했으면 API가 거절한다. 화면은 저절로 다시 읽지 않고 `이의 다시 읽기`를 눌렀을 때만 읽으며, 쓰던 답변은 남긴다(`unsent-reply.ts`). 제목 옆 새로고침 단추도 같은 읽기이고, 닫힌 이의에는 없다.
 - 접속이 끝나면 이의 내용을 화면에서 지우고 그 이유를 적는다. 규칙은 회원 하나와 같다(`useRemovedBySessionEnd`, §13).
