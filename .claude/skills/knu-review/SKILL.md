@@ -171,7 +171,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   stdout 한 줄과 `<out-dir>/budget-check.json`에 내고, 12,000자를 넘으면 exit 1이니 큰 부분을 줄인 뒤 runner를 돌립니다. 요청의 입력
   경고는 여기서도 `warnings`에 나옵니다(runner evidence를 보는 `evidence-*` 경고는 뺌). 이
   글자 수는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 `KNU_NATIVE_TASK:<id>:<digest>` 줄을 붙이므로
-  `invocationFile`의 `prompt`는 126자까지 더 깁니다(사전 검사는 기록 수를 가장 긴 폭으로 세므로 보통 몇 글자 덜 김). Runner가
+  `invocationFile`의 `prompt`는 126자까지 더 깁니다(사전 검사가 기록 수를 가장 긴 폭으로 세어 보통 몇 글자 덜 길고, RED 안내 줄을
+  늘 세므로 RED 기록이 없는 회차는 사전 검사 값과 거의 같음). Runner가
   뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`post-merge`·`none`.
   `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적고, 이유가
   빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. 직접 적는 `ci` 행에는 그 검사를 돌리는 CI target 이름을
@@ -238,8 +239,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    `no-failure-blocks`이거나 block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로
    `--test-isolation=none`으로 다시 실행합니다. 대조는 첫 RED를 본 그때 하고 실패한 줄이 의도한 단언인지 봅니다(준비 단계의
    다른 실패는 RED가 아님). 구현 전 code로 되돌려 RED를 볼 때는 저장소 root에서 code만 되돌리고 새 test와 test가 읽는 기록 파일은
-   그대로 둡니다. 끝나면 `git status`로 옛 판이 남지 않았는지 확인합니다(구현을 commit하기 전이면 `git status`로 가를 수 없으니
-   되돌리기 전에 둔 사본과 견줌).
+   그대로 둡니다. 끝나면 `git status`로 옛 판이 남지 않았는지 확인합니다(구현을 commit하기 전이면 옛 판이 남아도 `git status`에
+   나오지 않을 수 있으니 되돌리기 전에 둔 사본과 견줌).
 4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `citation-check.mjs`를 실행합니다(staged 계획 파일은 5단계의
    `review-run`이 실행합니다).
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고 `plan-shape-check.mjs --revision`을 실행합니다(P0는 리뷰 없음, P1은 reviewer 없음.

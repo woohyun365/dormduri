@@ -171,7 +171,8 @@ Claude knu-review의 같은 절과 같습니다.
    block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로 `--test-isolation=none`으로 다시 실행합니다.
    대조는 첫 RED를 본 그때 하고 실패한 줄이 의도한 단언인지 봅니다(준비 단계의 다른 실패는 RED가 아님). 구현 전 code로 되돌려
    RED를 볼 때는 저장소 root에서 code만 되돌리고 새 test와 test가 읽는 기록 파일은 그대로 둡니다. 끝나면 `git status`로 옛 판이
-   남지 않았는지 확인합니다(구현을 commit하기 전이면 `git status`로 가를 수 없으니 되돌리기 전에 둔 사본과 견줌).
+   남지 않았는지 확인합니다(구현을 commit하기 전이면 옛 판이 남아도 `git status`에 나오지 않을 수 있으니 되돌리기 전에 둔 사본과
+   견줌).
 4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `node scripts/htyc.mjs common:citation-check <md file...>`을
    실행합니다.
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고
@@ -180,8 +181,8 @@ Claude knu-review의 같은 절과 같습니다.
    [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). 파일마다 등급이 다르면
    등급마다 나눠 실행합니다. P2·P3면
    `node scripts/htyc.mjs common:plan-reference-check <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
-   돌려 기준에 없던 위반이 0)으로 실행합니다. 이 두 검사와 4단계 인용 검사의 출력은 파일로 남겨 `--paths`에 넣습니다(무엇을
-   검사했는지 reviewer가 보게 함). 파일·디렉터리를 지우거나 옮기는 계획은
+   돌려 기준에 없던 위반이 0)으로 실행합니다. 이 두 검사와 4단계 인용 검사의 출력은 파일로 남겨 `--paths`와 QA packet의 읽기
+   범위에 넣습니다(무엇을 검사했는지 reviewer가 보게 함). 파일·디렉터리를 지우거나 옮기는 계획은
    [원형 실행](../../../docs/development/agent-workflows/plan-authoring/core.md#structural-change-impact-inventory) 결과를 근거로 함께 둡니다.
 6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/htyc.mjs common:mutation-harness --spec <JSON>`을
    실행합니다(spec은 계획 증거 위치의 리뷰 디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정
