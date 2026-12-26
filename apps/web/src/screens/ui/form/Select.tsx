@@ -26,7 +26,7 @@ import { listKeyMove, placeList, type ListPlace } from './selectList';
 // the arrow keys, Home and End move over the choices, Enter or Space picks, Esc, a press outside and going back
 // close it with the choice as it was. From md the focus stays on the field; the sheet takes it, and gives it back.
 const field =
-  'flex min-h-target-primary w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0 disabled:cursor-not-allowed';
+  'flex min-h-target-primary w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0';
 
 type ListProps<Value extends string> = {
   id: string;

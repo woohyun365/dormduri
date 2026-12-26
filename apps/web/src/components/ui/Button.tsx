@@ -19,7 +19,7 @@ export function Button({
   const isDisabled = disabled || loading;
 
   const baseStyles =
-    'font-semibold transition-all rounded-xl inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed';
+    'font-semibold transition-all rounded-xl inline-flex items-center justify-center gap-2 disabled:opacity-50';
 
   const variantStyles = {
     primary:

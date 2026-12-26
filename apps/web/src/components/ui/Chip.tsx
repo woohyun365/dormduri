@@ -37,7 +37,7 @@ export function Chip({
         selected
           ? 'bg-(--knu-primary) text-white shadow-sm'
           : 'bg-(--knu-background-alt) text-(--knu-text-secondary) hover:bg-gray-200 active:bg-gray-300'
-      } disabled:cursor-not-allowed disabled:opacity-50`}
+      } disabled:opacity-50`}
     >
       {label}
     </button>

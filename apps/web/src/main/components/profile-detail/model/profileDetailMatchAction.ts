@@ -36,25 +36,25 @@ export function getProfileDetailMatchActionStyle(
     case 'PENDING_SENT':
       return {
         label: '요청됨',
-        className: 'cursor-not-allowed bg-gray-200 text-gray-500',
+        className: 'bg-gray-200 text-gray-500',
         clickable: false,
       };
     case 'PENDING_RECEIVED':
       return {
         label: '수락 대기',
-        className: 'cursor-not-allowed bg-orange-100 text-orange-700',
+        className: 'bg-orange-100 text-orange-700',
         clickable: false,
       };
     case 'MATCHED':
       return {
         label: state.label,
-        className: 'cursor-not-allowed bg-green-100 text-green-700',
+        className: 'bg-green-100 text-green-700',
         clickable: false,
       };
     case 'IN_CONVERSATION':
       return {
         label: state.label,
-        className: 'cursor-not-allowed bg-blue-100 text-blue-700',
+        className: 'bg-blue-100 text-blue-700',
         clickable: false,
       };
     case 'SAME_DIRECTION_BLOCKED':
@@ -69,7 +69,7 @@ export function getProfileDetailMatchActionStyle(
     case 'UNMATCHED_PAIR':
       return {
         label: state.label,
-        className: 'cursor-not-allowed bg-gray-200 text-gray-500',
+        className: 'bg-gray-200 text-gray-500',
         clickable: false,
       };
   }

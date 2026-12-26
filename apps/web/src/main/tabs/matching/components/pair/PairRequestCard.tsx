@@ -40,7 +40,7 @@ export function PairRequestCard({
   const headingId = `matching-request-${request.id}`;
   const hasActiveChatThread = request.hasActiveChatThread === true;
   const actionClass =
-    'flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-(--knu-primary) focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400';
+    'flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-(--knu-primary) focus-visible:ring-offset-2 disabled:bg-slate-100 disabled:text-slate-400';
 
   return (
     <CounterpartCardShell

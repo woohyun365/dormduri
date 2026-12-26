@@ -93,7 +93,7 @@ export const inquiryFormCopy = {
   pickerClose: '닫기',
   subject: '제목',
   subjectHint: (count: number) => `${count} / 50자`,
-  subjectTooLong: '제목이 50자를 넘어요. 50자까지 줄이면 보낼 수 있어요.',
+  subjectTooLong: '제목은 50자까지 쓸 수 있어요.',
   subjectMissing: '제목을 적어 주세요.',
   body: '내용',
   bodyHint: (count: number) => `${count.toLocaleString('ko-KR')} / 4,000자`,
