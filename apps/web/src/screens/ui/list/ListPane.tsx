@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { quietButton } from '../controls/buttons';
-import { LoadAnnouncement } from '../feedback/LoadStatus';
+import { LoadStatus } from '../feedback/LoadStatus';
 import { activityCopy } from '../model/activityCopy';
 import type { LoadState } from '../model/loadState';
 import { ListSkeleton } from './ListSkeleton';
@@ -27,14 +27,14 @@ export function ListPane<T>({
   return (
     <aside aria-label={title} className="fades-beside flex flex-col gap-3">
       <p className="px-1 text-label text-fg-muted">{title}</p>
-      <LoadAnnouncement status={list.status} words={copy} />
+      <LoadStatus side status={list.status} copy={copy.load}>
+        <ListSkeleton rows={6} meta />
+      </LoadStatus>
       {list.status === 'ready' ? (
         children(list.value)
       ) : list.status === 'unavailable' ? (
         <p className="px-1 text-body-sm text-fg-muted">{copy.failed}</p>
-      ) : (
-        <ListSkeleton rows={6} meta />
-      )}
+      ) : null}
       <div>
         <Link href={href} className={`${quietButton} -ml-2`}>
           {copy.all}

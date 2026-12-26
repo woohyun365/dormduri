@@ -238,30 +238,34 @@ function AppealOfPart({
   if (!appealOf || !appealCategory) return null;
   const label = inquiryDetailCopy.appealOf[appealOf];
   const kind = appealCategoryLabels[appealCategory];
-  if (record === 'reading')
-    return (
-      <PageSection title={label}>
+  const reading = typeof record === 'string';
+  return (
+    <PageSection title={label}>
+      <LoadStatus
+        side
+        status={reading ? record : record ? 'ready' : 'unavailable'}
+        copy={inquiryDetailCopy.appealLoad[appealOf]}
+      >
         <Skeleton>
           <ItemList>
             <BlankRow icon title={<Bar className="w-40" />} description={<WordsBar of={kind} />} />
           </ItemList>
         </Skeleton>
-      </PageSection>
-    );
-  return (
-    <PageSection title={label}>
-      <ItemList label={label}>
-        {record ? (
-          <ItemRow
-            href={serviceRoute(record.path)}
-            icon={ShieldAlert}
-            title={record.title}
-            description={kind}
-          />
-        ) : (
-          <ItemRow icon={ShieldAlert} title={kind} />
-        )}
-      </ItemList>
+      </LoadStatus>
+      {reading ? null : (
+        <ItemList label={label}>
+          {record ? (
+            <ItemRow
+              href={serviceRoute(record.path)}
+              icon={ShieldAlert}
+              title={record.title}
+              description={kind}
+            />
+          ) : (
+            <ItemRow icon={ShieldAlert} title={kind} />
+          )}
+        </ItemList>
+      )}
     </PageSection>
   );
 }

@@ -1,3 +1,5 @@
+import { loadCopy } from './loadCopy';
+
 // Words of the activity area's shared pieces: the menu beside the page from lg, the bar's icon links and the
 // page's way back.
 export const activityCopy = {
@@ -18,8 +20,7 @@ export const activityCopy = {
   login: '로그인',
   // The list beside a detail page from 2xl.
   pane: {
-    loading: '목록을 불러오고 있어요.',
-    done: '목록을 불러왔어요.',
+    load: loadCopy('목록을'),
     failed: '목록을 불러오지 못했어요.',
     all: '목록 전체 보기',
   },

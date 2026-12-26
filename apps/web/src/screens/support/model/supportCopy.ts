@@ -149,6 +149,10 @@ export const inquiryDetailCopy = {
     appeal: '이의 신청을 접수했습니다. 7일 안에 결과를 알려 드립니다.',
   },
   appealOf: { measure: '이의 신청한 조치', report: '이의 신청한 신고 결과' },
+  appealLoad: {
+    measure: loadCopy('이의 신청한 조치를'),
+    report: loadCopy('이의 신청한 신고 결과를'),
+  },
   text: '문의 내용',
   answers: '답변',
   sender: { USER: '추가 문의', OPERATOR: '운영팀', SYSTEM: '안내' },

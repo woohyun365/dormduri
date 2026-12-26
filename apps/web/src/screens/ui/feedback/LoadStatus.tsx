@@ -21,6 +21,8 @@ type Words = {
   readonly done: string;
   /** Said at the end of a read that found nothing, unless what the page shows then says so itself. */
   readonly missing?: string;
+  /** Said at the end of a read that failed, for a read beside the page's own: the page says its own failure itself. */
+  readonly failed?: string;
 };
 
 // What a screen reader hears of a read that takes a while: that it runs, and then that it is done. A quick one is not
@@ -43,7 +45,15 @@ export function LoadAnnouncement({
     return () => clearTimeout(timer);
   }, [waiting]);
   if (!waiting && told === 'loading')
-    setTold(status === 'ready' ? 'done' : status === 'missing' ? 'missing' : null);
+    setTold(
+      status === 'ready'
+        ? 'done'
+        : status === 'missing'
+          ? 'missing'
+          : words.failed === undefined
+            ? null
+            : 'failed',
+    );
   if (!waiting && told === null) return null;
   return (
     <p role="status" className="sr-only">
@@ -53,16 +63,21 @@ export function LoadAnnouncement({
 }
 
 // A read of the page, before what it reads. While it runs its skeleton (`children`) keeps the place; a page that only
-// lacks values has none and leaves bars where they go. One that runs long says so in a box over the page, so nothing
-// moves when it ends. A failure says so with the way to read again: the retry button goes away while the read runs, so
-// the keyboard goes to the page's title. Keep it in its place when the read is done, with what was read after it: the
-// screen reader's line that says so is spoken only from an element that was there while the read ran.
+// lacks values has none and leaves bars where they go. One that runs long says so in a box over it that takes no
+// room, so nothing moves. A failure says so with the way to read again: the retry button goes away while the read
+// runs, so the keyboard goes to the page's title. Keep it in its place when the read is done, with what was read after
+// it: the screen reader's line that says so is spoken only from an element that was there while the read ran.
+//
+// A read beside the page's own (`side`: the list next to it, the record an appeal is about) is told about the same way,
+// but the page goes on without it: a slow one says so in one line, and its failure is the place's
+// to show, without a way to read again.
 export function LoadStatus({
   status,
   changing = false,
   copy,
   missing,
   silent = false,
+  side = false,
   onRetry,
   children,
 }: {
@@ -73,12 +88,18 @@ export function LoadStatus({
   missing?: string;
   /** The page tells of this read itself, from a place that outlives this one. */
   silent?: boolean;
+  side?: boolean;
   onRetry?: () => void;
   children?: ReactNode;
 }) {
   const focusTitle = useFocusPageTitle();
   const slow = (
-    <Callout tone="info" role="status" title={copy.slow.title} detail={copy.slow.detail} />
+    <Callout
+      tone="info"
+      role="status"
+      title={copy.slow.title}
+      detail={side ? undefined : copy.slow.detail}
+    />
   );
   return (
     <>
@@ -86,10 +107,15 @@ export function LoadStatus({
         <LoadAnnouncement
           status={status}
           changing={changing}
-          words={{ loading: copy.loading.title, done: copy.done, missing }}
+          words={{
+            loading: copy.loading.title,
+            done: copy.done,
+            missing,
+            failed: side ? copy.failed.title : undefined,
+          }}
         />
       )}
-      {status === 'unavailable' ? (
+      {status === 'unavailable' && !side ? (
         <div className="flex flex-col gap-4">
           <FormMessage detail={copy.failed.detail}>{copy.failed.title}</FormMessage>
           <div className="w-full sm:w-auto sm:self-start">
@@ -106,11 +132,9 @@ export function LoadStatus({
           </div>
         </div>
       ) : isReading(status) && children ? (
-        <div className="grid">
-          <div className="col-start-1 row-start-1 min-w-0">{children}</div>
-          {status === 'slow' ? (
-            <div className="z-10 col-start-1 row-start-1 self-start">{slow}</div>
-          ) : null}
+        <div className="relative">
+          {children}
+          {status === 'slow' ? <div className="absolute inset-x-0 top-0 z-10">{slow}</div> : null}
         </div>
       ) : status === 'slow' || changing === 'slow' ? (
         <div className="fixed inset-x-gutter bottom-gutter z-10 mx-auto max-w-110">{slow}</div>
