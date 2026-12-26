@@ -122,6 +122,30 @@ export const resolvedInquiry: InquiryDetail = {
     },
   ],
 };
+/** Closed after a long answer and a follow-up that ends in an address without a space. */
+export const longInquiry: InquiryDetail = {
+  ...waitingInquiry,
+  status: 'CLOSED',
+  messages: [
+    waitingInquiry.messages[0]!,
+    {
+      id: 'm2',
+      sender: 'OPERATOR',
+      at: '12월 13일 오전 9:42',
+      body: Array.from(
+        { length: 60 },
+        (_, index) =>
+          `${index + 1}. 시즌 화면에서 신청서 고치기를 누르고 바꿀 문항을 고른 뒤 저장해 주세요. 고친 답은 바로 저장돼요.`,
+      ).join('\n'),
+    },
+    {
+      id: 'm3',
+      sender: 'USER',
+      at: '12월 13일 오후 1:05',
+      body: `이 주소에서 멈춰요.\nhttps://dormduri.example/${'season-application-'.repeat(12)}`,
+    },
+  ],
+};
 /** Written before the limit became 50: a subject of 120 letters, and a follow-up no one has answered yet. */
 export const olderInquiry: InquiryDetail = {
   ...waitingInquiry,

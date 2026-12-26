@@ -57,14 +57,14 @@ export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its subject, state, kind and time on
-// top, its text in a box of its own, the operators' answers and the member's follow-ups in the order they were written
-// in a second box, and the way to write more while it is open (Owner 2026-12-26). An appeal names what it is about
-// with the way to that record, and the sent line says when its result comes. An inquiry the operators asked about says
-// so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
-// answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
-// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An
-// inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries stand
-// beside it with this inquiry's row marked (Owner OUX-Q16).
+// top, its text in a box of its own, the operators' answers and the member's follow-ups under it like a chat in the
+// order they were written, and the way to write more while it is open (Owner 2026-12-26). An appeal names what it is
+// about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked
+// about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
+// 2026-12-22). An answer an inquiry refused because it had just been closed stays in its box, and the button carries
+// it into a new inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
+// off. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
+// stand beside it with this inquiry's row marked (Owner OUX-Q16).
 export function InquiryDetailScreen({
   inquiry,
   appealed = null,
@@ -307,7 +307,7 @@ function Messages({
           title={copy.answers}
           count={later.filter(({ sender }) => sender === 'OPERATOR').length}
         >
-          <ol className={`${box} flex flex-col divide-y divide-stroke-subtle`}>
+          <ol className="flex flex-col gap-4">
             {later.map((message, index) => (
               <Message
                 key={message.id}
@@ -322,6 +322,9 @@ function Messages({
   );
 }
 
+// One of them, as in a chat: the operators' on the left on the page's own box, the member's on the right on gray, at most
+// as wide as leaves the side clear (Owner 2026-12-26 PC9-Q49). The gray has a border no one sees until forced colors take
+// the fill away.
 function Message({
   message,
   itemRef,
@@ -329,13 +332,14 @@ function Message({
   message: InquiryMessage;
   itemRef?: RefObject<HTMLLIElement | null>;
 }) {
+  const own = message.sender === 'USER';
   return (
     <li
       ref={itemRef}
       tabIndex={itemRef ? -1 : undefined}
-      className="flex flex-col gap-1 p-4 focus:outline-none"
+      className={`flex flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
-      <p className="flex items-center justify-between gap-3 text-label text-fg-muted">
+      <p className="flex flex-wrap gap-x-2 px-1 text-label text-fg-muted">
         <span
           className={`font-medium ${message.sender === 'OPERATOR' ? 'text-fg-brand' : 'text-fg-neutral'}`}
         >
@@ -343,7 +347,15 @@ function Message({
         </span>
         <span>{message.at}</span>
       </p>
-      <p className="text-body-sm break-words whitespace-pre-line">{message.body}</p>
+      <p
+        className={`max-w-[85%] rounded-sheet border px-4 py-3 text-body-sm break-words whitespace-pre-line lg:max-w-[72%] ${
+          own
+            ? 'rounded-tr-input border-transparent bg-stroke-subtle'
+            : 'rounded-tl-input border-stroke-subtle bg-layer-default'
+        }`}
+      >
+        {message.body}
+      </p>
     </li>
   );
 }
