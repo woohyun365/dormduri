@@ -7,14 +7,17 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import type { LoadState } from '@/screens/ui/model/loadState';
-import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, type ActivityViewer } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, type ActivityViewer } from '@/screens/ui/nav';
 import { inquiryFormPath } from '../model/inquiryAddress';
 import { faqCopy, supportCopy } from '../model/supportCopy';
 import type { FaqEntry } from '../model/supportRows';
 import { CategoryNav } from './CategoryNav';
-import { FaqList } from './FaqList';
+import { FaqList, FaqSkeleton } from './FaqList';
 import { WaysToWrite } from './WaysToWrite';
+
+/** How many questions there usually are, all together and of one kind. */
+const ALL_ROWS = 11;
+const KIND_ROWS = 2;
 
 // The FAQ page (/support/faq?category=): the kinds as links with the one shown marked, the questions of that kind
 // opening in place, and at the end the way to write when none answered (a member writes; someone not logged in logs
@@ -51,14 +54,15 @@ export function FaqScreen({
       current="support"
       viewer={viewer}
       homeHref={viewer.signedIn ? AUTH_ARRIVAL_PATH : '/'}
-      back={{ href: servicePaths.support, label: faqCopy.back }}
+      back={[crumbs.support]}
       palette={palette}
       title={faqCopy.title}
     >
       <CategoryNav current={kind} withAll />
-      {faqs.status !== 'ready' ? (
-        <LoadStatus phase={faqs.status} copy={supportCopy.faqLoad} onRetry={onRetry} />
-      ) : (
+      <LoadStatus status={faqs.status} copy={supportCopy.faqLoad} onRetry={onRetry}>
+        <FaqSkeleton rows={category === null && openId === null ? ALL_ROWS : KIND_ROWS} />
+      </LoadStatus>
+      {faqs.status !== 'ready' ? null : (
         <>
           {openId !== null && !addressed ? (
             <Callout

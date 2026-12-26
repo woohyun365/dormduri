@@ -11,10 +11,10 @@ export function FaqAccordion({
   return (
     <div className={`flex flex-col ${className}`}>
       {items.map((item) => (
-        <details key={item.id} className="group/faq border-b border-stroke-subtle">
+        <details key={item.id} className="group/faq fold border-b border-stroke-subtle">
           <summary className="flex min-h-target-primary cursor-pointer list-none items-center justify-between gap-4 py-3 text-body font-medium break-keep focus-visible:focus-ring">
             {item.question}
-            <span aria-hidden="true" className="text-title-3 group-open/faq:rotate-45">
+            <span aria-hidden="true" className="fold-mark text-title-3 group-open/faq:rotate-45">
               +
             </span>
           </summary>

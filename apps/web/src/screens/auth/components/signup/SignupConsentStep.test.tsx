@@ -77,9 +77,10 @@ describe('SignupConsentStep', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
-  it('waits for the documents without a button to press', () => {
+  it('waits for the documents without a button to press', async () => {
     show({ documents: { status: 'loading' } });
-    expect(screen.getByRole('status')).toHaveTextContent(copy.loading.title);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(await screen.findByText(copy.loading.title)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: signupFlowCopy.next })).not.toBeInTheDocument();
   });
 

@@ -8,6 +8,7 @@ import { inlineLink, primaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
+import { ListSkeleton } from '@/screens/ui/list';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
@@ -15,7 +16,7 @@ import { inquiryFormPath } from '../model/inquiryAddress';
 import { supportCopy } from '../model/supportCopy';
 import type { FaqEntry, InquiryRow } from '../model/supportRows';
 import { CategoryNav } from './CategoryNav';
-import { FaqList } from './FaqList';
+import { FaqList, FaqSkeleton } from './FaqList';
 import { InquiryRows } from './InquiryRows';
 import { WaysToWrite } from './WaysToWrite';
 
@@ -74,9 +75,10 @@ export function SupportHomeScreen({
         action={<SectionLink href={servicePaths.faq}>{supportCopy.faqAll}</SectionLink>}
       >
         <CategoryNav />
-        {faqs.status !== 'ready' ? (
-          <LoadStatus phase={faqs.status} copy={supportCopy.faqLoad} onRetry={onRetryFaqs} />
-        ) : faqs.value.length === 0 ? (
+        <LoadStatus status={faqs.status} copy={supportCopy.faqLoad} onRetry={onRetryFaqs}>
+          <FaqSkeleton rows={HOME_FAQS} />
+        </LoadStatus>
+        {faqs.status !== 'ready' ? null : faqs.value.length === 0 ? (
           <EmptyState
             icon={CircleHelp}
             title={supportCopy.faqEmpty.title}
@@ -123,9 +125,10 @@ function Mine({
         ) : undefined
       }
     >
-      {inquiries.status !== 'ready' ? (
-        <LoadStatus phase={inquiries.status} copy={supportCopy.mineLoad} onRetry={onRetry} />
-      ) : rows.length === 0 ? (
+      <LoadStatus status={inquiries.status} copy={supportCopy.mineLoad} onRetry={onRetry}>
+        <ListSkeleton rows={3} meta trailing />
+      </LoadStatus>
+      {inquiries.status !== 'ready' ? null : rows.length === 0 ? (
         <EmptyState
           icon={Inbox}
           title={supportCopy.mineEmpty.title}

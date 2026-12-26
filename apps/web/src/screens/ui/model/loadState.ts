@@ -1,8 +1,6 @@
-// What a service page that reads from the service has: the read running, the read running long (a slow connection),
-// the read failed, or what it read. The route moves `loading` to `slow` when the read outlasts its wait.
+// What a service page that reads from the service has: the read running, the read failed, or what it read.
 export type LoadState<T> =
   | { readonly status: 'loading' }
-  | { readonly status: 'slow' }
   | { readonly status: 'unavailable' }
   | { readonly status: 'ready'; readonly value: T };
 

@@ -11,6 +11,3 @@ export const accountMenuCopy = {
   devices: devicesCopy.title,
   delete: deleteCopy.title,
 } as const;
-
-// The account screens' way back on a narrow screen, where the menu is the page before.
-export const accountFrameCopy = { back: '이전 화면으로' } as const;

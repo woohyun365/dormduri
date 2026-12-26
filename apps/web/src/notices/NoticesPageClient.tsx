@@ -20,17 +20,28 @@ export default function NoticesPageClient({
   revisionNotices?: readonly LegalRevisionNotice[];
 }) {
   const { viewer } = useOpenPageVisitor(servicePaths.notices, mayBeSignedIn);
+  // The list keeps the kind it was read for: the list before stays while another kind is read.
   const read = useCallback(
-    (signal: AbortSignal) => noticesApi.list({ severity }, signal),
+    async (signal: AbortSignal) => {
+      const answer = await noticesApi.list({ severity }, signal);
+      return answer.ok ? { ...answer, data: { ...answer.data, severity } } : answer;
+    },
     [severity],
   );
-  const { state, retry, change } = usePageRead(read);
-  const [more, setMore] = useState<MoreRead>('idle');
+  const { state, stale, retry, change } = usePageRead(read);
+  const [moreRead, setMoreRead] = useState<{ of: typeof severity; at: MoreRead }>({
+    of: severity,
+    at: 'idle',
+  });
+  const more = moreRead.of === severity ? moreRead.at : 'idle';
 
   async function handleMore() {
-    const cursor = state.status === 'ready' ? state.value.pageInfo.nextCursor : null;
+    const cursor = state.status === 'ready' && !stale ? state.value.pageInfo.nextCursor : null;
     if (cursor === null) return;
-    setMore('pending');
+    // What this kind's next page came to; another kind chosen meanwhile has a next page of its own.
+    const setMore = (at: MoreRead) =>
+      setMoreRead((current) => (current.of === severity ? { of: severity, at } : current));
+    setMoreRead({ of: severity, at: 'pending' });
     const answer = await noticesApi.list({ severity, cursor }).catch(() => null);
     if (!answer?.ok) {
       setMore('failed');
@@ -40,7 +51,11 @@ export default function NoticesPageClient({
     // A notice published since the first page moves the pages on, so one already listed can come again.
     change((listed) => {
       const ids = new Set(listed.items.map(({ id }) => id));
-      return { items: [...listed.items, ...items.filter(({ id }) => !ids.has(id))], pageInfo };
+      return {
+        ...listed,
+        items: [...listed.items, ...items.filter(({ id }) => !ids.has(id))],
+        pageInfo,
+      };
     });
     setMore('idle');
   }
@@ -49,6 +64,8 @@ export default function NoticesPageClient({
     <NoticesScreen
       viewer={viewer}
       severity={severity}
+      listed={state.status === 'ready' ? state.value.severity : severity}
+      changing={stale}
       notices={readAs(state, (answer) => toNoticePage(answer, new Date()))}
       more={more}
       onMore={() => void handleMore()}

@@ -5,8 +5,9 @@ import {
   type LegalDocumentView,
 } from '../model/legalDocumentModel';
 import { legalScreenCopy } from '../model/legalScreenCopy';
-import { DocumentActions } from './DocumentActions';
+import { DocumentInfoBand } from './DocumentInfoBand';
 import { HeadingLink } from './HeadingLink';
+import { LegalTitle } from './LegalTitle';
 import { Notice } from './Notice';
 
 const comparisonLink =
@@ -49,16 +50,19 @@ function ChangeSummary({ summary, link }: { summary: LegalChangeSummaryView; lin
   );
 }
 
-// Title → introduction → dates and change summary → summary → actions (G-LU2, G-LU3, G-LU5). The one
-// h1 is the document's own title. With a comparison table on the page, the change summary links to it
-// ('달라진 조항 보기', D-LU18).
+// Title → introduction → dates and tools → at a version address, what the version changed → summary (G-LU2, G-LU3,
+// G-LU5). The one h1 is the document's own title. The document's own address shows the version in force and nothing of
+// what it changed (`changesShown` false): the page of all versions opens that (LB-R10, Owner 2026-12-26). With a
+// comparison table on the page, the change summary links to it ('변경 내용 보기', D-LU18).
 export function DocumentIntro({
   view,
   intro,
+  changesShown,
   comparisonTargetId,
 }: {
   view: LegalDocumentView;
   intro: string;
+  changesShown: boolean;
   comparisonTargetId?: string;
 }) {
   const link = comparisonTargetId && (
@@ -68,21 +72,13 @@ export function DocumentIntro({
   );
   return (
     <header className="space-y-5">
-      <h1 className="text-title-1 font-bold text-balance break-keep sm:text-display-3">
-        {view.title}
-      </h1>
+      <LegalTitle size="document">{view.title}</LegalTitle>
       <p className="text-body text-fg-muted break-keep">{intro}</p>
-      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-body-sm">
-        <div className="flex gap-2">
-          <dt className="font-bold">{legalScreenCopy.effectiveLabel}</dt>
-          <dd className="text-fg-muted">{view.effectiveDate}</dd>
-        </div>
-        <div className="flex gap-2">
-          <dt className="font-bold">{legalScreenCopy.lastModifiedLabel}</dt>
-          <dd className="text-fg-muted">{view.lastModifiedDate}</dd>
-        </div>
-      </dl>
-      {view.changeSummary ? (
+      <DocumentInfoBand
+        effectiveDate={view.effectiveDate}
+        lastModifiedDate={view.lastModifiedDate}
+      />
+      {changesShown && view.changeSummary ? (
         <ChangeSummary summary={view.changeSummary} link={link} />
       ) : (
         link && <p className="text-body-sm">{link}</p>
@@ -101,7 +97,6 @@ export function DocumentIntro({
           </ul>
         </section>
       )}
-      <DocumentActions />
     </header>
   );
 }

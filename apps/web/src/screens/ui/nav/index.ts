@@ -4,6 +4,7 @@ export { ActivityBarLinks } from './ActivityBarLinks';
 export { ActivityMenu, type MenuPage } from './ActivityMenu';
 export { ActivityPage, type ActivityViewer } from './ActivityPage';
 export { BarIconLink } from './BarIconLink';
+export { crumbs } from './crumbs';
 export { RestrictedPage, type RestrictedBar } from './RestrictedPage';
 export { serviceRoute } from './serviceRoute';
 export { UnreadCountContext } from './UnreadCount';

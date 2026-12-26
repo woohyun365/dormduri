@@ -30,6 +30,12 @@ export const faqs: FaqEntry[] = [
   },
 ];
 
+/** As many questions as the help center has now, for the room their list takes. */
+export const usualFaqs: FaqEntry[] = Array.from({ length: 11 }, (_, at) => ({
+  ...faqs[at % faqs.length]!,
+  id: `u${at}`,
+}));
+
 export const inquiries: InquiryRow[] = [
   {
     id: 't-104',

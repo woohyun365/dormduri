@@ -27,5 +27,5 @@ export {
 export { mapInquiryRefusal, toCreateRequest } from './model/inquiryForm';
 export { toInquiryDetail, toInquiryRows } from './model/supportAnswers';
 export { appealDecisionCopy, supportStatusLabels } from './model/supportCopy';
-export { inquiryTone, type AppealedRecord } from './model/supportRows';
+export { inquiryTone, type AppealedRead, type AppealedRecord } from './model/supportRows';
 export { formatWaitEnd } from './model/supportTime';

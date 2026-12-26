@@ -158,7 +158,7 @@
       "$root": {
         "$type": "dimension",
         "$value": {
-          "value": 1.0,
+          "value": 1,
           "unit": "rem"
         }
       },
@@ -210,7 +210,7 @@
       "$root": {
         "$type": "dimension",
         "$value": {
-          "value": 2.0,
+          "value": 2,
           "unit": "rem"
         }
       },
@@ -244,7 +244,7 @@
       "$root": {
         "$type": "dimension",
         "$value": {
-          "value": 3.0,
+          "value": 3,
           "unit": "rem"
         }
       },
@@ -379,6 +379,18 @@
     "settle": {
       "$value": {
         "value": 1800,
+        "unit": "ms"
+      }
+    },
+    "fade": {
+      "$value": {
+        "value": 200,
+        "unit": "ms"
+      }
+    },
+    "fold": {
+      "$value": {
+        "value": 260,
         "unit": "ms"
       }
     }

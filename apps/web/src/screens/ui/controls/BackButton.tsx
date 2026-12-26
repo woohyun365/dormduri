@@ -1,25 +1,26 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { goesBack } from '../model/backTarget';
-import { quietButton } from './buttons';
 
 // Back to the page the reader came from on this site, or home otherwise (model/backTarget.ts). The button
 // uses the browser's history and location instead of the Next router, which keeps its chunk near 1KB (it was
 // first made for the not-found screen, whose client parts ship with every page). Going home is a full load.
 // `samePlacePaths` are addresses that count as this same place: the Legal screens pass both documents,
 // so after switching between them or reopening one, going back leaves the Legal pages.
+//
+// It is an arrow before the title of a page with no page above it (Owner 2026-12-26): the caller puts it in a
+// `relative` row with the h1 and centers it on the title's first line. From xl it stands in the margin left of the
+// title, so the title keeps the column's edge.
 export function BackButton({
   label,
   samePlacePaths,
-  className,
-  leading,
+  className = '',
 }: {
   label: string;
   samePlacePaths?: readonly string[];
+  /** Where the arrow sits against the title's first line. */
   className?: string;
-  /** A mark before the label (the account frame's arrow); the caller hides it from screen readers. */
-  leading?: ReactNode;
 }) {
   function onClick() {
     const [entry] = performance.getEntriesByType('navigation');
@@ -42,11 +43,11 @@ export function BackButton({
   return (
     <button
       type="button"
-      className={className ? `${quietButton} ${className}` : quietButton}
+      aria-label={label}
+      className={`-ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-control hover:bg-brand-weak focus-visible:focus-ring xl:absolute xl:right-full xl:ml-0 xl:size-10 print:hidden ${className}`}
       onClick={onClick}
     >
-      {leading}
-      {label}
+      <ArrowLeft aria-hidden="true" className="size-5.5" />
     </button>
   );
 }
