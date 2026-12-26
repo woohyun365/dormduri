@@ -1,6 +1,6 @@
 // One bound for every child transcript read. It guards memory, not integrity: every row is still
-// checked whatever the size (the longest observed child, a researcher, wrote 10.39 MiB).
-export const CHILD_TRANSCRIPT_BYTE_LIMIT = 32 * 1024 * 1024;
+// checked whatever the size (the longest observed child, a reviewer that read many screen images, wrote 40.2 MB).
+export const CHILD_TRANSCRIPT_BYTE_LIMIT = 64 * 1024 * 1024;
 export const childTranscriptLimitReason = (bytes) =>
   `transcript byte limit: ${bytes} > ${CHILD_TRANSCRIPT_BYTE_LIMIT}`;
 // Claude Code also writes rows no model turn produced: tool calls a model ran inside a REPL call

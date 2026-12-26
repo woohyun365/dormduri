@@ -95,7 +95,11 @@ Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec
   빠지고, 그 파일의 active 행은 실패합니다. File rule이 그 밖의 passive class(예: 영향 없음)인 파일은 universe glob이나 계약
   대상으로만 들어옵니다.
 - `@exports:<class>[:<경로 prefix>]`: 그 class의 파일 단위 계약 대상(prefix가 있으면 그 아래만)의 `export` 이름을 담은
-  블록을 표시합니다. 대상 모듈 자신은 제외합니다.
+  블록을 표시합니다. 대상 모듈 자신은 제외하고, 이 행의 셋째 칸은 읽지 않습니다.
+- `consumers.tsv`: 첫 칸 정규식이 맞는 블록을 표시하되 셋째 칸의 파일은 뺍니다. 셋째 칸은 저장소 root에서 적은 경로를 쉼표로
+  잇고 디렉터리는 `/`로 끝냅니다. 경로마다 아래 `universe` 등과 같은 규칙으로 파일을 하나 이상 골라야 합니다. 첫 칸이 뺀 파일 밖의
+  어느 블록과도 맞지 않으면(`@exports`가 만든 정규식 포함) `notice`로 알립니다. 쓰는 곳이 정말 없는 경우와 구별되지 않아 실패는
+  아닙니다.
 - `ignored`(`impact.json`, 선택): `{ "roots": ["<디렉터리>"], "include": ["<glob>"], "exclude": ["<glob>"] }`. Git이 추적하지 않는
   파일 가운데 이 root 아래 것을 tracked 파일과 똑같이 훑고 분류를 요구합니다. `roots`는 저장소 root에서 적은 하위 디렉터리
   경로이고(`.`이나 절대 경로는 받지 않음) `include`가 없으면 모든 파일입니다. `<디렉터리>/**` 모양의 `exclude`는 그
@@ -154,7 +158,7 @@ Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec
 
 사용법 오류와 읽을 수 없는 입력(JSON 오류, class 목록 불일치, `1 ≤ N ≤ M`이 아닌 줄 범위, 쉼표 목록을 쓴 계약 selector, 점이 붙은 확장자, 모르는
 key나 저장소 하위 디렉터리 경로가 아니거나 link를 거치는 root를 쓴 `ignored`, 훑을 파일을 하나도 고르지 못한 `ignored` root나
-`include` glob과 위 선택 값, 읽을 수 없는 추적 밖 파일, 판정 표가 아닌 `--compare` 파일)은 exit 2이며 출력 파일을 쓰지
+`include` glob과 위 선택 값·`consumers.tsv` 셋째 칸, 읽을 수 없는 추적 밖 파일, 판정 표가 아닌 `--compare` 파일)은 exit 2이며 출력 파일을 쓰지
 않습니다. `impact.json`의 `classes`·`passiveClasses`·`otherOwnerClasses`는 필수입니다. `passiveClasses`는 `classes` 안,
 `otherOwnerClasses`는 `passiveClasses` 안, 선택 항목 `blockClasses`는 passive가 아닌 class 안에 있어야 합니다.
 

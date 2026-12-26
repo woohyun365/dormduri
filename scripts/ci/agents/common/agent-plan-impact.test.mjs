@@ -1214,3 +1214,108 @@ test('an import target is the path an import writes, and a file git does not tra
   assert.equal(none.status, 2, 'R12-5: no commit');
   assert.match(none.errors.join('\n'), /^impact\.json: universe \.notes\/b\/\*\* /u);
 });
+
+// OSS-RL P13 R13-3: a wrong subject of a consumer row left out no file, and a wrong pattern flagged no block, in silence.
+const withConsumers = (f, rows, out) => {
+  writeFileSync(
+    resolve(f.specDirectory, 'consumers.tsv'),
+    rows.map((cells) => `${cells.join('\t')}\n`).join(''),
+  );
+  return cli(f, [], out);
+};
+const noticesOf = (run) => run.lines.filter((line) => line.startsWith('notice '));
+
+test('a consumer subject that takes no file is an input error, one of the history is noted (OSS-RL P13 R13-3)', () => {
+  const f = historyFixture();
+  const checked = (subjects) =>
+    withConsumers(
+      f,
+      [['\\brun\\b', 'B', subjects, 'callers of run']],
+      `subjects-${subjects.length}`,
+    );
+  for (const [name, subjects, wrong] of [
+    ['a file', 'scripts/libs.mjs', 'scripts/libs.mjs'],
+    ['a directory', 'script/', 'script/'],
+    ['a directory without its last slash', 'scripts', 'scripts'],
+    ['the second of two', 'scripts/lib.mjs,scripts/libs.mjs', 'scripts/libs.mjs'],
+  ]) {
+    const refused = checked(subjects);
+    assert.equal(refused.status, 2, `R13-3: ${name}: ${refused.lines.join(' ')}`);
+    assert.equal(refused.errors.length, 1, refused.errors.join('\n'));
+    assert.ok(
+      refused.errors[0].startsWith(`consumers.tsv: subject ${wrong} `),
+      refused.errors.join('\n'),
+    );
+    assert.equal(existsSync(refused.out), false, 'no output of a refused spec');
+  }
+  for (const [name, subjects] of [
+    ['a deleted file', 'scripts/old.mjs'],
+    ['a deleted directory', 'old/'],
+  ]) {
+    const past = checked(subjects);
+    assert.equal(past.status, 0, `R13-3: ${name}: ${past.errors.join('\n')}`);
+    assert.equal(noticesOf(past).length, 1, `R13-3: ${name}: ${past.lines.join('\n')}`);
+    assert.ok(
+      noticesOf(past)[0].startsWith(`notice consumers.tsv: subject ${subjects} `),
+      noticesOf(past)[0],
+    );
+  }
+});
+
+test('a consumer subject that takes a file, an empty one and that of an @exports row pass (OSS-RL P13 R13-3 regression)', () => {
+  const f = historyFixture();
+  for (const subjects of ['scripts/lib.mjs', 'docs/', 'scripts/lib.mjs,docs/', '']) {
+    const run = withConsumers(f, [['\\brun\\b', 'B', subjects, 'callers of run']], 'subjects');
+    assert.equal(run.status, 0, `R13-3: ${subjects}: ${run.errors.join('\n')}`);
+    assert.deepEqual(noticesOf(run), [], subjects);
+  }
+  // The files an @exports row leaves out are its modules; its third column is not read.
+  writeFileSync(
+    resolve(f.specDirectory, 'contract-targets.tsv'),
+    `${BASE_SPEC['contract-targets.tsv']}scripts/lib.mjs\tB\tfile\tmodule disposition\n`,
+  );
+  const exported = withConsumers(
+    f,
+    [['@exports:B', 'B', 'scripts/libs.mjs', 'callers']],
+    'exports',
+  );
+  assert.equal(exported.status, 0, `R13-3: @exports: ${exported.errors.join('\n')}`);
+  assert.deepEqual(noticesOf(exported), []);
+});
+
+test('a consumer pattern without a line to flag is noted and keeps the exit (OSS-RL P13 R13-3)', () => {
+  const f = historyFixture();
+  writeFileSync(
+    resolve(f.specDirectory, 'contract-targets.tsv'),
+    `${BASE_SPEC['contract-targets.tsv']}scripts/typed.ts\tB\tfile\tmodule disposition\n`,
+  );
+  for (const [name, pattern, subjects] of [
+    ['a pattern of no line', '\\bnowhere\\b', ''],
+    // Its lines are in the file it leaves out.
+    ['a pattern of its subject alone', '\\brun\\b', 'scripts/tool.mjs'],
+    ['names nobody uses', '@exports:B', ''],
+  ]) {
+    const run = withConsumers(f, [[pattern, 'B', subjects, 'callers']], `pattern-${name.length}`);
+    assert.equal(run.status, 0, `R13-3: ${name}: ${run.errors.join('\n')}`);
+    assert.equal(noticesOf(run).length, 1, `R13-3: ${name}: ${run.lines.join('\n')}`);
+    assert.ok(noticesOf(run)[0].startsWith(`notice consumers.tsv: ${pattern} `), noticesOf(run)[0]);
+    const summary = JSON.parse(readFileSync(resolve(run.out, 'summary.json'), 'utf8'));
+    assert.deepEqual(
+      summary.notices.map((notice) => `notice ${notice}`),
+      noticesOf(run),
+    );
+  }
+  // Each row is judged by itself.
+  const rows = withConsumers(
+    f,
+    [
+      ['\\brun\\b', 'B', '', 'callers of run'],
+      ['\\bnowhere\\b', 'B', '', 'callers of nothing'],
+    ],
+    'rows',
+  );
+  assert.deepEqual(
+    noticesOf(rows).map((line) => line.split(' ')[2]),
+    ['\\bnowhere\\b'],
+  );
+});
