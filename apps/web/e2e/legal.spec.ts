@@ -319,10 +319,13 @@ test.describe('Public legal documents without the API', () => {
       'href',
       '/privacy?version=2026-06-22',
     );
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
+    // Asks the page to scroll sideways, as landing.spec.ts does: with a classic scrollbar the root's
+    // scrollbar-gutter makes scrollWidth and clientWidth differ even without overflow.
+    const scrolledX = await page.evaluate(() => {
+      window.scrollTo({ left: 10_000, top: 0, behavior: 'instant' });
+      return window.scrollX;
+    });
+    expect(scrolledX).toBe(0);
 
     const length = await historyLength(page);
     await page
