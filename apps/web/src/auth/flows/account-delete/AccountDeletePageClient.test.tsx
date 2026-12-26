@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountApi } from '@/auth/api';
 import { leaveForLanding, useAuthSession } from '@/auth/hooks';
 import { deleteCopy } from '@/screens/account/delete';
+import { loginPathFor, RESTRICTED_PATH } from '@/screens/auth';
+import { accountPaths } from '@/screens/ui/model/accountPaths';
 import AccountDeletePageClient from './AccountDeletePageClient';
 
 const mockReplace = vi.fn();
@@ -47,13 +49,29 @@ function sessionIs({ reconsentRequired = false } = {}) {
   });
 }
 
-async function leaveWith(password: string) {
+const question = () => screen.queryByRole('alertdialog', { name: deleteCopy.confirm.title });
+const pageButton = () => screen.getAllByRole('button', { name: deleteCopy.submit })[0]!;
+
+/** Types the password and presses '탈퇴하기' on the page. */
+async function askToLeave(password: string) {
   fireEvent.change(screen.getByLabelText(deleteCopy.passwordLabel), {
     target: { value: password },
   });
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: deleteCopy.submit }));
+    fireEvent.click(pageButton());
   });
+}
+
+async function press(name: string) {
+  const button = within(question()!).getByRole('button', { name });
+  await act(async () => {
+    fireEvent.click(button);
+  });
+}
+
+async function leaveWith(password: string) {
+  await askToLeave(password);
+  await press(deleteCopy.confirm.submit);
 }
 
 // Leaving the service (/account/delete).
@@ -62,7 +80,12 @@ describe('AccountDeletePageClient', () => {
     sessionIs();
   });
 
-  afterEach(() => {
+  // The question holds a history entry (useBackDismiss) and gives it back as it closes: that return comes later, so
+  // each case waits for it instead of leaving it to the next one.
+  afterEach(async () => {
+    cleanup();
+    await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
+    await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
     vi.clearAllMocks();
   });
 
@@ -86,11 +109,103 @@ describe('AccountDeletePageClient', () => {
     expect(mockLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('asks for the password before asking the service', async () => {
+  it('asks once more before asking the service, with the focus on the way back', async () => {
     render(<AccountDeletePageClient />);
 
-    await leaveWith('');
+    await askToLeave('sample-password');
 
+    expect(question()).toHaveAccessibleDescription(deleteCopy.confirm.detail);
+    expect(
+      within(question()!).getByRole('button', { name: deleteCopy.confirm.cancel }),
+    ).toHaveFocus();
+    expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cancelling', () => press(deleteCopy.confirm.cancel)],
+    [
+      'Esc',
+      async () => {
+        await act(async () => {
+          fireEvent(question()!, new Event('cancel', { cancelable: true }));
+        });
+      },
+    ],
+    [
+      'going back',
+      async () => {
+        await waitFor(() => expect(history.state).toHaveProperty('dormduriWindow'));
+        await act(async () => {
+          const returned = new Promise((resolve) =>
+            window.addEventListener('popstate', resolve, { once: true }),
+          );
+          history.back();
+          await returned;
+        });
+      },
+    ],
+  ])('%s keeps the page as it was, with the focus on its button', async (_way, close) => {
+    render(<AccountDeletePageClient />);
+    await askToLeave('sample-password');
+
+    await close();
+
+    expect(question()).toBeNull();
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toHaveValue('sample-password');
+    expect(pageButton()).toHaveFocus();
+    expect(pageButton()).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('sends one request however often the answer is pressed, and the question stays until it is answered', async () => {
+    let answer: (value: Awaited<ReturnType<typeof accountApi.deleteAccount>>) => void = () => {};
+    mockDelete.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    render(<AccountDeletePageClient />);
+
+    await leaveWith('sample-password');
+    await press(deleteCopy.confirm.submit);
+    await press(deleteCopy.confirm.cancel);
+
+    expect(question()).toHaveTextContent(deleteCopy.submitting);
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer({ ok: false, status: 500, code: undefined }));
+
+    expect(question()).toBeNull();
+    expect(screen.getByRole('alert')).toHaveFocus();
+  });
+
+  it.each([
+    ['the session ended', { status: 401, code: undefined }, loginPathFor(accountPaths.delete)],
+    [
+      'the account was restricted',
+      { status: 403, code: 'AUTH_ACCOUNT_RESTRICTED' },
+      RESTRICTED_PATH,
+    ],
+  ])(
+    'goes to another page when %s meanwhile, with the question up until that page comes',
+    async (_why, refusal, to) => {
+      mockDelete.mockResolvedValue({ ok: false, ...refusal });
+      render(<AccountDeletePageClient />);
+
+      await leaveWith('sample-password');
+
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith(to);
+      expect(question()).toHaveTextContent(deleteCopy.submitting);
+    },
+  );
+
+  it('asks for the password before opening the question', async () => {
+    render(<AccountDeletePageClient />);
+
+    await askToLeave('');
+
+    expect(question()).toBeNull();
     expect(mockDelete).not.toHaveBeenCalled();
     expect(screen.getByLabelText(deleteCopy.passwordLabel)).toHaveFocus();
   });
@@ -105,9 +220,11 @@ describe('AccountDeletePageClient', () => {
 
     await leaveWith('wrong-password');
 
+    expect(question()).toBeNull();
     expect(screen.getByLabelText(deleteCopy.passwordLabel)).toHaveAccessibleDescription(
       expect.stringContaining(deleteCopy.wrongPassword),
     );
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toHaveFocus();
   });
 
   it('shows the season box and turns the field and the button off when the service answers 409', async () => {

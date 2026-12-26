@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { accountMenuCopy } from '../model/accountCopy';
@@ -20,7 +20,7 @@ vi.mock('next/image', () => ({
 }));
 
 function renderScreen(props: Partial<DeleteAccountScreenProps> = {}) {
-  const handlers = { onChange: vi.fn(), onSubmit: vi.fn() };
+  const handlers = { onChange: vi.fn(), onSubmit: vi.fn(), onConfirm: vi.fn(), onCancel: vi.fn() };
   render(
     <DeleteAccountScreen
       password="sample-password"
@@ -96,12 +96,41 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('holds the button while the request runs', () => {
-    const { onSubmit } = renderScreen({ submitting: true });
+  it('asks once more in a window, whose two buttons answer it', () => {
+    const { onSubmit, onConfirm, onCancel } = renderScreen({ confirming: true });
 
-    expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(submitButton());
+    const question = screen.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    // The page's button is off behind the window, so only one '탈퇴하기' looks ready to press.
+    const pageButton = screen
+      .getAllByRole('button', { name: deleteCopy.submit })
+      .find((button) => !question.contains(button))!;
+    expect(pageButton).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(pageButton);
     expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole('button', { name: deleteCopy.confirm.submit }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(question).getByRole('button', { name: deleteCopy.confirm.cancel }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the page button and both answers of the question while the request runs', () => {
+    const { onSubmit, onConfirm, onCancel } = renderScreen({ confirming: true, submitting: true });
+
+    const question = screen.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    const answers = within(question).getAllByRole('button');
+    expect(answers).toHaveLength(2);
+    const pageButton = screen
+      .getAllByRole('button', { name: deleteCopy.submit })
+      .find((button) => !question.contains(button))!;
+    for (const button of [pageButton, ...answers]) {
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(button);
+    }
+    fireEvent(question, new Event('cancel', { cancelable: true }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(within(question).getByRole('status')).toHaveTextContent(deleteCopy.submitting);
   });
 
   it('after leaving says it is done, what the service did, and offers only the way home', () => {
