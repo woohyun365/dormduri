@@ -743,6 +743,10 @@ test('the Auth smoke runs inside the recovering smoke step only for a deploy and
   const labelFor = (action) =>
     evaluate(given('auth-label'), { steps: { request: { outputs: { action } } } });
   assert.equal(labelFor('deploy'), 'Web CD Auth 단계');
+  // 표가 연 화면의 닫힌 응답은 이 commit의 ingress를 올린 build 경로에서만 실패다(옛 쌍을 올리는 dispatch는 건너뛴다).
+  const closedFor = (build) => evaluate(given('ops-closed'), { inputs: { build } });
+  assert.equal(closedFor(true), 'fail');
+  assert.equal(closedFor(false), 'skip');
   assert.equal(labelFor('rollback'), '');
   assert.equal(labelFor('maintenance'), '');
 

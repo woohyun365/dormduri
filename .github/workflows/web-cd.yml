@@ -424,7 +424,8 @@ jobs:
 
       # 점검 mode의 공개 경로는 serving과 다르다(external-smoke.mjs maintenance mode). 합성 계정 Auth 흐름(D-AEV3)은 새 쌍
       # 배포(deploy)에서만 돈다. rollback·maintenance는 label을 비워 Auth 단계를 건너뛴다. Auth 단계 실패도 이 step의 실패라
-      # 아래 되돌림으로 이어진다.
+      # 아래 되돌림으로 이어진다. build 경로는 이 commit의 ingress를 올리므로 표가 연 화면의 닫힌 응답이 실패다. dispatch 경로는
+      # 옛 쌍을 올릴 수 있어 건너뛴다.
       - name: Smoke the public host from outside
         id: smoke
         continue-on-error: true
@@ -434,6 +435,7 @@ jobs:
           auth-label: ${{ steps.request.outputs.action == 'deploy' && 'Web CD Auth 단계' || '' }}
           auth-email: ${{ secrets.DORMDURI_AUTH_SMOKE_WEB_EMAIL }}
           auth-password: ${{ secrets.DORMDURI_AUTH_SMOKE_WEB_PASSWORD }}
+          ops-closed: ${{ inputs.build && 'fail' || 'skip' }}
 
       # 새 쌍이 host 안 검사는 통과했지만 밖에서 실패했다. 기록의 직전 쌍으로 되돌리고, 직전 쌍이 없거나 host가 그 되돌림을
       # 받지 않으면(기록과 host 상태가 어긋남, 대상 기동 실패) 점검 mode로 둬 실패한 쌍을 계속 내보내지 않는다.

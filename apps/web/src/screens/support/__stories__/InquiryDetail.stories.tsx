@@ -9,12 +9,16 @@ import {
 } from '../components/InquiryDetailScreen';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import type { InquiryDetail } from '../model/supportRows';
+import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
+import { inquiryDetailCopy } from '../model/supportCopy';
+import type { InquiryAnnouncement, InquiryDetail } from '../model/supportRows';
 import {
+  arrivedAnswer,
   closedInquiry,
   inquiries,
   measureAppealInquiry,
   longInquiry,
+  longThread,
   olderInquiry,
   openInquiry,
   reportAppealInquiry,
@@ -33,7 +37,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '문의 상세(`/support/inquiries/[id]`). 위에 제목과 상태·분류·쓴 시각, 문의 내용 상자, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
+          '문의 상세(`/support/inquiries/[id]`). 위에 제목과 상태·분류·쓴 시각, 문의 내용 상자, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 열어 둔 사이 온 답변은 그 자리에 붙고, 화면 밖이면 그 답변으로 가는 단추가 가장자리에 뜸. 쓰던 칸은 제자리. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
       },
     },
   },
@@ -78,7 +82,7 @@ export const ClosedUnderReply: Story = {
   name: '닫혀서 보내지 못한 추가 문의',
   args: {
     inquiry: { status: 'ready', value: closedInquiry },
-    unsentReply: '알려 주신 대로 다시 해 봤는데 같은 화면이 나와요.\n어제 저녁부터 그랬어요.',
+    draft: '알려 주신 대로 다시 해 봤는데 같은 화면이 나와요.\n어제 저녁부터 그랬어요.',
   },
 };
 const closedWithdrawal: InquiryDetail = {
@@ -88,7 +92,7 @@ const closedWithdrawal: InquiryDetail = {
 };
 const unsentWithdrawal = {
   inquiry: { status: 'ready', value: closedWithdrawal },
-  unsentReply: '학교 메일을 곧 못 쓰게 돼요.\n이번 주 안에 처리해 주실 수 있나요?',
+  draft: '학교 메일을 곧 못 쓰게 돼요.\n이번 주 안에 처리해 주실 수 있나요?',
 } as const;
 export const WithdrawalClosedUnderReply: Story = {
   name: '정지된 회원 · 닫힌 탈퇴 요청에 보내지 못한 추가 문의',
@@ -121,6 +125,62 @@ export const MailSaving: Story = {
 export const MailFailed: Story = {
   name: '메일로도 받기 · 바꾸지 못함',
   args: { inquiry: { status: 'ready', value: mailed }, mail: 'failed' },
+};
+
+// The flow of an inquiry left open: the story keeps the state the controller would.
+function OpenInquiryFlow(args: Parameters<typeof InquiryDetailScreen>[0]) {
+  const [inquiry, setInquiry] = useState(longThread);
+  const [announcement, setAnnouncement] = useState<InquiryAnnouncement>();
+  const answer = (status: InquiryDetail['status']) =>
+    drawAroundBox(() => {
+      const answerId = `new-${inquiry.messages.length}`;
+      setInquiry({
+        ...inquiry,
+        status,
+        messages: [
+          ...inquiry.messages,
+          { id: answerId, sender: 'OPERATOR', at: '방금', body: arrivedAnswer },
+        ],
+      });
+      setAnnouncement((last) => ({
+        id: inquiry.messages.length,
+        text: inquiryDetailCopy.answered,
+        answerIds: [...(last?.answerIds ?? []), answerId],
+      }));
+    });
+  // The buttons stand for the operators, so a press leaves the focus where the member has it.
+  return (
+    <>
+      <InquiryDetailScreen
+        {...args}
+        inquiry={{ status: 'ready', value: inquiry }}
+        announcement={announcement}
+      />
+      <div className="fixed top-2 right-2 flex gap-2">
+        {(
+          [
+            ['답변이 옴', 'WAITING_USER'],
+            ['답변하고 닫음', 'CLOSED'],
+          ] as const
+        ).map(([name, status]) => (
+          <button
+            key={status}
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => answer(status)}
+            className="rounded-full border border-stroke-subtle bg-layer-default px-3 py-1 text-label"
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+export const AnsweredWhileOpen: Story = {
+  name: '열어 둔 사이 답변이 옴',
+  args: { onReply: fn(), onCarryOn: fn() },
+  render: (args) => <OpenInquiryFlow {...args} />,
 };
 export const Missing: Story = { name: '찾을 수 없음', args: { inquiry: { status: 'missing' } } };
 export const Loading: Story = { name: '불러오는 중', args: { inquiry: { status: 'loading' } } };

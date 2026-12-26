@@ -2,8 +2,9 @@ name: CD external smoke
 description: >-
   Smoke the public host from outside (infra/user-host/scripts/external-smoke.mjs) and output its last line as the stage
   record smoke summary. In serving mode with an Auth label it then runs the synthetic account Auth flow
-  (infra/user-host/scripts/auth-smoke.mjs), which skips while the ingress keeps the Auth paths closed. The caller sets
-  continue-on-error so a failure of either reaches its recover step.
+  (infra/user-host/scripts/auth-smoke.mjs), which skips while the ingress keeps the Auth paths closed and, before its last
+  logout, reads the operations surfaces and opens one realtime connection (infra/user-host/scripts/ops-smoke.mjs). The
+  caller sets continue-on-error so a failure of any of them reaches its recover step.
 
 inputs:
   mode:
@@ -21,6 +22,12 @@ inputs:
     default: ''
   auth-password:
     description: The synthetic account password (an environment secret of the calling deploy job).
+    required: false
+    default: ''
+  ops-closed:
+    description: >-
+      What the closed answer of a surface that the route table of this commit opens means: fail, or skip when the running
+      ingress can be older than this commit. Empty is fail.
     required: false
     default: ''
 
@@ -45,7 +52,7 @@ runs:
         echo "summary=$(tail -n 1 "$RUNNER_TEMP/smoke.txt")" >> "$GITHUB_OUTPUT"
 
     # 합성 계정 Auth 흐름(auth e2e verification D-AEV3): serving mode에서만 돈다. 출력은 단계 이름·결과 분류뿐이고 run 요약에
-    # 통과·건너뜀(Auth 닫힘)·실패를 남긴다. 실패는 위 smoke 실패와 같이 이 action의 실패라 호출부의 되돌림으로 이어진다.
+    # 통과·건너뜀(Auth 닫힘)·실패와 운영 화면 한 줄을 남긴다. 실패는 위 smoke 실패와 같이 이 action의 실패라 호출부의 되돌림으로 이어진다.
     - name: Smoke the Auth flow with the synthetic account
       id: auth
       if: ${{ inputs.mode == 'serving' && inputs.auth-label != '' }}
@@ -54,4 +61,5 @@ runs:
         AUTH_SMOKE_EMAIL: ${{ inputs.auth-email }}
         AUTH_SMOKE_PASSWORD: ${{ inputs.auth-password }}
         AUTH_LABEL: ${{ inputs.auth-label }}
+        OPS_CLOSED_SURFACE: ${{ inputs.ops-closed }}
       run: node infra/user-host/scripts/auth-smoke.mjs --mode=deploy --label="$AUTH_LABEL"

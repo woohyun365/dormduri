@@ -72,8 +72,8 @@ overrides:
   # a production image. The regression is the Nx project graph and affected set and both API
   # builds under the old and new minimatch. Remove each line when that parent declares
   # minimatch 11.0.10 or newer.
-  '@nestjs/cli>minimatch': 11.0.21
-  'nx>minimatch': 11.0.21
+  '@nestjs/cli>minimatch': 11.0.22
+  'nx>minimatch': 11.0.22
   # The Sentry bundler plugins name rollup and webpack as optional peers and never import
   # them. pnpm fills those peers with the copies that Vite and the Nest CLI bring, which put
   # webpack, Rollup, esbuild and SWC into the API production image through @sentry/node. The

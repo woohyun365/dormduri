@@ -69,7 +69,8 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
    `smoke_serving`. 경로와 기대 응답은 [경로와 응답](../../user-host/README.md#경로와-응답) 원본 표와 대조된다)를 통과하면
    Success다. 새 쌍을 올리는 `deploy`는 `/privacy`·`/terms`가 API 게시본 표지를 내야 통과한다(마지막 성공본·불러올 수
    없음이면 직전 쌍으로 되돌림, [Legal 단계 배포](./legal-stage-deploy.md)).
-5. 밖에서 같은 경로표로 외부 smoke(`infra/user-host/scripts/external-smoke.mjs`)를 돌린다. 인증서도 검증한다.
+5. 밖에서 같은 경로표로 외부 smoke(`infra/user-host/scripts/external-smoke.mjs`)를 돌린다. 인증서도 검증한다. `deploy`면 이어서 점검 계정으로
+   로그인 흐름과 운영 화면, 실시간 연결을 본다([운영 화면 점검](./components/auth/synthetic-accounts.md#운영-화면-점검)).
 6. 성공하면 tag·record job이 deploy image tag와 Release를 남긴다. Release의 `components`는 `미판정`으로 시작한다. Operator가
    evidence(이 run, ECR attestation manifest, 경보 확인)를 본 뒤 Release 본문을 고친다. 증거가 빠진 component는 `PASS`로 적지
    않는다.
@@ -119,7 +120,8 @@ Host는 `rollback` 입력이 host의 직전 쌍과 같을 때만 받는다. 기�
   host lock을 잡음, 그 밖은 자동 복귀 결과). Host log는 Session Manager로 root 전용 log를 본다.
 - 외부 smoke가 실패하면 deploy job이 기록의 직전 쌍으로 `rollback`을 보낸다. 직전 쌍이 없거나 host가 그 rollback을 받지
   않으면(기록과 host 상태가 어긋남, 직전 쌍 기동 실패) `maintenance`를 보내 실패한 쌍을 계속 내보내지 않는다. 결과는 run 요약의
-  `recovered:` 줄이다. Maintenance까지 실패했으면 아래 [Break-glass](#break-glass)로 간다.
+  `recovered:` 줄이다. 로그인 흐름과 운영 화면의 실패도 같은 되돌림이고, 원인은
+  [경보 대응](./components/auth/synthetic-accounts.md#경보-대응)의 분류로 본다. Maintenance까지 실패했으면 아래 [Break-glass](#break-glass)로 간다.
 - Host는 바뀌었는데 `tag`나 `record` job이 실패했으면 그 실행의 Re-run failed jobs로 다시 돌린다. 두 job은 이미 붙인 tag와 이미
   만든 Release를 건너뛴다. 다시 실패하면 기록이 host보다 늦은 상태다. 다음 build 경로 배포의 자동 되돌림은 위처럼 점검 mode로
   떨어질 수 있으므로, 원인을 고친 뒤 지금 `main`에서 실행 종류별로 기록과 host를 맞춘다.

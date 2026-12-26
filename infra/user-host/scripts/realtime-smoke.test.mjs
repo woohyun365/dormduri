@@ -15,6 +15,7 @@ import {
 const WEB_ORIGIN = 'https://web.example';
 const NAMESPACE = '/notifications';
 const TICKET = 'T'.repeat(43);
+const SETTLE_MS = 100;
 const servers = [];
 
 afterEach(async () => {
@@ -36,7 +37,9 @@ function unmask(data) {
   return Buffer.from(data.subarray(6, 6 + length).map((byte, i) => byte ^ mask[i % 4])).toString();
 }
 
-async function startServer({ allowed = [WEB_ORIGIN], silent = false } = {}) {
+// late: 실제 server처럼 namespace 연결에 먼저 답하고 그 뒤에 ticket을 확인한다. 값은 거부할 때 보내는 packet이고, 빈 값이면 말없이
+// 끊는다.
+async function startServer({ allowed = [WEB_ORIGIN], silent = false, late } = {}) {
   const seen = [];
   const server = createServer((_request, response) => response.writeHead(404).end());
   server.upgraded = new Set();
@@ -65,6 +68,13 @@ async function startServer({ allowed = [WEB_ORIGIN], silent = false } = {}) {
     socket.once('data', (data) => {
       const connect = unmask(data);
       const admitted = connect === `40${NAMESPACE},{"ticket":"${TICKET}"}`;
+      if (late !== undefined) {
+        socket.write(frame(`40${NAMESPACE},{"sid":"s"}`));
+        if (admitted) return;
+        if (late) socket.write(frame(late));
+        setTimeout(() => socket.end(), 10);
+        return;
+      }
       socket.write(
         frame(
           admitted ? `40${NAMESPACE},{"sid":"s"}` : `44${NAMESPACE},{"message":"UNAUTHORIZED"}`,
@@ -79,7 +89,7 @@ async function startServer({ allowed = [WEB_ORIGIN], silent = false } = {}) {
 
 test('an allowed Origin opens the socket and its ticket enters the namespace', async () => {
   const { seen, socketOrigin } = await startServer();
-  const base = { socketOrigin, webOrigin: WEB_ORIGIN, namespace: NAMESPACE };
+  const base = { socketOrigin, webOrigin: WEB_ORIGIN, namespace: NAMESPACE, settleMs: SETTLE_MS };
 
   assert.equal(await openRealtimeNamespace({ ...base, ticket: TICKET }), 'admitted');
   assert.equal(await openRealtimeNamespace({ ...base, ticket: 'X'.repeat(43) }), 'refused');
@@ -91,6 +101,19 @@ test('an allowed Origin opens the socket and its ticket enters the namespace', a
       cookie: undefined,
     })),
   );
+});
+
+// server는 40으로 답한 뒤에 ticket을 확인한다(apps/api의 realtime-gateway.base.ts). 40만 보고 입장으로 세면 틀린 ticket도 통과한다.
+test.each([
+  ['an error event', `42${NAMESPACE},["realtime.error",{"code":"UNAUTHORIZED"}]`],
+  ['a namespace disconnect', `41${NAMESPACE},`],
+  ['a dropped socket', ''],
+])('a ticket refused after the namespace answer, by %s, is not an admission', async (_by, late) => {
+  const { socketOrigin } = await startServer({ late });
+  const base = { socketOrigin, webOrigin: WEB_ORIGIN, namespace: NAMESPACE, settleMs: SETTLE_MS };
+
+  assert.equal(await openRealtimeNamespace({ ...base, ticket: 'X'.repeat(43) }), 'refused');
+  assert.equal(await openRealtimeNamespace({ ...base, ticket: TICKET }), 'admitted');
 });
 
 test('a refused Origin is read as its status and body, and the same request with an allowed Origin answers 101', async () => {
@@ -123,6 +146,7 @@ test('the pair passes only when the Web origin is let in and another origin is n
       namespace: NAMESPACE,
       ticket: TICKET,
       timeoutMs: 1000,
+      settleMs: SETTLE_MS,
     });
   assert.deepEqual(await check(await startServer()), [
     { step: 'allowed-origin', problem: null },

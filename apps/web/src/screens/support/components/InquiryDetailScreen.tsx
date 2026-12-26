@@ -34,12 +34,14 @@ import {
 import {
   inquiryTone,
   type AppealedRead,
+  type InquiryAnnouncement,
   type InquiryDetail,
   type InquiryMessage,
   type InquiryPage,
 } from '../model/supportRows';
 import { AppealDecisionNotice } from './AppealDecisionNotice';
 import { InquiryRows } from './InquiryRows';
+import { NewAnswerButton } from './NewAnswerButton';
 
 /** Sending an answer: not sent, running, or failed (what was written stays). */
 export type ReplySubmit = 'idle' | 'pending' | 'failed';
@@ -61,8 +63,8 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 // order they were written, and the way to write more while it is open (Owner 2026-12-26). An appeal names what it is
 // about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked
 // about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
-// 2026-12-22). An answer an inquiry refused because it had just been closed stays in its box, and the button carries
-// it into a new inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
+// 2026-12-22). What the member was writing when the inquiry closed stays in its box, and the button carries it into a new
+// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
 // off. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
 // stand beside it with this inquiry's row marked (Owner OUX-Q16).
 export function InquiryDetailScreen({
@@ -74,7 +76,9 @@ export function InquiryDetailScreen({
   justSent = false,
   reply = 'idle',
   replyLimitedUntil = null,
-  unsentReply = null,
+  sentCount = 0,
+  draft = '',
+  announcement,
   mail = 'idle',
   focus = null,
   withdrawal,
@@ -97,15 +101,18 @@ export function InquiryDetailScreen({
   reply?: ReplySubmit;
   /** When the member may answer again, after a failed answer that was one too many. */
   replyLimitedUntil?: string | null;
-  /** An answer the inquiry refused because it had just been closed: it stays in the box, to go on in a new inquiry. */
-  unsentReply?: string | null;
+  /** How many follow-ups were sent from this page: each leaves the box empty for the next. */
+  sentCount?: number;
+  /** What the box holds at first. */
+  draft?: string;
+  announcement?: InquiryAnnouncement;
   mail?: MailChange;
   focus?: FocusRequest<InquiryFocusTarget> | null;
-  /** Set for a withdrawal request, whose refused answer goes on there and not in a new inquiry. */
+  /** Set for a withdrawal request, which goes on there once it is closed and not in a new inquiry. */
   withdrawal?: WithdrawalWay;
   onReply?: (body: string) => void;
   /**
-   * Goes on with the refused answer in a new inquiry; none where no new one can take it (a measure takes one appeal, and
+   * Goes on with what was being written in a new inquiry; none where no new one can take it (a measure takes one appeal, and
    * a suspended or banned member writes only some kinds).
    */
   onCarryOn?: (body: string) => void;
@@ -116,8 +123,9 @@ export function InquiryDetailScreen({
   const copy = inquiryDetailCopy;
   const replyResult = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLLIElement>(null);
-  const closed = useRef<HTMLTextAreaElement>(null);
-  useFocusRequest(focus, { replyResult, lastMessage, closed });
+  const box = useRef<HTMLTextAreaElement>(null);
+  const items = useRef(new Map<string, HTMLLIElement>());
+  useFocusRequest(focus, { replyResult, lastMessage, closed: box });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
   const first = useFirstReading(inquiry.status === 'loading');
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
@@ -159,6 +167,9 @@ export function InquiryDetailScreen({
         ) : undefined
       }
     >
+      <p role="status" className="sr-only">
+        {announcement ? <span key={announcement.id}>{announcement.text}</span> : null}
+      </p>
       <LoadStatus
         status={inquiry.status}
         copy={copy.load}
@@ -197,29 +208,26 @@ export function InquiryDetailScreen({
             <AppealDecisionNotice outcome={inquiry.value.decision} inThread />
           ) : null}
           <AppealOfPart inquiry={inquiry.value} record={appealed} />
-          <Messages messages={inquiry.value.messages} lastRef={lastMessage} />
+          <Messages messages={inquiry.value.messages} lastRef={lastMessage} items={items} />
+          {announcement && announcement.answerIds.length > 0 ? (
+            <NewAnswerButton answerIds={announcement.answerIds} items={items} />
+          ) : null}
+          <Reply
+            key={sentCount}
+            status={inquiry.value.status}
+            draft={draft}
+            reply={reply}
+            limitedUntil={replyLimitedUntil}
+            resultRef={replyResult}
+            boxRef={box}
+            canWriteNew={!restricted}
+            withdrawal={withdrawal}
+            onReply={onReply}
+            onCarryOn={onCarryOn}
+          />
           {inquiry.value.status !== 'CLOSED' ? (
-            <>
-              <Reply
-                key={inquiry.value.messages.length}
-                waiting={inquiry.value.status === 'WAITING_USER'}
-                reply={reply}
-                limitedUntil={replyLimitedUntil}
-                resultRef={replyResult}
-                onReply={onReply}
-              />
-              <MailPart on={inquiry.value.emailReplyConsent} mail={mail} onChange={onMailChange} />
-            </>
-          ) : unsentReply !== null ? (
-            <UnsentReply
-              unsent={unsentReply}
-              areaRef={closed}
-              withdrawal={withdrawal}
-              onCarryOn={onCarryOn}
-            />
-          ) : (
-            <LockedReply canWriteNew={!restricted} />
-          )}
+            <MailPart on={inquiry.value.emailReplyConsent} mail={mail} onChange={onMailChange} />
+          ) : null}
         </>
       ) : null}
     </ActivityPage>
@@ -289,10 +297,13 @@ function TextSkeleton() {
 function Messages({
   messages: [text, ...later],
   lastRef,
+  items,
 }: {
   messages: readonly InquiryMessage[];
   /** The last of them takes the focus after the member's follow-up joined it. */
   lastRef: RefObject<HTMLLIElement | null>;
+  /** Each of them by its id, for the way to a new answer. */
+  items: RefObject<Map<string, HTMLLIElement>>;
 }) {
   const copy = inquiryDetailCopy;
   return (
@@ -312,7 +323,11 @@ function Messages({
               <Message
                 key={message.id}
                 message={message}
-                itemRef={index === later.length - 1 ? lastRef : undefined}
+                itemRef={(item) => {
+                  if (item) items.current.set(message.id, item);
+                  else items.current.delete(message.id);
+                  if (index === later.length - 1) lastRef.current = item;
+                }}
               />
             ))}
           </ol>
@@ -324,19 +339,19 @@ function Messages({
 
 // One of them, as in a chat: the operators' on the left on the page's own box, the member's on the right on gray, at most
 // as wide as leaves the side clear (Owner 2026-12-26 PC9-Q49). The gray has a border no one sees until forced colors take
-// the fill away.
+// the fill away. Each can hold the focus: the member's own keeps it when an answer comes after it.
 function Message({
   message,
   itemRef,
 }: {
   message: InquiryMessage;
-  itemRef?: RefObject<HTMLLIElement | null>;
+  itemRef: (item: HTMLLIElement | null) => void;
 }) {
   const own = message.sender === 'USER';
   return (
     <li
       ref={itemRef}
-      tabIndex={itemRef ? -1 : undefined}
+      tabIndex={-1}
       className={`flex flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
       <p className="flex flex-wrap gap-x-2 px-1 text-label text-fg-muted">
@@ -363,33 +378,69 @@ function Message({
 // The box for a follow-up, under the answers: on a phone one line at first with an arrow beside it to send it, on a wider
 // screen a large box with the button under it (Owner 2026-12-26 PC9-Q50, PC9-Q51). Enter is a new line everywhere. A
 // missing one says so under the box and keeps the focus there.
+//
+// When the inquiry closes under what the member is writing, the same box stays with their words, the focus and the place
+// in them: the reason stands under it, and the button goes on in a new inquiry where one can take it. From a withdrawal
+// request the way leads to the withdrawal instead: an inquiry written by hand does not ask for one, and the request takes
+// no words of the member's, so the reason says that they stay behind. An empty box makes way for the lock, unless it holds
+// the focus: the member is about to write, and the focus and their place on the page would go with it.
 function Reply({
-  waiting,
+  status,
+  draft,
   reply,
   limitedUntil,
   resultRef,
+  boxRef,
+  canWriteNew,
+  withdrawal,
   onReply,
+  onCarryOn,
 }: {
-  waiting: boolean;
+  status: InquiryDetail['status'];
+  draft: string;
   reply: ReplySubmit;
   limitedUntil: string | null;
   resultRef: RefObject<HTMLDivElement | null>;
+  /** The box takes the focus when the inquiry refused what was sent, so the reason is read with it. */
+  boxRef: RefObject<HTMLTextAreaElement | null>;
+  canWriteNew: boolean;
+  withdrawal?: WithdrawalWay;
   onReply?: (body: string) => void;
+  onCarryOn?: (body: string) => void;
 }) {
   const copy = inquiryDetailCopy;
-  const [body, setBody] = useState('');
+  const closed = status === 'CLOSED';
+  const [body, setBody] = useState(draft);
   const [missing, setMissing] = useState(false);
-  const areaRef = useRef<HTMLTextAreaElement>(null);
-  const pending = reply === 'pending';
+  const [focused, setFocused] = useState(false);
+  const [wasClosed, setWasClosed] = useState(closed);
+  const [keepsBox, setKeepsBox] = useState(draft !== '');
+  if (closed !== wasClosed) {
+    setWasClosed(closed);
+    setKeepsBox(focused || body.trim() !== '');
+  }
   useEffect(() => {
-    if (missing) areaRef.current?.focus();
-  }, [missing]);
+    if (missing) boxRef.current?.focus();
+  }, [missing, boxRef]);
+  if (closed && !keepsBox) return <LockedReply canWriteNew={canWriteNew} />;
+
+  const pending = reply === 'pending';
+  const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
+  // The box is still the active element when the whole window loses the focus.
+  const noteFocus = () => setFocused(document.activeElement === boxRef.current);
+  function handleSubmit() {
+    if (closed) return onCarryOn?.(body.trim());
+    if (pending) return;
+    if (body.trim() !== '') return onReply?.(body.trim());
+    setMissing(true);
+    boxRef.current?.focus();
+  }
   return (
     <PageSection title={copy.reply}>
-      {waiting ? (
+      {status === 'WAITING_USER' ? (
         <Callout tone="caution" title={copy.waitingUser.title} detail={copy.waitingUser.detail} />
       ) : null}
-      {reply === 'failed' ? (
+      {!closed && reply === 'failed' ? (
         <FormMessage
           focusRef={resultRef}
           detail={limitedUntil ? copy.replyLimited.detail(limitedUntil) : copy.replyFailed.detail}
@@ -402,14 +453,11 @@ function Reply({
         aria-busy={pending ? 'true' : undefined}
         onSubmit={(event) => {
           event.preventDefault();
-          if (pending) return;
-          if (body.trim().length === 0) {
-            setMissing(true);
-            areaRef.current?.focus();
-            return;
-          }
-          onReply?.(body.trim());
+          handleSubmit();
         }}
+        onFocus={noteFocus}
+        onBlur={noteFocus}
+        className="flex flex-col gap-3"
       >
         <TextAreaField
           label={copy.reply}
@@ -422,19 +470,38 @@ function Reply({
           rows={4}
           maxLength={inquiryLimits.body}
           placeholder={copy.replyPlaceholder}
-          error={missing ? copy.replyMissing : undefined}
-          areaRef={areaRef}
+          error={closed ? (again ?? copy.unsent).reason : missing ? copy.replyMissing : undefined}
+          areaRef={boxRef}
+          composer
           action={
-            <button
-              type="submit"
-              aria-disabled={pending ? 'true' : undefined}
-              className={`${primaryButton} max-sm:w-target-primary max-sm:rounded-panel max-sm:px-0 sm:px-6`}
-            >
-              <ArrowUp aria-hidden="true" className="size-5 shrink-0 sm:hidden" />
-              <span className="max-sm:sr-only">{pending ? copy.replySending : copy.replySend}</span>
-            </button>
+            closed ? undefined : (
+              <button
+                type="submit"
+                aria-disabled={pending ? 'true' : undefined}
+                className={`${primaryButton} max-sm:w-target-primary max-sm:rounded-panel max-sm:px-0 sm:px-6`}
+              >
+                <ArrowUp aria-hidden="true" className="size-5 shrink-0 sm:hidden" />
+                <span className="max-sm:sr-only">
+                  {pending ? copy.replySending : copy.replySend}
+                </span>
+              </button>
+            )
           }
         />
+        {!closed ? null : withdrawal && again ? (
+          <Link
+            href={serviceRoute(withdrawal.path)}
+            className={`${primaryButton} w-full px-6 sm:w-auto sm:self-end`}
+          >
+            {again.action}
+          </Link>
+        ) : onCarryOn ? (
+          <div className="w-full sm:w-auto sm:self-end">
+            <button type="submit" className={`${primaryButton} px-6`}>
+              {copy.unsent.action}
+            </button>
+          </div>
+        ) : null}
       </form>
     </PageSection>
   );
@@ -458,64 +525,6 @@ function LockedReply({ canWriteNew }: { canWriteNew: boolean }) {
           {copy.closed.action}
         </Link>
       ) : null}
-    </PageSection>
-  );
-}
-
-// The answer box of an inquiry closed while the member was writing: what they wrote stays and can still be changed, the
-// reason stands under it, and the button goes on with it in a new inquiry where one can take it. From a withdrawal
-// request the way leads to the withdrawal instead: an inquiry written by hand does not ask for one, and the request takes
-// no words of the member's, so the reason says that they stay behind.
-function UnsentReply({
-  unsent,
-  areaRef,
-  withdrawal,
-  onCarryOn,
-}: {
-  unsent: string;
-  /** The box takes the focus, so its reason is read with it. */
-  areaRef: RefObject<HTMLTextAreaElement | null>;
-  withdrawal?: WithdrawalWay;
-  onCarryOn?: (body: string) => void;
-}) {
-  const copy = inquiryDetailCopy;
-  const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
-  const [body, setBody] = useState(unsent);
-  return (
-    <PageSection title={copy.reply}>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          onCarryOn?.(body.trim());
-        }}
-        className="flex flex-col gap-3"
-      >
-        <TextAreaField
-          label={copy.reply}
-          labelHidden
-          value={body}
-          onChange={setBody}
-          rows={4}
-          maxLength={inquiryLimits.body}
-          error={(again ?? copy.unsent).reason}
-          areaRef={areaRef}
-        />
-        {withdrawal && again ? (
-          <Link
-            href={serviceRoute(withdrawal.path)}
-            className={`${primaryButton} w-full px-6 sm:w-auto sm:self-end`}
-          >
-            {again.action}
-          </Link>
-        ) : onCarryOn ? (
-          <div className="w-full sm:w-auto sm:self-end">
-            <button type="submit" className={`${primaryButton} px-6`}>
-              {copy.unsent.action}
-            </button>
-          </div>
-        ) : null}
-      </form>
     </PageSection>
   );
 }
