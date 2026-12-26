@@ -52,6 +52,7 @@ function createFixture(
   };
   const repository = {
     expirePayloads: vi.fn().mockResolvedValue(0),
+    findOldestWaitingSince: vi.fn().mockResolvedValue(null),
     claimBatch: vi.fn().mockResolvedValue([event]),
     markAccepted: vi.fn().mockResolvedValue(true),
     markDeliveryFailure: vi.fn().mockResolvedValue(undefined),
@@ -318,6 +319,18 @@ describe('AuthMailDispatcherService', () => {
     await service.dispatchOnce(now);
 
     expect(metrics.recordOutboxLag).toHaveBeenCalledWith(5);
+  });
+
+  it('집지 못하고 뒤에 남은 mail이 더 오래됐으면 그 mail의 lag을 기록한다', async () => {
+    const { service, repository, metrics } = createFixture(1_000);
+    // Code mails fill the batch while a revision notice has waited for two minutes.
+    repository.findOldestWaitingSince.mockResolvedValue(new Date('2026-07-29T23:58:00.000Z'));
+
+    await service.dispatchOnce(now);
+
+    expect(repository.findOldestWaitingSince).toHaveBeenCalledWith(expect.anything(), now);
+    expect(metrics.recordOutboxLag).toHaveBeenCalledOnce();
+    expect(metrics.recordOutboxLag).toHaveBeenCalledWith(120);
   });
 
   describe('개정 안내 메일', () => {

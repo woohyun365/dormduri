@@ -477,9 +477,32 @@ describe('Auth verification lifecycle repositories integration', () => {
       return claimed.map((event) => event.id).sort();
     };
 
+    const longestWait = async () => {
+      const since = await mailOutbox.findOldestWaitingSince(prisma, databaseNow);
+      return since && (databaseNow.getTime() - since.getTime()) / 1_000;
+    };
+
     await expect(claim(1)).resolves.toEqual(['changed']);
+    // The lag still counts the notice that the code mails left behind.
+    await expect(longestWait()).resolves.toBe(50);
     await expect(claim(2)).resolves.toEqual(['notice-oldest', 'signup']);
+    await expect(longestWait()).resolves.toBe(40);
     await expect(claim(2)).resolves.toEqual(['notice-older']);
+    await expect(longestWait()).resolves.toBeNull();
+  });
+
+  it('아직 차례가 오지 않았거나 만료된 메일은 밀린 메일로 세지 않는다', async () => {
+    const databaseNow = await prisma.getDatabaseNow();
+    const at = (seconds: number) => new Date(databaseNow.getTime() + seconds * 1_000);
+    const mail = { mailKind: 'LEGAL_REVISION_NOTICE' as const, keyVersion: 'test-v1' };
+    await prisma.authMailOutboxEvent.createMany({
+      data: [
+        { ...mail, id: 'later', availableAt: at(60), expiresAt: at(600) },
+        { ...mail, id: 'expired', availableAt: at(-600), expiresAt: at(-1) },
+      ],
+    });
+
+    await expect(mailOutbox.findOldestWaitingSince(prisma, databaseNow)).resolves.toBeNull();
   });
 });
 

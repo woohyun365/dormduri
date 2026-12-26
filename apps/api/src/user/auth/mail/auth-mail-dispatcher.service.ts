@@ -174,6 +174,8 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       return await this.inDatabaseLine(async () => {
         const claimedAt = now ?? (await this.prisma.getDatabaseNow());
         await this.repository.expirePayloads(this.prisma, claimedAt);
+        // Read before the claim: a revision notice that waits behind the code mails is in no claimed batch.
+        const waitingSince = await this.repository.findOldestWaitingSince(this.prisma, claimedAt);
         const claimed = await this.repository.claimBatch(this.prisma, {
           limit,
           now: claimedAt,
@@ -185,7 +187,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
         for (const event of events) {
           this.inFlightIds.add(event.id);
         }
-        this.metrics?.recordOutboxLag(oldestClaimedLagSeconds(events, claimedAt));
+        this.metrics?.recordOutboxLag(oldestLagSeconds(waitingSince, events, claimedAt));
         return { events, claimedAt };
       });
     } finally {
@@ -405,13 +407,18 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
 
 // Lag counts from when a mail could first be sent (availableAt), so revision notice mails queued for
 // later seconds do not read as late.
-function oldestClaimedLagSeconds(events: readonly ClaimedAuthMailOutboxEvent[], now: Date) {
-  if (events.length === 0) {
-    return 0;
-  }
-
-  const oldestAvailableAt = Math.min(...events.map((event) => event.availableAt.getTime()));
-  return Math.max(0, (now.getTime() - oldestAvailableAt) / 1_000);
+/** The claimed mails count too: one whose lease ran out no longer waits as pending. */
+function oldestLagSeconds(
+  waitingSince: Date | null,
+  events: readonly ClaimedAuthMailOutboxEvent[],
+  now: Date,
+) {
+  const oldestAvailableAt = Math.min(
+    now.getTime(),
+    ...(waitingSince ? [waitingSince.getTime()] : []),
+    ...events.map((event) => event.availableAt.getTime()),
+  );
+  return (now.getTime() - oldestAvailableAt) / 1_000;
 }
 
 class AuthMailProviderTimeoutError extends Error {
