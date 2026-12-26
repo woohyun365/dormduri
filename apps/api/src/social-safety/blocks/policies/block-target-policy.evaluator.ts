@@ -1,27 +1,27 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../../members/context/member-context.reader.js';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
+import { findMemberContext } from '#user/members/context/member-context.reader.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
-import { SeasonParticipantsService } from '../../../season-participants/application/season-participants.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
 import {
   currentSeasonParticipantSelect,
   mapCurrentSeasonParticipantRecord,
   type CurrentSeasonParticipantQueryRecord,
   type CurrentSeasonParticipantRecord,
-} from '../../../season-participants/participants/season-participant-records.js';
+} from '#matching/season-participants/participants/season-participant-records.js';
 import {
   SEASON_CONTEXT_PORT,
   type CurrentSeasonContext,
   type SeasonContextPort,
-} from '../../../seasons/ports/season-context.port.js';
-import { resolveCampusServiceState } from '../../../seasons/runtime/campus-service-state.query.js';
+} from '#matching/seasons/ports/season-context.port.js';
+import { resolveCampusServiceState } from '#matching/seasons/runtime/campus-service-state.query.js';
 import { blockErrors } from '../errors/block.errors.js';
 import {
   isWithdrawnMember,
   memberRefRelationSelect,
-} from '../../../members/relations/member-relation.fragments.js';
+} from '#user/members/relations/member-relation.fragments.js';
 
 interface BlockViewerContext {
   viewer: {

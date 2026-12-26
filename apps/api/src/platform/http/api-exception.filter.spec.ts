@@ -155,7 +155,7 @@ describe('ApiExceptionFilter', () => {
     expect(response.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: false,
-        error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.',
+        error: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
         code: 'TOO_MANY_REQUESTS',
         statusCode: 429,
         path: '/api/test',

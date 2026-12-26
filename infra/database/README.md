@@ -94,7 +94,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   meta 열의 SELECT만 받고 본문 열(문의 본문, 신고 상세, 알림 payload, 메모)은 읽지 못한다. 딸린 table의 행은 FK cascade가
   table 소유자 권한으로 지우므로 권한을 주지 않는다. UPDATE가 없는 table은 `FOR UPDATE`로 잠글 수 없어 DELETE 문장이
   기한 조건을 다시 적어 스스로 고른다([data-retention.md](../../docs/policies/data-retention.md)). 제재·임시조치 장부(`Sanction`·`ContentMeasure`)도
-  3년 뒤 이 role이 지우고, 재가입 제한 `RegistrationBlock`은 신고가 끝난 뒤 다시 맞추는 열(`reason`·`sanctionId`·`blockedUntil`)만 UPDATE한다.
+  3년 뒤 이 role이 지우고, 재가입 제한 `RegistrationBlock`은 신고가 끝나거나 조치가 풀린 뒤 다시 맞추는 열(`reason`·`sanctionId`·`blockedUntil`)만 UPDATE한다.
 - `app_runtime`: 보안 사건·신고 사건·차단 사건·닉네임·학적 변경·시즌 참여·매칭·대화 상태 전이 기록은 SELECT·INSERT만 받는다.
   고치거나 지우는 제품 code는 worker 연결의 탈퇴 archive뿐이다. 공개 FAQ(`SupportFaqArticle`·`SupportFaqPlacement`)는 SELECT만
   받는다. 처음 문안은 migration이 넣고 쓰는 것은 백오피스 API이며 사용자 API는 읽기만 한다. 공지(`GlobalNotice`)도 SELECT만, 회원이 닫은 공지 기록
@@ -157,7 +157,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   권한이 없다.
 - Grant 표는 LISTEN·NOTIFY를 막지 못한다. PostgreSQL에는 channel 권한이 없어 database에 login하는 모든 role이 어느 channel이든
   듣고 보낼 수 있다. 그래서 channel payload에는 다른 role이 읽어도 되는 값(id·신호)만 싣거나, 실시간 platform의 Socket.IO adapter처럼
-  전용 key로 봉인해 받는 쪽이 인증한다([apps/api/src/realtime/README.md](../../apps/api/src/realtime/README.md)).
+  전용 key로 봉인해 받는 쪽이 인증한다([apps/api/src/platform/realtime/README.md](../../apps/api/src/platform/realtime/README.md)).
 
 ## Release order
 
@@ -218,7 +218,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
    ```
 
 6. API/nginx를 rollout한다. 새 API container를 옛 container 옆에 띄우므로 옛 code가 새 schema 위에서 잠깐 돈다. 정리
-   작업·outbox dispatcher는 [작업 잠금](../../apps/api/src/background-jobs/README.md#작업-잠금)을 쥔 한쪽만 돌린다.
+   작업·outbox dispatcher는 [작업 잠금](../../apps/api/src/platform/background-jobs/README.md#작업-잠금)을 쥔 한쪽만 돌린다.
 7. `/health/ready`를 확인한다.
 8. CloudWatch `DatabaseConnections`, `CPUUtilization`, `FreeableMemory`, `ReadIOPS`, `WriteIOPS`, `DiskQueueDepth`,
    `FreeStorageSpace`를 확인한다.

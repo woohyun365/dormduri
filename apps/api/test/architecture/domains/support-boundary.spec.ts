@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { listSupportFaqQuerySchema, supportFaqSurfaceSchema } from '@repo/shared/support';
 
+import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
+
 const apiSourceRoot = join(process.cwd(), 'src');
 const supportRoot = join(apiSourceRoot, 'support');
 
@@ -17,17 +19,35 @@ function readSupportSource(relativePath: string) {
   return readFileSync(join(supportRoot, relativePath), 'utf8');
 }
 
+const manifest = readManifest(process.cwd());
+// Folders of support itself and modules of the app.
+const privatePersistence =
+  /^src\/(?:support\/)?(?:tickets|notifications|reports|blocks|bookmarks|retention|users|auth|social-safety|operations)\//;
+
+function importsPrivatePersistence(relativePath: string, source: string) {
+  return importedPaths(manifest, `src/support/${relativePath}`, source).some((target) =>
+    privatePersistence.test(target),
+  );
+}
+
 describe('support public FAQ architecture boundary', () => {
   it('keeps public FAQ read path independent from private user/report/ticket persistence', () => {
-    const forbiddenImportPattern =
-      /from\s+['"]\.\.\/(?:tickets|notifications|reports|blocks|bookmarks|retention|users|auth|social-safety|operations)\//;
     const offendingFiles = publicFaqReadPathFiles.filter((relativePath) =>
-      forbiddenImportPattern.test(readSupportSource(relativePath)),
+      importsPrivatePersistence(relativePath, readSupportSource(relativePath)),
     );
 
     expect(offendingFiles.map((path) => relative(supportRoot, join(supportRoot, path)))).toEqual(
       [],
     );
+  });
+
+  it.each([
+    ["import { AuthModule } from '#user/auth/auth.module.js';", true],
+    ["import { AuthModule } from '../../auth/auth.module.js';", true],
+    ["import { TicketRepository } from '../tickets/ticket.repository.js';", true],
+    ["import { PrismaService } from '#platform/database/prisma.service.js';", false],
+  ])('reads a # import like a relative one: %s', (source, forbidden) => {
+    expect(importsPrivatePersistence('queries/support-faq.query.ts', source)).toBe(forbidden);
   });
 
   it('keeps FAQ presenter output on the public shared FAQ contract fields only', () => {

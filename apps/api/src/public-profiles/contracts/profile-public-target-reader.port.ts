@@ -1,5 +1,5 @@
 import type { PublicProfile } from '@repo/profile-contract';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import type {
   PublicProfileTargetCandidate,
   PublicProfileViewerContext,

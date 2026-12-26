@@ -6,8 +6,8 @@
 
 auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. user 위 context의
 module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/authenticated-user.guard`·`application/auth-actor-context.resolver`)만 import한다. user 아래
-context(platform·compliance·moderation)는 auth를 import하지 않는다. 기준선에 남은 위반은 `platform`과 `realtime`의 spec이 guard와 resolver를 조립하는
-import뿐이고 새로 더하지 않는다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
+context(platform·compliance·moderation)는 auth를 import하지 않는다. 아래 context의 test가 guard와 resolver를 조립해야 하면 그 test를
+조립하는 위 context나 `src/app/`에 둔다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
 import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
 mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`와
 `AuthAddressRecordEraser`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
@@ -26,7 +26,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 
 ## Directory responsibilities
 
-- `access/`: 전역 authenticated user guard. Domain context guard와 합치지 않는다. Guard가 읽는 접근 metadata, capability, current user decorator는 `platform/security/access`에 있다.
+- `access/`: 전역 authenticated user guard와, 그 뒤에서 회원의 요청을 계정으로 세는 guard(AU-R165). Domain context guard와 합치지 않는다. Guard가 읽는 접근 metadata, capability, current user decorator는 `platform/security/access`에 있다.
 - `platform/security/access/auth-request-context.decorator.ts`: HTTP IP/UA 추출과 `@AuthRequestMetadata()`를 소유한다. Controller와 guard는 같은 추출 함수를 사용하며, application/domain에는 순수 `AuthRequestContext` 값만 전달한다. `AuthenticatedRequest`는 authorization/actor만 담는 구조적 carrier이며 native request를 상속하지 않는다.
 - `application/`: controller-facing facade, public actor context resolver와 password verifier·가입 hash·탈퇴 주소 기록 삭제 port(복구 이메일 행과 그 주소의 인증 기록 포함, DR-R25). Workflow orchestration bucket을 두지 않는다.
 - `composition/`: `AuthModule` provider/export grouping. Slice provider 목록과 public module export surface를 모듈 decorator에서 분리해 읽기 쉽게 유지한다.
@@ -90,7 +90,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
   회원·주소·목적 `CHANGE_PASSWORD`에 묶인 grant를 주며(`verify-change-password-code`), `change-password/email-code`가 그 grant를
   지금 비밀번호 변경과 같은 transaction 핵심(`credentials/change-password.command.ts`) 첫 단계에서 한 번 소비한다. 로그인 실패
   기록은 지우지 않고 두 보안 사건에 방법 `email_code`를 남긴다.
-- Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(이메일 확인 변경 route와 같은 key, 가입 admission은 `account-lifecycle` README). Global trusted-IP throttle은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
+- Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(이메일 확인 변경 route와 같은 key, 가입 admission은 `account-lifecycle` README). 전역 요청 제한(계정과 route 기준, AU-R165)은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
 - Auth mail `ACCEPTED`는 provider 접수 상태다. 최종 delivery/bounce/complaint는 SES Configuration Set event publishing owner가 담당한다.
 - 새 `forwardRef()`로 boundary 문제를 봉합하지 않는다.
 - user 위 context의 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test, auth 정책 export는 ESLint).
@@ -103,7 +103,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Root production TypeScript file은 `auth.module.ts`, `auth.controller.ts`만 허용한다.
 - Root spec file은 `auth.controller.spec.ts`만 허용한다.
 - `AuthService`는 controller-facing facade이며 direct Prisma/session/verification/login-attempt/security-event orchestration을 하지 않는다.
-- `AuthModule` provider/export list는 `composition/auth.providers.ts`, `composition/auth.exports.ts`가 소유한다. `APP_GUARD` 등록 순서는 AuthLoginThrottlerGuard → AuthenticatedUserGuard로 유지한다.
+- `AuthModule` provider/export list는 `composition/auth.providers.ts`, `composition/auth.exports.ts`가 소유한다. `APP_GUARD` 등록 순서는 AuthLoginThrottlerGuard → AuthenticatedUserGuard → AccountRequestThrottlerGuard로 유지한다. 첫 guard는 주소로, 마지막 guard는 앞 guard가 확인한 계정으로 센다.
 - Top-level `queries/`, `policies/`, `repositories` transition structure는 두지 않는다. Query/policy/repository는 각 owning slice 내부 파일명으로 둔다.
 - Opaque session token primitive는 `sessions/opaque-token.ts`, password hash helper는 `credentials/password-hashing/password-hash.ts`가 canonical owner다.
 - `application/auth-use-cases.service.ts` bucket은 두지 않는다. Workflow orchestration은 `verification/`, `credentials/`, `sessions/` slice-local use-case provider가 소유한다(가입은 `account-lifecycle/registration/`).
@@ -131,6 +131,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Signup nickname validation query, finalization admission, and signup orchestration: `apps/api/src/account-lifecycle/registration/`.
 - Login failure lockout and PostgreSQL failure counter state: `login-attempts/account-lock/`.
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.
+- 회원의 요청 제한(AU-R165): 확인 전의 주소 기준은 `login-attempts/network-throttle/`, 계정 기준은 `access/account-request-throttler.guard.ts`. Route의 기본값은 `AUTH_THROTTLE_LIMIT`이고, 이 값을 바꾸면 session을 실은 요청의 주소 상한도 같은 비율로 바뀐다. 거절은 `api_auth_member_throttle_total`에 범위로만 센다. 한도는 instance마다 memory에 둔다.
 - Audit/security event sanitize and persistence: `security-events/`.
 - Encrypted auth mail envelope, transactional outbox append, bounded dispatcher, and delivery lifecycle: `mail/`.
 - Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`, drawn by the shared card in `../platform/mail/mail-*.ts`.
@@ -175,6 +176,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   src/auth/login-attempts/account-lock/auth-login-attempt.service.spec.ts \
   src/auth/login-attempts/network-throttle/auth-login-throttler.guard.spec.ts \
   src/auth/login-attempts/network-throttle/auth-throttle.options.spec.ts \
+  src/auth/access/account-request-throttler.guard.spec.ts \
   src/auth/access/authenticated-user.guard.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed files without apps/api prefix>

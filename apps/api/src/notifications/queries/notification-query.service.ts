@@ -6,7 +6,7 @@ import type {
   NotificationListResponse,
   NotificationUnreadCountResponse,
 } from '@repo/notifications-contract';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { NOTIFICATION_SUBJECT_READERS } from '../application/ports/notification-subject-reader.port.js';
 import { notificationErrors } from '../errors/notification.errors.js';
 import {

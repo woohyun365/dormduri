@@ -2,8 +2,8 @@ import type { Prisma } from '@repo/database/client';
 import {
   findWithdrawnMemberAnchorTx,
   releaseWithdrawnMemberReportHoldsTx,
-} from '../../retention/requests/release-withdrawn-member-report-holds.command.js';
-import type { RetentionRequestTask } from '../../retention/requests/retention-request-task.js';
+} from '#compliance/retention/requests/release-withdrawn-member-report-holds.command.js';
+import type { RetentionRequestTask } from '#compliance/retention/requests/retention-request-task.js';
 
 /** Reads what the withdrawal itself read to keep the member's records, again as of now (data-retention.md DR-R7). */
 export type FindHoldSourcesTx = (

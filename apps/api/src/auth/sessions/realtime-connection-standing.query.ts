@@ -4,7 +4,7 @@ import type {
   RealtimeConnectionStandingPort,
   RealtimeConnectionStandingRequest,
   RealtimeConnectionStandingResult,
-} from '../../realtime/lifetime/realtime-connection-standing.port.js';
+} from '#platform/realtime/lifetime/realtime-connection-standing.port.js';
 import { resolveAccountRestriction } from './account-restriction.policy.js';
 import { AuthSessionRepository, type SessionStandingRecord } from './auth-session.repository.js';
 import {

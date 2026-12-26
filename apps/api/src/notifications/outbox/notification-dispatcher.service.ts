@@ -10,22 +10,22 @@ import {
   notificationCreatedEventSchema,
   type NotificationCreatedEvent,
 } from '@repo/notifications-contract';
-import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
+import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
-} from '../../background-jobs/background-job-metrics.service.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+} from '#platform/background-jobs/background-job-metrics.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   REALTIME_LISTEN_PORT,
   type RealtimeListenPort,
   type RealtimeListenSubscription,
-} from '../../realtime/listen/realtime-listen.port.js';
+} from '#platform/realtime/listen/realtime-listen.port.js';
 import {
   REALTIME_DISPATCH_METRICS_PORT,
   type RealtimeDispatcherConfigPort,
   type RealtimeDispatchMetricsPort,
-} from '../../realtime/realtime.tokens.js';
+} from '#platform/realtime/realtime.tokens.js';
 import {
   NOTIFICATION_REALTIME_PUBLISHER,
   type NotificationRealtimePublisherPort,

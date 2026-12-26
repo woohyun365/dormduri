@@ -355,7 +355,7 @@ BackOffice는 구현 시 사용자 제품과 별도 host·deploy principal·ingr
 
 Container startup은 `prisma migrate`, role grant, `prisma db push`를 실행하지 않는다. API runtime
 key는 owner-local env definition을 조합하는
-`apps/api/src/config/composition/api-config.registry.ts`가 source of truth이며 다음 명령으로
+`apps/api/src/app/config/composition/api-config.registry.ts`가 source of truth이며 다음 명령으로
 projection을 유지한다.
 
 ```bash

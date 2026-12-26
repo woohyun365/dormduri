@@ -21,6 +21,8 @@
 
 ## Directory responsibilities
 
+- `background-jobs/`·`health/`·`realtime/`: platform 폴더 안에 있지만 manifest의 module이 따로다. 책임과 수정 위치는 각 폴더의 README가 소유한다.
+- `config/`: 설정 slice·env key 정의 helper와 secret reader다. owner별 slice를 모으는 registry는 `app/config/`에 있다.
 - `database/`: Prisma module/service, Prisma error helper, DB role grant guard, migration guard, updated-at ownership guard, connection pool budget logic. Domain SQL/query business owner는 이 디렉토리에 두지 않는다.
 - `http/`: API exception filter, normalized API error factory, Zod request issue/extras/types/helper. Controller-facing request/response contract는 owning domain 또는 shared contract package가 소유한다.
 - `security/`: domain-neutral security primitive와 인증 접근 선언(`access/`). Raw secret/logging 정책이나 auth session semantics를 소유하지 않는다.
@@ -30,7 +32,7 @@
 ## Hard rules
 
 - Platform production code는 `auth`, `chat`, `matches`, `season-participants`, `accounts`, `members`, `account-lifecycle`, `profiles`, `notifications`, `moderation`, `lifecycle`, `retention` 등 제품 domain을 import하지 않는다.
-- Business capability module은 platform에 두지 않는다. Moderation은 `moderation/`, lifecycle sweep orchestration은 `lifecycle/`가 canonical owner다.
+- Business capability module은 platform에 두지 않는다. Moderation은 `moderation/`, lifecycle sweep orchestration은 `app/lifecycle/`가 canonical owner다.
 - `@Global()` module을 두지 않는다. Prisma를 포함한 모든 dependency는 consumer module metadata에 명시한다.
 - 새 `forwardRef()`로 module graph 문제를 봉합하지 않는다.
 - Platform helper는 product behavior, user-facing response/error code, route policy를 바꾸지 않는다.
@@ -66,8 +68,8 @@ Platform boundary는 `apps/api/test/architecture/platform/`의 module, Prisma, m
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/common-boundary.spec.ts \
-  src/architecture/module-boundary.spec.ts \
+  test/architecture/contexts/context-graph.spec.ts \
+  test/architecture/platform/module-boundary.spec.ts \
   src/platform/http \
   src/platform/database/prisma.service.spec.ts \
   test/operations/database/role-grant-matrix.spec.ts \

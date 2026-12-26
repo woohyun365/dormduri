@@ -4,9 +4,9 @@ import { toAccountRow } from '../../accounts/test-support/account-row.mock.js';
 import type {
   PrismaService,
   RetentionWorkerPrismaService,
-} from '../../platform/database/prisma.service.js';
-import { resolveRetainedIdentityDecision } from '../../retention/retained-identities/retained-identity-decision.policy.js';
-import type { RegistrationBlock } from '../../retention/registration-blocks/registration-block.repository.js';
+} from '#platform/database/prisma.service.js';
+import { resolveRetainedIdentityDecision } from '#compliance/retention/retained-identities/retained-identity-decision.policy.js';
+import type { RegistrationBlock } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 import type {
   AccountDeletionParticipation,
   AccountDeletionSeason,
@@ -16,11 +16,11 @@ import { createRequestAccountDeletionCommand } from './request-account-deletion.
 
 // Spy on the real decision policy to see the whole input the deletion passes to it.
 vi.mock(
-  '../../retention/retained-identities/retained-identity-decision.policy.js',
+  '#compliance/retention/retained-identities/retained-identity-decision.policy.js',
   async (importOriginal) => {
     const actual =
       await importOriginal<
-        typeof import('../../retention/retained-identities/retained-identity-decision.policy.js')
+        typeof import('#compliance/retention/retained-identities/retained-identity-decision.policy.js')
       >();
     return {
       ...actual,

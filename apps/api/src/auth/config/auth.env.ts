@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '#platform/config/environment/env-key.definition.js';
 import {
   DEFAULT_AUTH_CHANGE_PASSWORD_LIMIT,
   DEFAULT_AUTH_CHANGE_PASSWORD_WINDOW_SECONDS,
@@ -33,7 +33,7 @@ import {
   numberEnv,
   productionRequiredString,
   type EnvSchemaDefinition,
-} from '../../config/environment/joi-helpers.js';
+} from '#platform/config/environment/joi-helpers.js';
 
 export const authEnvSchema = {
   VERIFICATION_CODE_HMAC_SECRET: productionRequiredString({

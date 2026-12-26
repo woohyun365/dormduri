@@ -1,20 +1,20 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+import { resolveIntegrationCaseOwners } from '#api-test/integration/_support/integration-case-owners.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 import request from 'supertest';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
-import { ChatService } from '../../../src/chat/application/chat.service.js';
-import { ChatRealtimeRateLimiterService } from '../../../src/chat/realtime/chat-realtime-rate-limiter.service.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
+import { ChatService } from '#matching/chat/application/chat.service.js';
+import { ChatRealtimeRateLimiterService } from '#matching/chat/realtime/chat-realtime-rate-limiter.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedActiveMatchFixture } from '#api-test/integration/_support/fixtures/matches.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 type FutureSendConversationMessageRequest = {
   targetUserId: string;
@@ -55,21 +55,21 @@ async function loadChatRealtimeExport(
 
 function loadChatRealtimeOutboxService(): Promise<Constructor> {
   return loadChatRealtimeExport(
-    '../../../src/chat/outbox/chat-realtime-outbox.service.js',
+    '#matching/chat/outbox/chat-realtime-outbox.service.js',
     'ChatRealtimeOutboxService',
   );
 }
 
 function loadChatRealtimeOutboxRepository(): Promise<Constructor> {
   return loadChatRealtimeExport(
-    '../../../src/chat/outbox/chat-realtime-outbox.repository.js',
+    '#matching/chat/outbox/chat-realtime-outbox.repository.js',
     'ChatRealtimeOutboxRepository',
   );
 }
 
 function loadChatRealtimeReplayService(): Promise<Constructor> {
   return loadChatRealtimeExport(
-    '../../../src/chat/outbox/chat-realtime-replay.service.js',
+    '#matching/chat/outbox/chat-realtime-replay.service.js',
     'ChatRealtimeReplayService',
   );
 }

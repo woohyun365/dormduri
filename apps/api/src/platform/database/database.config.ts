@@ -1,9 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import {
-  readBooleanEnv,
-  readNumberEnv,
-  readStringEnv,
-} from '../../config/environment/env.helpers.js';
+import { readBooleanEnv, readNumberEnv, readStringEnv } from '../config/environment/env.helpers.js';
 
 export const DEFAULT_DATABASE_URL =
   'postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public';

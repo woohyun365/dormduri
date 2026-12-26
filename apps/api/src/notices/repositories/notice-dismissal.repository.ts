@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { isPrismaKnownRequestError } from '../../platform/database/prisma-error.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { isPrismaKnownRequestError } from '#platform/database/prisma-error.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { buildPublishedNoticeWhere } from './global-notice.repository.js';
 
 @Injectable()

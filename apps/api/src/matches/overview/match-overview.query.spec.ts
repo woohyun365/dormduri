@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { accountDelegateMock } from '../../members/test-support/member-account-row.mock.js';
+import { accountDelegateMock } from '#user/members/test-support/member-account-row.mock.js';
 import {
   makeMatchRequestParticipant,
   makeParticipant,

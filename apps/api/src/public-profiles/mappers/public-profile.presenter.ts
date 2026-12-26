@@ -16,7 +16,7 @@ import {
   type LifestyleColumns,
   toLifestyleFromColumns,
 } from '../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
-import { resolveProfileTombstoneDisplayName } from '../../privacy/deidentification/deidentified-display.policy.js';
+import { resolveProfileTombstoneDisplayName } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
 
 export interface ProfileViewRecord {
   nickname: string;

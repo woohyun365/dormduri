@@ -2,6 +2,107 @@
   "name": "api",
   "version": "0.0.1",
   "type": "module",
+  "imports": {
+    "#platform/*.js": {
+      "dormduri-source": "./src/platform/*.ts",
+      "default": "./dist/platform/*.js"
+    },
+    "#compliance/legal/*.js": {
+      "dormduri-source": "./src/legal/*.ts",
+      "default": "./dist/legal/*.js"
+    },
+    "#compliance/retention/*.js": {
+      "dormduri-source": "./src/retention/*.ts",
+      "default": "./dist/retention/*.js"
+    },
+    "#compliance/privacy/*.js": {
+      "dormduri-source": "./src/privacy/*.ts",
+      "default": "./dist/privacy/*.js"
+    },
+    "#moderation/*.js": {
+      "dormduri-source": "./src/moderation/*.ts",
+      "default": "./dist/moderation/*.js"
+    },
+    "#user/accounts/*.js": {
+      "dormduri-source": "./src/accounts/*.ts",
+      "default": "./dist/accounts/*.js"
+    },
+    "#user/auth/*.js": {
+      "dormduri-source": "./src/auth/*.ts",
+      "default": "./dist/auth/*.js"
+    },
+    "#user/profiles/*.js": {
+      "dormduri-source": "./src/profiles/*.ts",
+      "default": "./dist/profiles/*.js"
+    },
+    "#user/account-lifecycle/*.js": {
+      "dormduri-source": "./src/account-lifecycle/*.ts",
+      "default": "./dist/account-lifecycle/*.js"
+    },
+    "#user/members/*.js": {
+      "dormduri-source": "./src/members/*.ts",
+      "default": "./dist/members/*.js"
+    },
+    "#user/identity/*.js": {
+      "dormduri-source": "./src/identity/*.ts",
+      "default": "./dist/identity/*.js"
+    },
+    "#engagement/notifications/*.js": {
+      "dormduri-source": "./src/notifications/*.ts",
+      "default": "./dist/notifications/*.js"
+    },
+    "#engagement/notices/*.js": {
+      "dormduri-source": "./src/notices/*.ts",
+      "default": "./dist/notices/*.js"
+    },
+    "#engagement/support/*.js": {
+      "dormduri-source": "./src/support/*.ts",
+      "default": "./dist/support/*.js"
+    },
+    "#matching/seasons/*.js": {
+      "dormduri-source": "./src/seasons/*.ts",
+      "default": "./dist/seasons/*.js"
+    },
+    "#matching/season-participants/*.js": {
+      "dormduri-source": "./src/season-participants/*.ts",
+      "default": "./dist/season-participants/*.js"
+    },
+    "#matching/roommate-search/*.js": {
+      "dormduri-source": "./src/roommate-search/*.ts",
+      "default": "./dist/roommate-search/*.js"
+    },
+    "#matching/matches/*.js": {
+      "dormduri-source": "./src/matches/*.ts",
+      "default": "./dist/matches/*.js"
+    },
+    "#matching/chat/*.js": {
+      "dormduri-source": "./src/chat/*.ts",
+      "default": "./dist/chat/*.js"
+    },
+    "#matching/dormitories/*.js": {
+      "dormduri-source": "./src/dormitories/*.ts",
+      "default": "./dist/dormitories/*.js"
+    },
+    "#matching/home/*.js": {
+      "dormduri-source": "./src/home-dashboard/*.ts",
+      "default": "./dist/home-dashboard/*.js"
+    },
+    "#matching/public-profiles/*.js": {
+      "dormduri-source": "./src/public-profiles/*.ts",
+      "default": "./dist/public-profiles/*.js"
+    },
+    "#matching/bookmarks/*.js": {
+      "dormduri-source": "./src/bookmarks/*.ts",
+      "default": "./dist/bookmarks/*.js"
+    },
+    "#safety/*.js": {
+      "dormduri-source": "./src/social-safety/*.ts",
+      "default": "./dist/social-safety/*.js"
+    },
+    "#api-test/*.js": {
+      "dormduri-source": "./test/*.ts"
+    }
+  },
   "description": "",
   "author": "",
   "private": true,
@@ -28,6 +129,7 @@
     "test:integration": "pnpm run ci:prepare && pnpm run ci:test:integration",
     "test:integration:durations": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/setup/integration-shard-durations.cli.ts",
     "context:baseline": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/architecture/contexts/context-graph-baseline.cli.ts",
+    "context:specifiers": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/architecture/contexts/context-specifiers.cli.ts",
     "test:watch": "pnpm run ci:prepare && pnpm run ci:test:watch",
     "test:cov": "pnpm run ci:prepare && pnpm run ci:test:coverage",
     "test:debug": "pnpm run ci:prepare && pnpm run ci:test:debug",
@@ -66,7 +168,7 @@
     "stress:docker:auth-password-capacity": "node test/stress/docker/run-auth-password-capacity.mjs",
     "stress:local:preflight": "node test/stress/docker/local-rehearsal-capacity.mjs",
     "stress:local:auth-password": "node test/stress/docker/run-local-auth-password-rehearsal.mjs",
-    "secrets:inventory": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/secrets/secret-inventory.cli.ts",
+    "secrets:inventory": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/secrets/secret-inventory.cli.ts",
     "auth:ses:smoke": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/operations/release/auth/auth-ses-sandbox-smoke.ts",
     "db:bootstrap-roles": "../../infra/database/bootstrap-roles.sh",
     "db:deploy:migrate": "../../infra/database/migrate-deploy.sh",
@@ -90,8 +192,8 @@
     "ci:test:watch": "vitest --config ./vitest.config.unit.ts --maxWorkers=50%",
     "ci:test:coverage": "vitest run --config ./vitest.config.unit.ts --coverage --maxWorkers=50%",
     "ci:test:debug": "vitest run --inspectBrk --config ./vitest.config.unit.ts --maxWorkers=1",
-    "env:manifest:generate": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts",
-    "env:manifest:check": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts --check",
+    "env:manifest:generate": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/manifest/deployment-env-manifest.cli.ts",
+    "env:manifest:check": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/manifest/deployment-env-manifest.cli.ts --check",
     "ci:schema-diff": "pnpm --dir ../../packages/database exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "ci:compose": "API_IMAGE_TAG=\"${API_IMAGE_TAG:-ci}\" API_RUNTIME_ENV_FILE=\"${API_RUNTIME_ENV_FILE:-../rehearsal/fixtures/empty.runtime-env}\" pnpm --dir ../.. infra:compose -- api-base config >\"${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dormduri-api-compose.yml\""
   },

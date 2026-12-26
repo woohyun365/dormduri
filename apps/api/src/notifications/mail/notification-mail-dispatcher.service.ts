@@ -7,27 +7,27 @@ import {
   Optional,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
+import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
-} from '../../background-jobs/background-job-metrics.service.js';
+} from '#platform/background-jobs/background-job-metrics.service.js';
 import {
   findActiveMemberEmail,
   isMemberRestricted,
-} from '../../members/context/member-context.reader.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+} from '#user/members/context/member-context.reader.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   formatSesProviderErrorFields,
   isEmailProviderCategorizedError,
   SesEmailSenderError,
-} from '../../platform/mail/ses-email-error.js';
-import type { MailSendReceipt } from '../../platform/mail/ses-mail-transport.js';
+} from '#platform/mail/ses-email-error.js';
+import type { MailSendReceipt } from '#platform/mail/ses-mail-transport.js';
 import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 import { NOTIFICATION_ENFORCEMENT_MAILS } from '../application/ports/notification-enforcement-mail.port.js';
 import { NOTIFICATION_MAIL_CHOICES } from '../application/ports/notification-mail-choice.port.js';
 import notificationDispatcherConfig from '../config/notification-dispatcher.config.js';

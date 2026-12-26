@@ -6,7 +6,7 @@ import {
   parseEnforcementNoticeId,
   type EnforcementRecordType,
 } from '@repo/safety-util';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type { EnforcementNoticeListCursor } from '../queries/enforcement-notice-list.cursor.js';
 
 const sanctionNoticeSelect = {

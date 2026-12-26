@@ -2,16 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerificationCodePurpose } from '@repo/database/enums';
-import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '../../../../src/auth/config/auth.config.js';
-import { AuthMailOutboxRepository } from '../../../../src/auth/mail/auth-mail-outbox.repository.js';
+import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '#user/auth/config/auth.config.js';
+import { AuthMailOutboxRepository } from '#user/auth/mail/auth-mail-outbox.repository.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
-import { AuthVerificationChallengeRepository } from '../../../../src/auth/verification/challenge/auth-verification-challenge.repository.js';
+import { AuthVerificationChallengeRepository } from '#user/auth/verification/challenge/auth-verification-challenge.repository.js';
 import {
   AuthVerificationRequestRepository,
   VerificationRequestThrottledError,
-} from '../../../../src/auth/verification/request/auth-verification-request.repository.js';
-import { PrismaPoolMetricsService } from '../../../../src/platform/observability/metrics/prisma-pool-metrics.service.js';
-import { useIntegrationTestSuite } from '../../_support/integration-suite.js';
+} from '#user/auth/verification/request/auth-verification-request.repository.js';
+import { PrismaPoolMetricsService } from '#platform/observability/metrics/prisma-pool-metrics.service.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from '../auth-http-boundary.fixture.js';
 
 const PEOPLE = 40;

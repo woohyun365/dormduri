@@ -2,10 +2,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { ALL_ENV_KEYS } from '../../../src/config/environment/env-key.registry.js';
-import { RETENTION_VAULT_KEY_PURPOSES } from '../../../src/retention/config/retention-keys.js';
+import { ALL_ENV_KEYS } from '../../../src/app/config/environment/env-key.registry.js';
+import { RETENTION_VAULT_KEY_PURPOSES } from '#compliance/retention/config/retention-keys.js';
+
+import { readManifest, specifierPath } from '../contexts/context-graph.support.js';
 
 const apiRoot = process.cwd();
+const contextManifest = readManifest(apiRoot);
 const apiSourceRoot = join(apiRoot, 'src');
 const typedSqlRoot = join(apiRoot, '../../packages/database/prisma/sql');
 const RETENTION_LIBRARY = '@repo/retention-data-access';
@@ -139,20 +142,19 @@ function readJson(path: string) {
   return JSON.parse(readFileSync(join(apiRoot, path), 'utf8')) as Record<string, unknown>;
 }
 
-// The source files a module loads at run time through relative imports (type-only imports are erased), with the ones that
+// The source files a module loads at run time through relative and `#` imports (type-only imports are erased), with the ones that
 // import the retention library. The env manifest check loads the env schema where the library is not built (its build
 // needs the generated database client), so the manifest CLI must not reach the library.
-function runtimeLibraryImporters(entry: string) {
+function runtimeLibraryImporters(
+  entry: string,
+  read = (path: string) => readFileSync(join(apiRoot, path), 'utf8'),
+) {
   const seen = new Set<string>();
   const importers: string[] = [];
   const visit = (path: string) => {
     if (seen.has(path)) return;
     seen.add(path);
-    const file = ts.createSourceFile(
-      path,
-      readFileSync(join(apiRoot, path), 'utf8'),
-      ts.ScriptTarget.Latest,
-    );
+    const file = ts.createSourceFile(path, read(path), ts.ScriptTarget.Latest);
     for (const statement of file.statements) {
       const specifier =
         (ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly) ||
@@ -160,10 +162,9 @@ function runtimeLibraryImporters(entry: string) {
           ? literalText(statement.moduleSpecifier)
           : undefined;
       if (specifier === undefined) continue;
+      const target = specifierPath(contextManifest, path, specifier);
       if (isLibrarySpecifier(specifier)) importers.push(path);
-      else if (specifier.startsWith('.')) {
-        visit(join(path, '..', specifier.replace(/\.js$/u, '.ts')).split(sep).join('/'));
-      }
+      else if (target !== undefined) visit(target.replace(/\.js$/u, '.ts'));
     }
   };
   visit(entry);
@@ -212,10 +213,25 @@ describe('retention envelope boundary of the user API', () => {
     ]);
   });
 
+  it('follows relative and # imports to a file that imports the library', () => {
+    const sources: Record<string, string> = {
+      'src/config/a.ts': "import './b.js';\nimport type { C } from '#compliance/retention/c.js';",
+      'src/config/b.ts': "export { d } from '#compliance/retention/d.js';",
+      'src/retention/d.ts': "import { sealRetentionEnvelope } from '@repo/retention-data-access';",
+    };
+
+    expect(runtimeLibraryImporters('src/config/a.ts', (path) => sources[path] ?? '')).toEqual({
+      files: 3,
+      importers: ['src/retention/d.ts'],
+    });
+  });
+
   it('keeps the env manifest CLI, which the infrastructure env check loads, off the retention library', () => {
     const keys = runtimeLibraryImporters('src/retention/config/retention-keys.ts');
     expect(keys.importers).toEqual(['src/retention/config/retention-keys.ts']);
-    const manifest = runtimeLibraryImporters('src/config/manifest/deployment-env-manifest.cli.ts');
+    const manifest = runtimeLibraryImporters(
+      'src/app/config/manifest/deployment-env-manifest.cli.ts',
+    );
     expect(manifest.files).toBeGreaterThan(10);
     expect(manifest.importers).toEqual([]);
   });

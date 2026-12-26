@@ -1,9 +1,9 @@
 import type { PublicProfile } from '@repo/profile-contract';
 import { introForOthers } from '@repo/safety-util';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { BlockVisibilityReaderPort } from '../ports/block-visibility-reader.port.js';
-import { resolveProfileDisplayName } from '../../privacy/deidentification/deidentified-display.policy.js';
+import { resolveProfileDisplayName } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
 import type { MatchActiveViewPort } from '../../matches/application/ports/match-active-view.port.js';
 import type { MatchScoreProjectionPort } from '../../matches/application/ports/match-score-projection.port.js';
 import {

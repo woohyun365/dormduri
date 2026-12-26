@@ -5,11 +5,11 @@ import type {
   GenericErrorResponse,
   LoginResponse,
 } from '@repo/account-contract';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   hasAuthRequestContext,
   type AuthRequestContext,
-} from '../../platform/security/access/auth-request-context.js';
+} from '#platform/security/access/auth-request-context.js';
 import type { AuthenticatedUserContext } from '../sessions/auth-session.service.js';
 import { AuthSessionService } from '../sessions/auth-session.service.js';
 import { AuthLoginAttemptService } from '../login-attempts/account-lock/auth-login-attempt.service.js';

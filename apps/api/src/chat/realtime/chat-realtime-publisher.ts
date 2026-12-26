@@ -4,7 +4,7 @@ import type {
   ChatRealtimeOutboxRecipient,
   ClaimedChatRealtimeOutboxEvent,
 } from '../outbox/chat-realtime-outbox.repository.js';
-import { realtimeUserRoom } from '../../realtime/realtime.constants.js';
+import { realtimeUserRoom } from '#platform/realtime/realtime.constants.js';
 import { CHAT_REALTIME_EVENT_NAME, chatRealtimeThreadRoom } from './chat-realtime.constants.js';
 import {
   type ChatRealtimeEventType,

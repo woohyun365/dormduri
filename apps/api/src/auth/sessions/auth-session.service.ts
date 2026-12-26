@@ -6,7 +6,7 @@ import type {
   RenewSessionResponse,
   ApiSessionResponse,
 } from '@repo/account-contract';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import {
   AccountSessionEndSignal,
   type AccountSessionEndSignalClient,
@@ -20,11 +20,11 @@ import { LogoutSessionCommand } from './logout-session.command.js';
 import { ListSessionsQuery } from './list-sessions.query.js';
 import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
 import { RevokeOtherDevicesCommand } from './revoke-other-devices.command.js';
-import type { ResolvedAuthActorContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { ResolvedAuthActorContext } from '#platform/security/access/auth-actor-context.types.js';
 export type {
   AuthenticatedUserContext,
   ResolvedAuthActorContext,
-} from '../../platform/security/access/auth-actor-context.types.js';
+} from '#platform/security/access/auth-actor-context.types.js';
 
 @Injectable()
 export class AuthSessionService {

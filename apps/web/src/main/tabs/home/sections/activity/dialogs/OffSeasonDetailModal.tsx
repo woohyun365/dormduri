@@ -26,7 +26,7 @@ export function OffSeasonDetailModal({
   const title = kind === 'activity' ? '이전 시즌 상세 보기' : '이전 시즌 프로필 확인';
   const description =
     kind === 'activity'
-      ? '직전 시즌의 내 요청, 대화, 매칭 결과를 요약해서 보여드려요.'
+      ? '직전 시즌의 내 요청, 대화, 매칭 결과를 요약해서 보여 드려요.'
       : '직전 시즌 참여 상태와 현재 계정 기준 프로필 정보를 함께 확인해요.';
 
   return (

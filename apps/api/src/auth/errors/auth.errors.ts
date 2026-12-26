@@ -4,7 +4,7 @@ import {
   notFoundError,
   serviceUnavailableError,
   tooManyRequestsError,
-} from '../../platform/http/api-error.js';
+} from '#platform/http/api-error.js';
 import {
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_SESSION_IS_CURRENT_CODE,

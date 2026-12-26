@@ -9,6 +9,8 @@
 - 새 신고는 회원당 24시간에 10건까지다([신고 정책](../../../../../docs/policies/incident-enforcement.md) 신고 한도). 넘으면 429 `REPORT_RATE_LIMITED`에 `retryAt`과 `Retry-After`를 준다. 합쳐진 재전송은 세지 않는다.
 - `GET /api/reports`: 본인 신고 목록. `progress`(열림·처리 완료), `seasonId` 또는 `seasonScope=OUTSIDE_SEASON`으로 거른다. 시즌 밖은 시즌이 없거나 시즌 행이 없어진 신고다.
 - `GET /api/reports/:reportId`: 본인 신고 하나의 단계·단계 시각·큰 범위 결과, 본인이 보낸 내용, 이 신고를 가리키는 가장 늦은 본인 이의 문의. 남의 신고와 없는 신고는 같은 404다.
+- 목록과 상세의 `targetLabel`은 신고 당시 닉네임이다. 탈퇴한 상대는 `탈퇴한 사용자`이고, 접수 때 저장한 닉네임이 없는 신고는 지금 시즌 프로필의 닉네임, 그것도 없으면 종류별 대체 문구다. 알림에는 닉네임을 싣지 않는다.
+- 신고에는 파일을 첨부하지 않는다. 첨부 칸이 든 요청은 400이다.
 
 ## Target matrix
 
@@ -26,9 +28,9 @@
 - `report.controller.ts`: route, auth actor, body parse만 담당한다.
 - `application/report-intake.service.ts`: HTTP-facing thin facade.
 - `commands/`: report intake write orchestration. Report success와 optional block result를 분리한다.
-- `resolvers/`: report target context resolver. Profile/match request는 social-safety intake가 매핑하고, chat thread/message는 `CHAT_REPORT_TARGET_CONTEXT_PORT`에 위임한다. Chat/message body나 retained payload를 읽지 않고 pointer만 snapshot한다.
-- `policies/`: risk/열린 상태/신고 한도/attachment pure policy. 상태 목록과 회원 단계·결과 규칙은 `@repo/safety-util`이 소유한다.
-- `queries/`: 본인 신고 목록·상세 read model. 운영자 queue/detail/review read model은 백오피스 API가 소유한다.
+- `resolvers/`: report target context resolver. Profile/match request는 social-safety intake가 매핑하고, chat thread/message는 `CHAT_REPORT_TARGET_CONTEXT_PORT`에 위임한다. Chat/message body나 retained payload를 읽지 않고 pointer와 신고 당시 닉네임(`targetDisplayName`)만 snapshot한다.
+- `policies/`: risk/열린 상태/신고 한도 pure policy. 상태 목록과 회원 단계·결과 규칙은 `@repo/safety-util`이 소유한다.
+- `queries/`: 본인 신고 목록·상세 read model과 신고한 상대의 표시명(`report-target-name.query.ts`). 운영자 queue/detail/review read model은 백오피스 API가 소유한다.
 - `repositories/`: `ReportCase`/`ReportCaseEvent` persistence. 본인 이의 문의는 `social-safety/queries/member-appeal.query.ts`로 읽는다.
 - `retention/`: retention reference bridge와 계정 삭제가 보존 판정 입력으로 읽는 열린 신고 조회. Retained vault disclosure internals import 금지.
 - `notifications/`: reporter receipt notification handoff. Raw report detail/body는 payload에 넣지 않는다.
@@ -50,5 +52,5 @@
 - API shape/response allowlist: `packages/safety/contract/src/report.ts` + `presenters/`.
 - Report contract regression: `packages/safety/contract/test/contracts/report-contract.spec.ts`.
 - Target pointer resolution: `resolvers/report-target-context.resolver.ts`; chat thread/message target 검증은 chat `reports/` port 구현.
-- Risk/신고 한도/attachment policy: `policies/`. 상태·전이·회원 결과: `packages/safety/util/src/report-status.ts`.
+- Risk/신고 한도 policy: `policies/`. 상태·전이·회원 결과: `packages/safety/util/src/report-status.ts`.
 - Reporter receipt notification handoff: `notifications/`.

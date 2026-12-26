@@ -534,12 +534,18 @@ test('the background job lock label belongs to the runtime image, and the docume
   );
   // The signal the document sends is the one the API listens to, and the metric it waits for exists.
   assert.match(
-    readFileSync(resolve(repoRoot, 'apps/api/src/background-jobs/hand-over-signal.ts'), 'utf8'),
+    readFileSync(
+      resolve(repoRoot, 'apps/api/src/platform/background-jobs/hand-over-signal.ts'),
+      'utf8',
+    ),
     /'SIGUSR2'/u,
   );
   assert.match(
     readFileSync(
-      resolve(repoRoot, 'apps/api/src/background-jobs/background-job-metric.definitions.ts'),
+      resolve(
+        repoRoot,
+        'apps/api/src/platform/background-jobs/background-job-metric.definitions.ts',
+      ),
       'utf8',
     ),
     /'api_background_job_lock_held'/u,

@@ -1,4 +1,4 @@
-import { prepareRuntimeEnvironment } from './platform/runtime/bootstrap/prepare-runtime-environment.js';
+import { prepareRuntimeEnvironment } from './app/bootstrap/prepare-runtime-environment.js';
 
 /**
  * SES mail config check entry (rules: platform/mail/ses-preflight.ts).
@@ -24,9 +24,9 @@ async function main(): Promise<number> {
     { createSesEmailClient, resolveSesEmailConfig },
     { runSesPreflight },
   ] = await Promise.all([
-    import('./platform/mail/email.config.js'),
-    import('./platform/mail/ses-mail-transport.js'),
-    import('./platform/mail/ses-preflight.js'),
+    import('#platform/mail/email.config.js'),
+    import('#platform/mail/ses-mail-transport.js'),
+    import('#platform/mail/ses-preflight.js'),
   ]);
   const settings = emailConfig();
   const client = createSesEmailClient(resolveSesEmailConfig(settings));

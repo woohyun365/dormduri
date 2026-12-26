@@ -11,6 +11,7 @@
 //
 // Usage: node scripts/agents/common/review-watch.mjs --out <file> --seconds <limit> [--until <file>]...
 //          [--interval <seconds, default 5>] [--inputs <inputs.json>] [--root <repo>] [<file>...]
+//          (-h, --help: the usage, exit 0)
 // Ends when an --until file exists (after one comparison when it is there at the start, so give each round a new one), at
 // the time limit, or on SIGINT, SIGTERM or SIGHUP. Every change is one stdout line
 // (`changed <time> <path>`) as it is seen, and --out holds the whole record as JSON.
@@ -93,12 +94,14 @@ function parseOptions(argv) {
         interval: { type: 'string' },
         inputs: { type: 'string' },
         root: { type: 'string' },
+        help: { type: 'boolean', short: 'h' },
       },
     });
   } catch (error) {
     throw new InputError(`${error.message}\n${USAGE}`);
   }
   const { values, positionals } = parsed;
+  if (values.help) return values;
   if (!values.out || !values.seconds) throw new InputError(USAGE);
   const seconds = Number(values.seconds);
   const interval = values.interval === undefined ? DEFAULT_INTERVAL : Number(values.interval);
@@ -153,6 +156,10 @@ export async function main(
   for (const signal of SIGNALS) process.on(signal, onSignal);
   try {
     const options = parseOptions(argv);
+    if (options.help) {
+      log(USAGE);
+      return 0;
+    }
     const root = rootOf(cwd, options.root);
     const out = resolve(cwd, options.out);
     const until = options.until.map((path) => resolve(cwd, path));

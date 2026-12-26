@@ -91,7 +91,8 @@ Image tag와 digest는 owner 파일 하나가 소유한다. `infra/tooling/image
 ## PR review checklist
 
 ```bash
-gh pr view <number> --json author,baseRefName,headRefName,files,commits,statusCheckRollup
+gh pr view <number> --json author,baseRefName,headRefName,commits,statusCheckRollup
+gh api --paginate 'repos/{owner}/{repo}/pulls/<number>/files' --jq '.[].filename'
 gh pr diff <number> --patch
 gh pr checks <number>
 ```

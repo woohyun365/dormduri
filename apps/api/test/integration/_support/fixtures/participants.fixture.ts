@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../../../src/platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import { DEFAULT_LIFESTYLE, toCompleteLifestyleColumnData } from './lifestyle-profile.fixture.js';
 
 export async function seedRegisteredAssignedParticipant(

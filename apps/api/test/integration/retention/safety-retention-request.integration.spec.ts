@@ -1,16 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import {
-  PrismaService,
-  RetentionWorkerPrismaService,
-} from '../../../src/platform/database/prisma.service.js';
+import { PrismaService, RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import {
   RETENTION_SWEEP_PORT,
   type RetentionSweepPort,
-} from '../../../src/retention/application/ports/retention-sweep.port.js';
-import { safetyRetentionRequestTask } from '../../../src/social-safety/retention/safety-retention-request.task.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+} from '#compliance/retention/application/ports/retention-sweep.port.js';
+import { safetyRetentionRequestTask } from '#safety/retention/safety-retention-request.task.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 // A report about a member who has already withdrawn leaves a request, and the retention sweep holds that member's
 // retained rows for it (data-retention.md DR-R7). The overlap cases stop one transaction right before its commit, so

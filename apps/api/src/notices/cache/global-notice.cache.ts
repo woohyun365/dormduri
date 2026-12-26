@@ -5,7 +5,7 @@ import type {
   GlobalNoticeListResponse,
   ListGlobalNoticesQuery,
 } from '@repo/shared/notices';
-import { SharedReadCache } from '../../platform/cache/shared-read.cache.js';
+import { SharedReadCache } from '#platform/cache/shared-read.cache.js';
 import { GlobalNoticeQuery } from '../queries/global-notice.query.js';
 import { GlobalNoticeRepository } from '../repositories/global-notice.repository.js';
 

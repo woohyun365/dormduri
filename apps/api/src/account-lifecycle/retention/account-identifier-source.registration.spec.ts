@@ -1,8 +1,8 @@
 import { Module, type Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { RequiredPortsCheckModule } from '../../platform/composition/required-ports-check.module.js';
-import { AccountIdentifierSourceRegistry } from '../../retention/retained-identities/account-identifier-source.port.js';
+import { RequiredPortsCheckModule } from '#platform/composition/required-ports-check.module.js';
+import { AccountIdentifierSourceRegistry } from '#compliance/retention/retained-identities/account-identifier-source.port.js';
 import { AccountIdentifierSourceRegistration } from './account-identifier-source.registration.js';
 
 function start(registrations: Type[]) {

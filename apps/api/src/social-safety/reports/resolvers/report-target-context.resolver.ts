@@ -1,15 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ReportTargetType } from '@repo/safety-contract';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
-import { CHAT_REPORT_TARGET_CONTEXT_PORT } from '../../../chat/application/ports/chat-report-target-context.port.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { CHAT_REPORT_TARGET_CONTEXT_PORT } from '#matching/chat/application/ports/chat-report-target-context.port.js';
 import type {
   ChatReportTargetClient,
   ChatReportTargetContextPort,
-} from '../../../chat/application/ports/chat-report-target-context.port.js';
+} from '#matching/chat/application/ports/chat-report-target-context.port.js';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { reportErrors } from '../errors/report.errors.js';
-import { activeMemberWhere } from '../../../members/relations/member-relation.fragments.js';
+import { activeMemberWhere } from '#user/members/relations/member-relation.fragments.js';
 
 export interface ResolvedReportTargetContext {
   targetType: ReportTargetType;
@@ -26,7 +26,7 @@ export interface ResolvedReportTargetContext {
 
 type ReportTargetResolverClient = Pick<
   Prisma.TransactionClient,
-  'seasonParticipant' | 'matchRequest'
+  'seasonParticipant' | 'seasonParticipantProfile' | 'matchRequest'
 > &
   ChatReportTargetClient;
 
@@ -53,6 +53,12 @@ const targetParticipantSelect = {
       nicknameSnapshot: true,
     },
   },
+} satisfies Prisma.SeasonParticipantSelect;
+
+const counterpartSelect = {
+  id: true,
+  userId: true,
+  profile: { select: { nicknameSnapshot: true } },
 } satisfies Prisma.SeasonParticipantSelect;
 
 function actionableParticipantWhere(): Prisma.SeasonParticipantWhereInput {
@@ -194,8 +200,8 @@ export class ReportTargetContextResolver {
         receiverParticipantId: true,
         status: true,
         terminalReason: true,
-        requesterParticipant: { select: { id: true, userId: true } },
-        receiverParticipant: { select: { id: true, userId: true } },
+        requesterParticipant: { select: counterpartSelect },
+        receiverParticipant: { select: counterpartSelect },
       },
     });
     if (!request) {
@@ -224,6 +230,7 @@ export class ReportTargetContextResolver {
         receiverParticipantId: request.receiverParticipantId,
         status: request.status,
         terminalReason: request.terminalReason,
+        targetDisplayName: counterpart.profile?.nicknameSnapshot ?? null,
       },
     };
   }
@@ -261,6 +268,7 @@ export class ReportTargetContextResolver {
         closedReason: thread.closedReason,
         participantAId: thread.participantAId,
         participantBId: thread.participantBId,
+        targetDisplayName: await this.findSeasonNickname(thread.counterpartParticipantId, client),
       },
     };
   }
@@ -299,7 +307,20 @@ export class ReportTargetContextResolver {
         tombstoneReason: message.tombstoneReason,
         participantAId: message.participantAId,
         participantBId: message.participantBId,
+        targetDisplayName: await this.findSeasonNickname(message.senderParticipantId, client),
       },
     };
+  }
+
+  /** The nickname every report keeps for its reporter, as the member had it in the season when the report came in. */
+  private async findSeasonNickname(
+    participantId: string,
+    client?: ReportTargetResolverClient,
+  ): Promise<string | null> {
+    const profile = await (client ?? this.prisma).seasonParticipantProfile.findUnique({
+      where: { participantId },
+      select: { nicknameSnapshot: true },
+    });
+    return profile?.nicknameSnapshot ?? null;
   }
 }

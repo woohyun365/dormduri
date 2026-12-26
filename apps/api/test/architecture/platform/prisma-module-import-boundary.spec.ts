@@ -8,26 +8,27 @@ const prismaModulePath = join(sourceRoot, 'platform/database/prisma.module.ts');
 
 const prismaModuleImportBaseline = [
   'src/account-lifecycle/account-lifecycle.module.ts',
+  'src/app/lifecycle/lifecycle.module.ts',
+  'src/app/synthetic-account-cli.module.ts',
   'src/auth/auth.module.ts',
   'src/bookmarks/bookmark.module.ts',
   'src/chat/chat.module.ts',
   'src/chat/lifecycle/chat-lifecycle.module.ts',
   'src/dormitories/dormitories.module.ts',
-  'src/health/health.module.ts',
   'src/home-dashboard/home-dashboard.module.ts',
   'src/legal/legal.module.ts',
-  'src/lifecycle/lifecycle.module.ts',
   'src/matches/matches.module.ts',
   'src/moderation/moderation.module.ts',
   'src/notices/notices.module.ts',
   'src/notifications/notifications.module.ts',
   'src/platform/database/database-table-stats.module.ts',
   'src/platform/database/prisma.module.ts',
+  'src/platform/health/health.module.ts',
+  'src/platform/realtime/realtime-cluster.module.ts',
   'src/profiles/current-user/current-user-view.module.ts',
   'src/profiles/identity/display/display-identity.module.ts',
   'src/profiles/profiles.module.ts',
   'src/public-profiles/public-profiles.module.ts',
-  'src/realtime/realtime-cluster.module.ts',
   'src/retention/retention.module.ts',
   'src/roommate-search/roommate-search.module.ts',
   'src/season-participants/season-participants.module.ts',
@@ -36,7 +37,6 @@ const prismaModuleImportBaseline = [
   'src/social-safety/enforcements/enforcement-notice.module.ts',
   'src/social-safety/reports/report.module.ts',
   'src/support/support.module.ts',
-  'src/synthetic-account-cli.module.ts',
 ] as const;
 
 describe('Prisma module dependency boundary', () => {

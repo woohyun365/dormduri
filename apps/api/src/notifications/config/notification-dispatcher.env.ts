@@ -1,9 +1,9 @@
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '#platform/config/environment/env-key.definition.js';
 import {
   booleanEnv,
   numberEnv,
   type EnvSchemaDefinition,
-} from '../../config/environment/joi-helpers.js';
+} from '#platform/config/environment/joi-helpers.js';
 import {
   DEFAULT_NOTIFICATION_DISPATCHER_BATCH_SIZE,
   DEFAULT_NOTIFICATION_DISPATCHER_CLAIM_LEASE_MS,

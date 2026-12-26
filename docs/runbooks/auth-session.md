@@ -37,7 +37,7 @@ api_auth_mail_outbox_lag_seconds
 
 1. Grafana에서 real/dummy p95와 in-flight를 함께 확인한다.
 2. API HTTP p95·5xx, container CPU/memory, Prisma waiting connection을 같은 시간 범위로 확인한다.
-3. `api_auth_login_throttle_total` 증가 여부로 network abuse와 정상 피크를 구분한다.
+3. `api_auth_login_throttle_total` 증가 여부로 network abuse와 정상 피크를 구분한다. 로그인한 회원의 429는 `api_auth_member_throttle_total`에서 계정 기준(`account`)과 session 확인 전의 주소 기준(`address_session`)을 나눠 본다.
 4. 단일 actor/email/IP을 metric label이나 공유 문서에서 찾지 않는다. 필요한 원인 조사는 접근 통제된 structured security event에서 수행한다.
 5. 서비스가 회복되지 않으면 login burst/sustained guard를 보수적으로 조정하거나 API replica/capacity를 확장한다.
 6. Argon2id memory profile 변경은 현재 19MiB local constrained baseline과 운영 지표를 비교하는 별도 capacity/credential migration decision 없이 진행하지 않는다.
@@ -100,7 +100,7 @@ DB 행을 고치지 않고(잠금을 풀거나 코드를 다시 보내지 않음
 
 1. `api_auth_signup_nickname_validation_total`, `api_auth_signup_final_admission_total`, `api_auth_sensitive_mutations_total`의 bounded outcome만 확인한다.
 2. final admission `throttled`가 증가할 때 password hash `started`가 같은 비율로 증가하지 않는지 확인한다. 제한은 hash보다 먼저 실행되어야 한다.
-3. change-password throttle이 증가하면 로그인 lock row를 조정하지 말고 session 단위 제한과 전역 IP 제한을 구분한다.
+3. change-password throttle이 증가하면 로그인 lock row를 조정하지 말고 session 단위 제한과 전역 요청 제한(계정 기준)을 구분한다.
 4. shared NAT 의심 시 raw IP를 dashboard label에 추가하지 않는다. 접근 통제된 HMAC security dimension과 aggregate HTTP 지표를 함께 조사한다.
 5. multi-instance limiter 우회가 의심되면 request log와 throttle metric, production-like 부하 evidence를 함께 분석한다. 특정 인프라 도입 여부를 runtime auth state로 계산하지 않는다.
 

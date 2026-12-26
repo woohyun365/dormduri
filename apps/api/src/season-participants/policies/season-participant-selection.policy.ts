@@ -1,6 +1,6 @@
 import type { DormitorySelectionState } from '@repo/shared/dormitory';
 import type { CurrentSeasonContext } from '../../seasons/ports/season-context.port.js';
-import { formatKstDate } from '../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 
 export interface NormalizedSelectionState {
   dormitoryId: string | null;

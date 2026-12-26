@@ -3,12 +3,12 @@ import { requestAccountDeletionSchema, type RequestAccountDeletion } from '@repo
 import {
   AllowPendingReconsent,
   RequireCapability,
-} from '../../platform/security/access/auth-access.decorator.js';
-import { AUTH_CAPABILITIES } from '../../platform/security/access/auth-capability.js';
-import { CurrentUser } from '../../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import { parseRequestBody } from '../../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
+} from '#platform/security/access/auth-access.decorator.js';
+import { AUTH_CAPABILITIES } from '#platform/security/access/auth-capability.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { AccountDeletionService } from './account-deletion.service.js';
 
 // Account deletion route on the current-user path. The other `api/users/me` routes are the profiles

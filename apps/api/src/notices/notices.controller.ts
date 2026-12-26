@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   createGlobalNoticeDismissalRequestSchema,
   globalNoticeIdSchema,
@@ -6,15 +7,11 @@ import {
   type CreateGlobalNoticeDismissalRequest,
   type ListGlobalNoticesQuery,
 } from '@repo/shared/notices';
-import { Public, RequireCapability } from '../platform/security/access/auth-access.decorator.js';
-import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
-import {
-  parsePathParam,
-  parseQueryObject,
-  parseRequestBody,
-} from '../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
+import { Public, RequireCapability } from '#platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { parsePathParam, parseQueryObject, parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { NoticesService } from './application/notices.service.js';
 
 @Controller('api/notices')
@@ -38,8 +35,10 @@ export class NoticesController {
   }
 
   // The fixed paths come before `:noticeId`, which would take them as an id.
+  // Every screen reads the banner without a session, so members on one network share its limit.
   @Public()
   @Get('banner')
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   getGlobalNoticeBanner() {
     return this.noticesService.getGlobalNoticeBanner();
   }

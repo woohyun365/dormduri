@@ -4,7 +4,7 @@ import type {
   RoommateSearchResponse,
   RoommateSearchScope,
 } from '@repo/shared/roommate-search/contract';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import type {
   ChatThreadSearchMetadata,
   ChatThreadSearchMetadataReaderPort,
@@ -18,11 +18,11 @@ import type {
   PublicProfileActionCapabilities,
   PublicTargetActionUnavailableReason,
 } from '@repo/profile-contract';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 import type { BlockVisibilityReaderPort } from '../../public-profiles/ports/block-visibility-reader.port.js';
 import type { BookmarkSearchMetadataReaderPort } from '../../bookmarks/application/ports/bookmark-search-metadata-reader.port.js';
 import type {

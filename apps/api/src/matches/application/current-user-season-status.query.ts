@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   CurrentUserSeasonStatusRegistry,
   type CurrentUserSeasonStatus,
   type CurrentUserSeasonStatusInput,
   type CurrentUserSeasonStatusPort,
-} from '../../profiles/ports/current-user-season-status.port.js';
+} from '#user/profiles/ports/current-user-season-status.port.js';
 import { CurrentSeasonParticipationViewQuery } from '../../season-participants/application/current-season-participation-view.query.js';
 import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import {

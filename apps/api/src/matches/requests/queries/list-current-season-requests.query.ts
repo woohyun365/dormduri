@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { MatchRequestListResponse } from '@repo/shared/match/contract';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { MatchOverviewQuery } from '../../overview/match-overview.query.js';
 
 @Injectable()

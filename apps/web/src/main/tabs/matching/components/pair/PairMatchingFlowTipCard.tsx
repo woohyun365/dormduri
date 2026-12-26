@@ -342,7 +342,7 @@ function PostMatchGuide({ matched }: { readonly matched: boolean }) {
             <FlowStep
               label="3단계"
               title="다음 시즌 준비"
-              description="매칭 서비스의 아쉬웠던 점은 문의해주세요."
+              description="매칭 서비스의 아쉬웠던 점은 문의해 주세요."
               last
             >
               <CalendarDays className="h-6 w-6 text-sky-600" aria-hidden />

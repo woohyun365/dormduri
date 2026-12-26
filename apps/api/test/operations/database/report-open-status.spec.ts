@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CLOSED_REPORT_STATUSES,
   OPEN_REPORT_STATUSES,
-} from '../../../src/social-safety/reports/policies/report-open-status.policy.js';
+} from '#safety/reports/policies/report-open-status.policy.js';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.resolve(

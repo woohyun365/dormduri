@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { RequiredPortsCheckModule } from '../../../platform/composition/required-ports-check.module.js';
+import { RequiredPortsCheckModule } from '#platform/composition/required-ports-check.module.js';
 import {
   BLOCK_VISIBILITY_READER_PORT,
   BlockVisibilityReaderRegistry,
   type BlockVisibilityReaderPort,
-} from '../../../public-profiles/ports/block-visibility-reader.port.js';
+} from '#matching/public-profiles/ports/block-visibility-reader.port.js';
 import { BlockVisibilityQuery } from './block-visibility.query.js';
 import { BlockVisibilityRegistration } from './block-visibility.registration.js';
 

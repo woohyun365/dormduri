@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { findMemberContext } from '../../members/context/member-context.reader.js';
+import { findMemberContext } from '#user/members/context/member-context.reader.js';
 import type {
   ConversationThreadDetailResponse,
   ConversationThreadEntryResponse,
@@ -13,12 +13,12 @@ import type {
   UpdateChatReadMarkerRequest,
 } from '@repo/shared/chat';
 import type { Prisma } from '@repo/database/client';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   CHAT_THREAD_NOTIFICATION_WRITER,
   type ChatThreadNotificationWriter,
-} from '../../notifications/application/ports/chat-thread-notification-writer.port.js';
+} from '#engagement/notifications/application/ports/chat-thread-notification-writer.port.js';
 import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import {
   SEASON_CONTEXT_PORT,

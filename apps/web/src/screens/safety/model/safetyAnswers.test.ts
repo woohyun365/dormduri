@@ -7,7 +7,7 @@ const now = new Date('2026-12-23T03:00:00.000Z');
 const report: ReportDetail = {
   id: 'r1',
   targetType: 'PROFILE',
-  targetLabel: '룸메 후보 프로필',
+  targetLabel: '푸른고래님',
   reason: 'FALSE_PROFILE',
   receivedAt: '2026-12-09T15:30:00.000Z',
   status: 'RESOLVED',
@@ -16,7 +16,6 @@ const report: ReportDetail = {
   outcome: 'NO_ACTION',
   submission: {
     detail: '',
-    evidenceAttachmentCount: 2,
     optionalActionResult: null,
     seasonId: null,
     seasonLabel: null,
@@ -32,7 +31,6 @@ describe('the answers as the safety pages draw them', () => {
       stages: { RECEIVED: '12월 10일', IN_REVIEW: null, RESOLVED: '12월 11일' },
       result: 'NO_ACTION',
       detail: null,
-      attachmentCount: 2,
       block: 'none',
       appeal: { inquiryId: 'q1', status: 'OPEN', sentAt: '12월 12일' },
     });

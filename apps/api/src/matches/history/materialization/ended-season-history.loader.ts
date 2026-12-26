@@ -1,6 +1,6 @@
-import { formatKstDate } from '../../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import type { Prisma, PrismaClient } from '@repo/database/client';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   lifestyleColumnSelect,
   type LifestyleColumns,

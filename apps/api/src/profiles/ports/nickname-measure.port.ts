@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import { RequiredPort } from '../../platform/composition/required-port.js';
+import { RequiredPort } from '#platform/composition/required-port.js';
 
 /** Whether a measure that replaced a nickname still stands: open to an appeal or confirmed. Safety owns the ledger. */
 export interface NicknameMeasurePort {

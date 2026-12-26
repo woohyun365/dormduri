@@ -4,17 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   DATABASE_MAINTENANCE_TABLES,
   DatabaseTableStatsService,
-} from '../../../src/platform/database/database-table-stats.service.js';
-import { DOMAIN_METRICS_PORT } from '../../../src/platform/observability/metrics/domain-metrics.port.js';
-import type { DomainMetricsPort } from '../../../src/platform/observability/metrics/domain-metrics.port.js';
-import { PrometheusRegistryService } from '../../../src/platform/observability/metrics/prometheus-registry.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
-import { createIntegrationDatabaseSandbox } from '../_support/integration-db.js';
+} from '#platform/database/database-table-stats.service.js';
+import { DOMAIN_METRICS_PORT } from '#platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricsPort } from '#platform/observability/metrics/domain-metrics.port.js';
+import { PrometheusRegistryService } from '#platform/observability/metrics/prometheus-registry.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
+import { createIntegrationDatabaseSandbox } from '#api-test/integration/_support/integration-db.js';
 import {
   INTEGRATION_LOGIN_USERS,
   resolveIntegrationDatabaseRoleMode,
-} from '../_support/integration-db-roles.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+} from '#api-test/integration/_support/integration-db-roles.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 
 const schemaPath = resolve(process.cwd(), '../../packages/database/prisma/schema.prisma');
 

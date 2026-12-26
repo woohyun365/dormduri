@@ -7,27 +7,27 @@ import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../../src/app.module.js';
+import { AppModule } from '../../../src/app/app.module.js';
 import {
   NOTIFICATION_WRITER,
   type NotificationWriterPort,
-} from '../../../src/notifications/application/ports/notification-writer.port.js';
-import { notificationOutboxChannel } from '../../../src/notifications/outbox/notification-outbox-signal.js';
+} from '#engagement/notifications/application/ports/notification-writer.port.js';
+import { notificationOutboxChannel } from '#engagement/notifications/outbox/notification-outbox-signal.js';
 import {
   NOTIFICATION_REALTIME_EVENT_NAME,
   NOTIFICATION_REALTIME_NAMESPACE,
-} from '../../../src/notifications/realtime/notification-realtime.constants.js';
-import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
-import type { PrismaService } from '../../../src/platform/database/prisma.service.js';
+} from '#engagement/notifications/realtime/notification-realtime.constants.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   REALTIME_LISTEN_PORT,
   type RealtimeListenPort,
-} from '../../../src/realtime/listen/realtime-listen.port.js';
-import { RealtimeMetricsService } from '../../../src/realtime/observability/realtime.metrics.js';
-import realtimePlatformConfig from '../../../src/realtime/realtime-platform.config.js';
-import { RealtimeClusterAdapterService } from '../../../src/realtime/transport/realtime-cluster-adapter.service.js';
-import { RealtimeIoAdapter } from '../../../src/realtime/transport/realtime-io.adapter.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+} from '#platform/realtime/listen/realtime-listen.port.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
+import realtimePlatformConfig from '#platform/realtime/realtime-platform.config.js';
+import { RealtimeClusterAdapterService } from '#platform/realtime/transport/realtime-cluster-adapter.service.js';
+import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createSessionHttp } from '../auth/session-http.fixture.js';
 
 const ORIGIN = 'https://realtime.example';

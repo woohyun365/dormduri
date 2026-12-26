@@ -44,12 +44,12 @@ describe('combined runtime documentation boundary', () => {
   });
 
   it('does not recommend a nonexistent serving-off/worker-on deployment in the owner README', () => {
-    expect(unsupportedWorkerRecommendations(readApi('src/lifecycle/README.md'))).toEqual([]);
+    expect(unsupportedWorkerRecommendations(readApi('src/app/lifecycle/README.md'))).toEqual([]);
   });
 
   it('grounds the combined role in the current executable and deployment composition', () => {
     const main = readApi('src/main.ts');
-    const appModule = readApi('src/app.module.ts');
+    const appModule = readApi('src/app/app.module.ts');
     // The API rehearsal candidate and the deployed user host API fragment both run one API service and no worker.
     const compositions = ['infra/rehearsal/compose.api.yml', 'infra/user-host/api/compose.yml'].map(
       (path) => readFileSync(join(workspaceRoot, path), 'utf8'),
@@ -126,7 +126,7 @@ describe('combined runtime documentation boundary', () => {
       expect(existsSync(resolve(dirname(runtimeDocumentPath), target)), target).toBe(true);
     }
 
-    const readme = readApi('src/lifecycle/README.md');
+    const readme = readApi('src/app/lifecycle/README.md');
     expect(readme).not.toContain('src/architecture/');
     const guards = [...readme.matchAll(/test\/architecture\/[\w/.-]+\.spec\.ts/g)];
     expect(guards.length).toBeGreaterThan(0);

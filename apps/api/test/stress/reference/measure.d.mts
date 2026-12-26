@@ -123,6 +123,7 @@ export function measureStage(input: {
   readonly steps?: number;
   readonly realtimeSeconds?: number | null;
   readonly memberLimitsExpected?: boolean;
+  readonly members?: number;
 }): MeasuredStage;
 export function idleBusyAverage(samples: readonly unknown[], window: Window): number | null;
 export function readStage(directory: string): Promise<{

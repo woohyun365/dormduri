@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../platform/database/prisma.service.js', () => ({
+vi.mock('#platform/database/prisma.service.js', () => ({
   PrismaService: class PrismaService {},
 }));
 import { HomeDashboardNextSeasonQuery } from './home-dashboard-next-season.query.js';

@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 
-import { AUTH_PASSWORD_HASH_OPTIONS } from '../../../../src/auth/credentials/password-hashing/password-hash.js';
+import { AUTH_PASSWORD_HASH_OPTIONS } from '#user/auth/credentials/password-hashing/password-hash.js';
 
 const DEFAULT_LEVELS = [1, 5, 10, 20, 40, 100] as const;
 const MICRO_PASSWORD = 'Capacity!Micro2026';

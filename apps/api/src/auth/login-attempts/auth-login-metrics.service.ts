@@ -4,11 +4,13 @@ import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 
 /** `restricted`: the right password on a suspended or banned account (AU-R40·AU-R46). */
 export type AuthLoginAttemptOutcome = 'invalid' | 'locked' | 'restricted' | 'success';
 export type AuthLoginThrottleScope = 'ip_burst' | 'ip_sustained';
+/** The two limits of a request with a member session (AU-R165). A refusal of any other request is not counted here. */
+export type AuthMemberThrottleScope = 'account' | 'address_session';
 export type AuthPasswordVerifyTarget = 'dummy' | 'real';
 
 @Injectable()
@@ -37,6 +39,15 @@ export class AuthLoginMetricsService {
     recordDomainMetricSafely(this.domainMetrics, (metrics) =>
       metrics.incrementCounter({
         name: 'api_auth_login_throttle_total',
+        labels: { scope },
+      }),
+    );
+  }
+
+  recordMemberThrottle(scope: AuthMemberThrottleScope): void {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.incrementCounter({
+        name: 'api_auth_member_throttle_total',
         labels: { scope },
       }),
     );

@@ -1,4 +1,4 @@
-import { toCompleteLifestyleColumnData } from '../../../../src/season-participants/lifestyle/lifestyle-persistence.mapper.js';
+import { toCompleteLifestyleColumnData } from '#matching/season-participants/lifestyle/lifestyle-persistence.mapper.js';
 import type { StressActorPlanRow, StressFixturePlan } from '../stress-fixture.plan.js';
 
 const DEFAULT_COLLEGE_CODE = 'stress-college';
@@ -209,7 +209,6 @@ export function buildReportRows(plan: StressFixturePlan, now: Date) {
         riskTier: 'LOW',
         status: 'SUBMITTED',
         detail: '스트레스 테스트 신고 본문',
-        evidenceAttachmentIds: [],
         falseReportDisclaimerAcceptedAt: now,
         targetSnapshot: { targetUserId: target.userId, targetParticipantId: target.participantId },
         receivedAt: now,

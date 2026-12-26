@@ -3,7 +3,7 @@ import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 import type { AuthPasswordPolicyRejectionReason } from './password-policy/auth-password-structure.policy.js';
 
 export type AuthCredentialTransitionOperation = 'signup' | 'reset_password' | 'change_password';

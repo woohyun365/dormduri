@@ -3,8 +3,8 @@ import { REALTIME_ERROR_EVENT } from '@repo/shared/realtime';
 import { CHAT_REALTIME_PROVIDERS } from '../composition/chat.providers.js';
 import { CHAT_REALTIME_ERROR_EVENT_NAME } from './chat-realtime.constants.js';
 import { ChatRealtimeGateway } from './chat-realtime.gateway.js';
-import { RealtimeConnectionRegistry } from '../../realtime/lifetime/realtime-connection-registry.service.js';
-import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
+import { RealtimeConnectionRegistry } from '#platform/realtime/lifetime/realtime-connection-registry.service.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
 import { ChatRealtimeMetricsService } from './chat-realtime.metrics.js';
 
 type TestSocket = {

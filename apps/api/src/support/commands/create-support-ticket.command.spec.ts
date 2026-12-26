@@ -5,7 +5,7 @@ vi.mock('@repo/database/sql', () => ({
 }));
 
 import { CreateSupportTicketCommand } from './create-support-ticket.command.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { SupportNotificationService } from '../notifications/support-notification.service.js';
 import type {
   SupportTicketMessageRecord,

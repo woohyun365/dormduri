@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ParsedDisplayIdentityNickname as SharedParsedDisplayIdentityNickname } from '@repo/account-contract';
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
-import { ModerationService } from '../../../moderation/moderation.service.js';
+import { ModerationService } from '#moderation/moderation.service.js';
 import {
   DisplayIdentityRepository,
   type UserDisplayIdentityClient,

@@ -1,5 +1,5 @@
 import type { Prisma } from '@repo/database/client';
-import type { AccountDeletionHoldSource } from '../../account-lifecycle/ports/account-deletion-hold-source.port.js';
+import type { AccountDeletionHoldSource } from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
 
 // Account deletion hold source: an operator hid or deactivated one of the user's season participations
 // at or after `since`.

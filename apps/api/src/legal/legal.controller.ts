@@ -1,9 +1,9 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { legalDocumentKindSchema, type LegalDocumentKind } from '@repo/legal-contract';
-import { Public } from '../platform/security/access/auth-access.decorator.js';
-import { parsePathParam } from '../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
+import { Public } from '#platform/security/access/auth-access.decorator.js';
+import { parsePathParam } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { LegalService } from './application/legal.service.js';
 
 function legalKindPipe() {

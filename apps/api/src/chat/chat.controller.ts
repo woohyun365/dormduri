@@ -6,12 +6,12 @@ import {
   type SendConversationMessageRequest,
   type LeaveConversationThreadResponse,
 } from '@repo/shared/chat';
-import { RequireCapability } from '../platform/security/access/auth-access.decorator.js';
-import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
-import { forbiddenError } from '../platform/http/api-error.js';
-import { parseRequestBody } from '../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
+import { RequireCapability } from '#platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { forbiddenError } from '#platform/http/api-error.js';
+import { parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { ChatThread, RequireChatThreadMember } from './context/chat-thread-context.decorator.js';
 import type { ChatThreadContext } from './context/chat-thread-context.types.js';
 import { ChatRealtimeMetricsService } from './realtime/chat-realtime.metrics.js';

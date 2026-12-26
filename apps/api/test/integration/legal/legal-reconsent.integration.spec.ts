@@ -2,9 +2,9 @@ import { ConflictException } from '@nestjs/common';
 import { Client } from 'pg';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toLegalKstDate } from '@repo/legal-util';
-import { LegalReconsentCommand } from '../../../src/legal/commands/legal-reconsent.command.js';
-import { ReconsentCompletionRegistry } from '../../../src/legal/ports/reconsent-completion.port.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { LegalReconsentCommand } from '#compliance/legal/commands/legal-reconsent.command.js';
+import { ReconsentCompletionRegistry } from '#compliance/legal/ports/reconsent-completion.port.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 

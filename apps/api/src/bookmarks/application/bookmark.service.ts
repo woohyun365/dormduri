@@ -5,7 +5,7 @@ import type {
   DeleteBookmarkResponse,
   ListBookmarksQuery,
 } from '@repo/shared/social-safety/bookmark';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { BookmarkListQuery } from '../queries/bookmark-list.query.js';
 import { CreateBookmarkCommand } from '../commands/create-bookmark.command.js';
 import { DeleteBookmarkCommand } from '../commands/delete-bookmark.command.js';

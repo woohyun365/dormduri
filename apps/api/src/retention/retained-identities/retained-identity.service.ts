@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { AccountIdentifierSourcePort } from './account-identifier-source.port.js';
 import { createRetainedIdentitySnapshotTx } from './create-retained-identity-snapshot.command.js';
 import type {

@@ -11,7 +11,7 @@ import {
   MATCH_PARTICIPANT_WITHDRAWAL_PORT,
   type MatchParticipantWithdrawalPort,
 } from '../../matches/application/ports/match-participant-withdrawal.port.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,

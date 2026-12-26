@@ -21,7 +21,6 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 - `repositories/`: `SupportTicket`, `SupportTicketMessage`, `SupportFaqArticle`, `SupportFaqPlacement` persistence owner. Notification/report/enforcement 판단을 하지 않는다.
 - `presenters/`: ticket/message/FAQ response allowlist projection. Ticket list/detail root에 email/raw support body/RRPD payload를 노출하지 않는다.
 - `notifications/`: `NOTIFICATION_WRITER` adapter. 문의를 이동 대상으로 두고 payload는 상태·분류·시각만 포함한다. 이 module은 접수 알림만 쓴다. 답변·해결·닫힘 알림은 백오피스 API가 쓰고, 자동 닫힘은 알림을 남기지 않는다(`docs/policies/notification-inbox.md` NI-R12·NI-R13).
-- `contracts/`: shared/API support contract behavior regression spec.
 - `composition/`: `SupportModule` provider/export grouping.
 - `errors/`: user-facing support error contract.
 
@@ -38,11 +37,12 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 ## Architecture guard
 
 - Root production TypeScript file은 `support.module.ts`, `support.controller.ts`만 허용한다.
-- Contract spec은 `contracts/support-contract.spec.ts`가 소유한다.
+- Contract spec은 `packages/shared/test/contracts/support/support-contract.spec.ts`가 소유한다.
 - Public FAQ placement/read-path guard는 `apps/api/test/architecture/domains/support-boundary.spec.ts`가 고정한다.
-- Support root production file boundary, retained vault import guard, notification concrete import guard는 `apps/api/src/architecture/social-safety/social-safety-boundary.spec.ts`가 고정한다.
+- 보존 vault import는 `apps/api/test/architecture/contexts/context-graph.spec.ts`가 막는다. notifications의 `outbox`·`mail`·`policies`·`mappers`·`commands` import는
+  `apps/api/test/architecture/domains/notifications-boundary.spec.ts`가 막는다.
 - Route access matrix는 `apps/api/test/architecture/security/auth-access-route-matrix.spec.ts`가 고정한다.
-- Prisma model/index guard는 architecture social-safety persistence spec이 고정한다.
+- Prisma model/index guard는 `apps/api/test/operations/database/support-persistence-baseline.spec.ts`가 고정한다.
 
 ## Where to change
 
@@ -55,7 +55,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 - Disposal of closed tickets: `retention/`.
 - User-facing response projection: `presenters/`.
 - In-app support notification handoff: `notifications/support-notification.service.ts`.
-- Shared request/response contracts: `packages/shared/src/support/contract.ts` and `contracts/support-contract.spec.ts`.
+- Shared request/response contracts: `packages/shared/src/support/contract.ts` and `packages/shared/test/contracts/support/support-contract.spec.ts`.
 - FAQ 처음 문안: migration `support_faq_first_copy`가 모든 DB에 한 번 넣는다. 같은 문안을 개발 DB에 맞추는 seed는 `apps/api/prisma/seed-data/reference/support-faq-seed-data.js`이고, 둘이 같은지는 `test/operations/reference-data/support-faq-reference-data.spec.ts`가 지킨다.
 - Persistence schema/migration SQL: `packages/database/prisma/schema.prisma` and `packages/database/prisma/migrations/`.
 
@@ -77,9 +77,9 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   src/support \
   test/architecture/domains/support-boundary.spec.ts \
-  test/operations/database/social-safety-prisma-baseline.spec.ts \
+  test/operations/database/support-persistence-baseline.spec.ts \
   test/architecture/security/auth-access-route-matrix.spec.ts \
-  src/architecture/module-boundary.spec.ts
+  test/architecture/platform/module-boundary.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed support files without apps/api prefix>
 git diff --check

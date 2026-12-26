@@ -1,15 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
-import { currentUserErrors } from '../../../src/profiles/errors/current-user.errors.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { CurrentUserService } from '#user/profiles/current-user/current-user.service.js';
+import { currentUserErrors } from '#user/profiles/errors/current-user.errors.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 const MEMBER = 'user-a';
 const COLLEGE = 'CHUNCHEON_ARTS_ENGINEERING';

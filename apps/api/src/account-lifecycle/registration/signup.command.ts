@@ -15,22 +15,22 @@ import {
   consumeVerificationGrantOrThrow,
   SIGNUP_VERIFICATION_GRANT_UNAVAILABLE,
 } from '../../auth/verification/grant/verification-grant-consumption.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   isPrismaKnownRequestError,
   prismaErrorTargetIncludes,
-} from '../../platform/database/prisma-error.js';
+} from '#platform/database/prisma-error.js';
 import {
   createSignupLegalAcceptanceRecords,
   resolveSignupLegalAcceptances,
   SIGNUP_LEGAL_ACCEPTANCE_STALE,
-} from '../../legal/commands/record-legal-acceptance.command.js';
+} from '#compliance/legal/commands/record-legal-acceptance.command.js';
 import {
   DisplayIdentityNicknamePolicyError,
   type DisplayIdentityNicknamePolicyService,
   type ParsedDisplayIdentityNickname,
 } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import type { SignupSubmissionAdmissionService } from './signup-submission-admission.service.js';
 import type { AuthSecurityEventService } from '../../auth/security-events/auth-security-event.service.js';
 import type { AuthCredentialMetricsService } from '../../auth/credentials/auth-credential-metrics.service.js';
@@ -38,7 +38,7 @@ import type { AuthPasswordPolicyService } from '../../auth/credentials/password-
 import type { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
 import type { AuthRegistrationMetricsService } from './auth-registration-metrics.service.js';
 import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
-import { isRegistrationBlocked } from '../../retention/registration-blocks/registration-block.repository.js';
+import { isRegistrationBlocked } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 
 const SIGNUP_COLLEGE_UNAVAILABLE = 'AUTH_SIGNUP_COLLEGE_UNAVAILABLE';
 const SIGNUP_EMAIL_BLOCKED = 'AUTH_SIGNUP_EMAIL_BLOCKED';

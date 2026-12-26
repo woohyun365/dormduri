@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpException, RequestMethod } from '@nestjs/common';
-import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { AuthController } from './auth.controller.js';
 import { AUTH_LOGIN_THROTTLE_ENABLED_METADATA } from './login-attempts/network-throttle/auth-login-throttle.decorator.js';
 import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
-} from '../platform/security/access/auth-access.decorator.js';
+} from '#platform/security/access/auth-access.decorator.js';
 
 const NEST_ROUTE_PATH_METADATA = 'path';
 const NEST_ROUTE_METHOD_METADATA = 'method';
@@ -63,6 +63,13 @@ describe('AuthController', () => {
     expect(
       Reflect.getMetadata(AUTH_LOGIN_THROTTLE_ENABLED_METADATA, sendSignupCodeHandler),
     ).toBeUndefined();
+  });
+
+  it('session 갱신은 함께 쓰는 주소에 맞춘 1분 600번의 한도를 둔다', () => {
+    const handler = getAuthControllerHandler('renewSession');
+
+    expect(Reflect.getMetadata(THROTTLER_LIMIT_METADATA, handler)).toBe(600);
+    expect(Reflect.getMetadata(THROTTLER_TTL_METADATA, handler)).toBe(60_000);
   });
 
   it('베타 허용 목록 밖 가입 code 요청 거절은 403으로 변환한다', async () => {

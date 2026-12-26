@@ -3,7 +3,7 @@ import { parseEnforcementNoticeId, sanctionNoticeStatus } from '@repo/safety-uti
 import type {
   NotificationEnforcementMailMeasure,
   NotificationEnforcementMailRef,
-} from '../../../notifications/application/ports/notification-enforcement-mail.port.js';
+} from '#engagement/notifications/application/ports/notification-enforcement-mail.port.js';
 
 type EnforcementMailMeasureClient = Pick<Prisma.TransactionClient, 'sanction'>;
 

@@ -4,9 +4,9 @@ import {
   type CreateSupportTicketRequest,
   type CreateSupportTicketResponse,
 } from '@repo/shared/support';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { SupportNotificationService } from '../notifications/support-notification.service.js';
 import { supportErrors } from '../errors/support.errors.js';
 import { toSupportTicketResponse } from '../presenters/support-ticket.presenter.js';

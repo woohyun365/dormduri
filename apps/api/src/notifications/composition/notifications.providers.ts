@@ -1,9 +1,9 @@
 import type { Provider } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { NOTIFICATION_REALTIME_NAMESPACE } from '@repo/notifications-contract';
-import { registerRealtimeNamespace } from '../../realtime/namespaces/register-realtime-namespace.js';
-import emailConfig from '../../platform/mail/email.config.js';
-import { selectMailProvider } from '../../platform/mail/mail-provider.js';
+import { registerRealtimeNamespace } from '#platform/realtime/namespaces/register-realtime-namespace.js';
+import emailConfig from '#platform/mail/email.config.js';
+import { selectMailProvider } from '#platform/mail/mail-provider.js';
 import { NotificationsService } from '../application/notifications.service.js';
 import { CHAT_THREAD_NOTIFICATION_WRITER } from '../application/ports/chat-thread-notification-writer.port.js';
 import { NOTIFICATION_ENFORCEMENT_MAILS } from '../application/ports/notification-enforcement-mail.port.js';

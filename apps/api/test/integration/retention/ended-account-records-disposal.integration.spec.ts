@@ -1,21 +1,21 @@
 import type { Prisma } from '@repo/database/client';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { userAccountDisposalTask } from '../../../src/account-lifecycle/retention/user-account-disposal.task.js';
-import { userNotificationDisposalTask } from '../../../src/notifications/retention/user-notification-disposal.task.js';
-import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
+import { userAccountDisposalTask } from '#user/account-lifecycle/retention/user-account-disposal.task.js';
+import { userNotificationDisposalTask } from '#engagement/notifications/retention/user-notification-disposal.task.js';
+import { RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import {
   ONE_YEAR_DAYS,
   RETENTION_DAY_MS,
   THREE_YEARS_DAYS,
-} from '../../../src/retention/catalogue/retention-periods.js';
+} from '#compliance/retention/catalogue/retention-periods.js';
 import {
   findRetentionDisposalOldestDueAt,
   runRetentionDisposalTask,
-} from '../../../src/retention/application/retention-disposal-runner.js';
-import type { RetentionDisposalTask } from '../../../src/retention/disposal/retention-disposal-task.js';
-import { userBlockDisposalTask } from '../../../src/social-safety/blocks/retention/user-block-disposal.task.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+} from '#compliance/retention/application/retention-disposal-runner.js';
+import type { RetentionDisposalTask } from '#compliance/retention/disposal/retention-disposal-task.js';
+import { userBlockDisposalTask } from '#safety/blocks/retention/user-block-disposal.task.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 const NOW = new Date('2032-06-01T00:00:00.000Z');
 const daysBefore = (days: number, laterMs = 0) =>

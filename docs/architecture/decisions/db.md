@@ -125,7 +125,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   권한 경계가 실제로 다르다. 사람 조회를 운영자별로 나누고 credential 교체를 group 권한과 떼려면 LOGIN user가 따로 있어야 한다.
   runtime은 일반 table DML을 유지하되 보안·신고·차단·상태 전이 기록은 SELECT·INSERT만 갖는다(고치거나 지우는 code는 worker의
   탈퇴 archive뿐). worker는 계정 삭제·archive가 실제로 쓰는 연산과, 기한 파기가 지우기 시작하는 table의 DELETE·고르는 meta 열
-  SELECT만 더 받는다. 3년이 지난 제재·임시조치 장부의 DELETE와, 신고가 끝난 뒤 다시 맞추는 재가입 제한(`RegistrationBlock`)의 사유·제재·기한 열 UPDATE도 worker가 갖는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
+  SELECT만 더 받는다. 3년이 지난 제재·임시조치 장부의 DELETE와, 신고가 끝나거나 조치가 풀린 뒤 다시 맞추는 재가입 제한(`RegistrationBlock`)의 사유·제재·기한 열 UPDATE도 worker가 갖는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
   열은 닫힘). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
   `RetentionCase.id`만 읽어 복원 훈련이 행 수를 대조한다. 사람 조회는 secret·
   content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 실패하거나 되돌린
@@ -214,7 +214,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 주기 작업. 정리 sweep과 outbox dispatcher는 사용자 API instance 하나 안에서 돌고, 작업마다 마지막 성공 시각과
-  실패 수를 공통 metric으로 낸다([Background job metrics](../../../apps/api/src/background-jobs/README.md)). 배포는 옛·새 container를
+  실패 수를 공통 metric으로 낸다([Background job metrics](../../../apps/api/src/platform/background-jobs/README.md)). 배포는 옛·새 container를
   잠깐 함께 띄우므로, 자료를 바꾸는 예약 작업은 PostgreSQL session advisory lock을 쥔 container만 시작한다. 잠금은 instance의
   LISTEN 연결이 쥐고, 배포는 보낼 곳을 바꾸기 전에 옛 container가 도는 작업을 끝내고 잠금을 넘기게 한다. 관리자 기록 정리(감사 3년 폐기, 끝난 승인 요청·
   회수된 역할 부여 3년 폐기, 비활성 관리자 계정 익명화, 끝난 session·WebAuthn challenge·초대·비밀번호 재설정 code 7일 정리)는 사용자 API sweep이 아니라
@@ -222,7 +222,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   [data-retention.md DR-R6](../../policies/data-retention.md)). 작업마다 실행 위치는 하나다. 사용자 API의 예약 실행은 상태 전이
   (`lifecycle_sweep`, 5분과 시즌 경계)와 archive job·보존 기한 파기(`retention_sweep`, 15분) 둘이고, 파기 작업마다 예외를 격리하고
   시간 상한(batch 500행·문장 10초, 작업 10초, 실행 120초)을 두며 작업별 마지막 성공 시각·실패 수·지운 건수·기한 지난 가장 오래된
-  행의 나이를 낸다([Lifecycle README](../../../apps/api/src/lifecycle/README.md)). 지운 건수는 같은 삭제 문장이 작업·날짜(KST)별
+  행의 나이를 낸다([Lifecycle README](../../../apps/api/src/app/lifecycle/README.md)). 지운 건수는 같은 삭제 문장이 작업·날짜(KST)별
   `DataDisposalRecord` 행에 더한다
 - 근거: 기한이 사람 기억에 기대지 않고, 공통 metric 두 개로 경보 규칙 하나가 모든 작업의 멈춤·실패를 본다. Session
   잠금은 새 table 없이 두 container의 작업을 한쪽으로 모으고, 쥔 process가 죽으면 연결과 함께 풀려 기한을 기다리지 않는다. 관리자 table의 domain owner는 백오피스이고, 사용자 API가 관리자 schema를 알거나 user host에 관리자 기록

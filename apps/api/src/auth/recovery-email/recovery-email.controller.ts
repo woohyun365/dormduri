@@ -10,14 +10,14 @@ import {
   type RecoveryEmailCodeRequest,
   type RecoveryEmailSaveRequest,
 } from '@repo/account-contract';
-import { parseRequestBody } from '../../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
-import { Public, RequireCapability } from '../../platform/security/access/auth-access.decorator.js';
-import { AUTH_CAPABILITIES } from '../../platform/security/access/auth-capability.js';
-import { AuthRequestMetadata } from '../../platform/security/access/auth-request-context.decorator.js';
-import { CurrentUser } from '../../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import { parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
+import { Public, RequireCapability } from '#platform/security/access/auth-access.decorator.js';
+import { AUTH_CAPABILITIES } from '#platform/security/access/auth-capability.js';
+import { AuthRequestMetadata } from '#platform/security/access/auth-request-context.decorator.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import { AuthRecoveryEmailUseCases } from './recovery-email.use-cases.js';
 
 /**
@@ -34,7 +34,7 @@ export class AuthRecoveryEmailController {
     return this.recoveryEmail.getStatus(authUser);
   }
 
-  // A code goes to an address the member types, so one network may ask for a few in ten minutes (AU-R162).
+  // A code goes to an address the member types, so one member may ask for a few in ten minutes (AU-R162).
   @Post('recovery-email/code')
   @RequireCapability(AUTH_CAPABILITIES.USER_UPDATE_SELF)
   @Throttle({ default: { limit: 5, ttl: 600_000 } })

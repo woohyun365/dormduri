@@ -1,28 +1,27 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { forbiddenError, unauthorizedError } from '../../platform/http/api-error.js';
+import { forbiddenError, unauthorizedError } from '#platform/http/api-error.js';
 import {
   AUTH_ACCOUNT_RESTRICTED_CODE,
   AUTH_RECONSENT_REQUIRED_CODE,
   AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
 } from '@repo/account-contract';
 import {
-  AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
   AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
-  type AuthAccessMode,
-} from '../../platform/security/access/auth-access.decorator.js';
-import type { AuthCapability } from '../../platform/security/access/auth-capability.js';
-import { resolveBearerAuthToken } from '../../platform/security/access/auth-token.js';
+} from '#platform/security/access/auth-access.decorator.js';
+import type { AuthCapability } from '#platform/security/access/auth-capability.js';
+import { resolveBearerAuthToken } from '#platform/security/access/auth-token.js';
+import { resolveAuthAccessMode } from './member-session.js';
 import { AuthActorContextResolver } from '../application/auth-actor-context.resolver.js';
-import type { AuthenticatedRequest } from '../../platform/security/access/auth-actor-context.types.js';
-import { hasAuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import type { AuthenticatedRequest } from '#platform/security/access/auth-actor-context.types.js';
+import { hasAuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import {
   resolveAuthRequestContext,
   type AuthHttpRequestMetadata,
-} from '../../platform/security/access/auth-request-context.decorator.js';
+} from '#platform/security/access/auth-request-context.decorator.js';
 
 @Injectable()
 export class AuthenticatedUserGuard implements CanActivate {
@@ -32,7 +31,7 @@ export class AuthenticatedUserGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const accessMode = this.resolveAccessMode(context);
+    const accessMode = resolveAuthAccessMode(this.reflector, context);
     if (accessMode === 'public') {
       return true;
     }
@@ -93,15 +92,6 @@ export class AuthenticatedUserGuard implements CanActivate {
 
     request.authUser = authUser;
     return true;
-  }
-
-  private resolveAccessMode(context: ExecutionContext): AuthAccessMode {
-    return (
-      this.reflector.getAllAndOverride<AuthAccessMode>(AUTH_ACCESS_METADATA_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ]) ?? 'protected'
-    );
   }
 
   private allowsPendingReconsent(context: ExecutionContext): boolean {

@@ -1,4 +1,4 @@
-import type { DomainMetricDefinition } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricDefinition } from '#platform/observability/metrics/domain-metrics.port.js';
 
 // Signup metrics recorded by account-lifecycle registration. The names keep the `api_auth_signup_` prefix
 // that dashboards and alerts already read.

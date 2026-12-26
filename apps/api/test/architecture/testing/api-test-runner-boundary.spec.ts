@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import ts from 'typescript';
 
 const apiRoot = process.cwd();
 const repoRoot = join(apiRoot, '..', '..');
 const apiSourceRoot = join(apiRoot, 'src');
 const apiTestRoot = join(apiRoot, 'test');
 
-function stripJsonComments(source: string) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
-}
-
-function readJson<T>(path: string): T {
-  return JSON.parse(stripJsonComments(readFileSync(path, 'utf8'))) as T;
+// A tsconfig may hold comments; the package.json `imports` hold `/*` inside strings, so the text is parsed, not stripped.
+function readJson<T>(path: string, text = readFileSync(path, 'utf8')): T {
+  const parsed = ts.parseConfigFileTextToJson(path, text);
+  if (parsed.error) throw new Error(`${path}: JSON으로 읽지 못했습니다`);
+  return parsed.config as T;
 }
 
 function readSource(path: string) {
@@ -167,6 +167,12 @@ describe('API test runner boundary', () => {
     expect(scriptValue(apiPackage.scripts, 'ci:test:coverage')).toContain('--coverage');
   });
 
+  it('reads the keys that follow a # import pattern', () => {
+    const text = `{ "imports": { "#a/*.js": "./src/a/*.ts" }, "jest": {} /* comment */ }`;
+
+    expect(Object.keys(readJson<object>('package.json', text))).toEqual(['imports', 'jest']);
+  });
+
   it('keeps the API test runner free of direct Jest dependencies', () => {
     const rootPackage = readJson<Record<string, unknown>>(join(repoRoot, 'package.json'));
     const apiPackage = readJson<Record<string, unknown>>(join(apiRoot, 'package.json'));
@@ -243,9 +249,11 @@ describe('API test runner boundary', () => {
     expect(e2eConfig).toContain("include: ['test/e2e/**/*.e2e-spec.ts']");
     expect(e2eConfig).not.toContain('passWithNoTests');
     expect(stressConfig).toContain("include: ['test/stress/**/*.spec.ts']");
-    expect(runtimeBoundaryConfig).toContain("'src/config/**/*.spec.ts'");
+    expect(runtimeBoundaryConfig).toContain("'src/app/bootstrap/**/*.spec.ts'");
+    expect(runtimeBoundaryConfig).toContain("'src/app/config/**/*.spec.ts'");
+    expect(runtimeBoundaryConfig).toContain("'src/platform/config/**/*.spec.ts'");
     expect(runtimeBoundaryConfig).toContain("'src/platform/runtime/**/*.spec.ts'");
-    expect(runtimeBoundaryConfig).toContain("'src/health/**/*.spec.ts'");
+    expect(runtimeBoundaryConfig).toContain("'src/platform/health/**/*.spec.ts'");
     expect(runtimeBoundaryConfig).toContain(
       "'test/operations/platform/deployment-env-contract.spec.ts'",
     );

@@ -17,7 +17,6 @@
 - `catalog/`: dormitory list/detail query, repository, response mapper.
 - `selection-catalog/`: season participation에서 사용하는 selectable dormitory port, Prisma adapter, eligibility policy, mapper.
 - `errors/`: dormitories user-facing error contract.
-- `contracts/`: shared dormitory contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
 
 ## Hard rules
 
@@ -33,8 +32,8 @@
 - Public facade는 `application/dormitories.service.ts`가 소유한다.
 - `DormitoriesModule` provider/export list는 `composition/dormitories.providers.ts`, `composition/dormitories.exports.ts`가 소유한다.
 - Error contract는 `errors/dormitories.errors.ts`가 소유한다.
-- Shared contract behavior spec은 `contracts/dormitory-contract.spec.ts`가 소유한다.
-- Architecture fitness는 `architecture/dormitories/dormitories-boundary.spec.ts`와 `architecture/contracts/layout/*`가 소유한다.
+- Shared contract behavior spec은 `packages/shared/test/contracts/dormitory/dormitory-contract.spec.ts`가 소유한다.
+- Architecture fitness는 `test/architecture/domains/dormitories-boundary.spec.ts`가 소유한다.
 
 ## Where to change
 
@@ -48,7 +47,7 @@
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/dormitories/dormitories-boundary.spec.ts \
+  test/architecture/domains/dormitories-boundary.spec.ts \
   src/dormitories \
   src/season-participants/dormitory-selection
 pnpm api:typecheck

@@ -9,16 +9,16 @@ import {
   pruneOldLoginAttempts,
   pruneOldVerificationCodeRequestLogs,
 } from '@repo/database/sql';
-import type { RetentionTaskName } from '../../../retention/catalogue/retention-catalogue.types.js';
+import type { RetentionTaskName } from '#compliance/retention/catalogue/retention-catalogue.types.js';
 import {
   AUTH_VERIFICATION_MAIL_RETENTION_DAYS,
   RETENTION_DAY_MS,
-} from '../../../retention/catalogue/retention-periods.js';
+} from '#compliance/retention/catalogue/retention-periods.js';
 import type {
   RetentionDisposalBatch,
   RetentionDisposalStep,
   RetentionDisposalTask,
-} from '../../../retention/disposal/retention-disposal-task.js';
+} from '#compliance/retention/disposal/retention-disposal-task.js';
 import {
   findOldestAuthVerificationMailBases,
   pruneAuthVerificationMailsBefore,

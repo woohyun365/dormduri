@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../platform/database/prisma.service.js';
-import { isRegistrationBlocked } from '../../retention/registration-blocks/registration-block.repository.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { isRegistrationBlocked } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 
 @Injectable()
 export class AuthVerificationEligibilityQuery {

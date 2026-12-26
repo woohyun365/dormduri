@@ -204,7 +204,7 @@ export function buildReadinessChecklistItems({
       id: 'registration',
       title: '시즌 참여 신청',
       description: participationLocked
-        ? '시즌 재참여가 필요한 경우 문의하기를 이용해주세요.'
+        ? '시즌 재참여가 필요한 경우 문의하기를 이용해 주세요.'
         : '생활패턴과 기숙사 설정을 확인한 뒤 시즌 참여 신청을 마무리해요.',
       status: registrationReady
         ? 'complete'

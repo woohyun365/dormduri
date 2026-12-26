@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi, type MockedFunction } from 'vitest';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import { ChatReportTargetContextResolver } from './chat-report-target-context.resolver.js';
 
 function objectContaining(shape: Record<string, unknown>): unknown {

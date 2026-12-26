@@ -4,7 +4,7 @@ import type {
   AccountDeletionParticipation,
   AccountDeletionSeason,
   AccountDeletionSeasonPort,
-} from '../../account-lifecycle/ports/account-deletion-season.port.js';
+} from '#user/account-lifecycle/ports/account-deletion-season.port.js';
 import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,

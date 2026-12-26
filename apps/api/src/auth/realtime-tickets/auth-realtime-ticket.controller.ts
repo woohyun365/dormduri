@@ -1,16 +1,16 @@
 import { Controller, Post } from '@nestjs/common';
 import type { RealtimeTicketResponse } from '@repo/shared/realtime';
-import { tooManyRequestsError, unauthorizedError } from '../../platform/http/api-error.js';
-import { RealtimeConnectionLimiterService } from '../../realtime/connection/realtime-connection-limiter.service.js';
-import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
+import { tooManyRequestsError, unauthorizedError } from '#platform/http/api-error.js';
+import { RealtimeConnectionLimiterService } from '#platform/realtime/connection/realtime-connection-limiter.service.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
 import {
   AllowSyntheticAccount,
   RequireCapability,
-} from '../../platform/security/access/auth-access.decorator.js';
-import { AuthRequestMetadata } from '../../platform/security/access/auth-request-context.decorator.js';
-import { CurrentUser } from '../../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+} from '#platform/security/access/auth-access.decorator.js';
+import { AuthRequestMetadata } from '#platform/security/access/auth-request-context.decorator.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import { AuthRealtimeTicketService } from './auth-realtime-ticket.service.js';
 
 /**

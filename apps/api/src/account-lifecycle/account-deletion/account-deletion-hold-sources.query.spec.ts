@@ -1,7 +1,7 @@
 import { Module, type Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { RequiredPortsCheckModule } from '../../platform/composition/required-ports-check.module.js';
+import { RequiredPortsCheckModule } from '#platform/composition/required-ports-check.module.js';
 import {
   ACCOUNT_DELETION_HOLD_SOURCES,
   RegistrationBlockSourceRegistry,

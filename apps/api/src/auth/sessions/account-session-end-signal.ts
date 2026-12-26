@@ -6,7 +6,7 @@ import {
 } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
 import { notifyChannel } from '@repo/database/sql';
-import { RealtimeListenChannelNames } from '../../realtime/listen/realtime-listen-channel-names.js';
+import { RealtimeListenChannelNames } from '#platform/realtime/listen/realtime-listen-channel-names.js';
 
 /** The transaction that ends the sessions; the signal goes out only when it commits. */
 export type AccountSessionEndSignalClient = Pick<Prisma.TransactionClient, '$queryRawTyped'>;

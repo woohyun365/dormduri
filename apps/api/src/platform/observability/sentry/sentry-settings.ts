@@ -1,5 +1,5 @@
-import { MountedFileSecretReader } from '../../../config/secrets/readers/mounted-file-secret-reader.js';
-import { SecretReadError } from '../../../config/secrets/secret-reader.port.js';
+import { MountedFileSecretReader } from '../../config/secrets/readers/mounted-file-secret-reader.js';
+import { SecretReadError } from '../../config/secrets/secret-reader.port.js';
 
 export interface SentrySettings {
   readonly dsn: string;

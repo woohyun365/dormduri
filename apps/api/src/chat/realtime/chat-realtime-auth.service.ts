@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { RealtimeConnectionUser } from '../../realtime/connection/realtime-ticket-consumer.port.js';
+import type { RealtimeConnectionUser } from '#platform/realtime/connection/realtime-ticket-consumer.port.js';
 import { ChatSubscriptionQueryService } from '../queries/chat-subscription-query.service.js';
 
 /** Chat thread subscription admission; the connection ticket is consumed by the auth-bound platform port. */

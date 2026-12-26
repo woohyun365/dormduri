@@ -1,25 +1,25 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { userAccountDisposalTask } from '../../../src/account-lifecycle/retention/user-account-disposal.task.js';
-import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
-import { SAFETY_RECORD_DISPOSAL_TASKS } from '../../../src/social-safety/retention/safety-record-disposal.tasks.js';
-import { userNotificationDisposalTask } from '../../../src/notifications/retention/user-notification-disposal.task.js';
-import { userBlockDisposalTask } from '../../../src/social-safety/blocks/retention/user-block-disposal.task.js';
-import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../../../src/support/retention/support-ticket-disposal.tasks.js';
-import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
-import { RETENTION_MODEL_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.models.js';
-import { RETENTION_OUTSIDE_DATABASE_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.outside-database.js';
-import { ONE_YEAR_DAYS } from '../../../src/retention/catalogue/retention-periods.js';
+import { userAccountDisposalTask } from '#user/account-lifecycle/retention/user-account-disposal.task.js';
+import { AuthRetentionDisposalTasks } from '#user/auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import { SAFETY_RECORD_DISPOSAL_TASKS } from '#safety/retention/safety-record-disposal.tasks.js';
+import { userNotificationDisposalTask } from '#engagement/notifications/retention/user-notification-disposal.task.js';
+import { userBlockDisposalTask } from '#safety/blocks/retention/user-block-disposal.task.js';
+import { SUPPORT_TICKET_DISPOSAL_TASKS } from '#engagement/support/retention/support-ticket-disposal.tasks.js';
+import { RETENTION_CORE_DISPOSAL_TASKS } from '#compliance/retention/application/retention-core-disposal.tasks.js';
+import { RETENTION_MODEL_CATALOGUE } from '#compliance/retention/catalogue/retention-catalogue.models.js';
+import { RETENTION_OUTSIDE_DATABASE_CATALOGUE } from '#compliance/retention/catalogue/retention-catalogue.outside-database.js';
+import { ONE_YEAR_DAYS } from '#compliance/retention/catalogue/retention-periods.js';
 import type {
   RetentionModelEntry,
   RetentionOutsideDatabaseEntry,
-} from '../../../src/retention/catalogue/retention-catalogue.types.js';
+} from '#compliance/retention/catalogue/retention-catalogue.types.js';
 import {
   PRISMA_SCHEMA_PATH,
   readRoleGrantMatrix,
   type RoleGrantMatrixRow,
-} from '../../support/database/role-grant-inputs.js';
+} from '#api-test/support/database/role-grant-inputs.js';
 
 // The retention catalogue (src/retention/catalogue) is the machine-readable retention rule. These checks keep it equal
 // to the schema, the role grant matrix, the policy table and the privacy policy draft, and each check has a positive

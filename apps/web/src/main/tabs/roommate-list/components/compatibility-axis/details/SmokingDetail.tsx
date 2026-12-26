@@ -151,7 +151,7 @@ export function SmokingToleranceImpactCard({
             className="w-full table-fixed border-collapse"
             aria-label="나의 흡연 허용 기준과 상대 흡연 여부 조합표"
           >
-            <caption className="sr-only">나의 흡연 허용 기준과 상대 흡연 여부를 보여줘요.</caption>
+            <caption className="sr-only">나의 흡연 허용 기준과 상대 흡연 여부를 보여 줘요.</caption>
             <thead>
               <tr>
                 <th

@@ -161,7 +161,7 @@ export const PastOpened: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole('button', { name: /2026학년도 2학기 시즌/ }));
     await expect(
-      await screen.findByRole('link', { name: /7월 1일에 본 프로필/ }, { timeout: 3000 }),
+      await screen.findByRole('link', { name: /프로필 · 탈퇴한 사용자/ }, { timeout: 3000 }),
     ).toBeVisible();
   },
 };

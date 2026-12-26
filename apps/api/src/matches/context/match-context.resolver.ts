@@ -1,8 +1,8 @@
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   findActiveMemberContext,
   findMemberContext,
-} from '../../members/context/member-context.reader.js';
+} from '#user/members/context/member-context.reader.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import type {
   CurrentSeasonParticipantRecord,

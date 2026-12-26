@@ -5,8 +5,8 @@ import type {
   UpdateCurrentUserResponse,
 } from '@repo/shared/current-user';
 import { createDismissOnboardingNoticeCommand } from '../../accounts/onboarding/dismiss-onboarding-notice.command.js';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { DisplayIdentityNicknamePolicyService } from '../identity/display/display-identity-nickname-policy.service.js';
 import { ReplacedNicknamePolicy } from '../identity/display/replaced-nickname.policy.js';
 import { IdentityEditLockRegistry } from '../ports/identity-edit-lock.port.js';

@@ -10,28 +10,28 @@ import {
 } from '@repo/notifications-contract';
 import { notificationSourceEventKeys } from '@repo/notifications-data-access';
 import { replyToSupportTicket } from '@repo/support-data-access';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
-import { ChatService } from '../../../src/chat/application/chat.service.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
+import { ChatService } from '#matching/chat/application/chat.service.js';
 import {
   NOTIFICATION_REALTIME_PUBLISHER,
   type NotificationRealtimePublisherPort,
-} from '../../../src/notifications/application/ports/notification-realtime-publisher.port.js';
+} from '#engagement/notifications/application/ports/notification-realtime-publisher.port.js';
 import {
   NOTIFICATION_WRITER,
   type NotificationWriterPort,
-} from '../../../src/notifications/application/ports/notification-writer.port.js';
-import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
-import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../../src/privacy/deidentification/deidentified-display.policy.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
-import { expectPrismaQueryBudget } from '../_support/integration-query-budget.js';
+} from '#engagement/notifications/application/ports/notification-writer.port.js';
+import { NotificationOutboxDispatcherService } from '#engagement/notifications/outbox/notification-dispatcher.service.js';
+import { DEIDENTIFIED_USER_DISPLAY_NAME } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
+import { expectPrismaQueryBudget } from '#api-test/integration/_support/integration-query-budget.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 type SendConversationMessageRequest = {
   targetUserId: string;

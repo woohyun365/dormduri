@@ -7,13 +7,12 @@ import { ReportDetailScreen } from './ReportDetailScreen';
 const report: ReportDetail = {
   id: 'r3',
   targetType: 'MATCH_REQUEST',
-  targetLabel: '11월 27일에 받은 요청',
+  targetLabel: '푸른고래님',
   reason: 'HATE_OR_DISCRIMINATION',
   receivedAt: '11월 28일',
   stage: 'IN_REVIEW',
   seasonLabel: '2027학년도 1학기 시즌',
   detail: null,
-  attachmentCount: 0,
   block: 'none',
   stages: { RECEIVED: '11월 28일', IN_REVIEW: '11월 29일', RESOLVED: null },
   result: null,
@@ -55,6 +54,21 @@ describe('ReportDetailScreen', () => {
     expect(screen.queryByText('처리 결과')).toBeNull();
     expect(screen.queryByRole('link', { name: '결과에 이의 신청' })).toBeNull();
     expect(screen.getByText('남긴 설명이 없어요')).toBeVisible();
+  });
+
+  it('says whom and why the member reported, and has no line for attachments', () => {
+    render(<ReportDetailScreen report={ready(report)} unreadCount={0} />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: '매칭 요청 · 푸른고래님 신고' }),
+    ).toBeVisible();
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      '신고한 것',
+      '사유',
+      '내가 쓴 설명',
+      '함께 한 차단',
+      '시즌',
+    ]);
   });
 
   it('leaves out the review of a report resolved without one', () => {

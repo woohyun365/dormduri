@@ -1,4 +1,4 @@
-import { badRequestError, conflictError } from '../../platform/http/api-error.js';
+import { badRequestError, conflictError } from '#platform/http/api-error.js';
 import type {
   AccountDeletionParticipation,
   AccountDeletionSeason,

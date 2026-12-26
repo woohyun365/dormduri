@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { ParticipantEnforcementHoldSourceRegistry } from '../../account-lifecycle/ports/account-deletion-hold-source.port.js';
-import { AccountDeletionSeasonRegistry } from '../../account-lifecycle/ports/account-deletion-season.port.js';
+import { ParticipantEnforcementHoldSourceRegistry } from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
+import { AccountDeletionSeasonRegistry } from '#user/account-lifecycle/ports/account-deletion-season.port.js';
 import { SEASON_CONTEXT_PORT } from '../../seasons/ports/season-context.port.js';
 import { AccountDeletionSeasonQuery } from './account-deletion-season.query.js';
 import { SeasonParticipantAccountDeletionRegistration } from './account-deletion.registration.js';

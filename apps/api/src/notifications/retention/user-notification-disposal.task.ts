@@ -1,6 +1,9 @@
 import { disposeExpiredUserNotifications } from '@repo/database/sql';
-import { ONE_YEAR_DAYS, RETENTION_DAY_MS } from '../../retention/catalogue/retention-periods.js';
-import type { RetentionDisposalTask } from '../../retention/disposal/retention-disposal-task.js';
+import {
+  ONE_YEAR_DAYS,
+  RETENTION_DAY_MS,
+} from '#compliance/retention/catalogue/retention-periods.js';
+import type { RetentionDisposalTask } from '#compliance/retention/disposal/retention-disposal-task.js';
 
 const RETENTION_MS = ONE_YEAR_DAYS * RETENTION_DAY_MS;
 

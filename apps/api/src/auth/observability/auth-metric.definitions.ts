@@ -1,4 +1,4 @@
-import type { DomainMetricDefinition } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricDefinition } from '#platform/observability/metrics/domain-metrics.port.js';
 
 export const AUTH_METRIC_DEFINITIONS = [
   counter(
@@ -24,6 +24,11 @@ export const AUTH_METRIC_DEFINITIONS = [
   counter(
     'api_auth_login_throttle_total',
     'Total login network throttle rejections by bounded scope.',
+    ['scope'],
+  ),
+  counter(
+    'api_auth_member_throttle_total',
+    'Total refused requests with a member session by bounded limit scope.',
     ['scope'],
   ),
   histogram(

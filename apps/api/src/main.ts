@@ -2,7 +2,7 @@ import type { ConfigType } from '@nestjs/config';
 import {
   describeRuntimeEnvironmentPreparationFailure,
   prepareRuntimeEnvironment,
-} from './platform/runtime/bootstrap/prepare-runtime-environment.js';
+} from './app/bootstrap/prepare-runtime-environment.js';
 
 async function bootstrap() {
   await prepareRuntimeEnvironment(process.env);
@@ -22,18 +22,18 @@ async function bootstrap() {
     { listenToProcessSignals },
   ] = await Promise.all([
     import('@nestjs/core'),
-    import('./app.module.js'),
-    import('./platform/runtime/app.config.js'),
-    import('./platform/http/http.config.js'),
-    import('./platform/http/http-adapter.js'),
-    import('./platform/observability/logging/app-logger.service.js'),
-    import('./platform/http/http-runtime.js'),
-    import('./realtime/realtime-platform.config.js'),
-    import('./realtime/transport/realtime-io.adapter.js'),
-    import('./realtime/observability/realtime.metrics.js'),
-    import('./realtime/transport/realtime-cluster-adapter.service.js'),
-    import('./background-jobs/background-job-lock.service.js'),
-    import('./background-jobs/hand-over-signal.js'),
+    import('./app/app.module.js'),
+    import('#platform/runtime/app.config.js'),
+    import('#platform/http/http.config.js'),
+    import('#platform/http/http-adapter.js'),
+    import('#platform/observability/logging/app-logger.service.js'),
+    import('#platform/http/http-runtime.js'),
+    import('#platform/realtime/realtime-platform.config.js'),
+    import('#platform/realtime/transport/realtime-io.adapter.js'),
+    import('#platform/realtime/observability/realtime.metrics.js'),
+    import('#platform/realtime/transport/realtime-cluster-adapter.service.js'),
+    import('#platform/background-jobs/background-job-lock.service.js'),
+    import('#platform/background-jobs/hand-over-signal.js'),
   ]);
   // The adapter reads the trust-proxy env with the HTTP config reader, after the environment is prepared.
   const httpAdapter = createHttpAdapter(readHttpTrustProxy(process.env));

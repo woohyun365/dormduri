@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
-import { findMemberWithdrawnAt } from '../../../members/context/member-context.reader.js';
-import { settleRegistrationBlockTx } from '../../../retention/registration-blocks/registration-block.repository.js';
+import { findMemberWithdrawnAt } from '#user/members/context/member-context.reader.js';
+import { settleRegistrationBlockTx } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 import { hasOpenReportReceivedBeforeTx } from '../../reports/retention/open-report-target.query.js';
 import {
   mayCreateRegistrationBlock,
@@ -10,6 +10,7 @@ import { safetyRegistrationBlockSource } from './withdrawal-registration-block.q
 
 /**
  * Decides again whether a withdrawn member's email may open a new account, after a report about them closed
+ * or a measure against them was lifted
  * (incident-enforcement.md IE-R5): the sanctions in force count whenever they were made, but an open report counts only
  * when it came before the withdrawal, so a report made later never blocks by itself.
  */

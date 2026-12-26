@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AccountDeletionPortsModule } from '../account-lifecycle/ports/account-deletion-ports.module.js';
+import { AccountDeletionPortsModule } from '#user/account-lifecycle/ports/account-deletion-ports.module.js';
 import { BlockModule } from './blocks/block.module.js';
 import { EnforcementNoticeModule } from './enforcements/enforcement-notice.module.js';
 import { SafetyRecordModule } from './records/safety-record.module.js';

@@ -18,7 +18,7 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 block, 
 - `retention/`: 탈퇴한 회원의 보존 요청(`SafetyRetentionRequest`)과 신고·제재 기록의 파기다. 요청은 접수 transaction(보류 걸기)과 백오피스의 신고 종결과 조치 취소·복원(보류 풀기·재가입 제한 다시 정하기)이 남긴다. retention sweep이 걸기와 재가입 제한은 `safety-retention-request.task.ts`로, 풀기는 그다음 `safety-hold-release-request.task.ts`로 처리한다. 보류를 걸고 푸는 code는 retention의 `requests/`가 소유한다. `account-deletion-sources.registration.ts`는 탈퇴가 읽는 신고 원천, 제재·임시조치 장부 원천과 재가입 제한 판단을 account-lifecycle의 port에 등록한다. `safety-record-disposal.tasks.ts`는 3년이 지난 신고·제재·임시조치를 지운다(`docs/policies/data-retention.md` DR-R5). 끝나지 않은 신고와 제재, 끝나지 않은 보류의 근거인 신고는 남는다.
 - `records/`: 기록 요약 slice다. 수는 `reports`·`enforcements` repository가 센다.
 - `queries/`: 신고·조치 기록이 함께 쓰는 시즌 이름 조회(`record-season.query.ts`)와 본인 이의 문의 조회(`member-appeal.query.ts`).
-- child `contracts/`: API/shared contract regression spec은 root가 아니라 `blocks/contracts/`가 소유하고, 신고 contract regression spec은 `packages/safety/contract/test/contracts`가 소유한다. Architecture-wide layout specs는 `apps/api/src/architecture`를 우선한다.
+- Contract regression spec: block은 `packages/shared/test/contracts/social-safety/block-contract.spec.ts`가, 신고는 `packages/safety/contract/test/contracts`가 소유한다.
 
 ## Hard rules
 
@@ -32,8 +32,8 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 block, 
 
 ## Architecture guard
 
-- `apps/api/src/architecture/social-safety/social-safety-boundary.spec.ts`가 concrete service import, direct chat persistence, participant projection direct mutation, retained vault disclosure import를 금지한다.
-- Shared/API contract specs는 child `contracts/` 아래에서 고정한다.
+- 다른 context의 안쪽(service·persistence·보존 vault)을 import하는 것은 `apps/api/test/architecture/contexts/context-graph.spec.ts`가 막는다. Chat의 persistence와 구체 service를
+  쓰지 않는 것은 `apps/api/test/architecture/cross-domain/chat-boundary.spec.ts`도 본다.
 
 ## Where to change
 
@@ -45,7 +45,11 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 block, 
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api test -- src/social-safety/blocks/contracts/block-contract.spec.ts src/architecture/social-safety/social-safety-boundary.spec.ts
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
+  src/social-safety \
+  test/architecture/contexts/context-graph.spec.ts \
+  test/architecture/cross-domain/chat-boundary.spec.ts
+pnpm --dir packages/shared exec vitest run test/contracts/social-safety
 pnpm api:typecheck
 git diff --check
 ```

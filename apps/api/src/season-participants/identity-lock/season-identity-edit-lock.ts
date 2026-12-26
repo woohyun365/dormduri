@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   IdentityEditLockRegistry,
   type IdentityEditLockPort,
-} from '../../profiles/ports/identity-edit-lock.port.js';
+} from '#user/profiles/ports/identity-edit-lock.port.js';
 import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,

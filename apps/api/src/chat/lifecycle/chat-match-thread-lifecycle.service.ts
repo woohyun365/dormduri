@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   ConversationThreadLifecycleEventReason,
   ConversationThreadLifecycleEventType,
@@ -11,7 +11,7 @@ import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,
 } from '../../seasons/ports/season-context.port.js';
-import { formatKstDate } from '../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import {
   normalizeSeasonRuntimeRow,
   toCurrentSeasonResponse,

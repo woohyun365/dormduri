@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { findUserWithDisplayIdentity } from '../../accounts/records/user-with-display-identity.reader.js';
 import type { UserWithDisplayIdentityRecord } from '../../accounts/records/user-with-display-identity.select.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 
 @Injectable()
 export class CurrentUserQuery {

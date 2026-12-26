@@ -1,32 +1,32 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import {
   CHAT_MATCH_THREAD_LIFECYCLE_PORT,
   type ChatMatchThreadLifecyclePort,
-} from '../../../src/chat/application/ports/chat-match-thread-lifecycle.port.js';
-import { ActiveMatchLifecycleEventWriter } from '../../../src/matches/active/lifecycle-events/active-match-lifecycle-event.writer.js';
-import { ActiveMatchViewQuery } from '../../../src/matches/active/queries/active-match-view.query.js';
-import { AcceptMatchRequestCommand } from '../../../src/matches/requests/commands/accept-match-request.command.js';
-import { CreateMatchRequestCommand } from '../../../src/matches/requests/commands/create-match-request.command.js';
-import { MatchRequestCreationEvaluator } from '../../../src/matches/requests/eligibility/match-request-creation.evaluator.js';
-import { MatchRequestAcceptanceRepository } from '../../../src/matches/requests/persistence/match-request-acceptance.repository.js';
-import { MatchRequestRepository } from '../../../src/matches/requests/persistence/match-request.repository.js';
-import type { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { SeasonParticipantsService } from '../../../src/season-participants/application/season-participants.service.js';
+} from '#matching/chat/application/ports/chat-match-thread-lifecycle.port.js';
+import { ActiveMatchLifecycleEventWriter } from '#matching/matches/active/lifecycle-events/active-match-lifecycle-event.writer.js';
+import { ActiveMatchViewQuery } from '#matching/matches/active/queries/active-match-view.query.js';
+import { AcceptMatchRequestCommand } from '#matching/matches/requests/commands/accept-match-request.command.js';
+import { CreateMatchRequestCommand } from '#matching/matches/requests/commands/create-match-request.command.js';
+import { MatchRequestCreationEvaluator } from '#matching/matches/requests/eligibility/match-request-creation.evaluator.js';
+import { MatchRequestAcceptanceRepository } from '#matching/matches/requests/persistence/match-request-acceptance.repository.js';
+import { MatchRequestRepository } from '#matching/matches/requests/persistence/match-request.repository.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
 import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,
-} from '../../../src/seasons/ports/season-context.port.js';
-import { CreateBlockCommand } from '../../../src/social-safety/blocks/commands/create-block.command.js';
-import { BlockTargetPolicyEvaluator } from '../../../src/social-safety/blocks/policies/block-target-policy.evaluator.js';
-import { BlockPresenter } from '../../../src/social-safety/blocks/presenters/block.presenter.js';
-import { BlockRepository } from '../../../src/social-safety/blocks/repositories/block.repository.js';
-import { BlockSideEffectService } from '../../../src/social-safety/blocks/side-effects/block-side-effect.service.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#matching/seasons/ports/season-context.port.js';
+import { CreateBlockCommand } from '#safety/blocks/commands/create-block.command.js';
+import { BlockTargetPolicyEvaluator } from '#safety/blocks/policies/block-target-policy.evaluator.js';
+import { BlockPresenter } from '#safety/blocks/presenters/block.presenter.js';
+import { BlockRepository } from '#safety/blocks/repositories/block.repository.js';
+import { BlockSideEffectService } from '#safety/blocks/side-effects/block-side-effect.service.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 const SEASON_ID = 'season-integration';
 const DAY_MS = 24 * 60 * 60 * 1_000;

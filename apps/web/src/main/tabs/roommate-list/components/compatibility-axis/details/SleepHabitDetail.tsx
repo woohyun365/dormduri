@@ -217,7 +217,7 @@ export function SleepHabitSensitivityImpactCard({
             aria-label="나의 잠귀와 상대 잠버릇 조합표"
           >
             <caption className="sr-only">
-              나의 잠귀 민감도와 상대 잠버릇의 현재 조합을 보여줘요.
+              나의 잠귀 민감도와 상대 잠버릇의 현재 조합을 보여 줘요.
             </caption>
             <thead>
               <tr>

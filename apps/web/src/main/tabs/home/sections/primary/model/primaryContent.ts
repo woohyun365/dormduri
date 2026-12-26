@@ -51,7 +51,7 @@ export function resolvePrimaryContent({
     return {
       eyebrow: '운영 준비',
       title: '서비스 운영 준비 중이에요',
-      body: `${viewModel.campusName} 캠퍼스는 현재 서비스 운영 준비 중이에요. 계정 정보는 확인할 수 있고, 운영이 열리면 홈에서 시즌 안내를 보여드릴게요.`,
+      body: `${viewModel.campusName} 캠퍼스는 현재 서비스 운영 준비 중이에요. 계정 정보는 확인할 수 있고, 운영이 열리면 홈에서 시즌 안내를 보여 드릴게요.`,
       icon: ShieldAlert,
       tone: 'slate',
       action: { label: '내 정보 확인', icon: UserRound, onClick: goProfile },
@@ -735,7 +735,7 @@ function buildSeasonOpenBlockedContent({
       action: { label: '입력 내용 확인', icon: UserRound, onClick: goProfile },
       steps,
       dateRows,
-      notice: { tone: 'warning', text: '운영 안내가 필요하면 관리자 공지를 확인해주세요.' },
+      notice: { tone: 'warning', text: '운영 안내가 필요하면 관리자 공지를 확인해 주세요.' },
     };
   }
 
@@ -748,7 +748,7 @@ function buildSeasonOpenBlockedContent({
       tone: 'slate',
       steps,
       dateRows,
-      notice: { tone: 'warning', text: '시즌 재참여가 필요한 경우에 문의하기를 이용해주세요.' },
+      notice: { tone: 'warning', text: '시즌 재참여가 필요한 경우에 문의하기를 이용해 주세요.' },
     };
   }
 
@@ -767,7 +767,7 @@ function buildSeasonOpenBlockedContent({
   return {
     eyebrow: `${phaseLabel} · 확인 필요`,
     title: '시즌 참여 신청 상태를 확인해요',
-    body: '현재 상태에서는 바로 시즌 참여 신청을 마칠 수 없어요. 필요한 정보를 확인해주세요.',
+    body: '현재 상태에서는 바로 시즌 참여 신청을 마칠 수 없어요. 필요한 정보를 확인해 주세요.',
     icon: Info,
     tone: 'amber',
     action: canRetryDormitory

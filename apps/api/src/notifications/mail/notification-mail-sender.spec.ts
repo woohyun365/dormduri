@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type emailConfig from '../../platform/mail/email.config.js';
+import type emailConfig from '#platform/mail/email.config.js';
 import type { ConfigType } from '@nestjs/config';
 import {
   SesNotificationMailSender,

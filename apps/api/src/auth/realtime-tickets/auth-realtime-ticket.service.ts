@@ -4,7 +4,7 @@ import { realtimeTicketSchema, type RealtimeTicketResponse } from '@repo/shared/
 import type {
   RealtimeConnectionUser,
   RealtimeTicketConsumerPort,
-} from '../../realtime/connection/realtime-ticket-consumer.port.js';
+} from '#platform/realtime/connection/realtime-ticket-consumer.port.js';
 import { CurrentSessionQuery } from '../sessions/current-session.query.js';
 import { hashOpaqueToken } from '../sessions/opaque-token.js';
 import { AuthRealtimeTicketRepository } from './auth-realtime-ticket.repository.js';

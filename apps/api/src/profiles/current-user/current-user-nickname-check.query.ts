@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { CurrentUserNicknameCheckResponse } from '@repo/account-contract';
-import { PrismaService } from '../../platform/database/prisma.service.js';
-import { tooManyRequestsError } from '../../platform/http/api-error.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { tooManyRequestsError } from '#platform/http/api-error.js';
 import {
   DisplayIdentityNicknamePolicyError,
   DisplayIdentityNicknamePolicyService,

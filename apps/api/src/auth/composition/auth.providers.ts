@@ -1,7 +1,8 @@
 import type { Provider } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import emailConfig from '../../platform/mail/email.config.js';
+import emailConfig from '#platform/mail/email.config.js';
+import { AccountRequestThrottlerGuard } from '../access/account-request-throttler.guard.js';
 import { AuthenticatedUserGuard } from '../access/authenticated-user.guard.js';
 import {
   EMAIL_SENDER,
@@ -33,7 +34,7 @@ import { LoginAttemptRepository } from '../login-attempts/account-lock/login-att
 import { RecordLoginFailureCommand } from '../login-attempts/account-lock/record-login-failure.command.js';
 import { AuthRealtimeTicketRepository } from '../realtime-tickets/auth-realtime-ticket.repository.js';
 import { AuthRealtimeTicketService } from '../realtime-tickets/auth-realtime-ticket.service.js';
-import { REALTIME_TICKET_CONSUMER_PORT } from '../../realtime/connection/realtime-ticket-consumer.port.js';
+import { REALTIME_TICKET_CONSUMER_PORT } from '#platform/realtime/connection/realtime-ticket-consumer.port.js';
 import { AuthSecurityEventRepository } from '../security-events/auth-security-event.repository.js';
 import { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
 import { AccountSessionEndSignal } from '../sessions/account-session-end-signal.js';
@@ -51,7 +52,7 @@ import { ListSessionsQuery } from '../sessions/list-sessions.query.js';
 import { RevokeOtherSessionCommand } from '../sessions/revoke-other-session.command.js';
 import { RevokeOtherDevicesCommand } from '../sessions/revoke-other-devices.command.js';
 import { RealtimeConnectionStandingQuery } from '../sessions/realtime-connection-standing.query.js';
-import { REALTIME_CONNECTION_STANDING_PORT } from '../../realtime/lifetime/realtime-connection-standing.port.js';
+import { REALTIME_CONNECTION_STANDING_PORT } from '#platform/realtime/lifetime/realtime-connection-standing.port.js';
 import { AuthVerificationEligibilityQuery } from '../verification/auth-verification-eligibility.query.js';
 import { AuthVerificationUseCases } from '../verification/auth-verification-use-cases.service.js';
 import { AuthVerificationService } from '../verification/auth-verification.service.js';
@@ -185,6 +186,11 @@ export const AUTH_ACCESS_PROVIDERS: Provider[] = [
   {
     provide: APP_GUARD,
     useClass: AuthenticatedUserGuard,
+  },
+  // Last: it counts by the account the guard above confirmed.
+  {
+    provide: APP_GUARD,
+    useClass: AccountRequestThrottlerGuard,
   },
 ];
 

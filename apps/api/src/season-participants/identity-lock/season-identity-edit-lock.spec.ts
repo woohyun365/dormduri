@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { IdentityEditLockRegistry } from '../../profiles/ports/identity-edit-lock.port.js';
+import { IdentityEditLockRegistry } from '#user/profiles/ports/identity-edit-lock.port.js';
 import {
   SeasonIdentityEditLock,
   SeasonIdentityEditLockRegistration,

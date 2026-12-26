@@ -227,7 +227,6 @@ export function maybeRunWriteMix(target, tags = {}) {
       targetId: actor.targetUserId,
       reason: 'OTHER',
       detail: 'stress report detail',
-      evidenceAttachmentIds: [],
       falseReportDisclaimerAccepted: true,
     },
     { ...writeTags, endpoint: 'report-create' },

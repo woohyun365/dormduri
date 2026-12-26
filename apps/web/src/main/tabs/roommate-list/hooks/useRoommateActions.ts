@@ -239,7 +239,6 @@ export function useRoommateActions(options: UseRoommateActionsOptions): UseRoomm
             targetId: target.targetUserId,
             reason: input.reason,
             detail: normalizeNullableText(input.detail),
-            evidenceAttachmentIds: [],
             optionalAction: input.optionalBlock === true ? 'BLOCK_TARGET' : null,
             falseReportDisclaimerAccepted: true,
           },

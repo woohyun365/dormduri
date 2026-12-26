@@ -29,6 +29,8 @@ const AGENT_IMPORTED_PRODUCT_MODULES = {
   ],
 };
 const RUNTIME_LOADED = {
+  // The CI target list of a change (evidence-selector ci-targets).
+  'scripts/ci/lanes/ci-plan.mjs': ['planComparison'],
   'scripts/ci/lanes/classify-changes.mjs': ['classifyChanges'],
   'scripts/ci/lanes/repo-policy-test-files.mjs': ['discoverScriptTests', 'testSuite'],
 };

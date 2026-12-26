@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import type { ArchiveJobTarget } from '@repo/database/enums';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { RetainedVaultOwnerOptions } from '../vault/retained-vault.service.js';
 
 export const DEFAULT_ARCHIVE_JOB_MAX_ATTEMPTS = 5;

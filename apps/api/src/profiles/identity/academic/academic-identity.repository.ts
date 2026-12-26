@@ -1,7 +1,7 @@
 import type { UpdateCurrentUserAcademicIdentityRequest } from '@repo/account-contract';
 import { hasSeasonRegistration } from '@repo/account-data-access';
 import type { Prisma } from '@repo/database/client';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type {
   UserAcademicIdentityRecord,
   UserWithDisplayIdentityRecord,

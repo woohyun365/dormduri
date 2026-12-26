@@ -250,8 +250,6 @@ ReportCase,reason,operational
 ReportCase,riskTier,operational
 ReportCase,status,operational
 ReportCase,detail,content
-ReportCase,evidenceAttachmentIds,reference
-ReportCase,evidenceAttachmentPolicy,operational
 ReportCase,optionalBlockRequested,operational
 ReportCase,optionalBlockResult,operational
 ReportCase,falseReportDisclaimerAcceptedAt,operational

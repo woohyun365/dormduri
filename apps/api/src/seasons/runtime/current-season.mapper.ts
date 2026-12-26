@@ -1,7 +1,7 @@
 import type { SeasonRuntimeOverride } from '@repo/shared/season/runtime';
 import { dormitoryPublicSummarySchema } from '@repo/shared/dormitory';
 import { toDateOnlyString } from '@repo/shared/date';
-import { calcDaysUntilDate } from '../../platform/time/kst-date.js';
+import { calcDaysUntilDate } from '#platform/time/kst-date.js';
 import {
   getEffectiveSeasonState,
   hasActiveSeasonOverride,

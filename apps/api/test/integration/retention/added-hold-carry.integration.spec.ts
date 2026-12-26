@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { placeRetentionHoldTx, releaseRetentionHoldTx } from '@repo/retention-data-access';
-import { ensureRetentionCaseTx } from '../../../src/retention/vault/retention-case.repository.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+import { ensureRetentionCaseTx } from '#compliance/retention/vault/retention-case.repository.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 // A hold that was added to a withdrawn member's anchor covers the rows archived after it, under the same case, so one
 // release ends all of them (data-retention.md, the section on legal holds, reports and disputes). The withdrawal's own

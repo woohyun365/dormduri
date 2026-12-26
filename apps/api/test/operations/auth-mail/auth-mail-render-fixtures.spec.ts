@@ -2,9 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { legalDocumentKindSchema } from '@repo/legal-contract';
 import { describe, expect, it } from 'vitest';
-import type { AuthMailInput } from '../../../src/auth/mail/auth-mail-content.js';
-import { legalRevisionNoticeMailInput } from '../../../src/auth/mail/auth-mail-legal-notice.js';
-import { renderAuthMail } from '../../../src/auth/mail/auth-mail-render.js';
+import type { AuthMailInput } from '#user/auth/mail/auth-mail-content.js';
+import { legalRevisionNoticeMailInput } from '#user/auth/mail/auth-mail-legal-notice.js';
+import { renderAuthMail } from '#user/auth/mail/auth-mail-render.js';
 
 // The rendered mails kept for the Web mail preview stories: each confirmed mail as renderAuthMail
 // sends it (subject, HTML and text part), one JSON file per mail in src/auth/mail/__fixtures__ beside

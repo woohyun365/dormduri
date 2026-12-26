@@ -7,7 +7,7 @@ import {
   CLOSED_REPORT_STATUSES,
   OPEN_REPORT_STATUSES,
 } from '../policies/report-open-status.policy.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 
 export const reportCaseRecordSelect = {
   id: true,
@@ -24,8 +24,6 @@ export const reportCaseRecordSelect = {
   riskTier: true,
   status: true,
   detail: true,
-  evidenceAttachmentIds: true,
-  evidenceAttachmentPolicy: true,
   optionalBlockRequested: true,
   optionalBlockResult: true,
   falseReportDisclaimerAcceptedAt: true,
@@ -45,6 +43,8 @@ export const reportListRecordSelect = {
   targetType: true,
   reason: true,
   status: true,
+  targetUserId: true,
+  targetParticipantId: true,
   targetSnapshot: true,
   receivedAt: true,
   reviewStartedAt: true,
@@ -60,7 +60,6 @@ export const reportDetailRecordSelect = {
   ...reportListRecordSelect,
   seasonId: true,
   detail: true,
-  evidenceAttachmentIds: true,
   optionalBlockResult: true,
 } as const satisfies Prisma.ReportCaseSelect;
 
@@ -172,8 +171,6 @@ export class ReportRepository {
     riskTier: ReportCaseRecord['riskTier'];
     status: ReportCaseRecord['status'];
     detail: string | null;
-    evidenceAttachmentIds: readonly string[];
-    evidenceAttachmentPolicy: string;
     optionalBlockRequested: boolean;
     falseReportDisclaimerAcceptedAt: Date;
     targetSnapshot: Prisma.InputJsonValue;
@@ -194,8 +191,6 @@ export class ReportRepository {
         riskTier: input.riskTier,
         status: input.status,
         detail: input.detail,
-        evidenceAttachmentIds: [...input.evidenceAttachmentIds],
-        evidenceAttachmentPolicy: input.evidenceAttachmentPolicy,
         optionalBlockRequested: input.optionalBlockRequested,
         falseReportDisclaimerAcceptedAt: input.falseReportDisclaimerAcceptedAt,
         targetSnapshot: input.targetSnapshot,

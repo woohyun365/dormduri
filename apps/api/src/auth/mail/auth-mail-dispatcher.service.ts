@@ -7,14 +7,14 @@ import {
   Optional,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
+import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
-} from '../../background-jobs/background-job-metrics.service.js';
+} from '#platform/background-jobs/background-job-metrics.service.js';
 import authConfig from '../config/auth.config.js';
-import { isLegalRevisionNoticeLive } from '../../legal/queries/legal-revision-notice.query.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { isLegalRevisionNoticeLive } from '#compliance/legal/queries/legal-revision-notice.query.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   EMAIL_SENDER,
   type EmailSendReceipt,
@@ -24,7 +24,7 @@ import {
   SesEmailSenderError,
   formatSesProviderErrorFields,
   isEmailProviderCategorizedError,
-} from '../../platform/mail/ses-email-error.js';
+} from '#platform/mail/ses-email-error.js';
 import { AuthMailEnvelopeReader } from './auth-mail-envelope-reader.service.js';
 import type { AuthMailEnvelope } from './auth-mail-envelope.types.js';
 import {

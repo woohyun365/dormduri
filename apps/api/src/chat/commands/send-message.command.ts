@@ -2,7 +2,7 @@ import type {
   SendConversationMessageRequest,
   SendConversationMessageResponse,
 } from '@repo/shared/chat';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import {
   ConversationThreadLifecycleActorType,
   ConversationThreadLifecycleEventReason,
@@ -13,7 +13,7 @@ import { buildParticipantPairIdentity } from '../../matches/persistence/match-pa
 import {
   isPrismaKnownRequestError,
   prismaErrorTargetIncludes,
-} from '../../platform/database/prisma-error.js';
+} from '#platform/database/prisma-error.js';
 import type { ChatUserContext } from '../application/chat-user-context.service.js';
 import { chatErrors } from '../errors/chat.errors.js';
 import { threadSelect, type ThreadRecord } from '../persistence/chat-thread.select.js';

@@ -4,17 +4,17 @@ import type { INestApplication } from '@nestjs/common';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BackgroundJobLockService } from '../../../src/background-jobs/background-job-lock.service.js';
-import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
-import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
-import { PrometheusRegistryService } from '../../../src/platform/observability/metrics/prometheus-registry.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
+import { LifecycleSweepService } from '../../../src/app/lifecycle/lifecycle-sweep.service.js';
+import { RetentionSweepScheduler } from '../../../src/app/lifecycle/retention-sweep.scheduler.js';
+import { PrometheusRegistryService } from '#platform/observability/metrics/prometheus-registry.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,
   type IntegrationDatabaseSandbox,
-} from '../_support/integration-db.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 
 /** Longer than the auth mail dispatcher interval (1 s) and the lock retry (1 s) together. */
 const SCHEDULED_RUNS_WINDOW_MS = 3_000;

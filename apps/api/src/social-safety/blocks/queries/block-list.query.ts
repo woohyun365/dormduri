@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../../members/context/member-context.reader.js';
+import { findMemberContext } from '#user/members/context/member-context.reader.js';
 import type { BlockListResponse, ListBlocksQuery } from '@repo/shared/social-safety/block';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
-import { currentSeasonParticipantSelect } from '../../../season-participants/participants/season-participant-records.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { currentSeasonParticipantSelect } from '#matching/season-participants/participants/season-participant-records.js';
 import { BlockPresenter, type BlockListItemView } from '../presenters/block.presenter.js';
 import { BlockRepository, type BlockListRecord } from '../repositories/block.repository.js';
 import { decodeBlockListCursor } from './block-list.cursor.js';
 import {
   activeMemberWhere,
   isWithdrawnMember,
-} from '../../../members/relations/member-relation.fragments.js';
+} from '#user/members/relations/member-relation.fragments.js';
 
 @Injectable()
 export class BlockListQuery {

@@ -68,7 +68,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 
 ### Worker count and RDS signals
 
-예약 retention sweep은 [작업 잠금](../background-jobs/README.md#작업-잠금)을 쥔 API 하나만 시작하므로 instance를 늘려도 worker concurrency는 하나다. 처리가 밀리면 아래 지표를 기준으로 batch size와 worker 분리를 정한다.
+예약 retention sweep은 [작업 잠금](../platform/background-jobs/README.md#작업-잠금)을 쥔 API 하나만 시작하므로 instance를 늘려도 worker concurrency는 하나다. 처리가 밀리면 아래 지표를 기준으로 batch size와 worker 분리를 정한다.
 
 - Queue/backlog: due archive count, manual review count, retry exhausted count, 파기 작업별 기한 초과 초.
 - Runtime: sweep duration, 작업별 지운 행 수·실패 수, retry/manual-review ratio, claim lease expiry frequency.
@@ -143,14 +143,14 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - Backlog snapshot, metric, alert candidate signal: `observability/`.
 - 봉인 key 읽기: `config/retention-keys.ts`. 봉투·HMAC·hold: `packages/retention/data-access`.
 - DB credential provider ownership: `apps/api/src/platform/database`.
-- Lifecycle cron/sweep trigger ownership: `apps/api/src/lifecycle`.
+- Lifecycle cron/sweep trigger ownership: `apps/api/src/app/lifecycle`.
 
 ## Useful verification
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/retention-boundary.spec.ts \
-  src/architecture/module-boundary.spec.ts \
+  test/architecture/domains/retention-boundary.spec.ts \
+  test/architecture/platform/module-boundary.spec.ts \
   src/retention
 pnpm api:typecheck
 pnpm exec prettier --check \

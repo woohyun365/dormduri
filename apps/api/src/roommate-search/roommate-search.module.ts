@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../auth/auth.module.js';
+import { AuthModule } from '#user/auth/auth.module.js';
 import { BookmarkModule } from '../bookmarks/bookmark.module.js';
 import { ChatModule } from '../chat/chat.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
-import { PrismaModule } from '../platform/database/prisma.module.js';
-import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
+import { DomainMetricDefinitionsModule } from '#platform/observability/metrics/domain-metric-definitions.module.js';
 import { PublicProfilesModule } from '../public-profiles/public-profiles.module.js';
 import { ROOMMATE_SEARCH_EXPORTS } from './composition/roommate-search.exports.js';
 import { ROOMMATE_SEARCH_PROVIDERS } from './composition/roommate-search.providers.js';

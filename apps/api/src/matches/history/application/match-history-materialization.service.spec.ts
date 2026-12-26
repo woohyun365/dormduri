@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { MatchHistoryRepository } from '../persistence/match-history.repository.js';
 import { MatchHistoryMaterializationService } from './match-history-materialization.service.js';
 
