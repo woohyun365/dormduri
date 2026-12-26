@@ -1,6 +1,6 @@
 'use client';
 
-import { Lock, SearchX, ShieldAlert } from 'lucide-react';
+import { ArrowUp, Lock, SearchX, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
@@ -360,7 +360,9 @@ function Message({
   );
 }
 
-// The box for a follow-up, under the answers. A missing one says so under the box and keeps the focus there.
+// The box for a follow-up, under the answers: on a phone one line at first with an arrow beside it to send it, on a wider
+// screen a large box with the button under it (Owner 2026-12-26 PC9-Q50, PC9-Q51). Enter is a new line everywhere. A
+// missing one says so under the box and keeps the focus there.
 function Reply({
   waiting,
   reply,
@@ -408,7 +410,6 @@ function Reply({
           }
           onReply?.(body.trim());
         }}
-        className="flex flex-col gap-3"
       >
         <TextAreaField
           label={copy.reply}
@@ -423,28 +424,29 @@ function Reply({
           placeholder={copy.replyPlaceholder}
           error={missing ? copy.replyMissing : undefined}
           areaRef={areaRef}
+          action={
+            <button
+              type="submit"
+              aria-disabled={pending ? 'true' : undefined}
+              className={`${primaryButton} max-sm:w-target-primary max-sm:rounded-panel max-sm:px-0 sm:px-6`}
+            >
+              <ArrowUp aria-hidden="true" className="size-5 shrink-0 sm:hidden" />
+              <span className="max-sm:sr-only">{pending ? copy.replySending : copy.replySend}</span>
+            </button>
+          }
         />
-        <div className="w-full sm:w-auto sm:self-end">
-          <button
-            type="submit"
-            aria-disabled={pending ? 'true' : undefined}
-            className={`${primaryButton} px-6`}
-          >
-            {pending ? copy.replySending : copy.replySend}
-          </button>
-        </div>
       </form>
     </PageSection>
   );
 }
 
-// The answer box's place in a closed inquiry: a lower gray box with a lock that says why nothing can be written, and the
+// The answer box's place in a closed inquiry: a gray box, on a phone as low as the box it stands for, with a lock that says why nothing can be written, and the
 // way to a new inquiry under it, which a suspended or banned member takes from the restriction's page instead.
 function LockedReply({ canWriteNew }: { canWriteNew: boolean }) {
   const copy = inquiryDetailCopy;
   return (
     <PageSection title={copy.reply}>
-      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted">
+      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted max-sm:min-h-target-primary max-sm:rounded-panel">
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
       </p>

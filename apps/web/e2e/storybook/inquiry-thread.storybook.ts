@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { longInquiry, resolvedInquiry } from '@/screens/support/__stories__/fixtures';
+import { inquiryDetailCopy } from '@/screens/support/model/supportCopy';
 import type { InquiryDetail } from '@/screens/support/model/supportRows';
 
 // The messages after an inquiry's text stand like a chat at every width (Owner 2026-12-26 PC9-Q49): the operators' on the
@@ -58,4 +59,83 @@ test('each message keeps an edge in forced colors', async ({ page }) => {
     expect(edge.width, body).toBe('1px');
     expect(edge.color, body).not.toMatch(/^rgba\(.*, 0\)$/);
   }
+});
+
+// The box for a follow-up (Owner 2026-12-26 PC9-Q50, PC9-Q51): on a phone it starts at one line with the send button
+// beside it, grows with what is written and scrolls inside from about seven lines; from sm it stays the large box with the
+// button under it. One box and one button serve both, so turning the phone keeps the words and the focus.
+const OPEN = 'support-page-inquirydetail--resolved';
+
+async function composer(page: Page) {
+  const box = page.getByRole('textbox', { name: inquiryDetailCopy.reply });
+  const send = page.getByRole('button', { name: inquiryDetailCopy.replySend, exact: true });
+  // Read at once: the page may scroll to the words being written.
+  const places = async () =>
+    box.evaluate(
+      (area, button) => ({
+        box: area.getBoundingClientRect().toJSON() as DOMRect,
+        send: button!.getBoundingClientRect().toJSON() as DOMRect,
+      }),
+      await send.elementHandle(),
+    );
+  return { box, send, places };
+}
+
+for (const width of [320, 390]) {
+  test(`the follow-up box grows from one line beside its button at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openStory(page, OPEN);
+    const { box, send, places } = await composer(page);
+    const bottom = ({ y, height }: { y: number; height: number }) => Math.round(y + height);
+
+    const empty = await places();
+    expect(empty.box.height).toBeLessThanOrEqual(48);
+    expect([empty.send.width, empty.send.height]).toEqual([44, 44]);
+    expect(empty.send.x).toBeGreaterThanOrEqual(empty.box.x + empty.box.width);
+
+    await box.pressSequentially('첫 줄');
+    await box.press('Enter');
+    await box.pressSequentially('둘째 줄');
+    await expect(box).toHaveValue('첫 줄\n둘째 줄');
+    const two = await places();
+    expect(two.box.height).toBeGreaterThan(empty.box.height);
+    expect(bottom(two.send)).toBe(bottom(two.box));
+
+    await box.fill(Array.from({ length: 20 }, (_, index) => `${index + 1}번째 줄`).join('\n'));
+    const long = await places();
+    expect(long.box.height).toBeLessThanOrEqual(200);
+    expect(bottom(long.send)).toBe(bottom(long.box));
+    expect(await box.evaluate((area) => area.scrollHeight > area.clientHeight)).toBe(true);
+
+    await box.fill('');
+    await send.click();
+    await expect(box).toHaveAccessibleDescription(inquiryDetailCopy.replyMissing);
+    await expect(box).toBeFocused();
+    const missing = await page
+      .getByText(inquiryDetailCopy.replyMissing)
+      .evaluate((words) => words.getBoundingClientRect().top);
+    expect(missing).toBeGreaterThanOrEqual(bottom((await places()).box));
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+}
+
+test('the follow-up box stays large on a laptop, and turning a phone keeps the words and the focus', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openStory(page, OPEN);
+  const { box, places } = await composer(page);
+  await box.fill('쓰던 글');
+  await expect(box).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(box).toHaveValue('쓰던 글');
+  await expect(box).toBeFocused();
+  const { box: area, send } = await places();
+  expect(area.height).toBeGreaterThanOrEqual(144);
+  expect(send.y).toBeGreaterThanOrEqual(area.y + area.height);
+  expect(Math.round(send.x + send.width)).toBe(Math.round(area.x + area.width));
 });
