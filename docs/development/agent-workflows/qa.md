@@ -50,10 +50,10 @@ mock이나 assertion으로 false positive가 생길 수 있습니다.
 - 여러 surface의 public contract 또는 CI/security gate
 - 테스트와 구현이 같은 잘못된 가정을 공유할 수 있다는 구체적 evidence
 
-이 검토는 첫 push·PR 전에 local commit에서 받고, 결과(PASS 또는 BLOCKED·남은 gap과 그 근거)를 PR에 기록합니다. 검토 뒤
-source가 바뀌면 아래 delta re-review(읽는 범위는 [리뷰 회차](#리뷰-회차)의 2회차 규칙)를 따르며, PASS 뒤 기계적 수정만 [PASS 뒤 처분](#pass-뒤-처분)으로 닫습니다. Hosted-only evidence가 필요한 예외는
-[Remote push budget](../github/branch-and-pr-strategy.md#remote-push-budget)을 따릅니다
-([PR과 merge](../github/branch-and-pr-strategy.md#pr과-merge)).
+이 검토는 local 검사가 통과한 commit을 push해 draft PR을 연 뒤 그 head에서 hosted CI와 함께 받고, 결과(PASS 또는 BLOCKED·남은 gap과 그
+근거)를 PR에 기록합니다. 검토 뒤 source가 바뀌면 아래 delta re-review(읽는 범위는 [리뷰 회차](#리뷰-회차)의 2회차 규칙)를 따르며, PASS 뒤
+기계적 수정만 [PASS 뒤 처분](#pass-뒤-처분)으로 닫습니다. Push하고 PR을 여는 순서는 [PR과 merge](../github/branch-and-pr-strategy.md#pr과-merge),
+push 횟수는 [Remote push budget](../github/branch-and-pr-strategy.md#remote-push-budget)을 따릅니다.
 
 단순 경로명, diff 크기, commit 수, AI 사용 여부만으로 추가 reviewer를 요구하지 않습니다. 오탈자·포맷 변경이나 위 신호
 없이 이미 검증 가능한 bounded 변경은 direct path로 targeted checks를 실행하고 `not-needed: 이유`를 남길 수 있습니다.

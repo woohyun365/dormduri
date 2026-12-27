@@ -35,9 +35,10 @@
    ("Some release(s) did not have a releaseTimestamp …")가 보이면 tag의 release timestamp를 받지 못한 run(Docker Hub tags API
    실패 등)에서 digest update가 대기 없이 올라왔을 수 있다
    ([자동 merge 경계](../../architecture/platform/dependency-automation.md#자동-merge-경계)).
-2. Security·patch·minor PR과 Docker image digest PR은 Renovate가 PR에 건 GitHub 자동 merge로 `CI summary`가 통과하고 `dev`에
-   최신이면 바로 squash merge된다. `dev`가 움직이면 Renovate가 시간대 안 run에서 branch를 rebase하고 CI가 다시 돈다. 사람은 이
-   PR을 merge하지 않는다.
+2. Security·patch·minor PR과 Docker image digest PR은 Renovate가 PR에 건 GitHub 자동 merge로 `CI summary`가 통과하면 바로 squash
+   merge된다. `dev`보다 뒤처진 branch도 merge되고, 그 사이 들어온 변경과 함께 깨지면 merge 뒤 `dev` push CI가 잡는다
+   ([`dev` push CI 실패](./branch-and-pr-strategy.md#dev-push-ci-실패)). `dev`가 움직이면 Renovate가 시간대 안 run에서 아직 열린
+   branch를 rebase하고 CI가 다시 돈다. 사람은 이 PR을 merge하지 않는다.
 3. Major와 pnpm 승인 줄은 [Dependency Dashboard #353](https://github.com/woohyun365/dormduri/issues/353)에서 한 후보만 체크해
    PR을 연다. pnpm은 아래 [pnpm package-manager 변경](#pnpm-package-manager-변경)의 비교를 먼저 한다.
    `Create all pending approval PRs at once`는 체크하지 않는다. 취약점을 고치는 version이 major뿐인 security update PR은
