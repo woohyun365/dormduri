@@ -1056,6 +1056,11 @@ for (const [name, responses, expected] of [
     ['invalid', 'input-apply'],
   ],
   [
+    'a failed input apply that reports a tree and a git directory',
+    { 'apply-inputs': { exitCode: 1, stdout: '{"tree":"abc","gitDir":"/work/eval-git-x"}' } },
+    ['invalid', 'input-apply'],
+  ],
+  [
     'a preflight failure reported with exit 0',
     { preflight: { exitCode: 0, stdout: '{"failures":["preflight-key"]}' } },
     ['invalid', 'preflight-key'],

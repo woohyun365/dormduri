@@ -24,7 +24,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -203,8 +202,8 @@ const insideCopy = (repo, target) => {
 };
 
 // git over the copy's files with the runner's git directory. The env is built here, so git reads no config, attributes,
-// excludes, hooks, index marks or replace refs of the copy or of HOME; of the copy only the files count, the
-// .gitignore and .gitattributes files among them. Returns stdout as bytes.
+// excludes, hooks, index marks or replace refs of the copy, of HOME or of the system; of the copy only the files count,
+// the .gitignore and .gitattributes files among them. Returns stdout as bytes.
 const recordGit = ({ repo, gitDir }, args, { input, indexFile } = {}) => {
   const result = run('git', args, {
     cwd: repo,
@@ -216,9 +215,7 @@ const recordGit = ({ repo, gitDir }, args, { input, indexFile } = {}) => {
       GIT_DIR: gitDir,
       GIT_WORK_TREE: repo,
       GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_ATTR_NOSYSTEM: '1',
-      GIT_NO_REPLACE_OBJECTS: '1',
       ...(indexFile && { GIT_INDEX_FILE: indexFile }),
     },
   });
@@ -230,8 +227,7 @@ const recordGit = ({ repo, gitDir }, args, { input, indexFile } = {}) => {
 // The entries of the copy's own index (`ls-files --stage` lines), read from a copy of it in the runner's git directory,
 // so the copy's config has no part in it. They hold the files that .gitignore excludes but the index has (tracked at the
 // base or added with `add -f`). An index that is missing or unreadable is an error: nothing else tells those files. The
-// directory entries of a sparse index are left out (their files are in the input tree), and the stages of a merge
-// conflict become one plain entry, since only the paths count here. latin1 keeps every path byte.
+// stages of a merge conflict become one plain entry, since only the paths count here. latin1 keeps every path byte.
 const copyIndexEntries = (record) => {
   const source = join(record.repo, '.git');
   const indexFile = join(record.gitDir, 'copy-index');
@@ -243,11 +239,10 @@ const copyIndexEntries = (record) => {
   } catch (error) {
     throw new InputError(`the index of the copy cannot be read (${error.code})`);
   }
-  const listed = recordGit(record, ['ls-files', '--stage', '--sparse', '-z'], { indexFile });
+  const listed = recordGit(record, ['ls-files', '--stage', '-z'], { indexFile });
   const entries = listed
     .toString('latin1')
     .split('\0')
-    .filter((entry) => !entry.startsWith('040000 '))
     .map((entry) => entry.replace(/^(\S+ \S+) [123]\t/u, '$1 0\t'));
   return Buffer.from(entries.join('\0'), 'latin1');
 };
@@ -256,7 +251,6 @@ const copyIndexEntries = (record) => {
 // there is one) and the copy's index entries, without their marks and file times, and `add -A` then sets every entry to
 // the file on disk: changed, removed and new files alike, and an excluded file only when an entry names it.
 const recordTree = (record, inputTree) => {
-  rmSync(join(record.gitDir, 'index'), { force: true });
   if (inputTree) recordGit(record, ['read-tree', inputTree]);
   recordGit(record, ['update-index', '-z', '--index-info'], { input: copyIndexEntries(record) });
   recordGit(record, ['add', '-A']);
@@ -287,7 +281,7 @@ function applyInputs({ repo }, stdin) {
   });
   // Made before the executor runs, so the input tree outlives whatever the executor does to the copy's objects.
   const record = { repo, gitDir: mkdtempSync(join(dirname(repo), 'eval-git-')) };
-  recordGit(record, ['init', '--quiet', '--template=']);
+  recordGit(record, ['init', '--quiet']);
   return { exitCode: 0, value: { tree: recordTree(record), gitDir: record.gitDir } };
 }
 

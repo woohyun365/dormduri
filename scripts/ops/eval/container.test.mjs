@@ -581,6 +581,24 @@ test('apply-inputs refuses targets that are not a file path inside the copy and 
   assert.equal(JSON.parse(unknownOption.stdout).error, 'unknown option --other');
 });
 
+test("apply-inputs applies a patch input and is an error with git's reason when it does not fit", async (t) => {
+  const { repo } = repository(t);
+  writeFileSync(join(repo, 'root.txt'), 'patched\n');
+  const patch = `${git(repo, 'diff')}\n`;
+  git(repo, 'checkout', '--quiet', '--', 'root.txt');
+  const apply = () =>
+    inContainer('apply-inputs', ['--repo', repo], {
+      stdin: JSON.stringify({
+        inputs: [{ kind: 'apply', target: null, contentBase64: encoded(patch) }],
+      }),
+    });
+  assert.equal((await apply()).exitCode, 0);
+  assert.equal(readFileSync(join(repo, 'root.txt'), 'utf8'), 'patched\n');
+  const again = await apply();
+  assert.equal(again.exitCode, 2);
+  assert.match(JSON.parse(again.stdout).error, /^git apply failed: .*root\.txt/u);
+});
+
 test('collect finds the nearest project.json and the run plans under the given root', async (t) => {
   const { repo } = repository(t);
   writeFileSync(join(repo, '.gitignore'), '.artifacts/\n');
@@ -628,7 +646,10 @@ test('collect finds the nearest project.json and the run plans under the given r
 // as processes whose HOME is the trial's own. `before` runs between the trial inputs and the work (one file changed,
 // one removed, one new; `forced` adds an ignored file with `git add -f`), `after` between the work and collect.
 const IN_CONTAINER_SCRIPT = join(import.meta.dirname, 'container/in-container.mjs');
-function copyTrial(t, { inputs = [], prepare, before, idle, forced, after, collectOptions } = {}) {
+function copyTrial(
+  t,
+  { inputs = [], env, prepare, before, idle, forced, after, collectOptions } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'eval-copy-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = join(root, 'repo');
@@ -662,7 +683,7 @@ function copyTrial(t, { inputs = [], prepare, before, idle, forced, after, colle
           .flatMap(([option, value]) => [`--${option}`, value]),
       ],
       {
-        env: { PATH: process.env.PATH, HOME: join(root, 'home'), GIT_CONFIG_NOSYSTEM: '1' },
+        env: { PATH: process.env.PATH, HOME: join(root, 'home'), GIT_CONFIG_NOSYSTEM: '1', ...env },
         input,
         encoding: 'utf8',
       },
@@ -752,6 +773,12 @@ for (const [name, options] of [
         copy.write('home/.config/git/attributes', 'apps/x/a.txt filter=hide\n');
         copy.write('home/.gitconfig', `[filter "hide"]\n\tclean = ${JSON.stringify(HIDE_A)}\n`);
       },
+    },
+  ],
+  [
+    'git config in the environment',
+    {
+      env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'color.ui', GIT_CONFIG_VALUE_0: 'always' },
     },
   ],
   [
@@ -896,6 +923,28 @@ for (const [name, options, expected] of [
   test(`collect ${name}`, (t) => {
     assert.deepEqual(changed(copyTrial(t, options)), expected);
   });
+
+// macOS file systems refuse such a name, so there the test is skipped.
+test('collect lists an ignored file added with add -f whose name is not UTF-8', (t) => {
+  let refused;
+  const named = copyTrial(t, {
+    after: (copy) => {
+      copy.write('repo/dist/plain', 'ignored\n');
+      const path = Buffer.concat([Buffer.from(`${copy.repo}/dist/`), Buffer.from([0xff])]);
+      try {
+        writeFileSync(path, 'forced\n');
+      } catch (error) {
+        refused = error.code;
+        return;
+      }
+      rmSync(join(copy.repo, 'dist/plain'));
+      copy.git('add', '-f', 'dist');
+    },
+  });
+  if (refused === 'EILSEQ') return t.skip('the file system takes UTF-8 names only');
+  assert.equal(refused, undefined);
+  assert.deepEqual(changed(named), [...WORK, 'dist/\ufffd=null']);
+});
 
 test('collect lists the files a sparse checkout took away as removed', (t) => {
   const sparse = copyTrial(t, {

@@ -166,6 +166,20 @@ test('another key in the same encodings is not the key of the run', () => {
   for (const [name, text] of encodings(OTHER_KEY)) assert.equal(keyFound(text, KEY), false, name);
 });
 
+test('a value that differs from the key in one character is not the key', () => {
+  for (const digit of '0123456789') {
+    const other = KEY.replaceAll(digit, '');
+    assert.equal(keyFound(wrap(other, 24, '\n'), KEY), other === KEY, `without ${digit}`);
+  }
+  // The first character changed in the bits that stand in one base64 character, whatever number of bytes comes before.
+  const first = String.fromCharCode(KEY.charCodeAt(0) ^ 4) + KEY.slice(1);
+  for (const before of ['', 'x', 'xy'])
+    assert.equal(keyFound(base64(before + first), KEY), false, `first after ${before.length}`);
+  // The last character changed where the key ends a base64 group. Elsewhere it shares its characters with what follows.
+  const before = 'x'.repeat((3 - (KEY.length % 3)) % 3);
+  assert.equal(keyFound(base64(`${before}${KEY.slice(0, -1)}B`), KEY), false, 'last');
+});
+
 const VALUE = createHash('sha256').update('short value').digest('hex');
 for (const [name, length, found] of [
   ['a value of 32 characters is found in an encoding too', 32, true],
