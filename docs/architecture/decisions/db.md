@@ -198,16 +198,19 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   2026-12-24 `backoffice_runtime`은 닉네임과 그 사본, 닉네임 변경 이력을 쓰지 않음. 바꾼 이유: 백오피스가 이용 기준을 어긴 닉네임을 임시
   닉네임으로 바꾸고 되돌림(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1151, Owner 확인 2026-12-25.
   2026-12-25 `backoffice_runtime`은 문의를 새로 만들지 않고 이의의 결정을 적지 않음. 바꾼 이유: 백오피스가 조치에 대한 이의를 결정하고, 로그인할 수
-  없는 회원이 메일로 보낸 이의를 옮겨 적음(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1507, Owner 확인 2026-12-25
+  없는 회원이 메일로 보낸 이의를 옮겨 적음(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1507, Owner 확인 2026-12-25.
+  2026-11-10 readiness는 실패하거나 되돌린 migration 행이 하나라도 있으면 준비되지 않았다고 답함. 바꾼 이유: 되돌림 표시가 있는 행은 다시 적용한
+  뒤에도 남아, 문서대로 정리해도 준비 상태가 돌아오지 않음. 출처 #1590, Owner 확인 2026-12-27
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, #1507, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, #1507, #1590, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
-  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)·2026-12-25(백오피스의 닉네임 바꾸기 권한)
+  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)·2026-12-25(백오피스의 닉네임 바꾸기 권한)·2026-12-27
+  (readiness가 되돌림 표시 행을 세지 않음)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution
