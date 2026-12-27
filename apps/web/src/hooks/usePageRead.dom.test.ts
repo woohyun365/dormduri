@@ -163,6 +163,79 @@ describe('usePageRead with what the tab kept', () => {
     expect(result.current.state).toEqual({ status: 'ready', value: 'b' });
   });
 
+  // A save that succeeded under the failure (#1590): the page does not take the failure off by itself, it reads again.
+  describe('changed under a failure', () => {
+    const failing: Read = () => Promise.resolve({ ok: false, status: 503 });
+    const under = (value: string) => ({ status: 'ready', value, failed: true });
+    /** The page under a failure, with what its next reads answer. */
+    async function failed() {
+      const next = { read: failing };
+      const read = vi.fn(() => next.read());
+      const { result } = open(read);
+      // Taken before the failure is drawn, as by a save that is on its way when the read fails.
+      const { change } = result.current;
+      await pass(0);
+      expect(result.current.state).toEqual(under('a'));
+      return { result, change, read, next };
+    }
+
+    it('is read again behind the page, and the failure leaves once that succeeds', async () => {
+      const { result, change, read, next } = await failed();
+      next.read = after(100, 'a, saved');
+      act(() => change((value) => `${value}, changed`));
+      await pass(50);
+      expect(result.current.state).toEqual(under('a, changed'));
+      await pass(50);
+      expect(result.current.state).toEqual({ status: 'ready', value: 'a, saved' });
+      act(() => change((value) => `${value} again`));
+      await pass(100);
+      expect(result.current.state).toEqual({ status: 'ready', value: 'a, saved again' });
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('stays under the failure when that read fails too', async () => {
+      const { result, change, read } = await failed();
+      act(() => change((value) => `${value}, changed`));
+      await pass(1_000);
+      expect(result.current.state).toEqual(under('a, changed'));
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(recall(keep)).toEqual({ value: 'a, changed' });
+    });
+
+    it('asks anew when a read the member asked for is on its way, and says so until it is answered', async () => {
+      const { result, change, read, next } = await failed();
+      next.read = after(100, 'b');
+      act(() => result.current.retry());
+      await pass(50);
+      act(() => change((value) => `${value}, changed`));
+      await pass(50);
+      expect(result.current.state).toEqual({ ...under('a, changed'), retrying: true });
+      await pass(100);
+      expect(result.current.state).toEqual({ status: 'ready', value: 'b' });
+      expect(read).toHaveBeenCalledTimes(3);
+    });
+
+    it('takes a press again after one that came together with a change and failed', async () => {
+      let next: Read = answered('b');
+      const read = () => next();
+      const { result, rerender } = renderHook(({ when }) => usePageRead(read, { keep, when }), {
+        initialProps: { when: true },
+      });
+      await pass(0);
+      next = failing;
+      rerender({ when: false });
+      rerender({ when: true });
+      await pass(0);
+      expect(result.current.state).toEqual(under('b'));
+      act(() => {
+        result.current.retry();
+        result.current.change((value) => value);
+      });
+      await pass(0);
+      expect(result.current.state).toEqual(under('b'));
+    });
+  });
+
   it.each([
     ['one that must not outlive a failure', { ...keep, dropOnFailure: true as const }, 503],
     ['a record that is gone', keep, 404],

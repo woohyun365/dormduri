@@ -79,16 +79,17 @@ PR template의 `Lifecycle` 절은 CI `Lifecycle gate` job이 읽는 입력입니
   키를 한 PR에서 지울 수 있습니다. base에 영역도 제외 행도 없던 경로를 지우면 같은 PR이 head에 더한 영역 키와 제외 행은 적용되지
   않아 위 등급대로 fail·경고이고, 같은 PR에서 넘기려면 `override: W-AREA` 줄을 둡니다. 분기 뒤 base가 같은 경로를 먼저 지웠을 때도
   branch를 base로 갱신합니다.
-- 독립 리뷰가 PASS한 snapshot은 등급과 무관하게
-  `리뷰 PASS: <reviewId> base=<sha> head=<sha> diff=<sha256|none> untracked=<sha256|none>` 줄로 적습니다. 값은 공통 리뷰
-  결과의 `reviewedSnapshot`이고 host adapter digest(`KNU review snapshot sha256:…` 등)가 아닙니다.
-  `node scripts/ci/lifecycle/review-snapshot-check.mjs --result <결과 JSON>`이 PASS 결과에서 이 줄을 만듭니다.
-  `<reviewId>`는 결과 `dispatchId`에서 `review-dispatch-` 접두를 뺀 값, `diff`는 `dirtyDiffDigest`, `untracked`는
-  `untrackedInputDigests`를 경로 순 `<path>\t<digest>` 줄로 이은 sha256이고, digest는 `sha256:` 접두 없는 64자이며 값이 없으면
-  `none`입니다. PASS 회차마다 줄을 더할 수 있고 형식이 맞는 마지막 줄을 대조합니다. `W-REVIEW`는 그 head가 PR head와 다르면(PASS
-  뒤 바뀐 파일 가운데 PR이 merge-base부터 바꾼 파일을 summary에 적고, 나머지(Update branch로 들어온 base 쪽 변경, PASS 뒤
-  merge-base 판으로 되돌린 파일)는 `base 쪽 n개 제외`로 개수만 적음), PASS head를 저장소에서 찾지 못하면(rebase 등),
-  diff·untracked가 `none`이 아니면, 줄이 없거나 형식이 틀리면 경고합니다.
+- 독립 리뷰가 PASS한 snapshot은 등급과 무관하게 `리뷰 PASS: <reviewId> base=<sha> head=<sha> diff=<sha256|none> untracked=<sha256|none>`
+  줄로 적습니다. 값은 공통 리뷰 결과의 `reviewedSnapshot`이고 host adapter digest(`KNU review snapshot sha256:…` 등)가 아닙니다.
+  `node scripts/ci/lifecycle/review-snapshot-check.mjs --result <결과 JSON>`이 PASS 결과에서 이 줄을 만듭니다. `<reviewId>`는
+  결과 `dispatchId`에서 `review-dispatch-` 접두를 뺀 값, `diff`는 `dirtyDiffDigest`, `untracked`는 `untrackedInputDigests`를 경로
+  순 `<path>\t<digest>` 줄로 이은 sha256이고, digest는 `sha256:` 접두 없는 64자이며 값이 없으면 `none`입니다. PR은 리뷰와 함께 먼저
+  열므로 이 줄은 PASS가 나온 뒤에 더하고, 그 전까지 `W-REVIEW` 경고가 남는 것은 정상입니다. 이미 돈 job은 고친 본문을 읽지 않으므로,
+  줄을 더한 뒤 그 CI run이 끝난 다음 `Lifecycle gate` job만 다시 돌리고(기대는 `CI summary`도 함께 다시 돎) 통과하면 draft를
+  풉니다. PASS 회차마다 줄을 더할 수 있고 형식이 맞는 마지막 줄을 대조합니다. `W-REVIEW`는 그 head가 PR head와 다르면(PASS 뒤 바뀐
+  파일 가운데 PR이 merge-base부터 바꾼 파일을 summary에 적고, 나머지(Update branch로 들어온 base 쪽 변경, PASS 뒤 merge-base
+  판으로 되돌린 파일)는 `base 쪽 n개 제외`로 개수만 적음), PASS head를 저장소에서 찾지 못하면(rebase 등), diff·untracked가 `none`이
+  아니면, 줄이 없거나 형식이 틀리면 경고합니다.
 - 리뷰 규칙(`docs/development/agent-workflows/qa.md`)과 기준 문서(`docs/development/agent-workflows/review-criteria/**`), reviewer prompt 원본, reviewer 모델 정책 파일을 바꾸는 PR은
   held-out 재채점 결과를 `재채점: <통과|실패> <YYYY-MM-DD> <사용 기록 id>` 줄로, 재채점이 그 변경을 재지 않으면
   `재채점: 해당 없음 — <이유>` 줄로 적습니다. 경로 목록은 `review-snapshot-check.mjs`의 `RESCORE_TRIGGER_PATHS`와 그 test가
@@ -99,7 +100,7 @@ PR template의 `Lifecycle` 절은 CI `Lifecycle gate` job이 읽는 입력입니
 - `W-REVIEW`·`W-CAUSE`는 경고만 내고, 비교할 revision을 읽지 못해도 경고로 남겨 job을 실패시키지 않습니다.
 - author가 `renovate[bot]`·`dependabot[bot]`이거나 base가 `main`이면 모든 fail이 경고입니다.
 - PR을 열기 전에 `node scripts/ci/lifecycle/run.mjs --body-file <본문> --base origin/dev --head HEAD`로 같은 판정을 먼저 잽니다.
-- Job은 실행될 때 PR 본문을 REST API로 읽습니다. 본문을 고친 뒤에는 push 없이 실패한 `Lifecycle gate` job을 re-run합니다.
+- Job은 실행될 때 PR 본문을 REST API로 읽습니다. 본문을 고친 뒤에는 push 없이, 그 CI run이 끝난 다음 `Lifecycle gate` job만 re-run합니다.
   `gh pr create --body`처럼 본문을 직접 넘겨 PR을 만들 때도 template의 `Lifecycle` 절을 넣습니다.
 
 Durable follow-up, blocker, dependency와 completion evidence는 [Issues and work tracking](./issues-and-work-tracking.md)을
@@ -111,8 +112,8 @@ acceptance가 포함된 Issue만 `Closes #N`으로 종료합니다.
 - 모든 version update와 보안 update PR은 Renovate가 `dev`를 대상으로 생성하고(npm/pnpm, GitHub Actions, Dockerfile,
   Docker Compose, `.node-version`), 제품 변경과 같은 integration gate를 거친 뒤 `main`으로 승격합니다. Dependabot은 alert만 맡습니다.
   Dependabot security update는 `target-branch`와 상관없이 default branch를 대상으로 하므로 저장소 Settings에서 끕니다.
-- security·patch·minor PR과 Docker image digest PR은 `CI summary`가 통과하고 `dev`에 최신이면 Renovate가 PR에 건 GitHub 자동 merge로
-  squash merge됩니다. GitHub 자동 merge는 Renovate PR에만 씁니다. 사람·agent PR과 `dev` → `main` 승격 PR은 확인한 head SHA로
+- security·patch·minor PR과 Docker image digest PR은 `CI summary`가 통과하면 `dev`보다 뒤처져 있어도 Renovate가 PR에 건 GitHub 자동
+  merge로 squash merge됩니다. GitHub 자동 merge는 Renovate PR에만 씁니다. 사람·agent PR과 `dev` → `main` 승격 PR은 확인한 head SHA로
   merge합니다([Branch와 PR 전략](./branch-and-pr-strategy.md) 7단계).
   major와 GitHub Actions digest PR은 사람이 검토합니다. 자세한 절차는
   [Dependency update operations](./dependency-updates.md)를 따릅니다.

@@ -254,7 +254,7 @@ function DeleteConfirmDialog({
             type="button"
             onClick={cancel}
             aria-disabled={submitting ? 'true' : undefined}
-            className={`${secondaryButton} md:flex-1`}
+            className={`${secondaryButton} on-side:flex-1 md:flex-1`}
           >
             {copy.cancel}
           </button>
@@ -262,7 +262,7 @@ function DeleteConfirmDialog({
             type="button"
             onClick={submitting ? undefined : onConfirm}
             aria-disabled={submitting ? 'true' : undefined}
-            className={`${dangerButton} md:flex-1`}
+            className={`${dangerButton} on-side:flex-1 md:flex-1`}
           >
             {copy.submit}
           </button>

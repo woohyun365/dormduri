@@ -41,7 +41,8 @@
 5. Medium/low toolchain findings
 
 **DS-R9** Security-critical update는 ordinary dependency freeze의 예외다. 같은 package의 routine PR과 security PR을 동시에
-merge하지 않는다. Renovate 자동 merge는 `dev`에 최신이고 `CI summary`가 통과한 branch만 한 번에 하나씩 merge한다.
+merge하지 않는다. Renovate 자동 merge는 `CI summary`가 통과한 branch만 merge한다. `dev`보다 뒤처진 branch도 merge하고, 함께
+깨지는 조합은 merge 뒤 `dev` push CI가 잡는다.
 
 ## 5. Remediation과 exception
 
@@ -68,12 +69,12 @@ merge하지 않는다. Renovate 자동 merge는 `dev`에 최신이고 `CI summar
   update PR을 열지 않는다. 저장소 Settings의 Dependabot security updates는 끈다.
 - **DS-R17** npm, GitHub Actions, Dockerfile, Docker Compose의 version update와 security update PR은 Renovate 하나가 `dev`를
   대상으로 연다. 기본 branch 설정에 한 ecosystem의 update owner가 없거나 둘인 상태를 만들지 않는다.
-- **DS-R18** Security·patch·minor bot PR과 Docker image digest bot PR은 required check `CI summary`가 통과하고 `dev`에 최신인
-  branch일 때 `dev`에 squash merge된다. Renovate가 그 PR에 GitHub 자동 merge(`platformAutomerge`, 저장소 설정 Allow
-  auto-merge)를 걸고, `dev` ruleset의 최신 branch 요구가 뒤처진 branch의 merge를 막는다. Major update와 GitHub
-  Actions digest update는 사람이 검토하고, major는 Dependency Dashboard 승인 뒤에 PR이 열린다. 취약점을 고치는 version이
-  major뿐인 security update PR은 승인 없이 바로 열리지만 자동 merge하지 않는다. `dev` → `main` 승격과 production 배포는
-  사람이 한다.
+- **DS-R18** Security·patch·minor bot PR과 Docker image digest bot PR은 required check `CI summary`가 통과하면 `dev`에
+  squash merge된다. Renovate가 그 PR에 GitHub 자동 merge(`platformAutomerge`, 저장소 설정 Allow auto-merge)를 건다. `dev`
+  ruleset은 최신 branch를 요구하지 않아 `dev`보다 뒤처진 branch도 merge되고, 함께 깨지는 조합은 merge 뒤 `dev` push CI가
+  잡아 작은 수정 PR로 고친다. Major update와 GitHub Actions digest update는 사람이 검토하고, major는 Dependency Dashboard
+  승인 뒤에 PR이 열린다. 취약점을 고치는 version이 major뿐인 security update PR은 승인 없이 바로 열리지만 자동 merge하지
+  않는다. `dev` → `main` 승격과 production 배포는 사람이 한다.
 - **DS-R19** 자동 merge를 멈출 때는 merge를 거는 Renovate를 멈추고(Mend Portal Dependency Updates OFF 또는 GitHub App
   Suspend) 열린 Renovate PR에 걸린 GitHub 자동 merge를 끈다. 계속 멈출 group은 `renovate.json`에서 그 group의 `automerge`를 끄는 사람 PR로 바꾸고, 이미 merge된 PR은 revert
   PR로 되돌린다.
@@ -86,3 +87,4 @@ merge하지 않는다. Renovate 자동 merge는 `dev`에 최신이고 `CI summar
 | 2026-08-24 | Dependency alert triage, exception, dismissal과 release NO-GO 기준을 추가했다.                                                                                                                                                                                              | GitHub Security baseline |
 | 2026-10-29 | 규칙 id를 붙이고 모든 ecosystem의 update PR owner를 Renovate 하나로, Dependabot을 alert 전용으로 바꿨다. Security·patch·minor와 Docker digest bot PR은 `CI summary` 통과 뒤 `dev`에 자동 merge한다.                                                                         | #732                     |
 | 2026-12-06 | DS-R18·DS-R19: security·patch·minor·Docker digest bot PR은 Renovate가 건 GitHub 자동 merge(`platformAutomerge`, 저장소 설정 Allow auto-merge)로 merge되고 `dev` 최신 branch 요구가 뒤처진 branch merge를 막는다. 자동 merge를 멈출 때 열린 Renovate PR의 자동 merge도 끈다. | #1142                    |
+| 2026-12-27 | DS-R9·DS-R18: `dev` ruleset의 최신 branch 요구를 끈 것에 맞춰, security·patch·minor·Docker digest bot PR은 `dev`보다 뒤처져 있어도 `CI summary`가 통과하면 merge된다. 함께 깨지는 조합은 `dev` push CI가 잡아 작은 수정 PR로 고친다.                                        | #1591                    |
