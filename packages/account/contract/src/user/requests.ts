@@ -52,8 +52,22 @@ export const currentUserNicknameCheckResponseSchema = z.discriminatedUnion('resu
   }),
 ]);
 
+/** Why a member leaves. The service keeps how many chose each one and never who did. */
+export const accountDeletionReasonSchema = z.enum([
+  'NO_LONGER_NEEDED',
+  'RARELY_USED',
+  'NO_SUITABLE_MEMBER',
+  'HARD_TO_USE',
+  'FREQUENT_ERRORS',
+  'UNCOMFORTABLE_WITH_MEMBER',
+  'PRIVACY_CONCERN',
+  'OTHER',
+]);
+
 export const requestAccountDeletionSchema = z.strictObject({
   password: z.string().min(1),
+  /** Left out when the member chose none; the account is deleted all the same. */
+  reason: accountDeletionReasonSchema.optional(),
 });
 
 // The retention end is left out: a hold longer than the normal 5 days would tell a reported user that
@@ -89,5 +103,6 @@ export type CurrentUserNicknameCheckRejectionReason = z.infer<
 export type CurrentUserNicknameCheckResponse = z.infer<
   typeof currentUserNicknameCheckResponseSchema
 >;
+export type AccountDeletionReason = z.infer<typeof accountDeletionReasonSchema>;
 export type RequestAccountDeletion = z.infer<typeof requestAccountDeletionSchema>;
 export type AccountDeletionRequestAccepted = z.infer<typeof accountDeletionRequestAcceptedSchema>;
