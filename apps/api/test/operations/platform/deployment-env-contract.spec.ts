@@ -5,6 +5,7 @@ import {
   DEFAULT_AUTH_MAIL_DISPATCHER_BATCH_SIZE,
   DEFAULT_AUTH_MAIL_DISPATCHER_INTERVAL_MS,
 } from '#user/auth/config/auth.config.js';
+import { NOTIFICATION_MAIL_BATCH_SIZE } from '#engagement/notifications/mail/notification-mail-dispatcher.service.js';
 import { API_ENV_VALIDATION_SCHEMA } from '../../../src/app/config/composition/api-config.registry.js';
 import {
   createApiDeploymentEnvManifest,
@@ -12,6 +13,7 @@ import {
 } from '../../../src/app/config/manifest/deployment-env-manifest.js';
 
 const envExamplePath = resolve(process.cwd(), '../../infra/user-host/api/.env.api.example');
+const productionComposePath = resolve(process.cwd(), '../../infra/user-host/api/compose.yml');
 const migrationEnvExamplePath = resolve(
   process.cwd(),
   '../../infra/user-host/api/.env.api.migration.example',
@@ -123,6 +125,30 @@ describe('API auth mail send rate', () => {
 
     expect(exampleRate).toBeLessThan(sesProductionSendRatePerSecond);
     expect(defaultRate).toBeLessThan(sesProductionSendRatePerSecond);
+  });
+
+  it('leaves room for the notification mails that share the SES account', () => {
+    const compose = readFileSync(productionComposePath, 'utf8');
+    const composeNumber = (key: string) =>
+      Number(new RegExp(`^ +${key}: '(\\d+)'$`, 'mu').exec(compose)?.[1]);
+    const example = envEntries(envExamplePath);
+    const authRates = {
+      production:
+        (composeNumber('AUTH_MAIL_DISPATCHER_BATCH_SIZE') * 1000) /
+        composeNumber('AUTH_MAIL_DISPATCHER_INTERVAL_MS'),
+      example:
+        (Number(example.AUTH_MAIL_DISPATCHER_BATCH_SIZE) * 1000) /
+        Number(example.AUTH_MAIL_DISPATCHER_INTERVAL_MS),
+      default:
+        (DEFAULT_AUTH_MAIL_DISPATCHER_BATCH_SIZE * 1000) / DEFAULT_AUTH_MAIL_DISPATCHER_INTERVAL_MS,
+    };
+
+    // The notification dispatcher sends one batch, one mail after another, and can finish it within a second.
+    for (const [source, authRate] of Object.entries(authRates)) {
+      expect(authRate + NOTIFICATION_MAIL_BATCH_SIZE, source).toBeLessThan(
+        sesProductionSendRatePerSecond,
+      );
+    }
   });
 });
 
