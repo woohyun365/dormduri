@@ -127,6 +127,8 @@ for (const { width, height, whole } of [
         const answer = dialog.getByRole('button', { name });
         await expect(answer).toBeInViewport({ ratio: 1 });
         expect((await answer.boundingBox())?.height, name).toBeGreaterThanOrEqual(44);
+        // Nothing lies over it: a list that does not keep to its own place would.
+        await answer.click({ trial: true });
       }
     };
     const reasons = Object.values(deleteCopy.reason.options);
