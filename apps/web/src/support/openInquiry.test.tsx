@@ -1,6 +1,6 @@
 import { UNKNOWN_NOTIFICATION_KIND, type ReceivedNotification } from '@repo/notifications-contract';
 import type { SupportTicketResponse, SupportTicketStatus } from '@repo/shared/support';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { recall, tellSession } from '@/auth/pageMemory';
@@ -132,7 +132,11 @@ beforeEach(() => {
   sessionIs();
   mockReplace.mockReset();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  // The page goes first: what it still has to run needs the observer.
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('an inquiry left open', () => {
   it('shows an answer when its notification arrives, and tells a screen reader', async () => {

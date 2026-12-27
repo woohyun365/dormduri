@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   AccountRestriction,
   AuthenticatedSessionUser,
@@ -73,7 +73,8 @@ export function useAuthSession() {
     });
   }, [awaitsRestriction]);
 
-  useEffect(() => {
+  // 화면을 그리는 때에 함께 시작한다. 그린 뒤에 시작하면 그사이 누른 요청이 이 확인을 기다리지 않는다.
+  useLayoutEffect(() => {
     let cancelled = false;
     const endPageCheck = beginPageCheck();
     const abortController = new AbortController();
