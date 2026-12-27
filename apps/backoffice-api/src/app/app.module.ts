@@ -6,6 +6,7 @@ import { AuditModule } from '#operator/audit/audit.module.js';
 import { FaqModule } from '#engagement/faq/faq.module.js';
 import { HealthController } from '#platform/health/health.controller.js';
 import { LegalModule } from '#compliance/legal/legal.module.js';
+import { MemberFeedbackModule } from '#engagement/member-feedback/member-feedback.module.js';
 import { ModerationModule } from '#moderation/moderation.module.js';
 import { NoticesModule } from '#engagement/notices/notices.module.js';
 import { OperationsModule } from '#operations/operations.module.js';
@@ -33,6 +34,7 @@ export class BackofficeAppModule {
         AppealsModule,
         FaqModule,
         LegalModule,
+        MemberFeedbackModule,
         ModerationModule,
         NoticesModule,
         OperationsModule,

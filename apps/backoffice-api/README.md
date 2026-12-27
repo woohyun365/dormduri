@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 의견 건수, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
 열기·보존 걸기와 풀기, 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
@@ -17,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17), 회원 의견의 기간과 건수(§18)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -62,9 +62,10 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
 | `src/user/users`                                    | 회원 찾기·상세, 코드 메일 조회, 접속 모두 끝내기, 학업 변경 기회 열기, 인증 사건 목록·집계(§11)                                                                                   |
 | `src/compliance/retention`                          | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람·보존 요청과 결정, 한 번 열기, 보존 반영과 목록, 거부·실패의 열람 기록 짝(§12)                                                          |
 | `src/engagement/faq`                                | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
+| `src/engagement/member-feedback`                    | 회원 의견의 끝난 기간별 건수와 적은 수 합치기(§18)                                                                                                                                |
 | `src/moderation`                                    | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
 | `src/safety/reports`                                | 신고 목록·상세·검토 시작·결정, 끝난 정지 풀기와 임시조치 글 삭제 주기 작업(§15)                                                                                                   |
-| `src/safety/sanctions`                              | 회원별 제재 이력, 신고 없는 조치·취소·변경, 가린 글 복원, 이용이 제한된 회원의 탈퇴 요청(§16)                                                                                     |
+| `src/safety/sanctions`                              | 회원별 제재 이력과 전 계정의 제재 이력, 단계 제안, 신고 없는 조치·취소·변경, 가린 글 복원, 이용이 제한된 회원의 탈퇴 요청(§16)                                                    |
 | `src/safety/appeals`                                | 이의 목록·상세, 메일 이의와 결정(§17)                                                                                                                                             |
 | `src/operations`                                    | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/platform/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
@@ -105,7 +106,7 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
   DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
   `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
 - 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ(§13) 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의·
-  회원 운영과 운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
+  회원 운영, 운영 요약과 회원 의견 보기)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
   `admin:user:*`·`admin:moderation:*`·`admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
 - 회원 개인정보(`column-classes.csv`의 content 열과 회원 메일·닉네임)를 응답에 담는 route는 `TargetViewAudit.open`(`src/operator/audit/target-view-audit.ts`) 안에서
@@ -481,7 +482,8 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 결정:
   - 결과는 `ACTION_TAKEN`·`NO_ACTION`·`DISMISSED` 가운데 하나이고, `ACTION_TAKEN`이면 제재 하나, 신고된 글 가림, 또는 둘 다를 고른다. 제재에
     적는 사유 분류는 운영자가 고른다.
-  - 단계 제안은 지난 3년에 같은 경중으로 받은 제재만 센다. 이미 영구정지인 회원에게는 경중과 상관없이 영구정지를 제안한다.
+  - 단계 제안은 지난 3년에 같은 경중으로 받은 제재만 센다. 이미 영구정지인 회원에게는 경중과 상관없이 영구정지를 제안한다. 다시 가입한 회원이면 전 계정의 조치도 센다(§16).
+    상세는 센 전 계정 조치의 수(`earlierMeasureCount`)를 함께 주고, 없으면 그 값을 넣지 않는다.
   - 제안과 다른 단계를 고르면 사유가 있어야 하고, 없으면 `conflict`다. 사유 글은 제재 행에만 남고 감사 metadata에는 결과·사유 분류·제재·경중·글 가림
     여부만 남는다(`OA-R7`).
   - 프로필 피드백은 위반이 아니라 알림뿐인 조치다. 사유가 `FALSE_PROFILE`일 때만 쓰고, 경중은 가장 가벼운 `MINOR`로 저장하며 단계 제안에 세지 않는다.
@@ -510,6 +512,11 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 권한: 이력(`GET /users/:userId/sanctions`)은 `admin:user:read`이고 목적을 받아 열람 감사를 남긴다(`OA-R12`). 나머지는 `admin:sanction:decide`다.
   - 재인증: 취소(`POST /sanctions/:sanctionId/revoke`), 변경(`POST /sanctions/:sanctionId/replace`), 탈퇴 실행(`POST /users/:userId/restricted-withdrawal`)은 늘,
     신고 없는 조치(`POST /sanctions`)는 이용 정지와 영구정지만 받는다. 복원(`POST /content-measures/:measureId/restore`)은 받지 않는다.
+- 단계 제안과 다른 단계의 사유 검사는 모두 `sanction-steps.ts`의 `withEarlierAccounts`가 만든 이력으로 한다. 지금 계정의 이력에 이어진 전 계정의 세는 조치를 더한 것이다(`IE-R10`). 신고 결정(§15),
+  신고 없는 조치, 변경, 이의 결정(§17)이 같은 단계를 낸다. 전 계정은 [`@repo/retention-data-access`](../../packages/retention/data-access/README.md)가 찾고, 세는 조치는 `@repo/safety-data-access`의
+  `readCountedMeasures`가 읽는다.
+- 전 계정의 제재 이력(`GET /users/:userId/earlier-accounts`, `admin:user:read`): 목적을 받고, 지금 회원과 응답에 담은 전 계정마다 열람 행을 하나씩 남긴다(`OA-R12`). 조치의 종류·상태·시각만 주고
+  사유·경중·근거는 주지 않는다. 단계에 세는 조치가 없는 전 계정은 id도 주지 않는다. 탈퇴한 회원에게도 같게 준다.
 - 이력: 제재와 임시조치를 새것부터 준다. 바꿀 수 있는 제재마다 그 제재를 뺀 단계 제안을, 더 이의를 받지 않는 조치마다 그 이의의 id(`appealed`)를 함께 준다. 탈퇴한 회원은 종류·상태·시각만 준다.
 - 쓰기: 감사 행 → 장부 → 참여 숨김과 글 → 계정 상태와 신호 → 회원 알림을 serializable transaction 하나에 쓴다. 답은 바뀐 행, 다음 단계 제안, 계정 상태라 화면이 회원을 다시
   읽지 않는다. 겹친 취소·변경·복원 가운데 늦은 쪽은 `conflict`이고 아무것도 남지 않는다. 운영자가 적은 글은 조치 행에만 있고 감사 metadata에는 없다(`OA-R7`).
@@ -562,3 +569,15 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 회원 알림: 결정마다 `SUPPORT_APPEAL_RESOLVED` 하나다. 변경이면 새 조치의 고지도 남긴다. 조치가 풀렸다는 `ENFORCEMENT_LIFTED`는 같은 사실이라 따로 남기지 않는다. 닉네임 변경을 취소하면 닉네임이 어떻게 됐는지(`NICKNAME_RESTORED`)는 함께 남긴다.
 - 감사: `APPEAL_RECORD`(메일 이의, metadata 없음)와 `APPEAL_DECIDE`이고 대상은 `SUPPORT_TICKET`이다. 결정의 metadata는 결정과, 변경이면 새 조치의 종류·경중·사유 분류뿐이다. 답변과 이유는 담지 않는다(`OA-R7`).
 - DB 권한: 문의의 결정 열 셋을 쓰고, 메일 이의에 필요한 열로만 문의를 새로 쓴다. 조치 쪽 권한은 §16과 같고 DELETE는 없다.
+
+## 18. 회원 의견
+
+무엇을 세고 얼마나 두는지의 원본은 [data-retention.md](../../docs/policies/data-retention.md) `DR-R28`이고, 답을 세는 일과 기간을 정하는 일은 사용자 API가 한다. 이 API(`src/engagement/member-feedback`)는
+건수를 읽어 보이기만 한다. 화면은 [백오피스 Web §18](../backoffice-web/README.md#18-회원-의견)이다.
+
+- 권한: `GET /member-feedback` 하나이고 `admin:feedback:read`다(owner와 `SUPPORT_OPERATOR`). 회원을 가리키는 값이 없어 열람 감사가 없다.
+- 순수 함수 `summarizeFeedback`(`feedback-periods.ts`)만 저장된 건수를 응답으로 바꾼다. 규칙은 설문과 무관하고, 기준 수는 계약(`@repo/shared/backoffice`)의 상수다.
+  - 한국 날짜로 마지막 날이 지난 기간만 보인다. 합이 10건 미만이거나 아직 끝나지 않은 기간에 답이 있으면 수 없이 `collecting`만 켠다.
+  - 5건 미만인 보기는 `smallChoicesTotal` 하나로 합친다. 그 합도 5건 미만이면 남은 보기 가운데 가장 적은 것을 더 넣는다.
+  - 합치기 전 수는 응답에도 log에도 담지 않는다.
+- 설문·질문·보기는 짧은 code로 준다. 이름은 화면이 붙인다.

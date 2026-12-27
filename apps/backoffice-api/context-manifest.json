@@ -54,7 +54,8 @@
       "modules": {
         "notices": "engagement/notices",
         "support": "engagement/support",
-        "faq": "engagement/faq"
+        "faq": "engagement/faq",
+        "member-feedback": "engagement/member-feedback"
       },
       "public": [
         "support/privacy-request-deadline.ts",
