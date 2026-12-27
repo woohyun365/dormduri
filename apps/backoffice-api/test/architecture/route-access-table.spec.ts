@@ -7,7 +7,7 @@ import {
   describeRouteAccess,
   ROUTE_ACCESS_METADATA,
   type RouteAccess,
-} from '../../src/access-control/route-access.js';
+} from '../../src/platform/security/route-access.js';
 import { BackofficeAppModule } from '../../src/app.module.js';
 import { loadBackofficeSettings } from '../../src/platform/config/backoffice-settings.js';
 import { BackofficeLogger } from '../../src/platform/observability/backoffice-logger.js';

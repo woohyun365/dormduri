@@ -3,10 +3,10 @@ import { join, matchesGlob, posix, sep } from 'node:path';
 
 import ts from 'typescript';
 
-// Context boundary judgement for apps/api. The rules are in apps/api/README.md (module boundary section) and the values
-// in context-manifest.json: layer order, module paths, public entries and the narrower restrictions. This file reads the
-// import graph of src/ and test/ and compares it with the manifest. Package imports (@repo/*, npm) stay outside: the Nx
-// project graph check owns them.
+// Context boundary judgement of the two API apps (apps/api, apps/backoffice-api). The rules are in the README of each app
+// and the values in its context-manifest.json: layer order, module paths, public entries and the narrower restrictions.
+// This file reads the import graph of src/ and test/ and compares it with the manifest. Package imports (@repo/*, npm)
+// stay outside: the Nx project graph check owns them.
 
 export interface ContextDefinition {
   name: string;
@@ -43,6 +43,8 @@ export interface ContextManifest {
   entryFiles: string[];
   compositionRoots: string[];
   restrictions: ContextRestriction[];
+  /** Code every test folder shares. Its files import each other with relative paths, the others through the key. */
+  testSupport?: { key: string; roots: string[] };
   /** True once imports between contexts use the # specifier. */
   specifierRule: boolean;
 }
@@ -206,7 +208,9 @@ export function packageImports(
     }
   }
   // Test support has no built file, so this key resolves for the tools only.
-  imports[`${TEST_SUPPORT_KEY}*.js`] = { 'dormduri-source': './test/*.ts' };
+  if (manifest.testSupport !== undefined) {
+    imports[`${manifest.testSupport.key}*.js`] = { 'dormduri-source': './test/*.ts' };
+  }
   return imports;
 }
 
@@ -217,11 +221,8 @@ export function packageImports(
 const specifierPrefix = (context: string, module: string) =>
   context === module ? `#${context}/` : `#${context}/${module}/`;
 
-const TEST_SUPPORT_KEY = '#api-test/';
-/** Code every test folder shares. Its files import each other with relative paths. */
-const TEST_SUPPORT_ROOTS = ['test/integration/_support/', 'test/support/'];
-
-const isTestSupport = (file: string) => TEST_SUPPORT_ROOTS.some((root) => file.startsWith(root));
+const isTestSupport = ({ testSupport }: ContextManifest, file: string) =>
+  testSupport?.roots.some((root) => file.startsWith(root)) ?? false;
 
 /**
  * The specifier an import of the target takes in the source file, both as paths from the app root: # between contexts,
@@ -230,8 +231,9 @@ const isTestSupport = (file: string) => TEST_SUPPORT_ROOTS.some((root) => file.s
  */
 export function contextSpecifier(manifest: ContextManifest, source: string, target: string) {
   const js = (path: string) => path.replace(/\.ts$/, '.js');
-  if (isTestSupport(target)) {
-    return isTestSupport(source) ? undefined : `${TEST_SUPPORT_KEY}${js(target.slice(5))}`;
+  if (manifest.testSupport !== undefined && isTestSupport(manifest, target)) {
+    if (isTestSupport(manifest, source)) return undefined;
+    return `${manifest.testSupport.key}${js(target.slice(5))}`;
   }
   const owner = ownerOf(manifest, target);
   if (owner === undefined || owner.context === ownerOf(manifest, source)?.context) return undefined;
@@ -288,8 +290,9 @@ export function misplacedSpecifiers(
 export function specifierPath(manifest: ContextManifest, source: string, specifier: string) {
   if (specifier.startsWith('.')) return posix.join(posix.dirname(source), specifier);
   if (!specifier.startsWith('#')) return undefined;
-  if (specifier.startsWith(TEST_SUPPORT_KEY)) {
-    return posix.join('test', specifier.slice(TEST_SUPPORT_KEY.length));
+  const testKey = manifest.testSupport?.key;
+  if (testKey !== undefined && specifier.startsWith(testKey)) {
+    return posix.join('test', specifier.slice(testKey.length));
   }
   const [contextName = '', ...rest] = specifier.slice(1).split('/');
   const modules = manifest.contexts.find((context) => context.name === contextName)?.modules;
@@ -553,10 +556,12 @@ export function judgeFileImports(
 }
 
 export const BASELINE_FILE = 'context-graph.baseline.json';
-export const BASELINE_COMMAND = 'pnpm --dir apps/api context:baseline';
 
-export function readBaseline(apiRoot: string) {
-  return JSON.parse(readFileSync(join(apiRoot, BASELINE_FILE), 'utf8')) as ContextBaseline;
+/** An app without the file has no violation left to list. */
+export function readBaseline(apiRoot: string): ContextBaseline {
+  const path = join(apiRoot, BASELINE_FILE);
+  if (!existsSync(path)) return { upward: [], nonPublic: [] };
+  return JSON.parse(readFileSync(path, 'utf8')) as ContextBaseline;
 }
 
 /** Splits the difference into new violations and baseline lines whose violation is gone. */

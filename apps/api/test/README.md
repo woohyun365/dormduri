@@ -57,8 +57,8 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
   `src/<domain>/contracts/`. unit lane, 저장소 대역. HTTP 응답까지 보는
   계약은 Nest test module과 supertest)이고, 실제 HTTP·DB를 잇는 journey는 `test/e2e`나 integration이다. 백오피스 API는 e2e lane이
   없어 integration이 HTTP·DB journey를 맡는다.
-- 사용자 API의 import 방향·공개 entry·좁은 금지는 `test/architecture/contexts/context-graph.spec.ts`가 `context-manifest.json`으로 판정하고
-  ([API README 모듈 경계](../README.md#9-모듈-경계)), 그 판정을 import 줄에 보이는 lint 규칙과 graph가 필요 없는 금지, 백오피스 API의 금지 import는 각 app의 `eslint.config.mjs`가
+- 두 API의 import 방향·공개 entry·좁은 금지는 각 app의 `test/architecture/contexts/context-graph.spec.ts`가 `context-manifest.json`으로 판정하고
+  ([사용자 API 모듈 경계](../README.md#9-모듈-경계), [백오피스 API 모듈](../../backoffice-api/README.md#2-모듈)), 그 판정을 import 줄에 보이는 lint 규칙과 graph가 필요 없는 금지는 각 app의 `eslint.config.mjs`가
   지킨다. 같은 규칙을 module별 spec으로 복제하지 않는다.
 - 지운 module·옛 이름이 없다는 test는 두지 않는다.
 - negative는 인증·권한·입력 검증·fail-closed 경로에 둔다. route마다의 접근 규칙은 route 전수 표

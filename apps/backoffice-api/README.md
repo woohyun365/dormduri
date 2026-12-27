@@ -26,16 +26,31 @@
 
 ## 2. 모듈
 
-의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
-import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
-모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator, 그리고 다른 module을 import하지 않는 개인정보 요청 기한
-계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`·`moderation`·`reports`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다. `reports`는 재인증이 유효한지 보는
-순수 함수(`admin-identity/session/session-policy.ts`) 하나를 더 쓴다. `appeals`는 거기에 `support`의 글 읽기와 `sanctions`의
-조치 읽기·결정 함수를 더 쓰고, 둘은 `appeals`를 import하지 않는다. `retention`은 `legal`처럼
-`access-control`의 승인 정책과 역할 store까지 쓰고, 어느 module도 `retention`을 import하지 않는다.
+`src/`의 module은 업무 context로 묶이고 context는 한 방향 층이다. 구조 결정은
+[BE 결정 기록 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice)이고, module 소속·공개 entry·좁은 금지의 값은
+[`context-manifest.json`](./context-manifest.json)이 소유한다. 판정은 unit lane의 `test/architecture/contexts/context-graph.spec.ts`가 한다.
+
+```text
+platform ← operator ← compliance ← moderation ← user ← engagement ← safety ← operations ← app
+```
+
+- 위 context는 아래 context의 공개 entry만 import하고, 아래 context는 위 context를 import하지 않는다. 위반을 적어 두는 기준선 파일은 없다. 위반은 모두 실패다.
+- 다른 context의 파일은 `#<context>/<module>/….js`로, 같은 context 안은 상대 경로로 적는다. 적는 방법과 `#…`를 푸는 조건, 새 파일·module을 더하는
+  순서는 [사용자 API README 9절](../api/README.md#9-모듈-경계)과 같고 명령만 `pnpm --dir apps/backoffice-api context:specifiers`다. 이 명령이 import 줄과
+  `package.json`의 `imports`를 manifest대로 고친다.
+- operator 안의 순서는 `audit` ← `access-control/roles`·`access-control/permissions.ts` ← `admin-identity` ← `access-control`이다. route 접근 규칙
+  decorator는 `platform/security/route-access.ts`에 있어 모든 module의 controller가 쓴다.
+- 승인 정책과 역할 store는 승인 요청이 있는 `legal`·`retention`만 쓴다. 재인증이 유효한지 보는 순수 함수(`admin-identity/session/session-policy.ts`)는
+  조치를 결정하는 `reports`·`sanctions`·`appeals`만 쓴다.
+- safety 안의 순서는 `sanctions` ← `reports` ← `appeals`다. `reports`와 `appeals`는 `sanctions`의 조치 읽기·결정 함수를 쓴다.
+- `support`의 글 읽기와 상태 규칙은 `appeals`만, 개인정보 요청 기한 계산(`support/privacy-request-deadline.ts`)은 `appeals`와 `operations`만 import할 수 있다.
+  `operations`는 그 계산과 `platform`만 쓴다. `retention`은 어느 module도 import하지 않는다.
+- app 층은 `src/app`의 조립 root(`app.module.ts`·`app.factory.ts`)이고 그 위에 진입 파일 `main.ts`와 `cli/`가 있다. 둘은 모든 context를 조립한다. 진입 파일의 경로는
+  배포 document가 부르므로 옮기지 않는다.
 
 | 모듈                                       | 책임                                                                                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app`                                  | 조립 root. 모든 context의 module을 묶는 `BackofficeAppModule`과 HTTP app을 만드는 `app.factory.ts`                                                                                |
 | `src/platform`                             | 설정·시계·Prisma client 셋·DB 접속 smoke·조회 비밀 확인·HTTP 오류 형식·log 가림·metric                                                                                            |
 | `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                                                                                |
 | `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                                                                              |

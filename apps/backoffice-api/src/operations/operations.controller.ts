@@ -1,6 +1,6 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import type { OperationsOverviewResponse } from '@repo/shared/backoffice';
-import { RequirePermission } from '../access-control/route-access.js';
+import { RequirePermission } from '../platform/security/route-access.js';
 import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
 import { readOperationsQueues, toOperationsOverview } from './operations-queue.js';
 

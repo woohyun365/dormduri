@@ -9,7 +9,7 @@ import {
   type LoginRecoveryCodeRequest,
   type LoginTotpRequest,
 } from '@repo/shared/backoffice';
-import { PublicRoute } from '../../access-control/route-access.js';
+import { PublicRoute } from '../../platform/security/route-access.js';
 import { RequestId } from '../../platform/http/request-decorators.js';
 import { ZodPipe } from '../../platform/http/zod-pipe.js';
 import type { IssuedSession } from '../session/admin-session.service.js';

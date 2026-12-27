@@ -1,0 +1,197 @@
+{
+  "contexts": [
+    {
+      "name": "platform",
+      "modules": {
+        "platform": "platform",
+        "health": "health"
+      },
+      "public": ["platform/**"]
+    },
+    {
+      "name": "operator",
+      "modules": {
+        "audit": "audit",
+        "admin-identity": "admin-identity",
+        "access-control": "access-control"
+      },
+      "public": [
+        "audit/audit.module.ts",
+        "audit/admin-audit-writer.ts",
+        "audit/target-view-audit.ts",
+        "access-control/permissions.ts",
+        "access-control/approval/approval-policy.ts",
+        "access-control/approval/approval-requests.service.ts",
+        "access-control/roles/access-roles.module.ts",
+        "access-control/roles/role-assignment.store.ts",
+        "admin-identity/session/session-policy.ts"
+      ]
+    },
+    {
+      "name": "compliance",
+      "modules": {
+        "legal": "legal",
+        "retention": "retention"
+      },
+      "public": []
+    },
+    {
+      "name": "moderation",
+      "modules": {
+        "moderation": "moderation"
+      },
+      "public": []
+    },
+    {
+      "name": "user",
+      "modules": {
+        "users": "users"
+      },
+      "public": []
+    },
+    {
+      "name": "engagement",
+      "modules": {
+        "notices": "notices",
+        "support": "support",
+        "faq": "faq"
+      },
+      "public": [
+        "support/privacy-request-deadline.ts",
+        "support/support-ticket-messages.ts",
+        "support/ticket-state.ts"
+      ]
+    },
+    {
+      "name": "safety",
+      "modules": {
+        "reports": "reports",
+        "sanctions": "sanctions",
+        "appeals": "appeals"
+      },
+      "public": []
+    },
+    {
+      "name": "operations",
+      "modules": {
+        "operations": "operations"
+      },
+      "public": []
+    }
+  ],
+  "entryFiles": [
+    "main.ts",
+    "cli/bootstrap-owner.ts",
+    "cli/database-login-smoke.ts",
+    "cli/lookup-key-check.ts",
+    "cli/owner-recovery.ts"
+  ],
+  "compositionRoots": ["app.module.ts", "app.factory.ts", "app.factory.spec.ts"],
+  "restrictions": [
+    {
+      "id": "audit-order",
+      "from": ["audit/**"],
+      "to": ["admin-identity/**", "access-control/**"],
+      "message": "audit는 operator 안 맨 아래 module이라 admin-identity와 access-control을 import하지 않습니다."
+    },
+    {
+      "id": "identity-order",
+      "from": ["admin-identity/**"],
+      "to": ["access-control/**"],
+      "allow": ["access-control/permissions.ts", "access-control/roles/**"],
+      "message": "admin-identity는 access-control에서 권한 계산과 역할 store만 import합니다."
+    },
+    {
+      "id": "roles-order",
+      "from": ["access-control/roles/**", "access-control/permissions.ts"],
+      "to": ["admin-identity/**", "access-control/**"],
+      "allow": ["access-control/roles/**", "access-control/permissions.ts"],
+      "message": "역할 store와 권한 계산은 admin-identity 아래라 admin-identity와 나머지 access-control을 import하지 않습니다."
+    },
+    {
+      "id": "approval-owners",
+      "from": ["**"],
+      "except": [
+        "access-control/**",
+        "admin-identity/**",
+        "legal/**",
+        "retention/**",
+        "app.module.ts",
+        "app.factory.ts",
+        "app.factory.spec.ts",
+        "main.ts",
+        "cli/**"
+      ],
+      "to": ["access-control/**"],
+      "message": "승인 정책과 역할 store는 승인 요청이 있는 legal·retention만 import합니다. route 접근 선언은 platform/security에 있습니다."
+    },
+    {
+      "id": "reauthentication-check",
+      "from": ["**"],
+      "except": [
+        "access-control/**",
+        "admin-identity/**",
+        "reports/**",
+        "sanctions/**",
+        "appeals/**",
+        "app.module.ts",
+        "app.factory.ts",
+        "app.factory.spec.ts",
+        "main.ts",
+        "cli/**"
+      ],
+      "to": ["admin-identity/**"],
+      "message": "재인증 판정은 조치를 결정하는 reports·sanctions·appeals만 import합니다. 다른 module은 route 접근 선언으로 재인증을 요구합니다."
+    },
+    {
+      "id": "retention-closed",
+      "from": ["**"],
+      "except": [
+        "retention/**",
+        "app.module.ts",
+        "app.factory.ts",
+        "app.factory.spec.ts",
+        "main.ts",
+        "cli/**"
+      ],
+      "to": ["retention/**"],
+      "message": "제한 보존 정보를 여는 retention은 다른 module이 import하지 않습니다."
+    },
+    {
+      "id": "support-readers",
+      "from": ["**"],
+      "except": [
+        "support/**",
+        "appeals/**",
+        "operations/**",
+        "app.module.ts",
+        "app.factory.ts",
+        "app.factory.spec.ts",
+        "main.ts",
+        "cli/**"
+      ],
+      "to": ["support/**"],
+      "message": "문의의 글 읽기와 상태 규칙은 appeals만, 개인정보 요청 기한 계산은 appeals와 operations만 import합니다."
+    },
+    {
+      "id": "safety-order",
+      "from": ["sanctions/**"],
+      "to": ["reports/**", "appeals/**"],
+      "message": "sanctions는 safety 안 맨 아래 module이라 reports·appeals를 import하지 않습니다."
+    },
+    {
+      "id": "reports-order",
+      "from": ["reports/**"],
+      "to": ["appeals/**"],
+      "message": "reports는 appeals를 import하지 않습니다."
+    },
+    {
+      "id": "operations-inputs",
+      "from": ["operations/**"],
+      "to": ["**"],
+      "allow": ["operations/**", "platform/**", "support/privacy-request-deadline.ts"],
+      "message": "operations는 platform과 개인정보 요청 기한 계산만 import합니다."
+    }
+  ],
+  "specifierRule": true
+}

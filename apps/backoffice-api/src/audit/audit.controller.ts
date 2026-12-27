@@ -5,7 +5,7 @@ import {
   type AuditEventsQuery,
   type AuditReviewRequest,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../access-control/route-access.js';
+import { RequirePermission } from '../platform/security/route-access.js';
 import type { AdminRequestSession } from '../platform/http/request-context.js';
 import { CurrentSession, RequestId } from '../platform/http/request-decorators.js';
 import { ZodPipe } from '../platform/http/zod-pipe.js';

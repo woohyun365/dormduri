@@ -16,6 +16,7 @@
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "test": "pnpm run ci:prepare && pnpm run ci:test:unit",
     "test:integration": "pnpm run ci:prepare && pnpm run ci:test:integration",
+    "context:specifiers": "node node_modules/@repo/eslint-config/context-graph/specifiers.cli.ts",
     "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/moderation-util --filter @repo/notifications-contract --filter @repo/account-contract --filter @repo/shared build && pnpm --filter @repo/database prisma:generate && pnpm --filter @repo/database build && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access --filter @repo/moderation-data-access --filter @repo/matching-data-access --filter @repo/safety-data-access --filter @repo/account-data-access build",
     "ci:build": "nest build",
     "ci:lint": "eslint",

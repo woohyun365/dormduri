@@ -7,7 +7,7 @@ import type { BackofficeMetrics } from '../platform/observability/backoffice-met
 import { SystemClock } from '../platform/time/clock.js';
 import { AdminAccessGuard, assertRouteAccess } from './admin-access.guard.js';
 import { permissionsForRoles } from './permissions.js';
-import { PublicRoute, RequirePermission, SessionRoute, type RouteAccess } from './route-access.js';
+import { PublicRoute, RequirePermission, SessionRoute, type RouteAccess } from '../platform/security/route-access.js';
 
 const NOW = new Date('2026-11-21T00:00:00.000Z');
 

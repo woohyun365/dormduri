@@ -9,9 +9,9 @@ import {
   readContextGraph,
   readManifest,
   unnameableFiles,
-} from './context-graph.support.js';
+} from './context-graph.ts';
 
-// Usage: pnpm --dir apps/api context:specifiers [--check]
+// Usage: pnpm --dir <app> context:specifiers [--check]
 // Writes the # specifiers and the package.json imports that context-manifest.json stands for, then formats the files it
 // changed. The result depends on the manifest and the files only, so a second run changes nothing. --check writes
 // nothing and exits 1 when a run would change a file.

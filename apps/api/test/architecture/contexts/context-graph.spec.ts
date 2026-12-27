@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  BASELINE_COMMAND,
   type ContextManifest,
   type ImportEdge,
   compareWithBaseline,
@@ -22,9 +21,10 @@ import {
   shrinkBaseline,
   staleManifestEntries,
   unnameableFiles,
-} from './context-graph.support.js';
+} from '@repo/eslint-config/context-graph';
 
 const apiRoot = process.cwd();
+const BASELINE_COMMAND = 'pnpm --dir apps/api context:baseline';
 // Parsing every src/ and test/ file takes about a second alone and longer on a busy runner.
 const GRAPH_TIMEOUT_MS = 30_000;
 
@@ -222,6 +222,7 @@ describe('context graph judgement', () => {
         message: 'Modules of middle stay out of owner internals.',
       },
     ],
+    testSupport: { key: '#api-test/', roots: ['test/integration/_support/', 'test/support/'] },
     specifierRule: false,
   };
   const edge = (source: string, target: string, names: string[] = ['value']): ImportEdge => ({

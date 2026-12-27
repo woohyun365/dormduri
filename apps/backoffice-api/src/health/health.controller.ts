@@ -1,5 +1,5 @@
 import { Controller, Get, Header, Inject } from '@nestjs/common';
-import { PublicRoute } from '../access-control/route-access.js';
+import { PublicRoute } from '../platform/security/route-access.js';
 import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
 

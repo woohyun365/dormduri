@@ -6,6 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 
 import prettier from 'eslint-config-prettier/flat';
 import shared from '@repo/eslint-config/base';
+import contextImports from '@repo/eslint-config/context-imports';
 
 // The backoffice API owns its platform wiring and never reaches into the user API (README §1):
 // code both API apps share lives in a domain data-access library (packages/<domain>/data-access), not a path into apps/api.
@@ -52,6 +53,8 @@ export default defineConfig([
       'no-restricted-imports': ['error', { patterns: userApiImportPatterns }],
     },
   },
+
+  contextImports(import.meta.dirname, 'apps/backoffice-api/README.md 2절'),
 
   {
     // supertest types a response body as `any`; the integration specs read it field by field and

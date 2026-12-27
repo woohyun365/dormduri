@@ -11,7 +11,7 @@ import {
   type BackofficeRequest,
 } from '../platform/http/request-context.js';
 import { Clock } from '../platform/time/clock.js';
-import { ROUTE_ACCESS_METADATA, type RouteAccess } from './route-access.js';
+import { ROUTE_ACCESS_METADATA, type RouteAccess } from '../platform/security/route-access.js';
 
 /** Pure decision for one route and one resolved session (unit-tested without HTTP). */
 export function assertRouteAccess(

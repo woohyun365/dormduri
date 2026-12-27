@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_ENV_KEYS } from '../../../../src/app/config/environment/env-key.registry.js';
 import { RETENTION_VAULT_KEY_PURPOSES } from '#compliance/retention/config/retention-keys.js';
 
-import { readManifest, specifierPath } from '../../contexts/context-graph.support.js';
+import { readManifest, specifierPath } from '@repo/eslint-config/context-graph';
 
 const apiRoot = process.cwd();
 const contextManifest = readManifest(apiRoot);

@@ -23,7 +23,7 @@ import {
   type BackofficeFaqPublicationRequest,
   type BackofficeSupportInquiryStatsQuery,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../access-control/route-access.js';
+import { RequirePermission } from '../platform/security/route-access.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
 import type { AdminRequestSession } from '../platform/http/request-context.js';
 import { CurrentSession, RequestId } from '../platform/http/request-decorators.js';

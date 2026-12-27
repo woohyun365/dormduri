@@ -10,9 +10,9 @@ import {
   readContextGraph,
   readManifest,
   shrinkBaseline,
-} from './context-graph.support.js';
+} from './context-graph.ts';
 
-// Usage: pnpm --dir apps/api context:baseline
+// Usage: pnpm --dir apps/api context:baseline. The backoffice API keeps no baseline file, so it has no such command.
 // Removes the baseline lines whose violation is gone. A new violation leaves the file as it is and exits 1: fix the
 // import instead. --initial writes the first baseline and refuses when the file is there.
 const apiRoot = process.cwd();
