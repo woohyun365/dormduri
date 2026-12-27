@@ -62,6 +62,32 @@ describe('token source and generated CSS', () => {
     );
   });
 
+  it('keeps steady spacing at the 100% size of the default, under the width of the large-text variant', () => {
+    const spacing = (input: Record<string, string>) =>
+      [...loadTokens(tokensDir, input).values()]
+        .filter(({ path: name }) => name.startsWith('spacing.'))
+        .map(({ path: name, value }) => [name, value as { value: number; unit: string }] as const);
+    const scaled = new Map(spacing({}));
+    const steady = spacing({ spacing: 'steady' }).filter(([, { unit }]) => unit === 'px');
+
+    expect(steady.map(([name]) => name).sort()).toEqual([
+      'spacing.$root',
+      'spacing.gutter',
+      'spacing.target-min',
+      'spacing.target-primary',
+    ]);
+    for (const [name, { value }] of steady) {
+      expect(scaled.get(name), name).toEqual({ value: value / 16, unit: 'rem' });
+    }
+    const [, width] =
+      /@custom-variant large-text \(@media (\([^)]+\))\);/.exec(
+        readFileSync(path.join(tokensDir, 'utilities.css'), 'utf8'),
+      ) ?? [];
+    expect(buildTokenCss(tokensDir)).toContain(
+      `@media ${width} {\n  [data-spacing='steady'] {\n    --spacing: 4px;`,
+    );
+  });
+
   it('emits the light and dark palette contexts as data-palette overrides', () => {
     const css = buildTokenCss(tokensDir);
 

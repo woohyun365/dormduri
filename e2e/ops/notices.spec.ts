@@ -7,7 +7,7 @@ import {
 } from '@web/screens/notices/model/noticeCopy';
 import { activityCopy } from '@web/screens/ui/model/activityCopy';
 import { servicePaths } from '@web/screens/ui/model/servicePaths';
-import type { Page, Response } from '@playwright/test';
+import type { Page, Request, Response } from '@playwright/test';
 import { loginOnScreen } from '../support/auth-accounts';
 import { createOpsMember } from '../support/ops-members';
 import { loginOperator } from '../support/ops-operators';
@@ -23,8 +23,9 @@ const koreanTime = (hour: string) =>
   `${new Date(Date.now() + 9 * 60 * 60_000 + 2 * DAY_MS).toISOString().slice(0, 10)}T${hour}`;
 
 const CRITICAL = { title: '중요 공지 여정', summary: '모든 회원이 먼저 읽는 공지예요.' };
-/** The hours `publish` writes, as the label shows them. */
-const MAINTENANCE_TIME = new RegExp(`${maintenanceTime('')}.*2:00.*4:00`, 'u');
+/** The hours `publish` writes, as the band shows them; the notice and the list put a label before them. */
+const MAINTENANCE_HOURS = /2:00.*4:00/u;
+const MAINTENANCE_TIME = new RegExp(`${maintenanceTime('')}.*${MAINTENANCE_HOURS.source}`, 'u');
 const MAINTENANCE = { title: '점검 예고 여정', summary: '점검 동안 서비스가 멈춰요.' };
 
 /** Writes a notice and publishes it, which asks for the passkey again. */
@@ -63,13 +64,31 @@ async function withdraw(operator: Page, address: string) {
   await expect(operator.getByText(/^공지를 내렸습니다\./u)).toBeVisible();
 }
 
-const noticeWindow = (page: Page) => page.getByRole('alertdialog', { name: CRITICAL.title });
+const noticeWindow = (page: Page) => page.getByRole('dialog', { name: CRITICAL.title });
 const band = (page: Page) => page.getByRole('region', { name: noticeBandCopy.regionName });
 
 const isBanner = (address: string) => new URL(address).pathname === '/api/notices/banner';
 const isClosedRecord = (response: Response) =>
   new URL(response.url()).pathname === '/api/notices/dismissals' &&
   response.request().method() === 'GET';
+
+/**
+ * The band with a notice after `arrive`, and no window. A window reads the texts of its notices as the band is drawn and
+ * opens after them, so none is on its way when none was asked for.
+ */
+async function expectBandAlone(page: Page, arrive: () => Promise<unknown>, title: string) {
+  const texts: string[] = [];
+  const note = (request: Request) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/api\/notices\/(?!banner$|dismissals$)[^/]+$/u.test(pathname)) texts.push(pathname);
+  };
+  page.on('request', note);
+  await arrive();
+  await expect(band(page)).toContainText(title);
+  page.off('request', note);
+  expect(texts, 'no window reads its notices').toEqual([]);
+  await expect(noticeWindow(page)).toBeHidden();
+}
 
 /** Holds the page's notices back until the returned function is called. */
 async function holdNotices(page: Page) {
@@ -160,22 +179,19 @@ test('a critical and a maintenance notice reach members and leave when withdrawn
   }
 
   // '닫기' counts for the day on this device, and the band keeps the notice.
-  await page.reload();
-  await expect(band(page)).toContainText(CRITICAL.title);
-  await expect(noticeWindow(page)).toBeHidden();
+  await expectBandAlone(page, () => page.reload(), CRITICAL.title);
 
-  // On a second device the window's own link opens the notice, which counts as read there; the band keeps it.
+  // On a second device the window opens with the notice's whole text, and the control in its corner counts as '닫기' does.
   const tablet = await (
     await openRecordedContext('member-tablet', { baseURL: USER_WEB_URL })
   ).newPage();
   await loginOnScreen(tablet, member);
+  await expect(noticeWindow(tablet)).toContainText(`${CRITICAL.title} 본문`);
   await noticeWindow(tablet)
-    .getByRole('link', { name: noticeWindowCopy.open, exact: true })
+    .getByRole('button', { name: noticeWindowCopy.closeWindow, exact: true })
     .click();
-  await expect(tablet.getByRole('main')).toContainText(`${CRITICAL.title} 본문`);
-  await tablet.goto('/account');
-  await expect(band(tablet)).toContainText(CRITICAL.title);
   await expect(noticeWindow(tablet)).toBeHidden();
+  await expectBandAlone(tablet, () => tablet.reload(), CRITICAL.title);
 
   // A third device still opens it; there the member sets both notices aside for good.
   const laptop = await (
@@ -189,8 +205,8 @@ test('a critical and a maintenance notice reach members and leave when withdrawn
 
   // The band, the notice and the list say when the maintenance starts and ends.
   await expect(band(laptop)).toContainText(MAINTENANCE.title);
-  await expect(band(laptop)).toContainText(MAINTENANCE_TIME);
-  await band(laptop).getByRole('link', { name: noticeBandCopy.open, exact: true }).click();
+  await expect(band(laptop)).toContainText(MAINTENANCE_HOURS);
+  await band(laptop).getByRole('link', { name: MAINTENANCE.title }).click();
   await expect(laptop.getByRole('main')).toContainText(`${MAINTENANCE.title} 본문`);
   await expect(laptop.getByRole('main')).toContainText(MAINTENANCE_TIME);
   await laptop.goto(servicePaths.notices);
@@ -199,9 +215,8 @@ test('a critical and a maintenance notice reach members and leave when withdrawn
     await expect(laptop.getByRole('main').getByRole('link', { name: title })).toBeVisible();
   }
   await expect(laptop.getByRole('main')).toContainText(MAINTENANCE_TIME);
-  await laptop.goto('/account');
-  await expect(band(laptop)).toContainText(MAINTENANCE.title);
-  await expect(noticeWindow(laptop), 'a window hidden for good stays closed').toBeHidden();
+  // A window hidden for good stays closed.
+  await expectBandAlone(laptop, () => laptop.goto('/account'), MAINTENANCE.title);
   await band(laptop).getByRole('button', { name: noticeBandCopy.close, exact: true }).click();
   await expect(band(laptop)).toBeHidden();
 

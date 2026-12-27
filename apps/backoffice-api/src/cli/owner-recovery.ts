@@ -1,17 +1,17 @@
 import 'reflect-metadata';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { RoleAssignmentStore } from '../access-control/roles/role-assignment.store.js';
+import { RoleAssignmentStore } from '#operator/access-control/roles/role-assignment.store.js';
 import {
   issueOutOfBandPasswordReset,
   OwnerRecoveryRefusedError,
   revokeOwner,
-} from '../admin-identity/owner-recovery/owner-recovery.js';
-import { AdminSessionService } from '../admin-identity/session/admin-session.service.js';
-import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { SystemClock } from '../platform/time/clock.js';
+} from '#operator/admin-identity/owner-recovery/owner-recovery.js';
+import { AdminSessionService } from '#operator/admin-identity/session/admin-session.service.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { SystemClock } from '#platform/time/clock.js';
 
 /**
  * One-off owner recovery (operator-access.md OA-R14), run by the Owner through SSM Run Command:

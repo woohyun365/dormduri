@@ -6,7 +6,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 
 - `SupportModule`: support ticket/FAQ HTTP API provider wiring을 제공한다. Lifecycle이 부르는 자동 닫힘 `CloseIdleSupportTicketsCommand` 하나만 export한다. 파기 작업(`SUPPORT_TICKET_DISPOSAL_TASKS`)은 provider가 아닌 상수라 lifecycle이 import한다.
 - `support tickets`: 계정/시즌/매칭/신고 관련 사용자 문의 thread를 소유한다. 사용자는 본인 ticket만 list/detail/reply할 수 있다.
-- `appeals`: 제재·임시조치·신고 처리 결과에 대한 이의 신청 intake를 `APPEAL` category와 `appealCategory` metadata로 접수한다. 조치 하나에 이의는 한 번이고, 이의의 결정으로 생긴 조치에는 받지 않는다(`SUPPORT_APPEAL_DECISION_FINAL`, [IE-R9](../../../../../docs/policies/incident-enforcement.md)). 판단과 최종 결정은 백오피스 API `src/appeals`가 쓰고, 이 module은 결정이 난 뒤에만 문의 상세에 `appealDecision`을 싣는다.
+- `appeals`: 제재·임시조치·신고 처리 결과에 대한 이의 신청 intake를 `APPEAL` category와 `appealCategory` metadata로 접수한다. 조치 하나에 이의는 한 번이고, 이의의 결정으로 생긴 조치에는 받지 않는다(`SUPPORT_APPEAL_DECISION_FINAL`, [IE-R9](../../../../../docs/policies/incident-enforcement.md)). 판단과 최종 결정은 백오피스 API `src/safety/appeals`가 쓰고, 이 module은 결정이 난 뒤에만 문의 상세에 `appealDecision`을 싣는다.
 - `FAQ`: 노출 위치(Support Center·Landing) 하나로 거른 published FAQ read model을 제공한다. 질문 하나는 Support Center에 배치된 것만 연다. `published=false` 또는 그 위치에 배치되지 않은 article은 public API에서 not found 또는 list 제외로 fail-closed 한다.
 - `support notifications`: notification outbox/repository/command concrete를 직접 import하지 않고 `NOTIFICATION_WRITER` port로 pointer-only in-app notification을 요청한다.
 

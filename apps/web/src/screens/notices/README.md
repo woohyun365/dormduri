@@ -11,10 +11,12 @@ import합니다(`src/app/notices-routes.test.ts`). 화면 계층 공통 규칙�
   link를 보입니다. 막대의 로고는 `/`로 갑니다.
 - 목록은 최신 순 스무 개씩이고 종류는 주소(`?severity=`)로 고릅니다. 계약에 없는 종류는 전체로 봅니다. 게시를 앞둔 법적 문서 개정이
   있으면 막대 위에 랜딩·도착 화면과 같은 개정 예고 띠를 둡니다.
-- 띠는 한 번에 하나이고 중요, 점검, 확인 필요 순입니다. 더 있으면 "공지 n개 더 보기"로 목록에 갑니다. 안내(`INFO`)는 목록에만 있습니다.
-- 창은 중요 공지만, 도착 화면에서만 엽니다. '닫기'(마지막 공지), '공지 보기', '다시 보지 않기', Esc·뒤로 가기는 기억이 서로 달라
-  callback도 나뉩니다. 마지막 공지를 '다시 보지 않기'로 끝내면 앞에서 넘긴 공지는 '닫기'의 callback으로 알립니다. 무엇을 기억하는지는
-  controller가 정합니다.
+- 띠는 한 번에 하나이고 중요, 점검, 확인 필요 순입니다. 막대와 같은 바탕의 한 줄(휴대폰은 종류와 제목의 두 줄)이고 종류 글자에만 색을
+  씁니다. 줄을 누르면 그 공지로 가고, 더 있으면 "외 n건"으로 목록에 갑니다. 요약은 목록에 있습니다. 안내(`INFO`)는 목록에만 있습니다.
+- 창은 중요 공지만, 도착 화면에서만 엽니다. 머리 줄, 본문, 단추 줄로 나뉘고 공지 본문 전체를 보입니다. 긴 글은 본문만 스크롤합니다.
+  본문을 읽지 못한 공지는 요약과 '공지 보기' link를 보입니다.
+- '닫기'(마지막 공지)와 머리 줄의 ✕, '다시 보지 않기', Esc·뒤로 가기, '공지 보기'는 기억이 서로 달라 callback도 나뉩니다. 마지막 공지를
+  '다시 보지 않기'로 끝내면 앞에서 넘긴 공지는 '닫기'의 callback으로 알립니다. 무엇을 기억하는지는 controller가 정합니다.
 - 점검 공지는 목록·상세·띠에 점검 시작과 끝을 한국 시각으로 보입니다.
 
 ## 화면
@@ -23,10 +25,11 @@ import합니다(`src/app/notices-routes.test.ts`). 화면 계층 공통 규칙�
 | ----------------------------------- | ---------------------------------------------------------- |
 | `components/NoticesScreen.tsx`      | 목록: 종류 link, 빈 상태, 더 보기, 막대 위 개정 예고 띠    |
 | `components/NoticeDetailScreen.tsx` | 공지 하나: 종류·게시일·끝, 점검 시간, 본문 문단, 고친 시각 |
+| `components/NoticeBody.tsx`         | 공지 본문 문단. 상세와 창이 함께 씀                        |
 | `components/NoticeRows.tsx`         | 공지 행. 목록과 상세 옆 목록(2xl부터)이 함께 씀            |
 | `components/KindNav.tsx`            | 종류 link                                                  |
 | `components/NoticeBand.tsx`         | 막대 아래 띠                                               |
-| `components/NoticeWindow.tsx`       | 도착 화면 위 창. 열 때 받은 공지를 끝까지 넘김             |
+| `components/NoticeWindow.tsx`       | 도착 화면 위 창. 열 때 받은 공지와 본문을 끝까지 넘김      |
 | `components/noticeLook.ts`          | 종류마다의 아이콘                                          |
 
 - 띠를 닫으면 초점은 다음 띠의 닫기 단추에 남고, 마지막 띠였으면 화면 제목으로 갑니다(`useFocusPageTitle`).
@@ -43,6 +46,6 @@ import합니다(`src/app/notices-routes.test.ts`). 화면 계층 공통 규칙�
 
 ## 검사
 
-- model: `model/noticeRows.test.ts`. 화면: `components/*.test.tsx`(종류 link, 빈 상태, 띠와 초점, 창의 네 갈래).
+- model: `model/noticeRows.test.ts`. 화면: `components/*.test.tsx`(종류 link, 빈 상태, 띠와 초점, 창을 끝내는 갈래와 본문).
 - controller와 route: [`src/notices`](../../notices/README.md#검사), `src/app/notices-routes.test.ts`, `src/app/notices/page.test.ts`.
 - Storybook: `Notices/Page/<화면>`. 띠와 창은 `OnPages`입니다.

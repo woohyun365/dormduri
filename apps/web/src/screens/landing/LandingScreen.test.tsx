@@ -314,18 +314,17 @@ describe('LandingScreen', () => {
       );
       const region = band();
       expect(region).not.toBeNull();
-      const lines = within(region as HTMLElement).getAllByRole('paragraph');
+      const lines = within(region as HTMLElement).getAllByRole('link');
       expect(lines).toHaveLength(2);
-      for (const [name, versionKey, href] of [
+      const documents = [
         [landingCopy.footer.privacyLabel, '2026-12-21', '/privacy?version=2026-12-21'],
         [landingCopy.footer.termsLabel, '2026-12-14', '/terms?version=2026-12-14'],
-      ] as const) {
-        const link = within(region as HTMLElement).getByRole('link', {
-          name: revisionNoticeCopy.linkLabel(name),
-        });
-        expect(link).toHaveAttribute('href', href);
-        const line = link.closest('p');
-        expect(line).toHaveTextContent(revisionNoticeCopy.line(formatLegalDate(versionKey), name));
+      ] as const;
+      for (const [index, [name, versionKey, href]] of documents.entries()) {
+        expect(lines[index]).toHaveAccessibleName(
+          `${revisionNoticeCopy.regionLabel} ${revisionNoticeCopy.line(formatLegalDate(versionKey), name)}`,
+        );
+        expect(lines[index]).toHaveAttribute('href', href);
       }
     });
 

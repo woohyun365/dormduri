@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TargetViewAudit, type TargetView } from '../../src/audit/target-view-audit.js';
+import { TargetViewAudit, type TargetView } from '#operator/audit/target-view-audit.js';
 import {
   bootstrapOwner,
   inviteOperator,

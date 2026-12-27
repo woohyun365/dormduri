@@ -996,7 +996,11 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  packages/eslint-config: {}
+  packages/eslint-config:
+    dependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
 
   packages/legal/contract:
     dependencies:

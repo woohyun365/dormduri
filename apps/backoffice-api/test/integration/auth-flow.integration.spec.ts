@@ -1,8 +1,8 @@
 import { lockAdminAccountRow, lockAdminSessionRow } from '@repo/database/sql';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { issueBootstrapOwnerInvitation } from '../../src/admin-identity/bootstrap/bootstrap-owner.js';
-import { totpAt } from '../../src/admin-identity/crypto/totp.js';
-import { AdminAuditWriter } from '../../src/audit/admin-audit-writer.js';
+import { issueBootstrapOwnerInvitation } from '#operator/admin-identity/bootstrap/bootstrap-owner.js';
+import { totpAt } from '#operator/admin-identity/crypto/totp.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import {
   auditActions,
   bearer,

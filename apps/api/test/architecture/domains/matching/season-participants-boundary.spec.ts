@@ -14,7 +14,7 @@ import { CurrentSeasonParticipationViewQuery } from '#matching/season-participan
 import { SeasonParticipantsModule } from '#matching/season-participants/season-participants.module.js';
 import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
 
-import { readManifest, specifierPath } from '../../contexts/context-graph.support.js';
+import { readManifest, specifierPath } from '@repo/eslint-config/context-graph';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');

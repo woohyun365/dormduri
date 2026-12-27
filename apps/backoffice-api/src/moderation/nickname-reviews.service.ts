@@ -14,12 +14,12 @@ import type {
   NicknameReviewListQuery,
   NicknameReviewListResponse,
 } from '@repo/shared/backoffice';
-import { adminActor, type AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import { nextPageAfter, pageCursor } from '../platform/http/keyset-page.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
+import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
 import type { NicknameRecheckRunner } from './nickname-recheck.js';
 
 /**

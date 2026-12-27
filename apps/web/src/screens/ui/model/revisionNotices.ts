@@ -33,11 +33,11 @@ export function toRevisionLines(notices: readonly LegalRevisionNotice[]): Revisi
 // The line's words: one line per document with a version announced and not yet in force. The document names are
 // the names the footers link; the privacy line names the policy by law (LB-R1).
 export const revisionNoticeCopy = {
+  /** The band's name, and the label of each line. */
   regionLabel: '개정 예고',
   names: {
     PRIVACY_POLICY: '개인정보 처리방침',
     TERMS_OF_SERVICE: '이용약관',
   } satisfies Record<PublicLegalDocumentKind, string>,
   line: (date: string, name: string) => `${date}부터 ${name}이 바뀝니다.`,
-  linkLabel: (name: string) => `새 ${name} 보기`,
 } as const;

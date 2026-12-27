@@ -1,3 +1,4 @@
+import type { LegalRevisionNotice } from '@repo/legal-contract';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn, screen, userEvent } from 'storybook/test';
@@ -8,8 +9,19 @@ import type { AuthPalette } from '@/screens/ui/form';
 import { StandingNotice } from '@/screens/ui/frame';
 import { NoticeBand } from '../components/NoticeBand';
 import { NoticeWindow } from '../components/NoticeWindow';
-import { bandNotices, windowNotices, type NoticeRow } from '../model/noticeRows';
-import { critical, critical2, info, maintenance, warning } from './fixtures';
+import { bandNotices, type NoticeRow, type WindowNotice } from '../model/noticeRows';
+import {
+  critical,
+  critical2,
+  critical2Detail,
+  criticalDetail,
+  info,
+  longDetail,
+  longestTitle,
+  maintenance,
+  revisions,
+  warning,
+} from './fixtures';
 
 // How a notice shows outside the list, on the arrival screen and on a service page: the band under the bar, the window of
 // the critical ones, and pressing through them.
@@ -23,7 +35,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '공지가 목록 밖에서 뜨는 모습: 중요는 도착 화면에서 창 한 번 뒤 띠, 점검·확인 필요는 막대 아래 띠, 공지는 목록에만. 띠는 한 번에 하나(가장 급한 것)와 "공지 n개 더 보기", 닫기. 창은 하나씩 "다음 공지", 둘째부터 "이전 공지", 마지막은 "닫기", "다시 보지 않기".',
+          '공지가 목록 밖에서 뜨는 모습: 중요는 도착 화면에서 창 한 번 뒤 띠, 점검·확인 필요는 막대 아래 띠, 공지는 목록에만. 띠는 한 번에 하나(가장 급한 것)이고 막대와 같은 바탕의 한 줄(휴대폰은 두 줄)에 종류, 제목, 점검 시간, "외 n건", 닫기. 창은 머리 줄, 공지 본문 전체, 단추 줄이고 하나씩 "다음 공지", 둘째부터 "이전 공지", 마지막은 "닫기", "다시 보지 않기". 본문을 읽지 못한 공지는 요약과 "공지 보기".',
       },
     },
   },
@@ -37,6 +49,7 @@ export default meta;
 type Story = StoryObj<Args>;
 
 const showing: readonly NoticeRow[] = [maintenance, warning, critical, critical2, info];
+const both: readonly WindowNotice[] = [criticalDetail, critical2Detail];
 
 function useClosed(rows: readonly NoticeRow[]) {
   const [closed, setClosed] = useState<readonly string[]>([]);
@@ -49,16 +62,22 @@ function useClosed(rows: readonly NoticeRow[]) {
 function Arrival({
   palette,
   rows,
-  opensWindow = false,
-}: Args & { rows: readonly NoticeRow[]; opensWindow?: boolean }) {
+  window = [],
+  revisionNotices,
+}: Args & {
+  rows: readonly NoticeRow[];
+  window?: readonly WindowNotice[];
+  revisionNotices?: readonly LegalRevisionNotice[];
+}) {
   const { open, close } = useClosed(rows);
-  const [windowRows, setWindowRows] = useState(() => (opensWindow ? windowNotices(rows) : []));
+  const [windowRows, setWindowRows] = useState(window);
   const endWindow = () => setWindowRows([]);
   return (
     <ArrivalScreen
       logout="idle"
       onLogout={fn()}
       palette={palette}
+      revisionNotices={revisionNotices}
       topNotice={(inner) => (
         <NoticeBand notices={bandNotices(open)} inner={inner} onClose={close} />
       )}
@@ -87,15 +106,40 @@ export const ArrivalMaintenance: Story = {
 };
 export const ArrivalWindow: Story = {
   name: '흐름 · 중요 공지 창 넘기기',
-  render: (args) => <Arrival {...args} rows={showing} opensWindow />,
+  render: (args) => <Arrival {...args} rows={showing} window={both} />,
 };
 export const ArrivalWindowSecond: Story = {
   name: '도착 화면 · 중요 공지 창 둘째',
-  render: (args) => <Arrival {...args} rows={showing} opensWindow />,
+  render: (args) => <Arrival {...args} rows={showing} window={both} />,
   play: async () => {
     await userEvent.click(await screen.findByRole('button', { name: '다음 공지' }));
     await expect(await screen.findByRole('button', { name: '이전 공지' })).toBeVisible();
   },
+};
+export const ArrivalWindowSingle: Story = {
+  name: '도착 화면 · 중요 공지 창 하나',
+  render: (args) => <Arrival {...args} rows={[critical]} window={[criticalDetail]} />,
+};
+export const ArrivalWindowLong: Story = {
+  name: '도착 화면 · 중요 공지 창 긴 글',
+  render: (args) => <Arrival {...args} rows={showing} window={[longDetail, criticalDetail]} />,
+};
+export const ArrivalWindowUnread: Story = {
+  name: '도착 화면 · 중요 공지 창 본문을 읽지 못함',
+  render: (args) => <Arrival {...args} rows={[critical]} window={[{ ...critical, body: null }]} />,
+};
+export const ArrivalCritical: Story = {
+  name: '도착 화면 · 중요 띠',
+  render: (args) => <Arrival {...args} rows={showing} />,
+};
+// The two bands of one screen: the legal revision over the bar, the notice under it.
+export const ArrivalWithRevision: Story = {
+  name: '도착 화면 · 개정 예고와 공지 띠',
+  render: (args) => <Arrival {...args} rows={[maintenance, warning]} revisionNotices={revisions} />,
+};
+export const ArrivalLongestTitle: Story = {
+  name: '도착 화면 · 가장 긴 제목의 띠',
+  render: (args) => <Arrival {...args} rows={[{ ...maintenance, title: longestTitle }, warning]} />,
 };
 export const ArrivalNone: Story = {
   name: '도착 화면 · 띠 없음(공지만)',

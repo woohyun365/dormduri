@@ -51,6 +51,28 @@
         }
       }
     },
+    "spacing": {
+      "description": "Spacing under large text. An element with data-spacing=\"steady\" keeps the spacing, icons and targets of 100% text while the screen is narrower than 17.5 times the text (the large-text variant of utilities.css); elsewhere they grow with the text.",
+      "contexts": {
+        "scaled": [],
+        "steady": [
+          {
+            "$ref": "spacing-steady.tokens.json"
+          }
+        ]
+      },
+      "default": "scaled",
+      "$extensions": {
+        "knu-roommate": {
+          "cssContexts": {
+            "steady": {
+              "media": "(max-width: 17.5rem)",
+              "selector": "[data-spacing='steady']"
+            }
+          }
+        }
+      }
+    },
     "palette": {
       "description": "Color scheme. light is the default (semantic.tokens.json); dark overrides color roles inside an element with data-palette=\"dark\". Both selectors are nestable, so a light card can sit in a dark page and a dark band in a light page. An element with data-palette=\"auto\" takes the dark values while the browser or OS asks for a dark scheme (prefers-color-scheme) and the default light values otherwise; it is a page root, not nested in another palette.",
       "contexts": {
@@ -96,6 +118,9 @@
     },
     {
       "$ref": "#/modifiers/motion"
+    },
+    {
+      "$ref": "#/modifiers/spacing"
     },
     {
       "$ref": "#/modifiers/palette"

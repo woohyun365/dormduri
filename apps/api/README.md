@@ -276,7 +276,7 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
 `src/`의 module은 업무 context로 묶이고 context는 한 방향 층이다. 구조 결정은
 [BE 결정 기록 `be.domain.owner-unit/user-account`](../../docs/architecture/decisions/be.md#bedomainowner-unituser-account)이고, module 소속·공개 entry·
 좁은 금지의 값은 [`context-manifest.json`](./context-manifest.json)이 소유한다. 판정은 unit lane의
-`test/architecture/contexts/context-graph.spec.ts`가 한다.
+`test/architecture/contexts/context-graph.spec.ts`가 하고, 판정 code는 백오피스 API와 함께 쓰는 `packages/eslint-config/context-graph/`에 있다.
 
 ```text
 platform ← compliance ← moderation ← user ← engagement ← matching ← safety ← app

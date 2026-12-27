@@ -283,5 +283,9 @@
       "message": "비밀번호 hash 함수는 auth 밖으로 다시 내보내지 않습니다."
     }
   ],
+  "testSupport": {
+    "key": "#api-test/",
+    "roots": ["test/integration/_support/", "test/support/"]
+  },
   "specifierRule": true
 }

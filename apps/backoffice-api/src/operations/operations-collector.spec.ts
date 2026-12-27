@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import type { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { OperationsCollector, toQueueReading } from './operations-collector.js';
 import type { OperationsQueueSnapshot } from './operations-queue.js';
 

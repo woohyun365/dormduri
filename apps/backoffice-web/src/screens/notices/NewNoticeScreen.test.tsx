@@ -62,6 +62,15 @@ describe('NewNoticeScreen', () => {
     expect(screen.getByRole('button', { name: '초안 저장' })).toBeDisabled();
   });
 
+  it('takes a title of 50 characters and counts them', async () => {
+    render(<NewNoticeScreen source={null} />);
+    const title = screen.getByRole('textbox', { name: '제목' });
+    expect(title).toHaveAccessibleDescription('0 / 50자');
+    await userEvent.type(title, '가'.repeat(51));
+    expect(title).toHaveValue('가'.repeat(50));
+    expect(title).toHaveAccessibleDescription('50 / 50자');
+  });
+
   it('starts from the text of an earlier notice', () => {
     render(<NewNoticeScreen source={noticeWithdrawn} />);
     expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue(noticeWithdrawn.title);

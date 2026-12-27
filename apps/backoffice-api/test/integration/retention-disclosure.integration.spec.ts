@@ -9,10 +9,10 @@ import {
   type RetentionRequest,
 } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BackofficeDisclosurePrisma } from '../../src/platform/database/backoffice-prisma.js';
-import { BackofficeLogger } from '../../src/platform/observability/backoffice-logger.js';
-import { DisclosureDenials } from '../../src/retention/disclosure-denials.js';
-import { OPENABLE_VAULT_TARGETS } from '../../src/retention/retained-payloads.js';
+import { BackofficeDisclosurePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { DisclosureDenials } from '#compliance/retention/disclosure-denials.js';
+import { OPENABLE_VAULT_TARGETS } from '#compliance/retention/retained-payloads.js';
 import {
   bearer,
   bootstrapOwner,

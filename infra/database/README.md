@@ -141,7 +141,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   두 열과 `resetReason`·`updatedAt`의 UPDATE이고, 계정 변경 기록은 위의 INSERT를 함께 쓴다. 회원이 시즌에 등록한 적이 있는지와 그 학년도를 보려고
   `SeasonParticipant`(`id`·`userId`·`seasonId`)·`SeasonParticipantProfileHistory`(`id`·`participantId`·`source`)·`Season`(`id`·`academicYear`)을
   읽는다. 이 기능은 시즌 프로필 내용을 읽지 않고, 단과대·출생 연도·캠퍼스·성별 열은 열지 않는다.
-- `backoffice_runtime`의 신고·제재 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/reports`·`src/sanctions`가 쓰는 것뿐):
+- `backoffice_runtime`의 신고·제재 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/safety/reports`·`src/safety/sanctions`가 쓰는 것뿐):
   - 신고: `ReportCase`는 목록·상세에 쓰는 열의 SELECT와 상태 열(`status`·`reviewStartedAt`·`closedAt`·`resolution`·`updatedAt`)의 UPDATE,
     `ReportCaseEvent`는 INSERT, 시즌 이름과 종료일은 `Season`의 열 SELECT다.
   - 제재 장부: `Sanction`·`ParticipantVisibilityHold`·`ContentMeasure`는 SELECT·INSERT와 끝낼 때 쓰는 열의 UPDATE다. 제재는 철회 열

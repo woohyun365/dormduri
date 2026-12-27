@@ -15,10 +15,10 @@ function limitOf(methodName: keyof NoticesController) {
 }
 
 describe('NoticesController', () => {
-  it('배너 읽기만 따로 정한 1분 600회 한도를 쓰고 다른 공지 읽기는 기본 한도를 쓴다', () => {
-    expect(limitOf('getGlobalNoticeBanner')).toEqual({ limit: 600, ttl: 60_000 });
-    for (const methodName of ['listGlobalNotices', 'getGlobalNotice'] as const) {
-      expect(limitOf(methodName)).toEqual({ limit: undefined, ttl: undefined });
+  it('배너와 상세 읽기는 따로 정한 1분 600회 한도를 쓰고 목록 읽기는 기본 한도를 쓴다', () => {
+    for (const methodName of ['getGlobalNoticeBanner', 'getGlobalNotice'] as const) {
+      expect(limitOf(methodName)).toEqual({ limit: 600, ttl: 60_000 });
     }
+    expect(limitOf('listGlobalNotices')).toEqual({ limit: undefined, ttl: undefined });
   });
 });
