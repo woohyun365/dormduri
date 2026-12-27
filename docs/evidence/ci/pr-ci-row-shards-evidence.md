@@ -14,8 +14,8 @@ CI 행은 14개에서 18개가 됐습니다.
   행이 마지막에 끝났습니다.
 - 그 행의 job은 중앙값 1,287초이고, 대부분이 화면 검사(`ci:storybook:visual`)입니다. 화면 검사는 같은 기간 `web` 행 136개에서 중앙값
   964초(p95 1,250초)였습니다.
-- 다음으로 긴 행은 API integration 2/2(중앙값 601초), Cross-app e2e(557초), API integration 1/2(534초)입니다. 화면 검사만 나누면
-  API 통합 행이 끝을 정합니다.
+- 다음으로 긴 행은 API integration 2/2(중앙값 601초), Cross-app e2e(557초), API integration 1/2(534초)입니다. 화면 검사만
+  나누면 API 통합 행이 가장 자주 끝을 정한다고 계산됩니다(5절).
 - 화면 검사는 story가 늘 때마다 길어집니다. 2026-12-27 하루에 1,470개에서 1,498개가 됐습니다.
 
 ## 2. 측정 방법과 재현 명령
@@ -27,6 +27,7 @@ CI 행은 14개에서 18개가 됐습니다.
 | 전 행 PR 표본        | `ci.yml`의 `pull_request` run 가운데 첫 실행이 성공했고 이름이 `<profile> · <행>`인 성공 job이 14개인 run                                                                                                                 |
 | 화면 검사 초·test 수 | `gh run view --job <id> --log`에서 `NX   Running target ci:storybook:visual`(나눈 뒤 `:shard`)부터 성공 줄까지, Playwright의 `Running <n> tests using <m> workers`·`<n> passed`·`<n> skipped`·`<n> flaky`·`(retry #n)` 줄 |
 | API 통합 test 수     | 같은 log의 Vitest `Test Files`·`Tests` 줄                                                                                                                                                                                 |
+| Cache 상태           | 같은 log의 `Cache hit for`·`Cache hit for restore-key`·`Cache not found for input keys` 줄                                                                                                                                |
 | 빠짐·겹침            | 화면 검사는 `playwright test -c playwright.storybook.config.ts --list --shard=<k>/3` 셋과 나누지 않은 목록, API는 `IntegrationShardSequencer`가 shard마다 고른 파일과 전체 파일                                           |
 | API shard 합         | `integration-shard-durations.json`의 파일별 초에 파일마다 1초를 더한 합                                                                                                                                                   |
 
@@ -104,8 +105,9 @@ CI 행은 14개에서 18개가 됐습니다.
 | 3    | 실패 | 802초 | 118    | Cross-app e2e  | 518초                  | 672초                 | 776초         | 632초          |
 | 4    | 성공 | 823초 | 117    | Backoffice Web | 460초                  | 508초                 | 742초         | 800초          |
 
-네 번 모두 화면 검사 1,491개와 API 통합 888개가 통과했고 화면 검사의 flaky와 재시도는 0입니다. pnpm store cache는 그 cache를 쓰는 행
-모두에서 맞았고, `web` 행의 Next build cache는 네 번 모두 가까운 key로 복원됐습니다.
+네 번 모두 화면 검사 1,491개와 API 통합 888개가 통과했고 화면 검사의 flaky와 재시도는 0입니다. Cache 조건은 네 번이
+같습니다. pnpm store는 그 cache를 쓰는 17행 모두에서 정확한 key로 맞았고, `web` 행의 Next build cache와 TypeScript build info는 정확한
+key가 없어 네 번 모두 같은 가까운 key(restore key)로 복원됐습니다.
 
 세 번째 실행은 `Browser · Cross-app e2e` 행에서 `e2e/ops/notices.spec.ts`의 test 하나가 응답 본문을 읽다가 실패했습니다
 (`Network.getResponseBody`). 이 변경은 그 test와 행을 고치지 않습니다. 아래 중앙값은 성공한 세 번의 값이고, 네 번을 모두 넣으면
@@ -124,6 +126,10 @@ wall 12.4분, job 분 115.5입니다.
 
 화면 검사 행은 네 번 모두 `Cross-app e2e`보다 먼저 끝났습니다. API 통합 행은 세 번은 먼저, 두 번째 실행에서는 4초 늦게 끝났습니다.
 이제 끝을 정하는 행은 `Cross-app e2e`와 `Backoffice Web`입니다(두 번씩).
+
+측정 뒤 `dev`를 받고 문서를 더한 commit의 run
+([52134703457](https://github.com/woohyun365/dormduri/actions/runs/52134703457))도 성공했습니다. Wall 735초, job 분 116이고 화면 검사 행과 API
+통합 행이 모두 `Cross-app e2e`보다 먼저 끝났습니다. 다른 commit이라 위 중앙값에는 넣지 않았습니다.
 
 ## 7. 한계와 재측정 조건
 

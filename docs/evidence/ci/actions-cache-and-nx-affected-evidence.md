@@ -115,8 +115,8 @@ Classify store 복원 빼기·browser headless shell·shard 실행 시간 배정
 - Browser binary cache: Playwright 문서가 비권장합니다(복원 시간이 받기와 비슷). Playwright container image는 job의 OS·apt
   환경이 바뀌는 변경이라 이번에 재지 않았습니다.
 - Integration shard 셋 이상: shard마다 설치·prepare·PostgreSQL service가 되풀이돼 job 분이 늘어납니다. 두 shard를 실행 시간
-  표로 고르게 나눴습니다. 2026-12-27에는 통합 test가 87파일로 늘고 화면 검사를 나눈 뒤 이 행들이 PR CI의 끝을 정하게 되어 셋으로
-  늘렸습니다([PR CI 행 shard evidence](./pr-ci-row-shards-evidence.md)).
+  표로 고르게 나눴습니다. 2026-12-27에는 통합 test가 87파일로 늘었고, 화면 검사만 나누면 이 행들이 가장 자주 PR CI의 끝을 정한다고 계산되어
+  셋으로 늘렸습니다([PR CI 행 shard evidence](./pr-ci-row-shards-evidence.md)).
 
 ## 6. 개선별 전후 측정
 
