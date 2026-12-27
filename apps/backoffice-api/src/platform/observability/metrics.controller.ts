@@ -11,7 +11,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
-import { PublicRoute } from '../../access-control/route-access.js';
+import { PublicRoute } from '../security/route-access.js';
 import { BACKOFFICE_SETTINGS, type BackofficeSettings } from '../config/backoffice-settings.js';
 import { BackofficeApiError } from '../http/api-error.js';
 import { headerValue, type BackofficeRequest } from '../http/request-context.js';

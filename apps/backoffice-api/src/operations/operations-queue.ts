@@ -10,7 +10,7 @@ import {
   OPEN_SUPPORT_TICKET_STATUSES,
   OPERATOR_WAITING_SUPPORT_TICKET_STATUSES,
 } from '@repo/support-data-access';
-import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
 import { OPERATIONS_THRESHOLDS } from './operations-thresholds.js';
 
 /**

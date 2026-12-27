@@ -9,9 +9,13 @@ import {
 } from '@repo/moderation-data-access';
 import type { NicknameRecheck } from '@repo/shared/backoffice';
 import { z } from 'zod';
-import { adminActor, type AdminAuditWriter, type AuditActor } from '../audit/admin-audit-writer.js';
-import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
+import {
+  adminActor,
+  type AdminAuditWriter,
+  type AuditActor,
+} from '#operator/audit/admin-audit-writer.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
 
 const MEMBERS_PER_READ = 1_000;
 /** How often a check starts again because the word list changed while it ran. */

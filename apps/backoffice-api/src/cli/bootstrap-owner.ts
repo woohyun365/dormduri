@@ -4,11 +4,11 @@ import { z } from 'zod';
 import {
   BootstrapRefusedError,
   issueBootstrapOwnerInvitation,
-} from '../admin-identity/bootstrap/bootstrap-owner.js';
-import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { SystemClock } from '../platform/time/clock.js';
+} from '#operator/admin-identity/bootstrap/bootstrap-owner.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { SystemClock } from '#platform/time/clock.js';
 
 /**
  * One-off `bootstrap-owner` (operator-access.md OA-R10), run by the Owner through SSM Run Command:

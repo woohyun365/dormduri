@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { acquireTransactionAdvisoryLock } from '@repo/database/sql';
-import { BackofficeRuntimePrisma } from '../../src/platform/database/backoffice-prisma.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
 import {
   createIntegrationSandbox,
   type IntegrationSandbox,

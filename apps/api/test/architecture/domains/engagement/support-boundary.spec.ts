@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { listSupportFaqQuerySchema, supportFaqSurfaceSchema } from '@repo/shared/support';
 
-import { importedPaths, readManifest } from '../../contexts/context-graph.support.js';
+import { importedPaths, readManifest } from '@repo/eslint-config/context-graph';
 
 const apiSourceRoot = join(process.cwd(), 'src');
 const supportRoot = join(apiSourceRoot, 'engagement/support');

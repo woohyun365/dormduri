@@ -1,4 +1,4 @@
-import { runDatabaseLoginSmoke } from '../platform/database/database-login-smoke.js';
+import { runDatabaseLoginSmoke } from '#platform/database/database-login-smoke.js';
 
 /**
  * One-off `database-login-smoke`, run by the backoffice deploy document inside the API container after the rollout:

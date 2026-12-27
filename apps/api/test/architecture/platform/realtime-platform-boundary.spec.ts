@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
+import { importedPaths, readManifest } from '@repo/eslint-config/context-graph';
 
 const apiRoot = process.cwd();
 const srcRoot = join(apiRoot, 'src');

@@ -9,7 +9,7 @@ import type {
 import {
   BACKOFFICE_ORIGIN,
   BACKOFFICE_WEBAUTHN_RP_ID,
-} from '../../src/platform/config/backoffice-settings.js';
+} from '#platform/config/backoffice-settings.js';
 
 const FLAG_USER_PRESENT = 0x01;
 const FLAG_USER_VERIFIED = 0x04;

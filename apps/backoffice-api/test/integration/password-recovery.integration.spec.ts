@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { totpAt } from '../../src/admin-identity/crypto/totp.js';
-import { LOGIN_ATTEMPTS_PER_MINUTE } from '../../src/admin-identity/login/login-rate-limit.js';
+import { totpAt } from '#operator/admin-identity/crypto/totp.js';
+import { LOGIN_ATTEMPTS_PER_MINUTE } from '#operator/admin-identity/login/login-rate-limit.js';
 import {
   bearer,
   bootstrapOwner,

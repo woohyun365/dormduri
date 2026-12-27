@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { operationsOverviewResponseSchema } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { OperationsCollector } from '../../src/operations/operations-collector.js';
+import { OperationsCollector } from '#operations/operations-collector.js';
 import {
   BACKOFFICE_MAINTENANCE_TABLES,
   BackofficeTableStats,
-} from '../../src/platform/observability/backoffice-table-stats.js';
+} from '#platform/observability/backoffice-table-stats.js';
 import {
   bearer,
   bootstrapOwner,

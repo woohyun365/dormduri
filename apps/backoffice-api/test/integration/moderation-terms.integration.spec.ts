@@ -5,7 +5,7 @@ import {
   type ModerationTerm,
 } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AdminAuditWriter } from '../../src/audit/admin-audit-writer.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import {
   bearer,
   bootstrapOwner,

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 
-import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
+import { importedPaths, readManifest } from '@repo/eslint-config/context-graph';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');

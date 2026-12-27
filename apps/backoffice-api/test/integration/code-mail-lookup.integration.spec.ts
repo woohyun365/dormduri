@@ -5,7 +5,7 @@ import {
   backofficeUserDetailResponseSchema,
 } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { runLookupKeyCheck } from '../../src/platform/database/lookup-key-check.js';
+import { runLookupKeyCheck } from '#platform/database/lookup-key-check.js';
 import {
   bearer,
   bootstrapOwner,

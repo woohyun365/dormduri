@@ -2,15 +2,15 @@ import { Module } from '@nestjs/common';
 import {
   BACKOFFICE_SETTINGS,
   type BackofficeSettings,
-} from '../platform/config/backoffice-settings.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
+} from '#platform/config/backoffice-settings.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import {
   BACKOFFICE_TABLE_STATS_INTERVAL_MS,
   BackofficeTableStats,
-} from '../platform/observability/backoffice-table-stats.js';
-import { IntervalJob } from '../platform/observability/interval-job.js';
+} from '#platform/observability/backoffice-table-stats.js';
+import { IntervalJob } from '#platform/observability/interval-job.js';
 import { OperationsCollector } from './operations-collector.js';
 import { OPERATIONS_COLLECTOR_INTERVAL_MS } from './operations-thresholds.js';
 import { OperationsController } from './operations.controller.js';

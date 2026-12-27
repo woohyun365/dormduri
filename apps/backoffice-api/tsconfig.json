@@ -3,6 +3,7 @@
   "compilerOptions": {
     "module": "node20",
     "resolvePackageJsonExports": true,
+    "customConditions": ["dormduri-source"],
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "esModuleInterop": true,
