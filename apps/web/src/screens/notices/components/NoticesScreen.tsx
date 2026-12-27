@@ -106,7 +106,7 @@ export function NoticesScreen({
 
 // The rows read so far.
 function Pages({ page, more, onMore }: { page: NoticePage; more: MoreRead; onMore?: () => void }) {
-  const { listRef, onAsk } = useNextRowFocus(page.hasMore);
+  const { listRef, onAsk } = useNextRowFocus(page.hasMore, more);
   const pending = more === 'pending';
   return (
     <div className="flex flex-col gap-4">

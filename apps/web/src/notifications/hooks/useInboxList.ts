@@ -29,7 +29,14 @@ export function useInboxList(
   filter: keyof typeof reads,
   { when, onRefused }: { when: boolean; onRefused: (refusal: AccountRefusal) => boolean },
 ) {
-  const { state, unchecked, retry, change, extend, latest } = usePageRead(reads[filter], {
+  const {
+    state,
+    unchecked,
+    retry: read,
+    change,
+    extend,
+    latest,
+  } = usePageRead(reads[filter], {
     keep: { name: `notifications:${filter}` },
     when,
     onRefused,
@@ -39,9 +46,16 @@ export function useInboxList(
   const arrivedSince = useRef<ReceivedNotification[]>([]);
   const missed = useRef(false);
 
+  function retry() {
+    setMore((at) => (at === 'failed' ? 'idle' : at));
+    read();
+  }
+
   async function loadMore() {
     setMore('pending');
-    const cursor = (await latest())?.pageInfo.nextCursor ?? null;
+    const own = await latest();
+    if (!own) return setMore('failed');
+    const cursor = own.pageInfo.nextCursor;
     if (cursor === null) return setMore('idle');
     const answer = await notificationsApi.list({ filter, cursor }).catch(() => null);
     if (answer?.ok) {

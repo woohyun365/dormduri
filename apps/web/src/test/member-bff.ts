@@ -154,6 +154,9 @@ const answers: Record<string, (query: URLSearchParams) => unknown> = {
 type Reply = { readonly status: number; readonly body: unknown } | 'offline';
 type Answer = Reply | Promise<Reply>;
 
+/** What a path answers unless a test says otherwise. */
+export const usual = (call: string, query = new URLSearchParams()) => answers[call]?.(query);
+
 /** Answers every call of a member's pages. `instead` gives a call its own answer from then on; `calls` are those made. */
 export function memberBff() {
   const calls: string[] = [];

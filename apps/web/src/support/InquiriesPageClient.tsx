@@ -29,7 +29,9 @@ export default function InquiriesPageClient() {
 
   async function handleMore() {
     setMore('pending');
-    const cursor = (await latest())?.pageInfo.nextCursor ?? null;
+    const read = await latest();
+    if (!read) return setMore('failed');
+    const cursor = read.pageInfo.nextCursor;
     if (cursor === null) return setMore('idle');
     const answer = await supportApi.moreInquiries(cursor).catch(() => null);
     if (answer?.ok) {
@@ -54,7 +56,10 @@ export default function InquiriesPageClient() {
         restricted={restricted}
         more={more}
         onMore={() => void handleMore()}
-        onRetry={retry}
+        onRetry={() => {
+          setMore((at) => (at === 'failed' ? 'idle' : at));
+          retry();
+        }}
       />
     </GatedPage>
   );

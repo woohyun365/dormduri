@@ -38,21 +38,32 @@ export default function BlocksPageClient() {
   // The pages asked for, so that none is read twice: an unblocking ends with the list it started from, and the member
   // may have pressed 더 보기 meanwhile. A read that failed can be asked again.
   const asked = useRef(new Set<string>());
+  const running = useRef(0);
 
   async function readMore() {
-    const cursor = (await latest())?.pageInfo.nextCursor ?? null;
-    if (cursor === null || asked.current.has(cursor)) return;
-    asked.current.add(cursor);
+    running.current += 1;
     setMore('pending');
+    const came = await readNext();
+    running.current -= 1;
+    if (came === 'failed') setMore('failed');
+    else if (came === 'idle' && running.current === 0) setMore('idle');
+  }
+
+  /** What the next page came to: read, failed, or refused so that the member is on the way elsewhere. */
+  async function readNext(): Promise<'idle' | 'failed' | 'leaving'> {
+    const read = await latest();
+    if (!read) return 'failed';
+    const cursor = read.pageInfo.nextCursor;
+    if (cursor === null || asked.current.has(cursor)) return 'idle';
+    asked.current.add(cursor);
     const answer = await safetyApi.moreBlocks(cursor).catch(() => null);
     if (answer?.ok) {
       const { items, pageInfo } = answer.data;
-      extend((read) => ({ ...read, items: [...read.items, ...items], pageInfo }));
-      setMore('idle');
-    } else {
-      asked.current.delete(cursor);
-      if (!answer || !sendAway(answer)) setMore('failed');
+      extend((shown) => ({ ...shown, items: [...shown.items, ...items], pageInfo }));
+      return 'idle';
     }
+    asked.current.delete(cursor);
+    return answer && sendAway(answer) ? 'leaving' : 'failed';
   }
 
   async function unblock(id: string) {
@@ -92,7 +103,10 @@ export default function BlocksPageClient() {
         onClose={() => setOpened(null)}
         onConfirm={(id) => void unblock(id)}
         onMore={() => void readMore()}
-        onRetry={retry}
+        onRetry={() => {
+          setMore((at) => (at === 'failed' ? 'idle' : at));
+          retry();
+        }}
       />
     </GatedPage>
   );

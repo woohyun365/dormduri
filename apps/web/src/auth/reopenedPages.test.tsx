@@ -28,7 +28,7 @@ import InquiriesPageClient from '@/support/InquiriesPageClient';
 import InquiryDetailPageClient from '@/support/InquiryDetailPageClient';
 import SupportHomePageClient from '@/support/SupportHomePageClient';
 import { makeCurrentUser } from '@/test/current-user';
-import { list, memberBff, signedIn } from '@/test/member-bff';
+import { list, memberBff, signedIn, usual } from '@/test/member-bff';
 
 const mockReplace = vi.fn();
 const router = { replace: mockReplace, push: vi.fn(), prefetch: vi.fn() };
@@ -678,6 +678,110 @@ describe('a read again that fails', () => {
     bff.hold(SESSION);
     render(page);
     expect(shows('처음 글')).toBe(false);
+  });
+});
+
+// The next page goes on from the list this page read itself, never from the last one the tab kept: that one's place in the
+// list may be over.
+describe('more of a list whose last rows are under a failure', () => {
+  const next = { hasNextPage: true, nextCursor: 'c1' };
+  /** The list with one row in each of its two pages. */
+  function paged(call: string, key: string) {
+    const asked: (string | null)[] = [];
+    const reply = (query: URLSearchParams) => {
+      const cursor = query.get('cursor');
+      asked.push(cursor);
+      const body = usual(call, query) as { items: readonly object[] };
+      const rows =
+        cursor === null
+          ? body.items
+          : body.items.map((row) => ({ ...row, id: 'p2', [key]: '둘째 쪽' }));
+      return {
+        status: 200,
+        body: { ...body, items: rows, pageInfo: cursor === null ? next : list([]).pageInfo },
+      };
+    };
+    return { asked, reply };
+  }
+  it.each([
+    [
+      'the inquiries',
+      <InquiriesPageClient key="i" />,
+      '문의 t1',
+      'GET /api/support/tickets',
+      'subject',
+    ],
+    [
+      'the notices',
+      <NoticesPageClient key="n" severity={null} mayBeSignedIn />,
+      '공지 a',
+      'GET /api/notices',
+      'title',
+    ],
+    ['the blocks', <BlocksPageClient key="b" />, '막은 회원', 'GET /api/blocks', 'displayName'],
+    [
+      'the notifications',
+      <NotificationsPageClient key="o" />,
+      '문의 t1',
+      'GET /api/notifications',
+      'subject',
+    ],
+  ])('reads %s again before the page after them', async (_what, page, words, call, key) => {
+    const { asked, reply } = paged(call, key);
+    bff.instead(call, reply);
+    await visit(page, words);
+    bff.instead(call, (query) => {
+      asked.push(query.get('cursor'));
+      return 'offline';
+    });
+    render(page);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
+    const more = () => screen.getAllByRole('button', { name: '더 보기' })[0]!;
+    const rows = screen.getAllByRole('listitem').length;
+
+    // Still failing: nothing is put after the old rows, and the place of the button says so.
+    asked.length = 0;
+    fireEvent.click(more());
+    await settle();
+    await settle();
+    expect(asked.filter((cursor) => cursor !== null)).toEqual([]);
+    expect(screen.getAllByRole('listitem')).toHaveLength(rows);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+
+    // Read again on its own, and then more of it.
+    bff.instead(call, reply);
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    fireEvent.click(more());
+    await waitFor(() => expect(shows('둘째 쪽')).toBe(true));
+  });
+
+  it.each([
+    [
+      'the inquiries',
+      <InquiriesPageClient key="i" />,
+      '문의 t1',
+      'GET /api/support/tickets',
+      'subject',
+    ],
+    ['the blocks', <BlocksPageClient key="b" />, '막은 회원', 'GET /api/blocks', 'displayName'],
+  ])('goes on by itself once %s were read again', async (_what, page, words, call, key) => {
+    const { asked, reply } = paged(call, key);
+    bff.instead(call, reply);
+    await visit(page, words);
+    bff.instead(call, () => 'offline');
+    render(page);
+    await screen.findByRole('alert');
+    asked.length = 0;
+    bff.instead(call, reply);
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    expect(screen.getByRole('button', { name: /불러오는 중/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await waitFor(() => expect(shows('둘째 쪽')).toBe(true));
+    expect(asked).toEqual([null, 'c1']);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

@@ -71,7 +71,7 @@ export function InquiriesScreen({
 }
 
 function Pages({ page, more, onMore }: { page: InquiryPage; more: MoreRead; onMore?: () => void }) {
-  const { listRef, onAsk } = useNextRowFocus(page.hasMore);
+  const { listRef, onAsk } = useNextRowFocus(page.hasMore, more);
   const pending = more === 'pending';
   return (
     <div className="flex flex-col gap-4">

@@ -38,7 +38,9 @@ export default function NoticesPageClient({
     const setMore = (at: MoreRead) =>
       setMoreRead((current) => (current.of === severity ? { of: severity, at } : current));
     setMoreRead({ of: severity, at: 'pending' });
-    const cursor = (await latest())?.pageInfo.nextCursor ?? null;
+    const own = await latest();
+    if (!own) return setMore('failed');
+    const cursor = own.pageInfo.nextCursor;
     if (cursor === null) return setMore('idle');
     const answer = await noticesApi.list({ severity, cursor }).catch(() => null);
     if (!answer?.ok) {
@@ -67,7 +69,10 @@ export default function NoticesPageClient({
       notices={readAs(state, (answer) => toNoticePage(answer, new Date()))}
       more={more}
       onMore={() => void handleMore()}
-      onRetry={retry}
+      onRetry={() => {
+        setMoreRead((current) => (current.at === 'failed' ? { ...current, at: 'idle' } : current));
+        retry();
+      }}
       revisionNotices={revisionNotices}
     />
   );

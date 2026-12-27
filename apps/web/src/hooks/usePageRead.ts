@@ -148,12 +148,13 @@ export function usePageRead<T>(
     return () => controller.abort();
   }, [ask, onRefused, read, when]);
 
-  // Whoever waits for this page's own value gets it, or what is shown when none comes.
+  // Whoever waits for this page's own value gets it, or null when it cannot be read.
+  const retrying = state.status === 'ready' && state.retrying === true;
   useEffect(() => {
-    if (state.status === 'loading' || (unchecked && !failed)) return;
-    const value = state.status === 'ready' ? state.value : null;
+    if (state.status === 'loading' || retrying || (unchecked && !failed)) return;
+    const value = state.status === 'ready' && !failed ? state.value : null;
     waiting.current.splice(0).forEach((give) => give(value));
-  }, [state, unchecked, failed]);
+  }, [state, unchecked, failed, retrying]);
   useEffect(() => () => waiting.current.splice(0).forEach((give) => give(null)), []);
 
   /** Reads again. A last value under a failure stays with it until this read succeeds. */
@@ -195,14 +196,15 @@ export function usePageRead<T>(
     [keep, login, put],
   );
 
-  /** The value this page read itself: what is shown, or what comes when that is still `unchecked`. */
-  const latest = useCallback(
-    (): Promise<T | null> =>
-      state.status === 'ready' && (!unchecked || failed)
-        ? Promise.resolve(state.value)
-        : new Promise((give) => void waiting.current.push(give)),
-    [state, unchecked, failed],
-  );
+  /**
+   * The value this page read itself, for what goes on from it (the next page): what is shown, or what comes when that is
+   * still `unchecked`. A last value under a failure is read again first; null when that fails too.
+   */
+  const latest = useCallback((): Promise<T | null> => {
+    if (state.status === 'ready' && !unchecked && !failed) return Promise.resolve(state.value);
+    if (failed && !retrying) retry();
+    return new Promise((give) => void waiting.current.push(give));
+  }, [state, unchecked, failed, retrying, retry]);
 
   return { state, stale, unchecked, retry, readAgain, change, extend: put, latest };
 }

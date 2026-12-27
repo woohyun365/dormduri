@@ -24,7 +24,7 @@ export function MoreRows({
   onMore?: () => void;
   children: ReactNode;
 }) {
-  const { listRef, onAsk } = useNextRowFocus(hasMore);
+  const { listRef, onAsk } = useNextRowFocus(hasMore, more);
   const pending = more === 'pending';
   return (
     <div className="flex flex-col gap-4">
