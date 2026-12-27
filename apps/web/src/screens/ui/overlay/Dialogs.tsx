@@ -16,7 +16,8 @@ type DialogBoxProps = {
 
 // A question over the screen (leaving signup): it is closed by its answers, and Esc is the answer that keeps the screen.
 // What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a short
-// screen, so the answers are always in view.
+// screen, so the answers stay in view. A screen too short for the title and the answers (short) scrolls the whole
+// question instead: nothing would be left for the list.
 export function QuestionDialog({
   title,
   description,
@@ -47,7 +48,7 @@ export function QuestionDialog({
         id={id}
         title={title}
         description={description}
-        className={children ? 'max-h-window' : ''}
+        className={children ? 'max-h-window short:max-h-none' : ''}
       >
         {children ? (
           <div className="relative min-h-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-1">

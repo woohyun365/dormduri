@@ -84,3 +84,46 @@ for (const viewport of [
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
   });
 }
+
+// Why the member leaves is a list of eight in the question before leaving: on a low phone the list scrolls and the two
+// answers stay on the screen (Owner 2026-12-27).
+for (const viewport of [
+  { width: 390, height: 664 },
+  { width: 360, height: 560 },
+]) {
+  test(`both answers of the question before leaving are on the screen at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/iframe.html?id=account-page-delete--reason-chosen&viewMode=story');
+    const dialog = page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit])
+      await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    // The last reason is reached by scrolling the list, and the answers are still there.
+    const last = dialog.getByText(deleteCopy.reason.options.OTHER);
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit])
+      await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+// A desktop screen enlarged to 400%: the title and the answers fill it, so the whole question scrolls and the list is
+// not pressed to nothing between them.
+test('each reason and answer of the question before leaving can be read at 320×256', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.goto('/iframe.html?id=account-page-delete--reason-chosen&viewMode=story');
+  const dialog = page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+  for (const reason of Object.values(deleteCopy.reason.options)) {
+    const line = dialog.getByText(reason);
+    await line.scrollIntoViewIfNeeded();
+    await expect(line, reason).toBeInViewport({ ratio: 1 });
+  }
+  for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit]) {
+    const answer = dialog.getByRole('button', { name });
+    await answer.scrollIntoViewIfNeeded();
+    await expect(answer).toBeInViewport({ ratio: 1 });
+  }
+});
