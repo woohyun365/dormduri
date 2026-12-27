@@ -309,6 +309,15 @@ export const backofficeSupportTicketDetailResponseSchema = z.strictObject({
 });
 
 /**
+ * What an open inquiry asks again and again to learn whether it moved. It holds nothing the member wrote and nothing that
+ * names them, so the API records no view of it (operator-access.md OA-R12).
+ */
+export const backofficeSupportTicketStateResponseSchema = z.strictObject({
+  status: supportTicketStatusSchema,
+  statusChangedAt: isoDateTimeSchema,
+});
+
+/**
  * The state after a reply, resolve or close. The screen shows it without reading the thread again, because each read of
  * the thread is recorded as one more view; `statusChangedAt` goes into its next request.
  */
@@ -393,6 +402,9 @@ export type BackofficeSupportTicketQueueResponse = z.infer<
 >;
 export type BackofficeSupportTicketDetailResponse = z.infer<
   typeof backofficeSupportTicketDetailResponseSchema
+>;
+export type BackofficeSupportTicketStateResponse = z.infer<
+  typeof backofficeSupportTicketStateResponseSchema
 >;
 export type BackofficeSupportTicketCommandResponse = z.infer<
   typeof backofficeSupportTicketCommandResponseSchema

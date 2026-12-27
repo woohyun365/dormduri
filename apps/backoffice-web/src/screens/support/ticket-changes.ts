@@ -4,11 +4,22 @@
  * It holds ids and times only, and a reload empties it.
  */
 const changedAt = new Map<string, string>();
+const answeredAt = new Map<string, string>();
 let listIsOld = false;
 
 export function noteTicketChange(ticketId: string, statusChangedAt: string): void {
   changedAt.set(ticketId, statusChangedAt);
   listIsOld = true;
+}
+
+/** An answer or a decision sent from this tab: the state it left holds nothing new to the operator. */
+export function noteOwnTicketChange(ticketId: string, statusChangedAt: string): void {
+  answeredAt.set(ticketId, statusChangedAt);
+  noteTicketChange(ticketId, statusChangedAt);
+}
+
+export function isOwnTicketChange(ticketId: string, statusChangedAt: string): boolean {
+  return answeredAt.get(ticketId) === statusChangedAt;
 }
 
 /** Whether this tab changed the ticket after the state the page holds; both times are the database's. */

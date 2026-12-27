@@ -68,7 +68,9 @@ export class AdminAccessGuard implements CanActivate {
     if (!token) {
       throw new BackofficeApiError('session_required');
     }
-    const session = await this.sessions.resolve(token, resolveRequestId(request));
+    const session = await this.sessions.resolve(token, resolveRequestId(request), {
+      background: access.kind === 'permission' && access.background === true,
+    });
     try {
       assertRouteAccess(access, session, this.clock.now());
     } catch (error) {

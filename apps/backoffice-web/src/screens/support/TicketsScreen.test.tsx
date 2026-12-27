@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   privacyTickets,
@@ -45,6 +46,15 @@ const links = (name: string) =>
       link.getAttribute('href'),
       link.getAttribute('aria-current'),
     ]);
+
+it('says when it was read, and reads itself again when the operator asks', async () => {
+  show();
+  expect(screen.getByText(/기준$/u)).toHaveTextContent(
+    `이 목록 ${waitingTickets.length}건 · 10:00 기준`,
+  );
+  await userEvent.click(screen.getByRole('button', { name: '새로고침' }));
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
 
 describe('a row', () => {
   it('says how long an inquiry waits, and its deadline when it is a privacy request', () => {

@@ -20,12 +20,25 @@ const VIEW: TargetView = {
   purpose: 'SUPPORT_HANDLING',
 };
 
+interface OpenedTarget {
+  readonly targetId: string | null;
+  readonly _count: { readonly _all: number };
+}
+
 function setup(views: number, write: () => Promise<string> = () => Promise.resolve('audit-1')) {
   const record = vi.fn(write);
-  const count = vi.fn(() => Promise.resolve(views));
+  // One group for each target the operator opened in the window.
+  const groupBy = vi.fn((_query: unknown): Promise<OpenedTarget[]> =>
+    Promise.resolve(
+      Array.from({ length: views }, (_, index) => ({
+        targetId: `target-${index}`,
+        _count: { _all: 1 },
+      })),
+    ),
+  );
   const tx = {
     $queryRawTyped: vi.fn(() => Promise.resolve([{ epochSeconds: NOW_SECONDS }])),
-    adminAuditEvent: { count },
+    adminAuditEvent: { groupBy },
   } as unknown as BackofficeTransaction;
   let committed = false;
   const prisma = {
@@ -49,7 +62,7 @@ function setup(views: number, write: () => Promise<string> = () => Promise.resol
         await metrics.render(),
       )?.[1],
     );
-  return { tx, prisma, record, count, audit, bulkViews, raised };
+  return { tx, prisma, record, groupBy, audit, bulkViews, raised };
 }
 
 describe('target-view audit (OA-R12)', () => {
@@ -71,16 +84,29 @@ describe('target-view audit (OA-R12)', () => {
     });
   });
 
-  it("counts the operator's views of the last hour on the database clock", async () => {
-    const { tx, count, audit } = setup(1);
+  it('counts the targets the operator opened in the last hour on the database clock', async () => {
+    const { tx, groupBy, audit } = setup(1);
     await audit.record(tx, VIEW);
-    expect(count).toHaveBeenCalledWith({
+    expect(groupBy).toHaveBeenCalledWith({
+      by: ['targetType', 'targetId'],
       where: {
         actorAccountId: 'account-1',
         action: 'TARGET_VIEW',
         occurredAt: { gt: new Date(NOW_SECONDS * 1_000 - BULK_TARGET_VIEW_WINDOW_MS) },
       },
+      _count: { _all: true },
     });
+  });
+
+  it('counts a target read many times once, and each search without a target on its own', async () => {
+    const { tx, groupBy, audit } = setup(0);
+    groupBy.mockResolvedValueOnce([{ targetId: 'ticket-1', _count: { _all: 40 } }]);
+    expect(await audit.record(tx, VIEW)).toBe(false);
+    const searches = { targetId: null, _count: { _all: BULK_TARGET_VIEW_LIMIT } };
+    groupBy.mockResolvedValueOnce([searches]);
+    expect(await audit.record(tx, VIEW)).toBe(false);
+    groupBy.mockResolvedValueOnce([{ targetId: 'ticket-1', _count: { _all: 40 } }, searches]);
+    expect(await audit.record(tx, VIEW)).toBe(true);
   });
 
   it('raises the bulk view event only for views past the limit', async () => {
@@ -159,7 +185,7 @@ describe('target-view audit (OA-R12)', () => {
       Promise.reject(new Error('audit insert failed')),
     );
     await expect(failing.audit.record(failing.tx, VIEW)).rejects.toThrow('audit insert failed');
-    expect(failing.count).not.toHaveBeenCalled();
+    expect(failing.groupBy).not.toHaveBeenCalled();
     expect(await failing.bulkViews()).toBe(0);
   });
 });
