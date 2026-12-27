@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountApi } from '@/auth/api';
@@ -49,7 +49,11 @@ async function open(page: ReactElement, { reconsentRequired = false } = {}) {
 
 // The account pages keep the bar of every other signed-in page (fe.ds.member-bar, #1563).
 describe('the bar of the account pages', () => {
-  afterEach(() => {
+  // The question before leaving gives its history entry back after it closes (useBackDismiss): each case waits for it.
+  afterEach(async () => {
+    cleanup();
+    await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
+    await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
     vi.clearAllMocks();
   });
 
@@ -91,6 +95,10 @@ describe('the bar of the account pages', () => {
     });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: deleteCopy.submit }));
+    });
+    const question = screen.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    await act(async () => {
+      fireEvent.click(within(question).getByRole('button', { name: deleteCopy.confirm.submit }));
     });
 
     expect(leave).toHaveBeenCalledTimes(1);
