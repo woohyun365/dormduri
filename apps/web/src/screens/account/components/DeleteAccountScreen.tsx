@@ -2,7 +2,7 @@
 
 import { Archive, EyeOff, MessagesSquare } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
-import { dangerButton, primaryButton } from '@/screens/ui/controls';
+import { dangerButton, primaryButton, secondaryButton } from '@/screens/ui/controls';
 import { authRootProps, Callout, FormField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
@@ -17,11 +17,12 @@ import {
 } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
+import { QuestionDialog, useBackDismiss } from '@/screens/ui/overlay';
 import { deleteCopy, deleteResultCopy } from '../model/deleteCopy';
 import { AccountBar, AccountFrame } from './AccountFrame';
 import { AccountMenu } from './AccountMenu';
 
-export type DeleteAccountFocusTarget = 'password' | 'result' | 'blocked';
+export type DeleteAccountFocusTarget = 'password' | 'submit' | 'result' | 'blocked';
 
 export type DeleteAccountScreenProps = {
   password: string;
@@ -32,10 +33,15 @@ export type DeleteAccountScreenProps = {
   blocked: boolean;
   /** The account is an operator's check account, which the service refused to delete (403). */
   synthetic?: boolean;
+  /** The question before leaving is open; it stays while the request runs. */
+  confirming?: boolean;
   submitting: boolean;
   focus: FocusRequest<DeleteAccountFocusTarget> | null;
   onChange: (value: string) => void;
+  /** '탈퇴하기' on the page: opens the question once the password is entered. */
   onSubmit: () => void;
+  onConfirm: () => void;
+  onCancel: () => void;
   palette?: AuthPalette;
 };
 
@@ -49,7 +55,8 @@ const facts = [
 // Leaving the service (frame K): what the service does afterwards in its own voice (Owner 2026-12-09), then the
 // password again and the danger button. A wrong password says so at the field. A member in the current season is told
 // in a box over the facts, one line each, why they cannot leave now and when they can; the field and the button are
-// off then (Owner 2026-12-09). The reconsent gate lets this page through (AU-R156), so a member who owes consent can
+// off then (Owner 2026-12-09). The button asks once more in a window before anything is sent (Owner 2026-12-26). The
+// reconsent gate lets this page through (AU-R156), so a member who owes consent can
 // leave instead.
 export function DeleteAccountScreen({
   password,
@@ -57,21 +64,31 @@ export function DeleteAccountScreen({
   result,
   blocked,
   synthetic = false,
+  confirming = false,
   submitting,
   focus,
   onChange,
   onSubmit,
+  onConfirm,
+  onCancel,
   palette = 'auto',
 }: DeleteAccountScreenProps) {
   const copy = deleteCopy;
   const passwordRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const blockedRef = useRef<HTMLDivElement>(null);
-  useFocusRequest(focus, { password: passwordRef, result: resultRef, blocked: blockedRef });
+  useFocusRequest(focus, {
+    password: passwordRef,
+    submit: submitRef,
+    result: resultRef,
+    blocked: blockedRef,
+  });
   const factsId = useId();
   const blockedId = useId();
   const resultId = useId();
-  const holding = submitting || (result !== null && result.waitSeconds > 0);
+  // Off while the question is open too: the answer is there now, not here.
+  const holding = confirming || submitting || (result !== null && result.waitSeconds > 0);
 
   return (
     <AccountFrame palette={palette} back menu={<AccountMenu current="delete" />}>
@@ -144,6 +161,7 @@ export function DeleteAccountScreen({
             />
           ) : null}
           <button
+            ref={submitRef}
             type="submit"
             disabled={blocked}
             aria-disabled={!blocked && holding ? 'true' : undefined}
@@ -156,12 +174,58 @@ export function DeleteAccountScreen({
               copy.submit
             )}
           </button>
-          <p role="status" className="sr-only">
-            {submitting ? copy.submitting : ''}
-          </p>
         </form>
       </FormColumn>
+      {confirming || submitting ? (
+        <DeleteConfirmDialog submitting={submitting} onConfirm={onConfirm} onCancel={onCancel} />
+      ) : null}
     </AccountFrame>
+  );
+}
+
+// The question before leaving. '취소' comes first, so it takes the focus on opening; Esc and going back answer the
+// same. While the request runs the window stays and takes no answer.
+function DeleteConfirmDialog({
+  submitting,
+  onConfirm,
+  onCancel,
+}: {
+  submitting: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const copy = deleteCopy.confirm;
+  const cancel = submitting ? () => undefined : onCancel;
+  useBackDismiss(cancel);
+  return (
+    <QuestionDialog
+      title={copy.title}
+      description={copy.detail}
+      onDismiss={cancel}
+      actions={
+        <>
+          <button
+            type="button"
+            onClick={cancel}
+            aria-disabled={submitting ? 'true' : undefined}
+            className={`${secondaryButton} md:flex-1`}
+          >
+            {copy.cancel}
+          </button>
+          <button
+            type="button"
+            onClick={submitting ? undefined : onConfirm}
+            aria-disabled={submitting ? 'true' : undefined}
+            className={`${dangerButton} md:flex-1`}
+          >
+            {copy.submit}
+          </button>
+          <p role="status" className="sr-only">
+            {submitting ? deleteCopy.submitting : ''}
+          </p>
+        </>
+      }
+    />
   );
 }
 
