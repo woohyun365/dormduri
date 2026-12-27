@@ -109,12 +109,15 @@ for (const viewport of [
 }
 
 // A phone on its side: the reasons stand two by two and the answers side by side, so four reasons are read without
-// scrolling (two with the browser's bars) and the rest are reached under them (Owner 2026-12-27).
-for (const { width, height, whole } of [
+// scrolling and the rest are reached under them (Owner 2026-12-27). The smallest phones keep both answers under the
+// browser's bars too, with a row of reasons above them (all but its last line at 232).
+for (const { width, height, whole, seen = 1 } of [
   { width: 667, height: 331, whole: 4 },
   { width: 750, height: 342, whole: 4 },
   { width: 844, height: 340, whole: 4 },
-  { width: 667, height: 290, whole: 2 },
+  { width: 667, height: 290, whole: 4 },
+  { width: 640, height: 256, whole: 2 },
+  { width: 568, height: 232, whole: 2, seen: 0.9 },
 ]) {
   test(`reasons and both answers of the question before leaving are on the screen at ${width}×${height}`, async ({
     page,
@@ -135,7 +138,7 @@ for (const { width, height, whole } of [
     await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
     for (const reason of reasons.slice(0, whole))
       await expect(dialog.locator('label', { hasText: reason }), reason).toBeInViewport({
-        ratio: 1,
+        ratio: seen,
       });
     await answersStay();
     const last = dialog.locator('label', { hasText: reasons.at(-1)! });

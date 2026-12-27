@@ -22,6 +22,7 @@ import MePageClient from '@/settings/MePageClient';
 import NicknamePageClient from '@/settings/NicknamePageClient';
 import ProfilePageClient from '@/settings/ProfilePageClient';
 import RecoveryEmailPageClient from '@/settings/RecoveryEmailPageClient';
+import { blocksCopy } from '@/screens/safety';
 import SettingsPageClient from '@/settings/SettingsPageClient';
 import FaqPageClient from '@/support/FaqPageClient';
 import InquiriesPageClient from '@/support/InquiriesPageClient';
@@ -944,11 +945,10 @@ describe('what the member changed or opened', () => {
   });
 });
 
-// A read that draws its answer by itself is not made to say what the tab keeps of it, as usePageRead is.
 // The block list under a failure (#1590): unblocking there meets the read that takes the failure away.
 describe('a block taken off under a failure', () => {
   const LIST = 'GET /api/blocks';
-  const failure = '차단한 회원을 불러오지 못했어요';
+  const failure = blocksCopy.load.failed.title;
   const block = (id: string) => ({
     ...(usual(LIST) as { items: object[] }).items[0],
     id,
@@ -973,7 +973,7 @@ describe('a block taken off under a failure', () => {
     expect(await screen.findByText(failure)).toBeVisible();
     const answer = bff.hold('DELETE /api/blocks/u-a');
     press(/^회원 a/);
-    press('차단 해제: 회원 a');
+    press(`${blocksCopy.unblock}: 회원 a`);
     await settle();
     return () =>
       answer({
@@ -986,7 +986,7 @@ describe('a block taken off under a failure', () => {
     const answer = await unblockingFirst(['a', 'b'], null);
     bff.instead(LIST, () => blocks(['b']));
     answer();
-    expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
+    expect(await screen.findByText(blocksCopy.unblocked('회원 a'))).toBeVisible();
     await waitFor(() => expect(screen.queryByText(failure)).toBeNull());
     expect(shows('회원 b')).toBe(true);
   });
@@ -994,7 +994,7 @@ describe('a block taken off under a failure', () => {
   it('never blanks the list when the last card leaves as the failure does', async () => {
     const answer = await unblockingFirst(['a'], 'c1');
     bff.instead(LIST, () => blocks(['a'], 'c1'));
-    press('다시 불러오기');
+    press(blocksCopy.load.failed.retry);
     await waitFor(() => expect(screen.queryByText(failure)).toBeNull());
     const read = Promise.withResolvers<void>();
     bff.instead(LIST, async () => {
@@ -1004,7 +1004,7 @@ describe('a block taken off under a failure', () => {
     answer();
     await settle();
     await settle();
-    expect(shows('회원 a님 차단을 해제했어요.')).toBe(true);
+    expect(shows(blocksCopy.unblocked('회원 a'))).toBe(true);
     expect(blanks()).toEqual([]);
     read.resolve();
     await waitFor(() => expect(shows('회원 b')).toBe(true));
@@ -1012,6 +1012,7 @@ describe('a block taken off under a failure', () => {
   });
 });
 
+// A read that draws its answer by itself is not made to say what the tab keeps of it, as usePageRead is.
 describe('a read outside usePageRead', () => {
   const keepsNothing: Record<string, string> = {
     'auth/flows/reconsent/ReconsentPageClient.tsx': 'the documents to agree to are asked anew',

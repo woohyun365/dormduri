@@ -17,8 +17,8 @@ type DialogBoxProps = {
 // A question over the screen (leaving signup): it is closed by its answers, and Esc is the answer that keeps the screen.
 // What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a short
 // screen, so the answers stay in view. On a phone on its side (on-side) such a question is wider and closer, with its
-// answers side by side: under a title and two rows of them the list had one line left (Owner 2026-12-27). A screen too
-// short for the title and the answers (short) scrolls the whole question instead: nothing would be left for the list.
+// answers side by side: under a title and two rows of them the list had one line left (Owner 2026-12-27). Another screen
+// too short for the title and the answers (short) scrolls the whole question: nothing would be left for the list.
 export function QuestionDialog({
   title,
   description,
@@ -43,7 +43,7 @@ export function QuestionDialog({
       describedBy={`${id}-description`}
       onDismiss={onDismiss}
       initialFocusRef={initialFocusRef}
-      className={`md:p-gutter ${children ? 'on-side:pt-4' : ''}`}
+      className={`md:p-gutter ${children ? 'on-side:pt-4 short:on-side:pt-2' : ''}`}
     >
       <DialogBox
         id={id}
@@ -51,7 +51,9 @@ export function QuestionDialog({
         description={description}
         asks={Boolean(children)}
         className={
-          children ? 'max-h-window short:max-h-none on-side:max-h-window md:on-side:max-w-160' : ''
+          children
+            ? 'max-h-window short:max-h-none md:on-side:max-w-160 short:on-side:max-h-full'
+            : ''
         }
       >
         {children ? (
