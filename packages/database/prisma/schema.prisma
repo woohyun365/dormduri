@@ -619,7 +619,6 @@ enum RetentionCaseReason {
   ENFORCEMENT_RECORD
   DISPUTE_RESPONSE
   LEGAL_HOLD
-  ADMIN_MANUAL
   CHAT_THREAD_ARCHIVE
 }
 
@@ -835,7 +834,6 @@ enum DisplayIdentityNicknameChangeReason {
   ENFORCEMENT_ACTION
   SAFETY_INCIDENT
   RESERVED_OR_BLOCKED_TERM
-  ADMIN_MANUAL
   ACCOUNT_DELETION
   ENFORCEMENT_LIFTED
 }
@@ -2529,6 +2527,7 @@ model VerificationCode {
   grantTokenHash        String?                        @unique
   grantExpiresAt        DateTime?                      @db.Timestamptz(3)
   eligibleUserId        String?
+  // The member agreed to the optional consent when this RECOVERY_EMAIL code was asked for (AU-R159); a change does not ask.
   consumedAt            DateTime?                      @db.Timestamptz(3)
   requestIpKey          String?
   providerCorrelationId String?

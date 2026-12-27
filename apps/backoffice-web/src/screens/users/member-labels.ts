@@ -119,7 +119,6 @@ const NICKNAME_REASON_LABELS: Readonly<Record<string, string>> = {
   ...NICKNAME_ENFORCE_REASON_LABELS,
   ENFORCEMENT_ACTION: '제재',
   ENFORCEMENT_LIFTED: '조치를 되돌림',
-  ADMIN_MANUAL: '운영자 지정',
   ACCOUNT_DELETION: '탈퇴',
 };
 
