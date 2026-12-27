@@ -844,6 +844,7 @@ VerificationCode,eligibleUserId,reference
 VerificationCode,consumedAt,operational
 VerificationCode,requestIpKey,pseudonymous
 VerificationCode,providerCorrelationId,reference
+VerificationCode,recoveryEmailConsent,operational
 VerificationCodeRequestLog,id,reference
 VerificationCodeRequestLog,subjectKey,pseudonymous
 VerificationCodeRequestLog,purpose,operational

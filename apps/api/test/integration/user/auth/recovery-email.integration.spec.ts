@@ -202,6 +202,50 @@ describe('Recovery email and find-email HTTP boundary', () => {
       expect(await addressRecords(first)).toEqual({ codes: 0, requestLogs: 0 });
     });
 
+    // The deletion drops the codes it sees, and a code being written at that moment stays.
+    it('registers nothing when the address being changed was deleted meanwhile, until the member agrees again', async () => {
+      const signedIn = await member('recovery-gone@kangwon.ac.kr');
+      const email = 'gone-new@example.com';
+      await register(signedIn.accessToken, 'gone-old@example.com');
+      await requestCode(signedIn.accessToken, { email }).expect(200, { success: true });
+      const code = await auth.takeIssuedCode('RECOVERY_EMAIL', email);
+      await suite.prisma.userRecoveryEmail.delete({ where: { userId: signedIn.id } });
+
+      const refused = await save(signedIn.accessToken, email, code).expect(200);
+
+      expect(recoveryEmailSaveResponseSchema.parse(refused.body)).toMatchObject({
+        success: false,
+        code: 'AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED',
+      });
+      expect(await suite.prisma.userRecoveryEmail.count()).toBe(0);
+
+      await auth.ageCodeRequests(email, production.cooldownSeconds + 1);
+      expect(await register(signedIn.accessToken, email)).toEqual({
+        success: true,
+        email,
+        replaced: false,
+      });
+    });
+
+    // The API that ran before this one sends its codes without the mark, and one can come back to this API.
+    it('asks for the consent again when the code of a first address does not carry it', async () => {
+      const signedIn = await member('recovery-unmarked@kangwon.ac.kr');
+      const email = 'unmarked-backup@example.com';
+      await requestCode(signedIn.accessToken, { email, consent: true }).expect(200, {
+        success: true,
+      });
+      const code = await auth.takeIssuedCode('RECOVERY_EMAIL', email);
+      await suite.prisma.verificationCode.updateMany({
+        where: { subjectKey: subjectKeyOf(email) },
+        data: { recoveryEmailConsent: false },
+      });
+
+      const refused = await save(signedIn.accessToken, email, code).expect(200);
+
+      expect(refused.body).toMatchObject({ code: 'AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED' });
+      expect(await suite.prisma.userRecoveryEmail.count()).toBe(0);
+    });
+
     it("tells a member another account holds the address only after that address's code is right", async () => {
       const holder = await member('recovery-holder@kangwon.ac.kr');
       const other = await member('recovery-other@kangwon.ac.kr');

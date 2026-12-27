@@ -27,6 +27,8 @@ export interface PendingVerificationRequestInput {
   };
   /** The member a recovery or find-email code is issued for; null for the other purposes (AU-R161). */
   eligibleUserId?: string | null;
+  /** The member agreed to the optional consent with this recovery code request (AU-R159). */
+  recoveryEmailConsent?: boolean;
 }
 
 export class VerificationRequestThrottledError extends Error {
@@ -136,6 +138,7 @@ export class AuthVerificationRequestRepository {
           activatedAt: null,
           requestIpKey: input.candidate.requestIpKey,
           eligibleUserId: input.candidate.eligibleUserId ?? null,
+          recoveryEmailConsent: input.candidate.recoveryEmailConsent ?? false,
           mailEvents: {
             create: {
               mailKind: verificationMailKindFor(input.purpose),

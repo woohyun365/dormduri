@@ -307,7 +307,7 @@ describe('RecoveryEmailPageClient', () => {
     type(copy.replace.label, NEW);
     press(copy.request);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.consent);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
     await expectFocus(consent);
     expect(screen.queryByText(OLD)).toBeNull();
     expect(field(copy.label)).toHaveValue(NEW);
@@ -315,6 +315,28 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
     await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel });
     expect(calls.at(-1)).toEqual({ call: ASK, body: { email: NEW, consent: true } });
+  });
+
+  it('starts over with the consent when the address was deleted before its new code came back', async () => {
+    const calls = await open(
+      {
+        [READ]: [kept()],
+        [ASK]: [sent],
+        [SAVE]: [refusedWith('AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED')],
+      },
+      copy.registered.change,
+    );
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+    await expectFocus(consent);
+    expect(consent()).not.toBeChecked();
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(field(copy.label)).toHaveValue(NEW);
+    expect(calls.map(({ call }) => call)).toEqual([READ, ASK, SAVE]);
   });
 
   it('deletes the address after asking once and goes back to the empty form', async () => {

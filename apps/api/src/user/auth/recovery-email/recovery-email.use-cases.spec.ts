@@ -29,13 +29,18 @@ function setup(
     verified?: boolean;
     grant?: ReturnType<typeof grantFor> | null;
     consumed?: number;
+    /** Whether the member agreed when the code was asked for. */
+    consented?: boolean;
     createError?: Error;
     findEmailUser?: { email: string; deletedAt: Date | null } | null;
   } = {},
 ) {
   const tx = {
     $queryRawTyped: vi.fn().mockResolvedValue([]),
-    verificationCode: { updateMany: vi.fn().mockResolvedValue({ count: options.consumed ?? 1 }) },
+    verificationCode: {
+      updateMany: vi.fn().mockResolvedValue({ count: options.consumed ?? 1 }),
+      findUnique: vi.fn().mockResolvedValue({ recoveryEmailConsent: options.consented ?? true }),
+    },
     legalDocumentVersion: { findMany: vi.fn().mockResolvedValue([]) },
     userRecoveryEmail: {
       findUnique: vi.fn((args: { where: { userId?: string; emailNormalized?: string } }) => {
@@ -137,7 +142,19 @@ describe('AuthRecoveryEmailUseCases', () => {
       ).resolves.toEqual({ success: true });
       expect(change.verification.maybeSendRecoveryEmailCode).toHaveBeenCalledWith(
         'backup@example.com',
-        'user-1',
+        { userId: 'user-1', consented: false },
+        context,
+      );
+    });
+
+    it('keeps the consent of a first registration with its code', async () => {
+      const { useCases, verification } = setup();
+
+      await useCases.requestCode(member, { email: 'backup@example.com', consent: true }, context);
+
+      expect(verification.maybeSendRecoveryEmailCode).toHaveBeenCalledWith(
+        'backup@example.com',
+        { userId: 'user-1', consented: true },
         context,
       );
     });
@@ -191,6 +208,16 @@ describe('AuthRecoveryEmailUseCases', () => {
           consentPrivacyPolicyVersionId: null,
         },
       });
+    });
+
+    it('asks for consent instead of registering when the address being changed is gone', async () => {
+      const { useCases, tx } = setup({ consented: false });
+
+      await expect(useCases.save(member, request, context)).resolves.toMatchObject({
+        success: false,
+        code: 'AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED',
+      });
+      expect(tx.userRecoveryEmail.create).not.toHaveBeenCalled();
     });
 
     it('answers a used-up grant with the wrong-code failure', async () => {

@@ -2528,6 +2528,7 @@ model VerificationCode {
   grantExpiresAt        DateTime?                      @db.Timestamptz(3)
   eligibleUserId        String?
   // The member agreed to the optional consent when this RECOVERY_EMAIL code was asked for (AU-R159); a change does not ask.
+  recoveryEmailConsent  Boolean                        @default(false)
   consumedAt            DateTime?                      @db.Timestamptz(3)
   requestIpKey          String?
   providerCorrelationId String?

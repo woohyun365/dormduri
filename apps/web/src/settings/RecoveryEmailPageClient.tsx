@@ -21,7 +21,8 @@ type Saved = { email: string; replaced: boolean };
 
 // The recovery address's controller (/settings/recovery-email). The page reads the address kept now first. A first
 // address needs the consent, checked before a code is asked for; a change does not ask it again, and when the address
-// being changed was deleted meanwhile (another device) the service asks for it and the page is back at the first form.
+// being changed was deleted meanwhile (another device) the service asks for it, at the code request or at the code itself,
+// and the page is back at the first form with the typed address.
 // The shared code hook asks for and checks the code; the right one keeps the address, and an address another account
 // keeps goes back to its field. The code lives as long as the password reset's (AU-R161). The typed address and the code
 // stay in this page's state and the request bodies. A request stopped by the missing consent takes the focus to its box,
@@ -38,7 +39,7 @@ export default function RecoveryEmailPageClient() {
   const unreadCount = useUnreadNotifications(page.signedIn);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
-  const [consentMissing, setConsentMissing] = useState(false);
+  const [consentMissing, setConsentMissing] = useState<boolean | 'deleted'>(false);
   const [changing, setChanging] = useState(false);
   const [saved, setSaved] = useState<'added' | 'replaced'>();
   const [deletion, setDeletion] = useState<'idle' | 'asking' | 'deleting' | 'failed' | 'done'>(
@@ -54,11 +55,8 @@ export default function RecoveryEmailPageClient() {
     request: async (address) => {
       const answer = await accountApi.sendRecoveryEmailCode(address, !changing);
       if (answer.ok) return { success: true };
-      if (asksRecoveryEmailConsent(answer.code)) {
-        startOver();
-        setEmail(address);
-        askConsent();
-      } else sendAway(answer);
+      if (asksRecoveryEmailConsent(answer.code)) startAgain(address);
+      else sendAway(answer);
       return {
         success: false,
         retryAfterSeconds: answer.retryAfterSeconds,
@@ -68,7 +66,8 @@ export default function RecoveryEmailPageClient() {
     verify: async (address, typed) => {
       const answer = await accountApi.saveRecoveryEmail(address, typed);
       if (answer.ok) return { success: true, answer: answer.data };
-      sendAway(answer);
+      if (asksRecoveryEmailConsent(answer.code)) startAgain(address);
+      else sendAway(answer);
       return {
         success: false,
         code: answer.code,
@@ -101,8 +100,15 @@ export default function RecoveryEmailPageClient() {
     changeKept(() => ({ status: 'NONE' }));
   }
 
-  function askConsent() {
-    setConsentMissing(true);
+  /** Nothing was kept without the consent: the typed address stays, and a change says that its old one is gone. */
+  function startAgain(address: string) {
+    startOver();
+    setEmail(address);
+    askConsent(changing ? 'deleted' : true);
+  }
+
+  function askConsent(missing: true | 'deleted' = true) {
+    setConsentMissing(missing);
     consentFocus.askFocus('consent');
   }
 
