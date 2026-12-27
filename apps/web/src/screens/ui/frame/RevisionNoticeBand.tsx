@@ -21,7 +21,8 @@ export function RevisionNoticeBand({
   return (
     <aside
       aria-label={revisionNoticeCopy.regionLabel}
-      className="steady-spacing border-b border-stroke-subtle bg-layer-default"
+      data-spacing="steady"
+      className="border-b border-stroke-subtle bg-layer-default"
     >
       <div className={`${inner} flex flex-col`}>
         {lines.map((line) => (

@@ -13,7 +13,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 - **primitive** `primitive.tokens.json`: 색 ramp 값. semantic이 alias로만 읽고 CSS로 내보내지 않습니다
 - **semantic** `semantic.tokens.json`: 화면이 쓰는 역할: 색, 글자, 글꼴, 간격, 폭, radius, motion
 - **component** `component.tokens.json`: 터치 타깃, focus ring
-- **문맥** `palette-dark.tokens.json`, `motion-reduced.tokens.json`: `data-palette="dark"` 안의 색, motion 줄이기에서의 duration
+- **문맥** `palette-dark.tokens.json`, `motion-reduced.tokens.json`, `spacing-steady.tokens.json`: `data-palette="dark"` 안의 색, motion 줄이기에서의 duration, 큰 글자에서의 간격
 
 - 순서와 문맥은 `knu.resolver.json`(DTCG Resolver)이 정합니다. `node src/styles/tokens/build-tokens.mjs`가 `tokens.generated.css`를
   만들고, 원본과 결과가 다르면 drift test가 실패합니다. 생성 파일은 직접 고치지 않습니다.

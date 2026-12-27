@@ -6,7 +6,7 @@ import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 // review): the logo of the bar on top stays where it is from the arrival screen and the screen after leaving to the
 // account pages at every width, the arrival screen's revision band keeps each line on one line from lg, and on a
 // laptop's short screen the leave button, off in the season, is on the first screen. No class name or markup inside a
-// line is pinned: a line is a paragraph of the band, and one line tall holds its words and its link together.
+// line is pinned: a line is a link of the band, and one line tall holds all its words together.
 async function openStory(page: Page, id: string) {
   await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
   await expect(page.locator('body')).toHaveClass(/sb-show-main/);

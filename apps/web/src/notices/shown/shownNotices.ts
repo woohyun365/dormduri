@@ -114,7 +114,7 @@ export function createShownNotices({
     const rows = open
       .filter(({ id }) => !isMember || compared.has(id) || isWaitOver)
       .map((notice) => toNoticeRow(notice, now));
-    const windowIsDue = opensWindow && windowRows === null && !textRead;
+    const windowIsDue = opensWindow && mayUseRecord && windowRows === null && !textRead;
     if (windowIsDue && isMember && bannerIsRead && !owesRecord()) {
       openWindow(windowNotices(rows, setAsideToday(now)));
     }
@@ -263,8 +263,10 @@ export function createShownNotices({
     waitForNextEnd();
   }
 
+  // A window whose texts are still read does not open over a logout; an open one stays.
   function stopRecord() {
     mayUseRecord = false;
+    cutTexts();
     recordRead?.abort();
     recordRead = undefined;
     saves.forEach((save) => save.abort());
@@ -295,7 +297,6 @@ export function createShownNotices({
     stop() {
       stopRecord();
       bannerRead?.abort();
-      cutTexts();
       clearTimeout(endTimer);
       endWait(isWaitOver);
     },
@@ -332,6 +333,7 @@ export function createShownNotices({
       unsaved.clear();
       waiting.forEach(saveClosed);
       compareWithRecord();
+      draw();
     },
   };
 }

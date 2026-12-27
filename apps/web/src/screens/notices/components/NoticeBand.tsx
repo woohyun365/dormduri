@@ -39,7 +39,8 @@ export function NoticeBand({
   return (
     <section
       aria-label={noticeBandCopy.regionName}
-      className="steady-spacing border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
+      data-spacing="steady"
+      className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
     >
       <div className={`mx-auto flex w-full flex-wrap items-center justify-end gap-x-3 ${inner}`}>
         <Link

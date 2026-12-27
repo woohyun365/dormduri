@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // Phones with the browser's text at 200%: the words grow and the bar, the bands and the window over the screen keep the
-// spacing, icons and buttons of 100% (utilities.css steady-spacing), so nothing is pushed out of the screen.
+// spacing, icons and buttons of 100% (data-spacing="steady"), so nothing is pushed out of the screen.
 test.use({ launchOptions: { args: ['--blink-settings=defaultFontSize=32'] } });
 
 const PHONES = [

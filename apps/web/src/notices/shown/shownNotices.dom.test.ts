@@ -490,6 +490,42 @@ describe('cutting the calls that can renew the login cookies', () => {
     expect(bff.closes()).toEqual([{ noticeId: 'a' }]);
   });
 
+  it.each([
+    ['answers during the logout', false],
+    ['never answers', true],
+  ])('opens no window during a logout when its text %s', async (_name, never) => {
+    const late = later<ReturnType<typeof noticeText>>();
+    const bff = stubNotices({
+      banner: [bundle([critical('a')])],
+      texts: { a: [late.promise, noticeText('a')] },
+    });
+    const notices = await stay(arrival);
+    expect(bff.texts()).toEqual(['a']);
+    notices.stopRecord();
+    expect(bff.signalOf('text')?.aborted).toBe(true);
+    if (!never) late.answer(noticeText('a'));
+    notices.visit();
+    await pass(2_000);
+    expect(windowOf(notices)).toEqual([]);
+    expect(bff.texts()).toEqual(['a']);
+
+    notices.allowRecord();
+    await settle();
+    expect(windowOf(notices)).toEqual(['a']);
+    expect(textsOf(notices)).toEqual(['공지 a 본문']);
+    expect(bff.texts()).toEqual(['a', 'a']);
+  });
+
+  it('keeps the window that is open at the logout', async () => {
+    const bff = stubNotices({ banner: [bundle([critical('a')])] });
+    const notices = await stay(arrival);
+    notices.stopRecord();
+    notices.allowRecord();
+    await settle();
+    expect(windowOf(notices)).toEqual(['a']);
+    expect(bff.texts()).toEqual(['a']);
+  });
+
   it('waits with the record until the page says the member is signed in', async () => {
     const bff = stubNotices({ banner: [bundle([critical('a')])] });
     const notices = await stay({ ...arrival, recordAllowed: false });
