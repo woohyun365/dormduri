@@ -306,7 +306,7 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 - 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `user/members/**`, auth 접근 port(`user/auth/auth.module.ts`·
   `user/auth/access/authenticated-user.guard.ts`·`user/auth/application/auth-actor-context.resolver.ts`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데 `catalogue`·`disposal` 밖),
   탈퇴 port `user/account-lifecycle/ports/**`다. 탈퇴 port에서 hold 원천 다섯과 재가입 제한 판정은 `chat`·`season-participants`·`safety`·`support`가
-  등록하고, 지금 시즌과 참여를 답하는 port와 이용이 제한된 회원의 시즌 참여를 끝내는 port는
+  등록하고, 다시 가입한 계정에 이을 기록은 `safety`·`season-participants`가, 탈퇴 이유를 세는 port는 `member-feedback`이 등록하고, 지금 시즌과 참여를 답하는 port와 이용이 제한된 회원의 시즌 참여를 끝내는 port는
   `season-participants`만 구현한다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),

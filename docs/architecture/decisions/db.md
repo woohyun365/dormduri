@@ -125,7 +125,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   권한 경계가 실제로 다르다. 사람 조회를 운영자별로 나누고 credential 교체를 group 권한과 떼려면 LOGIN user가 따로 있어야 한다.
   runtime은 일반 table DML을 유지하되 보안·신고·차단·상태 전이 기록은 SELECT·INSERT만 갖는다(고치거나 지우는 code는 worker의
   탈퇴 archive뿐). worker는 계정 삭제·archive가 실제로 쓰는 연산과, 기한 파기가 지우기 시작하는 table의 DELETE·고르는 meta 열
-  SELECT만 더 받는다. 3년이 지난 제재·임시조치 장부의 DELETE와, 신고가 끝나거나 조치가 풀린 뒤 다시 맞추는 재가입 제한(`RegistrationBlock`)의 사유·제재·기한 열 UPDATE도 worker가 갖는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
+  SELECT만 더 받는다. 3년이 지난 제재·임시조치 장부의 DELETE와, 신고가 끝나거나 조치가 풀린 뒤 다시 맞추는 재가입 제한(`RegistrationBlock`)의 사유·제재·기한 열 UPDATE, 다시 가입한 계정에 이을 기록(`AccountCarryover`)의 INSERT·DELETE도 worker가 갖는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
   열은 닫힘). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
   `RetentionCase.id`만 읽어 복원 훈련이 행 수를 대조한다. 사람 조회는 secret·
   content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 실패하거나 되돌린
@@ -152,7 +152,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열, 학업 변경 기회를 열 수 있는지 보는
   `UserAcademicIdentityChangeAllowance`의 남은 기회 수와 `SeasonParticipant`·`SeasonParticipantProfileHistory`·`Season`의
   id·원천·학년도 열, 닉네임을 임시 닉네임으로 바꾸고 되돌릴 때 보는 시즌 프로필과 그 이력의 닉네임 사본 정규화 열과 `SeasonMatchHistoryEntry`의
-  id·상대 참여 id·상대 닉네임 열이다(요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열과 이의 결정 열(결과·결정 시각·감사 사건 id) UPDATE, 메일로 온 이의를 옮겨 적는 `SupportTicket` INSERT(결정 열과 FAQ 출발 열은 뺌), 메시지와 회원
+  id·상대 참여 id·상대 닉네임 열, 다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`의 두 계정 id·보관 끝 열, 회원을 가리키지 않는 회원 의견 기간과 건수다(이을 기록의 이메일 hash, 요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열과 이의 결정 열(결과·결정 시각·감사 사건 id) UPDATE, 메일로 온 이의를 옮겨 적는 `SupportTicket` INSERT(결정 열과 FAQ 출발 열은 뺌), 메시지와 회원
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
   `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT, 학업 변경 기회를 여는 `UserAcademicIdentityChangeAllowance` INSERT와 남은 기회·초기화 까닭(`resetReason`)·수정 시각(`updatedAt`) 열 UPDATE, 신고 처리가 쓰는 신고 상태 열 UPDATE와 `ReportCaseEvent` INSERT, 제재·참여 숨김·임시조치
   장부의 INSERT(숨김 해제, 임시조치 끝과 복원, 제재 철회는 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 닉네임을 바꾸고 되돌리는 `UserDisplayIdentity`의 닉네임 세 열·수정 시각과 시즌 프로필·그 이력·`SeasonMatchHistoryEntry`의 닉네임 사본 열 UPDATE와 `UserDisplayIdentityNicknameChangeEvent` INSERT, 탈퇴한 피신고인의 보존 요청과 이용이 제한된 회원의 탈퇴 요청(`SafetyRetentionRequest`)

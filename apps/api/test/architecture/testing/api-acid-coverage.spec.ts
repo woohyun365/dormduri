@@ -496,6 +496,15 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'support ticket creation은 ticket/message/notification 초기 row를 partial write 없이 생성한다.',
   }),
   entry({
+    path: 'src/engagement/member-feedback/commands/count-feedback-answer.command.ts',
+    owner: 'engagement/member-feedback/commands',
+    coverageClass: 'concurrency-race',
+    coverageRefs: [
+      'test/integration/engagement/member-feedback/withdrawal-reason.integration.spec.ts',
+    ],
+    rationale: '회원 의견 건수는 같은 기간에 겹쳐 온 답을 기간 하나에 빠짐없이 더한다.',
+  }),
+  entry({
     path: 'src/user/account-lifecycle/account-deletion/request-account-deletion.command.ts',
     owner: 'user/account-lifecycle/account-deletion',
     coverageClass: 'side-effect-rollback',

@@ -89,6 +89,17 @@ describe('backoffice database boundary', () => {
     'SELECT "id", "subjectKey", "purpose", "issuedAt" FROM "VerificationCode" LIMIT 1',
     'SELECT "id", "verificationCodeId", "status", "attemptCount", "providerErrorCategory", "createdAt", "completedAt" FROM "AuthMailOutboxEvent" LIMIT 1',
   ];
+  // The member detail shows the accounts one person signed up with again; the feedback screen shows counts of no one.
+  const REJOIN_AND_FEEDBACK_READS = [
+    'SELECT "withdrawnUserId", "currentUserId", "keepUntil" FROM "AccountCarryover" LIMIT 1',
+    'SELECT * FROM "MemberFeedbackPeriod" LIMIT 1',
+    'SELECT * FROM "MemberFeedbackCount" LIMIT 1',
+  ];
+  const REJOIN_AND_FEEDBACK_TABLES = [
+    'AccountCarryover',
+    'MemberFeedbackPeriod',
+    'MemberFeedbackCount',
+  ];
   const MEMBER_TABLES = [
     'UserAccount',
     'UserDisplayIdentity',
@@ -127,6 +138,7 @@ describe('backoffice database boundary', () => {
     'SELECT "payloadCiphertext" FROM "AuthMailOutboxEvent" LIMIT 1',
     'SELECT "providerMessageId" FROM "AuthMailOutboxEvent" LIMIT 1',
     'SELECT "targetUserId" FROM "AuthMailOutboxEvent" LIMIT 1',
+    'SELECT "emailHash" FROM "AccountCarryover" LIMIT 1',
   ];
   const QUEUE_TABLE_READS = [
     'SELECT 1 FROM "SupportTicket" LIMIT 1',
@@ -165,6 +177,21 @@ describe('backoffice database boundary', () => {
       'UPDATE "AccountChangeEvent" SET "type" = "type"',
       'INSERT INTO "AccountChangeEvent" ("id", "userId", "type", "actorType", "reason") VALUES (\'c\', \'u\', \'PASSWORD_CHANGED\', \'USER\', \'r\')',
       ...MEMBER_TABLES.map((table) => `DELETE FROM "${table}"`),
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+  });
+
+  it('lets dormduri_backoffice read rejoined accounts and feedback counts, and write neither', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    for (const sql of REJOIN_AND_FEEDBACK_READS) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      'UPDATE "AccountCarryover" SET "keepUntil" = "keepUntil"',
+      'UPDATE "MemberFeedbackPeriod" SET "endsOn" = "endsOn"',
+      'UPDATE "MemberFeedbackCount" SET "count" = "count"',
+      ...REJOIN_AND_FEEDBACK_TABLES.map((table) => `DELETE FROM "${table}"`),
     ]) {
       await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
     }
@@ -531,6 +558,7 @@ describe('backoffice database boundary', () => {
       ...REPORT_READS,
       ...SUPPORT_READS,
       ...MEMBER_TABLES.map((table) => `SELECT 1 FROM "${table}" LIMIT 1`),
+      ...REJOIN_AND_FEEDBACK_READS,
       'SELECT "subject" FROM "SupportTicket" LIMIT 1',
       'SELECT "requesterUserId" FROM "SupportTicket" LIMIT 1',
       'SELECT "id" FROM "SupportTicket" LIMIT 1',

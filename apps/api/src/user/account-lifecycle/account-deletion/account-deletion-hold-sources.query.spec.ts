@@ -3,11 +3,16 @@ import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { RequiredPortsCheckModule } from '#platform/composition/required-ports-check.module.js';
 import {
+  SafetyCarryoverSourceRegistry,
+  SeasonCarryoverSourceRegistry,
+} from '../ports/account-carryover-source.port.js';
+import {
   ACCOUNT_DELETION_HOLD_SOURCES,
   RegistrationBlockSourceRegistry,
   type AccountDeletionHoldSource,
 } from '../ports/account-deletion-hold-source.port.js';
 import { AccountDeletionPortsModule } from '../ports/account-deletion-ports.module.js';
+import { AccountDeletionReasonRegistry } from '../ports/account-deletion-reason.port.js';
 import { AccountDeletionSeasonRegistry } from '../ports/account-deletion-season.port.js';
 import {
   ACCOUNT_DELETION_HOLD_SOURCES_QUERY_PROVIDER,
@@ -20,11 +25,14 @@ const INPUT = { userId: 'user-1', deletedAt: DELETED_AT };
 const tx = { name: 'deletion transaction' } as never;
 
 const NAMES = ACCOUNT_DELETION_HOLD_SOURCES.map((source) => source.name);
-const PORTS: readonly Type[] = [
-  ...ACCOUNT_DELETION_HOLD_SOURCES,
+const OTHER_PORTS: readonly Type[] = [
   RegistrationBlockSourceRegistry,
   AccountDeletionSeasonRegistry,
+  SafetyCarryoverSourceRegistry,
+  SeasonCarryoverSourceRegistry,
+  AccountDeletionReasonRegistry,
 ];
+const PORTS: readonly Type[] = [...ACCOUNT_DELETION_HOLD_SOURCES, ...OTHER_PORTS];
 
 async function createApp(options: { holding?: readonly string[]; missing?: string } = {}) {
   const read: string[] = [];
@@ -49,7 +57,7 @@ async function createApp(options: { holding?: readonly string[]; missing?: strin
       },
     });
   }
-  for (const port of [RegistrationBlockSourceRegistry, AccountDeletionSeasonRegistry]) {
+  for (const port of OTHER_PORTS) {
     if (port.name !== options.missing)
       app.get<{ register(it: object): void }>(port, { strict: false }).register({});
   }

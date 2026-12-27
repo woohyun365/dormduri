@@ -31,7 +31,8 @@ export type RetentionGroupId =
   | 'G20'
   | 'G22'
   | 'G23'
-  | 'G24';
+  | 'G24'
+  | 'G25';
 
 /** Database group roles (packages/database/prisma/role-grants/role-grant-matrix.csv). */
 export type RetentionDatabaseRole =
@@ -90,6 +91,7 @@ export type RetentionTaskName =
   | 'retention-case'
   | 'retention-access-log'
   | 'registration-block'
+  | 'account-carryover'
   | 'data-disposal-record'
   | 'auth-expired-session'
   | 'auth-verification-code'
@@ -105,6 +107,7 @@ export type RetentionTaskName =
   | 'content-measure'
   | 'user-block'
   | 'user-notification'
+  | 'member-feedback'
   | 'user-account';
 
 /** Work issues of the disposal code that does not exist yet. */

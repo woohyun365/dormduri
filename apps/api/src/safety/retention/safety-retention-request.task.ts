@@ -1,10 +1,15 @@
+import {
+  createAccountCarryoverFromAnchorTx,
+  disposeEndedAccountCarryoversTx,
+} from '#compliance/retention/account-carryovers/account-carryover.repository.js';
 import { holdWithdrawnMemberRecordsTx } from '#compliance/retention/requests/hold-withdrawn-member-records.command.js';
 import type { RetentionRequestTask } from '#compliance/retention/requests/retention-request-task.js';
 import { settleWithdrawnMemberRegistrationBlockTx } from '../enforcements/retention/settle-registration-block.command.js';
 
 /**
  * Handles the requests the safety records left for the retention_worker role: a hold for a report about a withdrawn
- * member, and the sign-up block to decide again after a report closed or a measure was lifted.
+ * member, with the link to the account they may sign up with again, and after a report closed or a measure was lifted the
+ * sign-up block to decide again and the link to delete when nothing is left to carry.
  * safety-hold-release-request.task.ts releases holds.
  */
 export const safetyRetentionRequestTask: RetentionRequestTask = {
@@ -35,8 +40,10 @@ export const safetyRetentionRequestTask: RetentionRequestTask = {
       if (request.reportCaseId === null)
         throw new Error('[SafetyRetention] HOLD_PLACE needs a report');
       await holdWithdrawnMemberRecordsTx(tx, { userId, reportCaseId: request.reportCaseId });
+      await createAccountCarryoverFromAnchorTx(tx, { withdrawnUserId: userId, now });
     } else {
       await settleWithdrawnMemberRegistrationBlockTx(tx, { userId, now });
+      await disposeEndedAccountCarryoversTx(tx, { now, limit: 1, withdrawnUserId: userId });
     }
     await tx.safetyRetentionRequest.deleteMany({ where: { id } });
   },

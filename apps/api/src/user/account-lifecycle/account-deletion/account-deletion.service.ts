@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
+  AccountDeletionReason,
   AccountDeletionRequestAccepted,
   RequestAccountDeletion,
 } from '@repo/account-contract';
@@ -10,8 +11,12 @@ import { AccountSessionEndSignal } from '../../auth/sessions/account-session-end
 import { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
 import { PrismaService, RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import { AccountIdentifierSourceRegistry } from '#compliance/retention/retained-identities/account-identifier-source.port.js';
+import { leavesWithdrawalRecords } from '#compliance/retention/account-carryovers/withdrawal-records-effective-at.js';
+import { AccountLifecycleMetricsService } from '../observability/account-lifecycle-metrics.service.js';
 import { RegistrationBlockSourceRegistry } from '../ports/account-deletion-hold-source.port.js';
+import { AccountDeletionReasonRegistry } from '../ports/account-deletion-reason.port.js';
 import { AccountDeletionSeasonRegistry } from '../ports/account-deletion-season.port.js';
+import { AccountRejoinService } from '../rejoin/account-rejoin.service.js';
 import { AccountDeletionHoldSourcesQuery } from './account-deletion-hold-sources.query.js';
 import {
   createRequestAccountDeletionCommand,
@@ -20,6 +25,7 @@ import {
 
 @Injectable()
 export class AccountDeletionService {
+  private readonly logger = new Logger(AccountDeletionService.name);
   private readonly deletionOwner;
 
   constructor(
@@ -32,6 +38,9 @@ export class AccountDeletionService {
     accountIdentifiers: AccountIdentifierSourceRegistry,
     holdSources: AccountDeletionHoldSourcesQuery,
     registrationBlockSource: RegistrationBlockSourceRegistry,
+    rejoin: AccountRejoinService,
+    private readonly reasons: AccountDeletionReasonRegistry,
+    private readonly metrics: AccountLifecycleMetricsService,
   ) {
     this.deletionOwner = createRequestAccountDeletionCommand({
       prisma,
@@ -43,6 +52,7 @@ export class AccountDeletionService {
       accountIdentifiers,
       holdSources,
       registrationBlockSource,
+      rejoin,
     });
   }
 
@@ -50,7 +60,23 @@ export class AccountDeletionService {
     authUser: AuthenticatedUserContext,
     input: RequestAccountDeletion,
   ): Promise<AccountDeletionRequestAccepted> {
-    return this.deletionOwner.requestAccountDeletion(authUser.id, input);
+    const accepted = await this.deletionOwner.requestAccountDeletion(authUser.id, input);
+    if (leavesWithdrawalRecords(new Date(accepted.deletedAt))) {
+      await this.countReason(input.reason ?? null);
+    }
+    return accepted;
+  }
+
+  // The withdrawal is committed by now, so a count that fails is only reported, without the reason or the member.
+  private async countReason(reason: AccountDeletionReason | null): Promise<void> {
+    try {
+      await this.reasons.countReason(reason);
+    } catch (error) {
+      this.metrics.recordDeletionReasonCountFailure();
+      this.logger.error(
+        `withdrawal reason was not counted: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+    }
   }
 
   // The restore replay one-off (no HTTP route) withdraws an account again after a backup restore.

@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
+import { SafetyCarryoverSourceRegistry } from '#user/account-lifecycle/ports/account-carryover-source.port.js';
 import {
   LedgerEnforcementHoldSourceRegistry,
   OpenReportHoldSourceRegistry,
@@ -21,6 +22,7 @@ async function createSources() {
       OpenReportHoldSourceRegistry,
       LedgerEnforcementHoldSourceRegistry,
       RegistrationBlockSourceRegistry,
+      SafetyCarryoverSourceRegistry,
       SafetyAccountDeletionSourcesRegistration,
     ],
   }).compile();

@@ -16,6 +16,7 @@ describe('AuthRegistrationUseCases product journey counter (D-PO7)', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
     undefined,
     undefined,
     journeyMetrics as never,

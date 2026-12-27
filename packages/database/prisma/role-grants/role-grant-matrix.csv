@@ -25,7 +25,7 @@ UserBookmark,retention_worker,SELECT,id seasonId
 UserBookmark,retention_worker,DELETE,
 UserBlock,app_runtime,SELECT INSERT UPDATE DELETE,
 UserBlock,app_readonly,SELECT,-secret -content
-UserBlock,retention_worker,SELECT,id blockerUserId blockedUserId unblockedAt
+UserBlock,retention_worker,SELECT,id blockerUserId blockedUserId unblockedAt carriedFromBlockId
 UserBlock,retention_worker,DELETE,
 UserBlockEvent,app_runtime,SELECT INSERT,
 UserBlockEvent,app_readonly,SELECT,-secret -content
@@ -54,6 +54,21 @@ RegistrationBlock,app_runtime,SELECT,id emailHash blockedUntil
 RegistrationBlock,retention_worker,SELECT INSERT DELETE,
 RegistrationBlock,retention_worker,UPDATE,reason sanctionId blockedUntil
 RegistrationBlock,app_readonly,SELECT,-secret -content
+AccountCarryover,app_runtime,SELECT,id emailHash withdrawnUserId currentUserId keepUntil
+AccountCarryover,app_runtime,UPDATE,currentUserId linkedAt
+AccountCarryover,retention_worker,SELECT INSERT DELETE,
+AccountCarryover,app_readonly,SELECT,-secret -content -pseudonymous
+AccountCarryover,backoffice_runtime,SELECT,withdrawnUserId currentUserId keepUntil
+MemberFeedbackPeriod,app_runtime,SELECT INSERT,
+MemberFeedbackPeriod,app_runtime,UPDATE,endsOn
+MemberFeedbackPeriod,retention_worker,SELECT,id endsOn
+MemberFeedbackPeriod,retention_worker,DELETE,
+MemberFeedbackPeriod,app_readonly,SELECT,-secret -content
+MemberFeedbackPeriod,backoffice_runtime,SELECT,
+MemberFeedbackCount,app_runtime,SELECT INSERT,
+MemberFeedbackCount,app_runtime,UPDATE,count
+MemberFeedbackCount,app_readonly,SELECT,-secret -content
+MemberFeedbackCount,backoffice_runtime,SELECT,
 ParticipantVisibilityHold,app_readonly,SELECT,-secret -content
 ParticipantVisibilityHold,backoffice_runtime,SELECT INSERT,
 ParticipantVisibilityHold,backoffice_runtime,UPDATE,releasedAt

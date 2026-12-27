@@ -19,6 +19,7 @@ function makeTx() {
     archiveJob: { findFirst: vi.fn().mockResolvedValue(null) },
     retentionAccessLog: { findFirst: vi.fn().mockResolvedValue(null) },
     registrationBlock: { findFirst: vi.fn().mockResolvedValue(null) },
+    accountCarryover: { findFirst: vi.fn().mockResolvedValue(null) },
     dataDisposalRecord: { findFirst: vi.fn().mockResolvedValue(null) },
   };
 }
@@ -38,6 +39,7 @@ describe('RETENTION_CORE_DISPOSAL_TASKS', () => {
       'retention-case',
       'retention-access-log',
       'registration-block',
+      'account-carryover',
       'data-disposal-record',
     ]);
   });

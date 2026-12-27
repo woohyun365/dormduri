@@ -38,6 +38,9 @@ export type BlockListRecord = Prisma.UserBlockGetPayload<{
 
 export type BlockRepositoryClient = Pick<Prisma.TransactionClient, 'userBlock' | 'userBlockEvent'>;
 
+/** A block its owner made and has not lifted; a copy carried to an account signed up again is not theirs to see. */
+const ownActiveBlock = { unblockedAt: null, carriedFromBlockId: null } as const;
+
 @Injectable()
 export class BlockRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -52,7 +55,7 @@ export class BlockRepository {
       where: {
         blockerUserId: input.blockerUserId,
         blockedUserId: input.blockedUserId,
-        unblockedAt: null,
+        ...ownActiveBlock,
       },
       select: blockRecordSelect,
     });
@@ -126,7 +129,7 @@ export class BlockRepository {
     return this.prisma.userBlock.count({
       where: {
         blockerUserId: input.blockerUserId,
-        unblockedAt: null,
+        ...ownActiveBlock,
       },
     });
   }
@@ -139,7 +142,7 @@ export class BlockRepository {
     return this.prisma.userBlock.findMany({
       where: {
         blockerUserId: input.blockerUserId,
-        unblockedAt: null,
+        ...ownActiveBlock,
         ...(input.cursor
           ? {
               OR: [

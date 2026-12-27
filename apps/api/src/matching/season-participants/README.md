@@ -31,7 +31,8 @@
 - `public-target-policy/`: public exposure/relation/action/result pure policy. DB query를 넣지 않는다.
 - `capabilities/`: current-user capability input/mapper/policy.
 - `identity-lock/`: profiles의 identity 수정 잠금 port 구현과 등록.
-- `account-deletion/`: 탈퇴의 시즌 port 구현과, 그 구현과 `retention/`의 제재 참여 조회를 account-lifecycle의 port에 넣는 등록.
+- `account-rejoin/`: 탈퇴한 계정이 끝나지 않은 시즌의 참여를 철회했는지 답하고, 다시 가입한 계정에 그 철회와 lifecycle event를 잇는 account-lifecycle port 구현(`docs/policies/incident-enforcement.md` IE-R10).
+- `account-deletion/`: 탈퇴의 시즌 port 구현과, 그 구현과 `retention/`의 제재 참여 조회, `account-rejoin/`의 구현을 account-lifecycle의 port에 넣는 등록.
 - `policies/`: participant status/selection/identity lock pure policy barrel.
 - `lifecycle/`: lifecycle event writer/repository/types and current-season participant backfill command.
 - `lifestyle/`: season participant lifestyle persistence mapper.
