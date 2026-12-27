@@ -68,6 +68,7 @@ const meta = {
     onRequestCode: fn(),
     onVerifyCode: fn(),
     onCodeChange: fn(),
+    unreadCount: 3,
     palette: 'dark',
   },
   argTypes: { palette: { control: 'radio', options: ['auto', 'dark', 'light'] } },

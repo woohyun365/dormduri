@@ -18,7 +18,7 @@ section 글자는 스크롤로 들어올 때 투명한 흐림에서 또렷해지
 
 - `ghost-blink` 1.4s linear: 1초에 세 번 이하 깜빡임을 한 번 돌리는 길이
 - `float-bob` 2s 두 번: 5초 안에 끝나는 짧은 떠다님, 항목 방울 사이 25ms 간격(방울 24개라 `stagger`면 2초 가까이 걸림)
-- `skeleton-bar`·`skeleton-words`·`skeleton-spot`·`dim-late`의 기다림 300ms: 움직임의 길이가 아니라 빨리 끝난 읽기를 보이지 않게 하는 시간이라 motion
+- `skeleton-bar`·`skeleton-words`·`skeleton-spot`·`dim-late`의 기다림 500ms(`--loading-quiet`): 움직임의 길이가 아니라 빨리 끝난 읽기를 보이지 않게 하는 시간이라 motion
   줄이기에서도 그대로 둡니다(`fe.ds.loading-skeleton`)
 - 스켈레톤의 밝아짐 2s 반복(`skeleton-glow`): 읽는 동안만 도는 진행 표시라 WCAG 2.2.2의 필수 예외로 보고 멈춤 버튼을 두지 않습니다. 비운
   상자에는 그동안 누를 것이 없고, 가만히 있으면 화면이 멎은 것으로 보일 수 있습니다. 머리와 뒤로 가기처럼 그동안 누를 수 있는 것은
@@ -43,9 +43,9 @@ section 글자는 스크롤로 들어올 때 투명한 흐림에서 또렷해지
 - `stack-swap`, `stack-dim`: 겹친 두 창이 앞뒤를 바꿈, 뒤 창을 어둡게
 - `lift-on-hover`: 가입 버튼이 pointer·focus에 앞으로 나옴
 - `ghost-blink`, `ghost-word`: 지운 낱말(운·후회·스트레스)이 한 번 깜빡이고 흐려짐
-- `skeleton-bar`, `skeleton-words`, `skeleton-spot`, `dim-late`: 비운 상자의 막대와 점이 0.3초 뒤에 나타나(`fade`) 2초마다
+- `skeleton-bar`, `skeleton-words`, `skeleton-spot`, `dim-late`: 비운 상자의 막대와 점이 0.5초 뒤에 나타나(`fade`) 2초마다
   함께 밝아졌다 돌아옴, 바꾸는 동안 앞 목록이 옅어짐
-- 읽은 내용으로 바뀜: 본문(`main`)과 옆 목록(`fades-beside`)이 `fade` 동안 옅어지며 바뀜(View Transition). 머리는 그동안에도 누를
+- 읽은 내용으로 바뀜: 막대가 보였을 때만 본문(`main`)과 옆 목록(`fades-beside`)이 `fade` 동안 옅어지며 바뀜(View Transition). 머리는 그동안에도 누를
   수 있음. motion 줄이기나 지원하지 않는 browser에서는 바로 바뀜
 - `fold`, `fold-mark`: 자주 묻는 질문이 열리고 닫히며 '+'가 함께 돎(`fold`). 내용 크기로 움직이지 못하는 browser에서는 바로 열림
 - `float-bob`, `pair-*`, `pen-stroke`: 생활패턴 카드(겹쳐 보기, 항목 방울), 체크리스트 펜 자국

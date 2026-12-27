@@ -144,8 +144,8 @@ branch에서 bounded branch를 생성합니다.
   `dev` ancestry에 없으므로, 보통의 merge·rebase는 이미 들어간 변경에서 충돌할 수 있습니다. 그때는
   `git merge-tree --write-tree --merge-base=<리뷰 base> <dev> <head>`로 tree를 만들고(리뷰 base는 이 branch가 갈라진 선행 PR의
   commit) `git commit-tree <tree> -p <head> -p <dev> -m <제목>`으로 만든 merge commit으로 branch를 fast-forward합니다. PR
-  자신의 diff가 리뷰한 diff와 같은지 파일마다 대조합니다. `merge-tree`가 exit 1이면 자기 변경이 `dev`와 겹친 것이므로 충돌 표시가 든
-  그 tree를 쓰지 않고, 겹친 곳을 푼 판을 다시 리뷰받습니다.
+  자신의 diff가 리뷰한 diff와 같은지 파일마다 대조합니다(같은 diff의 뜻은 [PR과 merge](#pr과-merge) 7). `merge-tree`가
+  exit 1이면 자기 변경이 `dev`와 겹친 것이므로 충돌 표시가 든 그 tree를 쓰지 않고, 겹친 곳을 푼 판을 다시 리뷰받습니다.
 - 새 importer를 더한 branch가 `dev`의 의존성 갱신을 받으면 `pnpm-lock.yaml`이 충돌 없이 합쳐지고도 frozen install이
   `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`로 실패할 수 있습니다. `git checkout origin/dev -- pnpm-lock.yaml`로 `dev`의 lockfile을
   두고 `pnpm install --lockfile-only`로 자기 importer만 더합니다. `--fix-lockfile`은 관계없는 줄까지 바꾸므로 쓰지 않습니다.
@@ -270,7 +270,8 @@ NODE
 
 1. 변경 범위에 가장 가까운 targeted test를 먼저 실행합니다.
 2. 관련 lint, typecheck, build, integration, repository policy를 확장합니다.
-3. staged 범위와 unrelated 파일 제외를 다시 확인합니다.
+3. staged 범위와 unrelated 파일 제외를 다시 확인합니다. 바꾸거나 지운 기존 test·story가 있으면 구현 전에 확인받은 표(지키던 동작,
+   바꾸는 이유, 대신 지킬 test)와 견주고, 표에 없는 것은 commit 전에 확인받습니다.
 4. commit은 하나의 의도와 Lore evidence를 가집니다.
 5. merge 전 독립 검토가 필요한 변경([QA disposition](../agent-workflows/qa.md#independent-review-disposition))은 이 local
    commit에서 검토를 받습니다. 지적 수정과 재검토도 push 전에 끝내고, 수정 commit은 local에 모읍니다. 검토 뒤 preflight
@@ -290,7 +291,8 @@ NODE
    Merge 확인을 사람에게 물을 때는 "dev를 다시 받아도 PR 자신의 diff가 리뷰 판과 같고 CI가 통과하면 다시 묻지 않고 merge"를
    선택지로 둡니다. 자동 merge되는 Renovate PR이 먼저 들어오면 확인받은 head가 dev보다 뒤처지기 때문입니다. PR 자신의 diff는 전체
    diff의 sha 하나가 아니라 파일마다 견줍니다. 리뷰한 diff에 있던 파일이 빠졌으면 `dev`의 그 파일이 리뷰한 판과 바이트까지 같을
-   때만(같은 고침이 먼저 들어온 경우) 같은 것으로 봅니다.
+   때만(같은 고침이 먼저 들어온 경우) 같은 것으로 봅니다. `dev`가 같은 파일의 다른 곳을 고쳐 `index` 줄과 `@@` 줄만 달라졌으면
+   같은 diff이고, 더하거나 뺀 줄이나 앞뒤 줄이 다르면 같은 diff가 아닙니다.
 8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다. 리뷰 증거 공백에서 받는 곳
    `post-merge` 행의 확인은 merge한 writer가 합니다([QA Verification strategy](../agent-workflows/qa.md#verification-strategy)).
    다음 dependent work는 그 상태에서 새 branch를 만듭니다.

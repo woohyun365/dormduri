@@ -353,12 +353,12 @@ describe('one inquiry', () => {
     stubBff({ [DETAIL]: [detail(), again], [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')] });
     await open();
     answer();
-    expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
+    expect(await screen.findByText('문의가 닫혀서 보낼 수 없어요.')).toBeVisible();
     expect(screen.getByText('닫힘')).toBeVisible();
     const box = screen.getByRole('textbox', { name: '추가 문의' });
     expect(box).toHaveValue('더');
     await waitFor(() => expect(box).toHaveFocus());
-    expect(box).toHaveAccessibleDescription('문의가 닫혀서 보내지 못했어요.');
+    expect(box).toHaveAccessibleDescription('문의가 닫혀서 보낼 수 없어요.');
     expect(screen.queryByRole('button', { name: '보내기' })).toBeNull();
   });
 
@@ -372,7 +372,7 @@ describe('one inquiry', () => {
     render(<InquiryDetailPageClient id="t1" justSent={false} />);
     await screen.findByText('처음 글');
     answer();
-    await screen.findByText('문의가 닫혀서 보내지 못했어요.');
+    await screen.findByText('문의가 닫혀서 보낼 수 없어요.');
     fireEvent.change(screen.getByRole('textbox', { name: '추가 문의' }), {
       target: { value: '더요' },
     });
@@ -445,7 +445,7 @@ describe('one inquiry', () => {
     });
     await open();
     answer();
-    expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
+    expect(await screen.findByText('문의가 닫혀서 보낼 수 없어요.')).toBeVisible();
     expect(screen.getByRole('textbox', { name: '추가 문의' })).toHaveValue('더');
     expect(screen.queryByRole('button', { name: '새 문의로 이어 쓰기' })).toBeNull();
   });
@@ -725,7 +725,7 @@ describe("a restricted member's inquiries", () => {
         target: { value: '더' },
       });
       fireEvent.click(button('보내기'));
-      expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
+      expect(await screen.findByText('문의가 닫혀서 보낼 수 없어요.')).toBeVisible();
       expect(screen.queryAllByRole('button', { name: '새 문의로 이어 쓰기' })).toHaveLength(
         goesOn ? 1 : 0,
       );
@@ -739,14 +739,14 @@ describe("a restricted member's inquiries", () => {
       suspended,
       '탈퇴 다시 요청하기',
       '/restricted/withdrawal',
-      '문의가 닫혀서 보내지 못했어요. 이 글은 새 탈퇴 요청에 함께 보내지 않아요.',
+      '문의가 닫혀서 보낼 수 없어요. 이 글은 새 탈퇴 요청에 함께 보내지 않아요.',
     ],
     [
       'withdraws on the account page once the restriction is over',
       undefined,
       '탈퇴 화면으로 가기',
       '/account/delete',
-      '문의가 닫혀서 보내지 못했어요. 이제 탈퇴 화면에서 바로 탈퇴할 수 있어요.',
+      '문의가 닫혀서 보낼 수 없어요. 이제 탈퇴 화면에서 바로 탈퇴할 수 있어요.',
     ],
   ] as const)(
     'goes on from a closed withdrawal request: %s',

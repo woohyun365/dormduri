@@ -18,6 +18,7 @@ import { loginPathFor, reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth'
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { afterSkeleton } from '@/hooks/skeletonRest';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 
 const PATH = accountPaths.devices;
 const AWAY = {
@@ -39,6 +40,7 @@ export default function AccountDevicesPageClient() {
   const { replace } = useRouter();
   const session = useAuthSession();
   const page = useSignedInPage(session, { path: PATH });
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const [read, setRead] = useState({ attempt: 0, quiet: false });
   const [list, setList] = useState<DeviceList>({ status: 'loading' });
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -175,6 +177,7 @@ export default function AccountDevicesPageClient() {
         setNotice(null);
       }}
       onConfirmOthers={() => void handleConfirmOthers()}
+      unreadCount={unreadCount}
     />
   );
 }

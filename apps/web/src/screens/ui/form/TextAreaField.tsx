@@ -8,10 +8,11 @@ import { fieldControl, fieldEdge } from './FormField';
 // with the count of what was written beside the hint. It grows with what is written up to its rows and scrolls then.
 // With the one button of its form (`action`) it is a chat's box on a phone: one line at first, up to about seven, the
 // button beside its last line. From sm it is the same large box as without, the button under it. A browser that cannot
-// size a box by its words (no field-sizing) keeps the large box at every width.
+// size a box by its words (no field-sizing) keeps the large box at every width. The box stays the same element when the
+// button goes away, with its words, the focus and the place in them.
 const areaSize = {
   usual: 'max-h-96 min-h-36 py-2.5',
-  withAction: 'composer-box max-sm:rounded-panel',
+  composer: 'composer-box max-sm:rounded-panel',
 };
 
 export function TextAreaField({
@@ -27,6 +28,7 @@ export function TextAreaField({
   areaRef,
   labelHidden = false,
   action,
+  composer = Boolean(action),
 }: {
   label: string;
   value: string;
@@ -42,6 +44,8 @@ export function TextAreaField({
   labelHidden?: boolean;
   /** The button that sends the box, when the form is nothing else. */
   action?: ReactNode;
+  /** The box of `action` also while that button is away, so it keeps its size under what is written. */
+  composer?: boolean;
 }) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -59,7 +63,7 @@ export function TextAreaField({
       disabled={disabled}
       aria-invalid={error ? true : undefined}
       aria-describedby={description || undefined}
-      className={`${fieldControl} ${error ? fieldEdge.invalid : fieldEdge.normal} field-sizing-content ${action ? areaSize.withAction : areaSize.usual}`}
+      className={`${fieldControl} ${error ? fieldEdge.invalid : fieldEdge.normal} field-sizing-content ${composer ? areaSize.composer : areaSize.usual}`}
     />
   );
   const said = (
@@ -77,22 +81,17 @@ export function TextAreaField({
       <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}>
         {label}
       </label>
-      {action ? (
-        <div className="grid composer-row sm:grid-cols-1">
-          {area}
-          {error || hint ? (
-            <div className="col-span-full row-start-2 flex flex-col gap-2 pt-2">{said}</div>
-          ) : null}
+      <div className={action ? 'grid composer-row sm:grid-cols-1' : 'flex flex-col'}>
+        {area}
+        {error || hint ? (
+          <div className="col-span-full row-start-2 flex flex-col gap-2 pt-2">{said}</div>
+        ) : null}
+        {action ? (
           <div className="col-start-2 row-start-1 self-end pl-2 sm:col-start-1 sm:row-start-3 sm:justify-self-end sm:pt-3 sm:pl-0">
             {action}
           </div>
-        </div>
-      ) : (
-        <>
-          {area}
-          {said}
-        </>
-      )}
+        ) : null}
+      </div>
     </div>
   );
 }

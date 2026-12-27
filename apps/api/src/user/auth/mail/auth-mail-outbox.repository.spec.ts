@@ -21,7 +21,9 @@ describe('AuthMailOutboxRepository', () => {
 
     const query = queryRawTyped.mock.calls[0]?.[0];
     expect(query?.sql).toMatch(/FOR UPDATE SKIP LOCKED/i);
-    expect(query?.sql).toMatch(/ORDER BY "availableAt" ASC, "createdAt" ASC, "id" ASC/i);
+    expect(query?.sql).toMatch(
+      /ORDER BY \("mailKind" = 'LEGAL_REVISION_NOTICE'\) ASC, "availableAt" ASC, "createdAt" ASC, "id" ASC/i,
+    );
     expect(query?.sql).toMatch(/LIMIT\s+\$4/i);
     expect(query?.sql).toMatch(/"status" = 'PROCESSING'/i);
     expect(query?.values.at(-1)).toBe(100);

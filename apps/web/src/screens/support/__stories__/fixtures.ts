@@ -207,3 +207,15 @@ export const reportAppealInquiry: InquiryDetail = {
   ],
   appealOf: 'report',
 };
+
+/** An inquiry with more answers than a screen shows at once. */
+export const longThread: InquiryDetail = {
+  ...waitingInquiry,
+  status: 'WAITING_OPERATOR',
+  messages: Array.from({ length: 5 }, (_, round) =>
+    waitingInquiry.messages.map((message) => ({ ...message, id: `${message.id}-${round}` })),
+  ).flat(),
+};
+/** What the operators write to it while its page is open. */
+export const arrivedAnswer =
+  '고쳤어요.\n이제 신청서를 다시 열면 생활 습관 답을 바꿀 수 있어요. 바꾼 뒤에는 저장을 눌러 주세요.';

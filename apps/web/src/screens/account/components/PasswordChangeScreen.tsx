@@ -65,6 +65,8 @@ export type PasswordChangeScreenProps = {
   onUseEmail: () => void;
   /** Back to the change with the current password. */
   onUseCurrent: () => void;
+  /** The unread notifications the bar's bell shows. */
+  unreadCount?: number;
   palette?: AuthPalette;
 } & EmailCodeFormHandlers;
 
@@ -92,6 +94,7 @@ export function PasswordChangeScreen({
   onRequestCode,
   onVerifyCode,
   onCodeChange,
+  unreadCount,
   palette = 'auto',
 }: PasswordChangeScreenProps) {
   const copy = passwordChangeCopy;
@@ -136,7 +139,12 @@ export function PasswordChangeScreen({
   ) : null;
 
   return (
-    <AccountFrame palette={palette} back menu={<AccountMenu current="password" />}>
+    <AccountFrame
+      palette={palette}
+      back
+      menu={<AccountMenu current="password" />}
+      unreadCount={unreadCount}
+    >
       <FormColumn
         title={copy.title}
         secondary={

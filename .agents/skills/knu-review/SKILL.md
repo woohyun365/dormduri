@@ -81,9 +81,11 @@ outputPaths}]}`와 선택 `gaps[]`, 출력 디렉터리)에 남깁니다. 도구
 Claude knu-review의 같은 절과 같습니다.
 
 - Subject 경로: `--paths`에 바뀐 파일과 함께 그 소비자·실행 경로(호출부, 그 동작을 실행하는 test·CLI 진입)를 넣습니다.
-  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `--paths`나 `--lifecycle-draft`로 읽기 범위에 둡니다. Run plan이 local과 CI로
-  나누는 suite는 acceptance에 `pnpm test:repo-policy` 같은 전체 명령 이름 대신 "run plan의 local 목록 통과와 공백 행 기록"으로
-  적습니다(전체 명령 이름으로 적으면 나눠 돌린 회차가 `notRun`으로 FAIL이 됨).
+  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)과 PR 본문이 이름으로 적은 실행 기록(RED log 등)은 QA packet의 읽기 범위에
+  적고, 등록 전에 적은 기록 수와 넣은 기록 수를 맞춥니다. `--paths`는 기준 선택과 입력 수집에만, `--lifecycle-draft`는 본문의
+  `## Lifecycle` 절에만 쓰입니다. Run plan이 local과 CI로 나누는 suite는 acceptance에 `pnpm test:repo-policy` 같은 전체 명령
+  이름 대신 "run plan의 local 목록 통과와 공백 행 기록"으로 적습니다(전체 명령 이름으로 적으면 나눠 돌린 회차가 `notRun`으로
+  FAIL이 됨).
 - Runner 환경: 회차 runner는
   `node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`로 돌립니다. Spec의 step마다 새
   log(header, node version, 출력, 명령 자신의 `exit=`)와 runner evidence JSON(record와 `gaps[]`)을 쓰고 끝에 `runner-log-check`까지
@@ -139,7 +141,8 @@ Claude knu-review의 같은 절과 같습니다.
   `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
   `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다.
   `checkout-name-unread` 줄은 마지막 칸을 checkout으로 읽지 못해 `main`으로 셌다는 알림이니(이유가 함께 나옴) 그 줄이 같은 checkout을
-  뜻하는지 봅니다.
+  뜻하는지 봅니다. `checkout-not-on-board`는 `--checkout` 이름이 보드의 어느 줄에도 없다는 알림이니 철자를 확인합니다. 그
+  checkout에 쓰거나 리뷰하는 세션이 없으면 줄이 없는 것이 맞습니다.
   Reviewer를 부를 때 `node scripts/htyc.mjs common:review-watch --out <새 파일> --seconds <상한> <읽기 범위 파일...>`을 background로
   함께 시작하면 리뷰 중 바뀐 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면 exit 1).
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
@@ -192,8 +195,10 @@ Claude knu-review의 같은 절과 같습니다.
    runner 기록 JSON과 위 header로 실행하고 exit 0이 아니면 등록하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다.
    이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다.
    최상위 `gaps[]` 행의 받는 곳이 목록 밖이면 `gap-receiver-unknown`입니다. `ci` 행에 `targets`가 없으면 `ci-targets-missing`, 기록에 CI
-   목록이 없으면 `ci-list-missing`, 목록에 없는 이름이면 `ci-target-unknown`입니다.
-   경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인 record의 log에 도구 실패 줄이 있는
-   `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한 명령을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
+   목록이 없으면 `ci-list-missing`, 목록에 없는 이름이면 `ci-target-unknown`입니다. Run plan이나 CI 목록을 다른 commit에서
+   만들었으면 `evidence-of-another-commit`이니 지금 commit에서 다시 만듭니다.
+   경고(`evidence-commit-unknown`·`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인
+   record의 log에 도구 실패 줄이 있는 `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한
+   명령을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
    Codex는 이어 쓰지 않습니다. 이 실행에는 carry basis가 없으므로 앞 회차 log를 이어 쓴 record(Claude `review-run` 필드
    `carriedFrom`)는 `carry-basis-missing`으로 실패합니다.

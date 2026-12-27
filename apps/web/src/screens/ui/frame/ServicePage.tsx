@@ -9,13 +9,13 @@ import { activityCopy } from '../model/activityCopy';
 import { DocumentBackground } from './DocumentBackground';
 import { PageTitleFocus } from './pageTitle';
 import { PageTrail, type Crumb } from './PageTrail';
-import { ServiceBar } from './ServiceBar';
+import { ServiceBar, serviceBarWidth } from './ServiceBar';
 import { useStandingNotice } from './standingNotice';
 
 // The service pages' frames (Owner OUX-Q10: frame A).
 // - menu (frame A, frame K grown for lists): from lg the activity menu stands left of the page column, the two as one
 //   centered group; below lg the menu is not drawn.
-// - single: the bar and one column as narrow as the account card, no menu, for a page someone not logged in opens
+// - single: one column as narrow as the account card, no menu, for a page someone not logged in opens
 //   (the help center home, the notices).
 // A detail page can give the list it belongs to (Owner OUX-Q16): from 2xl that list stands between the menu and the
 // page, with the open row marked, and the group grows by the list's width; below 2xl it is not drawn.
@@ -59,13 +59,13 @@ export function ServicePage({
   /** Where the logo goes; each frame names it, as HomeLink asks (#1294). */
   homeHref: Route;
   /**
-   * A band over the bar, given the column's width classes (the legal revision notice, as on the arrival screen). The
+   * A band over the bar, given the bar's width classes (the legal revision notice, as on the arrival screen). The
    * bands are functions, so the screen that gives one is a client component: a Server Component cannot pass a
    * function to this client frame.
    */
   aboveBar?: (width: string) => ReactNode;
   /**
-   * A notice band under the bar, given the column's width classes (a service notice, a maintenance); a function too.
+   * A notice band under the bar, given the bar's width classes (a service notice, a maintenance); a function too.
    * Without one the page stands its layout's band (StandingNotice).
    */
   topNotice?: (width: string) => ReactNode;
@@ -94,10 +94,12 @@ export function ServicePage({
   const width = listPane ? `${widths[layout]} ${withListWidths[layout]}` : widths[layout];
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col`}>
-      {aboveBar?.(width)}
-      <ServiceBar width={width} actions={barActions} homeHref={homeHref} />
+      {aboveBar?.(serviceBarWidth)}
+      <ServiceBar actions={barActions} homeHref={homeHref} />
       {/* A band that is closed takes the keyboard to the title, as the page's own parts do. */}
-      <PageTitleFocus value={focusTitle}>{(topNotice ?? standing)?.(width)}</PageTitleFocus>
+      <PageTitleFocus value={focusTitle}>
+        {(topNotice ?? standing)?.(serviceBarWidth)}
+      </PageTitleFocus>
       <div className="flex-1 px-gutter py-8 lg:px-10 lg:py-12">
         <div className={`mx-auto flex w-full gap-10 ${width}`}>
           {withMenu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}

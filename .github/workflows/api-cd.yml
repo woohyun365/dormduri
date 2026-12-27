@@ -469,6 +469,7 @@ jobs:
       # 공개 API 주소가 없으므로(D-AB1) API를 내린 maintenance에서도 공개 경로는 serving과 같다(`/privacy`·`/terms`는 Web의
       # 마지막 성공본, `/api/**`는 JSON '준비 중'). 합성 계정 Auth 흐름(D-AEV3)은 새 묶음 배포(deploy)에서만 돈다. API를 내린
       # maintenance와 rollback은 label을 비워 Auth 단계를 건너뛴다. Auth 단계 실패도 이 step의 실패라 아래 되돌림으로 이어진다.
+      # 상위 배포는 API를 Web보다 먼저 올려 ingress가 직전 쌍일 수 있으므로, 표는 열렸는데 닫힌 응답을 내는 화면은 건너뛴다.
       - name: Smoke the public host from outside
         id: smoke
         continue-on-error: true
@@ -478,6 +479,7 @@ jobs:
           auth-label: ${{ steps.request.outputs.action == 'deploy' && 'API CD Auth 단계' || '' }}
           auth-email: ${{ secrets.DORMDURI_AUTH_SMOKE_API_EMAIL }}
           auth-password: ${{ secrets.DORMDURI_AUTH_SMOKE_API_PASSWORD }}
+          ops-closed: skip
 
       # 새 API 묶음이 host 안 검사는 통과했지만 밖에서 실패했다. 기록의 직전 묶음으로 되돌리고, 직전 묶음이 없거나 host가 그
       # 되돌림을 받지 않으면 API를 내려(maintenance) 공개 법적 문서는 Web의 마지막 성공본으로 둔다. migration은 되돌리지 않는다.

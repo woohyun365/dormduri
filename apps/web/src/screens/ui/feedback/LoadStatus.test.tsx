@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LoadCopy } from '../model/loadCopy';
+import { LOADING_QUIET_MS } from '../model/loadState';
 import { LoadStatus } from './LoadStatus';
 
 const copy: LoadCopy = {
@@ -20,11 +21,11 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-// What a read says of itself (#1528): nothing when it ends within 0.3 seconds.
+// What a read says of itself (#1528): nothing when it was quick.
 describe('LoadStatus', () => {
   it('says nothing of a quick read', () => {
     const { rerender } = render(status({}));
-    pass(299);
+    pass(LOADING_QUIET_MS - 1);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     rerender(status({ status: 'ready' }));
     pass(1000);
@@ -34,7 +35,7 @@ describe('LoadStatus', () => {
 
   it('tells a screen reader that a longer read runs, and then that it is done', () => {
     const { rerender } = render(status({}));
-    pass(300);
+    pass(LOADING_QUIET_MS);
     expect(screen.getByRole('status')).toHaveTextContent('공지를 불러오고 있어요.');
     rerender(status({ status: 'ready' }));
     expect(screen.getByRole('status')).toHaveTextContent('공지를 불러왔어요.');
@@ -55,7 +56,7 @@ describe('LoadStatus', () => {
 
   it('says a failure at once, without the line of a read that is done', () => {
     const { rerender } = render(status({}));
-    pass(300);
+    pass(LOADING_QUIET_MS);
     rerender(status({ status: 'unavailable' }));
     expect(screen.getByRole('alert')).toHaveTextContent('공지를 불러오지 못했어요');
     expect(screen.queryByText(/불러(오고 있어요|왔어요)/)).toBeNull();
@@ -63,7 +64,7 @@ describe('LoadStatus', () => {
 
   it('tells the end of a read that found nothing', () => {
     const { rerender } = render(status({ missing: '없는 공지예요' }));
-    pass(300);
+    pass(LOADING_QUIET_MS);
     rerender(status({ status: 'missing', missing: '없는 공지예요' }));
     expect(screen.getByRole('status')).toHaveTextContent('없는 공지예요');
     expect(screen.queryByText('자리')).toBeNull();
@@ -72,9 +73,9 @@ describe('LoadStatus', () => {
   it('tells of another value read under the one shown', () => {
     const { rerender } = render(status({ status: 'ready', changing: true }));
     expect(screen.queryByText('자리')).toBeNull();
-    pass(300);
+    pass(LOADING_QUIET_MS);
     expect(screen.getByRole('status')).toHaveTextContent('공지를 불러오고 있어요.');
-    pass(4_700);
+    pass(5_000 - LOADING_QUIET_MS);
     expect(screen.getByRole('status')).toHaveTextContent(copy.slow);
     rerender(status({ status: 'ready' }));
     expect(screen.getByRole('status')).toHaveTextContent('공지를 불러왔어요.');

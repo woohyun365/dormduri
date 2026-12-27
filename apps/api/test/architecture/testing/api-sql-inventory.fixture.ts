@@ -54,7 +54,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"AuthMailOutboxEvent"/i,
-      /ORDER\s+BY\s+"availableAt"\s+ASC,\s*"createdAt"\s+ASC,\s*"id"\s+ASC/i,
+      /ORDER\s+BY\s+\("mailKind"\s+=\s+'LEGAL_REVISION_NOTICE'\)\s+ASC,\s*"availableAt"\s+ASC,\s*"createdAt"\s+ASC,\s*"id"\s+ASC/i,
       /LIMIT\s+\$4/i,
       skipLockedPattern,
       /"lockedAt"\s+=\s+\$1/i,

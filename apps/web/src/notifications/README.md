@@ -26,8 +26,11 @@
 - 연결은 page를 옮겨도 이어지고, 따르는 page가 없어진 지 3초 뒤나 탭을 숨긴 지 1분 뒤에 닫습니다(회원 하나가 동시에 여는 연결에 상한이 있음).
 - 막대에 알림 아이콘이 있는 page의 controller는 [`src/hooks`](../hooks/useUnreadNotifications.ts)의 `useUnreadNotifications(signedIn)`으로 안 읽은 수를 화면에 넘깁니다. server가 그리는
   page는 `SignedInGate`가 `UnreadCountContext`로 넘깁니다. provider가 없는 자리(test·story)에서는 수가 0이고 아무것도 요청하지 않습니다.
+- 열어 둔 page를 새 알림에 맞춰 다시 읽는 controller는 [`src/hooks`](../hooks/useNotificationSignals.ts)의 `useNotificationSignals`를 씁니다. 안 읽은 수도 함께
+  돌려줍니다. 지금은 문의 상세가 씁니다([Support](../screens/support/README.md#controller)).
 - 로그인이 끝났거나 재동의가 필요하면 알림함은 그 화면으로 보냅니다. 다른 page는 쓰던 글을 잃지 않게 그대로 두고, 그 page의 다음 요청이
-  보냅니다.
+  보냅니다. 열어 둔 문의 상세는 새 알림이 오거나 놓친 것이 있을 때 스스로 다시 읽으므로 그 답에 따라 로그인이나 재동의 화면으로 가고, 그때
+  쓰던 글은 남지 않습니다.
 - 누른 줄은 답을 기다리지 않고 읽음으로 그리고, 표시하지 못하면 되돌리고 그 줄 아래에 알립니다.
 - 안 읽은 수를 아직 모르면 막대에는 수가 없고, 알림함의 '안 읽음' tab도 0 대신 수를 비웁니다. 이때 '모두 읽음'은 목록에 안 읽은 줄이 있으면
   누를 수 있습니다.

@@ -5,10 +5,7 @@ import { primaryButton } from '../controls/buttons';
 import { FormMessage } from '../form';
 import { useFocusPageTitle } from '../frame/pageTitle';
 import type { LoadCopy } from '../model/loadCopy';
-import type { LoadState } from '../model/loadState';
-
-/** The wait before a read is told about: the delay of a skeleton (styles/tokens/utilities.css). */
-const QUIET_MS = 300;
+import { LOADING_QUIET_MS, type LoadState } from '../model/loadState';
 
 /** How long a read runs before a screen reader hears that it takes long. */
 const SLOW_MS = 5_000;
@@ -42,7 +39,7 @@ export function LoadAnnouncement({
   const [told, setTold] = useState<keyof Words | null>(null);
   useEffect(() => {
     if (!waiting) return;
-    const quiet = setTimeout(() => setTold('loading'), QUIET_MS);
+    const quiet = setTimeout(() => setTold('loading'), LOADING_QUIET_MS);
     const slow = setTimeout(() => setTold('slow'), SLOW_MS);
     return () => {
       clearTimeout(quiet);
