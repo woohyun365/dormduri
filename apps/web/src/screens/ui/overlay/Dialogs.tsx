@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type RefObject } from 'react';
 import { ModalLayer } from './ModalLayer';
 import { useBackDismiss } from './useBackDismiss';
 
@@ -15,16 +15,24 @@ type DialogBoxProps = {
 };
 
 // A question over the screen (leaving signup): it is closed by its answers, and Esc is the answer that keeps the screen.
+// What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a short
+// screen, so the answers stay in view. A screen too short for the title and the answers (short) scrolls the whole
+// question instead: nothing would be left for the list.
 export function QuestionDialog({
   title,
   description,
   onDismiss,
   actions,
+  initialFocusRef,
+  children,
 }: {
   title: string;
   description: string;
   onDismiss: () => void;
   actions: ReactNode;
+  /** The answer that takes the focus on opening when `children` hold controls before it. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -33,10 +41,21 @@ export function QuestionDialog({
       labelledBy={`${id}-title`}
       describedBy={`${id}-description`}
       onDismiss={onDismiss}
+      initialFocusRef={initialFocusRef}
       className="md:p-gutter"
     >
-      <DialogBox id={id} title={title} description={description}>
-        <div className="flex flex-col gap-2 p-5 md:flex-row">{actions}</div>
+      <DialogBox
+        id={id}
+        title={title}
+        description={description}
+        className={children ? 'max-h-window short:max-h-none' : ''}
+      >
+        {children ? (
+          <div className="relative min-h-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-1 short:overflow-visible">
+            {children}
+          </div>
+        ) : null}
+        <div className="flex shrink-0 flex-col gap-2 p-5 md:flex-row">{actions}</div>
       </DialogBox>
     </ModalLayer>
   );

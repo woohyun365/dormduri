@@ -175,6 +175,23 @@ describe('account API client', () => {
     });
   });
 
+  it('sends the reason for leaving only when the member chose one', async () => {
+    const accepted = { state: 'DEIDENTIFIED_RETAINED', deletedAt: '2026-12-28T00:00:00.000Z' };
+    const fetchMock = vi.fn(async () => Response.json(accepted));
+    vi.stubGlobal('fetch', fetchMock);
+    await accountApi.deleteAccount('pw');
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/auth/delete-account',
+      expect.objectContaining({ body: JSON.stringify({ password: 'pw' }) }),
+    );
+
+    await accountApi.deleteAccount('pw', 'RARELY_USED');
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/auth/delete-account',
+      expect.objectContaining({ body: JSON.stringify({ password: 'pw', reason: 'RARELY_USED' }) }),
+    );
+  });
+
   it('marks an accepted deletion it cannot read apart from a refusal whose body is not JSON', async () => {
     answer(200, { state: 'unknown' });
     await expect(accountApi.deleteAccount('pw')).resolves.toEqual({

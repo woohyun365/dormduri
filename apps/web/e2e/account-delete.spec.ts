@@ -79,6 +79,56 @@ test.describe('탈퇴 확인 창', () => {
     expect(requests).toBe(1);
   });
 
+  test('고른 이유는 다시 누르면 해제되고, 비밀번호가 틀려도 남아 다음 요청에 담긴다', async ({
+    page,
+  }) => {
+    const bodies: unknown[] = [];
+    await page.route('**/api/auth/delete-account', (route) => {
+      bodies.push(route.request().postDataJSON());
+      return route.fulfill({ status: 400, json: { code: 'ACCOUNT_DELETION_PASSWORD_MISMATCH' } });
+    });
+    const { HARD_TO_USE, OTHER } = deleteCopy.reason.options;
+    const reason = (name: string) => question(page).getByRole('radio', { name });
+    const leave = () =>
+      question(page).getByRole('button', { name: deleteCopy.confirm.submit }).click();
+
+    await askToLeave(page);
+    await reason(OTHER).click();
+    await expect(reason(OTHER)).toBeChecked();
+    await reason(OTHER).click();
+    await expect(reason(OTHER)).not.toBeChecked();
+    await leave();
+    await expect(question(page)).toBeHidden();
+
+    // With the keyboard: Space chooses and takes back, the arrow keys move the choice.
+    await askToLeave(page);
+    await reason(HARD_TO_USE).focus();
+    await page.keyboard.press('Space');
+    await expect(reason(HARD_TO_USE)).toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(reason(HARD_TO_USE)).not.toBeChecked();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await expect(reason(HARD_TO_USE)).toBeChecked();
+    await leave();
+    await expect(question(page)).toBeHidden();
+
+    await askToLeave(page);
+    await expect(reason(HARD_TO_USE)).toBeChecked();
+    expect(bodies).toEqual([
+      { password: 'sample-password' },
+      { password: 'sample-password', reason: 'HARD_TO_USE' },
+    ]);
+    // The answer stays in the page alone.
+    const kept = await page.evaluate(() =>
+      [location.href, JSON.stringify(history.state), JSON.stringify({ ...localStorage })]
+        .concat(JSON.stringify({ ...sessionStorage }), document.cookie)
+        .join(' '),
+    );
+    expect(kept).not.toContain('HARD_TO_USE');
+  });
+
   test('탈퇴가 끝나면 완료 화면이 남는다', async ({ page }) => {
     await page.route('**/api/auth/delete-account', (route) =>
       route.fulfill({

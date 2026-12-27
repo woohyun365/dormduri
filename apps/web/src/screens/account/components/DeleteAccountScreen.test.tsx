@@ -20,12 +20,19 @@ vi.mock('next/image', () => ({
 }));
 
 function renderScreen(props: Partial<DeleteAccountScreenProps> = {}) {
-  const handlers = { onChange: vi.fn(), onSubmit: vi.fn(), onConfirm: vi.fn(), onCancel: vi.fn() };
+  const handlers = {
+    onChange: vi.fn(),
+    onSubmit: vi.fn(),
+    onReasonChange: vi.fn(),
+    onConfirm: vi.fn(),
+    onCancel: vi.fn(),
+  };
   render(
     <DeleteAccountScreen
       password="sample-password"
       result={null}
       blocked={false}
+      reason={null}
       submitting={false}
       focus={null}
       {...handlers}
@@ -118,6 +125,71 @@ describe('DeleteAccountScreen', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
     fireEvent.click(within(question).getByRole('button', { name: deleteCopy.confirm.cancel }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells every member the same line on signing up again', () => {
+    renderScreen();
+
+    expect(screen.getByRole('region', { name: deleteCopy.factsTitle })).toHaveTextContent(
+      deleteCopy.facts.rejoin,
+    );
+  });
+
+  it('asks why in the window only: one of eight, or none', () => {
+    const { onReasonChange, onConfirm } = renderScreen({ confirming: true });
+
+    const group = screen.getByRole('radiogroup', { name: deleteCopy.reason.label });
+    expect(screen.getByRole('alertdialog')).toContainElement(group);
+    expect(group).toHaveAccessibleDescription(deleteCopy.reason.clearHint);
+    const choices = within(group).getAllByRole('radio');
+    expect(choices.map((choice) => (choice as HTMLInputElement).labels?.[0]?.textContent)).toEqual(
+      Object.values(deleteCopy.reason.options),
+    );
+    for (const choice of choices) expect(choice).not.toBeChecked();
+    expect(within(group).queryByRole('textbox')).toBeNull();
+
+    fireEvent.click(within(group).getByRole('radio', { name: deleteCopy.reason.options.OTHER }));
+    expect(onReasonChange).toHaveBeenCalledExactlyOnceWith('OTHER');
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('takes the chosen reason back when it is pressed again, and changes it when another is', () => {
+    const { onReasonChange } = renderScreen({ confirming: true, reason: 'OTHER' });
+
+    const choice = screen.getByRole('radio', { name: deleteCopy.reason.options.OTHER });
+    expect(choice).toBeChecked();
+    fireEvent.click(choice);
+    expect(onReasonChange).toHaveBeenCalledExactlyOnceWith(null);
+    fireEvent.click(screen.getByRole('radio', { name: deleteCopy.reason.options.RARELY_USED }));
+    expect(onReasonChange).toHaveBeenLastCalledWith('RARELY_USED');
+  });
+
+  // Browsers send no click for Space on a radio that is on (jsdom has no such rule), so the key itself takes it back.
+  it('takes the chosen reason back with Space too', () => {
+    const { onReasonChange } = renderScreen({ confirming: true, reason: 'OTHER' });
+
+    const choice = screen.getByRole('radio', { name: deleteCopy.reason.options.OTHER });
+    fireEvent.keyUp(choice, { key: 'Tab' });
+    expect(onReasonChange).not.toHaveBeenCalled();
+    // Not prevented, the browser would take the press as choosing it again.
+    expect(fireEvent.keyUp(choice, { key: ' ' })).toBe(false);
+    expect(onReasonChange).toHaveBeenCalledExactlyOnceWith(null);
+    const other = screen.getByRole('radio', { name: deleteCopy.reason.options.RARELY_USED });
+    expect(fireEvent.keyUp(other, { key: ' ' })).toBe(true);
+    expect(onReasonChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask why on the page, nor of a member in the season', () => {
+    renderScreen({ blocked: true });
+
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+
+  it('keeps the reason as it was while the request runs', () => {
+    renderScreen({ confirming: true, reason: 'OTHER', submitting: true });
+
+    for (const choice of screen.getAllByRole('radio')) expect(choice).toBeDisabled();
+    expect(screen.getByRole('radio', { name: deleteCopy.reason.options.OTHER })).toBeChecked();
   });
 
   it('holds the page button and both answers of the question while the request runs', () => {
