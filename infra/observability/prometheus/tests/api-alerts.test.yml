@@ -646,3 +646,29 @@ tests:
       - eval_time: 14m
         alertname: ApiNotReady
         exp_alerts: []
+  # 오래 내린 뒤 띄운 API가 1분 넘게 준비되지 않다가 성공하면 울리지 않는다. 새로 생긴 성공 counter의 첫 값은 increase가 세지 못한다.
+  - interval: 30s
+    input_series:
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="success"}'
+        values: '_x22 1+1x17'
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="failure"}'
+        values: '_x19 1 2 3 3x18'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: ApiNotReady
+        exp_alerts: []

@@ -29,13 +29,22 @@ groups:
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       # container healthcheck가 30초마다 부르는 `/health/ready`의 결과다. 2분 동안 성공이 하나도 없고 실패만 있는 채 1분이 지나면
-      # 울려 마지막 성공에서 약 3분이다. 배포 동안 옛 API나 준비를 마친 새 API의 성공이 하나라도 보이면 울리지 않는다. API가 내려가거나
-      # 지표를 읽지 못하면 실패도 늘지 않으므로 ApiMetricsTargetDown이 맡는다.
+      # 울려 마지막 성공에서 약 3분이다. 배포 동안 옛 API나 준비를 마친 새 API의 성공이 하나라도 보이면 울리지 않는다. 새로 생긴 series의
+      # 첫 값은 increase가 세지 못하므로 2분 전에 없던 성공 counter도 성공으로 본다. API가 내려가거나 지표를 읽지 못하면 실패도 늘지
+      # 않으므로 ApiMetricsTargetDown이 맡는다.
       - alert: ApiNotReady
         expr: |
           sum(increase(api_health_readiness_total{job="api",outcome="failure"}[2m])) > 0
           unless on ()
-          sum(increase(api_health_readiness_total{job="api",outcome="success"}[2m])) > 0
+          (
+            sum(increase(api_health_readiness_total{job="api",outcome="success"}[2m])) > 0
+            or
+            sum(
+              api_health_readiness_total{job="api",outcome="success"}
+              unless
+              api_health_readiness_total{job="api",outcome="success"} offset 2m
+            ) > 0
+          )
         for: 1m
         labels:
           severity: critical
