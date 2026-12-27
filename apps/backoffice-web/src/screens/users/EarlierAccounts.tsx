@@ -65,14 +65,16 @@ export function EarlierAccounts({
   const failure = useFailure();
   const [accounts, setAccounts] = useState<readonly EarlierAccount[]>([]);
   const [loadFailure, setLoadFailure] = useState<ResultMessage | null>(null);
+  const [reading, setReading] = useState(true);
   const load = useCallback(async () => {
-    setLoadFailure(null);
+    setReading(true);
     const result = await postBff<BackofficeEarlierAccountsResponse>(
       `/api/users/${userId}/earlier-accounts`,
       { purpose },
     );
     if (result.ok) setAccounts(result.data.accounts);
-    else setLoadFailure(failure(result.code));
+    setLoadFailure(result.ok ? null : failure(result.code));
+    setReading(false);
   }, [failure, purpose, userId]);
   const asked = useRef(false);
   useEffect(() => {
@@ -81,18 +83,34 @@ export function EarlierAccounts({
     void load();
   }, [load]);
 
+  const progress = (
+    <p role="status" className="text-body text-fg-description">
+      전 계정의 제재 이력을 불러오는 중입니다.
+    </p>
+  );
+  // A failed read keeps its card while it is read again: no card means no earlier account.
   if (loadFailure) {
     return (
       <Card id="member-earlier-accounts" title="전 계정의 제재 이력">
-        <Notice tone={loadFailure.tone} role={loadFailure.role}>
-          {loadFailure.text}
-        </Notice>
-        <Button tone="secondary" className="self-start" onClick={() => void load()}>
+        {reading ? (
+          progress
+        ) : (
+          <Notice tone={loadFailure.tone} role={loadFailure.role}>
+            {loadFailure.text}
+          </Notice>
+        )}
+        <Button
+          tone="secondary"
+          className="self-start"
+          disabled={reading}
+          onClick={() => void load()}
+        >
           다시 불러오기
         </Button>
       </Card>
     );
   }
+  if (reading) return progress;
   if (!accounts.length) return null;
   return (
     <Card id="member-earlier-accounts" title="전 계정의 제재 이력" flush>

@@ -509,7 +509,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md) `IE-R6`~`IE-R8`이다. `src/safety/sanctions`가 권한·감사·transaction·알림을 맡고, 장부의 읽기와
 쓰기는 §15와 같은 library다. 화면은 [백오피스 Web §16](../backoffice-web/README.md#16-제재-이력)이다.
 
-- 권한: 이력(`GET /users/:userId/sanctions`)은 `admin:user:read`이고 목적을 받아 열람 감사를 남긴다(`OA-R12`). 나머지는 `admin:sanction:decide`다.
+- 권한: 이력(`GET /users/:userId/sanctions`)은 `admin:user:read`이고 목적을 받아 열람 감사를 남긴다(`OA-R12`). 전 계정의 이력과 닉네임 바꾸기는 아래에 따로 적은 권한이고, 나머지는 `admin:sanction:decide`다.
   - 재인증: 취소(`POST /sanctions/:sanctionId/revoke`), 변경(`POST /sanctions/:sanctionId/replace`), 탈퇴 실행(`POST /users/:userId/restricted-withdrawal`)은 늘,
     신고 없는 조치(`POST /sanctions`)는 이용 정지와 영구정지만 받는다. 복원(`POST /content-measures/:measureId/restore`)은 받지 않는다.
 - 단계 제안과 다른 단계의 사유 검사는 모두 `sanction-steps.ts`의 `withEarlierAccounts`가 만든 이력으로 한다. 지금 계정의 이력에 이어진 전 계정의 세는 조치를 더한 것이다(`IE-R10`). 신고 결정(§15),
