@@ -7,7 +7,7 @@ import { makeCurrentUser } from './current-user';
 
 const at = '2026-12-20T03:00:00.000Z';
 const none = { hasNextPage: false, nextCursor: null };
-const list = (items: readonly unknown[]) => ({ items, pageInfo: none });
+export const list = (items: readonly unknown[]) => ({ items, pageInfo: none });
 
 export const signedIn = (id = 'user-1') => ({
   status: 'authenticated',
@@ -157,7 +157,7 @@ type Answer = Reply | Promise<Reply>;
 /** Answers every call of a member's pages. `instead` gives a call its own answer from then on; `calls` are those made. */
 export function memberBff() {
   const calls: string[] = [];
-  const own = new Map<string, () => Answer>();
+  const own = new Map<string, (query: URLSearchParams) => Answer>();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init: RequestInit = {}) => {
@@ -167,7 +167,7 @@ export function memberBff() {
       const usual = answers[call];
       const given = own.get(call);
       const reply: Reply = given
-        ? await given()
+        ? await given(searchParams)
         : usual
           ? { status: 200, body: usual(searchParams) }
           : { status: 503, body: {} };
@@ -181,7 +181,7 @@ export function memberBff() {
   );
   return {
     calls,
-    instead: (call: string, reply: () => Answer) => void own.set(call, reply),
+    instead: (call: string, reply: (query: URLSearchParams) => Answer) => void own.set(call, reply),
     /** The call waits until the answer is called, with what it answers. */
     hold(call: string) {
       const { promise, resolve } = Promise.withResolvers<Reply>();
@@ -189,6 +189,14 @@ export function memberBff() {
       return (reply?: Reply) =>
         resolve(reply ?? { status: 200, body: answers[call]?.(new URLSearchParams()) ?? {} });
     },
+    /** The list the call answers has one more row, on top. */
+    grow: (call: string) =>
+      void own.set(call, (query) => {
+        const body = answers[call]?.(query) as { items: readonly object[] };
+        const [first] = body.items;
+        const items = first ? [{ ...first, id: 'new' }, ...body.items] : [];
+        return { status: 200, body: { ...body, items } };
+      }),
     usual: (call: string) => void own.delete(call),
   };
 }

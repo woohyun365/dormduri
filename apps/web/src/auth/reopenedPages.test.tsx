@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountApi, authApi } from '@/auth/api';
+import { dropMemory } from '@/auth/pageMemory';
 import AccountDevicesPageClient from '@/auth/flows/account-devices/AccountDevicesPageClient';
 import NoticeDetailPageClient from '@/notices/NoticeDetailPageClient';
 import NoticesPageClient from '@/notices/NoticesPageClient';
@@ -27,7 +28,7 @@ import InquiriesPageClient from '@/support/InquiriesPageClient';
 import InquiryDetailPageClient from '@/support/InquiryDetailPageClient';
 import SupportHomePageClient from '@/support/SupportHomePageClient';
 import { makeCurrentUser } from '@/test/current-user';
-import { memberBff, signedIn } from '@/test/member-bff';
+import { list, memberBff, signedIn } from '@/test/member-bff';
 
 const mockReplace = vi.fn();
 const router = { replace: mockReplace, push: vi.fn(), prefetch: vi.fn() };
@@ -554,6 +555,71 @@ describe('a read again that fails', () => {
     await waitFor(() => expect(season.getAllByRole('listitem').length).toBeGreaterThan(shown));
   });
 
+  it('stays under the records of a season when the login changes, with the way to read them', async () => {
+    await visit(<RecordsPageClient />, '프로필 r1');
+    bff.instead('GET /api/reports', () => 'offline');
+    render(<RecordsPageClient />);
+    const line = screen.getByRole('button', { name: /이번 시즌/ });
+    const season = within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
+    const failure = '이 시즌 기록을 불러오지 못했어요';
+    await waitFor(() => expect(season.getByText(failure)).toBeVisible());
+    act(() => dropMemory());
+    // The page's own values went too, and come back with its way to read again.
+    bff.usual('GET /api/reports');
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await waitFor(() => expect(shows('프로필 r1')).toBe(true));
+    await waitFor(() => expect(blanks()).toEqual([]));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the way to read a season again when the login changes after only that season failed', async () => {
+    await visit(<RecordsPageClient />, '프로필 r1');
+    bff.instead('GET /api/reports', (query) =>
+      query.get('progress') === 'OPEN' ? { status: 200, body: list([]) } : 'offline',
+    );
+    render(<RecordsPageClient />);
+    const failure = '이 시즌 기록을 불러오지 못했어요';
+    await waitFor(() => expect(screen.getByText(failure)).toBeVisible());
+    await settle();
+    act(() => dropMemory());
+    expect(shows('프로필 r1')).toBe(false);
+    expect(screen.getByText(failure)).toBeVisible();
+    bff.usual('GET /api/reports');
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await waitFor(() => expect(shows('프로필 r1')).toBe(true));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('stays in the help center while a check that failed runs again, until the values are read', async () => {
+    const page = <SupportHomePageClient mayBeSignedIn />;
+    await visit(page, '문의 t1');
+    bff.instead(SESSION, () => 'offline');
+    render(page);
+    const failure = '문의를 불러오지 못했어요';
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(failure));
+    const again = () =>
+      fireEvent.click(screen.getByRole('button', { name: '다시 불러오기', hidden: false }));
+
+    let answer = bff.hold(SESSION);
+    again();
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent(failure);
+    expect(shows('문의 t1')).toBe(true);
+    answer({ status: 503, body: {} });
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent(failure);
+
+    answer = bff.hold(SESSION);
+    const read = bff.hold('GET /api/support/tickets');
+    again();
+    answer();
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent(failure);
+    read();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(shows('문의 t1')).toBe(true);
+  });
+
   it('takes a record that is gone out of the tab', async () => {
     const page = <InquiryDetailPageClient id="t1" justSent={false} />;
     await visit(page, '처음 글');
@@ -588,6 +654,32 @@ describe('what the member changed or opened', () => {
     expect(screen.getByRole('textbox', { name: '새 닉네임' })).toBe(field);
     expect(field).toHaveValue('새이름');
     expect(field).toHaveFocus();
+  });
+
+  it.each([
+    ['the inquiries', <InquiriesPageClient key="i" />, '문의 t1', 'GET /api/support/tickets'],
+    [
+      'the notices',
+      <NoticesPageClient key="n" severity={null} mayBeSignedIn />,
+      '공지 a',
+      'GET /api/notices',
+    ],
+    ['the blocks', <BlocksPageClient key="b" />, '막은 회원', 'GET /api/blocks'],
+    ['the records of a season', <RecordsPageClient key="r" />, '프로필 r1', 'GET /api/reports'],
+    ['the notifications', <NotificationsPageClient key="m" />, '문의 t1', 'GET /api/notifications'],
+  ])('keeps the focus where it is when %s got one more', async (_what, page, words, call) => {
+    await visit(page, words);
+    const check = bff.hold(SESSION);
+    bff.grow(call);
+    render(page);
+    const rows = () => document.querySelectorAll('main li').length;
+    const before = rows();
+    const bell = document.querySelector<HTMLElement>('a[href="/notifications"]');
+    bell?.focus();
+    check();
+    await waitFor(() => expect(rows()).toBeGreaterThan(before));
+    await settle();
+    expect(bell).toHaveFocus();
   });
 
   it('is there the next time: a notification that was read', async () => {

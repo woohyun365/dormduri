@@ -36,6 +36,7 @@ export const useMemoryLogin = (): MemoryLogin =>
   useSyncExternalStore(onMemoryDropped, memoryLogin, noMemoryLogin);
 
 const loading = { status: 'loading' } as const;
+const unavailable = { status: 'unavailable' } as const;
 /** Refusals of a record that is not there, or no longer. */
 const gone = new Set([400, 404]);
 
@@ -83,7 +84,14 @@ export function usePageRead<T>(
   const dropped = typeof held.kept === 'number' && held.kept !== login;
   const stale = held.from !== read && held.state.status === 'ready' && !dropped;
   const shown = (held.from === read && !dropped) || stale;
-  const state: PageRead<T> = shown ? held.state : loading;
+  // A value dropped under its failure has no read on its way: the page says so, with the way to read again.
+  const over =
+    held.from === read &&
+    dropped &&
+    held.state.status === 'ready' &&
+    held.state.failed &&
+    !held.state.retrying;
+  const state: PageRead<T> = shown ? held.state : over ? unavailable : loading;
   const unchecked = shown && !stale && held.kept !== undefined;
   const failed = state.status === 'ready' && state.failed === true;
 

@@ -2,12 +2,11 @@
 
 import { Inbox } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
-import { ListSkeleton } from '@/screens/ui/list';
+import { ListSkeleton, useNextRowFocus } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
@@ -72,15 +71,7 @@ export function InquiriesScreen({
 }
 
 function Pages({ page, more, onMore }: { page: InquiryPage; more: MoreRead; onMore?: () => void }) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const seen = useRef(page.rows.length);
-  const count = page.rows.length;
-  useEffect(() => {
-    if (count > seen.current) {
-      listRef.current?.querySelectorAll<HTMLAnchorElement>('li > a')[seen.current]?.focus();
-    }
-    seen.current = count;
-  }, [count]);
+  const { listRef, onAsk } = useNextRowFocus(page.hasMore);
   const pending = more === 'pending';
   return (
     <div className="flex flex-col gap-4">
@@ -95,7 +86,11 @@ function Pages({ page, more, onMore }: { page: InquiryPage; more: MoreRead; onMo
       {page.hasMore ? (
         <button
           type="button"
-          onClick={pending ? undefined : onMore}
+          onClick={() => {
+            if (pending) return;
+            onAsk();
+            onMore?.();
+          }}
           aria-disabled={pending ? 'true' : undefined}
           className={`${secondaryButton} self-center`}
         >

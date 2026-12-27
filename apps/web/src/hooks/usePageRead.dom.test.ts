@@ -160,6 +160,32 @@ describe('usePageRead with what the tab kept', () => {
     expect(recall(keep)).toBeUndefined();
   });
 
+  it('says that it could not be read when the login changes under a failure, and reads on a retry', async () => {
+    const failing: Read = () => Promise.resolve({ ok: false, status: 503 });
+    let next = failing;
+    const read = () => next();
+    const { result } = open(read);
+    await pass(0);
+    act(() => dropMemory());
+    expect(result.current.state).toEqual({ status: 'unavailable' });
+    next = after(100, 'b');
+    act(() => result.current.retry());
+    expect(result.current.state).toEqual({ status: 'loading' });
+    await pass(100);
+    expect(result.current.state).toEqual({ status: 'ready', value: 'b' });
+  });
+
+  it('waits for another read that is on its way when the login changes, and keeps no failure of the one before', async () => {
+    const { result, rerender } = open(() => Promise.resolve({ ok: false, status: 503 }));
+    await pass(0);
+    expect(result.current.state).toMatchObject({ failed: true });
+    rerender({ read: after(100, 'b'), kept: { name: 'other letter' } });
+    act(() => dropMemory());
+    expect(result.current.state).toEqual({ status: 'loading' });
+    await pass(100);
+    expect(result.current.state).toEqual({ status: 'ready', value: 'b' });
+  });
+
   it('shows what was kept of another read in the same place, not the one before', async () => {
     const other = { name: 'other letter' };
     const first = open(answered('z'), other);

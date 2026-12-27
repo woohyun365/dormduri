@@ -76,10 +76,13 @@ async function readUntil(
 export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean) {
   const login = useMemoryLogin();
   const [all, setSeasons] = useState(lastSeasons);
+  // Without what was kept for a login that is over; one whose read had failed is read again from its line.
   const seasons = new Map(
-    [...all].filter(
-      ([, read]) => read.status !== 'ready' || read.kept === undefined || read.kept === login,
-    ),
+    [...all].flatMap(([season, read]): [string, SeasonRead][] => {
+      if (read.status !== 'ready' || read.kept === undefined || read.kept === login)
+        return [[season, read]];
+      return read.failed && !read.retrying ? [[season, { status: 'unavailable' }]] : [];
+    }),
   );
   const leaving = useRef<AbortController | null>(null);
   const reading = useRef(new Map<string, Promise<SeasonPages | null>>());

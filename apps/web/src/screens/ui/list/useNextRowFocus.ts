@@ -1,0 +1,33 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+
+// Where the keyboard goes when a list read twenty at a time gets the page the member asked for. Its more button goes away
+// with the last page, so the first row after those that were there takes the focus; a last page without a new row leaves it
+// on the row over the button. A list that grew or shrank for another reason moves nothing: a page opened again shows its
+// last rows first, and those read anew can have more on top, also while the next page is on its way. Rows are told by their
+// elements and not by how many there were, since one can leave meanwhile.
+export function useNextRowFocus(hasMore: boolean) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const before = useRef<ReadonlySet<HTMLElement> | null>(null);
+  const rows = () => [
+    ...(listRef.current?.querySelectorAll<HTMLElement>('li > a, li > button') ?? []),
+  ];
+  useEffect(() => {
+    const seen = before.current;
+    if (seen === null) return;
+    const now = rows();
+    const last = now.findLastIndex((row) => seen.has(row));
+    const next = now[last + 1] ?? (hasMore ? undefined : now[last]);
+    if (!next) return;
+    before.current = null;
+    next.focus();
+  });
+  return {
+    listRef,
+    /** The member asks for the next page. */
+    onAsk: () => {
+      before.current = new Set(rows());
+    },
+  };
+}
