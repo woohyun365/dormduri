@@ -7,11 +7,15 @@ const running = new Set<Promise<void>>();
 
 /** Says that the page's check runs, until the answer is called. */
 export function beginPageCheck(): () => void {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  running.add(promise);
+  // Not Promise.withResolvers: the browsers Next supports start before it (Safari 16.4, Chrome 111).
+  let answer = () => {};
+  const check = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  running.add(check);
   return () => {
-    running.delete(promise);
-    resolve();
+    running.delete(check);
+    answer();
   };
 }
 

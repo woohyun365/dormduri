@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
-import type { Keep } from '@/auth/pageMemory';
+import { forget, type Keep } from '@/auth/pageMemory';
 import { usePageRead, type PageRead } from '@/hooks/usePageRead';
 import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
 
@@ -70,7 +70,10 @@ export function useOpenRead<T>(
       if (signal.aborted) break;
       if (sendings.current !== before) due.current = true;
       else if (answer?.ok) show(answer.data);
-      else if (answer && !onRefused?.(answer) && answer.status === 404) setGone(answer);
+      else if (answer && !onRefused?.(answer) && answer.status === 404) {
+        forget(keep);
+        setGone(answer);
+      }
     }
     reading.current = false;
   }

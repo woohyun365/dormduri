@@ -3,9 +3,12 @@ import type { SupportTicketResponse, SupportTicketStatus } from '@repo/shared/su
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
+import { recall, tellSession } from '@/auth/pageMemory';
 import { fakeFeed } from '@/notifications/test-support/fakeFeed';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
+import { signedIn } from '@/test/member-bff';
 import InquiryDetailPageClient from './InquiryDetailPageClient';
+import { inquiryKeep } from './keptReads';
 
 // An inquiry left open: what the operators do with it appears in its place, and nothing the member is doing is lost.
 const mockReplace = vi.fn();
@@ -330,6 +333,16 @@ describe('an inquiry left open', () => {
     expect(await screen.findByRole('heading', { name: '문의를 찾을 수 없어요' })).toBeVisible();
     await feed.goStale();
     expect(reads(calls)).toBe(2);
+  });
+
+  it('leaves nothing of a deleted inquiry in the tab', async () => {
+    act(() => tellSession(signedIn() as Parameters<typeof tellSession>[0]));
+    stubBff({ [DETAIL]: [inquiry('OPEN'), refused(404, 'SUPPORT_TICKET_NOT_FOUND')] });
+    const feed = await open();
+    expect(recall(inquiryKeep('t1'))).toBeDefined();
+    await feed.goStale();
+    expect(await screen.findByRole('heading', { name: '문의를 찾을 수 없어요' })).toBeVisible();
+    expect(recall(inquiryKeep('t1'))).toBeUndefined();
   });
 
   it('goes to the login that comes back once the session ended', async () => {

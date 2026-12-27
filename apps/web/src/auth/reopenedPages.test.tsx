@@ -493,6 +493,50 @@ describe('a read again that fails', () => {
     expect(shows('문의 t1')).toBe(true);
   });
 
+  // Every page the source has with a value to show again: also one written later has to be in the table above.
+  const shownUnderFailure = opened.filter(
+    ({ file, blank }) =>
+      !blank &&
+      ![
+        'settings/RecoveryEmailPageClient.tsx',
+        'auth/flows/account-devices/AccountDevicesPageClient.tsx',
+      ].includes(file),
+  );
+  it.each(shownUnderFailure)(
+    'stays under the last values of $file ($words) while they are read again, until they are read',
+    async ({ page, words }) => {
+      await visit(page, words);
+      const reads = [...new Set(bff.calls)].filter((call) => call.startsWith('GET '));
+      reads.forEach((call) => bff.instead(call, () => 'offline'));
+      render(page);
+      await waitFor(() => expect(screen.getAllByRole('alert')).not.toEqual([]));
+      await settle();
+      const failures = screen.getAllByRole('alert').length;
+      const stays = () => {
+        expect(screen.getAllByRole('alert')).toHaveLength(failures);
+        expect(shows(words)).toBe(true);
+        expect(blanks()).toEqual([]);
+      };
+      const retryAll = () =>
+        screen
+          .getAllByRole('button', { name: '다시 불러오기' })
+          .forEach((button) => fireEvent.click(button));
+      stays();
+      const answers = reads.map((call) => bff.hold(call));
+      retryAll();
+      await settle();
+      stays();
+      answers.forEach((answer) => answer({ status: 503, body: {} }));
+      await settle();
+      await settle();
+      stays();
+      reads.forEach((call) => bff.usual(call));
+      retryAll();
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+      expect(shows(words)).toBe(true);
+    },
+  );
+
   it.each([
     [
       'the devices',

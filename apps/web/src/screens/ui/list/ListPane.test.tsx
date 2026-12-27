@@ -1,5 +1,7 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { activityCopy } from '../model/activityCopy';
+import { LOADING_QUIET_MS } from '../model/loadState';
 import { serviceRoute } from '../nav/serviceRoute';
 import { ListPane } from './ListPane';
 
@@ -19,5 +21,17 @@ describe('ListPane', () => {
     expect(screen.getByText('문의 t1')).toBeVisible();
     rerender(pane({ status: 'ready', value: '문의 t1' }));
     expect(screen.queryByText(failure)).toBeNull();
+  });
+
+  it('keeps that line over the last list while it is read again, and says when that takes a while', () => {
+    vi.useFakeTimers();
+    try {
+      render(pane({ status: 'ready', value: '문의 t1', failed: true, retrying: true }));
+      expect(screen.getByText(failure)).toBeVisible();
+      act(() => vi.advanceTimersByTime(LOADING_QUIET_MS));
+      expect(screen.getByRole('status')).toHaveTextContent(activityCopy.pane.load.loading.title);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
