@@ -1,20 +1,20 @@
 import type { AccountDeletionReason } from '@repo/account-contract';
 import { requestCopy } from '../../ui/model/requestCopy';
+import { withdrawalNotices } from '../../ui/model/withdrawalNotices';
 
 // The words of leaving the service (src/screens/account/README.md). What happens afterwards is said as what the
 // service does (Owner 2026-12-09); a member in a season is told why they cannot leave now and when they can
 // (Owner 2026-12-09). Withdrawing from the season is not open to every such member (not after the matching, not
 // with a confirmed roommate: docs/policies/season-participation.md), so the box asks them to check it first and
-// otherwise to leave after the season (Owner 2026-12-13). Every member reads the same line on signing up again,
-// whatever their record holds (Owner 2026-12-27). The words after leaving are the screen's own.
+// otherwise to leave after the season (Owner 2026-12-13). The words after leaving are the screen's own.
 export const deleteCopy = {
   title: '탈퇴하기',
   factsTitle: '탈퇴하면 다음과 같이 처리합니다',
   facts: {
-    identity: '닉네임·프로필·생활 패턴을 바로 알아볼 수 없게 처리합니다. 되돌릴 수 없습니다.',
+    identity: withdrawalNotices.identity,
     chats: "주고받은 채팅은 지우지 않으며, 상대에게는 '탈퇴한 사용자'로 표시됩니다.",
     records: '신고·분쟁처럼 법령과 처리방침이 정한 사유가 있으면 필요한 기록을 따로 보관합니다.',
-    rejoin: '다시 가입해도 이용 제한과 차단 기록, 이번 시즌 참여 철회는 이어질 수 있습니다.',
+    rejoin: withdrawalNotices.rejoin,
   },
   seasonBlocked: {
     title: '시즌 참여 중에는 탈퇴할 수 없습니다.',

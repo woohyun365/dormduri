@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-27",
-    "basis": "#1375"
+    "basis": "#1590"
   },
   "productRoots": [
     "apps/**",
@@ -282,7 +282,10 @@
       "domains": ["account", "authentication", "profile-model"]
     },
     {
-      "globs": ["apps/web/src/screens/account/model/deleteCopy.ts"],
+      "globs": [
+        "apps/web/src/screens/account/model/deleteCopy.ts",
+        "apps/web/src/screens/ui/model/withdrawalNotices.ts"
+      ],
       "domains": ["data-retention"]
     },
     {
