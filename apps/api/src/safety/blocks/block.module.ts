@@ -3,7 +3,6 @@ import { ChatModule } from '#matching/chat/chat.module.js';
 import { MatchesModule } from '#matching/matches/matches.module.js';
 import { PrismaModule } from '#platform/database/prisma.module.js';
 import { SeasonParticipantsModule } from '#matching/season-participants/season-participants.module.js';
-import { SeasonsModule } from '#matching/seasons/seasons.module.js';
 import { BookmarkModule } from '#matching/bookmarks/bookmark.module.js';
 import { BlockService } from './application/block.service.js';
 import { PublicProfilesModule } from '#matching/public-profiles/public-profiles.module.js';
@@ -21,7 +20,6 @@ import { BlockSideEffectService } from './side-effects/block-side-effect.service
 @Module({
   imports: [
     PrismaModule,
-    SeasonsModule,
     SeasonParticipantsModule,
     BookmarkModule,
     MatchesModule,

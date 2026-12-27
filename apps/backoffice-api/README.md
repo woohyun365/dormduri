@@ -196,12 +196,12 @@ pattern으로 가린다.
 
 Test를 어느 층에 둘지는 [BE test 기준](../api/test/README.md#be-test-기준)을 따른다.
 
-| 명령(root)                                      | 범위                                                                                                                     |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm backoffice-api:check`                     | 준비(shared·Prisma client·TypedSQL build) 뒤 lint와 typecheck                                                            |
-| `pnpm backoffice-api:test:prepared`             | unit(`src/**/*.spec.ts`: TOTP RFC 6238 vector, 복구 code, 권한, 직무 분리, session, 정리 순서, log 가림)과 route 전수 표 |
-| `pnpm backoffice-api:test:integration:prepared` | 실 PostgreSQL integration(`test/integration`)                                                                            |
-| `pnpm backoffice-api:build:prepared`            | `nest build`                                                                                                             |
+| 명령(root)                                      | 범위                                                                                                                                                            |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm backoffice-api:check`                     | 준비(shared·Prisma client·TypedSQL build) 뒤 lint와 typecheck                                                                                                   |
+| `pnpm backoffice-api:test:prepared`             | unit(`src/**/*.spec.ts`: TOTP RFC 6238 vector, 복구 code, 권한, 직무 분리, session, 정리 순서, log 가림), route 전수 표, context 구조 판정(`test/architecture`) |
+| `pnpm backoffice-api:test:integration:prepared` | 실 PostgreSQL integration(`test/integration`)                                                                                                                   |
+| `pnpm backoffice-api:build:prepared`            | `nest build`                                                                                                                                                    |
 
 Integration은 global setup이 운영과 같은 `bootstrap-roles.sql`로 group role과 LOGIN user를 만들고, suite마다 새 schema에
 migration과 grant 표를 적용한 뒤 앱을 백오피스 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은

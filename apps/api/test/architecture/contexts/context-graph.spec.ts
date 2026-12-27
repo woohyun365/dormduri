@@ -6,25 +6,21 @@ import { describe, expect, it } from 'vitest';
 import {
   type ContextManifest,
   type ImportEdge,
-  compareWithBaseline,
   contextSpecifier,
   judgeContextGraph,
   judgeFileImports,
   misplacedPublicEntries,
   misplacedSpecifiers,
   packageImports,
-  readBaseline,
   readContextGraph,
   readImports,
   readManifest,
   readSpecifiers,
-  shrinkBaseline,
   staleManifestEntries,
   unnameableFiles,
 } from '@repo/eslint-config/context-graph';
 
 const apiRoot = process.cwd();
-const BASELINE_COMMAND = 'pnpm --dir apps/api context:baseline';
 // Parsing every src/ and test/ file takes about a second alone and longer on a busy runner.
 const GRAPH_TIMEOUT_MS = 30_000;
 
@@ -58,23 +54,18 @@ describe('context graph of apps/api', { timeout: GRAPH_TIMEOUT_MS }, () => {
     ).toEqual([]);
   });
 
-  it('keeps imports of higher layers and non-public files to the baseline, and nothing else', () => {
-    const { added, fixed } = compareWithBaseline(findings, readBaseline(apiRoot));
+  it('imports no higher layer and no non-public file of another context', () => {
+    const violations = [
+      ...findings.upward.map((line) => `upward: ${line}`),
+      ...findings.nonPublic.map((line) => `nonPublic: ${line}`),
+    ];
 
     expect(
-      added,
+      violations,
       report(
-        '새 위반입니다. upward는 위 층 import, nonPublic은 다른 context의 공개 entry 밖 import입니다.',
-        '아래 context가 정한 port를 위 context가 구현하게 하거나 공개 entry를 거칩니다. 기준선에 더하지 않습니다.',
-        added,
-      ),
-    ).toEqual([]);
-    expect(
-      fixed,
-      report(
-        '고친 위반이 기준선에 남아 있습니다.',
-        `${BASELINE_COMMAND}를 실행하고 줄어든 파일을 commit합니다. 파일을 옮겼으면 그 줄의 경로만 고칩니다.`,
-        fixed,
+        'upward는 위 층 import, nonPublic은 다른 context의 공개 entry 밖 import입니다.',
+        '아래 context가 정한 port를 위 context가 구현하게 하거나 공개 entry를 거칩니다.',
+        violations,
       ),
     ).toEqual([]);
   });
@@ -84,7 +75,7 @@ describe('context graph of apps/api', { timeout: GRAPH_TIMEOUT_MS }, () => {
       findings.restricted,
       report(
         'context-manifest.json restrictions 위반입니다.',
-        '줄 끝 문장이 가리키는 port나 owner로 바꿉니다. 기준선에는 적지 않습니다.',
+        '줄 끝 문장이 가리키는 port나 owner로 바꿉니다.',
         findings.restricted,
       ),
     ).toEqual([]);
@@ -117,7 +108,6 @@ describe('context graph of apps/api', { timeout: GRAPH_TIMEOUT_MS }, () => {
     const found = judgeFileImports(
       apiRoot,
       manifest,
-      { upward: [], nonPublic: [] },
       'src/user/auth/sessions/example.ts',
       text,
     ).map(({ start, message }) => [text.slice(0, start).split('\n').length, message]);
@@ -615,21 +605,5 @@ describe('context graph judgement', () => {
       },
       '#api-test/*.js': { 'dormduri-source': './test/*.ts' },
     });
-  });
-
-  it('removes fixed baseline lines and refuses to take a new one', () => {
-    const baseline = { upward: ['a -> b', 'c -> d'], nonPublic: ['e -> f'] };
-
-    expect(compareWithBaseline({ upward: ['a -> b', 'g -> h'], nonPublic: [] }, baseline)).toEqual({
-      added: ['upward: g -> h'],
-      fixed: ['upward: c -> d', 'nonPublic: e -> f'],
-    });
-    expect(shrinkBaseline({ upward: ['a -> b'], nonPublic: ['e -> f'] }, baseline)).toEqual({
-      upward: ['a -> b'],
-      nonPublic: ['e -> f'],
-    });
-    expect(
-      shrinkBaseline({ upward: ['a -> b', 'g -> h'], nonPublic: [] }, baseline),
-    ).toBeUndefined();
   });
 });

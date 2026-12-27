@@ -49,20 +49,17 @@ export interface ContextManifest {
   specifierRule: boolean;
 }
 
-export interface ContextBaseline {
-  /** Imports of a higher layer. */
-  upward: string[];
-  /** Imports of another context's file that is not a public entry. */
-  nonPublic: string[];
-}
-
 export interface ImportEdge {
   source: string;
   target: string;
   names: string[];
 }
 
-export interface ContextFindings extends ContextBaseline {
+export interface ContextFindings {
+  /** Imports of a higher layer. */
+  upward: string[];
+  /** Imports of another context's file that is not a public entry. */
+  nonPublic: string[];
   /** src files that belong to no entry file, composition root or context. */
   unowned: string[];
   restricted: string[];
@@ -529,7 +526,6 @@ export function staleManifestEntries(
 export function judgeFileImports(
   apiRoot: string,
   manifest: ContextManifest,
-  baseline: ContextBaseline,
   source: string,
   text: string,
 ) {
@@ -548,44 +544,12 @@ export function judgeFileImports(
     if (expected !== undefined) messages.push(`'${expected}'로 적습니다.`);
     if (kind === 'import') {
       const found = judgeContextGraph(manifest, { files: [], edges: [{ source, target, names }] });
-      const added = compareWithBaseline(found, baseline).added;
-      messages.push(...added, ...found.restricted);
+      messages.push(
+        ...found.upward.map((line) => `upward: ${line}`),
+        ...found.nonPublic.map((line) => `nonPublic: ${line}`),
+        ...found.restricted,
+      );
     }
     return messages.map((message) => ({ start, end, message }));
   });
-}
-
-export const BASELINE_FILE = 'context-graph.baseline.json';
-
-/** An app without the file has no violation left to list. */
-export function readBaseline(apiRoot: string): ContextBaseline {
-  const path = join(apiRoot, BASELINE_FILE);
-  if (!existsSync(path)) return { upward: [], nonPublic: [] };
-  return JSON.parse(readFileSync(path, 'utf8')) as ContextBaseline;
-}
-
-/** Splits the difference into new violations and baseline lines whose violation is gone. */
-export function compareWithBaseline(findings: ContextBaseline, baseline: ContextBaseline) {
-  const kinds = ['upward', 'nonPublic'] as const;
-  return {
-    added: kinds.flatMap((kind) =>
-      findings[kind]
-        .filter((line) => !baseline[kind].includes(line))
-        .map((line) => `${kind}: ${line}`),
-    ),
-    fixed: kinds.flatMap((kind) =>
-      baseline[kind]
-        .filter((line) => !findings[kind].includes(line))
-        .map((line) => `${kind}: ${line}`),
-    ),
-  };
-}
-
-/** The baseline after an update: it only loses lines, so a new violation leaves it as it was (undefined). */
-export function shrinkBaseline(findings: ContextBaseline, baseline: ContextBaseline) {
-  if (compareWithBaseline(findings, baseline).added.length > 0) return undefined;
-  return {
-    upward: baseline.upward.filter((line) => findings.upward.includes(line)),
-    nonPublic: baseline.nonPublic.filter((line) => findings.nonPublic.includes(line)),
-  };
 }

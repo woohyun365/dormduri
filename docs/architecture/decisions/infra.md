@@ -33,14 +33,14 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 - 상태: validated
 - 고른 선택지: Web app은 배포 shell, API app은 업무 context 폴더, 함께 쓰는 code는 domain별 종류 library. Web app 둘은
   진입점·설정·route·조립만 두고, 기능은 `packages/<domain>/<type>` library(feature·ui·data-access·util. contract는 util의 schema 갈래)로 옮긴다. API app
-  둘은 기능 code를 app 안 업무 context 폴더에 두고, 두 app 이상이 함께 쓰는 code(contract·util·data-access)만 library로 옮긴다. 사용자 API의 context
-  층은 `apps/api/context-manifest.json`과 import graph test가 지킨다(BE 결정 `be.domain.owner-unit/user-account`). 두 domain 이상이 쓸 때만
+  둘은 기능 code를 app 안 업무 context 폴더에 두고, 두 app 이상이 함께 쓰는 code(contract·util·data-access)만 library로 옮긴다. 두 API의 context
+  층은 각 app의 `context-manifest.json`과 import graph test가 지킨다(BE 결정 `be.domain.owner-unit/user-account`·`be.domain.owner-unit/backoffice`). 두 domain 이상이 쓸 때만
   `packages/shared/<type>`에 두고, 지금 `packages/shared`의 domain별 contract는 그 domain을 옮길 때 `packages/<domain>/contract`로
   나눈다. 옮기기는 영역을 다시 만들 때 하고 Legal이 첫 영역이다. Legal은 공유 package의 contract와 순수 규칙만 옮겼고 app 안 Legal
   기능 code는 app에 있다. 계정(account)과 프로필(profile)이 둘째 영역이다. auth·user contract는 account contract로, profile contract와
   그 아래층(성별·캠퍼스 enum, 단과대, 생활 습관)은 profile contract로, 궁합 점수 규칙은 profile util로 옮겼다. season·match·기숙사 상태를
-  합친 현재 사용자 응답 contract는 공유 package에 남는다(account·profile이 공유 package를 import하면 package 순환이 된다). 옮기기와 context 폴더
-  나누기가 끝날 때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. library 이름·type·tag와 만들지 않은 type의 만들
+  합친 현재 사용자 응답 contract는 공유 package에 남는다(account·profile이 공유 package를 import하면 package 순환이 된다). API app 둘의
+  code는 모두 context 폴더에 있고, Web app에는 옮기기가 끝날 때까지 domain 폴더와 기술 폴더가 섞여 있다. library 이름·type·tag와 만들지 않은 type의 만들
   조건은 아래 표가 원본이다. tag는 project `package.json`의 `nx.tags`이고, 모든 project(app·library·`e2e`·infra 계약 test)가 tag를 갖는다
 
   | type                               | 경로                                 | package                           | tag                                          | 의존                                                                               | 상태                                                                                                                                                                                                |
