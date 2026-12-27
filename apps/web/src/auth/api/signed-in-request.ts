@@ -17,9 +17,16 @@ export function signedInRequest<T>(
     method = 'GET',
     body,
     signal,
-  }: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {},
+    besideCheck,
+  }: {
+    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    body?: unknown;
+    signal?: AbortSignal;
+    /** A call anyone may make, so it does not wait for the page's session check. */
+    besideCheck?: boolean;
+  } = {},
 ): Promise<AccountResult<T>> {
-  return withSessionRenewal(async () => {
+  const call = async (): Promise<AccountResult<T>> => {
     const { status, data, retryAfterSeconds } = await requestJson<RefusedBody>(path, {
       method,
       cache: 'no-store',
@@ -31,5 +38,6 @@ export function signedInRequest<T>(
     if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
     const parsed = schema.safeParse(data);
     return parsed.success ? { ok: true, data: parsed.data } : invalidAnswer;
-  }, signal);
+  };
+  return withSessionRenewal(call, signal, { besideCheck });
 }

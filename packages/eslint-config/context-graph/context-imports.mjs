@@ -1,7 +1,7 @@
 // @ts-check
 import { relative, sep } from 'node:path';
 
-import { judgeFileImports, readBaseline, readManifest } from './context-graph.ts';
+import { judgeFileImports, readManifest } from './context-graph.ts';
 
 /**
  * The graph test of an app judges the whole app; this rule shows its findings on the import while a file is edited.
@@ -12,7 +12,6 @@ import { judgeFileImports, readBaseline, readManifest } from './context-graph.ts
  */
 export default function contextImports(appRoot, guide) {
   const manifest = readManifest(appRoot);
-  const baseline = readBaseline(appRoot);
   /** @type {import('eslint').Rule.RuleModule} */
   const rule = {
     meta: {
@@ -27,7 +26,6 @@ export default function contextImports(appRoot, guide) {
         for (const { start, end, message } of judgeFileImports(
           appRoot,
           manifest,
-          baseline,
           source,
           sourceCode.text,
         )) {

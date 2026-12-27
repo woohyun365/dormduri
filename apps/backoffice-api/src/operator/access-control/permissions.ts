@@ -31,7 +31,7 @@ const CONTENT_PERMISSIONS: readonly BackofficePermission[] = [
 
 /**
  * Inquiries, reports, appeals and member operations; each opens member personal data, so their body routes write a
- * target-view audit.
+ * target-view audit. Member feedback is the one that names no member: counts per period.
  */
 const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:operations:read',
@@ -47,6 +47,7 @@ const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:user:academic-grant',
   'admin:moderation:term-write',
   'admin:moderation:nickname-review',
+  'admin:feedback:read',
 ];
 
 /**

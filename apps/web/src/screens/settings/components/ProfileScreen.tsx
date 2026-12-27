@@ -2,7 +2,7 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { profileSections, type ProfileAccount } from '../model/profileRows';
 import { profileCopy } from '../model/settingsCopy';
@@ -35,7 +35,7 @@ export function ProfileScreen({
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={profileCopy.title}
     >
-      <LoadStatus status={account.status} copy={profileCopy.load} onRetry={onRetry} />
+      <LoadStatus status={phaseOf(account)} copy={profileCopy.load} onRetry={onRetry} />
       {profileSections(values).map((section) => (
         <section
           key={section.key}

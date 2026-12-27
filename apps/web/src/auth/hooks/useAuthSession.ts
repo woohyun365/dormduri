@@ -7,7 +7,9 @@ import type {
   BrowserSessionResolution,
 } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
+import { beginPageCheck } from '@/auth/api/page-check';
 import { onRestrictedRefusal } from '@/auth/api/restricted-refusal';
+import { dropMemory, tellSession } from '@/auth/pageMemory';
 import { useRestrictedMark } from './restrictedMark';
 
 export const AUTH_SESSION_CHECK_TIMEOUT_MS = 3_000;
@@ -31,8 +33,11 @@ let toldRestriction: AccountRestriction | null | undefined;
  *
  * `cancel`은 진행 중인 확인을 끊는다. 이 BFF 응답은 auth cookie를 갱신하거나 지우므로, 로그인·로그아웃처럼 cookie를
  * 바꾸는 요청을 보내기 전에 불러 늦게 온 확인 응답이 그 결과를 덮지 않게 한다. 끊은 확인은 상태를 바꾸지 않는다.
- * 그 요청 뒤에는 다른 회원의 탭일 수 있으므로 다음 화면에 넘길 정지도 지운다. 그 요청이 도는 동안에는 정지로 거부된 다른 요청도
+ * 그 요청 뒤에는 다른 회원의 탭일 수 있으므로 다음 화면에 넘길 정지와 이 탭이 기억한 화면 값도 지운다. 그 요청이 도는 동안에는 정지로 거부된 다른 요청도
  * 확인을 새로 시작하지 않고(`duringLoginChange`), 끝나면 다시 시작한다.
+ *
+ * 확인의 답은 이 탭이 기억한 화면 값의 주인을 정하고(`@/auth/pageMemory`), 확인이 도는 동안 회원이 누른 요청은 그 답을 기다린다
+ * (`@/auth/api/page-check`). 화면을 어디로 보낼지는 기억이 아니라 이 답으로만 정한다.
  *
  * 화면을 열어 둔 사이 계정이 정지되면, 로그인한 요청이 정지로 거부될 때(`onRestrictedRefusal`) 확인을 한 번 더 한다. 그동안
  * 지금 답을 그대로 두고, 그 확인이 답하지 못해도 바꾸지 않아 화면과 적던 글이 남는다.
@@ -53,6 +58,7 @@ export function useAuthSession() {
 
   const cancel = useCallback(() => {
     toldRestriction = null;
+    dropMemory();
     stopCheckRef.current();
     mayRecheckRef.current = true;
   }, []);
@@ -69,6 +75,7 @@ export function useAuthSession() {
 
   useEffect(() => {
     let cancelled = false;
+    const endPageCheck = beginPageCheck();
     const abortController = new AbortController();
     const timeoutId = setTimeout(() => {
       abortController.abort();
@@ -87,6 +94,7 @@ export function useAuthSession() {
           setUnavailable(result);
           return;
         }
+        tellSession(result);
         toldRestriction = (result.status === 'authenticated' && result.restriction) || null;
         setTold(toldRestriction);
         setResolution(result);
@@ -96,6 +104,7 @@ export function useAuthSession() {
         setUnavailable({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' });
       } finally {
         clearTimeout(timeoutId);
+        endPageCheck();
       }
     }
 
@@ -105,6 +114,7 @@ export function useAuthSession() {
       cancelled = true;
       clearTimeout(timeoutId);
       abortController.abort();
+      endPageCheck();
     };
     stopCheckRef.current = stopCheck;
     return stopCheck;

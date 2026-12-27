@@ -13,6 +13,7 @@ import {
 import { CurrentSeasonParticipationViewQuery } from '#matching/season-participants/application/current-season-participation-view.query.js';
 import { SeasonParticipantsModule } from '#matching/season-participants/season-participants.module.js';
 import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
+import { BLOCK_PARTICIPATION_PORT } from '#matching/season-participants/ports/block-participation.port.js';
 
 import { readManifest, specifierPath } from '@repo/eslint-config/context-graph';
 
@@ -76,6 +77,7 @@ const participantPublicSurfaces = {
   'public-target-policy/index': 'pure target policy barrel, not its DB-backed query factory',
   'lifestyle/lifestyle-persistence.mapper': 'existing pure lifestyle projection',
   'participants/season-participant-records': 'existing pure selectors, mappers and types',
+  'ports/block-participation.port': 'season answers the blocks of safety ask for',
 };
 
 const manifest = readManifest(apiRoot);
@@ -244,6 +246,7 @@ describe('season-participants product architecture boundary', () => {
     'public-target-policy/index',
     'lifestyle/lifestyle-persistence.mapper',
     'participants/season-participant-records',
+    'ports/block-participation.port',
   ])('preserves public surfaces and existing pure projections: %s', (target) => {
     expect(
       participantImportViolations(
@@ -342,6 +345,7 @@ describe('season-participants product architecture boundary', () => {
       SeasonParticipantsService,
       CurrentSeasonParticipationViewQuery,
       CurrentSeasonParticipantContextGuard,
+      BLOCK_PARTICIPATION_PORT,
     ]);
   });
 

@@ -77,6 +77,7 @@ describe('backoffice login, sessions and recovery (OA-R2~OA-R5)', () => {
         'admin:audit:review',
         'admin:faq:edit',
         'admin:faq:publish',
+        'admin:feedback:read',
         'admin:legal:approve',
         'admin:legal:edit',
         'admin:moderation:nickname-review',

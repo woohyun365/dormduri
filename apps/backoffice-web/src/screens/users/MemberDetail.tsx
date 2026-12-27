@@ -23,6 +23,7 @@ import { failureText, success, useFailure, type ResultMessage } from '@/ui/resul
 import { StatusBadge } from '@/ui/status';
 import { EmailText, TimeText } from '@/ui/text';
 import { AcademicGrantDialog } from './AcademicGrantDialog';
+import { EarlierAccounts } from './EarlierAccounts';
 import { EndSessionsDialog } from './EndSessionsDialog';
 import { ACADEMIC_GRANT_KIND_LABELS, MEMBER_STATUS } from './member-labels';
 import { MemberMeasures, type MemberAccount } from './MemberMeasures';
@@ -218,7 +219,9 @@ export function MemberDetail({
             canDecide={canDecideSanctions}
             canDecideAppeals={canDecideAppeals}
             onAccount={setAccount}
-          />
+          >
+            <EarlierAccounts userId={user.id} purpose={purpose} />
+          </MemberMeasures>
         ) : null}
       </>
     );

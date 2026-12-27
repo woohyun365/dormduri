@@ -44,3 +44,11 @@ export const SAFETY_RECORD_RETENTION_DAYS = THREE_YEARS_DAYS;
 
 /** DR-R22: chat realtime outbox, the replay window. */
 export const CHAT_REALTIME_REPLAY_WINDOW_DAYS = 7;
+
+/**
+ * DR-R7: a withdrawal keeps its identity anchor for an enforcement record from this time on, the same 3 years the record
+ * itself is kept (DR-R5).
+ */
+export function resolveEnforcementRecordWindowStart(deletedAt: Date) {
+  return new Date(deletedAt.getTime() - THREE_YEARS_DAYS * RETENTION_DAY_MS);
+}

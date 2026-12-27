@@ -16,6 +16,7 @@ import {
   settingsPaths,
   type RecoveryEmailView,
 } from '@/screens/settings';
+import { recoveryEmailKeep } from './keptReads';
 
 type Saved = { email: string; replaced: boolean };
 
@@ -35,7 +36,11 @@ export default function RecoveryEmailPageClient() {
     state: kept,
     retry,
     change: changeKept,
-  } = usePageRead(accountApi.readRecoveryEmail, { when: page.signedIn, onRefused: sendAway });
+  } = usePageRead(accountApi.readRecoveryEmail, {
+    keep: recoveryEmailKeep,
+    when: page.signedIn,
+    onRefused: sendAway,
+  });
   const unreadCount = useUnreadNotifications(page.signedIn);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);

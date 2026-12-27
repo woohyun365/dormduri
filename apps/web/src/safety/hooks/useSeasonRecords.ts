@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
+import { memoryLogin, recall, remember, type Keep, type MemoryLogin } from '@/auth/pageMemory';
 import { afterSkeleton } from '@/hooks/skeletonRest';
+import { useMemoryLogin } from '@/hooks/usePageRead';
 import { nextToRead, SEASON_PAGE, type MoreRead, type SeasonPages } from '@/screens/safety';
 import { safetyApi } from '../api/safetyApi';
 
@@ -14,7 +16,25 @@ export type SeasonRead =
       readonly pages: SeasonPages;
       readonly shown: number;
       readonly more: MoreRead;
+      /** What the tab kept for this login, not read by this page yet; `failed` once that read failed. */
+      readonly kept?: MemoryLogin;
+      readonly failed?: true;
+      readonly retrying?: true;
     };
+
+/** The first records of every season read in this tab. */
+const seasonsKeep: Keep<ReadonlyMap<string, SeasonPages>> = { name: 'records:seasons' };
+const keptSeasons = () => recall(seasonsKeep)?.value ?? new Map<string, SeasonPages>();
+
+function lastSeasons(): ReadonlyMap<string, SeasonRead> {
+  const kept = memoryLogin();
+  return new Map(
+    [...keptSeasons()].map(([season, pages]) => [
+      season,
+      { status: 'ready', pages, shown: SEASON_PAGE, more: 'idle', kept } as const,
+    ]),
+  );
+}
 
 // Reads a season's two lists on until `count` records can be shown in one order, or both are at their end.
 async function readUntil(
@@ -51,10 +71,21 @@ async function readUntil(
   }
 }
 
-// The ended records of each season, read when its line opens and twenty more at a time. Leaving the page stops them.
+// The ended records of each season, read when its line opens and twenty more at a time. Leaving the page stops them. What the
+// tab kept of a season shows until that read is answered, and under its failure when it fails.
 export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean) {
-  const [seasons, setSeasons] = useState<ReadonlyMap<string, SeasonRead>>(new Map());
+  const login = useMemoryLogin();
+  const [all, setSeasons] = useState(lastSeasons);
+  // Without what was kept for a login that is over; one whose read had failed is read again from its line.
+  const seasons = new Map(
+    [...all].flatMap(([season, read]): [string, SeasonRead][] => {
+      if (read.status !== 'ready' || read.kept === undefined || read.kept === login)
+        return [[season, read]];
+      return read.failed && !read.retrying ? [[season, { status: 'unavailable' }]] : [];
+    }),
+  );
   const leaving = useRef<AbortController | null>(null);
+  const reading = useRef(new Map<string, Promise<SeasonPages | null>>());
   useEffect(() => {
     const controller = new AbortController();
     leaving.current = controller;
@@ -62,21 +93,44 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
   }, []);
 
   const put = (season: string, next: (current: SeasonRead | undefined) => SeasonRead) =>
-    setSeasons((all) => new Map(all).set(season, next(all.get(season))));
+    setSeasons((current) => new Map(current).set(season, next(current.get(season))));
 
-  /** Reads a season's first records; again after a failed read. */
+  /** Reads a season's first records, unless this page has them; again after a failed read. */
   async function open(season: string) {
     const signal = leaving.current?.signal;
     const current = seasons.get(season);
-    if (!signal || (current && current.status !== 'unavailable')) return;
-    put(season, () => ({ status: 'loading' }));
-    const answer = await readUntil(season, null, SEASON_PAGE, signal).catch(() => null);
+    const kept = current?.status === 'ready' && current.kept !== undefined;
+    if (!signal || reading.current.has(season)) return;
+    if (current && current.status !== 'unavailable' && !kept) return;
+    if (!kept) put(season, () => ({ status: 'loading' }));
+    else if (current.failed) put(season, () => ({ ...current, retrying: true }));
+    const asked = memoryLogin();
+    const read = readUntil(season, null, SEASON_PAGE, signal).catch(() => null);
+    reading.current.set(
+      season,
+      read.then((answer) => (answer?.ok ? answer.data : null)),
+    );
+    const answer = await read;
+    if (signal.aborted) return;
+    if (answer?.ok) remember(seasonsKeep, new Map(keptSeasons()).set(season, answer.data), asked);
     afterSkeleton(() => {
+      reading.current.delete(season);
       if (signal.aborted) return;
       if (answer?.ok) {
         const pages = answer.data;
-        put(season, () => ({ status: 'ready', pages, shown: SEASON_PAGE, more: 'idle' }));
-      } else if (!answer || !onRefused(answer)) put(season, () => ({ status: 'unavailable' }));
+        put(season, (shown) => ({
+          status: 'ready',
+          pages,
+          shown: SEASON_PAGE,
+          more: shown?.status === 'ready' && shown.more === 'pending' ? 'pending' : 'idle',
+        }));
+      } else if (!answer || !onRefused(answer)) {
+        put(season, (shown) =>
+          shown?.status === 'ready' && shown.kept === memoryLogin()
+            ? { ...shown, failed: true, retrying: undefined }
+            : { status: 'unavailable' },
+        );
+      }
     });
   }
 
@@ -86,13 +140,21 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     const current = seasons.get(season);
     if (!signal || current?.status !== 'ready' || current.more === 'pending') return;
     const shown = current.shown + SEASON_PAGE;
-    put(season, () => ({ ...current, more: 'pending' }));
-    const answer = await readUntil(season, current.pages, shown, signal).catch(() => null);
+    const more = (at: MoreRead) =>
+      put(season, (read) => (read?.status === 'ready' ? { ...read, more: at } : (read ?? current)));
+    more('pending');
+    const kept = current.kept !== undefined;
+    if (kept) void open(season);
+    // Onto the season's first records as this page read them. What the tab kept is not read on from: when they cannot be
+    // read, it stays under that failure.
+    const own = await reading.current.get(season);
+    const first = own ?? (kept ? null : current.pages);
+    const answer = first && (await readUntil(season, first, shown, signal).catch(() => null));
     if (signal.aborted) return;
     if (answer?.ok) {
       const pages = answer.data;
       put(season, () => ({ status: 'ready', pages, shown, more: 'idle' }));
-    } else if (!answer || !onRefused(answer)) put(season, () => ({ ...current, more: 'failed' }));
+    } else if (!answer || !onRefused(answer)) more('failed');
   }
 
   return { seasons, open, showMore };

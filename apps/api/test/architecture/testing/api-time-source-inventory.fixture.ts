@@ -63,6 +63,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
   }),
   entry({
+    path: 'src/compliance/retention/catalogue/retention-periods.ts',
+    owner: 'compliance/retention/catalogue',
+    category: 'date-arithmetic',
+    rationale:
+      'the start of the enforcement record window is derived from the deletion time the caller passes in.',
+  }),
+  entry({
     path: 'src/user/account-lifecycle/retention/user-account-disposal.task.ts',
     owner: 'user/account-lifecycle/retention',
     category: 'date-arithmetic',

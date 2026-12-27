@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackofficeReportDetailResponse } from '@repo/shared/backoffice';
 import { showSessionEnd } from '@/client/session-end';
 import {
+  earlierMeasuresReport,
   messageReport,
   profileReport,
   RENDERED_AT,
@@ -64,6 +65,34 @@ afterEach(() => {
   expect(router.refresh).not.toHaveBeenCalled();
   fetchMock.mockReset();
   passkey.startAuthentication.mockReset();
+});
+
+describe('the measures of earlier accounts', () => {
+  const COUNTED = /전 계정의 조치 2건을 함께 셌습니다/u;
+  const takeAction = () => choose('결과', 'ACTION_TAKEN');
+
+  it('are told beside the suggested step they count in, with the way to the member', async () => {
+    show(earlierMeasuresReport);
+    await takeAction();
+    expect(screen.getByText(COUNTED)).toBeVisible();
+    expect(screen.getByRole('link', { name: '회원 상세에서 보기' })).toHaveAttribute(
+      'href',
+      `/users/${earlierMeasuresReport.reportedMember!.userId}?purpose=REPORT_REVIEW`,
+    );
+  });
+
+  it('have no link for an operator who cannot open members', async () => {
+    show(earlierMeasuresReport, { canOpenMember: false });
+    await takeAction();
+    expect(screen.getByText(COUNTED)).toBeVisible();
+    expect(screen.queryByRole('link', { name: '회원 상세에서 보기' })).toBeNull();
+  });
+
+  it('are not mentioned when none counts', async () => {
+    show();
+    await takeAction();
+    expect(screen.queryByText(/전 계정/u)).toBeNull();
+  });
 });
 
 describe('what the report shows', () => {

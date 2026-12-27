@@ -16,7 +16,7 @@ import { EmptyState, LoadAnnouncement, LoadStatus } from '@/screens/ui/feedback'
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
 import { notificationCopy, notificationKindLines, rowMeta } from '../model/notificationCopy';
 import {
@@ -92,6 +92,7 @@ export function NotificationsScreen({
 }) {
   const rows = all.read.status === 'ready' ? all.read.value.rows : [];
   const listed = rows.length > 0;
+  const phase = phaseOf(all.read);
   const pending = markAll === 'pending';
   const anyUnread = unreadCount === null ? rows.some((row) => row.unread) : unreadCount > 0;
   const markable = anyUnread && !pending;
@@ -123,16 +124,18 @@ export function NotificationsScreen({
       </p>
       {/* Here and not in the tab: an inbox without a notification has no tabs. */}
       <LoadAnnouncement
-        status={all.read.status}
+        status={phase}
         words={{
           loading: notificationCopy.load.loading.title,
           slow: notificationCopy.load.slow,
           done: notificationCopy.load.done,
         }}
       />
-      {all.read.status === 'unavailable' ? (
-        <LoadStatus status="unavailable" copy={notificationCopy.load} onRetry={all.onRetry} />
-      ) : all.read.status === 'ready' && !listed ? (
+      {/* A list with rows says it in its tab. */}
+      {(phase === 'unavailable' || phase === 'retrying') && !listed ? (
+        <LoadStatus status={phase} copy={notificationCopy.load} silent onRetry={all.onRetry} />
+      ) : null}
+      {all.read.status === 'unavailable' ? null : all.read.status === 'ready' && !listed ? (
         <EmptyState
           icon={BellOff}
           title={notificationCopy.empty.title}
@@ -179,7 +182,7 @@ function ListPanel({
   return (
     <>
       <LoadStatus
-        status={read.status}
+        status={phaseOf(read)}
         copy={notificationCopy.load}
         silent={silent}
         onRetry={onRetry}

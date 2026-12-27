@@ -4,13 +4,12 @@ import type { LegalRevisionNotice } from '@repo/legal-contract';
 import type { NoticeSeverity } from '@repo/shared/notices';
 import { Megaphone } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { RevisionNoticeBand } from '@/screens/ui/frame';
-import { ListSkeleton } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { ListSkeleton, useNextRowFocus } from '@/screens/ui/list';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { toRevisionLines } from '@/screens/ui/model/revisionNotices';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
@@ -69,7 +68,7 @@ export function NoticesScreen({
     >
       <KindNav current={severity} />
       <LoadStatus
-        status={notices.status}
+        status={phaseOf(notices)}
         changing={changing}
         copy={noticesCopy.load}
         onRetry={onRetry}
@@ -105,22 +104,9 @@ export function NoticesScreen({
   );
 }
 
-// The rows read so far. The first row a next page brought takes the keyboard, as the button goes away with the last
-// page. A last page that brought no new row leaves it on the row over the button.
+// The rows read so far.
 function Pages({ page, more, onMore }: { page: NoticePage; more: MoreRead; onMore?: () => void }) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const count = page.rows.length;
-  const { hasMore } = page;
-  const seen = useRef({ count, hasMore });
-  useEffect(() => {
-    const before = seen.current;
-    const isOver = before.hasMore && !hasMore;
-    if (count > before.count || isOver) {
-      const links = listRef.current?.querySelectorAll<HTMLAnchorElement>('li > a');
-      links?.[Math.min(before.count, count - 1)]?.focus();
-    }
-    seen.current = { count, hasMore };
-  }, [count, hasMore]);
+  const { listRef, onAsk } = useNextRowFocus(page.hasMore, more);
   const pending = more === 'pending';
   return (
     <div className="flex flex-col gap-4">
@@ -135,7 +121,11 @@ function Pages({ page, more, onMore }: { page: NoticePage; more: MoreRead; onMor
       {page.hasMore ? (
         <button
           type="button"
-          onClick={pending ? undefined : onMore}
+          onClick={() => {
+            if (pending) return;
+            onAsk();
+            onMore?.();
+          }}
           aria-disabled={pending ? 'true' : undefined}
           className={`${secondaryButton} self-center`}
         >

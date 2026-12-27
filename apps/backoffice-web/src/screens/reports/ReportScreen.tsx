@@ -324,6 +324,7 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
         <Card id="report-decision" title="결정">
           <ReportDecisionForm
             detail={detail}
+            canOpenMember={canOpenMember}
             pending={pending}
             onDecide={(decision, risky) => {
               setDialogFailure(null);

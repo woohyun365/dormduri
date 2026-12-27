@@ -60,7 +60,6 @@
     "test": "pnpm run ci:prepare && pnpm run ci:test:unit",
     "test:integration": "pnpm run ci:prepare && pnpm run ci:test:integration",
     "test:integration:durations": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/setup/integration-shard-durations.cli.ts",
-    "context:baseline": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs node_modules/@repo/eslint-config/context-graph/baseline.cli.ts",
     "context:specifiers": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs node_modules/@repo/eslint-config/context-graph/specifiers.cli.ts",
     "test:watch": "pnpm run ci:prepare && pnpm run ci:test:watch",
     "test:cov": "pnpm run ci:prepare && pnpm run ci:test:coverage",

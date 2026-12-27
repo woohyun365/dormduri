@@ -10,7 +10,7 @@ import {
   reviewDismissed,
   termSaved,
 } from '@/ui/__stories__/moderation-fixtures';
-import { memberMeasures, warned } from '@/ui/__stories__/report-fixtures';
+import { earlierAccounts, memberMeasures, warned } from '@/ui/__stories__/report-fixtures';
 import { ticketAppeal } from '@/ui/__stories__/support-fixtures';
 import { codeMail, member } from '@/ui/__stories__/user-fixtures';
 
@@ -631,6 +631,13 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstreamMethod: 'GET',
     query: { purpose: 'REPORT_REVIEW' },
     upstreamBody: memberMeasures,
+  },
+  'users/[userId]/earlier-accounts': {
+    access: 'session',
+    upstream: `/users/${ID}/earlier-accounts?purpose=REPORT_REVIEW`,
+    upstreamMethod: 'GET',
+    query: { purpose: 'REPORT_REVIEW' },
+    upstreamBody: earlierAccounts,
   },
   'users/[userId]/restricted-withdrawal': {
     access: 'session',

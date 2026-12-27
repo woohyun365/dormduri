@@ -25,6 +25,16 @@ export function readArchiveJobAuthSubject(job: Pick<ArchiveJobWorkItem, 'payload
   return { authSubjectKey: payload.authSubjectKey, deletedAt: new Date(payload.deletedAt) };
 }
 
+// Job rows outlive the records they moved, so the address HMAC leaves the payload with the last move.
+export async function forgetArchiveJobAuthSubjectTx(
+  tx: Pick<Prisma.TransactionClient, 'archiveJob'>,
+  job: Pick<ArchiveJobWorkItem, 'id' | 'payload'>,
+) {
+  const payload = { ...(job.payload as Prisma.JsonObject | null) };
+  delete payload.authSubjectKey;
+  await tx.archiveJob.update({ where: { id: job.id }, data: { payload } });
+}
+
 export function buildJobMetadata(job: ArchiveJobWorkItem): Record<string, unknown> {
   return removeUndefinedValues({
     archiveJobId: job.id,

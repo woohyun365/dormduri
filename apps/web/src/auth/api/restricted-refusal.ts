@@ -1,3 +1,5 @@
+import { changeLogin } from '../pageMemory';
+
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
@@ -24,7 +26,8 @@ export function tellRestrictedRefusal(): void {
  * Makes a request that sets or clears the login cookies (logout, password change, withdrawal). A session check answering
  * after it could undo that: asked with the login the request ends, it clears the cookies the request just set. So the
  * request waits for a check another call began (`checkingSession`), and none starts for a call refused meanwhile. Once it
- * is answered, refusals are heard again, its own included: a refused request changed no cookie.
+ * is answered, refusals are heard again, its own included: a refused request changed no cookie. What the tabs kept of the
+ * member goes either way, as an answer that got lost may have changed the login.
  */
 export async function duringLoginChange<T>(request: () => Promise<T>): Promise<T> {
   loginChanges += 1;
@@ -33,6 +36,7 @@ export async function duringLoginChange<T>(request: () => Promise<T>): Promise<T
     return await request();
   } finally {
     loginChanges -= 1;
+    changeLogin();
     if (loginChanges === 0) {
       waiting.forEach((go) => go());
       waiting.clear();

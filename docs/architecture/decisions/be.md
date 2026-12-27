@@ -2,7 +2,7 @@
 
 **상태**: owner-confirmed
 **확인일**: 2026-12-27
-**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16), [#1375의 백오피스 층 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8110976279)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 층 전체와 공용 판정 code, 2026-12-27)
+**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16), [#1375의 백오피스 층 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8110976279)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 층 전체와 공용 판정 code, 2026-12-27), [#1375의 기준선 삭제 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8114101565)(domain-model-invariant의 `be.domain.owner-unit/user-account` 기준선과 도구 삭제·남은 공개 entry, 2026-12-27)
 **근거**: [API 모듈 경계](../../../apps/api/README.md#9-모듈-경계), [platform/http](../../../apps/api/src/platform/http/README.md), [백오피스 API](../../../apps/backoffice-api/README.md), [platform/observability](../../../apps/api/src/platform/observability/README.md), [Domain/SWE/Web/BE pack](../../development/agent-workflows/domain/swe-web/be.md)
 
 `Domain/SWE/Web/BE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -60,13 +60,13 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
 - 상태: validated
 - 고른 선택지: 업무 capability 단위. 사용자 API(`apps/api`)는 한 process 안에서 업무 context 일곱과 app으로 나누고 한 방향 층으로 둔다(아래 →
   위): `platform` ← `compliance`(legal·retention·privacy) ← `moderation` ← `user`(accounts·auth·profiles·account-lifecycle·members·
-  identity) ← `engagement`(notifications·notices·support) ← `matching`(seasons·season-participants·roommate-search·matches·chat·
+  identity) ← `engagement`(notifications·notices·support·member-feedback) ← `matching`(seasons·season-participants·roommate-search·matches·chat·
   dormitories·home·public-profiles·bookmarks) ← `safety`(blocks·reports·enforcements) ← `app`(조립). User 관련 기능은 user context 하나가 소유하고 다른 context는 공개
   entry로 읽는다. 위 context는 아래 context의 공개 entry만 import하고, 거꾸로 필요한 호출은 아래 context가 정의한 port를 위 context가
   구현해 등록한다. user 안 module은 `accounts` ← `auth`·`profiles` ← `members`이고 `account-lifecycle`(가입·탈퇴를 묶음)이 맨 위다. `members`는 다른
   context가 쓰는 회원 문맥 읽기 창구(쓰기 없음)다. module 소속·공개 entry·
   좁은 금지의 원본은 `apps/api/context-manifest.json`이고 unit test `test/architecture/contexts/context-graph.spec.ts`가 import graph로
-  판정한다. 지금 남은 위반은 줄기만 하는 기준선(`context-graph.baseline.json`)에 적고 port 역전으로 없앤다. 공개 프로필·프로필 상세 읽기는
+  판정한다. 위반을 적어 두는 기준선은 없고 위반은 모두 실패다. 공개 프로필·프로필 상세 읽기는
   matching이 소유하고(`public-profiles`), 인증 접근 선언(decorator·접근 metadata·actor context type)은 platform이 소유하며
   (`platform/security/access`) guard와 session 판정은 user/auth에 둔다. 폴더 목표는 `src/{app, platform, <context>}`이고 진입 파일만 `src` 바로 아래에 둔다
 - 근거: 한 process·image·Nx project라 경계가 배포를 나누지 않지만, 경계를 따라 나중에 떼어 낼 수 있어야 한다. 최상위 module 27개가 한 층에
@@ -87,10 +87,12 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
   사이 방향은 정하지 않음. "한 방향 층까지 이번에"는 기각했었다. 바꾼 이유: 재검토 조건 "계정 module → 기능 module 기준선 파일을 줄일 때
   (한 방향 층)"에 닿아 사용자 API 전체를 context 층으로 정하고 판정을 manifest와 import graph test로 옮겼다. 출처 #1375, Owner 확인
   2026-12-16
-- 재검토 조건: context 하나를 따로 배포할 필요가 생길 때, 기준선이 port 역전으로 줄지 않고 남을 때
+- 이전 선택: 2026-12-16 남은 위반을 줄기만 하는 기준선 파일에 적고 port 역전으로 없앰. 바꾼 이유: 남은 위반이 0이 됐고, 기준선을 읽는
+  도구가 남으면 파일을 다시 만들어 새 위반을 통과시킬 수 있다. 파일과 도구를 함께 지웠다. 출처 #1375, Owner 확인 2026-12-27
+- 재검토 조건: context 하나를 따로 배포할 필요가 생길 때
 - 출처: #1166, Owner 확인 2026-12-06·2026-12-07, #1218, Owner 확인 2026-12-13, #1375, Owner 확인 2026-12-16("7 context 층",
   "계정 프로필/시즌 프로필 분리", "manifest + #context import", "access를 platform으로", "guard는 user/auth에 둠", "src/{app, platform, <context>}",
-  "src root에 남김", "src/app에 더함")
+  "src root에 남김", "src/app에 더함")·2026-12-27("도구까지 지우기")
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 ## api-design-contract

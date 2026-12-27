@@ -529,6 +529,7 @@ describe('roles, approval requests and separation of duties (OA-R6, OA-R9)', () 
         'SUPPORT_OPERATOR',
         [
           'admin:appeal:decide',
+          'admin:feedback:read',
           'admin:moderation:nickname-review',
           'admin:moderation:term-write',
           'admin:operations:read',

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  resolveEnforcementRecordWindowStart,
-  resolveRetainedIdentityDecision,
-} from './retained-identity-decision.policy.js';
+import { resolveRetainedIdentityDecision } from './retained-identity-decision.policy.js';
+import { resolveEnforcementRecordWindowStart } from '../catalogue/retention-periods.js';
 
 describe('retained-identity-decision.policy', () => {
   it('legal hold가 report/enforcement보다 우선한다', () => {

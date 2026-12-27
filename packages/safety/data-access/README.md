@@ -25,7 +25,8 @@
   `recordNicknameMeasure`는 닉네임을 임시 닉네임으로 바꾼 조치를 적습니다. 대상은 회원이 아니라 그 닉네임 변경 이력의 id입니다. 앞 조치를 확정하기 전에도 같은
   회원의 새 닉네임을 다시 바꿀 수 있어서입니다. 확정과 복원은 글과 같은 두 함수가 하고 장부만 닫습니다. 닉네임은 부르는 쪽이 바꿉니다.
 - `enforcement-history.ts`: 지난 3년의 제재와 임시조치. 다음 단계 제안은 `@repo/safety-util`의 `suggestSanctionStep`이 이 값에서 같은 경중의
-  제재만 셈합니다.
+  제재만 셈합니다. `readCountedMeasures`는 여러 회원의 이력에서 단계에 세는 것(취소하지 않은 경고 이상 제재와 되돌리지 않은 임시조치)만 회원마다 나눠 읽고, 그런
+  조치가 없는 회원은 뺍니다.
 - `retention-requests.ts`: 탈퇴한 회원의 보존과 재가입 제한을 다시 정해 달라는 요청 행(`requestWithdrawnMemberSettlement`)과, 이용이 제한된 회원의 탈퇴
   요청 행(`requestMemberWithdrawal`, 기다리는 요청은 회원마다 하나)을 남깁니다. 처리는 사용자 API의 정리 작업이 합니다.
 - `safety-state-error.ts`: 상태 때문에 거절된 쓰기 `SafetyStateError`입니다. HTTP 응답으로 바꾸는 일은 app이 합니다.

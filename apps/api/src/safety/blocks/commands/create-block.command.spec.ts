@@ -69,11 +69,7 @@ describe('CreateBlockCommand', () => {
       callback(tx),
     );
     targetPolicyEvaluator.resolveCreateTarget.mockResolvedValue({
-      viewerContext: {
-        seasonContext: {
-          season: { id: 'season-1' },
-        },
-      },
+      seasonId: 'season-1',
       targetUserId: 'user-blocked',
     });
     repository.findActiveBetween.mockResolvedValue(null);

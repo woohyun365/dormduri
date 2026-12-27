@@ -13,6 +13,8 @@
   구현으로 등록하므로 profiles의 닉네임·학업 정보 수정 code는 이 module을 import하지 않는다. 받은 transaction client로 참가자를 읽는다.
 - `AccountDeletionSeasonQuery`: 탈퇴가 묻는 지금 시즌과 그 시즌의 참여다. account-lifecycle의 port에 구현으로 등록하므로 탈퇴 code는 이 module과
   seasons를 import하지 않는다.
+- `BLOCK_PARTICIPATION_PORT`(`ports/block-participation.port.ts`): 차단이 묻는 지금 시즌의 차단하는 회원·차단할 상대·목록에 보일 닉네임이다. 차단하는 회원과 상대의
+  참여 행은 받은 transaction client로, 지금 시즌과 목록의 닉네임은 이 module의 연결로 읽는다. safety의 차단 code는 이 port만 import한다.
 - `CurrentSeasonParticipantContextGuard`: route-level current-season participant context를 준비한다.
 - `capabilities/index.ts`, `policies/index.ts`, `public-target-policy/index.ts`: 외부 domain이 사용할 수 있는 pure policy/capability barrel이다.
 - Registration readiness는 `user/identity/account-identity-invariant.ts` pure vocabulary와 `user/identity/account-identity-invariant.error.ts` HTTP adapter를 소비한다. Users route error namespace를 import하지 않는다.
@@ -26,7 +28,8 @@
 - `dormitory-selection/`: selectable dormitory query, selection update command, readiness evaluator, mapper, selection write-lock policy.
 - `registration/`: finalize registration command, readiness evaluator, profile history mapper, registration policy.
 - `deregistration/`: deregister command and deregistration fail-closed policy. 이용이 제한된 회원의 탈퇴 앞에서 운영자 대신 철회하는 진입점(`deregisterRestrictedMember`)도 여기 있다. 회원용 철회와 조건·쓰기를 함께 쓰고, 같은 transaction에서 계정이 아직 제한됐는지 다시 확인하며, lifecycle event의 행위자를 운영자로 남긴다.
-- `participants/`: participant record select/mapper/container command/source policy.
+- `ports/`: 위 context가 쓰는 port와 token.
+- `participants/`: participant record select/mapper/container command/source policy와 `BlockParticipationQuery`(차단 port의 구현).
 - `public-targets/`: public target read snapshot query.
 - `public-target-policy/`: public exposure/relation/action/result pure policy. DB query를 넣지 않는다.
 - `capabilities/`: current-user capability input/mapper/policy.

@@ -2,8 +2,8 @@ import type { Route } from 'next';
 import type { BackofficePermission } from '@repo/shared/backoffice';
 import type { IconName } from '@/ui/icons';
 
-// The console menu (design guide ③): work groups 홈 / 운영자 관리 / 법적 문서 / 콘텐츠 / 사건 처리 / 보존 정보 / 감사 /
-// 내 설정. The server decides every action;
+// The console menu (design guide ③): work groups 홈 / 운영자 관리 / 법적 문서 / 콘텐츠 / 사건 처리 / 서비스 개선 /
+// 보존 정보 / 감사 / 내 설정. The server decides every action;
 // the menu only hides what the session's roles do not grant (README §1).
 
 export type NavigationItem = {
@@ -88,6 +88,18 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         label: '닉네임 검토',
         icon: 'nickname',
         anyOf: ['admin:moderation:nickname-review'],
+      },
+    ],
+  },
+  {
+    // Numbers that help improve the service, without a member in them.
+    label: '서비스 개선',
+    items: [
+      {
+        href: '/insights/feedback',
+        label: '회원 의견',
+        icon: 'chart',
+        anyOf: ['admin:feedback:read'],
       },
     ],
   },
