@@ -195,7 +195,7 @@ Local iteration은 빠른 feedback 경계이고 remote push는 GitHub Actions �
    PR을 엽니다. 그 밖에는 remote test runner 용도로만 draft를 일찍 열지 않고, hosted-only evidence나 PR에서만 할 수 있는
    review(사람 reviewer 등)가 필요할 때 생성합니다.
 9. Agent 독립 검토와 hosted CI는 1회차부터 같은 head에서 함께 시작합니다. 마지막 검토를 기다리는 시간이 CI와 겹치고, CI에서만 보이는
-   실패를 1회차 지적과 함께 고칠 수 있습니다. 대가는 회차마다 선택된 행 전체가 다시 도는 것이고, PR마다 평균 1.11번입니다(2026-12-18~27에
+   실패를 1회차 지적과 함께 고칠 수 있습니다. 대가는 회차마다 선택된 행 전체가 다시 도는 것이고, PR마다 평균 1.11번입니다(2026-12-20~27에
    merge된 PR 가운데 회차를 적은 127개의 평균 2.11회차). 순서는 [PR과 merge](#pr과-merge) 5·6을 따릅니다.
 10. `[skip ci]`, direct `dev`/`main` push, red fail-closed summary merge는 정상적인 비용 절감 수단이 아닙니다.
 11. Review 시작 후 단순 history 미화를 위한 force-push를 피합니다. 추가 bounded commit으로 evidence를 보존하고 `dev`
@@ -253,13 +253,13 @@ NODE
 
 5. 항상 task-targeted regression을 먼저 실행하고, plan 결과의 영역에 따라 다음 경계를 확장합니다.
 
-| 선택된 영역(`selectedLanes`)                 | Pre-PR local gate                                                                                                                                                                               |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repoPolicy`, `agentWorkflow`                | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행이고 닫힌 미영향 test는 공백 행이 아님, base index가 없으면 두 suite 전체) |
-| `shared`, `api`, `web`, `backoffice`, `e2e`  | 바뀐 project마다 `ci:lint`·`ci:typecheck`(그 project에 있는 것)와 바뀐 code를 다루는 test 파일. Library build나 Prisma client가 없으면 그 app의 `ci:prepare`를 먼저 돎                          |
-| `web`·`backoffice`에서 화면이나 story가 바뀜 | 그 app의 `ci:storybook:build` 뒤 그 화면의 story 검사(사용자 Web `ci:storybook:visual`, 백오피스 Web `ci:storybook:check`에 `--grep`으로 story 제목을 줌)                                       |
-| `infra`                                      | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                                                              |
-| 여러 product 영역 또는 fail-open             | 바뀐 project가 있는 영역마다 위 gate를 합치되 같은 build·prepare는 한 번만 돎                                                                                                                   |
+| 선택된 영역(`selectedLanes`)                 | Pre-PR local gate                                                                                                                                                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repoPolicy`, `agentWorkflow`                | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행이고 닫힌 미영향 test는 공백 행이 아님, base index가 없으면 두 suite 전체)                                  |
+| `shared`, `api`, `web`, `backoffice`, `e2e`  | 바뀐 project마다 `ci:lint`·`ci:typecheck`(그 project에 있는 것)와 바뀐 code를 다루는 test 파일. Library build나 Prisma client가 없거나 만든 뒤 library·DB schema가 바뀌었으면(`dev`를 받은 때도) 그 app의 `ci:prepare`를 먼저 돎 |
+| `web`·`backoffice`에서 화면이나 story가 바뀜 | 그 app의 `ci:storybook:build` 뒤 그 화면의 story 검사(사용자 Web `ci:storybook:visual`, 백오피스 Web `ci:storybook:check`에 `--grep`으로 story 제목을 줌)                                                                        |
+| `infra`                                      | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                                                                                               |
+| 여러 product 영역 또는 fail-open             | 바뀐 project가 있는 영역마다 위 gate를 합치되 같은 build·prepare는 한 번만 돎                                                                                                                                                    |
 
 인증, DB migration, 배포 설정을 바꾸면 관련 통합 test를 push 전에 꼭 돕니다. 경로는 여기에 복사하지 않고 원본에서 봅니다.
 
@@ -275,9 +275,9 @@ NODE
 바꾸지 않은 다른 app에서 나는 실패는 push 뒤 CI가 받습니다. `pnpm check`는 이 표가 요구하지 않지만 필요하면 손으로 돌립니다. Commit
 전 `pnpm check:fast`는 그대로 돕니다.
 
-6. 위 gate에서 나온 실제 assertion·type·format 실패는 첫 push 전에 해결합니다. Agent sandbox의 port binding 차단, provider credential,
-   Docker authority처럼 source 변경으로 해결할 수 없는 **environment gap**은 같은 명령을 적절한 local authority에서 한 번만
-   재검증하고, 계속 제한되면 PR 검증 공백에 기록합니다. 환경 제한을 추측으로 고치거나 trial push로 디버깅하지 않습니다.
+6. 위 gate에서 나온 실제 assertion·type·lint·format·build 실패는 첫 push 전에 해결합니다. Agent sandbox의 port binding 차단,
+   provider credential, Docker authority처럼 source 변경으로 해결할 수 없는 **environment gap**은 같은 명령을 적절한 local authority에서
+   한 번만 재검증하고, 계속 제한되면 PR 검증 공백에 기록합니다. 환경 제한을 추측으로 고치거나 trial push로 디버깅하지 않습니다.
 7. 예상 lane, scope audit, local-green 결과, 환경 gap, `doNotTouch` 파일을 PR body에 한 번에 기록한 뒤 branch를 한 번 push하고 PR을
    생성합니다. 독립 검토가 필요한 변경은 검토 결과를 기다리지 않고 draft로 열어 그 head로 1회차를 등록하고, 검토 결과는 PASS 뒤에
    더합니다([PR과 merge](#pr과-merge) 5·6). Remote failure가 발생하면 전체 log를 읽어 하나의 corrective push로 묶습니다. 검토 중에 나온
@@ -300,9 +300,9 @@ NODE
    닫고, `dev`를 받은 경우는 7의 같은 diff 대조를 따릅니다. PASS가 나오면 검토 결과와 `리뷰 PASS:` 줄을 PR에 더하고, 그 CI run이
    끝난 다음 `Lifecycle gate` job만 다시 돌린 뒤 draft를 풉니다([Lifecycle 절](./collaboration.md#lifecycle-절)).
 7. Required CI가 green이 된 뒤 target branch가 허용하는 merge method로 merge합니다. `dev`는 최신 branch를 요구하지 않으므로, merge
-   직전에 PR head 뒤에 `dev`로 들어온 commit(`git log <head>..origin/dev`)을 봅니다. PR이 바꾼 것과 같은 파일이나 DB migration,
-   공유 계약, lockfile, CI·lint·formatting 규칙이 바뀌었으면 `dev`를 받아 관련 검사를 다시 하고, 없으면 받지 않고 merge합니다.
-   Renovate 자동 merge는 이 확인 없이 들어옵니다. merge는 `gh pr merge --match-head-commit <sha>`로 하고, 그 sha의 CI run이
+   직전에 `git fetch origin dev`를 하고 PR head 뒤에 `dev`로 들어온 commit(`git log <head>..origin/dev`)을 봅니다. PR이 바꾼 것과 같은
+   파일이나 DB migration, 공유 계약, lockfile, CI·lint·formatting 규칙이 바뀌었으면 `dev`를 받아 관련 검사를 다시 하고, 없으면 받지 않고
+   merge합니다. Renovate 자동 merge는 이 확인 없이 들어옵니다. merge는 `gh pr merge --match-head-commit <sha>`로 하고, 그 sha의 CI run이
    완료·green인지 확인합니다. 리뷰한 sha와 다르면 Lifecycle gate W-REVIEW 행(PASS head와 PR head, base 쪽을 뺀 바뀐 파일 수,
    `scripts/ci/lifecycle/review-snapshot-check.mjs`)이 base 쪽 변경만임을 보이는지 확인합니다. PASS 뒤 기계적 수정 commit이 있으면
    W-REVIEW의 PR 쪽 파일이 그 PASS 뒤 처분 기록(`fixed-mechanical`)의 파일뿐인지 확인합니다([QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)).
@@ -314,16 +314,18 @@ NODE
    견줍니다. 리뷰한 diff에 있던 파일이 빠졌으면 `dev`의 그 파일이 리뷰한 판과 바이트까지 같을 때만(같은 고침이 먼저 들어온 경우)
    같은 것으로 봅니다. `dev`가 같은 파일의 다른 곳을 고쳐 `index` 줄과 `@@` 줄만 달라졌으면 같은 diff이고, 더하거나 뺀 줄이나 앞뒤
    줄이 다르면 같은 diff가 아닙니다.
-8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다. 리뷰 증거 공백에서 받는 곳
-   `post-merge` 행의 확인은 merge한 writer가 합니다([QA Verification strategy](../agent-workflows/qa.md#verification-strategy)).
-   다음 dependent work는 그 상태에서 새 branch를 만듭니다.
+8. merge 후 그 commit의 [`dev` push CI](#dev-push-ci-실패)가 끝날 때까지 보고, local `dev`를 fast-forward하고
+   [local branch disposition](#local-branch-cleanup)을 기록합니다. 리뷰 증거 공백에서 받는 곳 `post-merge` 행의 확인은 merge한 writer가
+   합니다([QA Verification strategy](../agent-workflows/qa.md#verification-strategy)). 다음 dependent work는 그 상태에서 새 branch를
+   만듭니다.
 
 `dev -> main` 승격은 feature PR과 별도의 integration 경계입니다. External provider 설정은 default branch 반영이 필요할 수
 있지만, repository owner 승인과 green CI 없이 직접 main을 수정하지 않습니다.
 
 ### `dev` push CI 실패
 
-두 PR이 합쳐져 깨지는 조합은 merge 뒤 `dev` push의 전체 실행이 찾습니다. `dev` push CI가 실패하면 작은 수정 PR로 고칩니다.
+두 PR이 합쳐져 깨지는 조합은 merge 뒤 `dev` push의 전체 실행이 찾습니다. merge한 세션은 그 commit의 `dev` push CI가 끝날 때까지
+보고, 실패하면 작은 수정 PR로 고칩니다.
 
 - 깨뜨린 PR을 merge한 세션이 맡고, 바로 못 고치면 그 PR을 되돌립니다. 되돌리는 PR도 작은 PR로 보고, 독립 검토가 필요한지는
   [QA disposition](../agent-workflows/qa.md#independent-review-disposition)으로 정합니다.

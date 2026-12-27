@@ -123,6 +123,7 @@ Owner가 2026-12-27 16:48 KST에 `dev-integration-gate`의 strict를 껐습니�
 | `dev`를 받은 merge commit에서 다시 돈 PR CI | 103번(branch 71개): 성공 91, 취소 9, 실패 3                                                                            |
 | 성공한 91번의 CI 시간                       | 중앙값 14.3분, 합 22.8시간                                                                                             |
 | 실패 3의 원인                               | 두 PR이 합쳐져 깨진 것 0. 그 branch 자신의 변경 2(run 51209533350, 50631603844), 글꼴 내려받기 실패 1(run 51192448085) |
+| 취소 9에서 취소 전에 실패한 행              | 두 PR이 합쳐져 깨진 것 0. 행이 실패한 run은 1(run 51094846224)이고 그 branch 자신의 변경                               |
 | `dev` push CI                               | 174번: 성공 172, 실패 2(run 51172187300 글꼴 내려받기, 51843403820 image 내려받기)                                     |
 
 - 방법: `gh run list --workflow ci.yml --json databaseId,event,headBranch,headSha,conclusion,startedAt,updatedAt`을 구간의 `--created`로

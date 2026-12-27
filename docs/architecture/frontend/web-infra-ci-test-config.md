@@ -37,15 +37,15 @@ Version 값은 이 문서에 복사하지 않는다. Renovate가 갱신하는 �
 
 루트에서 실행한다.
 
-| 명령                     | 책임                                      | 비고                                                                                          |
-| ------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `pnpm web:lint`          | Web ESLint + Next lint config 확인        | shared package build를 선행한다.                                                              |
-| `pnpm web:typecheck`     | product/test/e2e TypeScript boundary 확인 | `tsconfig.json`, `tsconfig.test.json`, `tsconfig.e2e.json`을 순차 실행한다.                   |
-| `pnpm web:test`          | Vitest unit/component/BFF route test      | `src/**/*.{test,spec}.{ts,tsx}`와 정적 계약 `test/**/*.spec.ts`를 대상으로 한다.              |
-| `pnpm web:test:coverage` | Vitest coverage 산출                      | `apps/web/coverage/`는 산출물이다.                                                            |
-| `pnpm web:build`         | shared build + Next production build      | `output: 'standalone'` artifact를 생성한다.                                                   |
-| `pnpm web:e2e`           | Playwright Chromium desktop/mobile smoke  | production-like standalone server smoke다.                                                    |
-| `pnpm web:check`         | Web PR 기본 gate                          | lint, typecheck, test, build를 순차 실행한다. Browser smoke는 비용 때문에 별도 명령으로 둔다. |
+| 명령                     | 책임                                      | 비고                                                                                                                                     |
+| ------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm web:lint`          | Web ESLint + Next lint config 확인        | shared package build를 선행한다.                                                                                                         |
+| `pnpm web:typecheck`     | product/test/e2e TypeScript boundary 확인 | `tsconfig.json`, `tsconfig.test.json`, `tsconfig.e2e.json`을 순차 실행한다.                                                              |
+| `pnpm web:test`          | Vitest unit/component/BFF route test      | `src/**/*.{test,spec}.{ts,tsx}`와 정적 계약 `test/**/*.spec.ts`를 대상으로 한다.                                                         |
+| `pnpm web:test:coverage` | Vitest coverage 산출                      | `apps/web/coverage/`는 산출물이다.                                                                                                       |
+| `pnpm web:build`         | shared build + Next production build      | `output: 'standalone'` artifact를 생성한다.                                                                                              |
+| `pnpm web:e2e`           | Playwright Chromium desktop/mobile smoke  | production-like standalone server smoke다.                                                                                               |
+| `pnpm web:check`         | Web 전체 lint·typecheck·test·build        | 네 가지를 순차 실행한다. Push 전 필수는 아니다([아래 4](#fe-featurerefactor-preflight)). Browser smoke는 비용 때문에 별도 명령으로 둔다. |
 
 Public `web:*` 명령은 fresh checkout에서 단독 실행할 수 있도록 Shared build를 포함한다. CI aggregate는 `pnpm web:prepare`를 한 번 실행한 뒤 `pnpm web:check:prepared`를 사용한다. `*:prepared`는 workflow 전용 capability이며 준비 작업을 다시 수행하지 않는다.
 
@@ -157,7 +157,7 @@ FE 기능 계획이나 Web/BFF 리팩토링을 시작하기 전 최소 확인 �
 1. `pnpm-workspace.yaml`, root `package.json`, `apps/web/package.json`의 version/script baseline 확인.
 2. 대상 route/component/BFF/helper와 관련 test/fixture 위치 확인.
 3. BFF 변경이면 focused route tests를 먼저 고정한다.
-4. 일반 Web 변경은 `pnpm web:check`을 완료 조건으로 둔다.
+4. 일반 Web 변경은 push 전에 [Pre-PR CI lane preflight](../../development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight)의 표대로 바뀐 곳만 검사하고, PR CI의 Web 행 통과를 완료 조건으로 둔다.
 5. Browser runtime 또는 route shell을 건드리면 `pnpm web:e2e`도 완료 조건에 포함한다.
 6. API-backed 실제 사용자 journey가 acceptance라면 Web-only smoke와 별도로 full-stack/API gate를 계획한다.
 7. 문서/README는 현재 기준과 명시적인 후속 범위를 구분해 설명하고, 계획 단계에만 유효한 표현을 제품 문서에 남기지 않는다.
