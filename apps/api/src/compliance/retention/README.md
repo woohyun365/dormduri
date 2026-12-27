@@ -116,7 +116,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - RetentionModule provider/export wiring은 `composition/retention.providers.ts`, `composition/retention.exports.ts`가 소유한다.
 - Cross-domain import guard는 `apps/api/context-manifest.json`과 context graph test(보존 참여 port·보존 contract(`catalogue/`·`disposal/`·`requests/`·`registration-blocks/`·`account-carryovers/`) 밖 import와 retention → 기능 import 금지), layout guard는 `apps/api/test/architecture/**`가 소유한다.
 - 보존 목록 대조는 `apps/api/test/architecture/domains/compliance/retention-catalogue.spec.ts`가 소유한다: schema model 전수와 cascade 관계, 실행 role의 grant, 기준 열로 시작하는 index(예외는 이유), 정책 행 양방향, 처리방침 행 이름, 지우는 code가 아직 없는 규칙과 작업 이슈, contract의 순수성. 새 table·열을 더하면 같은 변경에서 목록 행을 더한다.
-- Product domain은 보존 참여 port 밖을 import하지 않는다.
+- Product domain은 보존 참여 port와 보존 contract 밖을 import하지 않는다. 보존 사본과 보존 작업을 만드는 함수 둘(`createRetainedIdentitySnapshotTx`·`createDeletionArchiveJobsTx`)은 탈퇴를 처리하는 `account-lifecycle`만 부른다.
 - Lifecycle은 retention observability provider를 주입받지 않고 `RetentionModule`의 `RETENTION_SWEEP_PORT`만 주입받는다.
 - Retention sweep의 archive job과 파기 작업 실행은 retention sweep port로 수렴한다. `RetentionWorkerPrismaService`를 주입받는 production code는 DB 연결 owner(`platform/database/`), `application/retention-sweep.service.ts`, 계정 삭제의 service·command뿐이다.
 - Retention root production file은 `retention.module.ts`만 둔다. Observability, archive/vault 책임은 각 owning slice 내부에 둔다.

@@ -237,7 +237,8 @@ describe('DB role grant table', () => {
     for (const table of RRPD_TABLES.filter((name) => name !== 'RetentionCase')) {
       expect(rowsFor(table, 'app_runtime'), table).toEqual([]);
     }
-    // /health/ready counts failed and unfinished migrations on the runtime connection (getDatabaseReadiness.sql).
+    // /health/ready counts unfinished migrations that nobody marked rolled back, on the runtime connection
+    // (getDatabaseReadiness.sql).
     // Migration names, checksums and logs stay closed (Owner 2026-11-10).
     expect(rowsFor('_prisma_migrations', 'app_runtime').map(describeRow)).toEqual([
       '_prisma_migrations,app_runtime,SELECT,finished_at rolled_back_at',

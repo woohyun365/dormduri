@@ -128,8 +128,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   SELECT만 더 받는다. 3년이 지난 제재·임시조치 장부의 DELETE와, 신고가 끝나거나 조치가 풀린 뒤 다시 맞추는 재가입 제한(`RegistrationBlock`)의 사유·제재·기한 열 UPDATE, 다시 가입한 계정에 이을 기록(`AccountCarryover`)의 INSERT·DELETE도 worker가 갖는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
   열은 닫힘). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
   `RetentionCase.id`만 읽어 복원 훈련이 행 수를 대조한다. 사람 조회는 secret·
-  content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 실패하거나 되돌린
-  migration이 없는지를 runtime 연결로 보므로 그 두 열만 읽는다(migration 이름·log·checksum은 닫힘). Connection 예산은 role별
+  content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 끝나지 않았고
+  되돌림 표시도 없는 migration이 없는지를 runtime 연결로 보므로 그 두 열만 읽는다(migration 이름·log·checksum은 닫힘). 되돌림 표시가
+  있는 행은 사람이 schema를 정리하고 남긴 기록이고 다시 적용한 뒤에도 남으므로 세지 않는다. Connection 예산은 role별
   pool과 `max_connections` × 0.6 규칙이다([Connection budget](../../../infra/database/README.md#connection-budget)). 관리자 table은 백오피스
   role 둘만 쓴다: `backoffice_runtime`은 감사를 append만 하고, 보존이 끝난 관리자 기록의 폐기·익명화는 백오피스 host에만 credential이
   있는 `backoffice_retention`이 한다. 사용자 API role 셋은 관리자 table 권한이 없어 공개 ingress 뒤 process가 뚫려도 관리자 기록에
@@ -197,16 +198,19 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   2026-12-24 `backoffice_runtime`은 닉네임과 그 사본, 닉네임 변경 이력을 쓰지 않음. 바꾼 이유: 백오피스가 이용 기준을 어긴 닉네임을 임시
   닉네임으로 바꾸고 되돌림(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1151, Owner 확인 2026-12-25.
   2026-12-25 `backoffice_runtime`은 문의를 새로 만들지 않고 이의의 결정을 적지 않음. 바꾼 이유: 백오피스가 조치에 대한 이의를 결정하고, 로그인할 수
-  없는 회원이 메일로 보낸 이의를 옮겨 적음(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1507, Owner 확인 2026-12-25
+  없는 회원이 메일로 보낸 이의를 옮겨 적음(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1507, Owner 확인 2026-12-25.
+  2026-11-10 readiness는 실패하거나 되돌린 migration 행이 하나라도 있으면 준비되지 않았다고 답함. 바꾼 이유: 되돌림 표시가 있는 행은 다시 적용한
+  뒤에도 남아, 문서대로 정리해도 준비 상태가 돌아오지 않음. 출처 #1590, Owner 확인 2026-12-27
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, #1507, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, #1507, #1590, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
-  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)·2026-12-25(백오피스의 닉네임 바꾸기 권한)
+  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)·2026-12-25(백오피스의 닉네임 바꾸기 권한)·2026-12-27
+  (readiness가 되돌림 표시 행을 세지 않음)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution

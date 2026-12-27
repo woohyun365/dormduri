@@ -311,7 +311,7 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   `season-participants`만 구현한다. 차단 대상과 차단 목록이 읽는 시즌 참여는 `season-participants`의 port `matching/season-participants/ports/**`가 답한다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
-  auth 접근 port, 닉네임 금칙어 판정, 보존 참여 port와 탈퇴 port를 쓰는 module 목록, 가입의 약관 동의 기록과 탈퇴의 보존 사본·보존 작업 생성,
+  retention이 compliance에 새로 더한 module을 import하지 않는 순서, auth 접근 port, 닉네임 금칙어 판정, 보존 참여 port와 탈퇴 port를 쓰는 module 목록, 가입의 약관 동의 기록과 탈퇴의 보존 사본·보존 작업 생성,
   보존 작업의 계정 연결 지우기, test 자료(`test-support`), 보존 payload disclosure, 비밀번호 hash, 설정 집계.
   항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름, context가 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
 - 보존 contract `compliance/retention/catalogue/**`(보존 목록, 기간 상수와 기간 계산)와 `compliance/retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는

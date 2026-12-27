@@ -651,8 +651,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     requiredPatterns: [
       /EXTRACT\s*\(\s*EPOCH\s+FROM\s+CURRENT_TIMESTAMP\s*\)/i,
       /FROM\s+"_prisma_migrations"/i,
-      /COUNT\(\*\)\s+FILTER\s+\(WHERE\s+rolled_back_at\s+IS\s+NOT\s+NULL\)::int\s+AS\s+"failedCount"/i,
-      /finished_at\s+IS\s+NULL[\s\S]+rolled_back_at\s+IS\s+NULL/i,
+      /COUNT\(\*\)\s+FILTER\s+\(\s*WHERE\s+finished_at\s+IS\s+NULL\s+AND\s+rolled_back_at\s+IS\s+NULL\s*\)::int\s+AS\s+"incompleteCount"/i,
     ],
     rationale:
       'health readiness checks connectivity, DB time, and migration metadata through one generated TypedSQL query.',

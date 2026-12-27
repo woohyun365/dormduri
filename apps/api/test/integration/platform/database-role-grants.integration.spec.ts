@@ -8,6 +8,7 @@ import { PrismaClient } from '@repo/database/client';
 import { COLLEGE_CATALOG } from '@repo/profile-contract';
 import { Client } from 'pg';
 import { SeasonOperationsAuditRepository } from '#matching/seasons/operations/season-operations-audit.repository.js';
+import { DatabaseHealthCheck } from '#platform/health/checks/database-health.check.js';
 import { runPrismaMigrateDeploy } from '#api-test/integration/_support/integration-db.js';
 import {
   INTEGRATION_ADMIN_DATABASE_URL_ENV,
@@ -201,7 +202,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           'utf8',
         ).replace('"_prisma_migrations"', table('_prisma_migrations'));
         await expect(client.query(readiness)).resolves.toMatchObject({
-          rows: [{ failedCount: 0, incompleteCount: 0 }],
+          rows: [{ incompleteCount: 0 }],
         });
         for (const sql of [
           `SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`,
@@ -225,6 +226,61 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           client.query(`SELECT "id" FROM ${table('RetentionCase')} LIMIT 1`),
         ).resolves.toBeDefined();
       });
+    });
+
+    it('멈춘 migration이 남아 있는 동안만 준비되지 않았다고 답하고, 되돌림으로 표시하거나 다시 적용하면 준비됐다고 답한다', async () => {
+      const runtimeUrl = new URL(urlFor(INTEGRATION_LOGIN_USERS.runtime));
+      runtimeUrl.searchParams.delete('schema');
+      const runtime = new PrismaClient({
+        adapter: new PrismaPg(
+          {
+            connectionString: runtimeUrl.toString(),
+            max: 1,
+            options: `-c search_path=${schemaName}`,
+          },
+          { schema: schemaName },
+        ),
+      });
+      const migrationName = '29990101000000_readiness_probe';
+      // The rows `migrate deploy` and `migrate resolve --rolled-back` leave (infra/database/README.md, Release order).
+      const recordAttempt = (finishedAt: string | null) =>
+        admin.query(
+          `INSERT INTO ${table('_prisma_migrations')} ("id", "checksum", "migration_name", "finished_at") VALUES ($1, 'probe', $2, $3)`,
+          [randomUUID(), migrationName, finishedAt],
+        );
+      const readiness = async () => {
+        const { status, code } = await new DatabaseHealthCheck(runtime as never).check();
+        return { status, code };
+      };
+      const ready = { status: 'up', code: 'DATABASE_UP' };
+      const stopped = { status: 'down', code: 'MIGRATION_BASELINE_INCOMPLETE' };
+      try {
+        expect(await readiness(), 'every migration applied').toEqual(ready);
+
+        await recordAttempt(null);
+        expect(await readiness(), 'stopped halfway').toEqual(stopped);
+
+        await admin.query(
+          `UPDATE ${table('_prisma_migrations')} SET "rolled_back_at" = now() WHERE "migration_name" = $1`,
+          [migrationName],
+        );
+        expect(await readiness(), 'marked rolled back').toEqual(ready);
+
+        await recordAttempt(null);
+        expect(await readiness(), 'stopped again').toEqual(stopped);
+
+        await admin.query(
+          `UPDATE ${table('_prisma_migrations')} SET "finished_at" = now() WHERE "migration_name" = $1 AND "rolled_back_at" IS NULL`,
+          [migrationName],
+        );
+        expect(await readiness(), 'applied after the rollback').toEqual(ready);
+      } finally {
+        await runtime.$disconnect();
+        await admin.query(
+          `DELETE FROM ${table('_prisma_migrations')} WHERE "migration_name" = $1`,
+          [migrationName],
+        );
+      }
     });
 
     it('runtime LOGIN user가 production repository로 시즌 운영 감사를 append한다', async () => {

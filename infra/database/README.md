@@ -238,10 +238,15 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 실패 처리:
 
 - 2~5 어느 단계든 실패하면(outbox 확인 포함) rollout하지 않고 이전 container가 계속 돈다. 자동 복원은 없다. 사람이 원인을 본다.
-- migration 실패: `_prisma_migrations`의 실패 행과 log, 부분 적용 여부를 확인한다(Prisma가 migration마다
-  transaction으로 감싸는지 공식 문서 근거가 없어 부분 적용을 가정한다). 손으로 되돌렸으면
+- migration 실패: `_prisma_migrations`의 실패 행과 log, 부분 적용 여부를 확인한다. Prisma는 migration을 transaction으로 감싸지
+  않아 실패한 문장 앞의 변경이 남는다(PostgreSQL 18.7과 Prisma 7.10.1에서 확인). 실패 행이 남은 동안 API의 `/health/ready`는
+  503(`MIGRATION_BASELINE_INCOMPLETE`)이고, 그대로 다시 배포해도 P3009로 멈춘다. 손으로 되돌렸으면
   `prisma migrate resolve --rolled-back`, 손으로 끝냈으면 `--applied`를 실행하고 고친 migration으로 다시 배포한다
   (forward-fix). 데이터가 망가졌을 때만 2의 시각으로 PITR한다.
+  - 표시하면 `/health/ready`가 바로 200으로 돌아오고, 고친 migration을 적용한 뒤에도 200이다. 표시한 실패 행은 기록으로 남고
+    readiness는 세지 않는다.
+  - readiness는 표시만 보고 실제 schema는 보지 않는다. 남은 변경을 다 되돌리지 않고 `--rolled-back`으로 표시하면 200이 되지만 다음
+    배포가 같은 migration에서 다시 멈출 수 있다. 표시하기 전에 schema를 앞 판과 대조한다.
 - reference data 실패: 한 transaction이라 실패하면 아무 행도 바뀌지 않는다. 원인(대개 같은 commit의 migration과 seed SQL의
   불일치)을 고쳐 다시 배포한다. 적용된 뒤 다시 돌려도 같은 행이 된다.
 - grant·smoke 실패: SQL이나 표를 고쳐 같은 run을 다시 돌린다. grant 적용은 한 transaction이라 실패하면 아무 권한도
