@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, crumbs, type ActivityViewer } from '@/screens/ui/nav';
 import { inquiryFormPath } from '../model/inquiryAddress';
 import { faqCopy, supportCopy } from '../model/supportCopy';
@@ -59,7 +59,7 @@ export function FaqScreen({
       title={faqCopy.title}
     >
       <CategoryNav current={kind} withAll />
-      <LoadStatus status={faqs.status} copy={supportCopy.faqLoad} onRetry={onRetry}>
+      <LoadStatus status={phaseOf(faqs)} copy={supportCopy.faqLoad} onRetry={onRetry}>
         <FaqSkeleton rows={category === null && openId === null ? ALL_ROWS : KIND_ROWS} />
       </LoadStatus>
       {faqs.status !== 'ready' ? null : (

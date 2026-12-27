@@ -22,7 +22,9 @@ const PATH = servicePaths.records;
 const toSeasonList = (read: SeasonRead | undefined, now: Date) => {
   if (!read) return null;
   return readAs(
-    read.status === 'ready' ? { status: 'ready', value: read } : { status: read.status },
+    read.status === 'ready'
+      ? { status: 'ready', value: read, ...(read.failed ? { failed: true } : {}) }
+      : { status: read.status },
     ({ pages, shown, more }) => ({ ...toRecordRows(pages, shown, now), more }),
   );
 };
@@ -34,16 +36,18 @@ export default function RecordsPageClient() {
   const unreadCount = useUnreadNotifications(page.signedIn);
   const sendAway = useSendAway(PATH);
   const { state, retry } = usePageRead(safetyApi.openRecords, {
+    keep: { name: 'records' },
     when: page.signedIn,
     onRefused: sendAway,
   });
   const { seasons, open, showMore } = useSeasonRecords(sendAway);
 
   const newest = state.status === 'ready' ? toSeasonLines(state.value.summary)[0]?.key : undefined;
+  const { signedIn } = page;
   const openNewest = useEffectEvent((season: string) => void open(season));
   useEffect(() => {
-    if (newest !== undefined) openNewest(newest);
-  }, [newest]);
+    if (newest !== undefined && signedIn) openNewest(newest);
+  }, [newest, signedIn]);
 
   const draw = ({ measures, reports, summary }: OpenRecords) => {
     const now = new Date();

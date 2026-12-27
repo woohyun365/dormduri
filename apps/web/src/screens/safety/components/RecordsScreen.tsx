@@ -7,7 +7,7 @@ import { EmptyState, LoadStatus, StatusBadge, type BadgeTone } from '@/screens/u
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
@@ -65,7 +65,7 @@ export function RecordsScreen({
       title={recordsCopy.title}
       description={recordsCopy.description}
     >
-      <LoadStatus status={records.status} copy={recordsCopy.load} onRetry={onRetry}>
+      <LoadStatus status={phaseOf(records)} copy={recordsCopy.load} onRetry={onRetry}>
         <ListSkeleton heading rows={3} icon description meta trailing />
       </LoadStatus>
       {records.status === 'ready' ? (
@@ -136,8 +136,8 @@ function Parts({
 /** The most rows a season's line gives at first, so its places are as many as what comes. */
 const SEASON_ROWS = 20;
 
-// One season's line: its name and counts, open or folded (a disclosure button over its region). Opening a line whose
-// list was not read asks for it and shows the read in the line; a failed read is tried again from there.
+// One season's line: its name and counts, open or folded (a disclosure button over its region). Opening a line asks for
+// its list, which the page reads once, and shows the read in the line; a failed read is tried again from there.
 function Season({
   season,
   onOpen,
@@ -158,7 +158,8 @@ function Season({
         aria-expanded={open}
         aria-controls={region}
         onClick={() => {
-          if (!open && records === null) onOpen?.(season.key);
+          // One the tab kept shows at once and is read again behind it; a failed one has its own way to do that.
+          if (!open && records?.status !== 'unavailable') onOpen?.(season.key);
           setOpen(!open);
         }}
         className="flex min-h-target-primary w-full items-center gap-3 rounded-panel px-4 py-3 text-left focus-visible:focus-ring"
@@ -177,7 +178,7 @@ function Season({
       <div id={region} hidden={!open} className="border-t border-stroke-subtle p-3">
         {records === null && !open ? null : (
           <LoadStatus
-            status={records?.status ?? 'loading'}
+            status={records ? phaseOf(records) : 'loading'}
             copy={recordsCopy.seasonLoad}
             onRetry={() => onOpen?.(season.key)}
           >

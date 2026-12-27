@@ -8,7 +8,7 @@ import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { ListSkeleton } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiriesCopy, supportCopy } from '../model/supportCopy';
@@ -55,7 +55,7 @@ export function InquiriesScreen({
         </div>
       }
     >
-      <LoadStatus status={inquiries.status} copy={inquiriesCopy.load} onRetry={onRetry}>
+      <LoadStatus status={phaseOf(inquiries)} copy={inquiriesCopy.load} onRetry={onRetry}>
         <ListSkeleton rows={5} meta trailing />
       </LoadStatus>
       {inquiries.status !== 'ready' ? null : inquiries.value.rows.length === 0 ? (

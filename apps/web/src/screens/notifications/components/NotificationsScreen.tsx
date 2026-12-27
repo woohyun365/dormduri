@@ -16,7 +16,7 @@ import { EmptyState, LoadAnnouncement, LoadStatus } from '@/screens/ui/feedback'
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
 import { notificationCopy, notificationKindLines, rowMeta } from '../model/notificationCopy';
 import {
@@ -130,9 +130,11 @@ export function NotificationsScreen({
           done: notificationCopy.load.done,
         }}
       />
-      {all.read.status === 'unavailable' ? (
+      {/* A list with rows says it in its tab. */}
+      {phaseOf(all.read) === 'unavailable' && !listed ? (
         <LoadStatus status="unavailable" copy={notificationCopy.load} onRetry={all.onRetry} />
-      ) : all.read.status === 'ready' && !listed ? (
+      ) : null}
+      {all.read.status === 'unavailable' ? null : all.read.status === 'ready' && !listed ? (
         <EmptyState
           icon={BellOff}
           title={notificationCopy.empty.title}
@@ -179,7 +181,7 @@ function ListPanel({
   return (
     <>
       <LoadStatus
-        status={read.status}
+        status={phaseOf(read)}
         copy={notificationCopy.load}
         silent={silent}
         onRetry={onRetry}

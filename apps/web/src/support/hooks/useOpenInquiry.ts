@@ -6,6 +6,7 @@ import { useNotificationSignals } from '@/hooks/useNotificationSignals';
 import { useWideWindow } from '@/hooks/useWideWindow';
 import { inquiryNews, type InquiryAnnouncement } from '@/screens/support';
 import { supportApi } from '../api/supportApi';
+import { inquiriesKeep, inquiryKeep } from '../keptReads';
 import { useOpenRead } from './useOpenRead';
 
 // One inquiry and, on a wide window, the member's inquiries beside it, kept as the service has them while the page is
@@ -22,6 +23,7 @@ export function useOpenInquiry(
   const [announcement, setAnnouncement] = useState<InquiryAnnouncement>();
   const read = useCallback((signal: AbortSignal) => supportApi.inquiry(id, signal), [id]);
   const inquiry = useOpenRead(read, {
+    keep: inquiryKeep(id),
     when: signedIn,
     onRefused,
     onReread: (before, now) => {
@@ -34,7 +36,10 @@ export function useOpenInquiry(
       }));
     },
   });
-  const list = useOpenRead(supportApi.inquiries, { when: signedIn && beside });
+  const list = useOpenRead(supportApi.inquiries, {
+    keep: inquiriesKeep,
+    when: signedIn && beside,
+  });
 
   function refreshList() {
     if (beside) void list.refresh();

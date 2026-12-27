@@ -57,6 +57,10 @@ export const Unavailable: Story = {
   name: '못 불러옴',
   args: { inquiries: { status: 'unavailable' } },
 };
+export const LastValueUnavailable: Story = {
+  name: '다시 읽지 못함(앞에 읽은 목록)',
+  args: { inquiries: { status: 'ready', value: { rows: inquiries, hasMore: true }, failed: true } },
+};
 
 function MoreFlowDemo(args: Parameters<typeof InquiriesScreen>[0]) {
   const [page, setPage] = useState<LoadState<InquiryPage>>({

@@ -35,6 +35,27 @@ export function withNextPage(
   return { items: [...read.items, ...items.filter(({ id }) => !listed.has(id))], pageInfo };
 }
 
+/** One row the service marked. */
+export const withRead = (
+  read: ReceivedNotificationListResponse,
+  id: string,
+  readAt: string,
+): ReceivedNotificationListResponse => ({
+  ...read,
+  items: read.items.map((item) =>
+    item.id === id && item.readAt === null ? { ...item, readAt } : item,
+  ),
+});
+
+/** What the next visit starts with after the list was read again: its first page, not all the page shows. */
+export const firstOf = (
+  read: ReceivedNotificationListResponse,
+  shown: ReceivedNotificationListResponse,
+): ReceivedNotificationListResponse => ({
+  ...read,
+  items: shown.items.slice(0, Math.max(read.items.length, FIRST_PAGE)),
+});
+
 /** Every row the service marked at `readAt`, also those a read again does not reach. A later arrival stays unread. */
 export const withAllRead = (
   read: ReceivedNotificationListResponse,

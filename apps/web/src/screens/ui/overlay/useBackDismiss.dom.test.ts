@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { useBackDismiss } from './useBackDismiss';
+import { afterWindowReturn, useBackDismiss } from './useBackDismiss';
 
 /** Opens a window and waits for its history entry. `modeOnReturn` is the browser's scroll mode as the return comes. */
 async function openWindow() {
@@ -45,4 +45,26 @@ describe('useBackDismiss', () => {
       expect(onDismiss).toHaveBeenCalledTimes(dismissed);
     },
   );
+});
+
+describe('afterWindowReturn', () => {
+  it('leaves at once while no window is on its way back', () => {
+    const leave = vi.fn();
+    afterWindowReturn(leave);
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves once the window that closed with the page took its entry back', async () => {
+    const { unmount } = await openWindow();
+    unmount();
+    const at = vi.fn(() => history.state as unknown);
+    const calledOff = vi.fn();
+    afterWindowReturn(at);
+    afterWindowReturn(calledOff)();
+    expect(at).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(at).toHaveBeenCalledTimes(1));
+    expect(at).toHaveReturnedWith({ page: 'signup' });
+    expect(calledOff).not.toHaveBeenCalled();
+  });
 });

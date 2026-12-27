@@ -10,7 +10,7 @@ import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { RevisionNoticeBand } from '@/screens/ui/frame';
 import { ListSkeleton } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { toRevisionLines } from '@/screens/ui/model/revisionNotices';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
@@ -69,7 +69,7 @@ export function NoticesScreen({
     >
       <KindNav current={severity} />
       <LoadStatus
-        status={notices.status}
+        status={phaseOf(notices)}
         changing={changing}
         copy={noticesCopy.load}
         onRetry={onRetry}

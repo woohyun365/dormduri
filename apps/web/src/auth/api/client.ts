@@ -37,6 +37,7 @@ import {
   resolveRetryAfterSeconds,
   SERVER_ERROR_MESSAGE,
 } from './error-mapper';
+import { changeLogin } from '../pageMemory';
 import { requestJson } from './request-json';
 import { duringLoginChange } from './restricted-refusal';
 
@@ -73,6 +74,7 @@ export const authApi = {
       };
     }
 
+    changeLogin();
     return data;
   },
 
@@ -116,7 +118,10 @@ export const authApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    if (response.success === true) return response;
+    if (response.success === true) {
+      changeLogin();
+      return response;
+    }
 
     // The screen says what happened from the code; the wait may come in the body or only in the header.
     const seconds = resolveRetryAfterSeconds(status, response, retryAfterSeconds);

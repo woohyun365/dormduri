@@ -1,6 +1,8 @@
-import { AUTH_ACCOUNT_RESTRICTED_CODE } from '@repo/account-contract';
+import { AUTH_ACCOUNT_RESTRICTED_CODE, AUTH_RECONSENT_REQUIRED_CODE } from '@repo/account-contract';
 import type { AccountResult } from './account-result';
+import { dropMemory, tellSession } from '../pageMemory';
 import { authApi } from './client';
+import { pageChecked } from './page-check';
 import { checkingSession, loginChange, tellRestrictedRefusal } from './restricted-refusal';
 
 /** How long the session check behind a refused call may take, as long as the pages' own check. */
@@ -21,14 +23,22 @@ export const sessionUnconfirmed = {
 // time it happens: a check on the ended login would clear them.
 // A call refused because the account is suspended or banned is told to the page's session check, whichever call it was;
 // any other 403 is the caller's alone.
+// A call waits for the page's own check while it runs (./page-check.ts), unless it is one anyone may make
+// (`besideCheck`). What the tab kept of the member goes with a refusal that says the login is over, suspended or waiting
+// for a reconsent.
 export async function withSessionRenewal<T>(
   call: () => Promise<AccountResult<T>>,
   signal?: AbortSignal,
+  { besideCheck = false }: { besideCheck?: boolean } = {},
 ): Promise<AccountResult<T>> {
+  const checked = besideCheck || pageChecked();
+  if (checked !== true && !(await checked)) return sessionUnconfirmed;
   const answer = await renewed(call, signal);
-  if (!answer.ok && answer.status === 403 && answer.code === AUTH_ACCOUNT_RESTRICTED_CODE) {
-    tellRestrictedRefusal();
-  }
+  if (answer.ok) return answer;
+  const restricted = answer.status === 403 && answer.code === AUTH_ACCOUNT_RESTRICTED_CODE;
+  const reconsent = answer.status === 403 && answer.code === AUTH_RECONSENT_REQUIRED_CODE;
+  if (answer.status === 401 || restricted || reconsent) dropMemory();
+  if (restricted) tellRestrictedRefusal();
   return answer;
 }
 
@@ -61,7 +71,9 @@ async function checkSession(signal: AbortSignal | undefined) {
   if (signal?.aborted) stop();
   signal?.addEventListener('abort', stop, { once: true });
   try {
-    return (await authApi.resolveSession(controller.signal)).status;
+    const session = await authApi.resolveSession(controller.signal);
+    tellSession(session);
+    return session.status;
   } catch {
     return 'unavailable' as const;
   } finally {

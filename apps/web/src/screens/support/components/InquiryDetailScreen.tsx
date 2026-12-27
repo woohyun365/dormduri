@@ -20,7 +20,7 @@ import { useFocusRequest } from '@/screens/ui/form/focus';
 import { PageSection } from '@/screens/ui/frame';
 import { BlankRow, ItemList, ItemRow, ListPane } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiryLimits } from '../model/inquiryForm';
@@ -171,7 +171,7 @@ export function InquiryDetailScreen({
         {announcement ? <span key={announcement.id}>{announcement.text}</span> : null}
       </p>
       <LoadStatus
-        status={inquiry.status}
+        status={phaseOf(inquiry)}
         copy={copy.load}
         missing={copy.missing.title}
         onRetry={onRetry}

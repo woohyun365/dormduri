@@ -15,7 +15,7 @@ import type { AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
 import { activityCopy } from '@/screens/ui/model/activityCopy';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, serviceRoute } from '@/screens/ui/nav';
 import { meSections, openMeRows, type MeRowKey } from '../model/meRows';
 import { meCopy } from '../model/settingsCopy';
@@ -66,7 +66,7 @@ export function MeScreen({
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={meCopy.title}
     >
-      <LoadStatus status={me.status} copy={meCopy.load} onRetry={onRetry} />
+      <LoadStatus status={phaseOf(me)} copy={meCopy.load} onRetry={onRetry} />
       {me.status === 'ready' ? (
         <ProfileCard me={me.value} />
       ) : first ? (

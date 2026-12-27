@@ -9,6 +9,7 @@ import {
   reconsentPathFor,
   RESTRICTED_PATH,
 } from '@/screens/auth';
+import { afterWindowReturn } from '@/screens/ui/overlay';
 import type { useAuthSession } from './useAuthSession';
 
 type AuthSession = ReturnType<typeof useAuthSession>;
@@ -29,6 +30,8 @@ export type SignedInRecoveryCheck = 'idle' | 'running' | 'failed-again';
 // signed in while the page shows: that check renews the 15-minute access cookie (AU-R76), so a page's own reads wait for
 // it instead of racing it, and stop when the gate sends the member away. A page drawn at another page's address names the
 // address to come back to with `comeBackTo`, asked when the member leaves; it does not change which page this is.
+// A list or a window open on the page closes as the page goes, and the member is sent away only after its history entry
+// went (`afterWindowReturn`).
 export function useSignedInPage(
   session: AuthSession,
   {
@@ -63,9 +66,15 @@ export function useSignedInPage(
 
   useEffect(() => {
     const back = comeBackTo?.(path) ?? path;
-    if (session.status === 'unauthenticated') router.replace(loginPathFor(back) as Route);
-    else if (toRestricted) router.replace(RESTRICTED_PATH as Route);
-    else if (toReconsent) router.replace(reconsentPathFor(back) as Route);
+    const to =
+      session.status === 'unauthenticated'
+        ? loginPathFor(back)
+        : toRestricted
+          ? RESTRICTED_PATH
+          : toReconsent
+            ? reconsentPathFor(back)
+            : null;
+    if (to !== null) return afterWindowReturn(() => router.replace(to as Route));
   }, [router, session.status, toRestricted, toReconsent, path, comeBackTo]);
 
   const shown = session.status === 'loading' ? settled : session.status;

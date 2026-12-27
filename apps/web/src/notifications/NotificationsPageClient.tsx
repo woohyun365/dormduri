@@ -15,11 +15,12 @@ import {
 } from '@/screens/notifications';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { readAs } from '@/hooks/usePageRead';
+import { useLastCount } from '@/hooks/useUnreadNotifications';
 import { useSendAway } from '@/hooks/useSendAway';
 import { GatedPage } from '@/components/GatedPage';
 import { notificationsApi } from './api/notificationsApi';
 import { useInboxList } from './hooks/useInboxList';
-import { useFeedCount, useNotificationFeed } from './hooks/useNotificationFeed';
+import { useNotificationFeed } from './hooks/useNotificationFeed';
 
 const PATH = servicePaths.notifications;
 
@@ -42,7 +43,7 @@ export default function NotificationsPageClient() {
     [sendToLogin],
   );
   const feed = useNotificationFeed(page.signedIn);
-  const unreadCount = useFeedCount(feed);
+  const unreadCount = useLastCount(feed);
   const [unreadOpened, setUnreadOpened] = useState(false);
   const all = useInboxList('ALL', { when: page.signedIn, onRefused: sendAway });
   const unread = useInboxList('UNREAD', {
@@ -77,7 +78,14 @@ export default function NotificationsPageClient() {
     setReadHere((current) => new Set(current).add(id));
     const answer = await notificationsApi.markRead(id).catch(() => null);
     // One already deleted has nothing left to mark.
-    if (answer?.ok || answer?.status === 404) return feed?.refreshCount();
+    if (answer?.ok || answer?.status === 404) {
+      if (answer.ok) {
+        // The row usually leads to another page: the next visit starts with it read.
+        all.markRead(id, answer.data.readAt);
+        unread.markRead(id, answer.data.readAt);
+      }
+      return feed?.refreshCount();
+    }
     setReadHere((current) => new Set([...current].filter((read) => read !== id)));
     if (!answer || !sendAway(answer)) setReadFailed(id);
   }

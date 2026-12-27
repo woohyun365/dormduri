@@ -2,14 +2,13 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
-import { accountApi } from '@/auth/api';
+import { useCallback, useState } from 'react';
+import { accountApi, type AccountRefusal } from '@/auth/api';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import {
   DevicesScreen,
   mapDeviceLogoutRefusal,
   mapOthersLogoutRefusal,
-  type DeviceList,
   type DevicesNotice,
   type OthersQuestion,
 } from '@/screens/account/devices';
@@ -17,7 +16,7 @@ import { isReconsentRefusal, isRestrictedRefusal, isSignedOutRefusal } from '@/s
 import { loginPathFor, reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth';
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
-import { afterSkeleton } from '@/hooks/skeletonRest';
+import { usePageRead } from '@/hooks/usePageRead';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 
 const PATH = accountPaths.devices;
@@ -34,58 +33,43 @@ const AWAY = {
 // that ended goes to the login and the reconsent gate to the reconsent screen, both coming back here; an account that was
 // suspended or banned meanwhile goes to the restriction's page. Ending every other
 // device asks under the list first; once it ended, the other devices leave the list, the count is said, and the list
-// is read again without the loading line (a read that fails then keeps the list shown). A failed answer is read again
+// is read again without the loading line (a read that fails then keeps the list shown). The tab keeps the list for the next
+// visit, but not past a read that failed: a login ended elsewhere must not look open (Owner 2026-12-26). A failed answer is read again
 // the same way, since the service may have ended them before the answer was lost. One question is open at a time.
 export default function AccountDevicesPageClient() {
   const { replace } = useRouter();
   const session = useAuthSession();
   const page = useSignedInPage(session, { path: PATH });
   const unreadCount = useUnreadNotifications(page.signedIn);
-  const [read, setRead] = useState({ attempt: 0, quiet: false });
-  const [list, setList] = useState<DeviceList>({ status: 'loading' });
   const [confirming, setConfirming] = useState<string | null>(null);
   const [ending, setEnding] = useState<string | null>(null);
   const [othersQuestion, setOthersQuestion] = useState<OthersQuestion>('closed');
   const [notice, setNotice] = useState<DevicesNotice | null>(null);
-  const [now, setNow] = useState(() => new Date());
   const { focus, askFocus } = useFocusRequests<'notice'>();
 
   const leave = useCallback((to: keyof typeof AWAY) => replace(AWAY[to] as Route), [replace]);
 
-  const { signedIn } = page;
-  useEffect(() => {
-    if (!signedIn) return;
-    const controller = new AbortController();
-    accountApi.listSessions(controller.signal).then(
-      (answer) =>
-        afterSkeleton(() => {
-          if (controller.signal.aborted) return;
-          if (answer.ok) {
-            setNow(new Date());
-            setList({ status: 'ready', devices: answer.data });
-          } else if (isSignedOutRefusal(answer)) leave('login');
-          else if (isRestrictedRefusal(answer)) leave('restricted');
-          else if (isReconsentRefusal(answer)) leave('reconsent');
-          else if (!read.quiet) setList({ status: 'unavailable' });
-        }),
-      () =>
-        afterSkeleton(() => {
-          if (!controller.signal.aborted && !read.quiet) setList({ status: 'unavailable' });
-        }),
-    );
-    return () => controller.abort();
-  }, [read, leave, signedIn]);
-
-  const remove = (id: string) =>
-    setList((current) =>
-      current.status === 'ready'
-        ? { status: 'ready', devices: current.devices.filter((device) => device.id !== id) }
-        : current,
-    );
+  const refused = useCallback(
+    (answer: AccountRefusal) => {
+      if (isSignedOutRefusal(answer)) leave('login');
+      else if (isRestrictedRefusal(answer)) leave('restricted');
+      else if (isReconsentRefusal(answer)) leave('reconsent');
+      else return false;
+      return true;
+    },
+    [leave],
+  );
+  const { state, retry, readAgain, change } = usePageRead(accountApi.listSessions, {
+    keep: { name: 'devices', dropOnFailure: true },
+    when: page.signedIn,
+    onRefused: refused,
+  });
+  const devices = state.status === 'ready' ? state.value : null;
+  const remove = (id: string) => change((shown) => shown.filter((device) => device.id !== id));
 
   async function handleConfirm(id: string) {
-    if (ending !== null || othersQuestion === 'ending' || list.status !== 'ready') return;
-    const device = list.devices.find((candidate) => candidate.id === id);
+    if (ending !== null || othersQuestion === 'ending') return;
+    const device = devices?.find((candidate) => candidate.id === id);
     if (!device) return;
     setEnding(id);
     const failed = await accountApi.revokeSession(id).then(
@@ -113,7 +97,7 @@ export default function AccountDevicesPageClient() {
   }
 
   async function handleConfirmOthers() {
-    if (ending !== null || othersQuestion !== 'asking' || list.status !== 'ready') return;
+    if (ending !== null || othersQuestion !== 'asking' || !devices) return;
     setOthersQuestion('ending');
     const answer = await accountApi.revokeOtherSessions().then(
       (result) => (result.ok ? result.data : mapOthersLogoutRefusal(result)),
@@ -121,13 +105,9 @@ export default function AccountDevicesPageClient() {
     );
     setOthersQuestion('closed');
     if ('revokedCount' in answer) {
-      setList((current) =>
-        current.status === 'ready'
-          ? { status: 'ready', devices: current.devices.filter((device) => device.current) }
-          : current,
-      );
+      change((shown) => shown.filter((device) => device.current));
       setNotice({ kind: 'ended-others', count: answer.revokedCount });
-      setRead((current) => ({ attempt: current.attempt + 1, quiet: true }));
+      readAgain();
     } else if (answer.kind === 'signed-out') {
       leave('login');
       return;
@@ -137,7 +117,7 @@ export default function AccountDevicesPageClient() {
     } else {
       // The service may have ended them before the answer was lost, so the list is read again behind the notice.
       setNotice({ kind: answer.kind === 'network' ? 'network' : 'failed' });
-      setRead((current) => ({ attempt: current.attempt + 1, quiet: true }));
+      readAgain();
     }
     askFocus('notice');
   }
@@ -148,8 +128,8 @@ export default function AccountDevicesPageClient() {
   }
   return (
     <DevicesScreen
-      list={list}
-      now={now}
+      list={state.status === 'ready' ? { status: 'ready', devices: state.value } : state}
+      now={new Date()}
       confirming={confirming}
       ending={ending}
       othersQuestion={othersQuestion}
@@ -166,10 +146,7 @@ export default function AccountDevicesPageClient() {
         setOthersQuestion('closed');
       }}
       onConfirm={(id) => void handleConfirm(id)}
-      onRetry={() => {
-        setList({ status: 'loading' });
-        setRead((current) => ({ attempt: current.attempt + 1, quiet: false }));
-      }}
+      onRetry={retry}
       onAskOthers={() => {
         if (ending !== null) return;
         setOthersQuestion('asking');

@@ -7,10 +7,12 @@ import type { InboxList } from '@/screens/notifications';
 import { usePageRead } from '@/hooks/usePageRead';
 import { notificationsApi } from '../api/notificationsApi';
 import {
+  firstOf,
   rereadLimit,
   withAllRead,
   withArrival,
   withNextPage,
+  withRead,
   withReread,
 } from '../model/inboxPages';
 
@@ -21,31 +23,37 @@ const reads = {
 
 // One list of the inbox: its first page once `when` holds, the next pages, the notifications that arrive, and the top
 // read again without leaving the page. A read again that fails keeps what the page shows. What arrives while a read is
-// on its way may not be in its answer: it goes on top of a read again, and the first page is read once more.
+// on its way may not be in its answer: it goes on top of a read again, and the first page is read once more. The list the
+// tab kept shows first; until this page's own read is answered it is treated like one still loading.
 export function useInboxList(
   filter: keyof typeof reads,
   { when, onRefused }: { when: boolean; onRefused: (refusal: AccountRefusal) => boolean },
 ) {
-  const { state, retry, change } = usePageRead(reads[filter], { when, onRefused });
+  const { state, unchecked, retry, change, extend, latest } = usePageRead(reads[filter], {
+    keep: { name: `notifications:${filter}` },
+    when,
+    onRefused,
+  });
   const [more, setMore] = useState<InboxList['more']>('idle');
   const asked = useRef(0);
   const arrivedSince = useRef<ReceivedNotification[]>([]);
   const missed = useRef(false);
 
   async function loadMore() {
-    const cursor = state.status === 'ready' ? state.value.pageInfo.nextCursor : null;
-    if (cursor === null) return;
     setMore('pending');
+    const cursor = (await latest())?.pageInfo.nextCursor ?? null;
+    if (cursor === null) return setMore('idle');
     const answer = await notificationsApi.list({ filter, cursor }).catch(() => null);
     if (answer?.ok) {
-      change((read) => withNextPage(read, cursor, answer.data));
+      extend((read) => withNextPage(read, cursor, answer.data));
       setMore('idle');
     } else if (!answer || !onRefused(answer)) setMore('failed');
   }
 
   async function refresh() {
-    if (state.status === 'unavailable') return retry();
-    if (state.status !== 'ready') {
+    if (state.status === 'unavailable' || (state.status === 'ready' && state.failed))
+      return retry();
+    if (state.status !== 'ready' || unchecked) {
       missed.current = when;
       return;
     }
@@ -56,8 +64,13 @@ export function useInboxList(
       .catch(() => null);
     if (ask !== asked.current || !answer) return;
     const arrived = arrivedSince.current;
-    if (answer.ok) change((read) => arrived.reduce(withArrival, withReread(read, answer.data)));
-    else onRefused(answer);
+    if (answer.ok) {
+      const top = arrived.reduce(withArrival, answer.data);
+      change(
+        (read) => arrived.reduce(withArrival, withReread(read, answer.data)),
+        (kept) => firstOf(kept, top),
+      );
+    } else onRefused(answer);
   }
 
   const readMissed = useEffectEvent(() => {
@@ -66,8 +79,8 @@ export function useInboxList(
     void refresh();
   });
   useEffect(() => {
-    if (state.status === 'ready') readMissed();
-  }, [state.status]);
+    if (state.status === 'ready' && !unchecked) readMissed();
+  }, [state.status, unchecked]);
 
   function add(arrived: ReceivedNotification) {
     arrivedSince.current.push(arrived);
@@ -75,7 +88,8 @@ export function useInboxList(
     change((read) => withArrival(read, arrived));
   }
 
+  const markRead = (id: string, readAt: string) => change((read) => withRead(read, id, readAt));
   const markAllRead = (readAt: string) => change((read) => withAllRead(read, readAt));
 
-  return { state, more, retry, loadMore, refresh, add, markAllRead };
+  return { state, more, retry, loadMore, refresh, add, markRead, markAllRead };
 }

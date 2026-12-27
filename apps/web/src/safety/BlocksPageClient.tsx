@@ -24,7 +24,8 @@ export default function BlocksPageClient() {
   const page = useSignedInPage(useAuthSession(), { path: PATH });
   const unreadCount = useUnreadNotifications(page.signedIn);
   const sendAway = useSendAway(PATH);
-  const { state, retry, change } = usePageRead(safetyApi.blocks, {
+  const { state, retry, change, extend, latest } = usePageRead(safetyApi.blocks, {
+    keep: { name: 'blocks' },
     when: page.signedIn,
     onRefused: sendAway,
   });
@@ -39,14 +40,14 @@ export default function BlocksPageClient() {
   const asked = useRef(new Set<string>());
 
   async function readMore() {
-    const cursor = list?.pageInfo.nextCursor ?? null;
+    const cursor = (await latest())?.pageInfo.nextCursor ?? null;
     if (cursor === null || asked.current.has(cursor)) return;
     asked.current.add(cursor);
     setMore('pending');
     const answer = await safetyApi.moreBlocks(cursor).catch(() => null);
     if (answer?.ok) {
       const { items, pageInfo } = answer.data;
-      change((read) => ({ ...read, items: [...read.items, ...items], pageInfo }));
+      extend((read) => ({ ...read, items: [...read.items, ...items], pageInfo }));
       setMore('idle');
     } else {
       asked.current.delete(cursor);
