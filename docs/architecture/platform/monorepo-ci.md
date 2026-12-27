@@ -33,7 +33,7 @@ repository를 분리하지 않고, 변경 surface 분류·준비 작업 재사�
 만들고, 모든 project의 CI target(`ci:*`)이 읽는 파일을 `inputs`로 선언한다(project 밖 파일은 `{workspaceRoot}` 항목과 named
 input). Plan job은 `nx affected -t <CI target> --explain`(task 단위, Nx 24 기본값)으로 바뀐 경로가 input에 걸린 task만 고르고,
 project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로 그 행의 affected target만 돌린다. 긴 target은 shard
-행으로 나눈다(API integration 2, Web unit 행 분리). Lockfile은 target의 `externalDependencies` 선언으로 바뀐 package를 쓰는 task만
+행으로 나누고(Web 화면 검사 3, API integration 3) Web unit test는 행을 따로 둔다. Lockfile은 target의 `externalDependencies` 선언으로 바뀐 package를 쓰는 task만
 고르고, 다른 app의 외부 package 판에 기대는 `type:e2e` project는 project 단위 affected(`nx show projects --affected`)로 더
 고른다. 어느 CI target input에도 없는 경로, Nx 실패와 비교 실패는 모든 행이다(fail-open). 행 target은 Nx task로 Nx cache 없이
 돈다.
@@ -59,8 +59,8 @@ project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로
 ```text
 plan               # root 설치 뒤 nx affected -t <CI target> --explain → profile별 행 JSON(dev push는 모든 행)
   ├─ static        # 서비스 없음: web-unit, infra-tests, (선택된 target에 따라) shared·web 등
-  ├─ db            # PostgreSQL: api, api-integration-1-of-2, api-integration-2-of-2, backoffice-api, shared(database)
-  ├─ browser       # PostgreSQL + Playwright headless shell: web, backoffice-web, e2e
+  ├─ db            # PostgreSQL: api, api-integration-1-of-3 ~ 3-of-3, backoffice-api, shared(database)
+  ├─ browser       # PostgreSQL + Playwright headless shell: web, web-storybook-1-of-3 ~ 3-of-3, backoffice-web, e2e
   ├─ container     # docker: infra-checks(container config 검사)
   └─ governance    # 도구 test·formatting: repo-policy, repo-tools, agent-workflow(PR은 pnpm·설치 없이 하위 선택, dev push는 설치·index)
 lifecycle-gate     # 모든 pull request(plan과 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
@@ -159,7 +159,7 @@ Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared bui
 | Storybook static   | `pnpm web:storybook:build`            | Storybook 변경일 때 `ci:storybook:build` |
 
 API Integration의 local/full command는 suite별 UUID PostgreSQL schema와 fork process isolation을 전제로 worker 2를
-사용한다. Hosted CI는 두 runner가 각각 독립 PostgreSQL service와 Vitest shard 하나를 소유한다. API E2E는 `api` 행(`ci:test:e2e`)에서
+사용한다. Hosted CI는 세 runner가 각각 독립 PostgreSQL service와 Vitest shard 하나를 소유한다. API E2E는 `api` 행(`ci:test:e2e`)에서
 worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니라 local/staging rehearsal이 소유한다.
 
 ## Build와 cache 경계
@@ -207,8 +207,8 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   7일 미접근 삭제("GitHub will remove any cache entries that have not been accessed in over 7 days.")가 지운다. 선택 규칙은
   `scripts/ci/performance/github-actions-cache-prune.mjs`와 그 test가 고정한다.
 - Playwright browser binary는 cache하지 않는다("Caching browser binaries is not recommended, since the amount of time it
-  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web·백오피스
-  Web·`e2e`)은 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
+  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web·Web 화면
+  검사·백오피스 Web·`e2e`)은 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
   `channel`이 없고 쓰는 `Desktop Chrome`·`Pixel 5` descriptor도 두지 않아 test가 headless shell로 돌기 때문이다("If you are
   only running tests in headless shell (i.e. the `channel` option is **not** specified)", "you can avoid downloading the
   full Chromium browser by passing `--only-shell` during installation."). `--with-deps`의 OS 의존 설치는 그대로이고, 설치
@@ -291,13 +291,13 @@ Integration spec은 UUID가 포함된 disposable schema를 생성하고 migratio
 정리한다. Local/full command는 이 process isolation을 이용해 worker 2를 사용한다.
 
 Hosted runner에서는 같은 job의 worker 2가 CPU와 PostgreSQL resource를 공유해 frozen p50 대비 목표 개선율을 충족하지
-못했다. CI는 Vitest `1/2`, `2/2` shard를 별도 runner와 PostgreSQL service에 배치하고 각 shard 내부를 worker 1로
+못했다. CI는 Vitest `1/3`, `2/3`, `3/3` shard를 별도 runner와 PostgreSQL service에 배치하고 각 shard 내부를 worker 1로
 유지한다. Vitest 기본 shard는 파일 경로 hash 순으로 파일 수만 나눠 실행 시간과 무관하므로("Vitest splits your test files, not
-your test cases, into shards."), 두 shard는 CI shard job log의 파일별 시간 중앙값 표
+your test cases, into shards."), 세 shard는 CI shard job log의 파일별 시간 중앙값 표
 (`apps/api/test/setup/integration-shard-durations.json`)로 가장 긴 파일부터 합이 작은 shard에 나눈다(`sequence.sequencer`,
 파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 표에만 남은 지운 spec은 sequencer test가 거부한다.
 Current inventory 33 files / 266 tests는 local shard 기준 14 files / 94 tests와 19 files / 172 tests로 정확히 합쳐진다.
-E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 두 shard 행과 `api` 행이 든 db profile job 결과를
+E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 세 shard 행과 `api` 행이 든 db profile job 결과를
 fail-closed로 판정한다.
 
 두 hosted 반복에서 느린 shard도 frozen integration p50 대비 acceptance를 넘었고 full-run job rounding 환산은 기존
@@ -325,7 +325,8 @@ hash, event, change surface가 다른 표본을 하나의 cohort로 합치지 �
 - browser-install(browser profile 행)
 - 행의 target마다 그 target 이름(`scripts/ci/lanes/ci-targets.mjs` 표. 예: API 행은 `ci:lint`·`ci:typecheck`·`ci:test:unit`·
   `ci:test:e2e`·`ci:test:stress`·`ci:build`·`ci:schema-diff`·`ci:compose`, API integration shard 행은
-  `ci:test:integration:shard`). 행 밖 의존을 따로 돌린 단계는 그 task 이름(예: 백오피스 Web 행의 `backoffice-api:ci:build`)
+  `ci:test:integration:shard`, Web 화면 검사 shard 행은 `ci:storybook:visual:shard`이고 이 시간에는 그 행이 먼저 만드는
+  Storybook build도 든다). 행 밖 의존을 따로 돌린 단계는 그 task 이름(예: 백오피스 Web 행의 `backoffice-api:ci:build`)
 
 각 행의 timing 절은 전체 시간과 pnpm store 복원 여부를 남기고, Web 행은 Next build cache 복원 여부(`next_build_cache_hit`)도
 남긴다.

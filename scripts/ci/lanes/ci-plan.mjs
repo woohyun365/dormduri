@@ -27,9 +27,10 @@ import { affectedTasks, tasksByFile } from './task-affected.mjs';
 // Row table: every CI task belongs to the rows whose project list holds its project and whose target filter takes its
 // target. A shard row runs the sharded target with its shard environment; every other task is in exactly one row.
 const WEB_UNIT_TARGETS = ['ci:test', 'ci:test:contracts'];
+const STORYBOOK_SHARD_TARGET = 'ci:storybook:visual:shard';
 const API_SHARD_TARGET = 'ci:test:integration:shard';
 const INFRA_CHECK_TARGETS = ['ci:check:static', 'ci:check:runtime'];
-// The Web environment of CI for both Web rows: a placeholder public URL, Sentry off and no release evidence.
+// The Web environment of CI for every Web row: a placeholder public URL, Sentry off and no release evidence.
 const WEB_ENV = Object.freeze({
   NEXT_PUBLIC_APP_URL: 'https://ci.dormduri.invalid',
   NEXT_PUBLIC_SENTRY_ENABLED: '0',
@@ -47,6 +48,16 @@ const WEB_ROW_ENV = Object.freeze({
 // Only the Web static checks get the larger heap, not the unit tests or the build
 // (docs/development/troubleshooting/ci/web-eslint-node-heap-oom.md). A row's `targetEnv` applies to that target's Nx call.
 const WEB_STATIC_ENV = Object.freeze({ NODE_OPTIONS: '--max-old-space-size=4096' });
+// The rows of a sharded target, one runner per shard: each row runs only that target and gives its shard in the variable the
+// target's command requires.
+const shardRows = ({ count, id, label, target, variable, env, ...row }) =>
+  Array.from({ length: count }, (_, index) => ({
+    ...row,
+    id: `${id}-${index + 1}-of-${count}`,
+    label: `${label} ${index + 1}/${count}`,
+    only: [target],
+    env: { ...env, [variable]: `${index + 1}/${count}` },
+  }));
 // A row's `area` is the product or policy area it checks, named like the CI lanes before rows (branch readiness counts
 // the product areas a change selects).
 export const ROWS = Object.freeze([
@@ -55,10 +66,22 @@ export const ROWS = Object.freeze([
     area: 'web',
     label: 'Web',
     projects: ['web'],
-    skip: WEB_UNIT_TARGETS,
+    skip: [...WEB_UNIT_TARGETS, STORYBOOK_SHARD_TARGET],
     env: WEB_ROW_ENV,
     targetEnv: { 'ci:lint': WEB_STATIC_ENV, 'ci:typecheck': WEB_STATIC_ENV },
   },
+  // The story checks take longer than every other Web target together. Each shard builds the static Storybook it reads
+  // (the target's Nx dependency); the Web row keeps the Storybook build check.
+  ...shardRows({
+    count: 3,
+    id: 'web-storybook',
+    area: 'web',
+    label: 'Web storybook',
+    projects: ['web'],
+    target: STORYBOOK_SHARD_TARGET,
+    variable: 'DORMDURI_WEB_STORYBOOK_SHARD',
+    env: WEB_ENV,
+  }),
   {
     id: 'web-unit',
     area: 'web',
@@ -68,18 +91,17 @@ export const ROWS = Object.freeze([
     env: WEB_ENV,
   },
   { id: 'api', area: 'api', label: 'API', projects: ['api'], skip: [API_SHARD_TARGET] },
-  ...['1/2', '2/2'].map((shard) => ({
-    id: `api-integration-${shard.replace('/', '-of-')}`,
+  ...shardRows({
+    count: 3,
+    id: 'api-integration',
     area: 'api',
-    label: `API integration ${shard}`,
+    label: 'API integration',
     projects: ['api'],
-    only: [API_SHARD_TARGET],
+    target: API_SHARD_TARGET,
+    variable: 'DORMDURI_API_INTEGRATION_SHARD',
     // The integration global setup bootstraps the database roles; the app connects as one LOGIN user per role.
-    env: {
-      DORMDURI_API_INTEGRATION_DATABASE_ROLES: 'separated',
-      DORMDURI_API_INTEGRATION_SHARD: shard,
-    },
-  })),
+    env: { DORMDURI_API_INTEGRATION_DATABASE_ROLES: 'separated' },
+  }),
   {
     id: 'backoffice-api',
     area: 'backoffice',

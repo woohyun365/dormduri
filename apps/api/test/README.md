@@ -31,7 +31,7 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
 - `@repo/shared` schema behavior와 package export surface는 `packages/shared/test`가, Legal contract·순수 규칙(`@repo/legal-contract`·`@repo/legal-util`)의 schema behavior와 export surface는 그 library의 source 옆 spec(`packages/legal/*/src/*.spec.ts`)이, account·profile·safety·notifications contract와 점수·신고 상태·금칙어 판정 규칙(`@repo/account-contract`·`@repo/profile-contract`·`@repo/profile-util`·`@repo/safety-contract`·`@repo/safety-util`·`@repo/moderation-util`·`@repo/notifications-contract`)은 그 library의 `test/`(`packages/{account,profile,safety,moderation,notifications}/*/test/**`)가 소유한다. API는 transport/presenter 또는 API-local orchestration만 검증한다.
 - Integration spec 하나는 하나의 user journey 또는 transaction invariant를 소유하고, 공통 DB seed와 app lifecycle은 `test/integration/_support`에서 재사용한다.
 - Integration의 local/full command는 suite별 UUID schema ownership을 전제로 `pool: 'forks'`, `fileParallelism: true`,
-  `--maxWorkers=2`를 사용한다. Hosted CI는 두 runner가 각각 독립 PostgreSQL service와 Vitest `1/2`, `2/2` shard를
+  `--maxWorkers=2`를 사용한다. Hosted CI는 세 runner가 각각 독립 PostgreSQL service와 Vitest `1/3`, `2/3`, `3/3` shard를
   소유하고 shard 안에서는 `--maxWorkers=1`을 유지한다. E2E는 `fileParallelism: false`, `--maxWorkers=1`을 유지한다.
 - Integration shard는 파일을 path hash 대신 CI 실행 시간 표 `test/setup/integration-shard-durations.json`으로 나눈다
   (`test/setup/integration-shard-sequencer.ts`). 표에 없는 새 spec은 Vitest 기본 path hash로 배정되고, 표에만 남은 지운 spec은

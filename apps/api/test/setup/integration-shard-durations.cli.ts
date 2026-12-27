@@ -8,7 +8,7 @@ import {
 } from './integration-shard-sequencer.js';
 
 // Usage: pnpm --dir apps/api test:integration:durations -- <shard job log>...
-// Each log is `gh run view --job <API integration shard job id> --log` of a CI run; give the logs of both shards.
+// Each log is `gh run view --job <API integration shard job id> --log` of a CI run; give the logs of every shard of a run.
 const apiRoot = resolve(import.meta.dirname, '../..');
 const logPaths = process.argv.slice(2).filter((argument) => argument !== '--');
 // pnpm runs the script in apps/api and keeps the directory it was called from in INIT_CWD, so a relative log path is read
