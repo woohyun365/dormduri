@@ -6,6 +6,7 @@ import {
   type EmailSender,
 } from '#user/auth/adapters/email/email-sender.interface.js';
 import { AuthMailDispatcherService } from '#user/auth/mail/auth-mail-dispatcher.service.js';
+import { AuthMailOutboxWriter } from '#user/auth/mail/auth-mail-outbox-writer.service.js';
 import { AuthMailEnvelopeReader } from '#user/auth/mail/auth-mail-envelope-reader.service.js';
 import { LegalRevisionNoticeSweepTask } from '../../../../src/app/lifecycle/adapters/lifecycle-sweep-tasks.adapter.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
@@ -128,6 +129,20 @@ describe('legal revision notice integration', () => {
         `SELECT "legalVersionId", "recipientCount" FROM "LegalRevisionNotice" ORDER BY "legalVersionId"`,
       );
       return result.rows;
+    });
+  }
+
+  /** Sweeps that wait for the lock of the notice queue. */
+  async function waitingNoticeSweeps(): Promise<number> {
+    return withAdmin(async (client) => {
+      const result = await client.query<{ waiting: number }>(
+        `
+          SELECT COUNT(*)::int AS "waiting" FROM pg_locks
+          WHERE "locktype" = 'advisory' AND NOT "granted"
+            AND "classid"::bigint = (hashtext('legal_revision_notice')::bigint & 4294967295)
+        `,
+      );
+      return result.rows[0]!.waiting;
     });
   }
 
@@ -295,6 +310,42 @@ describe('legal revision notice integration', () => {
     expect(await storedNotices()).toEqual([
       { legalVersionId: NOTICED_VERSION, recipientCount: MEMBERS.length },
     ]);
+  });
+
+  it('뒤에 온 sweep은 앞 sweep이 commit할 때까지 기다리고 한 번만 다시 해 본다', async () => {
+    // A conflict cancels the later sweep while the earlier one still writes its commit, so without the wait a slow
+    // commit outlasted every retry and the later sweep ended with an error.
+    const writer = suite.app.get(AuthMailOutboxWriter);
+    const append = writer.appendLegalRevisionNotices.bind(writer);
+    let markQueued!: () => void;
+    let release!: () => void;
+    const queued = new Promise<void>((resolve) => (markQueued = resolve));
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const appended = vi
+      .spyOn(writer, 'appendLegalRevisionNotices')
+      .mockImplementationOnce(async (...input) => {
+        const count = await append(...input);
+        markQueued();
+        await held;
+        return count;
+      });
+    const transactions = vi.spyOn(suite.prisma, '$transaction');
+
+    const earlier = task.run(databaseNow);
+    await queued;
+    const later = task.run(databaseNow);
+    try {
+      await vi.waitFor(async () => expect(await waitingNoticeSweeps()).toBe(1), { timeout: 5_000 });
+      expect(appended).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+    }
+
+    await expect(earlier).resolves.toEqual({ noticedVersions: 1, queuedMails: MEMBERS.length });
+    await expect(later).resolves.toEqual({ noticedVersions: 0, queuedMails: 0 });
+    // One transaction of the earlier sweep, and two of the later: the snapshot of its first is from before the wait.
+    expect(transactions).toHaveBeenCalledTimes(3);
+    expect(await storedNoticeMails()).toHaveLength(MEMBERS.length);
   });
 
   it('회원이 없으면 대상 수 0인 안내 기록만 남고 메일 행은 없다', async () => {

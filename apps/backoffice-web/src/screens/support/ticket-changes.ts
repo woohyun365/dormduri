@@ -18,8 +18,13 @@ export function noteOwnTicketChange(ticketId: string, statusChangedAt: string): 
   noteTicketChange(ticketId, statusChangedAt);
 }
 
-export function isOwnTicketChange(ticketId: string, statusChangedAt: string): boolean {
-  return answeredAt.get(ticketId) === statusChangedAt;
+/**
+ * Whether the ticket held this, a state or a message of that time, when the operator last sent something from this tab.
+ * The API refuses what is sent over a state the operator did not see, so all of it was seen.
+ */
+export function seenAtOwnTicketChange(ticketId: string, time: string): boolean {
+  const last = answeredAt.get(ticketId);
+  return last !== undefined && Date.parse(time) <= Date.parse(last);
 }
 
 /** Whether this tab changed the ticket after the state the page holds; both times are the database's. */

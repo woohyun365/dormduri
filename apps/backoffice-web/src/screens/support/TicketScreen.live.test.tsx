@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { showSessionEnd } from '../../client/session-end';
 import { ticketClosed, ticketOpen } from '../../ui/__stories__/support-fixtures';
 import { IDLE_TIMEOUT_MS, SessionEndNotice } from '../console/SessionEndNotice';
-import { ticketIsOld, noteTicketChange, takeListIsOld } from './ticket-changes';
+import { noteOwnTicketChange, takeListIsOld, ticketIsOld } from './ticket-changes';
 import type { TicketDetail } from './ticket-view';
 import { TicketScreen } from './TicketScreen';
 
@@ -118,7 +118,7 @@ afterEach(() => {
   calls.length = 0;
   bodies.length = 0;
   router.refresh.mockReset();
-  noteTicketChange(ID, '1970-01-01T00:00:00Z');
+  noteOwnTicketChange(ID, '1970-01-01T00:00:00Z');
   takeListIsOld();
 });
 
@@ -460,6 +460,78 @@ describe('a page the browser kept, read again on its own', () => {
     expect(later()).toHaveLength(1);
     expect(screen.queryByText('새 글')).toBeNull();
     expect(button(/보기$/u)).toBeNull();
+  });
+
+  describe('with an answer sent from this tab and a message after it', () => {
+    const [inquiry] = ticketOpen.messages;
+    const thanked: TicketDetail = {
+      ticket: { ...ticketOpen.ticket, status: 'WAITING_OPERATOR', statusChangedAt: at(95) },
+      messages: [
+        inquiry!,
+        { ...inquiry!, id: 'before', body: '답변 전에 쓴 글', createdAt: at(50) },
+        {
+          id: 'saved',
+          senderType: 'OPERATOR',
+          operatorDisplayName: '문의 담당',
+          body: '확인하고 있습니다.',
+          createdAt: at(90),
+        },
+        { ...inquiry!, id: 'thanks', body: '고맙습니다.', createdAt: at(95) },
+      ],
+    };
+    /** Answers, leaves, and comes back to the page the browser kept. */
+    const comeBack = async () => {
+      const first = render(page(ticketOpen));
+      await user.type(answer(), '확인하고 있습니다.');
+      await press('답변 보내기');
+      first.unmount();
+      return render(page(ticketOpen));
+    };
+
+    it('counts only the message, and still holds the next answer back once', async () => {
+      const { rerender } = await comeBack();
+      await user.type(answer(), '더 궁금한 점이 있나요?');
+      now = thanked;
+      rerender(page(now));
+      expect(told()).toContain('새 글이 1건 있습니다.');
+      expect(button('새 글 1건 보기')).toBeVisible();
+      expect(later()).toHaveLength(3);
+      expect(later()[0]).not.toHaveTextContent('새 글');
+      expect(later()[1]).not.toHaveTextContent('새 글');
+      expect(later()[2]).toHaveTextContent('새 글');
+      expect(answer()).toHaveFocus();
+
+      await press('답변 보내기');
+      expect(bodies).toHaveLength(1);
+      expect(answer()).toHaveValue('더 궁금한 점이 있나요?');
+      await press('답변 보내기');
+      expect(bodies).toHaveLength(2);
+    });
+
+    it('goes to the message, not to the answer', async () => {
+      const { rerender } = await comeBack();
+      rerender(page(thanked));
+      await press('새 글 1건 보기');
+      expect(later()[2]).toHaveFocus();
+    });
+
+    it('counts an answer of another operator that came after it', async () => {
+      const { rerender } = await comeBack();
+      const theirs = {
+        id: 'theirs',
+        senderType: 'OPERATOR' as const,
+        operatorDisplayName: '다른 담당',
+        body: '제가 이어서 답합니다.',
+        createdAt: at(97),
+      };
+      rerender(
+        page({
+          ticket: { ...thanked.ticket, statusChangedAt: at(97) },
+          messages: [...thanked.messages, theirs],
+        }),
+      );
+      expect(button('새 글 2건 보기')).toBeVisible();
+    });
   });
 });
 
