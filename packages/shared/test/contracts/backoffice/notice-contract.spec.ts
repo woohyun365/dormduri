@@ -34,12 +34,12 @@ const passes = (schema: { safeParse(value: unknown): { success: boolean } }, val
   schema.safeParse(value).success;
 
 describe('backoffice notice request contract', () => {
-  it('a draft keeps the limits of the member contract', () => {
+  it('a draft keeps its text limits', () => {
     const draft = { ...content, publishedAt: null };
     expect(backofficeNoticeDraftCreateRequestSchema.parse(draft)).toEqual(draft);
 
     for (const [field, limit] of [
-      ['title', 120],
+      ['title', 50],
       ['summary', 240],
       ['body', 10_000],
     ] as const) {
@@ -105,6 +105,19 @@ describe('backoffice notice request contract', () => {
         expiresAt: start,
       }),
     ).toBe(false);
+  });
+
+  it('a changed draft and a changed published notice take a title of 50 characters', () => {
+    const titled = (length: number) => ({ ...content, title: 'a'.repeat(length), revision: 3 });
+    for (const [length, expected] of [
+      [50, true],
+      [51, false],
+    ] as const) {
+      expect(
+        passes(backofficeNoticeDraftUpdateRequestSchema, { ...titled(length), publishedAt: null }),
+      ).toBe(expected);
+      expect(passes(backofficeNoticePublishedUpdateRequestSchema, titled(length))).toBe(expected);
+    }
   });
 
   it('every write to an existing notice names the revision the operator read', () => {
@@ -193,6 +206,12 @@ describe('backoffice notice response contract', () => {
       notice: { ...row, body },
     });
     expect(passes(backofficeNoticeDetailResponseSchema, { notice: row })).toBe(false);
+  });
+
+  it('reads an older title that is longer than one written now', () => {
+    const older = { ...row, title: 'a'.repeat(120) };
+    expect(passes(backofficeNoticeListResponseSchema, { items: [older], pageInfo })).toBe(true);
+    expect(passes(backofficeNoticeDetailResponseSchema, { notice: { ...older, body } })).toBe(true);
   });
 
   it('names the operators only and accepts a draft without a start', () => {

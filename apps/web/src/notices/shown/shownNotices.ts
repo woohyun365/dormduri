@@ -1,6 +1,13 @@
 import { GLOBAL_NOTICE_BANNER_LIMIT, type GlobalNoticePreview } from '@repo/shared/notices';
 import { isSignedOutRefusal } from '@/screens/account';
-import { bandNotices, toNoticeRow, windowNotices, type NoticeRow } from '@/screens/notices';
+import {
+  bandNotices,
+  toNoticeDetail,
+  toNoticeRow,
+  windowNotices,
+  type NoticeRow,
+  type WindowNotice,
+} from '@/screens/notices';
 import { noticesApi, type Banner } from '../api/noticesApi';
 import {
   closedOnDevice,
@@ -12,6 +19,8 @@ import {
 
 /** How long a member's band waits for the record of what they closed. */
 const RECORD_WAIT_MS = 2_000;
+/** How long the window waits for the texts of its notices. */
+const TEXT_WAIT_MS = 2_000;
 /** An answer can still hold a notice that just ended (its clock counts seconds): when and how often to ask again. */
 const ENDED_RETRY_MS = 2_000;
 const ENDED_RETRIES = 2;
@@ -21,7 +30,7 @@ const TIMER_LIMIT_MS = 2 ** 31 - 1;
 /** What the pages draw: the band's notices, the most pressing first, and the open window's. */
 export type ShownNotices = {
   readonly band: readonly NoticeRow[];
-  readonly window: readonly NoticeRow[];
+  readonly window: readonly WindowNotice[];
 };
 export const nothingShown: ShownNotices = { band: [], window: [] };
 
@@ -33,6 +42,13 @@ const withoutEnded = ({ items, clockGapMs }: Banner): Banner => ({
   items: items.filter((notice) => !hasEnded(notice, clockGapMs)),
   clockGapMs,
 });
+
+// A window notice with its text. One that cannot be read keeps its summary; one that is over or taken down is none.
+async function withText(row: NoticeRow, signal: AbortSignal): Promise<WindowNotice | null> {
+  const answer = await noticesApi.notice(row.id, signal).catch(() => null);
+  if (answer?.ok) return toNoticeDetail(answer.data.notice, new Date());
+  return answer?.status === 404 ? null : { ...row, body: null };
+}
 
 // The last bundle, for the next layout to stand while it reads its own. It is public, so it may outlive a visitor. What a
 // member closed is left out of it: a notice withdrawn a while ago is no longer in the member's record, so the next layout
@@ -71,7 +87,7 @@ export function createShownNotices({
   /** The notices the member's record has answered for. */
   let compared = none;
   let isWaitOver = false;
-  let windowRows: readonly NoticeRow[] | null = null;
+  let windowRows: readonly WindowNotice[] | null = null;
   const closedHere = new Set<string>();
   const unsaved = new Set<string>();
   /** Ended notices the service still answered with, with the end they had. */
@@ -79,6 +95,7 @@ export function createShownNotices({
 
   let bannerRead: AbortController | undefined;
   let recordRead: AbortController | undefined;
+  let textRead: AbortController | undefined;
   const saves = new Set<AbortController>();
   let endTimer: ReturnType<typeof setTimeout> | undefined;
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -97,11 +114,38 @@ export function createShownNotices({
     const rows = open
       .filter(({ id }) => !isMember || compared.has(id) || isWaitOver)
       .map((notice) => toNoticeRow(notice, now));
-    if (opensWindow && isMember && windowRows === null && bannerIsRead && !owesRecord()) {
-      windowRows = windowNotices(rows, setAsideToday(now));
+    const windowIsDue = opensWindow && mayUseRecord && windowRows === null && !textRead;
+    if (windowIsDue && isMember && bannerIsRead && !owesRecord()) {
+      openWindow(windowNotices(rows, setAsideToday(now)));
     }
     shown = { band: bandNotices(rows), window: windowRows ?? [] };
     listeners.forEach((listener) => listener());
+  }
+
+  // The window opens once the texts of all its notices are read, so nothing in it changes while it is open.
+  function openWindow(rows: readonly NoticeRow[]) {
+    if (rows.length === 0) {
+      windowRows = [];
+      return;
+    }
+    const read = new AbortController();
+    textRead = read;
+    const late = setTimeout(() => read.abort(), TEXT_WAIT_MS);
+    void Promise.all(rows.map((row) => withText(row, read.signal))).then((notices) => {
+      clearTimeout(late);
+      if (textRead !== read) return;
+      textRead = undefined;
+      windowRows = notices
+        .filter((notice) => notice !== null)
+        .filter(({ id }) => !closedHere.has(id));
+      draw();
+    });
+  }
+
+  function cutTexts() {
+    const read = textRead;
+    textRead = undefined;
+    read?.abort();
   }
 
   function endWait(over: boolean) {
@@ -117,6 +161,7 @@ export function createShownNotices({
     closed = closedOnDevice();
     compared = none;
     endWait(false);
+    cutTexts();
   }
 
   function compareWithRecord() {
@@ -218,8 +263,10 @@ export function createShownNotices({
     waitForNextEnd();
   }
 
+  // A window whose texts are still read does not open over a logout; an open one stays.
   function stopRecord() {
     mayUseRecord = false;
+    cutTexts();
     recordRead?.abort();
     recordRead = undefined;
     saves.forEach((save) => save.abort());
@@ -263,13 +310,13 @@ export function createShownNotices({
       else closeOnDevice(id);
       draw();
     },
-    /** The window's '닫기': none of these opens a window again today. */
+    /** The window's '닫기' and close control: none of these opens a window again today. */
     setAsideToday(ids: readonly string[]) {
       setAsideForToday(ids, new Date());
       windowRows = [];
       draw();
     },
-    /** The window's link: its notice opens no window again today. The page change ends the window. */
+    /** The link of a window notice without its text: that notice opens no window again today. The page change ends the window. */
     openedFromWindow(id: string) {
       setAsideForToday([id], new Date());
     },
@@ -286,6 +333,7 @@ export function createShownNotices({
       unsaved.clear();
       waiting.forEach(saveClosed);
       compareWithRecord();
+      draw();
     },
   };
 }

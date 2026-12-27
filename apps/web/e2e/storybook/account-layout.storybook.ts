@@ -6,7 +6,7 @@ import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 // review): the logo of the bar on top stays where it is from the arrival screen and the screen after leaving to the
 // account pages at every width, the arrival screen's revision band keeps each line on one line from lg, and on a
 // laptop's short screen the leave button, off in the season, is on the first screen. No class name or markup inside a
-// line is pinned: a line is a paragraph of the band, and one line tall holds its words and its link together.
+// line is pinned: a line is a link of the band, and one line tall holds all its words together.
 async function openStory(page: Page, id: string) {
   await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
   await expect(page.locator('body')).toHaveClass(/sb-show-main/);
@@ -58,15 +58,12 @@ for (const viewport of [
     await openStory(page, 'account-page-arrival--revision-notice');
     const lines = page
       .getByRole('complementary', { name: revisionNoticeCopy.regionLabel })
-      .getByRole('paragraph');
+      .getByRole('link');
     await expect(lines).not.toHaveCount(0);
     for (const [index, line] of (await lines.all()).entries()) {
-      await expect(line.getByRole('link'), `line ${index + 1}: its link`).toHaveCount(1);
-      const { height, lineHeight } = await line.evaluate((element) => ({
-        height: Math.round(element.getBoundingClientRect().height),
-        lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
-      }));
-      expect(height, `line ${index + 1}: one line`).toBeLessThanOrEqual(Math.ceil(lineHeight) + 1);
+      // The label and the sentence side by side, neither broken, fit the least height of a line.
+      const box = await line.boundingBox();
+      expect(box?.height, `line ${index + 1}: one line`).toBe(44);
     }
   });
 }

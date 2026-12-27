@@ -23,6 +23,7 @@ import {
   noticesCopy,
 } from '../model/noticeCopy';
 import { noticeTone, type NoticeDetail, type NoticePage } from '../model/noticeRows';
+import { NoticeBody } from './NoticeBody';
 import { NoticeRows } from './NoticeRows';
 
 /** Reading one notice: its read's state, or none to show (ended, taken down or never there). */
@@ -116,12 +117,7 @@ export function NoticeDetailScreen({
           {notice.value.maintenance ? (
             <p className="font-medium">{maintenanceTime(notice.value.maintenance)}</p>
           ) : null}
-          {notice.value.body.split(/\n{2,}/).map((paragraph, index) => (
-            // The paragraphs keep the body's own order, so their place is their key.
-            <p key={index} className="whitespace-pre-line">
-              {paragraph}
-            </p>
-          ))}
+          <NoticeBody body={notice.value.body} />
           {notice.value.updatedAt ? (
             <p className="text-label text-fg-muted">{copy.updated(notice.value.updatedAt)}</p>
           ) : null}

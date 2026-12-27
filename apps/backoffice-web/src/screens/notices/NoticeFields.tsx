@@ -1,4 +1,4 @@
-import type { BackofficeNotice } from '@repo/shared/backoffice';
+import { NOTICE_TITLE_MAX_LENGTH, type BackofficeNotice } from '@repo/shared/backoffice';
 import { noticeSeveritySchema } from '@repo/shared/notices';
 import { Card } from '@/ui/Card';
 import { SelectField, TextAreaField, TextField } from '@/ui/fields';
@@ -30,8 +30,9 @@ export function NoticeFields({
         <TextField
           id="notice-title"
           label="제목"
+          hint={`${form.title.length} / ${NOTICE_TITLE_MAX_LENGTH}자`}
           value={form.title}
-          maxLength={120}
+          maxLength={NOTICE_TITLE_MAX_LENGTH}
           onChange={(event) => patch({ title: event.target.value })}
         />
         <TextAreaField

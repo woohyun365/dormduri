@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { legalVersionHref } from '@/screens/ui/model/legalAddress';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import { revisionNoticeCopy, type RevisionLine } from '@/screens/ui/model/revisionNotices';
@@ -5,10 +6,9 @@ import { revisionNoticeCopy, type RevisionLine } from '@/screens/ui/model/revisi
 // The revision line on top of a page: one full-width band, a line per public document with a
 // version announced and not yet in force; without one there is no band. The landing puts it above its sticky
 // header and the arrival screen above the account bar; `inner` lines the words up with the header under it.
-// It scrolls away. The links are plain anchors: the legal page is a new document, as from the footer. Below md
-// the link takes its own line; from md it follows the sentence with a gap. It never breaks inside (Owner
-// 2026-11-26). The privacy line names the policy by law and its link is bold, as in the footer
-// (docs/policies/legal-basis.md LB-R1).
+// It scrolls away. Each line looks as the notice band does (Owner PC9-Q61): the whole line is the link, on a phone with
+// its label over the sentence. The links are plain anchors: the legal page is a new document, as from the footer. The
+// privacy line names the policy by law and is bold, as in the footer (docs/policies/legal-basis.md LB-R1).
 export function RevisionNoticeBand({
   lines,
   inner,
@@ -21,31 +21,35 @@ export function RevisionNoticeBand({
   return (
     <aside
       aria-label={revisionNoticeCopy.regionLabel}
-      className="border-b border-stroke-subtle bg-layer-default text-body-sm"
+      data-spacing="steady"
+      className="border-b border-stroke-subtle bg-layer-default"
     >
-      <div className={`${inner} flex flex-col gap-2 py-2 md:gap-1`}>
-        {lines.map((line) => {
-          const name = revisionNoticeCopy.names[line.kind];
-          return (
-            <p
-              key={line.kind}
-              className="flex flex-col items-start break-keep md:flex-row md:flex-wrap md:items-baseline md:gap-x-3"
-            >
-              <span>{revisionNoticeCopy.line(formatLegalDate(line.appliesFrom), name)}</span>{' '}
-              <a
-                href={legalVersionHref(line.kind, {
-                  versionKey: line.versionKey,
-                  status: 'scheduled',
-                })}
-                className={`whitespace-nowrap underline underline-offset-4 focus-visible:focus-ring ${
-                  line.kind === 'PRIVACY_POLICY' ? 'font-bold' : 'font-medium'
-                }`}
-              >
-                {revisionNoticeCopy.linkLabel(name)}
-              </a>
-            </p>
-          );
-        })}
+      <div className={`${inner} flex flex-col`}>
+        {lines.map((line) => (
+          <a
+            key={line.kind}
+            href={legalVersionHref(line.kind, {
+              versionKey: line.versionKey,
+              status: 'scheduled',
+            })}
+            className={`flex min-h-14 items-center gap-1.5 rounded-control py-2 break-keep focus-visible:focus-ring md:min-h-target-primary md:gap-3 ${
+              line.kind === 'PRIVACY_POLICY' ? 'font-bold' : 'font-medium'
+            }`}
+          >
+            <span className="flex min-w-0 flex-col md:flex-row md:items-baseline md:gap-x-3">
+              <span className="shrink-0 text-label font-bold text-fg-muted">
+                {revisionNoticeCopy.regionLabel}
+              </span>{' '}
+              <span className="text-body-sm">
+                {revisionNoticeCopy.line(
+                  formatLegalDate(line.appliesFrom),
+                  revisionNoticeCopy.names[line.kind],
+                )}
+              </span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+          </a>
+        ))}
       </div>
     </aside>
   );

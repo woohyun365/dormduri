@@ -1,0 +1,30 @@
+{
+  "$description": "Steady spacing context: the default spacing in px, as it is at 100% text, so it does not grow with the text.",
+  "spacing": {
+    "$type": "dimension",
+    "$root": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "gutter": {
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      }
+    },
+    "target-min": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "target-primary": {
+      "$value": {
+        "value": 44,
+        "unit": "px"
+      }
+    }
+  }
+}

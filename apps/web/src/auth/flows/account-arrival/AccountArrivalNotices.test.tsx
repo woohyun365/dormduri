@@ -26,7 +26,7 @@ const sessionIs = (status: Session['status']) =>
   } as unknown as Session);
 
 const critical = (id: string) => notice(id, { severity: 'CRITICAL' });
-const noticeWindow = () => screen.queryByRole('alertdialog');
+const noticeWindow = () => screen.queryByRole('dialog');
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => {
@@ -41,21 +41,21 @@ describe('the notices of the arrival page', () => {
   it('stands the band under the bar and opens the window of the critical ones', async () => {
     stubNotices({ banner: [bundle([critical('a'), notice('b')])] });
     render(<AccountArrivalPageClient />);
-    expect(await screen.findByRole('alertdialog', { name: '공지 a' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /공지 a$/u })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '공지', hidden: true })).toHaveTextContent(
-      '중요·공지 a',
+      '중요 공지 a',
     );
   });
 
   it('remembers "닫기" for the day and nothing for Esc', async () => {
-    stubNotices({ banner: [bundle([critical('a')])] });
+    const bff = stubNotices({ banner: [bundle([critical('a')])] });
     const first = render(<AccountArrivalPageClient />);
-    fireEvent(await screen.findByRole('alertdialog'), new Event('cancel', { cancelable: true }));
+    fireEvent(await screen.findByRole('dialog'), new Event('cancel', { cancelable: true }));
     expect(noticeWindow()).toBeNull();
     first.unmount();
 
     const second = render(<AccountArrivalPageClient />);
-    await screen.findByRole('alertdialog');
+    await screen.findByRole('dialog');
     press('닫기');
     expect(noticeWindow()).toBeNull();
     second.unmount();
@@ -63,12 +63,14 @@ describe('the notices of the arrival page', () => {
     render(<AccountArrivalPageClient />);
     expect(await screen.findByRole('region', { name: '공지' })).toHaveTextContent('공지 a');
     expect(noticeWindow()).toBeNull();
+    // The third visit read no text, so no window is on its way.
+    expect(bff.texts()).toEqual(['a', 'a']);
   });
 
   it('saves "다시 보지 않기" for the member, which leaves the band as well', async () => {
     const bff = stubNotices({ banner: [bundle([critical('a')])] });
     render(<AccountArrivalPageClient />);
-    await screen.findByRole('alertdialog');
+    await screen.findByRole('dialog');
     press('다시 보지 않기');
     expect(noticeWindow()).toBeNull();
     expect(screen.queryByRole('region', { name: '공지' })).toBeNull();
@@ -91,7 +93,7 @@ describe('the notices of the arrival page', () => {
     expect(bff.records()).toBe(0);
     sessionIs('authenticated');
     rerender(<AccountArrivalPageClient />);
-    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(bff.records()).toBe(1);
   });
 

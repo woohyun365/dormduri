@@ -1,4 +1,8 @@
-import type { BackofficeNotice, BackofficeNoticeDetailResponse } from '@repo/shared/backoffice';
+import {
+  NOTICE_TITLE_MAX_LENGTH,
+  type BackofficeNotice,
+  type BackofficeNoticeDetailResponse,
+} from '@repo/shared/backoffice';
 
 export type NoticeDetail = BackofficeNoticeDetailResponse['notice'];
 
@@ -81,7 +85,12 @@ const isAfter = (end: string, start: string) => Date.parse(end) > Date.parse(sta
 /** What the API would refuse in the text and the maintenance times, in words that name the field. */
 function contentProblems(form: NoticeForm): string[] {
   const problems: string[] = [];
-  if (!form.title.trim()) problems.push('제목을 입력하세요.');
+  const title = form.title.trim();
+  if (!title) problems.push('제목을 입력하세요.');
+  // The field stops typing at the limit, but keeps the longer title of an older notice.
+  if (title.length > NOTICE_TITLE_MAX_LENGTH) {
+    problems.push(`제목을 ${NOTICE_TITLE_MAX_LENGTH}자 이내로 줄이세요.`);
+  }
   if (!form.summary.trim()) problems.push('요약을 입력하세요.');
   if (!form.body.trim()) problems.push('본문을 입력하세요.');
   if (form.severity === 'MAINTENANCE') {
