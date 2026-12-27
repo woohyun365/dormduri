@@ -25,8 +25,9 @@ import {
   uncoveredPaths,
 } from './ci-plan.mjs';
 import { changedPathsForComparison, resolveComparison } from './classify-changes.mjs';
-import { PROFILES, ciTasks } from './ci-targets.mjs';
+import { CI_TARGETS, PROFILES, ciTasks } from './ci-targets.mjs';
 import { affectedTasks, tasksByFile } from './task-affected.mjs';
+import { ciTaskCommands } from './test-ownership.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const graph = loadProjectGraph({ cwd: repoRoot });
@@ -36,11 +37,22 @@ const projectRoots = Object.values(graph.nodes)
 const notIgnored = () => false;
 const ids = (rows) => rows.map((row) => row.id);
 
-test('every CI task runs in exactly one row, the API integration shard target in both shard rows', () => {
+test('every CI task runs in exactly one row, a sharded target in each of its shard rows', () => {
+  const shardRowIds = {
+    'web:ci:storybook:visual:shard': [
+      'web-storybook-1-of-3',
+      'web-storybook-2-of-3',
+      'web-storybook-3-of-3',
+    ],
+    'api:ci:test:integration:shard': [
+      'api-integration-1-of-3',
+      'api-integration-2-of-3',
+      'api-integration-3-of-3',
+    ],
+  };
   for (const task of ciTasks()) {
     const rows = rowsForTask(task);
-    if (task === 'api:ci:test:integration:shard')
-      assert.deepEqual(rows, ['api-integration-1-of-2', 'api-integration-2-of-2']);
+    if (Object.hasOwn(shardRowIds, task)) assert.deepEqual(rows, shardRowIds[task]);
     else assert.equal(rows.length, 1, `${task}: ${rows}`);
   }
   assert.equal(new Set(ROWS.map((row) => row.id)).size, ROWS.length);
@@ -50,10 +62,14 @@ test('a full run has every row in the job of its heaviest profile', () => {
   const rows = rowsForTasks(ciTasks());
   assert.deepEqual(Object.fromEntries(rows.map((row) => [row.id, row.profile])), {
     web: 'browser',
+    'web-storybook-1-of-3': 'browser',
+    'web-storybook-2-of-3': 'browser',
+    'web-storybook-3-of-3': 'browser',
     'web-unit': 'static',
     api: 'db',
-    'api-integration-1-of-2': 'db',
-    'api-integration-2-of-2': 'db',
+    'api-integration-1-of-3': 'db',
+    'api-integration-2-of-3': 'db',
+    'api-integration-3-of-3': 'db',
     'backoffice-api': 'db',
     'backoffice-web': 'browser',
     e2e: 'browser',
@@ -65,13 +81,13 @@ test('a full run has every row in the job of its heaviest profile', () => {
     'agent-workflow': 'governance',
   });
   const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
-  assert.deepEqual(byId['api-integration-2-of-2'].env, {
+  assert.deepEqual(byId['api-integration-2-of-3'].env, {
     DORMDURI_API_INTEGRATION_DATABASE_ROLES: 'separated',
-    DORMDURI_API_INTEGRATION_SHARD: '2/2',
+    DORMDURI_API_INTEGRATION_SHARD: '2/3',
   });
   assert.equal(byId.web.env.SENTRY_ARTIFACT_SECRET_SENTINEL, byId.web.env.SENTRY_AUTH_TOKEN);
   assert.deepEqual(byId.api.env, {});
-  assert.deepEqual(byId['api-integration-2-of-2'].tasks, ['api:ci:test:integration:shard']);
+  assert.deepEqual(byId['api-integration-2-of-3'].tasks, ['api:ci:test:integration:shard']);
   assert.equal(byId['agent-workflow'].install, 'none');
   assert.equal(byId['repo-policy'].install, 'workspace');
   assert.deepEqual(byId.e2e.browsers, ['e2e']);
@@ -93,7 +109,58 @@ test('a full run has every row in the job of its heaviest profile', () => {
     Object.fromEntries(
       Object.entries(rowsByProfile(rows)).map(([profile, list]) => [profile, list.length]),
     ),
-    { governance: 3, static: 2, container: 1, db: 5, browser: 3 },
+    { governance: 3, static: 2, container: 1, db: 6, browser: 6 },
+  );
+});
+
+// A sharded target's command reads its shard from the variable that `--shard=${NAME:?…}` names, and each of its rows sets
+// that variable. The rows give every value from 1/N to N/N once, N being their number: a missing or repeated shard would
+// leave tests out of a green run.
+const shardVariables = new Map(
+  ciTaskCommands(repoRoot, graph, CI_TARGETS).flatMap(({ id, command }) => {
+    const variable = /--shard=\$\{([A-Z_]+):\?/u.exec(command)?.[1];
+    return variable ? [[id, variable]] : [];
+  }),
+);
+function shardProblems(rows) {
+  return [...shardVariables].flatMap(([task, variable]) => {
+    const shards = rows.filter((row) => row.tasks.includes(task)).map((row) => row.env[variable]);
+    const complete =
+      shards.length > 0 &&
+      shards.every((shard, index) => shard === `${index + 1}/${shards.length}`);
+    return complete ? [] : [`${task}: ${shards.join(' ') || 'no row'}`];
+  });
+}
+
+test('the rows of a sharded target run every shard exactly once', () => {
+  assert.deepEqual(
+    [...shardVariables.keys()].sort(),
+    ['api:ci:test:integration:shard', 'web:ci:storybook:visual:shard'],
+    'the targets whose command takes a shard',
+  );
+  const rows = rowsForTasks(ciTasks());
+  assert.deepEqual(shardProblems(rows), []);
+  // A row table without one shard row, and one whose row repeats another shard, are reported by target and shard values.
+  const without = (id) => rows.filter((row) => row.id !== id);
+  const repeated = (id, from) =>
+    rows.map((row) =>
+      row.id === id ? { ...row, env: rows.find((other) => other.id === from).env } : row,
+    );
+  assert.deepEqual(shardProblems(without('web-storybook-2-of-3')), [
+    'web:ci:storybook:visual:shard: 1/3 3/3',
+  ]);
+  assert.deepEqual(shardProblems(without('api-integration-3-of-3')), [
+    'api:ci:test:integration:shard: 1/3 2/3',
+  ]);
+  assert.deepEqual(shardProblems(repeated('web-storybook-3-of-3', 'web-storybook-1-of-3')), [
+    'web:ci:storybook:visual:shard: 1/3 2/3 1/3',
+  ]);
+  assert.deepEqual(shardProblems(repeated('api-integration-2-of-3', 'api-integration-1-of-3')), [
+    'api:ci:test:integration:shard: 1/3 1/3 3/3',
+  ]);
+  assert.deepEqual(
+    shardProblems(rows.filter((row) => !row.tasks.includes('web:ci:storybook:visual:shard'))),
+    ['web:ci:storybook:visual:shard: no row'],
   );
 });
 
@@ -117,8 +184,9 @@ test('a row runs only its selected targets and moves to the profile they need', 
     'pnpm shared:build',
   ]);
   assert.deepEqual(ids(rowsForTasks(['api:ci:test:integration:shard'])), [
-    'api-integration-1-of-2',
-    'api-integration-2-of-2',
+    'api-integration-1-of-3',
+    'api-integration-2-of-3',
+    'api-integration-3-of-3',
   ]);
   assert.deepEqual(ids(rowsForTasks(['web:ci:test'])), ['web-unit']);
   assert.deepEqual(rowsForTasks([]), []);
@@ -500,7 +568,7 @@ test('an empty comparison runs the repository policy and agent workflow rows', (
 // The Web Storybook visual check runs after its static build (an Nx dependency) and after the browser job installs the
 // Chromium headless shell; a row runs its preparation before its targets.
 test('the browser job installs Chromium before a row runs its targets, the visual check after its build', () => {
-  const visual = graph.nodes.web.data.targets['ci:storybook:visual'];
+  const visual = graph.nodes.web.data.targets['ci:storybook:visual:shard'];
   assert.deepEqual(visual.dependsOn, ['ci:storybook:build']);
   const workflow = readFileSync(
     new URL('../../../.github/workflows/ci.yml', import.meta.url),

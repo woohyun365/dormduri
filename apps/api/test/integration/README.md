@@ -9,7 +9,7 @@
 - 격리: suite별 disposable schema, case 사이 truncate, `app close → sandbox cleanup`
 - side effect 격리: 자동 mail dispatcher는 끄고, worker 동작은 owning test가 명시적으로 호출
 - 실행 안전성: local/full command는 `pool: 'forks'`, `fileParallelism: true`, `--maxWorkers=2`; Hosted CI는 독립
-  PostgreSQL runner 두 개가 `1/2`, `2/2` shard를 하나씩 소유하고 shard 안에서는 `--maxWorkers=1`을 사용
+  PostgreSQL runner 세 개가 `1/3`, `2/3`, `3/3` shard를 하나씩 소유하고 shard 안에서는 `--maxWorkers=1`을 사용
 - shard 배정: CI 실행 시간 표로 나눈다([API test runner guide](../README.md)). 새 spec은 표를 갱신하기 전까지 Vitest 기본 배정
 
 ## DB role mode
@@ -88,8 +88,8 @@ DORMDURI_API_INTEGRATION_MIGRATION_EVIDENCE_FILE=/tmp/dormduri-integration-migra
 wc -l /tmp/dormduri-integration-migrations.jsonl
 ```
 
-Evidence opt-in이 없으면 파일이나 product log를 만들지 않는다. Current full suite는 33 files / 266 tests다. Hosted
-job에서 같은 runner의 worker 2는 frozen p50 목표를 충족하지 못해 CI는 별도 runner의 Vitest shard 둘을 사용한다. Local
-shard inventory(2026-12-02, 실행 시간 표 배정)는 14 files / 94 tests / 11 migrations와 19 files / 172 tests / 21
-migrations이고 file·test 합계가 full suite와 일치한다. Targeted one-file debugging command는 noise를 줄이기 위해
+Evidence opt-in이 없으면 파일이나 product log를 만들지 않는다. Current full suite는 87 files / 888 tests다. Hosted
+job에서 같은 runner의 worker 2는 frozen p50 목표를 충족하지 못해 CI는 별도 runner의 Vitest shard 셋을 사용한다. Hosted
+shard inventory(2026-12-27, 실행 시간 표 배정)는 27 files / 283 tests, 29 files / 297 tests, 31 files / 308 tests이고
+file·test 합계가 full suite와 일치한다. Targeted one-file debugging command는 noise를 줄이기 위해
 `--maxWorkers=1`을 유지한다.

@@ -33,7 +33,7 @@ repository를 분리하지 않고, 변경 surface 분류·준비 작업 재사�
 만들고, 모든 project의 CI target(`ci:*`)이 읽는 파일을 `inputs`로 선언한다(project 밖 파일은 `{workspaceRoot}` 항목과 named
 input). Plan job은 `nx affected -t <CI target> --explain`(task 단위, Nx 24 기본값)으로 바뀐 경로가 input에 걸린 task만 고르고,
 project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로 그 행의 affected target만 돌린다. 긴 target은 shard
-행으로 나눈다(API integration 2, Web unit 행 분리). Lockfile은 target의 `externalDependencies` 선언으로 바뀐 package를 쓰는 task만
+행으로 나누고(Web 화면 검사 3, API integration 3) Web unit test는 행을 따로 둔다. Lockfile은 target의 `externalDependencies` 선언으로 바뀐 package를 쓰는 task만
 고르고, 다른 app의 외부 package 판에 기대는 `type:e2e` project는 project 단위 affected(`nx show projects --affected`)로 더
 고른다. 어느 CI target input에도 없는 경로, Nx 실패와 비교 실패는 모든 행이다(fail-open). 행 target은 Nx task로 Nx cache 없이
 돈다.
@@ -59,8 +59,8 @@ project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로
 ```text
 plan               # root 설치 뒤 nx affected -t <CI target> --explain → profile별 행 JSON(dev push는 모든 행)
   ├─ static        # 서비스 없음: web-unit, infra-tests, (선택된 target에 따라) shared·web 등
-  ├─ db            # PostgreSQL: api, api-integration-1-of-2, api-integration-2-of-2, backoffice-api, shared(database)
-  ├─ browser       # PostgreSQL + Playwright headless shell: web, backoffice-web, e2e
+  ├─ db            # PostgreSQL: api, api-integration-1-of-3 ~ 3-of-3, backoffice-api, shared(database)
+  ├─ browser       # PostgreSQL + Playwright headless shell: web, web-storybook-1-of-3 ~ 3-of-3, backoffice-web, e2e
   ├─ container     # docker: infra-checks(container config 검사)
   └─ governance    # 도구 test·formatting: repo-policy, repo-tools, agent-workflow(PR은 pnpm·설치 없이 하위 선택, dev push는 설치·index)
 lifecycle-gate     # 모든 pull request(plan과 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
@@ -159,7 +159,7 @@ Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared bui
 | Storybook static   | `pnpm web:storybook:build`            | Storybook 변경일 때 `ci:storybook:build` |
 
 API Integration의 local/full command는 suite별 UUID PostgreSQL schema와 fork process isolation을 전제로 worker 2를
-사용한다. Hosted CI는 두 runner가 각각 독립 PostgreSQL service와 Vitest shard 하나를 소유한다. API E2E는 `api` 행(`ci:test:e2e`)에서
+사용한다. Hosted CI는 세 runner가 각각 독립 PostgreSQL service와 Vitest shard 하나를 소유한다. API E2E는 `api` 행(`ci:test:e2e`)에서
 worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니라 local/staging rehearsal이 소유한다.
 
 ## Build와 cache 경계
@@ -207,8 +207,8 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   7일 미접근 삭제("GitHub will remove any cache entries that have not been accessed in over 7 days.")가 지운다. 선택 규칙은
   `scripts/ci/performance/github-actions-cache-prune.mjs`와 그 test가 고정한다.
 - Playwright browser binary는 cache하지 않는다("Caching browser binaries is not recommended, since the amount of time it
-  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web·백오피스
-  Web·`e2e`)은 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
+  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web·Web 화면
+  검사·백오피스 Web·`e2e`)은 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
   `channel`이 없고 쓰는 `Desktop Chrome`·`Pixel 5` descriptor도 두지 않아 test가 headless shell로 돌기 때문이다("If you are
   only running tests in headless shell (i.e. the `channel` option is **not** specified)", "you can avoid downloading the
   full Chromium browser by passing `--only-shell` during installation."). `--with-deps`의 OS 의존 설치는 그대로이고, 설치
@@ -279,10 +279,14 @@ Web unit은 current Web job에서 가장 긴 독립 cohort였고 production buil
 evidence에서 unit만 별도 runner로 이동했을 때 workflow wall은 460s에서 286s로 줄었고 raw compute와 rounded billing은
 bounded하게 증가했다. 상세 수치는 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이 소유한다.
 
-Static, build, Storybook, browser는 `web` 행에 남는다. Static/build/browser를 더 나누는 구조, Web Node/jsdom project별
-shard, `api` 행의 추가 split, 별도 nested summary runner는 duplicated install과 job rounding 대비 추가 acceptance 근거가
-없어 채택하지 않는다. `CI summary`가 plan 결과와 profile job 결과·행 수로 행의 failure나 cancellation을 fail-closed하게
-판정한다.
+Static, build, Storybook build, browser는 `web` 행에 남는다. Storybook 화면 검사는 `web` 행의 나머지를 모두 합친 것보다 오래 걸려
+행 셋으로 나누고, 행마다 runner 하나에서 Playwright worker 둘로 돌린다. 화면 검사 행은 `web` 행을 기다리지 않으려고 Storybook을
+저마다 먼저 build한다. API integration도 행 셋이다. 두 가지를 함께 나눈 까닭과 전후 측정은
+[PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)가 소유한다. 나눈 뒤 PR CI의 끝을 정하는 행은
+`e2e`(Cross-app e2e)와 `backoffice-web`이고, `e2e` 행을 둘로 나누는 안이 다음 후보다. Static/build/browser를 더 나누는 구조, Web
+Node/jsdom project별 shard, `api` 행(unit·E2E·stress·build)의 추가 split, 별도 nested summary runner는 duplicated install과 job
+rounding 대비 추가 acceptance 근거가 없어 채택하지 않는다. `CI summary`가 plan 결과와 profile job 결과·행 수로 행의 failure나
+cancellation을 fail-closed하게 판정한다.
 
 ## API integration database 경계
 
@@ -291,17 +295,17 @@ Integration spec은 UUID가 포함된 disposable schema를 생성하고 migratio
 정리한다. Local/full command는 이 process isolation을 이용해 worker 2를 사용한다.
 
 Hosted runner에서는 같은 job의 worker 2가 CPU와 PostgreSQL resource를 공유해 frozen p50 대비 목표 개선율을 충족하지
-못했다. CI는 Vitest `1/2`, `2/2` shard를 별도 runner와 PostgreSQL service에 배치하고 각 shard 내부를 worker 1로
+못했다. CI는 Vitest `1/3`, `2/3`, `3/3` shard를 별도 runner와 PostgreSQL service에 배치하고 각 shard 내부를 worker 1로
 유지한다. Vitest 기본 shard는 파일 경로 hash 순으로 파일 수만 나눠 실행 시간과 무관하므로("Vitest splits your test files, not
-your test cases, into shards."), 두 shard는 CI shard job log의 파일별 시간 중앙값 표
+your test cases, into shards."), 세 shard는 CI shard job log의 파일별 시간 중앙값 표
 (`apps/api/test/setup/integration-shard-durations.json`)로 가장 긴 파일부터 합이 작은 shard에 나눈다(`sequence.sequencer`,
 파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 표에만 남은 지운 spec은 sequencer test가 거부한다.
-Current inventory 33 files / 266 tests는 local shard 기준 14 files / 94 tests와 19 files / 172 tests로 정확히 합쳐진다.
-E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 두 shard 행과 `api` 행이 든 db profile job 결과를
+2026-12-27 inventory 87 files / 888 tests는 27 files / 283 tests, 29 files / 297 tests, 31 files / 308 tests로 정확히 합쳐진다.
+E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 세 shard 행과 `api` 행이 든 db profile job 결과를
 fail-closed로 판정한다.
 
-두 hosted 반복에서 느린 shard도 frozen integration p50 대비 acceptance를 넘었고 full-run job rounding 환산은 기존
-baseline의 20% 증가 상한 안에 남았다. API-only run은 15-minute advisory를 초과하므로 duplicated install/prepare와 artifact
+처음 둘로 나눌 때 두 hosted 반복에서 느린 shard도 frozen integration p50 대비 acceptance를 넘었고 full-run job rounding 환산은
+그때 baseline의 20% 증가 상한 안에 남았다. API-only run은 15-minute advisory를 초과하므로 duplicated install/prepare와 artifact
 reuse는 후속 DAG 최적화 대상이다. Timing과 cost 수치는
 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이 소유한다.
 
@@ -325,7 +329,8 @@ hash, event, change surface가 다른 표본을 하나의 cohort로 합치지 �
 - browser-install(browser profile 행)
 - 행의 target마다 그 target 이름(`scripts/ci/lanes/ci-targets.mjs` 표. 예: API 행은 `ci:lint`·`ci:typecheck`·`ci:test:unit`·
   `ci:test:e2e`·`ci:test:stress`·`ci:build`·`ci:schema-diff`·`ci:compose`, API integration shard 행은
-  `ci:test:integration:shard`). 행 밖 의존을 따로 돌린 단계는 그 task 이름(예: 백오피스 Web 행의 `backoffice-api:ci:build`)
+  `ci:test:integration:shard`, Web 화면 검사 shard 행은 `ci:storybook:visual:shard`이고 이 시간에는 그 행이 먼저 만드는
+  Storybook build도 든다). 행 밖 의존을 따로 돌린 단계는 그 task 이름(예: 백오피스 Web 행의 `backoffice-api:ci:build`)
 
 각 행의 timing 절은 전체 시간과 pnpm store 복원 여부를 남기고, Web 행은 Next build cache 복원 여부(`next_build_cache_hit`)도
 남긴다.
@@ -389,9 +394,9 @@ Docs-only wall(3m)과 Docs/config/tooling 분(6분)은 바꾼 경로가 모두 `
 이 값을 넘을 수 있고, 그 PR은 위 Agent workflow 값으로 판정한다.
 
 Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 행·profile 구조의
-상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 52분이다(옛 lane 구조에서 모든 lane을 돈 PR 표본 넷의 중앙값 48의 +10%, 설계 목표는
-48 이하). `dev` push 전체 실행의 job 분은 PR run 상한과 따로 적는다. 표본과 산출 근거는 `docs/evidence/ci/`에
-유지한다.
+상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 125분이다. 화면 검사와 API 통합 test를 셋씩 나눈 뒤 같은 commit에서 모든
+행이 성공한 세 번의 중앙값 114분의 +10%이고, 표본은 [PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)에 있다.
+`dev` push 전체 실행의 job 분은 PR run 상한과 따로 적는다. 표본과 산출 근거는 `docs/evidence/ci/`에 유지한다.
 
 비용 budget은 초기에는 advisory다. 지금 저장소는 public이라 표준 GitHub-hosted runner 사용은 무료다. PR별 list-price
 estimate는 private 전환 뒤 비용을 미리 보는 값이고, 표준 Linux 2-core `$0.006/min`·1-core `$0.002/min`(2026-11-01 공식 문서

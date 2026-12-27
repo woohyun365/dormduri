@@ -362,7 +362,7 @@ test('every image surface shape selects the infra tasks that check the image inv
   assert.deepEqual(missing, []);
 });
 
-const WEB_STORYBOOK_TASKS = ['web:ci:storybook:build', 'web:ci:storybook:visual'];
+const WEB_STORYBOOK_TASKS = ['web:ci:storybook:build', 'web:ci:storybook:visual:shard'];
 // The API auth mail keeps a copy of the light token values and its unit test compares the copy with this file
 // (apps/api/test/architecture/domains/user/auth-mail-theme-tokens.spec.ts), so of the Storybook paths only this one
 // selects the API tests.
