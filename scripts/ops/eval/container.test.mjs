@@ -933,6 +933,16 @@ for (const [name, options, expected] of [
     WORK,
   ],
   [
+    'lists an ignored file added with add -f whose name is not ASCII',
+    {
+      after: (copy) => {
+        copy.write('repo/apps/x/dist/한글.txt', 'forced\n');
+        copy.git('add', '-f', 'apps/x/dist/한글.txt');
+      },
+    },
+    [WORK[0], WORK[1], 'apps/x/dist/한글.txt=x', WORK[2]],
+  ],
+  [
     'lists an ignored file added with add -f in a directory that took the place of a file',
     {
       after: (copy) => {
