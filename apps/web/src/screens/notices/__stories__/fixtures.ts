@@ -1,3 +1,4 @@
+import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
 import type { NoticeDetail, NoticeRow } from '../model/noticeRows';
 
 // One notice of each kind, two critical ones for the window, and a long body.
@@ -108,3 +109,17 @@ export const infoDetail: NoticeDetail = {
   body: '고객센터에서 자주 묻는 질문을 분류별로 볼 수 있어요.\n\n로그인하면 문의를 남기고 답변을 받을 수 있어요. 로그인이 안 될 때는 고객센터 홈의 안내를 보세요.',
   updatedAt: null,
 };
+
+/** Both public documents with a version announced. */
+export const revisions: readonly LegalRevisionNotice[] = [
+  LegalDocumentKind.PRIVACY_POLICY,
+  LegalDocumentKind.TERMS_OF_SERVICE,
+].map((kind) => ({
+  kind,
+  versionKey: '2027-01-05',
+  status: 'scheduled',
+  appliesFrom: '2027-01-05',
+  appliesUntil: null,
+  changeSummary: '변경 요약',
+  consentRequired: false,
+}));

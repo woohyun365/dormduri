@@ -1,3 +1,4 @@
+import type { LegalRevisionNotice } from '@repo/legal-contract';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn, screen, userEvent } from 'storybook/test';
@@ -18,6 +19,7 @@ import {
   longDetail,
   longestTitle,
   maintenance,
+  revisions,
   warning,
 } from './fixtures';
 
@@ -61,7 +63,12 @@ function Arrival({
   palette,
   rows,
   window = [],
-}: Args & { rows: readonly NoticeRow[]; window?: readonly WindowNotice[] }) {
+  revisionNotices,
+}: Args & {
+  rows: readonly NoticeRow[];
+  window?: readonly WindowNotice[];
+  revisionNotices?: readonly LegalRevisionNotice[];
+}) {
   const { open, close } = useClosed(rows);
   const [windowRows, setWindowRows] = useState(window);
   const endWindow = () => setWindowRows([]);
@@ -70,6 +77,7 @@ function Arrival({
       logout="idle"
       onLogout={fn()}
       palette={palette}
+      revisionNotices={revisionNotices}
       topNotice={(inner) => (
         <NoticeBand notices={bandNotices(open)} inner={inner} onClose={close} />
       )}
@@ -123,6 +131,11 @@ export const ArrivalWindowUnread: Story = {
 export const ArrivalCritical: Story = {
   name: '도착 화면 · 중요 띠',
   render: (args) => <Arrival {...args} rows={showing} />,
+};
+// The two bands of one screen: the legal revision over the bar, the notice under it.
+export const ArrivalWithRevision: Story = {
+  name: '도착 화면 · 개정 예고와 공지 띠',
+  render: (args) => <Arrival {...args} rows={[maintenance, warning]} revisionNotices={revisions} />,
 };
 export const ArrivalLongestTitle: Story = {
   name: '도착 화면 · 가장 긴 제목의 띠',

@@ -19,7 +19,7 @@ export function ServiceBar({
   actions?: ReactNode;
 }) {
   return (
-    <header className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10">
+    <header className="steady-spacing border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10">
       <div
         className={`mx-auto flex h-14 w-full items-center justify-between gap-3 ${serviceBarWidth}`}
       >

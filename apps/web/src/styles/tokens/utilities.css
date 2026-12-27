@@ -332,6 +332,20 @@
    on its side. A window over the screen spends less of it on its title and the room above it there. */
 @custom-variant short (@media (max-height: 20rem));
 
+/* Large text on a phone: with the browser's text at 200% a 390px screen is only 12rem wide, and every space, icon and
+   button counted in rem doubles with the words and pushes them out. Inside this the words still grow and the rest keeps
+   the size it has at 100%. No phone is this narrow at 100% (17.5rem is 280px). */
+@custom-variant large-text (@media (max-width: 17.5rem));
+
+@utility steady-spacing {
+  @variant large-text {
+    --spacing: 4px;
+    --spacing-gutter: 20px;
+    --spacing-target-min: 24px;
+    --spacing-target-primary: 44px;
+  }
+}
+
 /* The tallest a window over the screen gets: a sheet from the bottom leaves a tenth of the screen above it, a window
    in the middle (md) a little more around it. On a short screen the room its layer leaves is less than that (100%).
    What is longer scrolls inside the window. */

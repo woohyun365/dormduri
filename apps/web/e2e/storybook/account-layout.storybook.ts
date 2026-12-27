@@ -58,15 +58,12 @@ for (const viewport of [
     await openStory(page, 'account-page-arrival--revision-notice');
     const lines = page
       .getByRole('complementary', { name: revisionNoticeCopy.regionLabel })
-      .getByRole('paragraph');
+      .getByRole('link');
     await expect(lines).not.toHaveCount(0);
     for (const [index, line] of (await lines.all()).entries()) {
-      await expect(line.getByRole('link'), `line ${index + 1}: its link`).toHaveCount(1);
-      const { height, lineHeight } = await line.evaluate((element) => ({
-        height: Math.round(element.getBoundingClientRect().height),
-        lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
-      }));
-      expect(height, `line ${index + 1}: one line`).toBeLessThanOrEqual(Math.ceil(lineHeight) + 1);
+      // The label and the sentence side by side, neither broken, fit the least height of a line.
+      const box = await line.boundingBox();
+      expect(box?.height, `line ${index + 1}: one line`).toBe(44);
     }
   });
 }

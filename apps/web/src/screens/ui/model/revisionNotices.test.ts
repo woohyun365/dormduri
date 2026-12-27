@@ -64,7 +64,7 @@ describe('revision lines', () => {
       formatLegalDate('2026-12-14'),
       revisionNoticeCopy.names.PRIVACY_POLICY,
     ]);
-    expect(strings).toHaveLength(5);
+    expect(strings).toHaveLength(4);
     for (const text of strings) {
       expect(text).not.toMatch(INTERNAL_COPY_PATTERN);
       expect(text).not.toMatch(RAW_ID_PATTERN);

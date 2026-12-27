@@ -39,12 +39,12 @@ export function NoticeBand({
   return (
     <section
       aria-label={noticeBandCopy.regionName}
-      className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
+      className="steady-spacing border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
     >
       <div className={`mx-auto flex w-full flex-wrap items-center justify-end gap-x-3 ${inner}`}>
         <Link
           href={serviceRoute(noticePath(notice.id))}
-          className="flex min-h-14 min-w-0 grow basis-40 items-center gap-1.5 rounded-control py-2 focus-visible:focus-ring md:min-h-target-primary md:gap-3"
+          className="flex min-h-14 min-w-0 grow basis-40 items-center large-text:basis-full gap-1.5 rounded-control py-2 focus-visible:focus-ring md:min-h-target-primary md:gap-3"
         >
           <span className="flex min-w-0 flex-col break-keep md:flex-row md:items-baseline md:gap-x-3">
             <span className="flex flex-wrap items-baseline gap-x-2 text-label md:contents">

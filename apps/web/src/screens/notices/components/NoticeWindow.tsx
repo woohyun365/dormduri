@@ -68,7 +68,7 @@ export function NoticeWindow({
       labelledBy={`${id}-place ${id}-title`}
       onDismiss={onDismiss}
       initialFocusRef={forward}
-      className="md:p-gutter"
+      className="steady-spacing md:p-gutter"
     >
       <div className="mt-auto flex max-h-window w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:max-w-120 md:rounded-sheet md:pb-0">
         <div className="flex shrink-0 items-center justify-between gap-3 rounded-t-sheet border-b border-stroke-subtle bg-layer-basement py-2 pr-2 pl-5 short:py-0">

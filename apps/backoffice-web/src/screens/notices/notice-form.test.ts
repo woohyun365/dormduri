@@ -97,6 +97,13 @@ describe('problems named before a call', () => {
     ]);
   });
 
+  it('asks to shorten the title an older notice kept, on a draft and on a published notice', () => {
+    const titled = (length: number) => ({ ...written, title: ' ' + '가'.repeat(length) + ' ' });
+    expect(draftProblems(titled(50))).toEqual([]);
+    expect(draftProblems(titled(51))).toEqual(['제목을 50자 이내로 줄이세요.']);
+    expect(publishedProblems(titled(51), NOW, NOW)).toEqual(['제목을 50자 이내로 줄이세요.']);
+  });
+
   it('refuses a maintenance that ends when it starts', () => {
     const form = {
       ...written,

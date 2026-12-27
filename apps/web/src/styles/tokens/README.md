@@ -145,6 +145,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 화면 위 창의 높이: `max-h-window`는 화면의 90%(md 이상 85%)이고 창이 서는 층의 남은 자리보다 크지 않습니다. 더 긴 내용은 창 안에서
   스크롤합니다. `dvh`와 `min()`은 token 값이 될 수 없어 `utilities.css`의 `@utility`로 둡니다.
 - 낮은 화면: `short:`는 높이 320px 이하(400% 확대한 화면, 작은 휴대폰을 눕힌 화면)입니다. 화면 위 창의 여백과 머리줄을 줄이는 데만 씁니다.
+- 큰 글자: `large-text:`는 화면 폭이 글자 크기의 17.5배보다 좁을 때(휴대폰에서 글자 설정을 크게 키운 화면)입니다. `steady-spacing`을 단
+  요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 화면 위 창에 씁니다.
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-sheet`(16px). 둥근
   pill은 `rounded-full`입니다.
 - 그림자는 창 틀·카드·떠 있는 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-glow`·

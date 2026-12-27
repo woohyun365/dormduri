@@ -121,11 +121,12 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   붙잡음). 이 Web이 보관한 사본(마지막 성공본)은 이미 시행된 판을 예고로 보일 수 있어 남기지도 쓰지도 않습니다
   (`lastSuccess: 'none'`).
 - 보이는 것: 공개 주소가 있는 처리방침·이용약관만, 처리방침 → 이용약관 순으로 문서마다 한 줄입니다. 줄 고르기와 문구, 띠는 로그인 뒤
-  도착 화면도 함께 써서 `@/screens/ui`에 있습니다(`model/revisionNotices.ts`·`frame/RevisionNoticeBand.tsx`). 줄은 적용일과 문서
-  이름, 그 판으로 가는 link(`/privacy?version=<versionKey>`)이고 문서 이름은 footer 링크 이름과 같습니다(`LandingScreen.test.tsx`가
-  대조). 처리방침 link는 이용약관 link보다 굵습니다(LB-R1). 적용일 표기와 판 주소도 `@/screens/ui/model/`의 공용 함수입니다.
-- 자리와 모양: sticky header 위 전체 폭 띠이고 스크롤하면 사라지며 header는 맨 위에 붙습니다. md(768)부터 문장과 link가 간격을
-  두고 한 줄이고, 그 아래에서는 link가 다음 줄입니다. link는 안에서 끊기지 않습니다(Owner 2026-11-26). 띠가 있어도
+  도착 화면도 함께 써서 `@/screens/ui`에 있습니다(`model/revisionNotices.ts`·`frame/RevisionNoticeBand.tsx`). 줄 전체가 그 판으로
+  가는 link(`/privacy?version=<versionKey>`)이고 '개정 예고', 적용일과 문서 이름을 담습니다. 문서 이름은 footer 링크 이름과
+  같습니다(`LandingScreen.test.tsx`가 대조). 처리방침 줄은 이용약관 줄보다 굵습니다(LB-R1). 적용일
+  표기와 판 주소도 `@/screens/ui/model/`의 공용 함수입니다.
+- 자리와 모양: sticky header 위 전체 폭 띠이고 스크롤하면 사라지며 header는 맨 위에 붙습니다. 줄 모양은 막대 아래 공지 띠와
+  같습니다. md(768)부터 '개정 예고'와 문장이 한 줄이고, 그 아래에서는 문장이 다음 줄입니다(Owner 2026-12-27). 띠가 있어도
   390×844 첫 화면에 첫 화면 고지 두 문장과 가입 행동이 보입니다. 개정 예고가 없으면 Landing은 띠가 없던 때와 같습니다(`Landing/Page` `Default` 전후
   캡처 hash 같음).
 

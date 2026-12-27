@@ -11,7 +11,8 @@ import {
 } from '../notices/contract.js';
 
 /**
- * Backoffice notice API: drafts, publication and what members then read. Text limits are those of the member contract.
+ * Backoffice notice API: drafts, publication and what members then read. Text limits are those of the member contract,
+ * but a title is written shorter than one that is read.
  * A write to a notice that changed since the operator read it, or that its state does not allow (publish a withdrawn
  * notice, discard a published one), is refused with the backoffice error code `conflict`; the screen reads it again.
  */
@@ -28,7 +29,13 @@ const noticeSettingsShape = {
   maintenanceStartsAt: isoDateTimeStringSchema.nullable(),
   maintenanceEndsAt: isoDateTimeStringSchema.nullable(),
 };
-const contentRequestShape = { ...noticeSettingsShape, body: globalNoticeBodySchema };
+/** The longest title an operator writes (notification-inbox NI-R10). An older, longer one is still read whole. */
+export const NOTICE_TITLE_MAX_LENGTH = 50;
+const contentRequestShape = {
+  ...noticeSettingsShape,
+  title: z.string().trim().min(1).max(NOTICE_TITLE_MAX_LENGTH),
+  body: globalNoticeBodySchema,
+};
 /** The planned start. A draft with one is still a draft: only a publish request shows a notice. */
 const plannedStartShape = { publishedAt: isoDateTimeStringSchema.nullable() };
 

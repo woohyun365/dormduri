@@ -28,7 +28,7 @@ test.describe('Landing revision band', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openStory(page);
 
-    const lines = band(page).getByRole('paragraph');
+    const lines = band(page).getByRole('link');
     await expect(lines).toHaveCount(2);
     for (const line of await lines.all()) {
       await expect(line).toBeInViewport({ ratio: 1 });
