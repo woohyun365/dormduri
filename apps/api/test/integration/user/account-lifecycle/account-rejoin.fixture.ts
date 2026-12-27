@@ -118,6 +118,12 @@ export function useAccountRejoinFixture(schemaPrefix: string) {
       });
     },
 
+    seedParticipant(userId: string, seasonId: string) {
+      return suite.prisma.seasonParticipant.create({
+        data: { seasonId, userId, campusCodeSnapshot: 'CHUNCHEON', genderSnapshot: 'M' },
+      });
+    },
+
     async seedSeasonWithdrawal(userId: string, seasonId: string, campus: Campus = 'CHUNCHEON') {
       const now = await suite.prisma.getDatabaseNow();
       await suite.prisma.seasonParticipant.create({

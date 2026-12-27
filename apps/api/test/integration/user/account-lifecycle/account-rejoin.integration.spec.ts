@@ -294,6 +294,25 @@ describe('Account rejoin', () => {
       expect(await copies()).toEqual([]);
     });
 
+    it('차단하기 응답은 상대에게 이어진 차단이 있든 없든 같다', async () => {
+      await fixture.seedSeason('season', { endsInDays: 30 });
+      await fixture.seedBlock(OTHER, MEMBER);
+      await fixture.withdraw(MEMBER);
+      const rejoined = await fixture.signUp(EMAIL);
+      await fixture.seedMember('newcomer');
+      for (const userId of [OTHER, rejoined, 'newcomer']) {
+        await fixture.seedParticipant(userId, 'season');
+      }
+      expect(await copies()).toHaveLength(1);
+
+      const own = ['id', 'blockedUserId', 'blockedAt'];
+      const withCopy = await callBlocks('post', `/${rejoined}`);
+      const withoutCopy = await callBlocks('post', '/newcomer');
+
+      expect(withCopy).toMatchObject({ status: 201, body: { created: true } });
+      expect(without(withCopy, own)).toEqual(without(withoutCopy, own));
+    });
+
     it('이어진 차단이 있는 상대도 새로 차단할 수 있고 원래 차단은 그대로다', async () => {
       const original = await fixture.seedBlock(OTHER, MEMBER);
       await fixture.withdraw(MEMBER);

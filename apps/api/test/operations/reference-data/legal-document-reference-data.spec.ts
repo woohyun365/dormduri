@@ -9,6 +9,7 @@ import {
 } from '@repo/legal-contract';
 import * as legalContract from '@repo/legal-contract';
 import * as legalUtil from '@repo/legal-util';
+import { WITHDRAWAL_RECORDS_EFFECTIVE_AT } from '#compliance/retention/account-carryovers/withdrawal-records-effective-at.js';
 // @ts-expect-error -- seed reference data is plain JS and intentionally imported for regression coverage
 import * as legalSeedData from '../../../prisma/seed-data/reference/legal-document-seed-data.js';
 // @ts-expect-error -- the legal version seed module is plain JS that reads the JSON data files
@@ -780,6 +781,10 @@ describe('legal document reference seed data', () => {
     expect(fifthRest).toEqual(fourthRest);
     expect(changeSummary).not.toBe(fourthSummary);
     expect(String(proposedEffectiveDate) > String(fourthDate)).toBe(true);
+    // What the revision announces starts on the day it applies, not before (DR-R27, DR-R28).
+    expect(WITHDRAWAL_RECORDS_EFFECTIVE_AT).toEqual(
+      new Date(`${String(proposedEffectiveDate)}T00:00:00+09:00`),
+    );
 
     // Every text of the body, table cells included, in document order.
     const beforeTexts = flattenText(fourthSections);
