@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { BackofficeSupportTicketStateResponse } from '@repo/shared/backoffice';
-import { postBff, type BffResult } from '@/client/bff-client';
+import { readBff, type BffResult } from '@/client/bff-client';
 import { useSessionEnd } from '@/client/session-end';
 import { isNewer, type TicketDetail } from './ticket-view';
 
@@ -75,11 +75,11 @@ export function useTicketWatch({
     }
     async function check() {
       const path = `/api/support/tickets/${ticketId}` as const;
-      const state = await postBff<BackofficeSupportTicketStateResponse>(`${path}/state`);
+      const state = await readBff<BackofficeSupportTicketStateResponse>(`${path}/state`);
       if (over || !usable(state)) return;
       // The read is a recorded view: a tab nobody looks at waits with it.
       if (moved(state.data) && seen()) {
-        const latest = await postBff<TicketDetail>(`${path}/latest`);
+        const latest = await readBff<TicketDetail>(`${path}/latest`);
         if (over || !usable(latest)) return;
         take(latest.data);
       }

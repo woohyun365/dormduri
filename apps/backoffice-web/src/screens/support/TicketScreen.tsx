@@ -9,7 +9,7 @@ import {
   type BackofficeSupportTicketReplyRequest,
   type BackofficeSupportTicketResolveRequest,
 } from '@repo/shared/backoffice';
-import { postBff } from '@/client/bff-client';
+import { postBff, readBff } from '@/client/bff-client';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { SelectField, TextAreaField } from '@/ui/fields';
@@ -233,7 +233,7 @@ export function TicketScreen({
   async function readAgain(): Promise<'newer' | 'same' | 'failed'> {
     setBusy('reading');
     setReadFailed(false);
-    const result = await postBff<TicketDetail>(`/api/support/tickets/${ticketId}/read`);
+    const result = await readBff<TicketDetail>(`/api/support/tickets/${ticketId}/read`);
     setBusy(null);
     if (!result.ok) return 'failed';
     watch.restart();

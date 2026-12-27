@@ -69,6 +69,13 @@ const fetchFake = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   });
 });
 
+/** An answer whose connection is lost after its headers. */
+const brokenOff = () =>
+  new Response(
+    new ReadableStream({ start: (stream) => stream.error(new TypeError('network error')) }),
+    { status: 200 },
+  );
+
 let visibility: DocumentVisibilityState;
 const setVisibility = (state: DocumentVisibilityState) => {
   visibility = state;
@@ -239,6 +246,20 @@ describe('the check', () => {
     await pass(300);
     expect(calls).toEqual(['state']);
     expect(answer()).toBeVisible();
+  });
+
+  it('goes on after an answer that broke off', async () => {
+    show();
+    fetchFake.mockImplementationOnce(async () => brokenOff());
+    await pass(10);
+    expect(calls).toEqual([]);
+    fetchFake.mockImplementationOnce(async () => brokenOff());
+    await pass(20);
+    expect(screen.getAllByText(/새 글을 확인하지 못하고 있습니다/u)[0]).toBeVisible();
+    now = after(['지금은 보입니다.']);
+    await pass(40);
+    expect(later()).toHaveLength(1);
+    expect(screen.queryByText(/새 글을 확인하지 못하고 있습니다/u)).toBeNull();
   });
 
   it('leaves a closed inquiry alone: nothing changes it any more', async () => {
@@ -468,6 +489,18 @@ describe('the refresh button', () => {
     await press('새로고침');
     expect(screen.queryByText(/다시 읽지 못했습니다/u)).toBeNull();
     expect(button('새로고침')).toHaveFocus();
+  });
+
+  it('lets the operator go on when the answer broke off', async () => {
+    show();
+    await user.type(answer(), '확인하고 있습니다.');
+    fetchFake.mockImplementationOnce(async () => brokenOff());
+    await press('새로고침');
+    expect(told()).toContain('다시 읽지 못했습니다. 잠시 뒤 새로고침을 누르세요.');
+    await user.type(answer(), ' 잠시만요.');
+    expect(answer()).toHaveValue('확인하고 있습니다. 잠시만요.');
+    await press('답변 보내기');
+    expect(bodies).toHaveLength(1);
   });
 
   it('does not say there is nothing new over a message the operator did not go to', async () => {

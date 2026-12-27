@@ -311,6 +311,22 @@ describe('a decision', () => {
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
+  it('can go on when the read broke off', async () => {
+    show();
+    await choose('결과', 'UPHELD');
+    await userEvent.type(answer(), ANSWER);
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream({ start: (stream) => stream.error(new TypeError('network error')) }),
+        { status: 200 },
+      ),
+    );
+    await press('새로고침');
+    expect(await screen.findByText(READ_FAILED, { selector: '[role=status]' })).toBeInTheDocument();
+    expect(answer()).toHaveValue(ANSWER);
+    expect(screen.getByRole('button', { name: '결정하기' })).toBeEnabled();
+  });
+
   it('is chosen again when another operator took the measure back', async () => {
     show();
     await choose('결과', 'REVOKED');

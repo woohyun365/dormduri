@@ -27,9 +27,18 @@ export const SESSION_ACTIVITY_EVENT = 'backoffice:session-activity';
  */
 export const SESSION_CLOSED_EVENT = 'backoffice:session-closed';
 
+/** The BFF gives the API ten seconds, so past this the answer was lost on the way. */
+const READ_TIMEOUT_MS = 15_000;
+
+/** A read a screen waits in. One that is never answered ends too, which is safe to say only of a read. */
+export function readBff<T>(path: `/api/${string}`): Promise<BffResult<T>> {
+  return postBff<T>(path, undefined, AbortSignal.timeout(READ_TIMEOUT_MS));
+}
+
 export async function postBff<T = undefined>(
   path: `/api/${string}`,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<BffResult<T>> {
   const text = body === undefined ? undefined : JSON.stringify(body);
   // The BFF would stop reading a larger body and answer a generic invalid_request; say the reason instead.
@@ -44,6 +53,7 @@ export async function postBff<T = undefined>(
       body: text,
       credentials: 'same-origin',
       cache: 'no-store',
+      signal,
     });
   } catch {
     return { ok: false, status: 0, code: 'network_error' };
@@ -52,8 +62,15 @@ export async function postBff<T = undefined>(
     window.dispatchEvent(new Event(SESSION_ACTIVITY_EVENT));
   }
   if (response.ok) {
-    const data = response.status === 204 ? undefined : ((await response.json()) as T);
-    return { ok: true, data: data as T };
+    try {
+      const data = response.status === 204 ? undefined : ((await response.json()) as T);
+      return { ok: true, data: data as T };
+    } catch (error) {
+      // The answer broke off on its way, or it came whole and is not JSON.
+      return error instanceof SyntaxError
+        ? { ok: false, status: response.status, code: 'internal_error' }
+        : { ok: false, status: 0, code: 'network_error' };
+    }
   }
   let code: BffErrorCode | 'network_error' = 'internal_error';
   try {

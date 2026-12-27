@@ -7,7 +7,7 @@ import type {
   BackofficeAppealDecisionResponse,
   BackofficeAppealDetailResponse,
 } from '@repo/shared/backoffice';
-import { postBff } from '@/client/bff-client';
+import { postBff, readBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
 import { useRemovedBySessionEnd } from '@/client/session-end';
 import { MeasureTable } from '@/screens/measures/MeasureTable';
@@ -250,7 +250,7 @@ function Appeal({
   async function readAgain() {
     setReading(true);
     setReadFailed(false);
-    const again = await postBff<BackofficeAppealDetailResponse>(`/api/appeals/${ticketId}/read`);
+    const again = await readBff<BackofficeAppealDetailResponse>(`/api/appeals/${ticketId}/read`);
     setReading(false);
     if (!again.ok) return setReadFailed(true);
     noteTicketChange(ticketId, again.data.appeal.statusChangedAt);
