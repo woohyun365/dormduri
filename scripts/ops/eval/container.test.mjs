@@ -1056,7 +1056,7 @@ for (const [name, options, reason] of [
     { forced: true, after: ({ repo }) => rmSync(join(repo, '.git'), { recursive: true }) },
     /index of the copy.*ENOENT/u,
   ],
-  ['the index of the copy is broken', { after: BROKEN_INDEX }, /^git ls-files failed: /u],
+  ['the index of the copy is broken', { after: BROKEN_INDEX }, /^git ls-files failed: \S/u],
   [
     'a repository in the copy has no commit, whatever the index says of it',
     {
@@ -1095,7 +1095,7 @@ for (const [name, options, reason] of [
   });
 
 for (const [name, prepare, reason] of [
-  ['is broken', BROKEN_INDEX, /^git ls-files failed: /u],
+  ['is broken', BROKEN_INDEX, /^git ls-files failed: \S/u],
   ['is missing', ({ repo }) => rmSync(join(repo, '.git/index')), /index of the copy.*ENOENT/u],
 ])
   test(`apply-inputs is an error when the index of the copy ${name}`, (t) => {

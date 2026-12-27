@@ -233,8 +233,7 @@ const indexEntries = (record, options) =>
 
 // The entries of the copy's own index, read from a copy of it in the runner's git directory, so the copy's config has no
 // part in it. They hold the files that .gitignore excludes but the index has (tracked at the base or added with
-// `add -f`). An index that is missing or unreadable is an error: nothing else tells those files. The stages of a merge
-// conflict become one plain entry, since only the paths count here.
+// `add -f`). An index that is missing or unreadable is an error: nothing else tells those files.
 const copyIndexEntries = (record) => {
   const source = join(record.repo, '.git');
   const indexFile = join(record.gitDir, 'copy-index');
@@ -246,12 +245,10 @@ const copyIndexEntries = (record) => {
   } catch (error) {
     throw new InputError(`the index of the copy cannot be read (${error.code})`);
   }
-  return indexEntries(record, { indexFile }).map((entry) =>
-    entry.replace(/^(\S+ \S+) [123]\t/u, '$1 0\t'),
-  );
+  return indexEntries(record, { indexFile });
 };
 
-const entryPath = (entry) => entry.slice(entry.indexOf('\t') + 1);
+const entryPath = (entry) => entry.replace(/^[^\t]*\t/u, '');
 // A directory the index holds as a repository of its own (a gitlink); git looks at no file below such an entry.
 const isRepository = (entry) => entry.startsWith('160000 ');
 // A path and every directory above it.
