@@ -13,6 +13,7 @@ import {
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
+import { phaseOf } from '@/screens/ui/model/loadState';
 import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
   appealCopy,
@@ -77,7 +78,7 @@ export function ReportDetailScreen({
       }
     >
       <LoadStatus
-        status={report.status}
+        status={phaseOf(report)}
         copy={copy.load}
         missing={copy.missing.title}
         onRetry={onRetry}

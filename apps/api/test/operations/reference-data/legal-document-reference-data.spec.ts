@@ -9,6 +9,7 @@ import {
 } from '@repo/legal-contract';
 import * as legalContract from '@repo/legal-contract';
 import * as legalUtil from '@repo/legal-util';
+import { WITHDRAWAL_RECORDS_EFFECTIVE_AT } from '#compliance/retention/account-carryovers/withdrawal-records-effective-at.js';
 // @ts-expect-error -- seed reference data is plain JS and intentionally imported for regression coverage
 import * as legalSeedData from '../../../prisma/seed-data/reference/legal-document-seed-data.js';
 // @ts-expect-error -- the legal version seed module is plain JS that reads the JSON data files
@@ -67,6 +68,7 @@ const FIRST_REVISION_DRAFT_FILES = {
 const PRIVACY_SECOND_REVISION_DRAFT_FILE = 'privacy-policy-second-revision.draft.json';
 const PRIVACY_THIRD_REVISION_DRAFT_FILE = 'privacy-policy-third-revision.draft.json';
 const PRIVACY_FOURTH_REVISION_DRAFT_FILE = 'privacy-policy-fourth-revision.draft.json';
+const PRIVACY_FIFTH_REVISION_DRAFT_FILE = 'privacy-policy-fifth-revision.draft.json';
 // The terms of service revision that adds the steps of a restriction and the appeal procedure (Article 8-2, #1489).
 const TERMS_SECOND_REVISION_DRAFT_FILE = 'terms-of-service-second-revision.draft.json';
 
@@ -212,6 +214,7 @@ describe('legal document reference seed data', () => {
   it('판 seed 목록·이전 판 본문·개정 초안은 code가 아닌 JSON data 파일이고 seed module이 모두 읽는다', () => {
     const files = readdirSync(legalSeedDirectory).sort();
     expect(files).toEqual([
+      'privacy-policy-fifth-revision.draft.json',
       'privacy-policy-first-revision.draft.json',
       'privacy-policy-fourth-revision.draft.json',
       'privacy-policy-historical-2026-06-22.json',
@@ -235,6 +238,7 @@ describe('legal document reference seed data', () => {
         PRIVACY_SECOND_REVISION_DRAFT_FILE,
         PRIVACY_THIRD_REVISION_DRAFT_FILE,
         PRIVACY_FOURTH_REVISION_DRAFT_FILE,
+        PRIVACY_FIFTH_REVISION_DRAFT_FILE,
         TERMS_SECOND_REVISION_DRAFT_FILE,
         'version-seed-rows.json',
       ].sort(),
@@ -750,6 +754,74 @@ describe('legal document reference seed data', () => {
       '재가입 제한용 값',
       '신고·분쟁·제재 대응이나 법령상 보존이 끝나지 않은 탈퇴 계정 기록, 매칭·신고 기록, 대화',
       '답변 안내',
+    ]) {
+      expect(changeSummary, item).toContain(item);
+    }
+  });
+
+  it('처리방침 다섯째 개정 초안은 넷째 개정 초안에서 정한 줄만 다르고 변경 요약이 그 줄을 모두 말한다', () => {
+    const fourth = readDraftFile(PRIVACY_FOURTH_REVISION_DRAFT_FILE);
+    const fifth = readDraftFile(PRIVACY_FIFTH_REVISION_DRAFT_FILE);
+    const importSchema = requireSharedSchema('legalDocumentDraftImportSchema');
+
+    expect(importSchema.safeParse(fifth).success).toBe(true);
+    // New items of processing are a material change (LB-R10).
+    expect(fifth).toMatchObject({
+      kind: LegalDocumentKind.PRIVACY_POLICY,
+      noticeClass: 'SIGNIFICANT',
+      consentRequired: false,
+    });
+    const {
+      changeSummary: fourthSummary,
+      proposedEffectiveDate: fourthDate,
+      sections: fourthSections,
+      ...fourthRest
+    } = fourth;
+    const { changeSummary, proposedEffectiveDate, sections, ...fifthRest } = fifth;
+    expect(fifthRest).toEqual(fourthRest);
+    expect(changeSummary).not.toBe(fourthSummary);
+    expect(String(proposedEffectiveDate) > String(fourthDate)).toBe(true);
+    // What the revision announces starts on the day it applies, not before (DR-R27, DR-R28).
+    expect(WITHDRAWAL_RECORDS_EFFECTIVE_AT).toEqual(
+      new Date(`${String(proposedEffectiveDate)}T00:00:00+09:00`),
+    );
+
+    // Every text of the body, table cells included, in document order.
+    const beforeTexts = flattenText(fourthSections);
+    const afterTexts = flattenText(sections);
+    const count = (texts: string[], text: string) => texts.filter((other) => other === text).length;
+    const only = (texts: string[], others: string[]) =>
+      [...new Set(texts)].filter((text) => count(texts, text) !== count(others, text));
+    // Whole texts, so another change inside one of these lines fails too.
+    expect(only(beforeTexts, afterTexts)).toEqual([
+      '차단, 신고 접수와 검토 결과 알림, 제재(탈퇴로 제재를 피하려는 재가입 제한 포함), 이의 신청, 문의 처리와 답변 안내, 안전한 커뮤니티 운영',
+      '이메일·닉네임을 지운 계정 기록과 거기 이어진 약관 동의, 계정 변경, 안내 메일 발송, 닉네임·학적 변경 기록은 탈퇴 후 3년이 지나면 삭제. 그 계정과 이어진 시즌 참여·대화·문의·신고 기록, 제재 등 운영 조치 기록, 분리 보관한 기록이나 재가입 제한용 값의 보관이 더 남았으면 그 기록이 끝날 때 삭제',
+      '차단이 유지되는 동안 보관하고, 차단을 풀거나 둘 중 한 명이 탈퇴한 때부터 3년 보관 후 삭제',
+      '탈퇴 요청이 수락되면 현재 계정 식별 정보는 즉시 삭제 또는 비식별화하고 복구 이메일은 즉시 삭제하며, 정상 탈퇴 식별 정보는 제한 보존 후 5일 이내 폐기합니다. 로그인·인증·보안 기록도 탈퇴 후 5일 이내 삭제합니다. 신고·분쟁·제재 기록이 있는 계정의 이메일과 로그인·보안 기록은 분리해 탈퇴 후 3년 보관하고, 신고·분쟁·제재 대응이나 법령상 보존이 끝나지 않았으면 끝날 때까지 보관합니다. 탈퇴한 계정의 비식별 기록은 탈퇴 후 3년이 지나면 삭제하고, 그 계정과 이어진 기록의 보관이 더 남았으면 그 기록이 끝날 때 삭제합니다.',
+    ]);
+    expect(only(afterTexts, beforeTexts)).toEqual([
+      '차단, 신고 접수와 검토 결과 알림, 제재(탈퇴한 뒤 다시 가입해 제재나 차단을 피하는 일을 막는 조치 포함), 이의 신청, 문의 처리와 답변 안내, 안전한 커뮤니티 운영',
+      '탈퇴할 때 고른 이유의 건수로 서비스 개선점 확인',
+      '다시 가입한 계정에 이을 기록',
+      '탈퇴한 계정에 제재나 임시조치 이력, 검토 중인 신고(탈퇴한 뒤 접수된 신고 포함), 다른 회원이 건 차단, 끝나지 않은 시즌의 참여 철회가 있을 때만 남기는 대조용 값(이메일을 알아볼 수 없게 바꾼 값), 탈퇴한 계정과 다시 가입한 계정의 번호',
+      '탈퇴 이유(선택)',
+      '탈퇴할 때 고른 이유의 기간별 건수. 누가 언제 골랐는지는 남기지 않음',
+      '이메일·닉네임을 지운 계정 기록과 거기 이어진 약관 동의, 계정 변경, 안내 메일 발송, 닉네임·학적 변경 기록은 탈퇴 후 3년이 지나면 삭제. 그 계정과 이어진 시즌 참여·대화·문의·신고 기록, 제재 등 운영 조치 기록, 분리 보관한 기록, 재가입 제한용 값이나 다시 가입한 계정에 이을 기록의 보관이 더 남았으면 그 기록이 끝날 때 삭제',
+      '같은 이메일로 다시 가입한 계정에 제재 이력, 다른 회원이 건 차단, 끝나지 않은 시즌의 참여 철회를 이으려고 따로 보관하고, 이을 기록이 모두 끝나면 삭제(길어도 탈퇴 후 3년)',
+      '건수를 모은 기간이 끝난 뒤 3년 보관 후 삭제',
+      '차단이 유지되는 동안 보관하고, 차단을 풀거나 둘 중 한 명이 탈퇴한 때부터 3년 보관 후 삭제. 다른 회원이 건 차단은 차단된 회원이 탈퇴한 뒤 같은 이메일로 다시 가입한 계정에도 이어지며, 원래 차단과 함께 끝남',
+      '탈퇴 요청이 수락되면 현재 계정 식별 정보는 즉시 삭제 또는 비식별화하고 복구 이메일은 즉시 삭제하며, 정상 탈퇴 식별 정보는 제한 보존 후 5일 이내 폐기합니다. 로그인·인증·보안 기록도 탈퇴 후 5일 이내 삭제합니다. 신고·분쟁·제재 기록이 있는 계정의 이메일과 로그인·보안 기록은 분리해 탈퇴 후 3년 보관하고, 신고·분쟁·제재 대응이나 법령상 보존이 끝나지 않았으면 끝날 때까지 보관합니다. 탈퇴한 계정의 비식별 기록은 탈퇴 후 3년이 지나면 삭제하고, 그 계정과 이어진 기록의 보관이 더 남았으면 그 기록이 끝날 때 삭제합니다. 탈퇴한 계정에 제재나 임시조치 이력, 검토 중인 신고(탈퇴한 뒤 접수된 신고 포함), 다른 회원이 건 차단, 끝나지 않은 시즌의 참여 철회가 있으면 같은 이메일로 다시 가입한 계정에 잇기 위한 대조용 값을 따로 보관하고, 이을 기록이 모두 끝나면 삭제합니다(길어도 탈퇴 후 3년).',
+    ]);
+
+    // A published summary is final (LB-R6), so it names every changed line.
+    for (const item of [
+      '제재 이력',
+      '다른 회원이 건 차단',
+      '끝나지 않은 시즌의 참여 철회',
+      '이메일을 알아볼 수 없게 바꾼 대조용 값과 계정 번호',
+      '길어도 탈퇴 후 3년',
+      '탈퇴할 때 이유',
+      '기간별 건수',
     ]) {
       expect(changeSummary, item).toContain(item);
     }

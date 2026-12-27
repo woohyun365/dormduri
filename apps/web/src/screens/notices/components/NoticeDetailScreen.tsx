@@ -13,7 +13,7 @@ import {
 } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ListPane } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
 import {
@@ -23,6 +23,7 @@ import {
   noticesCopy,
 } from '../model/noticeCopy';
 import { noticeTone, type NoticeDetail, type NoticePage } from '../model/noticeRows';
+import { NoticeBody } from './NoticeBody';
 import { NoticeRows } from './NoticeRows';
 
 /** Reading one notice: its read's state, or none to show (ended, taken down or never there). */
@@ -83,7 +84,7 @@ export function NoticeDetailScreen({
       }
     >
       <LoadStatus
-        status={notice.status}
+        status={phaseOf(notice)}
         copy={copy.load}
         missing={copy.missing.title}
         onRetry={onRetry}
@@ -116,12 +117,7 @@ export function NoticeDetailScreen({
           {notice.value.maintenance ? (
             <p className="font-medium">{maintenanceTime(notice.value.maintenance)}</p>
           ) : null}
-          {notice.value.body.split(/\n{2,}/).map((paragraph, index) => (
-            // The paragraphs keep the body's own order, so their place is their key.
-            <p key={index} className="whitespace-pre-line">
-              {paragraph}
-            </p>
-          ))}
+          <NoticeBody body={notice.value.body} />
           {notice.value.updatedAt ? (
             <p className="text-label text-fg-muted">{copy.updated(notice.value.updatedAt)}</p>
           ) : null}

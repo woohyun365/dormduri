@@ -1,5 +1,6 @@
 import { loadCopy } from '../../ui/model/loadCopy';
 import { serviceInquiryAddress } from '../../ui/model/serviceNotices';
+import { withdrawalNotices } from '../../ui/model/withdrawalNotices';
 
 // The restricted member's page (/restricted): what the measure is, why, until when, the one appeal and the ways that
 // stay open. Nothing of the reporter, the report, the severity or the operator's note (incident-enforcement.md).
@@ -55,8 +56,9 @@ export const withdrawalCopy = {
   facts: {
     review:
       '운영팀이 확인하고 10일 안에 처리하거나, 바로 처리할 수 없으면 처리 예정일을 알려 드립니다.',
-    identity: '닉네임·프로필·생활 패턴을 바로 알아볼 수 없게 처리합니다. 되돌릴 수 없습니다.',
+    identity: withdrawalNotices.identity,
     records: '제재 기록과 이의 신청은 처리방침이 정한 기간 동안 따로 보관합니다.',
+    rejoin: withdrawalNotices.rejoin,
   },
   suspended: '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없습니다',
   banned: '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없습니다',

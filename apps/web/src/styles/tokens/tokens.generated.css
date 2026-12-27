@@ -113,6 +113,15 @@
   }
 }
 
+@media (max-width: 17.5rem) {
+  [data-spacing='steady'] {
+    --spacing: 4px;
+    --spacing-gutter: 20px;
+    --spacing-target-min: 24px;
+    --spacing-target-primary: 44px;
+  }
+}
+
 [data-palette='dark'] {
   --color-layer-basement: #0b0d18;
   --color-layer-default: #12152a;

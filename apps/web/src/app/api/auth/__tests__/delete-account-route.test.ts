@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBffRequest, firstFetchInit, firstFetchInput, stubJsonFetch } from '@/test/bff-route';
 import { POST as deleteAccount } from '../delete-account/route';
 
-// Phase B6 account deletion BFF (D-AST6 BR-Q7): only the re-entered password goes to `POST /api/users/me/delete`
-// with the member's access token. A refusal passes only the safe error fields, and the auth cookies are cleared
+// Phase B6 account deletion BFF (D-AST6 BR-Q7): only the re-entered password, with the reason for leaving when the
+// member chose one, goes to `POST /api/users/me/delete` with the member's access token. A refusal passes only the safe error fields, and the auth cookies are cleared
 // exactly when the API accepts the deletion.
 
 const ACCESS_TOKEN = `v1.delete-access.${'a'.repeat(43)}`;
@@ -60,7 +60,22 @@ describe('account deletion BFF route', () => {
     expectAuthCookiesCleared(response);
   });
 
+  it('고른 탈퇴 이유가 있으면 비밀번호와 함께 넘긴다', async () => {
+    const fetchMock = stubJsonFetch(ACCEPTED, 201);
+
+    const response = await deleteAccount(
+      deletionRequest({ password: 'pass1234', reason: 'PRIVACY_CONCERN' }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(JSON.parse(String(firstFetchInit(fetchMock).body))).toEqual({
+      password: 'pass1234',
+      reason: 'PRIVACY_CONCERN',
+    });
+  });
+
   it.each([
+    ['보기에 없는 탈퇴 이유가 든 body', { password: 'pass1234', reason: 'something-else' }],
     ['다른 field가 섞인 body', { password: 'pass1234', userId: 'someone-else' }],
     ['비밀번호가 빈 body', { password: '' }],
     ['비밀번호가 없는 body', {}],

@@ -1,20 +1,20 @@
-import type { Route } from 'next';
-import type { MouseEventHandler, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
-import { cardShapeFromMd, DocumentBackground, HomeLink, PageTrail } from '@/screens/ui/frame';
-import { crumbs } from '@/screens/ui/nav';
+import { cardShapeFromMd, DocumentBackground, PageTrail, ServiceBar } from '@/screens/ui/frame';
+import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 
 // K. The account screens as pages of the signed-in service (Owner 2026-12-09 "K 설정
-// 두 열로 하되, Main 겉틀이 정해질 때 달라져야 할 듯해"): a bar on top with the logo, standing
-// in for the signed-in header whose design belongs to the Main screens (the work that opens Main looks at the bar
-// and the menu's place again). Under it the screen's card, frame A's (frameLayout). With an account menu, from lg the menu
+// 두 열로 하되, Main 겉틀이 정해질 때 달라져야 할 듯해"): the service's bar on top, with the
+// same logo and links at the same place as on every other signed-in page (the work that opens Main looks at the bar and
+// the menu's place again). Under it the screen's card, frame A's (frameLayout). With an account menu, from lg the menu
 // sits left of the card, the two as one centered 704px group, and below lg it is not drawn. The settings hub leads to
 // every account page, so the way up over the card names it at every width.
 export function AccountFrame({
   children,
   menu,
   back = false,
+  unreadCount,
   palette = 'auto',
 }: {
   /** The screen's column (FormColumn). */
@@ -23,13 +23,18 @@ export function AccountFrame({
   menu?: ReactNode;
   /** The way up to the settings hub over the card. */
   back?: boolean;
+  /** The unread notifications the bar's bell shows. */
+  unreadCount?: number;
   palette?: AuthPalette;
 }) {
   const { className, ...root } = authRootProps(palette);
   const groupWidth = menu ? accountGroupWidth : '';
   return (
     <div {...root} className={`${className} min-h-svh`}>
-      <AccountBar />
+      <ServiceBar
+        homeHref={AUTH_ARRIVAL_PATH}
+        actions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
+      />
       <div className={`px-gutter lg:px-10 ${accountPageMargin}`}>
         <div className={`mx-auto flex w-full max-w-110 gap-10 ${groupWidth}`}>
           {menu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}
@@ -54,31 +59,5 @@ const accountPageMargin =
   'py-8 md:max-lg:[@media(min-height:37.5rem)]:py-section lg:[@media(min-height:50rem)]:py-section lg:[@media(min-height:37.5rem)_and_(max-height:49.99rem)]:py-6';
 const accountCard = `${cardShapeFromMd} md:max-lg:[@media(min-height:37.5rem)]:p-10 lg:[@media(min-height:50rem)]:p-10 lg:[@media(min-height:37.5rem)_and_(max-height:49.99rem)]:p-6`;
 
-/**
- * The menu and card group's width from lg (w-56 menu, gap-10, the 440px card). The bar on top of every account
- * screen takes it too, and so do the arrival screen's bar and revision band, so the logo stays where it is from the
- * arrival screen to the account pages (Owner 2026-12-14 visual review); below lg every screen is the 440px
- * column.
- */
-export const accountGroupWidth = 'lg:w-176 lg:max-w-none';
-
-// The bar on top of the account screens with the logo home (the arrival screen for a signed-in member), over the
-// column's width and from lg over the menu and card group's. The screen after leaving
-// keeps the same bar over its picture card, which stays in the middle.
-export function AccountBar({
-  homeHref = AUTH_ARRIVAL_PATH,
-  onHomeClick,
-}: {
-  /** Where the logo goes; the screen after leaving, no longer signed in, names the landing. */
-  homeHref?: Route;
-  /** Runs before the logo's link is followed (the screen after leaving goes home with a full load instead). */
-  onHomeClick?: MouseEventHandler<HTMLAnchorElement>;
-}) {
-  return (
-    <header className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10">
-      <div className={`mx-auto flex h-14 w-full max-w-110 items-center ${accountGroupWidth}`}>
-        <HomeLink href={homeHref} onClick={onHomeClick} />
-      </div>
-    </header>
-  );
-}
+/** The menu and card group's width from lg (w-56 menu, gap-10, the 440px card); below lg the card is the 440px column. */
+const accountGroupWidth = 'lg:w-176 lg:max-w-none';

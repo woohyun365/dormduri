@@ -29,14 +29,9 @@ export class DatabaseHealthCheck implements HealthReadinessCheck {
         !row ||
         typeof row.epochSeconds !== 'number' ||
         !Number.isFinite(row.epochSeconds) ||
-        row.failedCount === null ||
         row.incompleteCount === null
       ) {
         return this.down('MIGRATION_BASELINE_UNAVAILABLE', startedAtMs);
-      }
-
-      if (toNumber(row.failedCount) > 0) {
-        return this.down('MIGRATION_BASELINE_FAILED', startedAtMs);
       }
 
       if (toNumber(row.incompleteCount) > 0) {
@@ -68,7 +63,6 @@ export class DatabaseHealthCheck implements HealthReadinessCheck {
       | 'DATABASE_UNAVAILABLE'
       | 'DATABASE_TIMEOUT'
       | 'MIGRATION_BASELINE_UNAVAILABLE'
-      | 'MIGRATION_BASELINE_FAILED'
       | 'MIGRATION_BASELINE_INCOMPLETE',
     startedAtMs: number,
   ): HealthReadinessCheckResult {

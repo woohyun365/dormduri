@@ -5,6 +5,7 @@ import {
   recoveryEmailDeleteResponseSchema,
   recoveryEmailSaveResponseSchema,
   recoveryEmailStatusResponseSchema,
+  type AccountDeletionReason,
   type AccountDeletionRequestAccepted,
   type AuthSessionDevice,
   type RecoveryEmailStatusResponse,
@@ -177,13 +178,16 @@ export const accountApi = {
 
   // A success status whose body is not the contract is still an accepted deletion (`acceptedUnreadableAnswer`); a
   // refusal whose body is not JSON stays the refusal it is.
-  deleteAccount: (password: string): Promise<AccountResult<AccountDeletionRequestAccepted>> =>
+  deleteAccount: (
+    password: string,
+    reason?: AccountDeletionReason,
+  ): Promise<AccountResult<AccountDeletionRequestAccepted>> =>
     withSessionRenewal(async () => {
       const { status, data, retryAfterSeconds } = await duringLoginChange(() =>
         requestJson<Body>('/api/auth/delete-account', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password }),
+          body: JSON.stringify({ password, reason }),
         }),
       );
       if (status >= 400) return refusalOf(status, data, retryAfterSeconds);

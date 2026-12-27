@@ -42,8 +42,13 @@ export function AppealDecisionForm({
 }) {
   const decisions = openDecisions(measure);
   const [picked, setPicked] = useState<AppealDecision | ''>('');
-  // With one way to end it there is nothing to choose.
-  const decision = decisions.length === 1 ? decisions[0]! : picked;
+  // With one way to end it there is nothing to choose. The appeal read again may no longer offer what was picked.
+  const decision =
+    decisions.length === 1
+      ? decisions[0]!
+      : decisions.includes(picked as AppealDecision)
+        ? picked
+        : '';
   const sanction = measure?.record === 'SANCTION' ? measure : null;
   const [replacement, setReplacement] = useState(() => emptyMeasure(sanction?.reason));
   const [note, setNote] = useState('');
@@ -81,7 +86,7 @@ export function AppealDecisionForm({
             label="결과"
             required
             disabled={pending}
-            value={picked}
+            value={decision}
             aria-describedby="appeal-decision-effect"
             onChange={(event) => setPicked(event.target.value as AppealDecision)}
           >
@@ -95,7 +100,7 @@ export function AppealDecisionForm({
             ))}
           </SelectField>
           <p id="appeal-decision-effect" className="text-caption text-fg-muted">
-            {picked === '' ? null : decisionEffect(picked, measure)}
+            {decision === '' ? null : decisionEffect(decision, measure)}
           </p>
         </div>
       )}

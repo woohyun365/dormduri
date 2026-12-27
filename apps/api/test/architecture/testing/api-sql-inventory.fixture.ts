@@ -54,7 +54,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"AuthMailOutboxEvent"/i,
-      /ORDER\s+BY\s+"availableAt"\s+ASC,\s*"createdAt"\s+ASC,\s*"id"\s+ASC/i,
+      /ORDER\s+BY\s+\("mailKind"\s+=\s+'LEGAL_REVISION_NOTICE'\)\s+ASC,\s*"availableAt"\s+ASC,\s*"createdAt"\s+ASC,\s*"id"\s+ASC/i,
       /LIMIT\s+\$4/i,
       skipLockedPattern,
       /"lockedAt"\s+=\s+\$1/i,
@@ -203,6 +203,33 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'archive jobs that succeeded after their identity anchor went are taken in bounded unlocked batches, deleted and counted in the same statement.',
   }),
   sqlEntry({
+    path: 'prisma/sql/carryUserBlocks.sql',
+    owner: 'safety/blocks',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /INSERT\s+INTO\s+"UserBlock"\s+AS\s+carried/i,
+      /block\."blockedUserId"\s+=\s+ANY\(\$1::text\[\]\)/i,
+      /block\."carriedFromBlockId"\s+IS\s+NULL/i,
+      /block\."unblockedAt"\s+IS\s+NULL/i,
+      /blocker\."deletedAt"\s+IS\s+NULL/i,
+    ],
+    rationale:
+      'a sign-up copies the blocks other members still hold in one statement that also runs with nothing to copy; the generated client has no INSERT … SELECT.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/carrySeasonWithdrawals.sql',
+    owner: 'matching/season-participants/account-rejoin',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /participant\."userId"\s+=\s+ANY\(\$1::text\[\]\)/i,
+      /season\."seasonEndDate"\s+>=\s+\(\$3::timestamptz\s+AT\s+TIME\s+ZONE\s+'Asia\/Seoul'\)::date/i,
+      /ON\s+CONFLICT\s+\("seasonId",\s*"userId"\)\s+DO\s+NOTHING/i,
+      /INSERT\s+INTO\s+"SeasonParticipantLifecycleEvent"/i,
+    ],
+    rationale:
+      'a sign-up carries the withdrawals of running seasons and their events in one statement that also runs with nothing to carry, so the number of statements stays the same.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeDueRetainedVaultObjects.sql',
     owner: 'compliance/retention/application',
     category: 'worker-claim',
@@ -250,6 +277,39 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     ],
     rationale:
       'registration-block disposal deletes bounded blocks once they end, with the email hash they kept, and records the count in the same statement; only an earlier step of the same sweep changes a block, so it takes no row lock.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeEndedAccountCarryovers.sql',
+    owner: 'compliance/retention/account-carryovers',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"AccountCarryover"\s+carryover/i,
+      /carryover\."keepUntil"\s+<=\s+\$1/i,
+      /OR\s+NOT\s+\(\s*EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"Sanction"/i,
+      /ORDER\s+BY\s+carryover\."keepUntil"\s+ASC,\s*carryover\.id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"AccountCarryover"\s+carryover\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'the links of withdrawn accounts go, with the email hash they kept, at their end or once nothing is left to carry, and the count is recorded in the same statement; only the sweep deletes them, so it takes no row lock.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeEndedMemberFeedback.sql',
+    owner: 'engagement/member-feedback/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"MemberFeedbackPeriod"/i,
+      /"endsOn"\s+<\s+\(\$1::timestamptz\s+AT\s+TIME\s+ZONE\s+'Asia\/Seoul'\)::date/i,
+      /ORDER\s+BY\s+"endsOn"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"MemberFeedbackPeriod"\s+period\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'feedback periods go with their counts three years after their last day and the count is recorded in the same statement; an ended period is never written again, so it takes no row lock (the worker has no UPDATE grant there).',
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldContentMeasures.sql',
@@ -591,8 +651,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     requiredPatterns: [
       /EXTRACT\s*\(\s*EPOCH\s+FROM\s+CURRENT_TIMESTAMP\s*\)/i,
       /FROM\s+"_prisma_migrations"/i,
-      /COUNT\(\*\)\s+FILTER\s+\(WHERE\s+rolled_back_at\s+IS\s+NOT\s+NULL\)::int\s+AS\s+"failedCount"/i,
-      /finished_at\s+IS\s+NULL[\s\S]+rolled_back_at\s+IS\s+NULL/i,
+      /COUNT\(\*\)\s+FILTER\s+\(\s*WHERE\s+finished_at\s+IS\s+NULL\s+AND\s+rolled_back_at\s+IS\s+NULL\s*\)::int\s+AS\s+"incompleteCount"/i,
     ],
     rationale:
       'health readiness checks connectivity, DB time, and migration metadata through one generated TypedSQL query.',

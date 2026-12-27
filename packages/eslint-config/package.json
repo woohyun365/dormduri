@@ -6,6 +6,7 @@
   "sideEffects": false,
   "files": [
     "base.mjs",
+    "context-graph",
     "next.mjs",
     "vitest.mjs",
     "playwright.mjs"
@@ -15,9 +16,15 @@
   },
   "exports": {
     "./base": "./base.mjs",
+    "./context-graph": "./context-graph/context-graph.ts",
+    "./context-imports": "./context-graph/context-imports.mjs",
     "./next": "./next.mjs",
     "./vitest": "./vitest.mjs",
     "./playwright": "./playwright.mjs"
+  },
+  "dependencies": {
+    "prettier": "catalog:",
+    "typescript": "catalog:"
   },
   "nx": {
     "tags": [

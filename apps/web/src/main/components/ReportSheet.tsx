@@ -39,9 +39,7 @@ export function ReportSheet({ isOpen, onClose, onSubmit }: ReportSheetProps) {
           onClick={handleSubmit}
           disabled={!selectedReason}
           className={`w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors ${
-            selectedReason
-              ? 'bg-red-500 text-white hover:bg-red-600'
-              : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+            selectedReason ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-gray-200 text-gray-400'
           }`}
         >
           신고하기

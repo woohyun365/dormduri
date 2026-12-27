@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { RoleAssignmentStore } from '../../src/access-control/roles/role-assignment.store.js';
+import { RoleAssignmentStore } from '#operator/access-control/roles/role-assignment.store.js';
 import {
   issueOutOfBandPasswordReset,
   revokeOwner,
-} from '../../src/admin-identity/owner-recovery/owner-recovery.js';
-import { AdminSessionService } from '../../src/admin-identity/session/admin-session.service.js';
-import { AdminAuditWriter } from '../../src/audit/admin-audit-writer.js';
-import { OutOfBandOwnerActions } from '../../src/operations/out-of-band-owner-actions.js';
+} from '#operator/admin-identity/owner-recovery/owner-recovery.js';
+import { AdminSessionService } from '#operator/admin-identity/session/admin-session.service.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import { OutOfBandOwnerActions } from '#operations/out-of-band-owner-actions.js';
 import {
   bearer,
   bootstrapOwner,

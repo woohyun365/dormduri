@@ -67,6 +67,7 @@ describe('RetentionSweepService', () => {
       'retention-case',
       'retention-access-log',
       'registration-block',
+      'account-carryover',
       'data-disposal-record',
     ]);
   });

@@ -17,7 +17,11 @@ export default function ReportDetailPageClient({ id }: { id: string }) {
   const unreadCount = useUnreadNotifications(page.signedIn);
   const sendAway = useSendAway(path);
   const read = useCallback((signal: AbortSignal) => safetyApi.report(id, signal), [id]);
-  const { state, retry } = usePageRead(read, { when: page.signedIn, onRefused: sendAway });
+  const { state, retry } = usePageRead(read, {
+    keep: { name: `report:${id}` },
+    when: page.signedIn,
+    onRefused: sendAway,
+  });
 
   return (
     <GatedPage page={page}>

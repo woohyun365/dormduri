@@ -4,7 +4,7 @@
 
 ## Public boundary
 
-외부 domain production code는 seasons 내부 runtime/operations 구현을 직접 import하지 않는다. 현재 시즌 문맥이 필요한 도메인은 기본적으로 `SEASON_CONTEXT_PORT` / `SeasonContextPort`를 사용한다. 단, campus 운영 여부와 current season context를 함께 projection해야 하는 read-model/policy path는 stable helper `runtime/campus-service-state.query.ts`만 직접 사용할 수 있다. 이 helper를 새로 쓸 수 있는 곳은 matching 안 module이다. matching 위 context는 port만 쓰고, 아래 context(user 등)는 port도 새로 import하지 않는다. `account-lifecycle`은 자기 port로 시즌 문맥을 받고 `season-participants`가 이 port를 써서 답한다. `social-safety`의 차단 판정이 이 helper를 직접 import하는 한 줄은 context graph 기준선에 남은 위반이다([API README 모듈 경계](../../../README.md#9-모듈-경계)).
+외부 domain production code는 seasons 내부 runtime/operations 구현을 직접 import하지 않는다. 현재 시즌 문맥이 필요한 도메인은 기본적으로 `SEASON_CONTEXT_PORT` / `SeasonContextPort`를 사용한다. 단, campus 운영 여부와 current season context를 함께 projection해야 하는 read-model/policy path는 stable helper `runtime/campus-service-state.query.ts`만 직접 사용할 수 있다. 이 helper를 새로 쓸 수 있는 곳은 matching 안 module이다. matching 위 context는 port만 쓰고, 아래 context(user 등)는 port도 새로 import하지 않는다. `account-lifecycle`은 자기 port로 시즌 문맥을 받고 `season-participants`가 이 port를 써서 답한다. 차단 판정은 `season-participants`의 `ports/block-participation.port.ts`가 답한다([API README 모듈 경계](../../../README.md#9-모듈-경계)).
 
 - `SeasonsModule`: public current season route와 runtime/cache/operations provider wiring을 제공한다. 사용자 API에는 시즌 운영 route가 없다.
 - `GET /api/seasons/current?campus=...`: 운영 캠퍼스의 사용자용 current season snapshot을 반환한다.
@@ -27,7 +27,7 @@
 - `application/`: `SeasonsService` facade와 해당 regression spec. Controller-facing shape와 `SEASON_CONTEXT_PORT` 구현을 제공하되 Prisma/query/policy ownership을 갖지 않는다.
 - `errors/`: user-facing seasons error contract. Controller/operations command가 같은 error mapper를 공유한다.
 - `ports/`: 외부 도메인-facing season context port와 current season context type/helper export surface. 외부 도메인은 `runtime/`을 직접 import하지 않는다.
-- `runtime/`: current season context query, campus service-state query, dormitory match window query, Prisma repository, season state policy, current season response mapper, normalized runtime row type. 대부분 Seasons module 내부 구현 상세이며, `campus-service-state.query.ts`만 users current-user projection과 profile/social-safety read-model policy의 stable cross-domain helper로 허용한다.
+- `runtime/`: current season context query, campus service-state query, dormitory match window query, Prisma repository, season state policy, current season response mapper, normalized runtime row type. Seasons module 내부 구현 상세이며, `campus-service-state.query.ts`만 matching context의 다른 module(`bookmarks`·`matches`·`public-profiles`·`season-participants`)이 함께 쓴다. 다른 context는 `runtime/`을 import하지 않고 `seasons.module.ts`와 `ports/`만 쓴다(`apps/api/context-manifest.json`).
 - `operations/`: schedule/override command, repository, audit repository, mapper, validation policy와 `SeasonOperationalMetricsService`를 소유한다. 사용자 session은 운영 권한을 주지 않아 이 command를 부르는 HTTP route가 없고, 운영 경로는 백오피스가 운영자 신원·권한·감사와 함께 둔다. `season-metric.definitions.ts`는 같은 SeasonsModule에서 기록하는 runtime current-query와 operations metric의 module-level catalog다. Mutation과 audit append는 같은 transaction 안에서 수행한다.
 - `cache/`: request/method-level current season context memoization helper. Cache instance를 명시적으로 넘긴 logical operation 안에서만 재사용하며 process/Redis cache가 아니다.
 - `platform/time/kst-date.ts`: season-neutral KST local-date helper. `season.utils.ts` root forwarding file은 두지 않는다.
@@ -55,7 +55,7 @@ Import 방향과 다른 context에 여는 공개 entry는 `apps/api/test/archite
 - Root production TypeScript file은 `seasons.controller.ts`, `seasons.module.ts`만 허용한다.
 - `SeasonsService`와 `seasonsErrors`는 root forwarding export 없이 각각 `application/`, `errors/`가 소유한다.
 - `SeasonsService`는 facade delegation 위주이며 direct Prisma query, query shape, reference time resolution을 소유하지 않는다.
-- External production code는 `matching/seasons/operations/**`, `matching/seasons/application/**`, `matching/seasons/errors/**`를 직접 import하지 않는다. `matching/seasons/runtime/**` 중 cross-domain 직접 import는 `campus-service-state.query.ts`로만 제한한다.
+- External production code는 `matching/seasons/operations/**`, `matching/seasons/application/**`, `matching/seasons/errors/**`를 직접 import하지 않는다. `matching/seasons/runtime/**`은 matching context의 다른 module만, 그중 `campus-service-state.query.ts`만 직접 import한다.
 - External production code는 `SEASON_CONTEXT_PORT` / `SeasonContextPort`로 current season context를 소비한다.
 - Operations code는 request cache slice를 import하지 않는다. Admin mutation과 request memoization boundary를 분리한다.
 - `season.utils.ts`와 `season.types.ts` root helper surface는 두지 않는다.

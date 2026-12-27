@@ -56,7 +56,7 @@ export function Button({
     <button
       ref={ref}
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-control font-semibold ${wrap ? 'text-left' : 'whitespace-nowrap'} disabled:cursor-not-allowed disabled:opacity-60 ${pad} ${TONES[tone]} focus-ring ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-control font-semibold ${wrap ? 'text-left' : 'whitespace-nowrap'} disabled:opacity-60 ${pad} ${TONES[tone]} focus-ring ${className}`}
       {...props}
     />
   );

@@ -51,7 +51,7 @@ export function MatchingTabError({
           <div className="mt-5 flex items-center md:mt-0 md:w-40">
             <button
               type="button"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-(--knu-primary) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--knu-primary-hover) disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-(--knu-primary) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--knu-primary-hover) disabled:opacity-60"
               onClick={() => void handleRetry()}
               disabled={retrying}
             >

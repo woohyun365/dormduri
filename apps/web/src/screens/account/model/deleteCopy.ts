@@ -1,4 +1,6 @@
+import type { AccountDeletionReason } from '@repo/account-contract';
 import { requestCopy } from '../../ui/model/requestCopy';
+import { withdrawalNotices } from '../../ui/model/withdrawalNotices';
 
 // The words of leaving the service (src/screens/account/README.md). What happens afterwards is said as what the
 // service does (Owner 2026-12-09); a member in a season is told why they cannot leave now and when they can
@@ -9,9 +11,10 @@ export const deleteCopy = {
   title: '탈퇴하기',
   factsTitle: '탈퇴하면 다음과 같이 처리합니다',
   facts: {
-    identity: '닉네임·프로필·생활 패턴을 바로 알아볼 수 없게 처리합니다. 되돌릴 수 없습니다.',
+    identity: withdrawalNotices.identity,
     chats: "주고받은 채팅은 지우지 않으며, 상대에게는 '탈퇴한 사용자'로 표시됩니다.",
     records: '신고·분쟁처럼 법령과 처리방침이 정한 사유가 있으면 필요한 기록을 따로 보관합니다.',
+    rejoin: withdrawalNotices.rejoin,
   },
   seasonBlocked: {
     title: '시즌 참여 중에는 탈퇴할 수 없습니다.',
@@ -27,6 +30,28 @@ export const deleteCopy = {
   passwordEmpty: '비밀번호를 입력해 주세요.',
   wrongPassword: '비밀번호가 일치하지 않아요.',
   submit: '탈퇴하기',
+  // The question before leaving (Owner 2026-12-26), short: the facts are on the page under it.
+  confirm: {
+    title: '탈퇴하시겠습니까?',
+    detail: '탈퇴하면 되돌릴 수 없습니다.',
+    cancel: '취소',
+    submit: '탈퇴하기',
+  },
+  // Why the member leaves (Owner 2026-12-27), one of eight or none, asked with the question. The service only counts it.
+  reason: {
+    label: '탈퇴하는 이유(선택)',
+    clearHint: '고른 이유를 다시 누르면 해제돼요.',
+    options: {
+      NO_LONGER_NEEDED: '더 이상 필요하지 않아요',
+      RARELY_USED: '자주 쓰지 않아요',
+      NO_SUITABLE_MEMBER: '마음에 맞는 회원이 없어요',
+      HARD_TO_USE: '사용하기 불편해요',
+      FREQUENT_ERRORS: '오류가 자주 생겨요',
+      UNCOMFORTABLE_WITH_MEMBER: '다른 회원 때문에 불편했어요',
+      PRIVACY_CONCERN: '개인정보가 걱정돼요',
+      OTHER: '그 밖의 이유',
+    } satisfies Record<AccountDeletionReason, string>,
+  },
   submitting: '탈퇴를 처리하고 있어요.',
   // After leaving, what the service did (every device's login ended) and what stays open (the same school email
   // signs up again), under the thanks, one line each.

@@ -16,9 +16,7 @@ describe('DatabaseHealthCheck', () => {
     const prisma = {
       $queryRawTyped: vi
         .fn()
-        .mockResolvedValue([
-          { epochSeconds: databaseNow.getTime() / 1_000, failedCount: 0, incompleteCount: 0 },
-        ]),
+        .mockResolvedValue([{ epochSeconds: databaseNow.getTime() / 1_000, incompleteCount: 0 }]),
     };
     const check = new DatabaseHealthCheck(prisma as never);
 
@@ -34,11 +32,7 @@ describe('DatabaseHealthCheck', () => {
 
   it.each([
     [
-      { epochSeconds: databaseNow.getTime() / 1_000, failedCount: 1, incompleteCount: 0 },
-      'MIGRATION_BASELINE_FAILED',
-    ],
-    [
-      { epochSeconds: databaseNow.getTime() / 1_000, failedCount: 0, incompleteCount: 1 },
+      { epochSeconds: databaseNow.getTime() / 1_000, incompleteCount: 1 },
       'MIGRATION_BASELINE_INCOMPLETE',
     ],
     [undefined, 'MIGRATION_BASELINE_UNAVAILABLE'],

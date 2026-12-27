@@ -52,7 +52,7 @@ export class CreateBlockCommand {
         await this.repository.appendBlockedEvent({ client: tx, block, now });
         await this.sideEffectService.applyBlockCreated({
           tx,
-          seasonId: target.viewerContext.seasonContext.season.id,
+          seasonId: target.seasonId,
           blockerUserId: input.authUser.id,
           blockedUserId: target.targetUserId,
           sourceBlockId: block.id,

@@ -3,7 +3,7 @@ import { secondaryButton } from '@/screens/ui/controls';
 import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
 import { settingsCopy } from '../model/settingsCopy';
 import { settingsSections, type SettingsAccount } from '../model/settingsRows';
@@ -34,7 +34,7 @@ export function SettingsScreen({
   const ready = account.status === 'ready' ? account.value : null;
   const recovery = ready?.recoveryEmail;
   // Both reads fill one box, so it is read until both have answered.
-  const status = recovery === 'loading' ? recovery : account.status;
+  const status = recovery === 'loading' ? recovery : phaseOf(account);
   const first = useFirstReading(status === 'loading');
   const pending = logout === 'pending';
   return (

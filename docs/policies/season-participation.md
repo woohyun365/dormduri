@@ -70,7 +70,7 @@ Signup/auth는 season profile을 생성하지 않는다. 사용자는 시즌 기
 
 | 시점                                            | canonical owner                                                                      | 정책                                                                                                                                                                                                                                    |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| signup/auth                                     | `UserAccount`, `UserPasswordCredential`, `UserProfileBasics`, `UserDisplayIdentity`  | 계정과 nickname identity만 생성. profile orchestration 없음. Auth API는 lifestyle/condition/intro/profile object를 받지 않음                                                                                                            |
+| signup/auth                                     | `UserAccount`, `UserPasswordCredential`, `UserProfileBasics`, `UserDisplayIdentity`  | 계정과 nickname identity만 생성. 탈퇴 전 계정이 끝나지 않은 시즌의 참여를 철회했으면 그 철회 기록도 생성(IE-R10). profile orchestration 없음. Auth API는 lifestyle/condition/intro/profile object를 받지 않음                           |
 | `SEASON_OPEN`/`SEASON_MATCHING` registration 전 | `SeasonParticipantProfile` current draft                                             | create/edit 가능. history row를 만들지 않고 `updatedAt`만 갱신                                                                                                                                                                          |
 | registration finalize                           | `SeasonParticipant` + `SeasonParticipantProfile` + `SeasonParticipantProfileHistory` | complete lifestyle/condition, account academic identity, season additional profile, 저장된 valid dormitory selection draft를 같은 transaction에서 확정하고, current row를 final/read-only로 잠근 뒤 `SEASON_REGISTRATION` snapshot 생성 |
 | registration 이후                               | `SeasonParticipantProfile` final/read-only                                           | 해당 season의 current aggregate로 유지. profile 전체 잠금. optional additional fields도 함께 잠금                                                                                                                                       |
@@ -101,14 +101,14 @@ Signup/auth는 season profile을 생성하지 않는다. 사용자는 시즌 기
 
 시즌 참여 등록 이후의 off-ramp는 **계정 삭제 pending 처리**가 아니라 **시즌 참여 철회(de-registration)** 로 처리한다.
 
-| 항목              | 정책                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 허용 상태         | `SEASON_OPEN`, `SEASON_MATCHING`                                                                                                                       |
-| 불가 상태         | `SEASON_POST_MATCH`                                                                                                                                    |
-| 확정 상대 보유 시 | live `ActiveMatch`가 있으면 철회 불가                                                                                                                  |
-| 철회 후 재참여    | 같은 season에서 `WITHDRAWN` / `DECLINED` / `withdrawnAt` 이력이 있으면 기본 거부. 예외 정책은 별도 이슈                                                |
-| 처리 의미         | 시즌 참여자 current state를 `WITHDRAWN` 계열로 종료하고, 미결 request/비매칭 thread를 withdrawn reason으로 정리                                        |
-| 철회 후 탐색      | 미등록 viewer와 동일하게 `CAMPUS_MERGED` summary browse는 허용. `SAME_BUILDING_ONLY`는 등록 철회 안내/empty list만 제공하고 detail/action scope는 제한 |
+| 항목              | 정책                                                                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 허용 상태         | `SEASON_OPEN`, `SEASON_MATCHING`                                                                                                                                 |
+| 불가 상태         | `SEASON_POST_MATCH`                                                                                                                                              |
+| 확정 상대 보유 시 | live `ActiveMatch`가 있으면 철회 불가                                                                                                                            |
+| 철회 후 재참여    | 같은 season에서 `WITHDRAWN` / `DECLINED` / `withdrawnAt` 이력이 있으면 기본 거부. 탈퇴한 뒤 같은 이메일로 다시 가입한 계정도 같음(IE-R10). 예외 정책은 별도 이슈 |
+| 처리 의미         | 시즌 참여자 current state를 `WITHDRAWN` 계열로 종료하고, 미결 request/비매칭 thread를 withdrawn reason으로 정리                                                  |
+| 철회 후 탐색      | 미등록 viewer와 동일하게 `CAMPUS_MERGED` summary browse는 허용. `SAME_BUILDING_ONLY`는 등록 철회 안내/empty list만 제공하고 detail/action scope는 제한           |
 
 계정 삭제 요청은 retention/de-identification 이벤트이고, 시즌 참여 철회와 같은 상태 전이가 아니다. 현재 시즌에 등록 중인 사용자의 계정 삭제 요청은 수락하지 않으며, 먼저 시즌 참여 철회가 가능한지 안내받거나 시즌 종료 후 다시 삭제를 요청해야 한다. 이용이 정지된 회원의 탈퇴를 운영자가 실행할 때([incident-enforcement.md](./incident-enforcement.md) `IE-R8`)는, 회원이 철회할 수 있는 때와 같은 조건에서 운영자가 시즌 참여를 먼저 철회한다.
 
@@ -118,11 +118,11 @@ Signup/auth는 season profile을 생성하지 않는다. 사용자는 시즌 기
 
 `SeasonParticipantLifecycleEvent`는 event sourcing/read-model rebuild를 위한 canonical 상태 저장소가 아니라 운영/audit/debugging용 append-only trace다. 현재 제품 구현은 실제 mutation owner가 있는 전이에 한해 아래 event를 같은 transaction boundary에서 남긴다.
 
-| event       | owner                               | 의미                                                                                                            |
-| ----------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `JOINED`    | current season participant backfill | 운영 캠퍼스/current season에 대해 eligible user의 participant container row가 생성됨                            |
-| `ACTIVATED` | registration finalize               | complete profile + valid dormitory selection + account identity가 확정되어 registration 완료 상태가 됨          |
-| `WITHDRAWN` | de-registration command             | 사용자가 시즌 참여 철회를 완료하거나 운영자의 탈퇴 실행이 대신 철회하고 pending match/chat side effect가 정리됨 |
+| event       | owner                               | 의미                                                                                                                                                                                                      |
+| ----------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `JOINED`    | current season participant backfill | 운영 캠퍼스/current season에 대해 eligible user의 participant container row가 생성됨                                                                                                                      |
+| `ACTIVATED` | registration finalize               | complete profile + valid dormitory selection + account identity가 확정되어 registration 완료 상태가 됨                                                                                                    |
+| `WITHDRAWN` | de-registration command             | 사용자가 시즌 참여 철회를 완료하거나 운영자의 탈퇴 실행이 대신 철회하고 pending match/chat side effect가 정리됨. 다시 가입한 계정에 탈퇴 전 철회가 이어질 때도 남김(행위자 `SYSTEM`, 이유 `CARRIED_OVER`) |
 
 Lifecycle event metadata는 allowlist key만 저장한다. Raw lifestyle/profile body, internal audit payload, stack trace, email, token 같은 민감값/PII는 저장하지 않는다.
 
@@ -263,3 +263,4 @@ Roommate-search의 `ACTIONABLE_DETAIL_DISCOVERY` purpose는 신규 후보 discov
 | 2026-12-11 | 가입이 만드는 table 목록을 계정 row 분할(`UserAccount`·비밀번호 자격 증명·프로필 기본 정보)에 맞췄다(규칙 뜻은 같음)                                                                                                                                                                                                                                                                                                                                                                                                                                                         | #1194              |
 | 2026-12-24 | 이용이 제한된 회원의 탈퇴를 운영자가 실행할 때 시즌 참여를 먼저 철회하는 조건과, `WITHDRAWN` event가 그 철회도 뜻한다는 것을 적었다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                                              | #1482              |
 | 2026-12-25 | 운영자가 실행하는 탈퇴의 대상을 이용이 정지된 회원으로 고쳤다(정지된 회원도 로그인함, Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 2026-12-27 | 다시 가입한 계정에 탈퇴 전 계정의 시즌 참여 철회가 이어지는 것(`IE-R10`)을 재참여 기준, 가입이 만드는 것과 `WITHDRAWN` event에 적었다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                                            | #1565              |

@@ -47,6 +47,8 @@ export type DevicesScreenProps = {
   onRetry: () => void;
   onAskOthers: () => void;
   onConfirmOthers: () => void;
+  /** The unread notifications the bar's bell shows. */
+  unreadCount?: number;
   palette?: AuthPalette;
 };
 
@@ -70,6 +72,7 @@ export function DevicesScreen({
   onRetry,
   onAskOthers,
   onConfirmOthers,
+  unreadCount,
   palette = 'auto',
 }: DevicesScreenProps) {
   const copy = devicesCopy;
@@ -78,7 +81,12 @@ export function DevicesScreen({
   useFocusRequest(focus, { notice: noticeRef });
 
   return (
-    <AccountFrame palette={palette} back menu={<AccountMenu current="devices" />}>
+    <AccountFrame
+      palette={palette}
+      back
+      menu={<AccountMenu current="devices" />}
+      unreadCount={unreadCount}
+    >
       <FormColumn titleRef={titleRef} title={copy.title} description={copy.description}>
         <LoadAnnouncement
           status={list.status}

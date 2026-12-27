@@ -95,11 +95,15 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   table 소유자 권한으로 지우므로 권한을 주지 않는다. UPDATE가 없는 table은 `FOR UPDATE`로 잠글 수 없어 DELETE 문장이
   기한 조건을 다시 적어 스스로 고른다([data-retention.md](../../docs/policies/data-retention.md)). 제재·임시조치 장부(`Sanction`·`ContentMeasure`)도
   3년 뒤 이 role이 지우고, 재가입 제한 `RegistrationBlock`은 신고가 끝나거나 조치가 풀린 뒤 다시 맞추는 열(`reason`·`sanctionId`·`blockedUntil`)만 UPDATE한다.
+  다시 가입한 계정에 이을 기록 `AccountCarryover`는 이 role이 만들고 지우고 고치지는 않는다. 회원 의견은 기간(`MemberFeedbackPeriod`)의 id·끝 날짜 SELECT와 DELETE만 받고, 딸린
+  건수(`MemberFeedbackCount`)는 cascade로 지워지므로 권한이 없다.
 - `app_runtime`: 보안 사건·신고 사건·차단 사건·닉네임·학적 변경·시즌 참여·매칭·대화 상태 전이 기록은 SELECT·INSERT만 받는다.
   고치거나 지우는 제품 code는 worker 연결의 탈퇴 archive뿐이다. 공개 FAQ(`SupportFaqArticle`·`SupportFaqPlacement`)는 SELECT만
   받는다. 처음 문안은 migration이 넣고 쓰는 것은 백오피스 API이며 사용자 API는 읽기만 한다. 공지(`GlobalNotice`)도 SELECT만, 회원이 닫은 공지 기록
   (`NoticeDismissal`)은 SELECT·INSERT만 받는다. 금칙어 사전(`ModerationTerm`)도 SELECT만 받는다. 기본 사전은 배포의 reference 단계가 넣고 운영 금칙어는
   백오피스 API가 쓴다. 닉네임 검토 기록(`NicknameReviewItem`) 권한은 없다. 탈퇴할 때 `retention_worker`가 지운다.
+  `AccountCarryover`는 대조하는 열의 SELECT와 새 계정 id·이은 시각의 UPDATE만 받는다. 회원 의견은 기간과 건수의 SELECT·INSERT와 기간의 끝 날짜, 건수의 UPDATE를 받고
+  DELETE는 없다.
 - `retention_disclosure`: 백오피스 API의 disclosure 연결(`dormduri_backoffice_disclosure`)만 쓴다. `ArchiveJob` 밖 RRPD table을 읽고
   열람 기록을 더한다(append-only). 보존을 걸고 풀려고 case와 hold 둘을 INSERT하고 case의 `reviewDueAt`, hold의 `holdReason`·
   `holdUntil`·`releasedAt`·`releaseReason`, 식별 anchor·보관 객체의 `disposeAfter`(그리고 `updatedAt`)만 UPDATE한다. DELETE와 RRPD 밖
@@ -128,6 +132,8 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`다. 코드 hash·메일 본문·요청 IP(`requestIpKey`) 열은 열지 않는다. 보안
   기록의 요청 IP·browser hash(`requestIpHash`·`userAgentHash`)·session·metadata와 학업 변경 기록의 단과대·출생 연도 열은 열지 않는다.
   Prisma는 고르지 않아도 행 `id`를 함께 읽으므로 `id`도 넣는다. `UserDisplayIdentity.updatedAt`은 닉네임 재검사가 닉네임이 바뀌었는지 볼 때 쓴다.
+  다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`는 두 계정 id와 보관 끝 열만 읽고 이메일 hash는 열지 않는다. 회원 의견의 기간과 건수(`MemberFeedbackPeriod`·`MemberFeedbackCount`)는
+  회원을 가리키지 않아 SELECT를 받는다.
 - `backoffice_runtime`의 회원 접속 끝내기 권한: `AuthSession`은 끝나지 않은 session을 고르는 열(`id`·`userId`·`revokedAt`·`expiresAt`)의 SELECT와
   종료 시각 열(`revokedAt`·`updatedAt`)의 UPDATE, `AuthSecurityEvent`·`AccountChangeEvent`는 쓰는 열의 INSERT다. token hash와 기기 이름 열은 열지
   않는다.
@@ -135,7 +141,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   두 열과 `resetReason`·`updatedAt`의 UPDATE이고, 계정 변경 기록은 위의 INSERT를 함께 쓴다. 회원이 시즌에 등록한 적이 있는지와 그 학년도를 보려고
   `SeasonParticipant`(`id`·`userId`·`seasonId`)·`SeasonParticipantProfileHistory`(`id`·`participantId`·`source`)·`Season`(`id`·`academicYear`)을
   읽는다. 이 기능은 시즌 프로필 내용을 읽지 않고, 단과대·출생 연도·캠퍼스·성별 열은 열지 않는다.
-- `backoffice_runtime`의 신고·제재 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/reports`·`src/sanctions`가 쓰는 것뿐):
+- `backoffice_runtime`의 신고·제재 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/safety/reports`·`src/safety/sanctions`가 쓰는 것뿐):
   - 신고: `ReportCase`는 목록·상세에 쓰는 열의 SELECT와 상태 열(`status`·`reviewStartedAt`·`closedAt`·`resolution`·`updatedAt`)의 UPDATE,
     `ReportCaseEvent`는 INSERT, 시즌 이름과 종료일은 `Season`의 열 SELECT다.
   - 제재 장부: `Sanction`·`ParticipantVisibilityHold`·`ContentMeasure`는 SELECT·INSERT와 끝낼 때 쓰는 열의 UPDATE다. 제재는 철회 열
@@ -232,10 +238,15 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 실패 처리:
 
 - 2~5 어느 단계든 실패하면(outbox 확인 포함) rollout하지 않고 이전 container가 계속 돈다. 자동 복원은 없다. 사람이 원인을 본다.
-- migration 실패: `_prisma_migrations`의 실패 행과 log, 부분 적용 여부를 확인한다(Prisma가 migration마다
-  transaction으로 감싸는지 공식 문서 근거가 없어 부분 적용을 가정한다). 손으로 되돌렸으면
+- migration 실패: `_prisma_migrations`의 실패 행과 log, 부분 적용 여부를 확인한다. Prisma는 migration을 transaction으로 감싸지
+  않아 실패한 문장 앞의 변경이 남는다(PostgreSQL 18.7과 Prisma 7.10.1에서 확인). 실패 행이 남은 동안 API의 `/health/ready`는
+  503(`MIGRATION_BASELINE_INCOMPLETE`)이고, 그대로 다시 배포해도 P3009로 멈춘다. 손으로 되돌렸으면
   `prisma migrate resolve --rolled-back`, 손으로 끝냈으면 `--applied`를 실행하고 고친 migration으로 다시 배포한다
   (forward-fix). 데이터가 망가졌을 때만 2의 시각으로 PITR한다.
+  - 표시하면 `/health/ready`가 바로 200으로 돌아오고, 고친 migration을 적용한 뒤에도 200이다. 표시한 실패 행은 기록으로 남고
+    readiness는 세지 않는다.
+  - readiness는 표시만 보고 실제 schema는 보지 않는다. 남은 변경을 다 되돌리지 않고 `--rolled-back`으로 표시하면 200이 되지만 다음
+    배포가 같은 migration에서 다시 멈출 수 있다. 표시하기 전에 schema를 앞 판과 대조한다.
 - reference data 실패: 한 transaction이라 실패하면 아무 행도 바뀌지 않는다. 원인(대개 같은 commit의 migration과 seed SQL의
   불일치)을 고쳐 다시 배포한다. 적용된 뒤 다시 돌려도 같은 행이 된다.
 - grant·smoke 실패: SQL이나 표를 고쳐 같은 run을 다시 돌린다. grant 적용은 한 transaction이라 실패하면 아무 권한도

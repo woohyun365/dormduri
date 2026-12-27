@@ -29,6 +29,8 @@ export const seasonParticipantLifecycleReasons = [
   'SEASON_REGISTRATION_FINALIZED',
   'USER_DEREGISTERED',
   'OPERATOR_ACCOUNT_DELETION',
+  // Written by carrySeasonWithdrawals.sql for an account signed up again.
+  'CARRIED_OVER',
 ] as const;
 
 export type SeasonParticipantLifecycleReason = (typeof seasonParticipantLifecycleReasons)[number];

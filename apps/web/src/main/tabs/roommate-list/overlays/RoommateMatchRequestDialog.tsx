@@ -141,7 +141,7 @@ function RoommateMatchRequestForm({
         <button
           type="submit"
           disabled={submitting || Boolean(blockedMessage)}
-          className={`rounded-2xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed ${
+          className={`rounded-2xl px-4 py-3 text-sm font-semibold ${
             blockedMessage
               ? 'bg-amber-50 text-amber-700 disabled:opacity-100'
               : 'bg-(--knu-primary) text-white disabled:opacity-60'
@@ -153,7 +153,7 @@ function RoommateMatchRequestForm({
           type="button"
           disabled={submitting}
           onClick={onClose}
-          className="rounded-2xl border border-(--knu-border) bg-white px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-2xl border border-(--knu-border) bg-white px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) disabled:opacity-60"
         >
           취소
         </button>

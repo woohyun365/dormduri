@@ -11,9 +11,10 @@ import {
   pickAuthMutationResponseBody,
 } from '@/app/api/_bff/auth';
 
-// Account deletion (`POST /api/users/me/delete`): only the re-entered password goes upstream. A refusal passes only
-// the safe error fields, like the other auth routes. Once the API accepts the deletion (a 2xx answer) the auth
-// cookies are cleared, also when the accepted body is not the contract: the account is gone either way.
+// Account deletion (`POST /api/users/me/delete`): only the re-entered password goes upstream, with the reason for
+// leaving when the member chose one. A refusal passes only the safe error fields, like the other auth routes. Once the
+// API accepts the deletion (a 2xx answer) the auth cookies are cleared, also when the accepted body is not the
+// contract: the account is gone either way.
 export async function POST(request: NextRequest) {
   const parsed = await parseStrictJsonRequest(
     request,

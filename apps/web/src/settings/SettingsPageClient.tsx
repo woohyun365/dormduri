@@ -14,6 +14,7 @@ import {
 } from '@/screens/settings';
 import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { useMember } from './hooks/useMember';
+import { recoveryEmailKeep } from './keptReads';
 import { GatedPage } from '@/components/GatedPage';
 
 // The settings hub's controller (/settings). Logging out is the arrival screen's: it cuts a session check still
@@ -26,6 +27,7 @@ export default function SettingsPageClient() {
   const unreadCount = useUnreadNotifications(page.signedIn);
   const [logout, setLogout] = useState<LogoutState>('idle');
   const { state: recovery } = usePageRead(accountApi.readRecoveryEmail, {
+    keep: recoveryEmailKeep,
     when: page.signedIn && logout !== 'pending',
   });
 
@@ -42,6 +44,8 @@ export default function SettingsPageClient() {
     else {
       setLogout('failed');
       allowRecord();
+      // The check it cut never answered, and the page still waits for it.
+      if (session.status === 'loading') session.retry();
     }
   }
 

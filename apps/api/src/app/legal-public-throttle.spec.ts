@@ -13,9 +13,11 @@ import { LegalReconsentCommand } from '#compliance/legal/commands/legal-reconsen
 import { LegalConsentController } from '#compliance/legal/legal-consent.controller.js';
 import { LegalController } from '#compliance/legal/legal.controller.js';
 
-// The production default of the shared per-address limit (auth.config DEFAULT_AUTH_THROTTLE_LIMIT, 60 a minute) with
-// the global guard the API registers (AuthLoginThrottlerGuard). The API does not trust forwarding headers yet, so
-// every Web server-side reading arrives from one address and counts against one bucket (D-LC17).
+// The production default of the shared route limit (auth.config DEFAULT_AUTH_THROTTLE_LIMIT) with the global guard that
+// counts a public route, or a request without a session, by address against it (AuthLoginThrottlerGuard). A request that
+// carries a session gets another address limit there, and a guard this spec leaves out counts a signed-in member against
+// the route limit by account (AccountRequestThrottlerGuard, AU-R165). The Web renders public pages from its own address,
+// so without the exemption all visitors' pages would count against one bucket (D-LC17).
 const PRODUCTION_LIMIT = 60;
 
 const apps: INestApplication[] = [];
@@ -89,8 +91,9 @@ describe('legal public reading and the shared per-address limit', () => {
     expect(statuses.filter((status) => status !== 200)).toEqual([]);
   });
 
-  // The signup screen reads the bundle and members record reconsent through BFF routes that forward the visitor address;
-  // the old active document endpoint has no Web caller. They keep the shared limit.
+  // They keep the shared limit. The signup screen reads the bundle through a BFF route that forwards the visitor address,
+  // and the old active document endpoint has no Web caller: both are public and count by address. Reconsent counts by
+  // account for a signed-in member (AU-R165) and by address without a session, as here.
   it.each([
     ['active bundle', '/api/legal/documents/active-bundle'],
     ['old active document', '/api/legal/documents/PRIVACY_POLICY/active'],

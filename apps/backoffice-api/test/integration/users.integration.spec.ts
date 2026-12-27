@@ -236,11 +236,10 @@ describe('backoffice member lookup', () => {
     });
 
     it('counts searches and opened members together and raises the bulk view alert past 30 an hour', async () => {
-      const target = await member();
       const before = await bulkViews();
       for (let index = 0; index < 15; index += 1) {
         await lookup({ nickname: 'nobody', purpose: PURPOSE }).expect(404);
-        await detail(target.id).expect(200);
+        await detail((await member()).id).expect(200);
       }
       expect(await bulkViews()).toBe(before);
       await lookup({ nickname: 'nobody', purpose: PURPOSE }).expect(404);

@@ -15,16 +15,16 @@ import type {
   ModerationTermWriteResponse,
   NicknameRecheck,
 } from '@repo/shared/backoffice';
-import { adminActor, type AdminAuditWriter } from '../audit/admin-audit-writer.js';
+import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import { nextPageAfter, pageCursor } from '../platform/http/keyset-page.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import type { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import type { NicknameRecheckRunner } from './nickname-recheck.js';
 
 /** One write to the word list: who asks and why. */

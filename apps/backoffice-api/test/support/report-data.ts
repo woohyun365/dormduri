@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@repo/database/client';
-import { BackofficePrismaClient } from '../../src/platform/database/backoffice-prisma.js';
+import { BackofficePrismaClient } from '#platform/database/backoffice-prisma.js';
 import { adminDatabaseUrl, type IntegrationSandbox } from './integration-database.js';
 
 const HOUR_MS = 60 * 60 * 1_000;

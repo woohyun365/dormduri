@@ -38,10 +38,13 @@ afterEach(() => vi.unstubAllGlobals());
 // The band every service page under a layout stands on (/notices, /support, /me, /settings, /notifications).
 describe('ServiceNotices', () => {
   it('stands the most pressing notice under the bar and opens no window', async () => {
-    stubNotices({ banner: [bundle([notice('a'), notice('b', { severity: 'CRITICAL' })])] });
+    const bff = stubNotices({
+      banner: [bundle([notice('a'), notice('b', { severity: 'CRITICAL' })])],
+    });
     render(page(true));
-    expect(await screen.findByRole('region', { name: '공지' })).toHaveTextContent('중요·공지 b');
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(await screen.findByRole('region', { name: '공지' })).toHaveTextContent('중요 공지 b');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(bff.texts()).toEqual([]);
   });
 
   it('reads the bundle again on every page change, and the record only for a new notice', async () => {

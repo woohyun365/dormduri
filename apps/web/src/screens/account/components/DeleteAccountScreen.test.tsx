@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { accountMenuCopy } from '../model/accountCopy';
 import { deleteCopy } from '../model/deleteCopy';
@@ -20,12 +20,19 @@ vi.mock('next/image', () => ({
 }));
 
 function renderScreen(props: Partial<DeleteAccountScreenProps> = {}) {
-  const handlers = { onChange: vi.fn(), onSubmit: vi.fn() };
+  const handlers = {
+    onChange: vi.fn(),
+    onSubmit: vi.fn(),
+    onReasonChange: vi.fn(),
+    onConfirm: vi.fn(),
+    onCancel: vi.fn(),
+  };
   render(
     <DeleteAccountScreen
       password="sample-password"
       result={null}
       blocked={false}
+      reason={null}
       submitting={false}
       focus={null}
       {...handlers}
@@ -39,6 +46,13 @@ const submitButton = () => screen.getByRole('button', { name: deleteCopy.submit 
 
 // Leaving the service (Owner 2026-12-09).
 describe('DeleteAccountScreen', () => {
+  // The question gives its history entry back after it closes (useBackDismiss); the last case must not end before that.
+  afterEach(async () => {
+    cleanup();
+    await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
+    await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
+  });
+
   it('says what the service does afterwards, each in its own row, then takes the password again', () => {
     const { onSubmit } = renderScreen();
 
@@ -96,12 +110,106 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('holds the button while the request runs', () => {
-    const { onSubmit } = renderScreen({ submitting: true });
+  it('asks once more in a window, whose two buttons answer it', () => {
+    const { onSubmit, onConfirm, onCancel } = renderScreen({ confirming: true });
 
-    expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(submitButton());
+    const question = screen.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    // The page's button is off behind the window, so only one '탈퇴하기' looks ready to press.
+    const pageButton = screen
+      .getAllByRole('button', { name: deleteCopy.submit })
+      .find((button) => !question.contains(button))!;
+    expect(pageButton).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(pageButton);
     expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole('button', { name: deleteCopy.confirm.submit }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(question).getByRole('button', { name: deleteCopy.confirm.cancel }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells every member the same line on signing up again', () => {
+    renderScreen();
+
+    expect(screen.getByRole('region', { name: deleteCopy.factsTitle })).toHaveTextContent(
+      deleteCopy.facts.rejoin,
+    );
+  });
+
+  it('asks why in the window only: one of eight, or none', () => {
+    const { onReasonChange, onConfirm } = renderScreen({ confirming: true });
+
+    const group = screen.getByRole('radiogroup', { name: deleteCopy.reason.label });
+    expect(screen.getByRole('alertdialog')).toContainElement(group);
+    expect(group).toHaveAccessibleDescription(deleteCopy.reason.clearHint);
+    const choices = within(group).getAllByRole('radio');
+    expect(choices.map((choice) => (choice as HTMLInputElement).labels?.[0]?.textContent)).toEqual(
+      Object.values(deleteCopy.reason.options),
+    );
+    for (const choice of choices) expect(choice).not.toBeChecked();
+    expect(within(group).queryByRole('textbox')).toBeNull();
+
+    fireEvent.click(within(group).getByRole('radio', { name: deleteCopy.reason.options.OTHER }));
+    expect(onReasonChange).toHaveBeenCalledExactlyOnceWith('OTHER');
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('takes the chosen reason back when it is pressed again, and changes it when another is', () => {
+    const { onReasonChange } = renderScreen({ confirming: true, reason: 'OTHER' });
+
+    const choice = screen.getByRole('radio', { name: deleteCopy.reason.options.OTHER });
+    expect(choice).toBeChecked();
+    fireEvent.click(choice);
+    expect(onReasonChange).toHaveBeenCalledExactlyOnceWith(null);
+    fireEvent.click(screen.getByRole('radio', { name: deleteCopy.reason.options.RARELY_USED }));
+    expect(onReasonChange).toHaveBeenLastCalledWith('RARELY_USED');
+  });
+
+  // Browsers send no click for Space on a radio that is on (jsdom has no such rule), so the key itself takes it back.
+  it('takes the chosen reason back with Space too', () => {
+    const { onReasonChange } = renderScreen({ confirming: true, reason: 'OTHER' });
+
+    const choice = screen.getByRole('radio', { name: deleteCopy.reason.options.OTHER });
+    fireEvent.keyUp(choice, { key: 'Tab' });
+    expect(onReasonChange).not.toHaveBeenCalled();
+    // Not prevented, the browser would take the press as choosing it again.
+    expect(fireEvent.keyUp(choice, { key: ' ' })).toBe(false);
+    expect(onReasonChange).toHaveBeenCalledExactlyOnceWith(null);
+    const other = screen.getByRole('radio', { name: deleteCopy.reason.options.RARELY_USED });
+    expect(fireEvent.keyUp(other, { key: ' ' })).toBe(true);
+    expect(onReasonChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask why on the page, nor of a member in the season', () => {
+    renderScreen({ blocked: true });
+
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+
+  it('keeps the reason as it was while the request runs', () => {
+    renderScreen({ confirming: true, reason: 'OTHER', submitting: true });
+
+    for (const choice of screen.getAllByRole('radio')) expect(choice).toBeDisabled();
+    expect(screen.getByRole('radio', { name: deleteCopy.reason.options.OTHER })).toBeChecked();
+  });
+
+  it('holds the page button and both answers of the question while the request runs', () => {
+    const { onSubmit, onConfirm, onCancel } = renderScreen({ confirming: true, submitting: true });
+
+    const question = screen.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    const answers = within(question).getAllByRole('button');
+    expect(answers).toHaveLength(2);
+    const pageButton = screen
+      .getAllByRole('button', { name: deleteCopy.submit })
+      .find((button) => !question.contains(button))!;
+    for (const button of [pageButton, ...answers]) {
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(button);
+    }
+    fireEvent(question, new Event('cancel', { cancelable: true }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(within(question).getByRole('status')).toHaveTextContent(deleteCopy.submitting);
   });
 
   it('after leaving says it is done, what the service did, and offers only the way home', () => {

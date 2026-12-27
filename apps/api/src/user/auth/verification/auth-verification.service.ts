@@ -163,13 +163,23 @@ export class AuthVerificationService {
     return this.maybeSendCode('CHANGE_PASSWORD', emailNormalized, true, requestIpOrContext);
   }
 
-  /** The member typed the address; the code is bound to that member from issue (AU-R159). */
+  /**
+   * The member typed the address; the code is bound to that member from issue, and keeps whether the member agreed to the
+   * optional consent with it (AU-R159).
+   */
   async maybeSendRecoveryEmailCode(
     emailNormalized: string,
-    userId: string,
+    member: { userId: string; consented: boolean },
     requestIpOrContext: string | null | AuthRequestContext,
   ): Promise<GenericErrorResponse> {
-    return this.maybeSendCode('RECOVERY_EMAIL', emailNormalized, true, requestIpOrContext, userId);
+    return this.maybeSendCode(
+      'RECOVERY_EMAIL',
+      emailNormalized,
+      true,
+      requestIpOrContext,
+      member.userId,
+      member.consented,
+    );
   }
 
   /**
@@ -196,6 +206,7 @@ export class AuthVerificationService {
     userExists: boolean,
     requestIpOrContext: string | null | AuthRequestContext,
     issuedForUserId: string | null = null,
+    recoveryEmailConsent = false,
   ): Promise<GenericErrorResponse> {
     const startedAt = Date.now();
     const requestContext = this.normalizeRequestContext(requestIpOrContext);
@@ -227,6 +238,7 @@ export class AuthVerificationService {
             purpose,
             requestContext,
             issuedForUserId,
+            recoveryEmailConsent,
           )
         : null;
 
@@ -328,6 +340,7 @@ export class AuthVerificationService {
     purpose: VerificationCodePurpose,
     requestContext: AuthRequestContext,
     issuedForUserId: string | null,
+    recoveryEmailConsent: boolean,
   ) {
     const ttlSeconds = VERIFICATION_CODE_TTL_BY_PURPOSE[purpose];
     const code = generateVerificationCode();
@@ -354,6 +367,7 @@ export class AuthVerificationService {
       requestIpKey: this.toRequestIpKey(this.normalizeRequestIp(requestContext.requestIp ?? null)),
       emailEnvelope,
       eligibleUserId: issuedForUserId,
+      recoveryEmailConsent,
     };
   }
 

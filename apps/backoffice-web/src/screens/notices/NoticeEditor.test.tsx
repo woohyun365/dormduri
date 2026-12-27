@@ -190,6 +190,17 @@ describe('a save', () => {
     expect(title()).toHaveValue('다른 제목');
   });
 
+  it('shows the long title of an older notice whole and asks to shorten it before a save', async () => {
+    const older = '가'.repeat(51);
+    show({ ...noticeLive, title: older });
+    expect(title()).toHaveValue(older);
+    expect(title()).toHaveAccessibleDescription('51 / 50자');
+    await userEvent.type(screen.getByRole('textbox', { name: '요약' }), ' 더');
+    await userEvent.click(button('게시한 공지 고치기')!);
+    expect(await screen.findByText(/제목을 50자 이내로 줄이세요\./u)).toBeVisible();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('changes a live notice after a passkey, and sends no start', async () => {
     fetchMock
       .mockResolvedValueOnce(failed(403, 'reauthentication_required'))

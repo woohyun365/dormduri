@@ -6,7 +6,7 @@ import {
   validateAuthPasswordBlocklistReference,
 } from '#user/auth/credentials/password-policy/password-blocklist.reference.js';
 import { authPasswordBlocklistSize } from '#user/auth/credentials/password-policy/password-blocklist.lookup.js';
-import { importedPaths, readManifest } from '../../contexts/context-graph.support.js';
+import { importedPaths, readManifest } from '@repo/eslint-config/context-graph';
 
 const passwordPolicyPath = 'src/user/auth/credentials/password-policy';
 const passwordPolicyRoot = join(process.cwd(), passwordPolicyPath);

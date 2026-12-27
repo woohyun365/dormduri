@@ -64,7 +64,6 @@ export const retentionCaseReasonSchema = z.enum([
   'ENFORCEMENT_RECORD',
   'DISPUTE_RESPONSE',
   'LEGAL_HOLD',
-  'ADMIN_MANUAL',
   'CHAT_THREAD_ARCHIVE',
 ]);
 

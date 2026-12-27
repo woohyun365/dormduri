@@ -21,8 +21,8 @@ metric이다.
   realtime의 replay window prune). 일부러 일하지 않은 tick(이미 실행 중, publisher 미연결)은 `skipped`로 돌려 아무것도
   기록하지 않는다.
 - `drainBackgroundJob(work, timeoutMs)`: 종료 hook이 실행 중인 예약 작업을 `timeoutMs`까지 기다린다. 작업이 성공하든
-  실패하든 상한 안에 끝나면 `true`, 상한이 먼저 오면 `false`이고 작업 자체는 취소하지 않는다. 두 정리 sweep(각 20초)과
-  table 통계 읽기(5초)가 쓴다.
+  실패하든 상한 안에 끝나면 `true`, 상한이 먼저 오면 `false`이고 작업 자체는 취소하지 않는다. 두 정리 sweep(각 20초),
+  table 통계 읽기(5초), 인증 메일 dispatcher(6초)가 쓴다.
 
 ## 작업 잠금
 
@@ -57,7 +57,7 @@ metric이다.
 | ------------------------------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `lifecycle_sweep`              | `app/lifecycle/lifecycle-sweep.service.ts`                              | 주기·경계 sweep 한 번(task 전체)                                                                     |
 | `retention_sweep`              | `app/lifecycle/retention-sweep.scheduler.ts`                            | 15분 주기 sweep 한 번(task 전체, 120초 상한)                                                         |
-| `auth_mail_dispatcher`         | `user/auth/mail/auth-mail-dispatcher.service.ts`                        | dispatch tick 한 번                                                                                  |
+| `auth_mail_dispatcher`         | `user/auth/mail/auth-mail-dispatcher.service.ts`                        | 집은 묶음의 발송과 결과 기록이 모두 끝날 때까지. 앞 묶음과 겹쳐 돈다                                 |
 | `notification_dispatcher`      | `engagement/notifications/outbox/notification-dispatcher.service.ts`    | dispatch tick 한 번                                                                                  |
 | `notification_mail_dispatcher` | `engagement/notifications/mail/notification-mail-dispatcher.service.ts` | 메일 dispatch tick 한 번                                                                             |
 | `chat_realtime_dispatcher`     | `matching/chat/realtime/chat-realtime-dispatcher.service.ts`            | dispatch와 replay window prune tick(prune 실패도 실패). 채팅이 닫힌 동안 등록하지 않아 series가 없음 |

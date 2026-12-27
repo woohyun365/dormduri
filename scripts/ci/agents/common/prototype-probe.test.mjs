@@ -244,6 +244,7 @@ test('an image, an HTML target and a link around an image count as links (R8c-2,
 test('a suite that lists files with git sees the changes as a commit would hold them (R8c-2, r1 m2-F2)', async () => {
   const suite = (id, code) => ({
     id,
+    tests: false,
     command: [
       process.execPath,
       '--input-type=module',
@@ -306,7 +307,7 @@ test('an index entry whose file is gone moves or goes with its directory (R8c-2)
   rmSync(resolve(root, 'docs/gone.md'));
   const ended = await run(root, {
     changes: [{ move: 'src', to: 'lib' }, { delete: 'docs' }],
-    suites: [{ id: 'names', command: ['sh', '-c', 'git ls-files src lib docs'] }],
+    suites: [{ id: 'names', tests: false, command: ['sh', '-c', 'git ls-files src lib docs'] }],
   });
   assert.equal(probe(ended).suites[0].status, 'same');
   assert.equal(
@@ -326,6 +327,7 @@ test('Git variables that name the checkout reach neither its index nor a suite (
       suites: [
         {
           id: 'index',
+          tests: false,
           command: [
             process.execPath,
             '-e',
@@ -697,9 +699,10 @@ test('the two runs of a suite do not see each other and get linked packages when
   const spec = {
     changes: [{ delete: 'docs/unused.md' }],
     suites: [
-      { id: 'once', command: [process.execPath, '--input-type=module', '-e', once] },
+      { id: 'once', tests: false, command: [process.execPath, '--input-type=module', '-e', once] },
       {
         id: 'dep',
+        tests: false,
         command: [
           process.execPath,
           '--input-type=module',
@@ -722,6 +725,167 @@ test('the two runs of a suite do not see each other and get linked packages when
   const bare = await run(root, spec);
   assert.equal(probe(bare).suites[1].status, 'unclear');
   assert.deepEqual(state(root), before);
+});
+
+// Only the spec reporter of node and the default reporter of Vitest have a test count that is read. In any other output a
+// test that went, or a pattern that selects none, looked like a suite that stays whole (OSS-RL P14 R14-1).
+const REPORTED = (reporter, ...args) => NODE_TEST(`--test-reporter=${reporter}`, ...args);
+// A command that prints one text before docs/unused.md is deleted and another one after it.
+const PRINTS = (before, after) => [
+  process.execPath,
+  '-e',
+  `console.log(require('node:fs').existsSync('docs/unused.md') ? ${JSON.stringify(before)} : ${JSON.stringify(after)});`,
+];
+const NODE_COUNT = 'ℹ tests 2\nℹ pass 2\nℹ fail 0';
+const statuses = ({ suites }) => suites.map(({ id, status }) => [id, status]);
+
+test('a suite whose output has no test count that is read is unclear (OSS-RL P14 R14-1)', async () => {
+  const below = (command) => ['sh', '-c', 'cd test && exec "$0" "$@"', ...command];
+  const ended = await run(fixture(), {
+    changes: [{ delete: 'test/label.test.mjs' }],
+    suites: [
+      ...['tap', 'dot', 'junit'].flatMap((name) => [
+        { id: `fewer-${name}`, command: REPORTED(name, 'test/*.test.mjs') },
+        { id: `below-${name}`, command: below(REPORTED(name, '*.test.mjs')) },
+        {
+          id: `pattern-${name}`,
+          command: REPORTED(name, '--test-name-pattern=no such title', 'test/*.test.mjs'),
+        },
+        { id: `glob-${name}`, command: REPORTED(name, 'none/*.test.mjs') },
+      ]),
+      { id: 'guard', command: [process.execPath, '-e', '0'] },
+      { id: 'spec', command: REPORTED('spec', 'test/*.test.mjs') },
+      // A failure that is new says more than the missing count.
+      {
+        id: 'breaks',
+        command: [process.execPath, '-e', "require('node:fs').readFileSync('test/label.test.mjs')"],
+      },
+    ],
+  });
+  const result = probe(ended);
+  assert.deepEqual(
+    statuses(result),
+    [
+      ...['tap', 'dot', 'junit'].flatMap((name) =>
+        ['fewer', 'below', 'pattern', 'glob'].map((id) => [`${id}-${name}`, 'unclear']),
+      ),
+      ['guard', 'unclear'],
+      ['spec', 'fewer'],
+      ['breaks', 'broken'],
+    ],
+    'R14-1: a suite without a test count',
+  );
+  assert.match(result.suites[0].detail, /^before and after: the output has no test count/u);
+  assert.match(result.suites[0].detail, /spec reporter of node.+Vitest.+"tests": false/u);
+  assert.equal(result.summary.unclear, 13);
+  assert.equal(ended.code, 1);
+});
+
+test('a suite with a test count in one run only is unclear (OSS-RL P14 R14-1)', async () => {
+  const ended = await run(fixture(), {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'after-only', command: PRINTS('nothing', NODE_COUNT) },
+      { id: 'before-only', command: PRINTS(NODE_COUNT, 'nothing') },
+    ],
+  });
+  const result = probe(ended);
+  assert.deepEqual(
+    statuses(result),
+    [
+      ['after-only', 'unclear'],
+      ['before-only', 'unclear'],
+    ],
+    'R14-1: a count in one run only',
+  );
+  const [first, second] = result.suites.map(({ detail }) => detail);
+  assert.match(first, /^before: the output has no test count/u);
+  assert.match(second, /^after: the output has no test count/u);
+  // The other run has a count, so the command runs tests and the field would not help.
+  for (const detail of [first, second]) assert.doesNotMatch(detail, /"tests": false/u);
+});
+
+test('`tests: false` leaves the exits to compare when neither run has a test count (OSS-RL P14 R14-1)', async () => {
+  const root = fixture();
+  const said = (id, command) => ({ id, tests: false, command });
+  const guard = said('guard', [process.execPath, '-e', '0']);
+  const kept = said('kept', NODE_TEST('test/kept.test.mjs'));
+  const ended = await run(root, {
+    changes: [{ delete: 'docs/unused.md' }, { delete: 'test/label.test.mjs' }],
+    suites: [
+      guard,
+      said('breaks', [process.execPath, '-e', "require('node:fs').readFileSync('docs/unused.md')"]),
+      said('after-only', PRINTS('nothing', NODE_COUNT)),
+      said('before-only', PRINTS(NODE_COUNT, 'nothing')),
+      // Both runs have a count: it is compared as if the field were not there.
+      said('counted', NODE_TEST('test/*.test.mjs')),
+      kept,
+    ],
+  });
+  assert.equal(ended.code, 1, `R14-1: ${ended.stderr}`);
+  assert.deepEqual(statuses(probe(ended)), [
+    ['guard', 'same'],
+    ['breaks', 'broken'],
+    ['after-only', 'unclear'],
+    ['before-only', 'unclear'],
+    ['counted', 'fewer'],
+    ['kept', 'same'],
+  ]);
+  const clean = await run(root, {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [guard, kept],
+  });
+  assert.equal(clean.code, 0, clean.stdout);
+});
+
+test('the default output of Vitest is counted, and a run that found no file is unclear (OSS-RL P14 R14-1)', async () => {
+  // The result lines of Vitest 5.1.2, the last ones with `--passWithNoTests`.
+  const passed = (files, tests) =>
+    `\n Test Files  ${files} passed (${files})\n      Tests  ${tests} passed (${tests})\n   Start at  21:39:48\n`;
+  const none = '\nNo test files found, exiting with code 0\n\nfilter: none/\n';
+  const ended = await run(fixture(), {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'same', command: PRINTS(passed(2, 4), passed(2, 4)) },
+      { id: 'fewer', command: PRINTS(passed(2, 4), passed(1, 2)) },
+      { id: 'no-file', command: PRINTS(none, none) },
+      { id: 'lost', command: PRINTS(passed(2, 4), none) },
+    ],
+  });
+  const result = probe(ended);
+  assert.deepEqual(
+    statuses(result),
+    [
+      ['same', 'same'],
+      ['fewer', 'fewer'],
+      ['no-file', 'unclear'],
+      ['lost', 'unclear'],
+    ],
+    'R14-1: the default output of Vitest',
+  );
+  assert.deepEqual(
+    result.suites.slice(0, 2).map(({ before, after }) => [before.tests, after.tests]),
+    [
+      [4, 4],
+      [4, 2],
+    ],
+  );
+});
+
+test('a value of `tests` other than false is an input error (OSS-RL P14 R14-1)', async () => {
+  const root = fixture();
+  for (const tests of [true, null, 0, 'false']) {
+    const ended = await run(root, {
+      changes: [{ delete: 'docs/unused.md' }],
+      suites: [{ ...SUITE, tests }],
+    });
+    assert.equal(ended.code, 2, `R14-1: ${JSON.stringify(tests)}`);
+    assert.match(
+      ended.stderr,
+      /suite 0: tests must be false or left out/u,
+      `R14-1: ${JSON.stringify(tests)}: ${ended.stderr}`,
+    );
+  }
 });
 
 test('input errors end with exit 2 and write no result (R8c-2)', async () => {

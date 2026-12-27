@@ -32,7 +32,7 @@ export const noticesCopy = {
   },
 } as const;
 
-/** The maintenance's time, in the list, the notice and the band. */
+/** The maintenance's time, in the list and the notice. */
 export const maintenanceTime = (label: string) => `점검 시간 ${label}`;
 
 export const noticeDetailCopy = {
@@ -51,14 +51,17 @@ export const noticeDetailCopy = {
 
 export const noticeBandCopy = {
   regionName: '공지',
-  open: '자세히 보기',
-  more: (count: number) => `공지 ${count}개 더 보기`,
+  others: (count: number) => `외 ${count}건`,
+  /** Heard after it: where the link goes. */
+  toList: '공지 목록 보기',
   close: '이 공지 닫기',
 } as const;
 
 export const noticeWindowCopy = {
-  eyebrow: (index: number, total: number) =>
-    total > 1 ? `중요 공지 ${index}/${total}` : '중요 공지',
+  kind: '중요 공지',
+  place: (index: number, total: number) => `${index} / ${total}`,
+  /** The close control in the head, which answers as '닫기' does. */
+  closeWindow: '공지 창 닫기',
   next: '다음 공지',
   previous: '이전 공지',
   close: '닫기',

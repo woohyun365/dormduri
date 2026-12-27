@@ -105,6 +105,41 @@ export const backofficeUserSanctionsResponseSchema = z.strictObject({
   ),
 });
 
+/**
+ * The measures of accounts the member withdrew before that the suggested steps count: their kind, state and times, never
+ * the reason, the severity or a note (operator-access.md OA-R12). An account without such a measure is not named. The
+ * account withdrawn last and the newest measure come first. The API records the read.
+ */
+export const backofficeEarlierAccountsResponseSchema = z.strictObject({
+  accounts: z.array(
+    z.strictObject({
+      userId: memberServiceIdSchema,
+      withdrawnAt: isoDateTimeSchema,
+      measures: z
+        .array(
+          z.discriminatedUnion('record', [
+            z.strictObject({
+              record: z.literal('SANCTION'),
+              kind: sanctionStepKindSchema,
+              state: sanctionStateSchema.extract(['ACTIVE', 'ENDED']),
+              startsAt: isoDateTimeSchema,
+              /** Null for a measure without an end. */
+              endsAt: nullableDateTimeSchema,
+            }),
+            z.strictObject({
+              record: z.literal('CONTENT_MEASURE'),
+              targetType: contentMeasureTargetTypeSchema,
+              state: contentMeasureStateSchema.extract(['HIDDEN', 'DELETED']),
+              startsAt: isoDateTimeSchema,
+              closedAt: nullableDateTimeSchema,
+            }),
+          ]),
+        )
+        .min(1),
+    }),
+  ),
+});
+
 const sanctionShape = {
   severity: sanctionSeveritySchema,
   reason: backofficeReportReasonSchema,
@@ -177,6 +212,9 @@ export const restrictedWithdrawalRequestSchema = z.union([
 
 export type MemberMeasure = z.infer<typeof memberMeasureSchema>;
 export type BackofficeUserSanctionsResponse = z.infer<typeof backofficeUserSanctionsResponseSchema>;
+export type BackofficeEarlierAccountsResponse = z.infer<
+  typeof backofficeEarlierAccountsResponseSchema
+>;
 export type NewMeasure = z.infer<typeof newMeasureSchema>;
 export type DirectSanctionRequest = z.infer<typeof directSanctionRequestSchema>;
 export type MeasureCloseRequest = z.infer<typeof measureCloseRequestSchema>;

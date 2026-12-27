@@ -20,6 +20,8 @@
       },
       "public": [
         "legal/ports/**",
+        "legal/commands/record-legal-acceptance.command.ts",
+        "legal/test-support/**",
         "legal/queries/legal-current-version.query.ts",
         "legal/queries/legal-reconsent-pending.query.ts",
         "legal/queries/legal-revision-notice.query.ts",
@@ -29,12 +31,15 @@
         "retention/disposal/**",
         "retention/requests/**",
         "retention/registration-blocks/**",
+        "retention/account-carryovers/**",
+        "retention/archive-jobs/create-deletion-archive-jobs.command.ts",
         "retention/archive-jobs/archive-job.types.ts",
         "retention/archive-jobs/archive-job.payload.ts",
         "retention/archive-jobs/archive-job-transition.policy.ts",
         "retention/composition/retention-target-handler.registry.ts",
         "retention/config/retention-keys.ts",
         "retention/retained-identities/account-identifier-source.port.ts",
+        "retention/retained-identities/create-retained-identity-snapshot.command.ts",
         "retention/retained-identities/retained-identity-hold.query.ts",
         "retention/vault/retained-vault.service.ts",
         "retention/vault/retention-case.repository.ts"
@@ -72,7 +77,8 @@
       "modules": {
         "notifications": "engagement/notifications",
         "notices": "engagement/notices",
-        "support": "engagement/support"
+        "support": "engagement/support",
+        "member-feedback": "engagement/member-feedback"
       },
       "public": ["notifications/notifications.module.ts", "notifications/application/ports/**"]
     },
@@ -95,6 +101,7 @@
         "matches/matches.module.ts",
         "matches/application/ports/**",
         "season-participants/season-participants.module.ts",
+        "season-participants/ports/**",
         "season-participants/policies/index.ts",
         "season-participants/public-target-policy/index.ts",
         "seasons/seasons.module.ts",
@@ -214,9 +221,36 @@
         "retention/catalogue/**",
         "retention/disposal/**",
         "retention/requests/**",
-        "retention/registration-blocks/**"
+        "retention/registration-blocks/**",
+        "retention/account-carryovers/**"
       ],
-      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal·requests·registration-blocks)만 import합니다."
+      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal·requests·registration-blocks·account-carryovers)만 import합니다."
+    },
+    {
+      "id": "account-open-close-records",
+      "from": ["**"],
+      "except": ["account-lifecycle/**", "legal/**", "retention/**"],
+      "to": [
+        "legal/commands/record-legal-acceptance.command.ts",
+        "retention/archive-jobs/create-deletion-archive-jobs.command.ts",
+        "retention/retained-identities/create-retained-identity-snapshot.command.ts"
+      ],
+      "message": "가입의 약관 동의 기록과 탈퇴의 보존 사본·보존 작업은 account-lifecycle만 만듭니다."
+    },
+    {
+      "id": "account-deletion-archive-job-subject",
+      "from": ["**"],
+      "except": ["account-lifecycle/**", "retention/**"],
+      "to": ["retention/archive-jobs/archive-job.payload.ts"],
+      "names": ["forgetArchiveJobAuthSubjectTx"],
+      "message": "보존 작업에서 계정 연결을 지우는 쓰기는 account-lifecycle만 합니다."
+    },
+    {
+      "id": "test-support-in-tests",
+      "from": ["**"],
+      "except": ["**/*.spec.ts", "**/test-support/**"],
+      "to": ["**/test-support/**"],
+      "message": "test-support는 build에 들어가지 않아 spec과 다른 test-support만 import합니다."
     },
     {
       "id": "account-deletion-hold-source-port",
@@ -224,6 +258,7 @@
       "except": [
         "account-lifecycle/**",
         "chat/**",
+        "member-feedback/**",
         "season-participants/**",
         "safety/**",
         "support/**",
@@ -234,7 +269,7 @@
         "*.ts"
       ],
       "to": ["account-lifecycle/**", "app/restore-replay/**"],
-      "message": "탈퇴 port를 구현하는 기능(chat·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
+      "message": "탈퇴 port를 구현하는 기능(chat·member-feedback·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
     },
     {
       "id": "config-assembly-through-registry",
@@ -279,5 +314,9 @@
       "message": "비밀번호 hash 함수는 auth 밖으로 다시 내보내지 않습니다."
     }
   ],
+  "testSupport": {
+    "key": "#api-test/",
+    "roots": ["test/integration/_support/", "test/support/"]
+  },
   "specifierRule": true
 }

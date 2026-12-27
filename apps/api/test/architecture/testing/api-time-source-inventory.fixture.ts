@@ -63,6 +63,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
   }),
   entry({
+    path: 'src/compliance/retention/catalogue/retention-periods.ts',
+    owner: 'compliance/retention/catalogue',
+    category: 'date-arithmetic',
+    rationale:
+      'the start of the enforcement record window is derived from the deletion time the caller passes in.',
+  }),
+  entry({
     path: 'src/user/account-lifecycle/retention/user-account-disposal.task.ts',
     owner: 'user/account-lifecycle/retention',
     category: 'date-arithmetic',
@@ -454,6 +461,34 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     category: 'date-arithmetic',
     rationale:
       'KST helper converts explicit dates and local date strings without owning product time policy.',
+  }),
+  entry({
+    path: 'src/compliance/retention/account-carryovers/account-carryover.repository.ts',
+    owner: 'compliance/retention/account-carryovers',
+    category: 'date-arithmetic',
+    rationale:
+      'the last day a link is kept and the oldest measure that counts are derived from the explicit withdrawal or sweep time.',
+  }),
+  entry({
+    path: 'src/compliance/retention/account-carryovers/withdrawal-records-effective-at.ts',
+    owner: 'compliance/retention/account-carryovers',
+    category: 'parser',
+    rationale:
+      'the fixed time the records start at is parsed once; callers compare the database-now with it.',
+  }),
+  entry({
+    path: 'src/engagement/member-feedback/retention/member-feedback-disposal.task.ts',
+    owner: 'engagement/member-feedback/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
+  }),
+  entry({
+    path: 'src/user/account-lifecycle/account-deletion/account-deletion.service.ts',
+    owner: 'user/account-lifecycle/account-deletion',
+    category: 'parser',
+    rationale:
+      'the withdrawal time the committed deletion answers with is parsed back to compare it with the start of the records.',
   }),
   entry({
     path: 'src/compliance/retention/archive-jobs/archive-job-transition.policy.ts',

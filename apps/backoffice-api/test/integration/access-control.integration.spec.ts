@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { BackofficeRole } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ApprovalRequestsService } from '../../src/access-control/approval/approval-requests.service.js';
-import type { AdminRequestSession } from '../../src/platform/http/request-context.js';
+import { ApprovalRequestsService } from '#operator/access-control/approval/approval-requests.service.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
 import {
   bearer,
   bootstrapOwner,
@@ -529,6 +529,7 @@ describe('roles, approval requests and separation of duties (OA-R6, OA-R9)', () 
         'SUPPORT_OPERATOR',
         [
           'admin:appeal:decide',
+          'admin:feedback:read',
           'admin:moderation:nickname-review',
           'admin:moderation:term-write',
           'admin:operations:read',

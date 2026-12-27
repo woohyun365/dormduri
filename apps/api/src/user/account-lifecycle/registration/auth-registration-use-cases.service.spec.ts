@@ -49,6 +49,7 @@ describe('AuthRegistrationUseCases', () => {
   const signupNicknameValidationQuery = { execute: vi.fn() };
   const signupSubmissionAdmission = { consume: vi.fn() };
   const securityEvents = { recordInTransaction: vi.fn() };
+  const rejoin = { carryOverTx: vi.fn() };
   const useCases = new AuthRegistrationUseCases(
     prisma as never,
     verificationService as never,
@@ -59,6 +60,7 @@ describe('AuthRegistrationUseCases', () => {
     signupNicknameValidationQuery as never,
     signupSubmissionAdmission as never,
     securityEvents as never,
+    rejoin as never,
   );
   const input = {
     email: 'test@kangwon.ac.kr',

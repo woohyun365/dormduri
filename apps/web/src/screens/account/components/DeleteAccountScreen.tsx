@@ -1,9 +1,16 @@
 'use client';
 
-import { Archive, EyeOff, MessagesSquare } from 'lucide-react';
+import { accountDeletionReasonSchema, type AccountDeletionReason } from '@repo/account-contract';
+import { Archive, EyeOff, MessagesSquare, UserRoundPlus } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
-import { dangerButton, primaryButton } from '@/screens/ui/controls';
-import { authRootProps, Callout, FormField, type AuthPalette } from '@/screens/ui/form';
+import { dangerButton, primaryButton, secondaryButton } from '@/screens/ui/controls';
+import {
+  authRootProps,
+  Callout,
+  ChoiceGroup,
+  FormField,
+  type AuthPalette,
+} from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
@@ -14,14 +21,16 @@ import {
   moveInPicture,
   PictureCard,
   pictureCardPage,
+  ServiceBar,
 } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
+import { QuestionDialog, useBackDismiss } from '@/screens/ui/overlay';
 import { deleteCopy, deleteResultCopy } from '../model/deleteCopy';
-import { AccountBar, AccountFrame } from './AccountFrame';
+import { AccountFrame } from './AccountFrame';
 import { AccountMenu } from './AccountMenu';
 
-export type DeleteAccountFocusTarget = 'password' | 'result' | 'blocked';
+export type DeleteAccountFocusTarget = 'password' | 'submit' | 'result' | 'blocked';
 
 export type DeleteAccountScreenProps = {
   password: string;
@@ -32,10 +41,20 @@ export type DeleteAccountScreenProps = {
   blocked: boolean;
   /** The account is an operator's check account, which the service refused to delete (403). */
   synthetic?: boolean;
+  /** The question before leaving is open; it stays while the request runs. */
+  confirming?: boolean;
+  /** Why the member leaves, asked with the question; null while none is chosen. */
+  reason: AccountDeletionReason | null;
   submitting: boolean;
   focus: FocusRequest<DeleteAccountFocusTarget> | null;
   onChange: (value: string) => void;
+  /** '탈퇴하기' on the page: opens the question once the password is entered. */
   onSubmit: () => void;
+  onReasonChange: (reason: AccountDeletionReason | null) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+  /** The unread notifications the bar's bell shows. */
+  unreadCount?: number;
   palette?: AuthPalette;
 };
 
@@ -44,37 +63,67 @@ const facts = [
   { key: 'identity', icon: EyeOff },
   { key: 'chats', icon: MessagesSquare },
   { key: 'records', icon: Archive },
+  { key: 'rejoin', icon: UserRoundPlus },
 ] as const;
+
+// On a laptop's short screen (the range of AccountFrame's own spacing) the rows are closer, so the button stays on the
+// first screen in the season too.
+const shortScreenRow = 'lg:[@media(min-height:37.5rem)_and_(max-height:49.99rem)]:py-2';
+const shortScreenText = 'lg:[@media(min-height:37.5rem)_and_(max-height:49.99rem)]:pt-0';
+
+const reasons = accountDeletionReasonSchema.options.map((value) => ({
+  value,
+  label: deleteCopy.reason.options[value],
+}));
 
 // Leaving the service (frame K): what the service does afterwards in its own voice (Owner 2026-12-09), then the
 // password again and the danger button. A wrong password says so at the field. A member in the current season is told
 // in a box over the facts, one line each, why they cannot leave now and when they can; the field and the button are
-// off then (Owner 2026-12-09). The reconsent gate lets this page through (AU-R156), so a member who owes consent can
-// leave instead.
+// off then (Owner 2026-12-09). The button asks once more in a window before anything is sent (Owner 2026-12-26), and
+// there why the member leaves, which they may skip (Owner 2026-12-27). The reconsent gate lets this page through
+// (AU-R156), so a member who owes consent can leave instead.
 export function DeleteAccountScreen({
   password,
   error,
   result,
   blocked,
   synthetic = false,
+  confirming = false,
+  reason,
   submitting,
   focus,
   onChange,
   onSubmit,
+  onReasonChange,
+  onConfirm,
+  onCancel,
+  unreadCount,
   palette = 'auto',
 }: DeleteAccountScreenProps) {
   const copy = deleteCopy;
   const passwordRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const blockedRef = useRef<HTMLDivElement>(null);
-  useFocusRequest(focus, { password: passwordRef, result: resultRef, blocked: blockedRef });
+  useFocusRequest(focus, {
+    password: passwordRef,
+    submit: submitRef,
+    result: resultRef,
+    blocked: blockedRef,
+  });
   const factsId = useId();
   const blockedId = useId();
   const resultId = useId();
-  const holding = submitting || (result !== null && result.waitSeconds > 0);
+  // Off while the question is open too: the answer is there now, not here.
+  const holding = confirming || submitting || (result !== null && result.waitSeconds > 0);
 
   return (
-    <AccountFrame palette={palette} back menu={<AccountMenu current="delete" />}>
+    <AccountFrame
+      palette={palette}
+      back
+      menu={<AccountMenu current="delete" />}
+      unreadCount={unreadCount}
+    >
       <FormColumn title={copy.title}>
         <form
           method="post"
@@ -104,12 +153,12 @@ export function DeleteAccountScreen({
               {facts.map(({ key, icon: Icon }) => (
                 <li
                   key={key}
-                  className="flex items-start gap-3 rounded-control border border-stroke-subtle bg-layer-default p-3"
+                  className={`flex items-start gap-3 rounded-control border border-stroke-subtle bg-layer-default p-3 ${shortScreenRow}`}
                 >
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-brand-weak">
                     <Icon aria-hidden="true" className="size-4 text-fg-brand" />
                   </span>
-                  <span className="pt-1.5 break-keep">{copy.facts[key]}</span>
+                  <span className={`pt-1.5 break-keep ${shortScreenText}`}>{copy.facts[key]}</span>
                 </li>
               ))}
             </ul>
@@ -144,6 +193,7 @@ export function DeleteAccountScreen({
             />
           ) : null}
           <button
+            ref={submitRef}
             type="submit"
             disabled={blocked}
             aria-disabled={!blocked && holding ? 'true' : undefined}
@@ -156,12 +206,83 @@ export function DeleteAccountScreen({
               copy.submit
             )}
           </button>
-          <p role="status" className="sr-only">
-            {submitting ? copy.submitting : ''}
-          </p>
         </form>
       </FormColumn>
+      {confirming || submitting ? (
+        <DeleteConfirmDialog
+          reason={reason}
+          submitting={submitting}
+          onReasonChange={onReasonChange}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
+      ) : null}
     </AccountFrame>
+  );
+}
+
+// The question before leaving, with why the member leaves over its answers: one of eight, taken back by pressing it
+// again, or none. '취소' takes the focus on opening; Esc and going back answer the same. While the request runs the
+// window stays and takes no answer.
+function DeleteConfirmDialog({
+  reason,
+  submitting,
+  onReasonChange,
+  onConfirm,
+  onCancel,
+}: {
+  reason: AccountDeletionReason | null;
+  submitting: boolean;
+  onReasonChange: (reason: AccountDeletionReason | null) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const copy = deleteCopy.confirm;
+  const cancel = submitting ? () => undefined : onCancel;
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useBackDismiss(cancel);
+  return (
+    <QuestionDialog
+      title={copy.title}
+      description={copy.detail}
+      onDismiss={cancel}
+      initialFocusRef={cancelRef}
+      actions={
+        <>
+          <button
+            ref={cancelRef}
+            type="button"
+            onClick={cancel}
+            aria-disabled={submitting ? 'true' : undefined}
+            className={`${secondaryButton} on-side:flex-1 md:flex-1`}
+          >
+            {copy.cancel}
+          </button>
+          <button
+            type="button"
+            onClick={submitting ? undefined : onConfirm}
+            aria-disabled={submitting ? 'true' : undefined}
+            className={`${dangerButton} on-side:flex-1 md:flex-1`}
+          >
+            {copy.submit}
+          </button>
+          <p role="status" className="sr-only">
+            {submitting ? deleteCopy.submitting : ''}
+          </p>
+        </>
+      }
+    >
+      <ChoiceGroup
+        stacked
+        label={deleteCopy.reason.label}
+        readHint={deleteCopy.reason.clearHint}
+        options={reasons}
+        value={reason}
+        onChange={onReasonChange}
+        onClear={() => onReasonChange(null)}
+        disabled={submitting}
+      />
+    </QuestionDialog>
   );
 }
 
@@ -184,7 +305,7 @@ export function DeleteAccountDoneScreen({
   const { className, ...root } = authRootProps(palette);
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col`}>
-      <AccountBar
+      <ServiceBar
         homeHref="/"
         onHomeClick={(event) => {
           event.preventDefault();

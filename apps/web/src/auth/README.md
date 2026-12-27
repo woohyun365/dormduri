@@ -17,6 +17,7 @@ apps/web/src/auth/
   api/                 # browser auth·계정·재동의 API client (공개 facade @/auth/api)
   server/              # RSC 전용 read-only session 읽기 (공개 facade @/auth/server)
   hooks/               # 여러 흐름이 함께 쓰는 session·page gate·redirect·대기 시간·이메일 코드·초점 hook과 page 이동
+  pageMemory.ts        # 이 탭이 앞에 읽은 화면 값과 지우는 때 (AU-R76)
   model/               # session 확인 상수 (칸 검사는 화면 model: 비밀번호 확인 칸은 @/screens/ui/model/passwordConfirm)
   test-support/        # test·story 전용 인증 메일 렌더 결과 (제품 code는 import하지 않음)
   RestrictedMark.tsx   # 정지 표시 cookie를 읽어 layout의 page에 넘기는 server component
@@ -48,6 +49,16 @@ apps/web/src/auth/
 - 재동의를 기다리는 session(AU-R156)은 로그인 응답·browser session 확인·API 403 `AUTH_RECONSENT_REQUIRED`·server render session
   read·Main bootstrap 어디서 알아도 `/reconsent?next=<돌아올 경로>`로 보낸다. 로그인한 page의 gate(`useSignedInPage`)가 이를 맡고, 그
   session에 열린 길인 탈퇴(`/account/delete`)만 gate를 지난다. 재동의 화면은 남은 동의 목록을 진실로 삼아 목록이 비면 `next`로 돌아간다.
+- 로그인 cookie를 바꾸는 요청(비밀번호 변경, 로그아웃, 탈퇴)은 `duringLoginChange`로 감싼다. 끝난 로그인으로 물은 session 확인은 cookie를 지우므로, 그
+  요청은 다른 호출이 시작한 확인이 끝난 뒤에 나가고, 요청이 도는 동안 401을 받은 호출은 확인하지 않고 기다렸다가 새 cookie로 다시 부른다. 화면 자신의 확인은 요청 전에
+  `useAuthSession`의 `cancel`로 끊는다.
+- 다시 연 화면이 먼저 보이는 앞 값(AU-R76)은 `pageMemory.ts`가 탭의 메모리에만 갖는다. 값을 읽고 고르는 일은 화면의 `usePageRead`가 하고
+  ([새 화면 계층](../screens/README.md#다시-연-화면)), 지우는 일은 이 경계만 한다. session 확인의 답(`useAuthSession`, `api/session-renewal.ts`)이 로그인이 끝남, 다른
+  회원, 정지, 재동의를 말할 때와 로그인한 호출이 그렇게 거부될 때 지우고, 로그인을 바꾸는 요청(로그인, 가입, `duringLoginChange`)은 다른 탭에도 알려 함께 지운다.
+- 화면의 session 확인이 도는 동안 로그인한 호출은 확인이 끝날 때까지 기다린다(`api/page-check.ts`). 확인이 다른 회원이나 끝난 로그인을 말하면 나가지 않는다. 누구나
+  읽는 것(자주 묻는 질문, 공지)만 `besideCheck`로 기다리지 않는다.
+- 창이나 고르는 목록이 열린 채 회원을 다른 page로 보낼 때는 그것이 쌓은 방문 기록이 되돌아간 뒤에 보낸다(`afterWindowReturn`. 확인의 답은 `useSignedInPage`가, 읽기와 요청의 거부는 `useSendAway`가 거친다). 먼저 보내면
+  browser의 되돌리기가 그 이동을 취소해 빈 화면이 남는다.
 - 이용이 정지된 회원의 session(AU-R164)은 같은 자리들이 `/restricted`로 보낸다. 정지가 재동의보다 먼저다. 그 session으로 여는 page는
   `@/screens/auth` `isOpenWhileRestricted` 한 곳이 정한다(정지 안내, 고객센터와 내 문의, 공지, 조치 하나의 상세). 받을 수 있다는 요청
   header는 BFF의 공통 header(`app/api/_bff/security.ts`)와 server read가 싣는다. header를 받지 않는 이전 API의 답은 지금처럼 로그인 화면의

@@ -28,6 +28,9 @@ WHERE account."deletedAt" <= $1
     SELECT 1 FROM "RegistrationBlock" block WHERE block."withdrawnUserId" = account.id
   )
   AND NOT EXISTS (
+    SELECT 1 FROM "AccountCarryover" carryover WHERE carryover."withdrawnUserId" = account.id
+  )
+  AND NOT EXISTS (
     SELECT 1 FROM "SafetyRetentionRequest" request WHERE request."targetUserId" = account.id
   )
   AND NOT EXISTS (

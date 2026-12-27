@@ -22,17 +22,17 @@ export function skeletonRest(): number {
   return Math.max(0, ...skeletonsSeen().map((seen) => MIN_SHOWN_MS - seen));
 }
 
-/** Draws what a read answered: at once, or when the skeleton in its place has been seen long enough. It fades in where
- *  its place was blank (styles/tokens/utilities.css), or stands there at once in a browser that cannot fade a page. Gives
- *  the way to call that off. */
+/** Draws what a read answered: at once while no skeleton has been seen, so moving between screens stays still while the
+ *  network is quick. One that has been seen, if only just, stays long enough first, and what was read then fades into its
+ *  place (styles/tokens/utilities.css), or stands there at once in a browser that cannot fade a page. Gives the way to call
+ *  that off. */
 export function afterSkeleton(draw: () => void): () => void {
   let off = false;
   const drawOver = () => {
     if (!off) draw();
   };
   const fadeOver = () => {
-    if (!document.startViewTransition || !document.querySelector('[data-skeleton]'))
-      return drawOver();
+    if (!document.startViewTransition || skeletonsSeen().length === 0) return drawOver();
     // The browser takes its picture of the page when this returns, so React has drawn by then. A fade that is not shown
     // (the tab is hidden, another answer came at once) is no error: the page has changed all the same.
     document.startViewTransition(() => flushSync(drawOver)).ready.catch(() => undefined);

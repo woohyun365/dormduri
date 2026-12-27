@@ -11,6 +11,7 @@ import {
 import { AccountDeletionController } from './account-deletion/account-deletion.controller.js';
 import { AccountDeletionService } from './account-deletion/account-deletion.service.js';
 import { ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS } from './observability/account-lifecycle-metric.definitions.js';
+import { AccountLifecycleMetricsService } from './observability/account-lifecycle-metrics.service.js';
 import { AccountDeletionPortsModule } from './ports/account-deletion-ports.module.js';
 import { AuthRegistrationMetricsService } from './registration/auth-registration-metrics.service.js';
 import { AuthRegistrationUseCases } from './registration/auth-registration-use-cases.service.js';
@@ -18,6 +19,7 @@ import { RegistrationController } from './registration/registration.controller.j
 import { SignupNicknameValidationAdmissionService } from './registration/signup-nickname-validation-admission.service.js';
 import { SignupNicknameValidationQuery } from './registration/signup-nickname-validation.query.js';
 import { SignupSubmissionAdmissionService } from './registration/signup-submission-admission.service.js';
+import { AccountRejoinService } from './rejoin/account-rejoin.service.js';
 import { AccountIdentifierSourceRegistration } from './retention/account-identifier-source.registration.js';
 import { AccountLifecycleRetentionTargetRegistration } from './retention/account-lifecycle-retention-targets.js';
 import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.service.js';
@@ -41,6 +43,8 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
     ACCOUNT_DELETION_HOLD_SOURCES_QUERY_PROVIDER,
     AccountDeletionService,
     AccountIdentifierSourceRegistration,
+    AccountLifecycleMetricsService,
+    AccountRejoinService,
     AccountLifecycleRetentionTargetRegistration,
     AuthRegistrationUseCases,
     AuthRegistrationMetricsService,

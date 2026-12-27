@@ -6,6 +6,10 @@ import type {
 export type TicketDetail = BackofficeSupportTicketDetailResponse;
 export type TicketMessage = TicketDetail['messages'][number];
 
+/** Whether a `statusChangedAt` is after another; both are the database's times. */
+export const isNewer = (statusChangedAt: string, than: string): boolean =>
+  Date.parse(statusChangedAt) > Date.parse(than);
+
 /** What this screen did since the page read the ticket: the last answer of the API and the replies sent. */
 export interface TicketChange {
   readonly state: Pick<
@@ -20,8 +24,7 @@ export function pendingChange(
   detail: TicketDetail,
   change: TicketChange | null,
 ): TicketChange | null {
-  return change &&
-    Date.parse(change.state.statusChangedAt) > Date.parse(detail.ticket.statusChangedAt)
+  return change && isNewer(change.state.statusChangedAt, detail.ticket.statusChangedAt)
     ? change
     : null;
 }

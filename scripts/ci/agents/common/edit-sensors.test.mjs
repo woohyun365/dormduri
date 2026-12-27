@@ -264,7 +264,9 @@ test('every app and package with a tsconfig is a sensor workspace that waits for
     assert.ok(existsSync(join(repoRoot, dir, tsconfig)), `${dir}/${tsconfig}`);
     if (!manifests.has(dir)) continue;
     const dists = [...closure(dir)]
-      .filter((library) => JSON.stringify(manifests.get(library).exports).includes('"./dist/'))
+      .filter((library) =>
+        JSON.stringify(manifests.get(library).exports ?? null).includes('"./dist/'),
+      )
       .map((library) => `${library}/dist`);
     assert.deepEqual(
       dists.filter((dist) => !prerequisites.includes(dist)),

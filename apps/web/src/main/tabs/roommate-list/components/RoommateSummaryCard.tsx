@@ -83,7 +83,7 @@ export function RoommateSummaryCard({
                   title={item.bookmarkAction.label}
                   disabled={item.bookmarkAction.disabled}
                   onClick={() => onBookmarkToggle?.(item.targetUserId, item.bookmarked)}
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition disabled:opacity-50 ${
                     item.bookmarked
                       ? 'border-amber-200 bg-amber-50 text-amber-700'
                       : 'border-(--knu-border) bg-white text-(--knu-text-secondary) hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700'
@@ -148,7 +148,7 @@ export function RoommateSummaryCard({
               aria-label={detailAction.accessibilityLabel}
               disabled={!detailAction.enabled}
               onClick={detailAction.onOpen}
-              className={`inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:bg-(--knu-background-alt) disabled:text-(--knu-text-secondary) ${
+              className={`inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition-all disabled:bg-(--knu-background-alt) disabled:text-(--knu-text-secondary) ${
                 chatAction
                   ? 'border border-(--knu-border) bg-white text-(--knu-primary) hover:border-(--knu-primary)'
                   : 'bg-(--knu-primary) text-white hover:bg-(--knu-primary-hover)'

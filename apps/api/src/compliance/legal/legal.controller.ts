@@ -17,10 +17,10 @@ function legalKindPipe() {
 }
 
 // The three readings the Web server renders public pages with (document page, article comparison, revision notices)
-// skip the shared per-address limit: every visitor's page goes through the one Web address while the API does not
-// trust forwarded addresses, so one crawler would put every visitor past it. The ingress limits rendered paths per
-// visitor and the published version reader answers repeated reads without the database (D-LC17). The sign-up bundle,
-// the old active document and the reconsent endpoints keep the limit.
+// skip the shared per-address limit: the Web server reads them from its own address for every visitor, so one crawler
+// would put every visitor past it. The ingress limits rendered paths per visitor and the published version reader
+// answers repeated reads without the database (D-LC17). The sign-up bundle, the old active document and the reconsent
+// endpoints keep the limit.
 @Controller('api/legal')
 @Public()
 export class LegalController {

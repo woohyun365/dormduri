@@ -9,7 +9,7 @@ import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ListSkeleton } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
 import { inquiryFormPath } from '../model/inquiryAddress';
@@ -75,7 +75,7 @@ export function SupportHomeScreen({
         action={<SectionLink href={servicePaths.faq}>{supportCopy.faqAll}</SectionLink>}
       >
         <CategoryNav />
-        <LoadStatus status={faqs.status} copy={supportCopy.faqLoad} onRetry={onRetryFaqs}>
+        <LoadStatus status={phaseOf(faqs)} copy={supportCopy.faqLoad} onRetry={onRetryFaqs}>
           <FaqSkeleton rows={HOME_FAQS} />
         </LoadStatus>
         {faqs.status !== 'ready' ? null : faqs.value.length === 0 ? (
@@ -125,7 +125,7 @@ function Mine({
         ) : undefined
       }
     >
-      <LoadStatus status={inquiries.status} copy={supportCopy.mineLoad} onRetry={onRetry}>
+      <LoadStatus status={phaseOf(inquiries)} copy={supportCopy.mineLoad} onRetry={onRetry}>
         <ListSkeleton rows={3} meta trailing />
       </LoadStatus>
       {inquiries.status !== 'ready' ? null : rows.length === 0 ? (

@@ -38,6 +38,8 @@ const RETENTION_SWEEP_TASKS = [
   'retention-case',
   'retention-access-log',
   'registration-block',
+  'account-carryover',
+  'member-feedback',
   'data-disposal-record',
   'auth-expired-session',
   'auth-verification-code',

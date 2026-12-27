@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { servicePaths } from '@/screens/ui/model/servicePaths';
+import { noticePath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
 
 // What a page shows while it reads (fe.ds.loading-skeleton): the blank box for a quick read, bars that do not flash for a
-// longer one, what was read fading into their place, and the list before while another kind is read. The session check has no login here.
+// longer one, what was read fading into the place of bars that were seen, and the list before while another kind is read. The session check has no login here.
 const notice = (id: string) => ({
   id,
   title: `공지 ${id}`,
@@ -32,6 +32,10 @@ declare global {
     blinked?: boolean;
     /** What each fade of the page did: how long it took, and whether the header took a press meanwhile. */
     fades?: { duration: number; pressed: boolean }[];
+    /** How many times the page was asked to fade. */
+    moved?: number;
+    /** A skeleton was on the page, seen or not. */
+    blank?: boolean;
   }
 }
 
@@ -49,6 +53,26 @@ async function watchSkeletons(page: Page) {
   });
 }
 
+/** Counts how many times the page is asked to fade. */
+const countMoves = (page: Page) =>
+  page.addInitScript(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (change) => {
+      window.moved = (window.moved ?? 0) + 1;
+      return start(change);
+    };
+  });
+
+/** From now on: whether a place was blank, and how many times the page was asked to fade. */
+const watchMoves = (page: Page) =>
+  page.evaluate(() => {
+    window.moved = 0;
+    window.blank = false;
+    new MutationObserver(() => {
+      window.blank ||= document.querySelector('[data-skeleton]') !== null;
+    }).observe(document, { childList: true, subtree: true });
+  });
+
 /** The list answers once the skeleton has been on the page for `wait`. */
 async function answerAfter(page: Page, wait: number) {
   await page.route('**/api/notices?*', async (route) => {
@@ -65,7 +89,7 @@ test.describe('불러오는 동안', () => {
   });
 
   // The wait is the skeleton's own: its animations are held at a moment around it, so no clock decides.
-  test('빈 상자는 처음부터, 막대와 점은 0.3초가 지나야 보인다', async ({ page }) => {
+  test('빈 상자는 처음부터, 막대와 점은 0.5초가 지나야 보인다', async ({ page }) => {
     await page.route('**/api/notices?*', () => undefined);
     await page.goto(servicePaths.notices);
     await expect(page.locator('main ul:has([data-skeleton])')).toHaveCSS('opacity', '1');
@@ -83,8 +107,8 @@ test.describe('불러오는 동안', () => {
             }
             return Number(getComputedStyle(element).opacity);
           }, ms);
-      expect(await at(290), utility).toBe(0);
-      expect(await at(330), utility).toBeGreaterThan(0);
+      expect(await at(490), utility).toBe(0);
+      expect(await at(530), utility).toBeGreaterThan(0);
     }
   });
 
@@ -109,10 +133,10 @@ test.describe('불러오는 동안', () => {
       await page.emulateMedia({ reducedMotion });
       await page.goto(servicePaths.notices);
       await expect(page.locator('.skeleton-spot').first()).toBeAttached();
-      expect(await opacities(500), reducedMotion).toEqual([0.5]);
-      expect(await opacities(1_500), reducedMotion).toEqual([top]);
-      expect(await opacities(2_500), reducedMotion).toEqual([0.5]);
-      expect(await opacities(61_500), reducedMotion).toEqual([top]);
+      expect(await opacities(700), reducedMotion).toEqual([0.5]);
+      expect(await opacities(1_700), reducedMotion).toEqual([top]);
+      expect(await opacities(2_700), reducedMotion).toEqual([0.5]);
+      expect(await opacities(61_700), reducedMotion).toEqual([top]);
     }
   });
 
@@ -129,7 +153,7 @@ test.describe('불러오는 동안', () => {
   });
 
   test('보인 자리는 깜빡이지 않고 잠시 머문 뒤 목록으로 바뀐다', async ({ page }) => {
-    await answerAfter(page, 380);
+    await answerAfter(page, 580);
     await page.goto(servicePaths.notices);
     await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
     await expect(page.locator('[data-skeleton]')).toHaveCount(0);
@@ -139,12 +163,54 @@ test.describe('불러오는 동안', () => {
     expect(seen!.last - seen!.first).toBeGreaterThan(240);
   });
 
+  // Owner 2026-12-26: moving between screens must not animate while the network is quick. The bars wait far longer here than
+  // any read takes, so no clock decides that none was seen.
+  test('막대가 보이기 전에 읽은 글은 화면을 옮겨도 움직임 없이 놓인다', async ({ page }) => {
+    await page.route('**/api/notices?*', (route) => route.fulfill(answer('a')));
+    await page.route('**/api/notices/a', (route) =>
+      route.fulfill({ json: { notice: { ...notice('a'), body: '공지 a 본문' } } }),
+    );
+    await countMoves(page);
+    await page.goto(servicePaths.notices);
+    await page.addStyleTag({ content: '[data-skeleton] { animation-delay: 60s !important; }' });
+    await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+    await watchMoves(page);
+    await page.getByRole('link', { name: /공지 a/ }).click();
+    await expect(page).toHaveURL(noticePath('a'));
+    await expect(page.getByText('공지 a 본문')).toBeVisible();
+    await expect(page.locator('[data-skeleton]')).toHaveCount(0);
+    // This notice was not read before, and its answer took the blank place at once.
+    expect(await page.evaluate(() => [window.blank, window.moved])).toEqual([true, 0]);
+  });
+
+  // The help center's front page read the same questions (fe.state.last-value-first).
+  test('앞 화면에서 읽은 글은 빈 자리도 움직임도 없이 다음 화면에 있다', async ({ page }) => {
+    let reads = 0;
+    await page.route('**/api/support/faq*', (route) => {
+      reads += 1;
+      return route.fulfill({ json: faq });
+    });
+    await countMoves(page);
+    await page.goto(servicePaths.support);
+    await expect(page.locator('main details').first()).toBeVisible();
+    const before = reads;
+    await watchMoves(page);
+    await page.locator(`main a[href="${servicePaths.faq}"]`).first().click();
+    await expect(page).toHaveURL(servicePaths.faq);
+    await expect(page.locator('main details').first()).toBeVisible();
+    // It is read anew all the same, behind them.
+    await expect.poll(() => reads).toBe(before + 1);
+    expect(await page.evaluate(() => [window.blank, window.moved])).toEqual([false, 0]);
+  });
+
   // Safari and Firefox draw it at once where they cannot fade a page; every browser of this suite can.
   for (const [reducedMotion, duration] of [
     ['no-preference', 200],
     ['reduce', 0],
   ] as const)
-    test(`읽은 글은 빈 자리에 ${duration}ms 동안 나타난다(${reducedMotion})`, async ({ page }) => {
+    test(`읽은 글은 보인 막대 자리에 ${duration}ms 동안 나타난다(${reducedMotion})`, async ({
+      page,
+    }) => {
       await page.emulateMedia({ reducedMotion });
       await page.addInitScript(() => {
         const start = document.startViewTransition.bind(document);
@@ -169,7 +235,7 @@ test.describe('불러오는 동안', () => {
           return fade;
         };
       });
-      await answerAfter(page, 0);
+      await answerAfter(page, 580);
       await page.goto(servicePaths.notices);
       await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
       await expect
@@ -189,7 +255,7 @@ test.describe('불러오는 동안', () => {
     );
     await page.route('**/api/support/tickets*', () => undefined);
     await page.route('**/api/support/faq*', async (route) => {
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(900);
       await route.fulfill({ json: faq });
     });
     await page.addInitScript(() => {

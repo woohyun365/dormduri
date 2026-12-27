@@ -21,6 +21,9 @@ export type NoticeDetail = NoticeRow & {
   readonly updatedAt: string | null;
 };
 
+/** A notice of the window with its text, or null when it could not be read. */
+export type WindowNotice = NoticeRow & { readonly body: string | null };
+
 /** The notices, a page at a time (the list contract's cursor). */
 export type NoticePage = {
   readonly rows: readonly NoticeRow[];

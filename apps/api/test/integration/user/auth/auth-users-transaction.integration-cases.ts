@@ -329,6 +329,7 @@ export function registerAuthUserTransactionCases(
                     sessionService,
                     submissionAdmission: { consume: () => Promise.resolve(null) },
                     securityEvents,
+                    rejoin: { carryOverTx: () => Promise.resolve() },
                     nicknamePolicy: {
                       validate(inputNickname: string) {
                         return Promise.resolve({
@@ -410,6 +411,7 @@ export function registerAuthUserTransactionCases(
                 sessionService: authSessionService,
                 submissionAdmission: { consume: () => Promise.resolve(null) },
                 securityEvents: authSecurityEventService,
+                rejoin: { carryOverTx: () => Promise.resolve() },
                 nicknamePolicy: {
                   validate(inputNickname: string) {
                     return Promise.resolve({

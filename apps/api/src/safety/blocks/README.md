@@ -12,8 +12,8 @@
 - `application/`: thin service facade.
 - `commands/`: block/unblock transaction orchestration.
 - `queries/`: cursor list read model.
-- `policies/`: target resolve, self/missing/deleted/current active match fail-closed 판단.
-- `repositories/`: `UserBlock` / `UserBlockEvent` persistence only.
+- `policies/`: 차단할 수 있는 상대인지 fail-closed로 판단한다. 자기 자신과 지금 매칭된 상대는 여기서 막고, 시즌 참여는 matching의 port `BLOCK_PARTICIPATION_PORT`가 답한다.
+- `repositories/`: `UserBlock` / `UserBlockEvent` persistence only. `carried-block.repository.ts`는 다시 가입한 회원의 새 계정에 다른 회원이 건 차단을 잇고, 원래 차단을 풀 때 이어진 행을 지운다(`docs/policies/incident-enforcement.md` IE-R10).
 - `side-effects/`: bookmark cleanup, match pending cancel, chat direct-thread close port orchestration.
 - `retention/`: 풀렸거나 둘 중 한 명이 탈퇴한 지 3년이 지난 차단을 지우는 파기 작업(`user-block-disposal.task.ts`, `docs/policies/data-retention.md` DR-R16). provider가 아닌 상수라 lifecycle이 import한다.
 - `presenters/`: shared contract allowlist response mapping.
@@ -22,6 +22,7 @@
 ## Hard rules
 
 - Target user에게 block notification을 보내지 않는다.
+- 이어진 차단(`carriedFromBlockId`가 있는 행)은 노출 판정에만 쓴다. 차단한 회원의 목록·수·풀기에는 넣지 않고, 원래 차단을 풀거나 지우면 함께 사라진다. 상대가 다시 가입했다는 단서를 응답에 남기지 않는다.
 - Active match 관계는 block으로 자동 종료하지 않고 `ACTIVE_MATCH_BLOCK_NOT_ALLOWED`로 닫는다.
 - Block create는 양방향 active bookmark를 soft-delete하지만 unblock은 bookmark/request/thread를 복원하지 않는다. unblock 이후 explicit chat resume/send는 chat owner가 active block absence를 다시 확인한 뒤 lazy 처리한다.
 - Pending match request와 direct chat thread close는 matches/chat owner port를 통해서만 수행한다. Chat thread lifecycle audit에는 `UserBlock.id`만 `sourceBlockId` pointer로 전달하고, block note 원문은 social-safety block/event 원장에만 둔다.
@@ -38,6 +39,6 @@
 
 - API shape/response allowlist: `packages/shared/src/social-safety/block.ts` + `presenters/`.
 - Block relation/event persistence: `repositories/` + Prisma schema/migration SQL.
-- Target availability: `policies/block-target-policy.evaluator.ts`.
+- Target availability: 판단 순서, 자기 자신, 지금 매칭된 상대는 `policies/block-target-policy.evaluator.ts`. 시즌 참여의 조건(숨김·비활성·탈퇴·만료, 같은 캠퍼스·성별)과 목록에 보일 닉네임은 `matching/season-participants/participants/block-participation.query.ts`.
 - Cross-domain side-effect handoff: `side-effects/block-side-effect.service.ts` and owner ports in `matching/matches/` / `matching/chat/`.
 - Shared contract regression: `packages/shared/test/contracts/social-safety/block-contract.spec.ts`.

@@ -36,7 +36,8 @@ export type RecoveryEmailView =
       readonly consent: boolean;
       /** The address kept now, when the member is changing it: the consent given stands for the new one. */
       readonly replacing?: string;
-      readonly consentMissing?: boolean;
+      /** The consent was not given; 'deleted' when a change needs it because the address being changed is gone. */
+      readonly consentMissing?: boolean | 'deleted';
       /** Asked for each time the missing consent stops the request. */
       readonly focus?: FocusRequest<'consent'> | null;
       /** The address was just deleted. */
@@ -142,7 +143,7 @@ export function RecoveryEmailScreen({
             type="button"
             onClick={codePending ? undefined : onReenterEmail}
             aria-disabled={codePending ? 'true' : undefined}
-            className={`${quietButton} w-full justify-center aria-disabled:cursor-not-allowed aria-disabled:text-fg-muted`}
+            className={`${quietButton} w-full justify-center aria-disabled:text-fg-muted`}
           >
             {emailCodeCopy.help.reenter}
           </button>
@@ -282,7 +283,9 @@ function RequestStep({
             inputRef={consentRef}
           />
           {view.consentMissing ? (
-            <FormMessage id={consentErrorId}>{copy.errors.consent}</FormMessage>
+            <FormMessage id={consentErrorId}>
+              {view.consentMissing === 'deleted' ? copy.errors.deleted : copy.errors.consent}
+            </FormMessage>
           ) : null}
         </div>
       )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   BackofficeMailedAppealRequest,
   BackofficeMailedAppealResponse,
@@ -93,6 +93,7 @@ export function MemberMeasures({
   canDecide,
   canDecideAppeals,
   onAccount,
+  children,
 }: {
   readonly userId: string;
   /** Why the operator opened the member; the read of the measures is recorded with it. */
@@ -102,6 +103,8 @@ export function MemberMeasures({
   readonly canDecideAppeals: boolean;
   /** An action moved the account: the head of the screen shows it. */
   readonly onAccount: (account: MemberAccount) => void;
+  /** Drawn under the record once it is read: the measures of the member's earlier accounts. */
+  readonly children?: ReactNode;
 }) {
   const failure = useFailure();
   const [record, setRecord] = useState<BackofficeUserSanctionsResponse | null>(null);
@@ -317,6 +320,7 @@ export function MemberMeasures({
           }
         />
       </Card>
+      {children}
       {!withdrawn && shown ? (
         <Card id="member-withdrawal" title="회원 탈퇴 실행">
           {withdrawal?.skipped ? (

@@ -72,10 +72,23 @@ describe('skeletonRest', () => {
     });
     afterEach(() => void Reflect.deleteProperty(document, 'startViewTransition'));
 
-    it('fades what was read into its place, seen or still blank', () => {
+    it('draws a quick answer into its blank place at once, without a fade', () => {
       const draw = vi.fn();
       addSkeleton(900);
       afterSkeleton(draw);
+      expect(fades).toEqual([]);
+      expect(draw).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['seen long enough', 100, 0],
+      ['just turning visible', 690, 290],
+    ])('fades what was read into the place of a skeleton %s', (_when, start, rest) => {
+      const draw = vi.fn();
+      addSkeleton(start);
+      afterSkeleton(draw);
+      vi.advanceTimersByTime(rest);
+      expect(fades).toHaveLength(1);
       expect(draw).not.toHaveBeenCalled();
       fades[0]!();
       expect(draw).toHaveBeenCalledTimes(1);
@@ -90,7 +103,7 @@ describe('skeletonRest', () => {
 
     it('draws nothing when it is called off before the browser calls back', () => {
       const draw = vi.fn();
-      addSkeleton(900);
+      addSkeleton(100);
       afterSkeleton(draw)();
       fades[0]!();
       expect(draw).not.toHaveBeenCalled();

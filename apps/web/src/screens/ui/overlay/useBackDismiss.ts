@@ -4,6 +4,33 @@ import { useEffect, useRef } from 'react';
 
 const ENTRY_KEY = 'dormduriWindow';
 let lastEntry = 0;
+/** The return of a window that was closed another way, until the browser has made it. */
+let returning: Promise<void> | null = null;
+
+/**
+ * Leaves the page once a window that closed with it has taken its history entry back: Next.js drops a navigation that is
+ * on its way when the browser goes back, and the page would stay as it is. At once when there is no such window. Gives the
+ * way to call it off.
+ */
+export function afterWindowReturn(leave: () => void): () => void {
+  let off = false;
+  if (returning) void returning.then(() => (off ? undefined : leave()));
+  else leave();
+  return () => {
+    off = true;
+  };
+}
+
+function returnToPage() {
+  const back = new Promise<void>((done) => {
+    window.addEventListener('popstate', () => setTimeout(done), { once: true });
+  });
+  returning = back;
+  void back.then(() => {
+    if (returning === back) returning = null;
+  });
+  history.back();
+}
 
 function currentEntry(): unknown {
   return (history.state as Record<string, unknown> | null)?.[ENTRY_KEY];
@@ -50,7 +77,7 @@ export function useBackDismiss(onDismiss: () => void) {
     });
     return () => {
       open = false;
-      if (isOnEntry()) history.back();
+      if (isOnEntry()) returnToPage();
       else window.removeEventListener('popstate', onPopState);
     };
   }, []);

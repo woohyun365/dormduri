@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AdminRecordsRetention } from '../../src/audit/retention/admin-records-retention.js';
-import { BackofficeRetentionPrisma } from '../../src/platform/database/backoffice-prisma.js';
-import { BackofficeLogger } from '../../src/platform/observability/backoffice-logger.js';
-import { BackofficeMetrics } from '../../src/platform/observability/backoffice-metrics.js';
+import { AdminRecordsRetention } from '#operator/audit/retention/admin-records-retention.js';
+import { BackofficeRetentionPrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import {
   createIntegrationSandbox,
   type IntegrationSandbox,

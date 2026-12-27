@@ -12,7 +12,9 @@ export {
 } from './content-measures.js';
 export { endOfKoreaDate } from './korea-date.js';
 export {
+  readCountedMeasures,
   readEnforcementHistory,
+  type CountedMeasures,
   type EnforcementHistory,
   type EnforcementHistoryClient,
 } from './enforcement-history.js';

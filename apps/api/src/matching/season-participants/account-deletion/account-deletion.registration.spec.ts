@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
+import { SeasonCarryoverSourceRegistry } from '#user/account-lifecycle/ports/account-carryover-source.port.js';
 import { ParticipantEnforcementHoldSourceRegistry } from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
 import { AccountDeletionSeasonRegistry } from '#user/account-lifecycle/ports/account-deletion-season.port.js';
 import { SEASON_CONTEXT_PORT } from '../../seasons/ports/season-context.port.js';
@@ -27,6 +28,7 @@ async function createApp(context: unknown = null) {
       { provide: SEASON_CONTEXT_PORT, useValue: { getCurrentSeasonContext } },
       AccountDeletionSeasonRegistry,
       ParticipantEnforcementHoldSourceRegistry,
+      SeasonCarryoverSourceRegistry,
       AccountDeletionSeasonQuery,
       SeasonParticipantAccountDeletionRegistration,
     ],

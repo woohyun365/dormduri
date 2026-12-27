@@ -1,3 +1,4 @@
+export { findCarriedAccountIds } from './account-carryovers.js';
 export {
   assertRetentionKeyVersion,
   createRetentionOpenKeyring,

@@ -6,7 +6,7 @@ export const AUTH_VERIFICATION_CODE_INVALID_CODE = 'AUTH_VERIFICATION_CODE_INVAL
 /** The recovery email is a school address (`KNU_EMAIL_DOMAIN`) or the member's login email (account-recovery D-K3). */
 export const AUTH_RECOVERY_EMAIL_SCHOOL_ADDRESS_CODE =
   'AUTH_RECOVERY_EMAIL_SCHOOL_ADDRESS' as const;
-/** A first registration without the optional consent. */
+/** An address to register without the optional consent: a first one, or a change whose earlier address was deleted meanwhile. */
 export const AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED_CODE =
   'AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED' as const;
 /** The address is another account's recovery email; told only after the code sent to it is right. */
@@ -34,6 +34,7 @@ export const recoveryEmailCodeResponseSchema = z.discriminatedUnion('success', [
 
 export const recoveryEmailSaveFailureCodeSchema = z.enum([
   AUTH_VERIFICATION_CODE_INVALID_CODE,
+  AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED_CODE,
   AUTH_RECOVERY_EMAIL_IN_USE_CODE,
 ]);
 

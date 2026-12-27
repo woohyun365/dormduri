@@ -332,6 +332,17 @@
    on its side. A window over the screen spends less of it on its title and the room above it there. */
 @custom-variant short (@media (max-height: 20rem));
 
+/* A phone on its side, also a small one under the browser's bars: low, and wide enough for two columns. Lower still, a
+   list has no line left between a title and the answers. No phone is this low upright. After `short`, which it takes
+   the place of where both hold. */
+@custom-variant on-side (@media (min-width: 35rem) and (min-height: 13.5rem) and (max-height: 30rem));
+
+/* Large text on a phone: with the browser's text at 200% a 390px screen is only 12rem wide, and every space, icon and
+   button counted in rem doubles with the words and pushes them out. Inside data-spacing="steady" (the spacing context of
+   knu.resolver.json, under the same width) the words still grow and the rest keeps the size it has at 100%. No phone is
+   this narrow at 100% (17.5rem is 280px). */
+@custom-variant large-text (@media (max-width: 17.5rem));
+
 /* The tallest a window over the screen gets: a sheet from the bottom leaves a tenth of the screen above it, a window
    in the middle (md) a little more around it. On a short screen the room its layer leaves is less than that (100%).
    What is longer scrolls inside the window. */
@@ -366,11 +377,17 @@
 }
 
 /* What a page still reads from the service (screens/ui/feedback/Skeleton.tsx, fe.ds.loading-skeleton): a bar for one line
-   of the text around it, a spot for a round mark. Both turn visible 0.3 seconds after they are put on the page, so a
-   quick read shows neither; the wait is not a motion, so reduced motion keeps it. From then on they all glow together,
+   of the text around it, a spot for a round mark. Both turn visible once they have been on the page for --loading-quiet,
+   so a quick read shows neither; the wait is not a motion, so reduced motion keeps it. From then on they all glow together,
    as strong again and back every two seconds (Owner 2026-12-26): it tells that the read still runs, so it goes on until
    the read ends, and reduced motion leaves it out. Their colour is mixed for the top of the glow and they rest at half
    of it. hooks/skeletonRest.ts reads the first animation, so `skeleton-in` stays first. */
+:root {
+  /* What counts as a quick read (Owner 2026-12-26): from when its blank place is drawn until its answer is. A read that ends
+     sooner shows no bar and no motion and is not told to a screen reader (LOADING_QUIET_MS, screens/ui/model/loadState.ts). */
+  --loading-quiet: 500ms;
+}
+
 @keyframes skeleton-in {
   from {
     opacity: 0;
@@ -385,12 +402,12 @@
 
 [data-skeleton] {
   opacity: 0.5;
-  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both;
 
   @media (prefers-reduced-motion: no-preference) {
     animation:
-      skeleton-in var(--duration-fade) var(--ease-standard) 300ms both,
-      skeleton-glow 2s ease-in-out calc(300ms + var(--duration-fade)) infinite;
+      skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both,
+      skeleton-glow 2s ease-in-out calc(var(--loading-quiet) + var(--duration-fade)) infinite;
   }
 }
 
@@ -432,8 +449,8 @@
   }
 }
 
-/* What a read answered takes the place of its bars, or of the blank box, with one picture of the page's main part fading
-   into the other (hooks/skeletonRest.ts). The rest of the page is no picture, so the header can be pressed meanwhile. */
+/* What a read answered takes the place of bars a reader has seen with one picture of the page's main part fading into the
+   other (hooks/skeletonRest.ts). The rest of the page is no picture, so the header can be pressed meanwhile. */
 :root:active-view-transition {
   view-transition-name: none;
 }
@@ -464,7 +481,7 @@
    stays readable (WCAG 1.4.3). */
 @utility dim-late {
   opacity: 0.8;
-  transition: opacity var(--duration-fade) var(--ease-standard) 300ms;
+  transition: opacity var(--duration-fade) var(--ease-standard) var(--loading-quiet);
 }
 
 /* A details element that opens and closes over a moment, with the mark of its summary turning along (the FAQs). A

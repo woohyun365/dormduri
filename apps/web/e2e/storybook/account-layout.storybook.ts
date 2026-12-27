@@ -6,7 +6,7 @@ import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 // review): the logo of the bar on top stays where it is from the arrival screen and the screen after leaving to the
 // account pages at every width, the arrival screen's revision band keeps each line on one line from lg, and on a
 // laptop's short screen the leave button, off in the season, is on the first screen. No class name or markup inside a
-// line is pinned: a line is a paragraph of the band, and one line tall holds its words and its link together.
+// line is pinned: a line is a link of the band, and one line tall holds all its words together.
 async function openStory(page: Page, id: string) {
   await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
   await expect(page.locator('body')).toHaveClass(/sb-show-main/);
@@ -58,15 +58,12 @@ for (const viewport of [
     await openStory(page, 'account-page-arrival--revision-notice');
     const lines = page
       .getByRole('complementary', { name: revisionNoticeCopy.regionLabel })
-      .getByRole('paragraph');
+      .getByRole('link');
     await expect(lines).not.toHaveCount(0);
     for (const [index, line] of (await lines.all()).entries()) {
-      await expect(line.getByRole('link'), `line ${index + 1}: its link`).toHaveCount(1);
-      const { height, lineHeight } = await line.evaluate((element) => ({
-        height: Math.round(element.getBoundingClientRect().height),
-        lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
-      }));
-      expect(height, `line ${index + 1}: one line`).toBeLessThanOrEqual(Math.ceil(lineHeight) + 1);
+      // The label and the sentence side by side, neither broken, fit the least height of a line.
+      const box = await line.boundingBox();
+      expect(box?.height, `line ${index + 1}: one line`).toBe(44);
     }
   });
 }
@@ -87,3 +84,90 @@ for (const viewport of [
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
   });
 }
+
+// Why the member leaves is a list of eight in the question before leaving: on a low phone the list scrolls and the two
+// answers stay on the screen (Owner 2026-12-27).
+for (const viewport of [
+  { width: 390, height: 664 },
+  { width: 360, height: 560 },
+]) {
+  test(`both answers of the question before leaving are on the screen at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/iframe.html?id=account-page-delete--reason-chosen&viewMode=story');
+    const dialog = page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit])
+      await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    // The last reason is reached by scrolling the list, and the answers are still there.
+    const last = dialog.getByText(deleteCopy.reason.options.OTHER);
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit])
+      await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+// A phone on its side: the reasons stand two by two and the answers side by side, so four reasons are read without
+// scrolling and the rest are reached under them (Owner 2026-12-27). The smallest phones keep both answers under the
+// browser's bars too, with a row of reasons above them (all but its last line at 232).
+for (const { width, height, whole, seen = 1 } of [
+  { width: 667, height: 331, whole: 4 },
+  { width: 750, height: 342, whole: 4 },
+  { width: 844, height: 340, whole: 4 },
+  { width: 667, height: 290, whole: 4 },
+  { width: 640, height: 256, whole: 2 },
+  { width: 568, height: 232, whole: 2, seen: 0.9 },
+]) {
+  test(`reasons and both answers of the question before leaving are on the screen at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/iframe.html?id=account-page-delete--reason-chosen&viewMode=story');
+    const dialog = page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    const answersStay = async () => {
+      for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit]) {
+        const answer = dialog.getByRole('button', { name });
+        await expect(answer).toBeInViewport({ ratio: 1 });
+        expect((await answer.boundingBox())?.height, name).toBeGreaterThanOrEqual(44);
+        // Nothing lies over it: a list that does not keep to its own place would.
+        await answer.click({ trial: true });
+      }
+    };
+    const reasons = Object.values(deleteCopy.reason.options);
+    await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
+    for (const reason of reasons.slice(0, whole))
+      await expect(dialog.locator('label', { hasText: reason }), reason).toBeInViewport({
+        ratio: seen,
+      });
+    await answersStay();
+    const last = dialog.locator('label', { hasText: reasons.at(-1)! });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await answersStay();
+  });
+}
+
+// A desktop screen enlarged to 400%: the title and the answers fill it, so the whole question scrolls and the list is
+// not pressed to nothing between them.
+test('each reason and answer of the question before leaving can be read at 320×256', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.goto('/iframe.html?id=account-page-delete--reason-chosen&viewMode=story');
+  const dialog = page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+  for (const reason of Object.values(deleteCopy.reason.options)) {
+    const line = dialog.getByText(reason);
+    await line.scrollIntoViewIfNeeded();
+    await expect(line, reason).toBeInViewport({ ratio: 1 });
+  }
+  for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit]) {
+    const answer = dialog.getByRole('button', { name });
+    await answer.scrollIntoViewIfNeeded();
+    await expect(answer).toBeInViewport({ ratio: 1 });
+  }
+  // The wheel over the reasons moves the question back to its title: the list keeps no scroll of its own there.
+  await dialog.getByText(deleteCopy.reason.options.OTHER).hover();
+  await page.mouse.wheel(0, -1000);
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
+});

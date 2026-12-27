@@ -10,6 +10,7 @@ import {
   findOldestOrphanRetentionCase,
   lockOrphanRetentionCases,
 } from '@repo/database/sql';
+import { disposeEndedAccountCarryoversTx } from '../account-carryovers/account-carryover.repository.js';
 import type { RetentionTaskName } from '../catalogue/retention-catalogue.types.js';
 import { RETENTION_DAY_MS, THREE_YEARS_DAYS } from '../catalogue/retention-periods.js';
 import type {
@@ -171,6 +172,19 @@ export const RETENTION_CORE_DISPOSAL_TASKS: readonly RetentionDisposalTask[] = [
       return oldest?.blockedUntil ?? null;
     },
   ),
+  {
+    name: 'account-carryover',
+    disposeBatch: ({ tx, now, limit }) => disposeEndedAccountCarryoversTx(tx, { now, limit }),
+    // A link with nothing left to carry goes in the next run; only its last day has a deadline to be late for.
+    async findOldestDueAt({ tx, now }) {
+      const oldest = await tx.accountCarryover.findFirst({
+        where: { keepUntil: { lte: now } },
+        orderBy: [{ keepUntil: 'asc' }, { id: 'asc' }],
+        select: { keepUntil: true },
+      });
+      return oldest?.keepUntil ?? null;
+    },
+  },
   new RetentionCoreDisposalTask(
     'data-disposal-record',
     (tx, { now, limit, task }) =>

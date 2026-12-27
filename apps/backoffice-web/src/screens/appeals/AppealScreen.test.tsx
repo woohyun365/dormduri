@@ -7,7 +7,6 @@ import {
 } from '@repo/shared/backoffice';
 import { showSessionEnd } from '@/client/session-end';
 import { noteTicketChange, takeListIsOld, ticketIsOld } from '@/screens/support/ticket-changes';
-import { dropKeptReply } from '@/screens/support/unsent-reply';
 import {
   appealChanged,
   appealRevoked,
@@ -39,7 +38,21 @@ const sent = () =>
   fetchMock.mock.calls.map(([url, init]) => [url, JSON.parse(String(init?.body)) as unknown]);
 const { id: ID, statusChangedAt: SEEN } = suspensionAppeal.appeal;
 const DECIDE = `/api/appeals/${ID}/decision`;
+const READ = `/api/appeals/${ID}/read`;
+const READ_FAILED = '다시 읽지 못했습니다. 잠시 뒤 새로고침을 누르세요.';
 const ANSWER = '대화 전체를 다시 확인했습니다.';
+/** The appeal after the member wrote once more. */
+const moved: BackofficeAppealDetailResponse = {
+  ...suspensionAppeal,
+  appeal: {
+    ...suspensionAppeal.appeal,
+    statusChangedAt: new Date(Date.parse(SEEN) + 60_000).toISOString(),
+  },
+  messages: [
+    ...suspensionAppeal.messages,
+    { ...suspensionAppeal.messages[0]!, id: 'later', body: '더 보낼 자료가 있습니다.' },
+  ],
+};
 
 const show = (detail: BackofficeAppealDetailResponse = suspensionAppeal, allowed = true) =>
   render(
@@ -71,7 +84,6 @@ afterEach(() => {
   fetchMock.mockReset();
   router.refresh.mockReset();
   passkey.startAuthentication.mockReset();
-  dropKeptReply();
   noteTicketChange(ID, '1970-01-01T00:00:00Z');
   takeListIsOld();
 });
@@ -120,6 +132,7 @@ describe('what the appeal shows', () => {
     act(() => showSessionEnd('idle'));
     expect(screen.queryByText(suspensionAppeal.appeal.subject)).toBeNull();
     expect(screen.getByText(/이의 내용을 지웠습니다/u)).toBeVisible();
+    expect(screen.queryByRole('button', { name: '새로고침' })).toBeNull();
   });
 });
 
@@ -247,7 +260,7 @@ describe('a decision', () => {
 
   it('that came too late keeps the answer and reads the appeal again only when asked', async () => {
     fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
-    const { unmount } = show();
+    show();
     await choose('결과', 'UPHELD');
     await userEvent.type(answer(), ANSWER);
     await press('결정하기');
@@ -255,12 +268,74 @@ describe('a decision', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('이의를 다시 읽고 결정하세요');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.getByRole('button', { name: '결정하기' })).toBeDisabled();
-    expect(router.refresh).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(Response.json(moved));
     await press('이의 다시 읽기');
-    expect(router.refresh).toHaveBeenCalledTimes(1);
-    // The new read draws a new screen, which holds the answer again.
-    unmount();
+    expect(fetchMock.mock.calls.slice(1).map(([url]) => url)).toEqual([READ]);
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(answer()).toHaveValue(ANSWER);
+    expect(screen.getByLabelText('결과')).toHaveValue('UPHELD');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: '새로고침' })).toHaveFocus();
+    fetchMock.mockResolvedValueOnce(Response.json(appealUpheld));
+    await press('결정하기');
+    await press('유지로 결정');
+    expect(JSON.parse(String(fetchMock.mock.lastCall![1]?.body))).toMatchObject({
+      expectedStatusChangedAt: moved.appeal.statusChangedAt,
+    });
+  });
+
+  it('being written stays through a refresh, also one that fails', async () => {
     show();
+    await choose('결과', 'REVOKED');
+    await type('철회하는 이유(필수)', '근거가 부족함');
+    await userEvent.type(answer(), ANSWER);
+    const kept = () => {
+      expect(screen.getByLabelText('결과')).toHaveValue('REVOKED');
+      expect(screen.getByLabelText('철회하는 이유(필수)')).toHaveValue('근거가 부족함');
+      expect(answer()).toHaveValue(ANSWER);
+      expect(screen.getByRole('button', { name: '새로고침' })).toHaveFocus();
+    };
+    fetchMock.mockResolvedValueOnce(failed(502, 'upstream_unavailable'));
+    await press('새로고침');
+    expect(screen.getByText(READ_FAILED, { selector: '[role=status]' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: suspensionAppeal.appeal.subject })).toBeVisible();
+    kept();
+    fetchMock.mockResolvedValueOnce(Response.json(moved));
+    await press('새로고침');
+    expect(screen.queryByText(READ_FAILED)).toBeNull();
+    expect(screen.getByText('이의를 다시 읽었습니다.')).toBeInTheDocument();
+    expect(screen.getByText('더 보낼 자료가 있습니다.')).toBeVisible();
+    kept();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([READ, READ]);
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('can go on when the read broke off', async () => {
+    show();
+    await choose('결과', 'UPHELD');
+    await userEvent.type(answer(), ANSWER);
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream({ start: (stream) => stream.error(new TypeError('network error')) }),
+        { status: 200 },
+      ),
+    );
+    await press('새로고침');
+    expect(await screen.findByText(READ_FAILED, { selector: '[role=status]' })).toBeInTheDocument();
+    expect(answer()).toHaveValue(ANSWER);
+    expect(screen.getByRole('button', { name: '결정하기' })).toBeEnabled();
+  });
+
+  it('is chosen again when another operator took the measure back', async () => {
+    show();
+    await choose('결과', 'REVOKED');
+    await userEvent.type(answer(), ANSWER);
+    fetchMock.mockResolvedValueOnce(Response.json({ ...moved, measure: null }));
+    await press('새로고침');
+    expect(screen.queryByLabelText('결과')).toBeNull();
+    expect(screen.queryByLabelText('철회하는 이유(필수)')).toBeNull();
+    expect(screen.getByRole('button', { name: '결정하기' })).toBeEnabled();
     expect(answer()).toHaveValue(ANSWER);
   });
 

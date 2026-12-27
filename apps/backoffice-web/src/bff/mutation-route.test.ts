@@ -387,6 +387,25 @@ describe('bffMutation', () => {
     expect(failed.headers.getSetCookie()[0]).toMatch(/Max-Age=0/u);
   });
 
+  it('marks no activity for a request the screen makes on its own, whatever the API answers (OA-R3)', async () => {
+    const check = bffMutation({
+      upstream: '/support/tickets/1/state',
+      upstreamMethod: 'GET',
+      access: 'session',
+      body: null,
+      response: null,
+      background: true,
+    });
+    const activityOf = async () =>
+      (await check(post('/api/check', { cookie: 'session-token' }), noParams)).headers.get(
+        'x-backoffice-session-activity',
+      );
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await activityOf()).toBeNull();
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, { error: { code: 'permission_denied' } }));
+    expect(await activityOf()).toBeNull();
+  });
+
   it('marks session activity only when the API answered the session', async () => {
     const approveCall = () =>
       approve(

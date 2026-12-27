@@ -5,6 +5,7 @@ import { FaqScreen } from '@/screens/support';
 import { faqQuestionPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { supportApi } from './api/supportApi';
+import { faqsKeep } from './keptReads';
 import { useOpenPageVisitor } from '@/hooks/useOpenPageVisitor';
 
 /** The FAQ page's controller (/support/faq, and /support/faq/[id] with one question open). */
@@ -21,7 +22,7 @@ export default function FaqPageClient({
     openId === null ? servicePaths.faq : faqQuestionPath(openId),
     mayBeSignedIn,
   );
-  const faqs = usePageRead(supportApi.faqs);
+  const faqs = usePageRead(supportApi.faqs, { keep: faqsKeep });
   return (
     <FaqScreen
       viewer={viewer}

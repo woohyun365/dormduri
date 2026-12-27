@@ -1,8 +1,25 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { recall, remember, type Keep } from '@/auth/pageMemory';
+import type { NotificationFeed } from '@/notifications/feed/notificationFeed';
 import { useFeedCount, useNotificationFeed } from '@/notifications/hooks/useNotificationFeed';
+import { useMemoryLogin } from './usePageRead';
+
+const countKeep: Keep<number> = { name: 'unread' };
+
+/** The feed's unread count and, until it tells one, the last one the tab knows; null when there is neither. */
+export function useLastCount(feed: NotificationFeed | null): number | null {
+  const count = useFeedCount(feed);
+  const login = useMemoryLogin();
+  const [last] = useState(() => ({ login, count: recall(countKeep)?.value ?? null }));
+  useEffect(() => {
+    if (count !== null) remember(countKeep, count, login);
+  }, [count, login]);
+  return count ?? (last.login === login ? last.count : null);
+}
 
 /** The unread count for the bar and the menu of a signed-in page; 0 until it is known. */
 export function useUnreadNotifications(signedIn: boolean): number {
-  return useFeedCount(useNotificationFeed(signedIn)) ?? 0;
+  return useLastCount(useNotificationFeed(signedIn)) ?? 0;
 }

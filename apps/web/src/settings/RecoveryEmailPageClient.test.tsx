@@ -1,8 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
+import { recall, tellSession } from '@/auth/pageMemory';
 import { recoveryEmailCopy as copy } from '@/screens/settings/model/settingsCopy';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import { signedIn } from '@/test/member-bff';
+import { recoveryEmailKeep } from './keptReads';
 import RecoveryEmailPageClient from './RecoveryEmailPageClient';
 import { offline, ok, refused, stubBff } from './test-support/memberPage';
 
@@ -307,7 +310,7 @@ describe('RecoveryEmailPageClient', () => {
     type(copy.replace.label, NEW);
     press(copy.request);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.consent);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
     await expectFocus(consent);
     expect(screen.queryByText(OLD)).toBeNull();
     expect(field(copy.label)).toHaveValue(NEW);
@@ -315,6 +318,101 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
     await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel });
     expect(calls.at(-1)).toEqual({ call: ASK, body: { email: NEW, consent: true } });
+  });
+
+  it('starts over with the consent when the address was deleted before its new code came back', async () => {
+    const calls = await open(
+      {
+        [READ]: [kept()],
+        [ASK]: [sent],
+        [SAVE]: [refusedWith('AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED')],
+      },
+      copy.registered.change,
+    );
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+    await expectFocus(consent);
+    expect(consent()).not.toBeChecked();
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(field(copy.label)).toHaveValue(NEW);
+    expect(calls.map(({ call }) => call)).toEqual([READ, ASK, SAVE]);
+  });
+
+  // The delete takes the code of the change with it, so the service only says that the code is wrong.
+  it('starts over with the consent when the address was deleted after its new code came', async () => {
+    tellSession(signedIn() as Parameters<typeof tellSession>[0]);
+    const calls = await open(
+      {
+        [READ]: [kept(), none],
+        [ASK]: [sent],
+        [SAVE]: [refusedWith('AUTH_VERIFICATION_CODE_INVALID')],
+      },
+      copy.registered.change,
+    );
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+    await expectFocus(consent);
+    expect(consent()).not.toBeChecked();
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(field(copy.label)).toHaveValue(NEW);
+    expect(calls.map(({ call }) => call)).toEqual([READ, ASK, SAVE, READ]);
+    expect(recall(recoveryEmailKeep)).toEqual({ value: { status: 'NONE' } });
+  });
+
+  it.each([
+    ['is still there', kept()],
+    ['cannot be read', offline],
+  ] as const)('says a wrong code of a change when the address %s', async (_what, again) => {
+    await open(
+      {
+        [READ]: [kept(), again],
+        [ASK]: [sent],
+        [SAVE]: [refusedWith('AUTH_VERIFICATION_CODE_INVALID')],
+      },
+      copy.registered.change,
+    );
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+
+    await vi.waitFor(() =>
+      expect(field(emailCodeCopy.codeLabel)).toHaveAccessibleDescription(
+        expect.stringContaining(emailCodeCopy.codeInvalid),
+      ),
+    );
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('does not show the deleted address when the page is opened again before it is read', async () => {
+    tellSession(signedIn() as Parameters<typeof tellSession>[0]);
+    await open(
+      {
+        [READ]: [kept(), new Promise(() => undefined)],
+        [ASK]: [sent],
+        [SAVE]: [refusedWith('AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED')],
+      },
+      copy.registered.change,
+    );
+    expect(recall(recoveryEmailKeep)).toEqual({ value: { status: 'REGISTERED', email: OLD } });
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+
+    cleanup();
+    render(<RecoveryEmailPageClient />);
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(field(copy.label)).toHaveValue('');
   });
 
   it('deletes the address after asking once and goes back to the empty form', async () => {

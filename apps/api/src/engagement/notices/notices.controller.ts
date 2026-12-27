@@ -68,8 +68,10 @@ export class NoticesController {
     return this.noticesService.dismissGlobalNotice(authUser.id, body.noticeId);
   }
 
+  // The notice window reads the texts of its notices right after the banner, so this shares the banner's reason and limit.
   @Public()
   @Get(':noticeId')
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   getGlobalNotice(
     @Param(
       'noticeId',

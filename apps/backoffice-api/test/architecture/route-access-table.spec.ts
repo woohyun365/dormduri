@@ -2,16 +2,16 @@ import { RequestMethod, type DynamicModule, type Type } from '@nestjs/common';
 import { METHOD_METADATA, MODULE_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { BACKOFFICE_PERMISSIONS } from '../../src/access-control/permissions.js';
+import { BACKOFFICE_PERMISSIONS } from '#operator/access-control/permissions.js';
 import {
   describeRouteAccess,
   ROUTE_ACCESS_METADATA,
   type RouteAccess,
-} from '../../src/access-control/route-access.js';
-import { BackofficeAppModule } from '../../src/app.module.js';
-import { loadBackofficeSettings } from '../../src/platform/config/backoffice-settings.js';
-import { BackofficeLogger } from '../../src/platform/observability/backoffice-logger.js';
-import { SystemClock } from '../../src/platform/time/clock.js';
+} from '#platform/security/route-access.js';
+import { BackofficeAppModule } from '../../src/app/app.module.js';
+import { loadBackofficeSettings } from '#platform/config/backoffice-settings.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { SystemClock } from '#platform/time/clock.js';
 
 /**
  * Every route of the backoffice API and the access rule it declares (default deny, README §4). A new
@@ -67,6 +67,8 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /legal/requests/:requestId/cancel': 'admin:legal:edit',
   'GET /support/tickets': 'admin:support:read',
   'GET /support/tickets/:ticketId': 'admin:support:read',
+  'GET /support/tickets/:ticketId/state': 'admin:support:read+background',
+  'GET /support/tickets/:ticketId/latest': 'admin:support:read+background',
   'POST /support/tickets/:ticketId/replies': 'admin:support:reply',
   'POST /support/tickets/:ticketId/resolve': 'admin:support:reply',
   'GET /appeals': 'admin:appeal:decide',
@@ -78,6 +80,8 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /reports/:reportId/review-start': 'admin:report:decide',
   'POST /reports/:reportId/decision': 'admin:report:decide',
   'GET /users/:userId/sanctions': 'admin:user:read',
+  'GET /users/:userId/earlier-accounts': 'admin:user:read',
+  'GET /member-feedback': 'admin:feedback:read',
   'POST /users/:userId/nickname/enforce': 'admin:user:nickname-enforce+reauth',
   'POST /users/:userId/restricted-withdrawal': 'admin:sanction:decide+reauth',
   'POST /sanctions': 'admin:sanction:decide',

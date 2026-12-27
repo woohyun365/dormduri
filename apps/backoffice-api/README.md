@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 의견 건수, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
 열기·보존 걸기와 풀기, 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
@@ -17,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17), 회원 의견의 기간과 건수(§18)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -26,33 +26,49 @@
 
 ## 2. 모듈
 
-의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
-import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
-모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator, 그리고 다른 module을 import하지 않는 개인정보 요청 기한
-계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`·`moderation`·`reports`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다. `reports`는 재인증이 유효한지 보는
-순수 함수(`admin-identity/session/session-policy.ts`) 하나를 더 쓴다. `appeals`는 거기에 `support`의 글 읽기와 `sanctions`의
-조치 읽기·결정 함수를 더 쓰고, 둘은 `appeals`를 import하지 않는다. `retention`은 `legal`처럼
-`access-control`의 승인 정책과 역할 store까지 쓰고, 어느 module도 `retention`을 import하지 않는다.
+`src/`의 module은 업무 context로 묶이고 context는 한 방향 층이다. 구조 결정은
+[BE 결정 기록 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice)이고, module 소속·공개 entry·좁은 금지의 값은
+[`context-manifest.json`](./context-manifest.json)이 소유한다. 판정은 unit lane의 `test/architecture/contexts/context-graph.spec.ts`가 한다.
 
-| 모듈                                       | 책임                                                                                                                                                                              |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/platform`                             | 설정·시계·Prisma client 셋·DB 접속 smoke·조회 비밀 확인·HTTP 오류 형식·log 가림·metric                                                                                            |
-| `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                                                                                |
-| `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                                                                              |
-| `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 비밀번호 변경·재설정 code(`password/`), 초대·등록·비활성화, `bootstrap-owner`와 앱 밖 owner 명령(`owner-recovery/`) |
-| `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                                                                                          |
-| `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
-| `src/notices`                              | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
-| `src/support`                              | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
-| `src/users`                                | 회원 찾기·상세, 코드 메일 조회, 접속 모두 끝내기, 학업 변경 기회 열기, 인증 사건 목록·집계(§11)                                                                                   |
-| `src/retention`                            | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람·보존 요청과 결정, 한 번 열기, 보존 반영과 목록, 거부·실패의 열람 기록 짝(§12)                                                          |
-| `src/faq`                                  | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
-| `src/moderation`                           | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
-| `src/reports`                              | 신고 목록·상세·검토 시작·결정, 끝난 정지 풀기와 임시조치 글 삭제 주기 작업(§15)                                                                                                   |
-| `src/sanctions`                            | 회원별 제재 이력, 신고 없는 조치·취소·변경, 가린 글 복원, 이용이 제한된 회원의 탈퇴 요청(§16)                                                                                     |
-| `src/appeals`                              | 이의 목록·상세, 메일 이의와 결정(§17)                                                                                                                                             |
-| `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
-| `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
+```text
+platform ← operator ← compliance ← moderation ← user ← engagement ← safety ← operations ← app
+```
+
+- 위 context는 아래 context의 공개 entry만 import하고, 아래 context는 위 context를 import하지 않는다. 위반을 적어 두는 기준선 파일은 없다. 위반은 모두 실패다.
+- 다른 context의 파일은 `#<context>/<module>/….js`로, 같은 context 안은 상대 경로로 적는다. 적는 방법과 `#…`를 푸는 조건, 새 파일·module을 더하는
+  순서는 [사용자 API README 9절](../api/README.md#9-모듈-경계)과 같고 명령만 `pnpm --dir apps/backoffice-api context:specifiers`다. 이 명령이 import 줄과
+  `package.json`의 `imports`를 manifest대로 고친다.
+- operator 안의 순서는 `audit` ← `access-control/roles`·`access-control/permissions.ts` ← `admin-identity` ← `access-control`이다. route 접근 규칙
+  decorator는 `platform/security/route-access.ts`에 있어 모든 module의 controller가 쓴다.
+- 승인 정책과 역할 store는 승인 요청이 있는 `legal`·`retention`만 쓴다. 재인증이 유효한지 보는 순수 함수(`admin-identity/session/session-policy.ts`)는
+  조치를 결정하는 `reports`·`sanctions`·`appeals`만 쓴다.
+- safety 안의 순서는 `sanctions` ← `reports` ← `appeals`다. `reports`와 `appeals`는 `sanctions`의 조치 읽기·결정 함수를 쓴다.
+- `support`의 글 읽기와 상태 규칙은 `appeals`만, 개인정보 요청 기한 계산(`support/privacy-request-deadline.ts`)은 `appeals`와 `operations`만 import할 수 있다.
+  `operations`는 그 계산과 `platform`만 쓴다. `retention`은 어느 module도 import하지 않는다.
+- app 층은 `src/app`의 조립 root(`app.module.ts`·`app.factory.ts`)이고 그 위에 진입 파일 `main.ts`와 `cli/`가 있다. 둘은 모든 context를 조립한다. 진입 파일의 경로는
+  배포 document가 부르므로 옮기지 않는다.
+
+| 모듈                                                | 책임                                                                                                                                                                              |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app`                                           | 조립 root. 모든 context의 module을 묶는 `BackofficeAppModule`과 HTTP app을 만드는 `app.factory.ts`                                                                                |
+| `src/platform`                                      | 설정·시계·Prisma client 셋·DB 접속 smoke·조회 비밀 확인·HTTP 오류 형식·log 가림·metric                                                                                            |
+| `src/operator/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                                                                                |
+| `src/operator/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                                                                              |
+| `src/operator/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 비밀번호 변경·재설정 code(`password/`), 초대·등록·비활성화, `bootstrap-owner`와 앱 밖 owner 명령(`owner-recovery/`) |
+| `src/operator/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                                                                                          |
+| `src/compliance/legal`                              | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
+| `src/engagement/notices`                            | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
+| `src/engagement/support`                            | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
+| `src/user/users`                                    | 회원 찾기·상세, 코드 메일 조회, 접속 모두 끝내기, 학업 변경 기회 열기, 인증 사건 목록·집계(§11)                                                                                   |
+| `src/compliance/retention`                          | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람·보존 요청과 결정, 한 번 열기, 보존 반영과 목록, 거부·실패의 열람 기록 짝(§12)                                                          |
+| `src/engagement/faq`                                | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
+| `src/engagement/member-feedback`                    | 회원 의견의 끝난 기간별 건수와 적은 수 합치기(§18)                                                                                                                                |
+| `src/moderation`                                    | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
+| `src/safety/reports`                                | 신고 목록·상세·검토 시작·결정, 끝난 정지 풀기와 임시조치 글 삭제 주기 작업(§15)                                                                                                   |
+| `src/safety/sanctions`                              | 회원별 제재 이력과 전 계정의 제재 이력, 단계 제안, 신고 없는 조치·취소·변경, 가린 글 복원, 이용이 제한된 회원의 탈퇴 요청(§16)                                                    |
+| `src/safety/appeals`                                | 이의 목록·상세, 메일 이의와 결정(§17)                                                                                                                                             |
+| `src/operations`                                    | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
+| `src/platform/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
 ## 3. 인증과 session
 
@@ -66,7 +82,8 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   감사·session 행의 FK 검사는 기다리지 않는다(credential 행을 잡고 감사 행을 쓰는 재인증과 엇갈려도 deadlock이 없다). 로그인 route 전체는 process 안에서 분당 30번으로 막는다.
 - Session token은 32 byte 불투명 값이고 DB에는 SHA-256 hash만 둔다. 15분 동안 요청이 없거나 로그인 뒤 8시간이 지나면
   끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할
-  회수와 비밀번호 변경·재설정은 바로 끝낸다.
+  회수와 비밀번호 변경·재설정은 바로 끝낸다. 요청마다 마지막 활동 시각을 옮기되, 화면이 스스로 보내는 요청의 route
+  (`@RequirePermission(…, { background: true })`)는 옮기지 않는다. 만료 판정과 권한은 다른 route와 같다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
   승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 금칙어의 추가·수정, 회원의 학업 변경 기회 열기, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
   code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정과 신고 없는 조치 가운데 이용 정지·영구정지, 제재의 취소·변경(이의의 결정으로 하는 것도 같음), 이용이 제한된 회원의 탈퇴 실행은 재인증을 요구한다(`OA-R4`).
@@ -81,20 +98,20 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   거절을 준다. code는 15분·1회용이고 `password-reset:` 접두를 붙인 hash만 `AdminPasswordReset`에 둔다. 같은 계정에 새 code를 내거나 계정을
   비활성화하거나 비밀번호를 바꾸면 대기 code를 같은 transaction에서 취소한다. 비밀번호가 바뀌면 옛 비밀번호로 받아 둔 로그인 challenge도 쓸 수
   없다. 비밀번호 교체는 로그인 시도와 같은 계정 행 잠금을 먼저 잡고 로그인은 잠근 뒤 hash를 읽으므로, 둘이 겹쳐도 옛 비밀번호로 연
-  로그인은 남지 않는다(`OA-R13`, `src/admin-identity/password`).
+  로그인은 남지 않는다(`OA-R13`, `src/operator/admin-identity/password`).
 
 ## 4. 권한과 직무 분리
 
-- 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/access-control/permissions.ts`가 정한다.
+- 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/operator/access-control/permissions.ts`가 정한다.
   DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
   `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
 - 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ(§13) 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의·
-  회원 운영과 운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
+  회원 운영, 운영 요약과 회원 의견 보기)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
   `admin:user:*`·`admin:moderation:*`·`admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
-- 회원 개인정보(`column-classes.csv`의 content 열과 회원 메일·닉네임)를 응답에 담는 route는 `TargetViewAudit.open`(`src/audit/target-view-audit.ts`) 안에서
+- 회원 개인정보(`column-classes.csv`의 content 열과 회원 메일·닉네임)를 응답에 담는 route는 `TargetViewAudit.open`(`src/operator/audit/target-view-audit.ts`) 안에서
   대상을 읽고, 받은 기록 함수를 응답 전에 부른다. 감사 행(`TARGET_VIEW`, 대상 종류·id, 업무 목적 code)이
-  실패하면 읽기도 rollback되고 응답하지 않는다. 같은 운영자의 열람은 한 번에 하나씩 세고, 지난 1시간 대상 열람이 30건을 넘으면 그 뒤 열람마다 commit이 끝난 다음
+  실패하면 읽기도 rollback되고 응답하지 않는다. 같은 운영자의 열람은 한 번에 하나씩 세고, 지난 1시간에 연 서로 다른 대상(대상 id가 없는 행은 하나씩)이 30건을 넘으면 그 뒤 열람마다 commit이 끝난 다음
   `backoffice_security_events_total{event="bulk_target_view"}`가 늘고 경보 `BackofficeBulkTargetView`가 울린다(`OA-R12`). 대상
   종류는 `SUPPORT_TICKET`·`REPORT_CASE`·`USER_ACCOUNT`이고 다른 종류는 그것을 여는 module이 enum과 함께 더한다. RRPD 열람은 `TARGET_VIEW` 대신 자기
   감사 행과 `RetentionAccessLog`로 남고, 같은 1시간 30건 event를 연 대상 수로 센다(§12).
@@ -180,12 +197,12 @@ pattern으로 가린다.
 
 Test를 어느 층에 둘지는 [BE test 기준](../api/test/README.md#be-test-기준)을 따른다.
 
-| 명령(root)                                      | 범위                                                                                                                     |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm backoffice-api:check`                     | 준비(shared·Prisma client·TypedSQL build) 뒤 lint와 typecheck                                                            |
-| `pnpm backoffice-api:test:prepared`             | unit(`src/**/*.spec.ts`: TOTP RFC 6238 vector, 복구 code, 권한, 직무 분리, session, 정리 순서, log 가림)과 route 전수 표 |
-| `pnpm backoffice-api:test:integration:prepared` | 실 PostgreSQL integration(`test/integration`)                                                                            |
-| `pnpm backoffice-api:build:prepared`            | `nest build`                                                                                                             |
+| 명령(root)                                      | 범위                                                                                                                                                            |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm backoffice-api:check`                     | 준비(shared·Prisma client·TypedSQL build) 뒤 lint와 typecheck                                                                                                   |
+| `pnpm backoffice-api:test:prepared`             | unit(`src/**/*.spec.ts`: TOTP RFC 6238 vector, 복구 code, 권한, 직무 분리, session, 정리 순서, log 가림), route 전수 표, context 구조 판정(`test/architecture`) |
+| `pnpm backoffice-api:test:integration:prepared` | 실 PostgreSQL integration(`test/integration`)                                                                                                                   |
+| `pnpm backoffice-api:build:prepared`            | `nest build`                                                                                                                                                    |
 
 Integration은 global setup이 운영과 같은 `bootstrap-roles.sql`로 group role과 LOGIN user를 만들고, suite마다 새 schema에
 migration과 grant 표를 적용한 뒤 앱을 백오피스 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
@@ -203,7 +220,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 8. 공개 법적 문서
 
 공개 법적 문서의 규칙 원본은 [legal basis](../../docs/policies/legal-basis.md)(`LB-R6`·`LB-R10`·`LB-R11`)이고, 사용자 API의 공개
-열람은 [legal README](../api/src/compliance/legal/README.md)가 소유한다. 이 API는 백오피스 쪽의 초안·요청·결정을 맡는다(`src/legal`).
+열람은 [legal README](../api/src/compliance/legal/README.md)가 소유한다. 이 API는 백오피스 쪽의 초안·요청·결정을 맡는다(`src/compliance/legal`).
 
 - 권한: 초안 편집·가져오기·게시와 철회 요청은 `admin:legal:edit`(`LEGAL_EDITOR`), 승인·거절은 `admin:legal:approve`
   (`LEGAL_APPROVER`)다. `OWNER` 역할도 둘을 갖는다. 결정 때 세는 승인 권한 계정은 `LEGAL_APPROVER`나 `OWNER`를 가진 활성
@@ -234,7 +251,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 9. 공지
 
 모든 회원에게 공개하는 공지의 규칙 원본은 [알림함 정책](../../docs/policies/notification-inbox.md)(`NI-R7`~`NI-R10`)이고, 회원이
-읽는 길과 회원의 닫기 기록은 [사용자 API notices README](../api/src/engagement/notices/README.md)가 소유한다. 이 API는 공지를 쓴다(`src/notices`).
+읽는 길과 회원의 닫기 기록은 [사용자 API notices README](../api/src/engagement/notices/README.md)가 소유한다. 이 API는 공지를 쓴다(`src/engagement/notices`).
 운영 절차는 [공지 게시 runbook](../../docs/runbooks/notice-publication.md)이다.
 
 - 권한: 목록과 상세는 `admin:notice:edit`나 `admin:notice:publish`, 초안 만들기·저장·버림은 `admin:notice:edit`, 게시·예약 취소·게시 중
@@ -271,7 +288,7 @@ pnpm backoffice-api:test:integration:prepared
 
 문의 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R1`·`SC-R2`·`SC-R4`)이고, 회원이 쓰는 문의 API와 자동
 닫힘·파기는 [사용자 API support README](../api/src/engagement/support/README.md)가, 상태 규칙과 문의를 쓰는 함수는
-[`@repo/support-data-access`](../../packages/support/data-access/README.md)가 소유한다. 이 API(`src/support`)는 운영자의 목록·상세·답변·
+[`@repo/support-data-access`](../../packages/support/data-access/README.md)가 소유한다. 이 API(`src/engagement/support`)는 운영자의 목록·상세·답변·
 해결·닫기를 맡는다.
 
 - 권한: 목록과 상세는 `admin:support:read`, 답변·해결·닫기는 `admin:support:reply`다. 계정이나 권한을 바꾸지 않으므로 재인증은 묻지
@@ -283,6 +300,9 @@ pnpm backoffice-api:test:integration:prepared
 - 상세(`GET /support/tickets/:ticketId`): 회원의 글을 주므로 `TargetViewAudit.open` 안에서 읽는다(§4). 업무 목적은
   `SUPPORT_HANDLING`이고 이의 신청이면 `APPEAL_REVIEW`다. 운영자 답변의 이름은 답변이 가리키는 감사 행의 계정에서 읽고, 3년이 지나 감사
   행이 지워졌으면 비어 있다.
+- 열어 둔 문의: 화면이 스스로 부르는 route가 둘이고 활동으로 세지 않는다(§3). `GET /support/tickets/:ticketId/state`는 상태와
+  `statusChangedAt`만 주어 열람 감사를 쓰지 않는다. 그 시각이 바뀌었을 때 부르는 `GET /support/tickets/:ticketId/latest`는 상세와
+  같은 응답이고 열람 행을 남긴다.
 - 읽은 뒤 바뀐 문의: 상세와 쓰기 응답이 `statusChangedAt`을 주고, 답변·해결·닫기 요청은 그 값을 `expectedStatusChangedAt`으로 돌려보낸다.
   그 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면 `conflict`다.
 - 쓰기: 한 Read Committed transaction에서 감사 행 → library 함수 → 회원 알림 순서로 쓴다. 읽은 상태가 그사이 바뀌었거나 이미 끝난
@@ -298,7 +318,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 11. 회원 조회와 운영 조치
 
 운영자가 회원을 여는 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md) `OA-R12`이고, 회원을 읽고 session을 끝내고 학업 변경 기회를 여는 함수는
-[`@repo/account-data-access`](../../packages/account/data-access/README.md)가 소유한다. 이 API(`src/users`)는 권한·감사·응답 형식을
+[`@repo/account-data-access`](../../packages/account/data-access/README.md)가 소유한다. 이 API(`src/user/users`)는 권한·감사·응답 형식을
 맡는다. 읽는 route는 모두 `admin:user:read`, 접속 끝내기는 `admin:user:session-end`, 학업 변경 기회 열기는 `admin:user:academic-grant`와 직전 5분 passkey 재인증(`OA-R4`)이다. 찾기와 상세는 같은 응답을 준다.
 
 - 찾기(`POST /users/lookup`): 학교 메일 전체나 닉네임 전체 가운데 하나와 업무 목적을 본문으로 받는다. 찾는 값이 URL과 접속 log에 남지
@@ -333,7 +353,7 @@ pnpm backoffice-api:test:integration:prepared
 
 탈퇴한 회원의 제한 보존 개인정보(RRPD)를 찾고, 승인을 받아 한 번 열거나 보존을 걸고 푸는 route다. 규칙 원본은
 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R11`)과 [보존 정책](../../docs/policies/data-retention.md)(`DR-R5`)이고, 이
-API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser와 보존을 걸고 푸는 함수는 `@repo/retention-data-access`가 소유한다. 운영 절차는
+API는 `src/compliance/retention`이 한다. 봉투·식별 HMAC·payload parser와 보존을 걸고 푸는 함수는 `@repo/retention-data-access`가 소유한다. 운영 절차는
 [열람·보존 runbook](../../docs/runbooks/rrpd-disclosure.md)이다.
 
 - 접속: RRPD는 `retention_disclosure` 연결로만 읽고, 이 연결은 하나뿐이다. 설정(§6)이 없는 환경에서도 route는 있고, 찾기·요청·열기와
@@ -387,7 +407,7 @@ API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser와 보존�
 ## 13. FAQ
 
 FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R6`)이고, 회원과 방문자가 읽는 길과 30초 cache는
-[사용자 API support README](../api/src/engagement/support/README.md)가 소유한다. 이 API(`src/faq`)는 FAQ를 쓴다. 운영 절차는
+[사용자 API support README](../api/src/engagement/support/README.md)가 소유한다. 이 API(`src/engagement/faq`)는 FAQ를 쓴다. 운영 절차는
 [백오피스 단계 배포 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#faq-고치기)이다.
 
 - 권한: 목록과 상세는 `admin:faq:edit`나 `admin:faq:publish`, 초안 만들기·저장과 문의 수는 `admin:faq:edit`, 게시·내림·게시 중 수정은
@@ -446,7 +466,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 
 규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md)이다. 신고·제재·글 가림의 읽기와 쓰기는
 [`@repo/safety-data-access`](../../packages/safety/data-access/README.md), 단계 제안은 [`@repo/safety-util`](../../packages/safety/util/README.md)이
-소유하고, 이 API(`src/reports`)는 권한·감사·transaction·알림과 두 주기 작업을 맡는다. 화면은 [백오피스 Web §15](../backoffice-web/README.md#15-신고)다.
+소유하고, 이 API(`src/safety/reports`)는 권한·감사·transaction·알림과 두 주기 작업을 맡는다. 화면은 [백오피스 Web §15](../backoffice-web/README.md#15-신고)다.
 
 - 권한: 목록(`GET /reports`)과 상세(`GET /reports/:reportId`)는 `admin:report:read`, 검토 시작(`POST /reports/:reportId/review-start`)과
   결정(`POST /reports/:reportId/decision`)은 `admin:report:decide`다. 이용 정지와 영구정지 결정만 재인증이 필요하고 승인 요청은 없다.
@@ -462,7 +482,8 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 결정:
   - 결과는 `ACTION_TAKEN`·`NO_ACTION`·`DISMISSED` 가운데 하나이고, `ACTION_TAKEN`이면 제재 하나, 신고된 글 가림, 또는 둘 다를 고른다. 제재에
     적는 사유 분류는 운영자가 고른다.
-  - 단계 제안은 지난 3년에 같은 경중으로 받은 제재만 센다. 이미 영구정지인 회원에게는 경중과 상관없이 영구정지를 제안한다.
+  - 단계 제안은 지난 3년에 같은 경중으로 받은 제재만 센다. 이미 영구정지인 회원에게는 경중과 상관없이 영구정지를 제안한다. 다시 가입한 회원이면 전 계정의 조치도 센다(§16).
+    상세는 센 전 계정 조치의 수(`earlierMeasureCount`)를 함께 주고, 없으면 그 값을 넣지 않는다.
   - 제안과 다른 단계를 고르면 사유가 있어야 하고, 없으면 `conflict`다. 사유 글은 제재 행에만 남고 감사 metadata에는 결과·사유 분류·제재·경중·글 가림
     여부만 남는다(`OA-R7`).
   - 프로필 피드백은 위반이 아니라 알림뿐인 조치다. 사유가 `FALSE_PROFILE`일 때만 쓰고, 경중은 가장 가벼운 `MINOR`로 저장하며 단계 제안에 세지 않는다.
@@ -485,12 +506,17 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 
 ## 16. 신고 없는 조치와 제재 이력
 
-규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md) `IE-R6`~`IE-R8`이다. `src/sanctions`가 권한·감사·transaction·알림을 맡고, 장부의 읽기와
+규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md) `IE-R6`~`IE-R8`이다. `src/safety/sanctions`가 권한·감사·transaction·알림을 맡고, 장부의 읽기와
 쓰기는 §15와 같은 library다. 화면은 [백오피스 Web §16](../backoffice-web/README.md#16-제재-이력)이다.
 
-- 권한: 이력(`GET /users/:userId/sanctions`)은 `admin:user:read`이고 목적을 받아 열람 감사를 남긴다(`OA-R12`). 나머지는 `admin:sanction:decide`다.
+- 권한: 이력(`GET /users/:userId/sanctions`)은 `admin:user:read`이고 목적을 받아 열람 감사를 남긴다(`OA-R12`). 전 계정의 이력과 닉네임 바꾸기는 아래에 따로 적은 권한이고, 나머지는 `admin:sanction:decide`다.
   - 재인증: 취소(`POST /sanctions/:sanctionId/revoke`), 변경(`POST /sanctions/:sanctionId/replace`), 탈퇴 실행(`POST /users/:userId/restricted-withdrawal`)은 늘,
     신고 없는 조치(`POST /sanctions`)는 이용 정지와 영구정지만 받는다. 복원(`POST /content-measures/:measureId/restore`)은 받지 않는다.
+- 단계 제안과 다른 단계의 사유 검사는 모두 `sanction-steps.ts`의 `withEarlierAccounts`가 만든 이력으로 한다. 지금 계정의 이력에 이어진 전 계정의 세는 조치를 더한 것이다(`IE-R10`). 신고 결정(§15),
+  신고 없는 조치, 변경, 이의 결정(§17)이 같은 단계를 낸다. 전 계정은 [`@repo/retention-data-access`](../../packages/retention/data-access/README.md)가 찾고, 세는 조치는 `@repo/safety-data-access`의
+  `readCountedMeasures`가 읽는다.
+- 전 계정의 제재 이력(`GET /users/:userId/earlier-accounts`, `admin:user:read`): 목적을 받고, 지금 회원과 응답에 담은 전 계정마다 열람 행을 하나씩 남긴다(`OA-R12`). 조치의 종류·상태·시각만 주고
+  사유·경중·근거는 주지 않는다. 단계에 세는 조치가 없는 전 계정은 id도 주지 않는다. 탈퇴한 회원에게도 같게 준다.
 - 이력: 제재와 임시조치를 새것부터 준다. 바꿀 수 있는 제재마다 그 제재를 뺀 단계 제안을, 더 이의를 받지 않는 조치마다 그 이의의 id(`appealed`)를 함께 준다. 탈퇴한 회원은 종류·상태·시각만 준다.
 - 쓰기: 감사 행 → 장부 → 참여 숨김과 글 → 계정 상태와 신호 → 회원 알림을 serializable transaction 하나에 쓴다. 답은 바뀐 행, 다음 단계 제안, 계정 상태라 화면이 회원을 다시
   읽지 않는다. 겹친 취소·변경·복원 가운데 늦은 쪽은 `conflict`이고 아무것도 남지 않는다. 운영자가 적은 글은 조치 행에만 있고 감사 metadata에는 없다(`OA-R7`).
@@ -522,7 +548,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 
 규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md) `IE-R9`와 [지원 정책](../../docs/policies/support-communication.md)의 이의 신청 절이다. 이의는 `APPEAL` 분류의
 문의라 접수와 회원의 이어 쓰기는 [사용자 API](../api/src/engagement/support/README.md)가, 결정을 문의에 쓰는 함수는 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가, 조치를 바꾸는
-함수는 §16이 소유한다. 이 API(`src/appeals`)는 목록·상세·메일 이의의 접수·결정과 그 권한·감사·transaction·알림을 맡는다. 화면은 [백오피스 Web §17](../backoffice-web/README.md#17-이의)이다.
+함수는 §16이 소유한다. 이 API(`src/safety/appeals`)는 목록·상세·메일 이의의 접수·결정과 그 권한·감사·transaction·알림을 맡는다. 화면은 [백오피스 Web §17](../backoffice-web/README.md#17-이의)이다.
 
 - 권한: 네 route 모두 `admin:appeal:decide`다. 재인증은 제재의 철회와 변경만 받는다. 유지와 가린 글·바꾼 닉네임의 철회(복원)는 받지 않는다(`OA-R4`).
 - 목록(`GET /appeals`): 끝나지 않은 이의를 처리 기한이 이른 것부터 준다. 기한은 받은 때부터 7일(`APPEAL_DUE_DAYS`)이고, 회원의 답을 기다리는 동안에도 흐르므로 그런 이의도 준다. 제목·글·회원은
@@ -543,3 +569,15 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 회원 알림: 결정마다 `SUPPORT_APPEAL_RESOLVED` 하나다. 변경이면 새 조치의 고지도 남긴다. 조치가 풀렸다는 `ENFORCEMENT_LIFTED`는 같은 사실이라 따로 남기지 않는다. 닉네임 변경을 취소하면 닉네임이 어떻게 됐는지(`NICKNAME_RESTORED`)는 함께 남긴다.
 - 감사: `APPEAL_RECORD`(메일 이의, metadata 없음)와 `APPEAL_DECIDE`이고 대상은 `SUPPORT_TICKET`이다. 결정의 metadata는 결정과, 변경이면 새 조치의 종류·경중·사유 분류뿐이다. 답변과 이유는 담지 않는다(`OA-R7`).
 - DB 권한: 문의의 결정 열 셋을 쓰고, 메일 이의에 필요한 열로만 문의를 새로 쓴다. 조치 쪽 권한은 §16과 같고 DELETE는 없다.
+
+## 18. 회원 의견
+
+무엇을 세고 얼마나 두는지의 원본은 [data-retention.md](../../docs/policies/data-retention.md) `DR-R28`이고, 답을 세는 일과 기간을 정하는 일은 사용자 API가 한다. 이 API(`src/engagement/member-feedback`)는
+건수를 읽어 보이기만 한다. 화면은 [백오피스 Web §18](../backoffice-web/README.md#18-회원-의견)이다.
+
+- 권한: `GET /member-feedback` 하나이고 `admin:feedback:read`다(owner와 `SUPPORT_OPERATOR`). 회원을 가리키는 값이 없어 열람 감사가 없다.
+- 순수 함수 `summarizeFeedback`(`feedback-periods.ts`)만 저장된 건수를 응답으로 바꾼다. 규칙은 설문과 무관하고, 기준 수는 계약(`@repo/shared/backoffice`)의 상수다.
+  - 한국 날짜로 마지막 날이 지난 기간만 보인다. 합이 10건 미만이거나 아직 끝나지 않은 기간에 답이 있으면 수 없이 `collecting`만 켠다.
+  - 5건 미만인 보기는 `smallChoicesTotal` 하나로 합친다. 그 합도 5건 미만이면 남은 보기 가운데 가장 적은 것을 더 넣는다.
+  - 합치기 전 수는 응답에도 log에도 담지 않는다.
+- 설문·질문·보기는 짧은 code로 준다. 이름은 화면이 붙인다.

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TargetViewAudit, type TargetView } from '../../src/audit/target-view-audit.js';
+import { TargetViewAudit, type TargetView } from '#operator/audit/target-view-audit.js';
 import {
   bootstrapOwner,
   inviteOperator,
@@ -133,6 +133,24 @@ describe('target-view audit and the bulk view signal (OA-R7, OA-R12)', () => {
       [heavy.accountId],
     );
     await view(viewOf(heavy));
+    expect(await bulkViews()).toBe(before + 1);
+  });
+
+  it('counts a target opened again once, and every search on its own (OA-R12)', async () => {
+    const heavy = await inviteOperator(test, owner, 'again-viewer@backoffice.test');
+    const before = await bulkViews();
+    const busy = viewOf(heavy);
+    for (let index = 0; index < 31; index += 1) await view(busy);
+    expect(await rowsFor(busy.targetId)).toHaveLength(31);
+    expect(await bulkViews()).toBe(before);
+
+    const search = () =>
+      audit.open(test.prisma, (_tx, _recordView, recordEmptyLookup) =>
+        recordEmptyLookup({ actor: busy.actor, purpose: 'NICKNAME_REVIEW' }),
+      );
+    for (let index = 0; index < 29; index += 1) await search();
+    expect(await bulkViews()).toBe(before);
+    await search();
     expect(await bulkViews()).toBe(before + 1);
   });
 

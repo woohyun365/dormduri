@@ -40,7 +40,7 @@ export function PreviousStep({ onClick, disabled }: { onClick: () => void; disab
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`${textLink} self-center disabled:cursor-not-allowed disabled:text-fg-muted`}
+      className={`${textLink} self-center disabled:text-fg-muted`}
     >
       {signupFlowCopy.previous}
     </button>

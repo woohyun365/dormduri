@@ -25,7 +25,10 @@ const readTickets = (query: string, signal?: AbortSignal) =>
 // The help center's calls through the BFF. The FAQ answers without a login; the inquiries are the member's own.
 export const supportApi = {
   faqs: (signal?: AbortSignal): Promise<AccountResult<SupportFaqListResponse>> =>
-    signedInRequest('/api/support/faq', supportFaqListResponseSchema, { signal }),
+    signedInRequest('/api/support/faq', supportFaqListResponseSchema, {
+      signal,
+      besideCheck: true,
+    }),
 
   /** The newest three, for the home. */
   latestInquiries: (signal?: AbortSignal): Promise<AccountResult<SupportTicketListResponse>> =>

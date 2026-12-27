@@ -58,6 +58,8 @@ export interface BffMutationSpec<TBody, TUpstream> {
    * when the API could not confirm it, the page gets the error and tells the operator.
    */
   readonly endsSession?: boolean;
+  /** A request a screen makes on its own, without the operator: its answer marks no activity (OA-R3). */
+  readonly background?: boolean;
 }
 
 function noStore(response: NextResponse): NextResponse {
@@ -214,7 +216,7 @@ export function bffMutation<TBody, TUpstream>(spec: BffMutationSpec<TBody, TUpst
       const response = bffError(result.code, result.status);
       if (spec.endsSession) {
         clearSessionCookie(response);
-      } else if (token) {
+      } else if (token && !spec.background) {
         response.headers.set(SESSION_ACTIVITY_HEADER, '1');
       }
       return response;
@@ -235,7 +237,7 @@ export function bffMutation<TBody, TUpstream>(spec: BffMutationSpec<TBody, TUpst
     if (success.issueSession) {
       setSessionCookie(response, success.issueSession);
     }
-    if (spec.access === 'session') {
+    if (spec.access === 'session' && !spec.background) {
       response.headers.set(SESSION_ACTIVITY_HEADER, '1');
     }
     return noStore(response);

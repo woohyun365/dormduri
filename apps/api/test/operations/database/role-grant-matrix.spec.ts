@@ -237,7 +237,8 @@ describe('DB role grant table', () => {
     for (const table of RRPD_TABLES.filter((name) => name !== 'RetentionCase')) {
       expect(rowsFor(table, 'app_runtime'), table).toEqual([]);
     }
-    // /health/ready counts failed and unfinished migrations on the runtime connection (getDatabaseReadiness.sql).
+    // /health/ready counts unfinished migrations that nobody marked rolled back, on the runtime connection
+    // (getDatabaseReadiness.sql).
     // Migration names, checksums and logs stay closed (Owner 2026-11-10).
     expect(rowsFor('_prisma_migrations', 'app_runtime').map(describeRow)).toEqual([
       '_prisma_migrations,app_runtime,SELECT,finished_at rolled_back_at',
@@ -472,6 +473,14 @@ describe('DB role grant table', () => {
     ]);
   });
 
+  it('사용자 API는 다시 가입한 계정의 기록을 새로 만들거나 지우지 않고 이은 계정만 적는다', () => {
+    // The withdrawal writes the row with the worker credential and the sweep deletes it.
+    expect(rowsFor('AccountCarryover', 'app_runtime').map(describeRow)).toEqual([
+      'AccountCarryover,app_runtime,SELECT,id emailHash withdrawnUserId currentUserId keepUntil',
+      'AccountCarryover,app_runtime,UPDATE,currentUserId linkedAt',
+    ]);
+  });
+
   it('사용자 API는 금칙어 사전을 읽기만 하고 닉네임 검토 목록에는 닿지 않는다', () => {
     expect(rowsFor('ModerationTerm', 'app_runtime').map(describeRow)).toEqual([
       'ModerationTerm,app_runtime,SELECT,',
@@ -506,7 +515,7 @@ describe('DB role grant table', () => {
       'NoticeDismissal,retention_worker,DELETE,',
       'UserBookmark,retention_worker,SELECT,id seasonId',
       'UserBookmark,retention_worker,DELETE,',
-      'UserBlock,retention_worker,SELECT,id blockerUserId blockedUserId unblockedAt',
+      'UserBlock,retention_worker,SELECT,id blockerUserId blockedUserId unblockedAt carriedFromBlockId',
       'UserBlock,retention_worker,DELETE,',
       'ReportCase,retention_worker,SELECT,id reporterUserId targetUserId targetThreadId targetMessageId targetMatchRequestId status closedAt createdAt',
       'ReportCase,retention_worker,DELETE,',
@@ -516,6 +525,9 @@ describe('DB role grant table', () => {
       'SafetyRetentionRequest,retention_worker,UPDATE,skippedAt skipReason seasonEndDate',
       'RegistrationBlock,retention_worker,SELECT INSERT DELETE,',
       'RegistrationBlock,retention_worker,UPDATE,reason sanctionId blockedUntil',
+      'AccountCarryover,retention_worker,SELECT INSERT DELETE,',
+      'MemberFeedbackPeriod,retention_worker,SELECT,id endsOn',
+      'MemberFeedbackPeriod,retention_worker,DELETE,',
       'ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt',
       'ContentMeasure,retention_worker,DELETE,',
       'SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt',
@@ -576,6 +588,8 @@ describe('DB role grant table', () => {
     // participation holds, sets the columns they project to (member state, hidden times, a text whose appeal time ran out)
     // and asks the user API for the retained rows. It takes a sanction or a content measure back by its closing columns
     // only and reads what became of a withdrawal it asked for; it never deletes a record or changes what a sanction was.
+    // The member detail reads which accounts one person signed up with again and until when the link is kept, never the
+    // email hash that found it. The feedback screen reads the counts, which name no member.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -590,6 +604,9 @@ describe('DB role grant table', () => {
       'Sanction,backoffice_runtime,UPDATE,revokedAt revokeReason revokeAuditEventId replacedBySanctionId',
       'SafetyRetentionRequest,backoffice_runtime,SELECT,id kind targetUserId requestedAt skippedAt skipReason seasonEndDate',
       'SafetyRetentionRequest,backoffice_runtime,INSERT,',
+      'AccountCarryover,backoffice_runtime,SELECT,withdrawnUserId currentUserId keepUntil',
+      'MemberFeedbackPeriod,backoffice_runtime,SELECT,',
+      'MemberFeedbackCount,backoffice_runtime,SELECT,',
       'ParticipantVisibilityHold,backoffice_runtime,SELECT INSERT,',
       'ParticipantVisibilityHold,backoffice_runtime,UPDATE,releasedAt',
       'ContentMeasure,backoffice_runtime,SELECT INSERT,',

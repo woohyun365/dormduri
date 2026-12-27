@@ -17,6 +17,7 @@ import { SignupSubmissionAdmissionService } from './signup-submission-admission.
 import { AuthSecurityEventService } from '../../auth/security-events/auth-security-event.service.js';
 import { AuthPasswordPolicyService } from '../../auth/credentials/password-policy/auth-password-policy.service.js';
 import { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
+import { AccountRejoinService } from '../rejoin/account-rejoin.service.js';
 import { AuthJourneyMetricsService } from '../../auth/observability/auth-journey-metrics.service.js';
 
 @Injectable()
@@ -31,6 +32,7 @@ export class AuthRegistrationUseCases {
     private readonly signupNicknameValidationQuery: SignupNicknameValidationQuery,
     private readonly signupSubmissionAdmission: SignupSubmissionAdmissionService,
     private readonly securityEvents: AuthSecurityEventService,
+    private readonly rejoin: AccountRejoinService,
     private readonly registrationMetrics?: AuthRegistrationMetricsService,
     private readonly credentialMetrics?: AuthCredentialMetricsService,
     private readonly journeyMetrics?: AuthJourneyMetricsService,
@@ -59,6 +61,7 @@ export class AuthRegistrationUseCases {
           nicknamePolicy: this.nicknamePolicy,
           submissionAdmission: this.signupSubmissionAdmission,
           securityEvents: this.securityEvents,
+          rejoin: this.rejoin,
           registrationMetrics: this.registrationMetrics,
           credentialMetrics: this.credentialMetrics,
         },

@@ -5,7 +5,7 @@ import type {
   PrismaService,
   RetentionWorkerPrismaService,
 } from '#platform/database/prisma.service.js';
-import { resolveRetainedIdentityDecision } from '#compliance/retention/retained-identities/retained-identity-decision.policy.js';
+import { createRetainedIdentitySnapshotTx } from '#compliance/retention/retained-identities/create-retained-identity-snapshot.command.js';
 import type { RegistrationBlock } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 import type {
   AccountDeletionParticipation,
@@ -14,17 +14,17 @@ import type {
 import type { AccountDeletionHoldSources } from './account-deletion-hold-sources.query.js';
 import { createRequestAccountDeletionCommand } from './request-account-deletion.command.js';
 
-// Spy on the real decision policy to see the whole input the deletion passes to it.
+// Spy on the real snapshot to see the whole input the deletion passes to it.
 vi.mock(
-  '#compliance/retention/retained-identities/retained-identity-decision.policy.js',
+  '#compliance/retention/retained-identities/create-retained-identity-snapshot.command.js',
   async (importOriginal) => {
     const actual =
       await importOriginal<
-        typeof import('#compliance/retention/retained-identities/retained-identity-decision.policy.js')
+        typeof import('#compliance/retention/retained-identities/create-retained-identity-snapshot.command.js')
       >();
     return {
       ...actual,
-      resolveRetainedIdentityDecision: vi.fn(actual.resolveRetainedIdentityDecision),
+      createRetainedIdentitySnapshotTx: vi.fn(actual.createRetainedIdentitySnapshotTx),
     };
   },
 );
@@ -106,6 +106,7 @@ function makeDeps(
   const registrationBlockSource = {
     findBlockTx: vi.fn().mockResolvedValue(options.registrationBlock ?? null),
   };
+  const rejoin = { leaveCarryoverTx: vi.fn().mockResolvedValue(undefined) };
   const passwordVerifier = {
     verifyAccountPassword: vi
       .fn()
@@ -131,6 +132,7 @@ function makeDeps(
       accountIdentifiers: { findAccountIdentifiers },
       holdSources,
       registrationBlockSource,
+      rejoin,
     }),
     addressRecordEraser,
     sessionEndSignal,
@@ -139,6 +141,7 @@ function makeDeps(
     season,
     holdSources,
     registrationBlockSource,
+    rejoin,
     passwordVerifier,
     tx,
   };
@@ -254,7 +257,7 @@ function makeAcceptedPathTx() {
 
 describe('createRequestAccountDeletionCommand', () => {
   beforeEach(() => {
-    vi.mocked(resolveRetainedIdentityDecision).mockClear();
+    vi.mocked(createRetainedIdentitySnapshotTx).mockClear();
   });
 
   it('password mismatch는 transaction/write 없이 ACCOUNT_DELETION_PASSWORD_MISMATCH로 거부한다', async () => {
@@ -519,24 +522,28 @@ describe('createRequestAccountDeletionCommand', () => {
       },
       select: { id: true },
     });
-    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledWith({
-      userId: 'user-1',
-      deletedAt: NOW,
-      disputeOpen: false,
-      reportOpen: false,
-      enforcementRecord: false,
-      legalHoldReason: null,
-      manualRetentionUntil: null,
-      metadata: retainedUpsertArgs.create.metadata,
-    });
+    expect(vi.mocked(createRetainedIdentitySnapshotTx)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(createRetainedIdentitySnapshotTx)).toHaveBeenCalledWith(
+      tx,
+      expect.anything(),
+      {
+        userId: 'user-1',
+        deletedAt: NOW,
+        disputeOpen: false,
+        reportOpen: false,
+        enforcementRecord: false,
+        legalHoldReason: null,
+        manualRetentionUntil: null,
+        metadata: retainedUpsertArgs.create.metadata,
+      },
+    );
     const [[accountDeletionCaseArgs]] = tx.retentionCase.create.mock.calls as [
       [{ data: { reason: string } }],
     ];
     expect(accountDeletionCaseArgs.data.reason).toBe('ACCOUNT_DELETION');
   });
 
-  it('열린 이의 신청·열린 신고·3년 안 제재 기록을 같은 tx에서 읽어 판정 함수에 입력 전체로 넘긴다', async () => {
+  it('열린 이의 신청·열린 신고·3년 안 제재 기록을 같은 tx에서 읽어 보존 사본을 만드는 함수에 입력 전체로 넘긴다', async () => {
     const tx = makeAcceptedPathTx();
     const { command, holdSources } = makeDeps({
       tx,
@@ -556,17 +563,21 @@ describe('createRequestAccountDeletionCommand', () => {
     const [[retainedUpsertArgs]] = tx.retainedIdentity.upsert.mock.calls as [
       [{ create: { metadata?: unknown } }],
     ];
-    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledWith({
-      userId: 'user-1',
-      deletedAt: NOW,
-      disputeOpen: true,
-      reportOpen: true,
-      enforcementRecord: true,
-      legalHoldReason: null,
-      manualRetentionUntil: null,
-      metadata: retainedUpsertArgs.create.metadata,
-    });
+    expect(vi.mocked(createRetainedIdentitySnapshotTx)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(createRetainedIdentitySnapshotTx)).toHaveBeenCalledWith(
+      tx,
+      expect.anything(),
+      {
+        userId: 'user-1',
+        deletedAt: NOW,
+        disputeOpen: true,
+        reportOpen: true,
+        enforcementRecord: true,
+        legalHoldReason: null,
+        manualRetentionUntil: null,
+        metadata: retainedUpsertArgs.create.metadata,
+      },
+    );
     const [[disputeCaseArgs]] = tx.retentionCase.create.mock.calls as [
       [{ data: { reason: string } }],
     ];
@@ -604,6 +615,20 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(plain.registrationBlock.create).not.toHaveBeenCalled();
   });
 
+  it('다시 가입할 계정에 이을 기록은 탈퇴 transaction에서 원래 이메일과 탈퇴 시각으로 남긴다', async () => {
+    const tx = makeAcceptedPathTx();
+    const { command, rejoin } = makeDeps({ tx, holdSources: { reportOpen: true } });
+
+    await command.requestAccountDeletion('user-1', { password: 'Pass1234' });
+
+    expect(rejoin.leaveCarryoverTx).toHaveBeenCalledExactlyOnceWith(tx, {
+      userId: 'user-1',
+      email: expect.stringContaining('@kangwon.ac.kr') as string,
+      withdrawnAt: NOW,
+      reportOpen: true,
+    });
+  });
+
   it('운영자가 실행하는 탈퇴도 회원 탈퇴와 같은 원천을 받은 transaction에서 읽어 판정한다', async () => {
     const tx = makeAcceptedPathTx();
     const { command, holdSources, registrationBlockSource } = makeDeps({
@@ -626,9 +651,13 @@ describe('createRequestAccountDeletionCommand', () => {
       deletedAt: NOW,
       reportOpen: false,
     });
-    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledExactlyOnceWith(
+    expect(vi.mocked(createRetainedIdentitySnapshotTx)).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      expect.anything(),
       expect.objectContaining({ disputeOpen: false, reportOpen: false, enforcementRecord: true }),
     );
+    const [[caseArgs]] = tx.retentionCase.create.mock.calls as [[{ data: { reason: string } }]];
+    expect(caseArgs.data.reason).toBe('ENFORCEMENT_RECORD');
   });
 });
 
@@ -636,7 +665,7 @@ describe('replayAccountDeletion (backup restore replay)', () => {
   const ORIGINAL = new Date(NOW.getTime() - 60 * 60 * 1_000);
 
   beforeEach(() => {
-    vi.mocked(resolveRetainedIdentityDecision).mockClear();
+    vi.mocked(createRetainedIdentitySnapshotTx).mockClear();
   });
 
   it('복원본에 없는 계정은 transaction 없이 not-found로 건너뛴다', async () => {
@@ -735,7 +764,9 @@ describe('replayAccountDeletion (backup restore replay)', () => {
       'student@kangwon.ac.kr',
     );
     expect(addressRecordEraser.eraseRecoveryEmailInTransaction).toHaveBeenCalledWith(tx, 'user-1');
-    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledWith(
+    expect(vi.mocked(createRetainedIdentitySnapshotTx)).toHaveBeenCalledWith(
+      tx,
+      expect.anything(),
       expect.objectContaining({ userId: 'user-1', deletedAt: ORIGINAL }),
     );
     const [[archiveCreateManyArgs]] = tx.archiveJob.createMany.mock.calls as [

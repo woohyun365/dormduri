@@ -16,6 +16,7 @@ import { createRetainedIdentitySnapshotTx } from '#compliance/retention/retained
 import { recordDisplayIdentityNicknameChangeAuditTx } from '../../profiles/identity/audit/display-identity-nickname-audit.repository.js';
 import type { AccountDeletionRegistrationBlockSource } from '../ports/account-deletion-hold-source.port.js';
 import type { AccountDeletionSeasonPort } from '../ports/account-deletion-season.port.js';
+import type { AccountRejoinService } from '../rejoin/account-rejoin.service.js';
 import type { AccountDeletionHoldSourcesQuery } from './account-deletion-hold-sources.query.js';
 import {
   buildAccountDeletionRetainedIdentityMetadata,
@@ -58,6 +59,7 @@ interface RequestAccountDeletionCommandDeps {
   accountIdentifiers: AccountIdentifierSourcePort;
   holdSources: Pick<AccountDeletionHoldSourcesQuery, 'findHoldSourcesTx'>;
   registrationBlockSource: AccountDeletionRegistrationBlockSource;
+  rejoin: Pick<AccountRejoinService, 'leaveCarryoverTx'>;
 }
 
 /**
@@ -246,7 +248,8 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
 }
 
 // The withdrawal itself, in the caller's retention_worker transaction after the caller's checks: one commit
-// de-identifies the account, places its holds, registration block and archive jobs, ends its sessions and records the change.
+// de-identifies the account, places its holds, registration block, rejoin link and archive jobs, ends its sessions and
+// records the change.
 async function applyAccountDeletionTx(
   tx: Prisma.TransactionClient,
   deps: Pick<
@@ -256,6 +259,7 @@ async function applyAccountDeletionTx(
     | 'accountIdentifiers'
     | 'holdSources'
     | 'registrationBlockSource'
+    | 'rejoin'
   >,
   input: { txUser: AccountDeletionTransactionUser; now: Date; actor: AccountDeletionActor },
 ) {
@@ -290,6 +294,12 @@ async function applyAccountDeletionTx(
       block: registrationBlock,
     });
   }
+  await deps.rejoin.leaveCarryoverTx(tx, {
+    userId: txUser.id,
+    email: txUser.emailNormalized,
+    withdrawnAt: now,
+    reportOpen: holdSources.reportOpen,
+  });
 
   const authSubjectKey = await deps.addressRecordEraser.eraseInTransaction(
     tx,

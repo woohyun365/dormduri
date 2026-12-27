@@ -619,7 +619,6 @@ enum RetentionCaseReason {
   ENFORCEMENT_RECORD
   DISPUTE_RESPONSE
   LEGAL_HOLD
-  ADMIN_MANUAL
   CHAT_THREAD_ARCHIVE
 }
 
@@ -835,7 +834,6 @@ enum DisplayIdentityNicknameChangeReason {
   ENFORCEMENT_ACTION
   SAFETY_INCIDENT
   RESERVED_OR_BLOCKED_TERM
-  ADMIN_MANUAL
   ACCOUNT_DELETION
   ENFORCEMENT_LIFTED
 }
@@ -1320,18 +1318,24 @@ model UserBookmark {
 }
 
 model UserBlock {
-  id            String           @id @default(uuid())
-  blockerUserId String
-  blockedUserId String
-  note          String?
-  blockedAt     DateTime         @default(now()) @db.Timestamptz(3)
-  unblockedAt   DateTime?        @db.Timestamptz(3)
-  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
-  blocker       UserAccount      @relation("UserBlockBlocker", fields: [blockerUserId], references: [id], onDelete: Cascade)
-  blockedUser   UserAccount      @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
-  events        UserBlockEvent[]
+  id                 String           @id @default(uuid())
+  blockerUserId      String
+  blockedUserId      String
+  note               String?
+  blockedAt          DateTime         @default(now()) @db.Timestamptz(3)
+  unblockedAt        DateTime?        @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  blocker            UserAccount      @relation("UserBlockBlocker", fields: [blockerUserId], references: [id], onDelete: Cascade)
+  blockedUser        UserAccount      @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  /// The block this row carries to the account the blocked member signed up with again. Such a row goes with that block
+  /// and is not a block its owner made (docs/policies/incident-enforcement.md IE-R10).
+  carriedFromBlockId String?
+  carriedFrom        UserBlock?       @relation("UserBlockCarried", fields: [carriedFromBlockId], references: [id], onDelete: Cascade)
+  carriedBlocks      UserBlock[]      @relation("UserBlockCarried")
+  events             UserBlockEvent[]
 
+  @@unique([carriedFromBlockId, blockedUserId])
   @@index([blockerUserId, unblockedAt, blockedAt, id])
   @@index([blockedUserId, unblockedAt, blockedAt, id])
   @@index([blockerUserId, blockedUserId, unblockedAt])
@@ -1493,6 +1497,52 @@ model RegistrationBlock {
   // Not unique: a person may withdraw, sign up again after a block ended and withdraw again.
   @@index([emailHash, blockedUntil])
   @@index([blockedUntil, id])
+}
+
+/// What a person who withdrew and signed up again still has from the withdrawn account
+/// (docs/policies/incident-enforcement.md IE-R10). The row only links the two accounts: the measures, blocks and season
+/// withdrawals stay with the withdrawn account. It keeps the keyed hash of the email, not the email, and goes when nothing
+/// is left to carry (docs/policies/data-retention.md DR-R27).
+model AccountCarryover {
+  id              String    @id @default(uuid())
+  emailHash       String
+  hmacKeyVersion  String
+  withdrawnUserId String    @unique
+  /// The newest account that signed up with the email; null until then.
+  currentUserId   String?
+  /// Three years after the withdrawal.
+  keepUntil       DateTime  @db.Timestamptz(3)
+  linkedAt        DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+
+  // Not unique: every withdrawn account of the email has its own row.
+  @@index([emailHash, keepUntil])
+  @@index([currentUserId])
+  @@index([keepUntil, id])
+}
+
+/// Answers of members to a survey, counted per period of whole months in Korea time
+/// (docs/policies/data-retention.md DR-R28). Neither table names a member or the time of an answer.
+model MemberFeedbackPeriod {
+  id       String                @id @default(uuid())
+  survey   String
+  question String
+  startsOn DateTime              @db.Date
+  /// Moves to a later month while the period has too few answers to be shown.
+  endsOn   DateTime              @db.Date
+  counts   MemberFeedbackCount[]
+
+  @@unique([survey, question, startsOn])
+  @@index([endsOn, id])
+}
+
+model MemberFeedbackCount {
+  periodId String
+  choice   String
+  count    Int
+  period   MemberFeedbackPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+
+  @@id([periodId, choice])
 }
 
 /// Why a season participation is hidden or deactivated. SeasonParticipant.hiddenByAdminAt and deactivatedAt are the
@@ -2477,6 +2527,8 @@ model VerificationCode {
   grantTokenHash        String?                        @unique
   grantExpiresAt        DateTime?                      @db.Timestamptz(3)
   eligibleUserId        String?
+  // The member agreed to the optional consent when this RECOVERY_EMAIL code was asked for (AU-R159); a change does not ask.
+  recoveryEmailConsent  Boolean                        @default(false)
   consumedAt            DateTime?                      @db.Timestamptz(3)
   requestIpKey          String?
   providerCorrelationId String?

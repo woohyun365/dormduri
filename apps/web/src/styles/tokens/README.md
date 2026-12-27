@@ -11,18 +11,19 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 ## 파일과 생성
 
-| 파일                                     | 책임                                                                                                 |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `knu.resolver.json`                      | DTCG Resolver 2025.10 문서. set 순서(primitive → semantic → component)와 `motion`·`palette` modifier |
-| `primitive.tokens.json`                  | 기본(라이트) 색 ramp 값. semantic·component가 alias로만 읽고 CSS로 내보내지 않습니다                 |
-| `semantic.tokens.json`                   | 화면이 쓰는 역할과 기본 값: 색(라이트), type scale, 글꼴, 간격, 폭, radius, duration, easing         |
-| `component.tokens.json`                  | 터치 타깃과 focus ring                                                                               |
-| `palette-dark.tokens.json`               | `palette: dark` 문맥의 색 역할 값과 그 ramp                                                          |
-| `motion-reduced.tokens.json`             | `motion: reduced` 문맥 값(duration 0ms)                                                              |
-| `build-tokens.mjs`, `build-tokens.d.mts` | 생성기(Node ESM, `node:` 모듈만 사용)와 test용 타입 선언                                             |
-| `tokens.generated.css`                   | 생성 결과. 직접 고치지 않습니다                                                                      |
-| `utilities.css`                          | token을 묶는 `@utility`(focus ring, 깊이, 등장 효과, safe area 여백, 단추가 붙은 입력 칸)            |
-| `__stories__/`                           | Storybook `Foundations` 문서(MDX)와 계산값 견본(`Samples/Tokens`·`Samples/Palettes`)                 |
+| 파일                                     | 책임                                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `knu.resolver.json`                      | DTCG Resolver 2025.10 문서. set 순서(primitive → semantic → component)와 `motion`·`spacing`·`palette` modifier |
+| `primitive.tokens.json`                  | 기본(라이트) 색 ramp 값. semantic·component가 alias로만 읽고 CSS로 내보내지 않습니다                           |
+| `semantic.tokens.json`                   | 화면이 쓰는 역할과 기본 값: 색(라이트), type scale, 글꼴, 간격, 폭, radius, duration, easing                   |
+| `component.tokens.json`                  | 터치 타깃과 focus ring                                                                                         |
+| `palette-dark.tokens.json`               | `palette: dark` 문맥의 색 역할 값과 그 ramp                                                                    |
+| `motion-reduced.tokens.json`             | `motion: reduced` 문맥 값(duration 0ms)                                                                        |
+| `spacing-steady.tokens.json`             | `spacing: steady` 문맥 값(보통 글자 크기에서의 간격을 px로)                                                    |
+| `build-tokens.mjs`, `build-tokens.d.mts` | 생성기(Node ESM, `node:` 모듈만 사용)와 test용 타입 선언                                                       |
+| `tokens.generated.css`                   | 생성 결과. 직접 고치지 않습니다                                                                                |
+| `utilities.css`                          | token을 묶는 `@utility`(focus ring, 깊이, 등장 효과, safe area 여백, 단추가 붙은 입력 칸)                      |
+| `__stories__/`                           | Storybook `Foundations` 문서(MDX)와 계산값 견본(`Samples/Tokens`·`Samples/Palettes`)                           |
 
 - JSON을 고친 뒤 `apps/web`에서 `node src/styles/tokens/build-tokens.mjs`로 CSS를 다시 만들고 함께 commit합니다. 원본과 생성
   결과가 다르면 `__tests__/build-tokens.test.ts`의 drift test가 `pnpm check`(web test)를 실패시킵니다.
@@ -36,6 +37,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - `$extensions["knu-roommate"]`: fontFamily token의 `cssVariables`는 글꼴 이름을 `next/font` CSS 변수로 바꿔 씁니다. modifier의
   `cssContexts`는 문맥을 CSS 조건에 연결합니다.
   - `motion.reduced` → `@media (prefers-reduced-motion: reduce)`의 `:root` override.
+  - `spacing.steady` → `@media (max-width: 17.5rem)` 안 `[data-spacing='steady']`. 폭은 `utilities.css`의 `large-text` variant와 같고
+    test가 대조합니다.
   - `palette.dark` → `[data-palette='dark']`와 `@media (prefers-color-scheme: dark)` 안 `[data-palette='auto']`,
     `palette.light`(기본) → `[data-palette='light']`. 한 문맥에 조건을 여럿(배열) 줄 수 있고, media 안 선택자 조건은 그 media가
     맞을 때만 그 선택자에 문맥 값을 씁니다.
@@ -145,6 +148,10 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 화면 위 창의 높이: `max-h-window`는 화면의 90%(md 이상 85%)이고 창이 서는 층의 남은 자리보다 크지 않습니다. 더 긴 내용은 창 안에서
   스크롤합니다. `dvh`와 `min()`은 token 값이 될 수 없어 `utilities.css`의 `@utility`로 둡니다.
 - 낮은 화면: `short:`는 높이 320px 이하(400% 확대한 화면, 작은 휴대폰을 눕힌 화면)입니다. 화면 위 창의 여백과 머리줄을 줄이는 데만 씁니다.
+- 눕힌 휴대폰: `on-side:`는 높이 216~480px에 폭 560px 이상인 화면입니다. 고를 것이 있는 확인 창에만 씁니다. 창을 넓히고 여백을 줄여, 두
+  단추를 나란히 두고 고를 것을 두 칸씩 둡니다. `short:`와 겹치는 높이에서는 `on-side:`가 이기고, 창 위의 여백을 더 줄입니다.
+- 큰 글자: `large-text:`는 화면 폭이 글자 크기의 17.5배보다 좁을 때(휴대폰에서 글자 설정을 크게 키운 화면)입니다. `data-spacing="steady"`를
+  단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-sheet`(16px). 둥근
   pill은 `rounded-full`입니다.
 - 그림자는 창 틀·카드·떠 있는 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-glow`·

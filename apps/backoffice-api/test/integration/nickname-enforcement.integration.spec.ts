@@ -19,7 +19,7 @@ import {
   type IntegrationSandbox,
 } from '../support/integration-database.js';
 import { reportData, type Participation, type ReportData } from '../support/report-data.js';
-import { DueContentDeletions } from '../../src/reports/due-content-deletions.js';
+import { DueContentDeletions } from '#safety/reports/due-content-deletions.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const WHY = 'why the operator took it back';

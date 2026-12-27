@@ -9,6 +9,7 @@ const NOW = new Date('2026-12-09T03:00:00.000Z');
 
 function makePrisma() {
   const tx = {
+    $queryRawTyped: vi.fn().mockResolvedValue([{ lockAcquired: 1 }]),
     legalRevisionNotice: {
       findUnique: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({}),

@@ -8,9 +8,8 @@ import {
 } from '@repo/shared/support';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useAuthSession, useFocusRequests, useRestrictedBar, useSignedInPage } from '@/auth/hooks';
-import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   formatWaitEnd,
   inquiryFormPath,
@@ -26,12 +25,12 @@ import {
 import { useAppealedRecord } from '@/safety/hooks/useAppealedRecord';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { readAs, readRecordAs, usePageRead } from '@/hooks/usePageRead';
+import { readAs, readRecordAs } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import { GatedPage } from '@/components/GatedPage';
 import { supportApi } from './api/supportApi';
 import { carryInquiry } from './carriedInquiry';
-import { useWideWindow } from '@/hooks/useWideWindow';
+import { useOpenInquiry } from './hooks/useOpenInquiry';
 
 const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailResponse => ({
   ...read,
@@ -58,7 +57,8 @@ function withdrawalWay(
 // member wrote still in the box; from there it goes on in a new inquiry of the same kind and subject, unless it is an
 // appeal against a measure, which takes one only (IE-R9), or of a kind a suspended or banned member cannot write. A closed
 // withdrawal request leads to the withdrawal instead (`withdrawalWay`). A not-found one
-// (deleted, or another member's) reads as missing. An appeal's record is read beside it.
+// (deleted, or another member's) reads as missing. An appeal's record is read beside it. While the page is open the
+// operators' answers and the inquiry's state appear in their place (useOpenInquiry).
 export default function InquiryDetailPageClient({
   id,
   justSent,
@@ -71,28 +71,29 @@ export default function InquiryDetailPageClient({
   const session = useAuthSession();
   const page = useSignedInPage(session, { path });
   const restricted = useRestrictedBar(session);
-  const unreadCount = useUnreadNotifications(page.signedIn && !restricted);
   const sendAway = useSendAway(path);
-  const read = useCallback((signal: AbortSignal) => supportApi.inquiry(id, signal), [id]);
-  const { state, retry, change } = usePageRead(read, {
-    when: page.signedIn,
+  const { inquiry, list, refreshAfterReply, unreadCount, announcement } = useOpenInquiry(id, {
+    signedIn: page.signedIn,
+    restricted: restricted !== undefined,
     onRefused: sendAway,
   });
-  const appealed = useAppealedRecord(state.status === 'ready' ? state.value.ticket : null);
-  const wide = useWideWindow();
-  const list = usePageRead(supportApi.inquiries, { when: page.signedIn && wide && !restricted });
+  const { state, retry, change, show, whileSending } = inquiry;
+  const ticket = state.status === 'ready' ? state.value.ticket : null;
+  const appealed = useAppealedRecord(ticket);
   const [reply, setReply] = useState<ReplySubmit>('idle');
   const [replyLimitedUntil, setReplyLimitedUntil] = useState<string | null>(null);
-  const [unsentReply, setUnsentReply] = useState<string | null>(null);
+  const [sentCount, setSentCount] = useState(0);
   const [mail, setMail] = useState<MailChange>('idle');
   const { focus, askFocus } = useFocusRequests<InquiryFocusTarget>();
 
   async function handleReply(body: string) {
     setReply('pending');
-    const answer = await supportApi.reply(id, { body }).catch(() => null);
+    const answer = await whileSending(() => supportApi.reply(id, { body }).catch(() => null));
     if (answer?.ok) {
       const { ticket, message } = answer.data;
       change(({ messages }) => ({ ticket, messages: [...messages, message] }));
+      refreshAfterReply();
+      setSentCount((count) => count + 1);
       setReply('idle');
       askFocus('lastMessage');
       return;
@@ -100,8 +101,8 @@ export default function InquiryDetailPageClient({
     if (answer && sendAway(answer)) return;
     if (answer?.code === 'SUPPORT_TICKET_CLOSED') {
       const latest = await supportApi.inquiry(id).catch(() => null);
-      change(latest?.ok ? () => latest.data : closedNow);
-      setUnsentReply(body);
+      if (latest?.ok) show(latest.data);
+      else change(closedNow);
       setReply('idle');
       askFocus('closed');
       return;
@@ -122,10 +123,10 @@ export default function InquiryDetailPageClient({
     push(inquiryFormPath({ category, appeal: appealCategory, related: relatedEntityId }) as Route);
   }
 
-  // Only the mail choice is taken from the answer: were the inquiry closed meanwhile, the box being written in would go.
+  // Only the mail choice is taken from the answer: what else changed comes with the next read.
   async function handleMailChange(on: boolean) {
     setMail('pending');
-    const answer = await supportApi.changeMail(id, on).catch(() => null);
+    const answer = await whileSending(() => supportApi.changeMail(id, on).catch(() => null));
     if (answer?.ok) {
       const { emailReplyConsent } = answer.data.ticket;
       change(({ ticket, ...rest }) => ({ ...rest, ticket: { ...ticket, emailReplyConsent } }));
@@ -139,30 +140,29 @@ export default function InquiryDetailPageClient({
         inquiry={readRecordAs(state, (detail) => toInquiryDetail(detail, new Date()))}
         appealed={appealed}
         list={
-          wide && !restricted
-            ? readAs(list.state, ({ items, pageInfo }) => ({
-                rows: toInquiryRows(items, new Date()),
-                hasMore: pageInfo.nextCursor !== null,
-              }))
-            : undefined
+          list &&
+          readAs(list, ({ items, pageInfo }) => ({
+            rows: toInquiryRows(
+              items.map((item) => (item.id === ticket?.id ? ticket : item)),
+              new Date(),
+            ),
+            hasMore: pageInfo.nextCursor !== null,
+          }))
         }
         unreadCount={unreadCount}
         restricted={restricted}
         justSent={justSent}
         reply={reply}
         replyLimitedUntil={replyLimitedUntil}
-        unsentReply={unsentReply}
+        sentCount={sentCount}
+        announcement={announcement}
         mail={mail}
         focus={focus}
-        withdrawal={
-          state.status === 'ready'
-            ? withdrawalWay(state.value.ticket, restricted !== undefined)
-            : undefined
-        }
+        withdrawal={ticket ? withdrawalWay(ticket, restricted !== undefined) : undefined}
         onReply={(body) => void handleReply(body)}
         onCarryOn={
-          state.status === 'ready' && canCarryOn(state.value.ticket, restricted !== undefined)
-            ? (body) => carryOn(state.value.ticket, body)
+          ticket && canCarryOn(ticket, restricted !== undefined)
+            ? (body) => carryOn(ticket, body)
             : undefined
         }
         onMailChange={(on) => void handleMailChange(on)}

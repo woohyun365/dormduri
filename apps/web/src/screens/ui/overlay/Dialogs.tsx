@@ -14,24 +14,26 @@ type DialogBoxProps = {
   children?: ReactNode;
 };
 
-// A question over the screen (leaving signup, a notice that asks to be read): it is closed by its answers, and Esc is
-// the answer that keeps the screen.
+// A question over the screen (leaving signup): it is closed by its answers, and Esc is the answer that keeps the screen.
+// What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a short
+// screen, so the answers stay in view. On a phone on its side (on-side) such a question is wider and closer, with its
+// answers side by side: under a title and two rows of them the list had one line left (Owner 2026-12-27). Another screen
+// too short for the title and the answers (short) scrolls the whole question: nothing would be left for the list.
 export function QuestionDialog({
   title,
-  eyebrow,
   description,
   onDismiss,
   actions,
   initialFocusRef,
+  children,
 }: {
   title: string;
-  /** A small line over the title (which of several notices this is). */
-  eyebrow?: string;
   description: string;
   onDismiss: () => void;
   actions: ReactNode;
-  /** The action that takes the focus on opening when it is not the first one (a pager's '다음'). */
+  /** The answer that takes the focus on opening when `children` hold controls before it. */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -41,10 +43,29 @@ export function QuestionDialog({
       describedBy={`${id}-description`}
       onDismiss={onDismiss}
       initialFocusRef={initialFocusRef}
-      className="md:p-gutter"
+      className={`md:p-gutter ${children ? 'on-side:pt-4 short:on-side:pt-2' : ''}`}
     >
-      <DialogBox id={id} title={title} eyebrow={eyebrow} description={description}>
-        <div className="flex flex-col gap-2 p-5 md:flex-row">{actions}</div>
+      <DialogBox
+        id={id}
+        title={title}
+        description={description}
+        asks={Boolean(children)}
+        className={
+          children
+            ? 'max-h-window short:max-h-none md:on-side:max-w-160 short:on-side:max-h-full'
+            : ''
+        }
+      >
+        {children ? (
+          <div className="relative min-h-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-1 short:overflow-visible on-side:overflow-y-auto on-side:pt-3">
+            {children}
+          </div>
+        ) : null}
+        <div
+          className={`flex shrink-0 flex-col gap-2 p-5 md:flex-row ${children ? 'on-side:flex-row on-side:py-3' : ''}`}
+        >
+          {actions}
+        </div>
       </DialogBox>
     </ModalLayer>
   );
@@ -107,15 +128,22 @@ function DialogBox({
   description,
   wide = false,
   corner,
+  asks = false,
   className = '',
   children,
-}: DialogBoxProps & { id: string; corner?: ReactNode; className?: string }) {
+}: DialogBoxProps & {
+  id: string;
+  corner?: ReactNode;
+  /** A question with something to choose under its title. */
+  asks?: boolean;
+  className?: string;
+}) {
   return (
     <div
       className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:rounded-sheet md:pb-0 ${wide ? 'md:max-w-160' : 'md:max-w-100'} ${className}`}
     >
       <div
-        className={`flex shrink-0 items-start justify-between gap-4 p-5 ${corner ? 'short:py-3' : 'pb-0'}`}
+        className={`flex shrink-0 items-start justify-between gap-4 p-5 ${corner ? 'short:py-3' : 'pb-0'} ${asks ? 'on-side:pt-3' : ''}`}
       >
         <div className="flex min-w-0 flex-col gap-1">
           {/* Heard but not drawn on a short screen: the text below needs the line. */}
