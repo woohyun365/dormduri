@@ -1,4 +1,5 @@
 import { setTimeout } from 'node:timers/promises';
+import { AUTH_ACCOUNT_RESTRICTED_CODE, AUTH_RECONSENT_REQUIRED_CODE } from '@repo/account-contract';
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
 import { mePaths } from '@/screens/settings/model/settingsPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
@@ -6,11 +7,13 @@ import { makeCurrentUser } from '@/test/current-user';
 
 // A page read once in this tab opens with its last values (fe.state.last-value-first), and a member who is sent away gets
 // there. What the browser and Next.js draw between two pages is seen here only; which value is kept, and until when, is
-// checked in src/auth/__tests__/reopenedPages.test.tsx.
+// checked in src/auth/reopenedPages.test.tsx.
 declare global {
   interface Window {
     /** The addresses at which a frame had a place left blank, since the last look. */
     blankAt?: string[];
+    /** The addresses at which a frame's bar was without the unread count. */
+    uncountedAt?: string[];
     /** The addresses at which a frame had the last member's name. */
     leftAt?: string[];
   }
@@ -48,20 +51,25 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([{ name: 'auth-token', value: 'e2e', url: baseURL! }]);
   await context.route('**/api/**', (route) => route.fulfill({ status: 503, json: {} }));
   await context.route('**/api/notifications/unread-count', (route) =>
-    route.fulfill({ json: { unreadCount: 0 } }),
+    route.fulfill({ json: { unreadCount: 3 } }),
   );
   await context.route('**/api/users/me', answerAfter(current, SLOW_MS));
   await answerSession(context, session);
 });
 
 test.describe('다시 연 화면', () => {
-  test('한 번 읽은 화면 사이를 오갈 때 빈 자리가 한 장면도 없다', async ({ page }) => {
+  test('한 번 읽은 화면 사이를 오갈 때 빈 자리도, 안 읽은 알림 수가 없는 때도 한 장면이 없다', async ({
+    page,
+  }) => {
     await page.addInitScript(() => {
       const look = () => {
         const blank = [...document.querySelectorAll('[data-skeleton]')].some(
           (place) => place.getClientRects().length > 0,
         );
         if (blank) (window.blankAt ??= []).push(location.pathname);
+        const bell = document.querySelector('header a[href="/notifications"]');
+        if (!bell?.textContent.includes('안 읽은 알림 3개'))
+          (window.uncountedAt ??= []).push(location.pathname);
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
@@ -75,8 +83,12 @@ test.describe('다시 연 화면', () => {
     await read(mePaths.hub);
     // The first time is blank while it reads, or the look sees nothing.
     expect(await page.evaluate(() => window.blankAt?.length ?? 0)).toBeGreaterThan(0);
+    await expect(page.locator('header a[href="/notifications"]')).toContainText('안 읽은 알림 3개');
 
-    await page.evaluate(() => delete window.blankAt);
+    await page.evaluate(() => {
+      delete window.blankAt;
+      delete window.uncountedAt;
+    });
     const steps = [
       [() => goTo(page, mePaths.profile), mePaths.profile],
       [() => goTo(page, mePaths.nickname), mePaths.nickname],
@@ -90,6 +102,7 @@ test.describe('다시 연 화면', () => {
       await page.waitForTimeout(SLOW_MS * 3);
     }
     expect(await page.evaluate(() => window.blankAt ?? [])).toEqual([]);
+    expect(await page.evaluate(() => window.uncountedAt ?? [])).toEqual([]);
   });
 
   test('다른 탭에서 로그아웃하면 이 탭의 다음 화면에 앞 회원의 값이 한 장면도 없다', async ({
@@ -163,5 +176,29 @@ test.describe('고르는 목록을 펼친 채 다른 화면으로 보내질 때'
         await expect(page.locator('h1')).toBeVisible();
       });
     }
+  }
+
+  // The check says signed in, and then the page's own read is refused.
+  for (const [what, status, body, to] of [
+    ['접속이 끝났으면 로그인', 401, {}, /\/login/],
+    ['재동의가 필요하면 재동의', 403, { code: AUTH_RECONSENT_REQUIRED_CODE }, /\/reconsent/],
+    ['정지되었으면 이용 제한', 403, { code: AUTH_ACCOUNT_RESTRICTED_CODE }, /\/restricted/],
+  ] as const) {
+    test(`단과대 고치기에서 읽기가 거부되고 ${what} 화면이 열린다`, async ({ page, context }) => {
+      await page.goto(mePaths.hub);
+      await expect(page.getByText(nickname).first()).toBeVisible();
+      await context.route('**/api/users/me', async (route) => {
+        await setTimeout(1_500);
+        if (status === 401) await answerSession(context, { status: 'unauthenticated' });
+        await route.fulfill({ status, json: body }).catch(() => undefined);
+      });
+      await moveTo(page, mePaths.college);
+      await expect(page).toHaveURL(mePaths.college);
+      await list(page).first().click();
+      await expect.poll(() => isHeld(page)).toBe(true);
+
+      await expect(page).toHaveURL(to);
+      await expect(page.locator('h1')).toBeVisible();
+    });
   }
 });

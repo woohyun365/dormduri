@@ -7,12 +7,16 @@ export type LoadState<T> =
       readonly value: T;
       /** The value is what was read last: reading it anew failed. */
       readonly failed?: true;
+      /** That value is being read again after the failure. */
+      readonly retrying?: true;
     };
 
-/** The phase a page's LoadStatus tells: a last value whose read failed is shown under that failure. */
+/** The phase a page's LoadStatus tells: a last value whose read failed is shown under that failure, also while it is read
+ *  again. */
 export const phaseOf = <S extends { readonly status: string }>(
-  read: S & { readonly failed?: true },
-): S['status'] | 'unavailable' => (read.failed ? 'unavailable' : read.status);
+  read: S & { readonly failed?: true; readonly retrying?: true },
+): S['status'] | 'unavailable' | 'retrying' =>
+  read.failed ? (read.retrying ? 'retrying' : 'unavailable') : read.status;
 
 /** What counts as a quick read (Owner 2026-12-26): nothing on the page tells that it runs. The bars and the dimming take it
  *  from `--loading-quiet` (styles/tokens/utilities.css); hooks/__tests__/loadingQuiet.test.ts keeps the two the same. */

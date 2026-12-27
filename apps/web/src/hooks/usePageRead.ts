@@ -115,7 +115,7 @@ export function usePageRead<T>(
         if (!mine || leaves || (typeof mine.kept === 'number' && mine.kept !== memoryLogin())) {
           return { from: read, state: { status: 'unavailable', refusal } };
         }
-        return { ...mine, state: { ...mine.state, failed: true } };
+        return { ...mine, state: { ...mine.state, failed: true, retrying: undefined } };
       });
     };
     read(signal).then(
@@ -152,7 +152,7 @@ export function usePageRead<T>(
   const retry = useCallback(() => {
     setHeld((current) =>
       current.from === read && current.state.status === 'ready' && current.state.failed
-        ? current
+        ? { ...current, state: { ...current.state, retrying: true } }
         : { from: read, state: loading },
     );
     setAsk(({ attempt }) => ({ attempt: attempt + 1, quiet: false }));

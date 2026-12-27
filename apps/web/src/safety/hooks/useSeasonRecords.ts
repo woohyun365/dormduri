@@ -19,6 +19,7 @@ export type SeasonRead =
       /** What the tab kept for this login, not read by this page yet; `failed` once that read failed. */
       readonly kept?: MemoryLogin;
       readonly failed?: true;
+      readonly retrying?: true;
     };
 
 /** The first records of every season read in this tab. */
@@ -99,6 +100,7 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     if (!signal || reading.current.has(season)) return;
     if (current && current.status !== 'unavailable' && !kept) return;
     if (!kept) put(season, () => ({ status: 'loading' }));
+    else if (current.failed) put(season, () => ({ ...current, retrying: true }));
     const asked = memoryLogin();
     const read = readUntil(season, null, SEASON_PAGE, signal).catch(() => null);
     reading.current.set(
@@ -117,12 +119,12 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
           status: 'ready',
           pages,
           shown: SEASON_PAGE,
-          more: shown?.status === 'ready' ? shown.more : 'idle',
+          more: shown?.status === 'ready' && shown.more === 'pending' ? 'pending' : 'idle',
         }));
       } else if (!answer || !onRefused(answer)) {
         put(season, (shown) =>
           shown?.status === 'ready' && shown.kept === memoryLogin()
-            ? { ...shown, failed: true }
+            ? { ...shown, failed: true, retrying: undefined }
             : { status: 'unavailable' },
         );
       }
@@ -138,10 +140,13 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     const more = (at: MoreRead) =>
       put(season, (read) => (read?.status === 'ready' ? { ...read, more: at } : (read ?? current)));
     more('pending');
-    if (current.kept !== undefined) void open(season);
-    // Onto the season's first records as this page read them, not onto what the tab kept.
-    const first = (await reading.current.get(season)) ?? current.pages;
-    const answer = await readUntil(season, first, shown, signal).catch(() => null);
+    const kept = current.kept !== undefined;
+    if (kept) void open(season);
+    // Onto the season's first records as this page read them. What the tab kept is not read on from: when they cannot be
+    // read, it stays under that failure.
+    const own = await reading.current.get(season);
+    const first = own ?? (kept ? null : current.pages);
+    const answer = first && (await readUntil(season, first, shown, signal).catch(() => null));
     if (signal.aborted) return;
     if (answer?.ok) {
       const pages = answer.data;

@@ -57,7 +57,7 @@ apps/web/src/auth/
   회원, 정지, 재동의를 말할 때와 로그인한 호출이 그렇게 거부될 때 지우고, 로그인을 바꾸는 요청(로그인, 가입, `duringLoginChange`)은 다른 탭에도 알려 함께 지운다.
 - 화면의 session 확인이 도는 동안 로그인한 호출은 확인이 끝날 때까지 기다린다(`api/page-check.ts`). 확인이 다른 회원이나 끝난 로그인을 말하면 나가지 않는다. 누구나
   읽는 것(자주 묻는 질문, 공지)만 `besideCheck`로 기다리지 않는다.
-- 창이나 고르는 목록이 열린 채 회원을 다른 page로 보낼 때는 그것이 쌓은 방문 기록이 되돌아간 뒤에 보낸다(`useSignedInPage`의 `afterWindowReturn`). 먼저 보내면
+- 창이나 고르는 목록이 열린 채 회원을 다른 page로 보낼 때는 그것이 쌓은 방문 기록이 되돌아간 뒤에 보낸다(`afterWindowReturn`. 확인의 답은 `useSignedInPage`가, 읽기와 요청의 거부는 `useSendAway`가 거친다). 먼저 보내면
   browser의 되돌리기가 그 이동을 취소해 빈 화면이 남는다.
 - 이용이 정지된 회원의 session(AU-R164)은 같은 자리들이 `/restricted`로 보낸다. 정지가 재동의보다 먼저다. 그 session으로 여는 page는
   `@/screens/auth` `isOpenWhileRestricted` 한 곳이 정한다(정지 안내, 고객센터와 내 문의, 공지, 조치 하나의 상세). 받을 수 있다는 요청

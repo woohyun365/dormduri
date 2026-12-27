@@ -127,7 +127,12 @@ describe('usePageRead with what the tab kept', () => {
     expect(result.current.state).toEqual({ status: 'ready', value: 'a', failed: true });
     next = after(100, 'b');
     act(() => result.current.retry());
-    expect(result.current.state).toEqual({ status: 'ready', value: 'a', failed: true });
+    expect(result.current.state).toEqual({
+      status: 'ready',
+      value: 'a',
+      failed: true,
+      retrying: true,
+    });
     await pass(100);
     expect(result.current.state).toEqual({ status: 'ready', value: 'b' });
     next = failing;

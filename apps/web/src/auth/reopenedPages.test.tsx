@@ -1,13 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AUTH_ACCOUNT_RESTRICTED_CODE, AUTH_RECONSENT_REQUIRED_CODE } from '@repo/account-contract';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountApi, authApi } from '@/auth/api';
 import AccountDevicesPageClient from '@/auth/flows/account-devices/AccountDevicesPageClient';
 import NoticeDetailPageClient from '@/notices/NoticeDetailPageClient';
 import NoticesPageClient from '@/notices/NoticesPageClient';
+import type { NotificationFeed } from '@/notifications/feed/notificationFeed';
+import { NotificationFeedContext } from '@/notifications/NotificationFeedProvider';
 import NotificationsPageClient from '@/notifications/NotificationsPageClient';
 import BlocksPageClient from '@/safety/BlocksPageClient';
 import MeasureDetailPageClient from '@/safety/MeasureDetailPageClient';
@@ -185,6 +187,35 @@ describe('a page opened again', () => {
       await waitFor(() => expect(shows(words)).toBe(true));
     },
   );
+
+  it.each(opened)('keeps the unread count in its bar: $file', async ({ page }) => {
+    const bell = () => document.querySelector('a[href="/notifications"]');
+    /** The page with a feed that knows this count. */
+    const withCount = (count: number | null) => {
+      const feed = {
+        follow: () => () => undefined,
+        unreadCount: () => count,
+        onUnreadCount: () => () => undefined,
+        onArrival: () => () => undefined,
+        onStale: () => () => undefined,
+      } as unknown as NotificationFeed;
+      return (
+        <NotificationFeedContext value={() => Promise.resolve(feed)}>
+          {page}
+        </NotificationFeedContext>
+      );
+    };
+    const { unmount } = render(withCount(2));
+    await waitFor(() => expect(bell()).toHaveTextContent('안 읽은 알림 2개'));
+    unmount();
+
+    // The next page's feed has not been told a count yet.
+    render(withCount(null));
+    expect(bell()).toHaveTextContent('안 읽은 알림 2개');
+    await settle();
+    await settle();
+    expect(bell()).toHaveTextContent('안 읽은 알림 2개');
+  });
 
   it('never shows the restriction before the check', async () => {
     const restricted = { ...signedIn(), restriction: { status: 'BANNED' } };
@@ -441,8 +472,21 @@ describe('a read again that fails', () => {
     render(<InquiriesPageClient />);
     expect(await screen.findByRole('alert')).toHaveTextContent('문의를 불러오지 못했어요');
     expect(shows('문의 t1')).toBe(true);
+    // Another try that fails says so again, and one that runs takes no second press.
+    const retry = () => screen.getByRole('button', { name: '다시 불러오기' });
+    const asked = () => bff.calls.filter((call) => call === 'GET /api/support/tickets').length;
+    const answer = bff.hold('GET /api/support/tickets');
+    const [told, before] = [screen.getByRole('alert'), asked()];
+    fireEvent.click(retry());
+    fireEvent.click(retry());
+    await settle();
+    expect(asked()).toBe(before + 1);
+    expect(shows('문의 t1')).toBe(true);
+    answer({ status: 503, body: {} });
+    await waitFor(() => expect(told).not.toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('문의를 불러오지 못했어요');
     bff.usual('GET /api/support/tickets');
-    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    fireEvent.click(retry());
     expect(shows('문의 t1')).toBe(true);
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(shows('문의 t1')).toBe(true);
@@ -472,6 +516,42 @@ describe('a read again that fails', () => {
     bff.hold(SESSION);
     render(page);
     expect(shows(words)).toBe(false);
+  });
+
+  it('stays under the records of a season when more of them are asked for', async () => {
+    const rows = Array.from({ length: 25 }, (_, index) => ({
+      id: `e${index}`,
+      targetType: 'PROFILE',
+      targetLabel: `끝난 신고 ${index}`,
+      reason: 'OTHER',
+      receivedAt: '2026-12-20T03:00:00.000Z',
+      status: 'RESOLVED',
+      reviewStartedAt: null,
+      closedAt: '2026-12-20T03:00:00.000Z',
+      outcome: 'NO_ACTION',
+    }));
+    const list = { items: rows, pageInfo: { hasNextPage: false, nextCursor: null } };
+    bff.instead('GET /api/reports', () => ({ status: 200, body: list }));
+    await visit(<RecordsPageClient />, '끝난 신고 0');
+    bff.instead('GET /api/reports', () => 'offline');
+    render(<RecordsPageClient />);
+    const line = screen.getByRole('button', { name: /이번 시즌/ });
+    const season = within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
+    const failure = '이 시즌 기록을 불러오지 못했어요';
+    await waitFor(() => expect(season.getByText(failure)).toBeVisible());
+    const shown = season.getAllByRole('listitem').length;
+    fireEvent.click(season.getByRole('button', { name: '더 보기' }));
+    await settle();
+    await settle();
+    expect(season.getByText(failure)).toBeVisible();
+    expect(season.getAllByRole('listitem')).toHaveLength(shown);
+
+    bff.instead('GET /api/reports', () => ({ status: 200, body: list }));
+    fireEvent.click(season.getByRole('button', { name: '다시 불러오기' }));
+    await waitFor(() => expect(season.queryByText(failure)).toBeNull());
+    expect(season.queryByRole('alert')).toBeNull();
+    fireEvent.click(season.getByRole('button', { name: '더 보기' }));
+    await waitFor(() => expect(season.getAllByRole('listitem').length).toBeGreaterThan(shown));
   });
 
   it('takes a record that is gone out of the tab', async () => {

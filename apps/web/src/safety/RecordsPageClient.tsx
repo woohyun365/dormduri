@@ -23,7 +23,7 @@ const toSeasonList = (read: SeasonRead | undefined, now: Date) => {
   if (!read) return null;
   return readAs(
     read.status === 'ready'
-      ? { status: 'ready', value: read, ...(read.failed ? { failed: true } : {}) }
+      ? { status: 'ready', value: read, failed: read.failed, retrying: read.retrying }
       : { status: read.status },
     ({ pages, shown, more }) => ({ ...toRecordRows(pages, shown, now), more }),
   );

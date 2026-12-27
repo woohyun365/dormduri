@@ -61,6 +61,17 @@ export const LastValueUnavailable: Story = {
   name: '다시 읽지 못함(앞에 읽은 목록)',
   args: { inquiries: { status: 'ready', value: { rows: inquiries, hasMore: true }, failed: true } },
 };
+export const LastValueRetrying: Story = {
+  name: '앞에 읽은 목록이 있고 다시 불러오는 중',
+  args: {
+    inquiries: {
+      status: 'ready',
+      value: { rows: inquiries, hasMore: true },
+      failed: true,
+      retrying: true,
+    },
+  },
+};
 
 function MoreFlowDemo(args: Parameters<typeof InquiriesScreen>[0]) {
   const [page, setPage] = useState<LoadState<InquiryPage>>({
