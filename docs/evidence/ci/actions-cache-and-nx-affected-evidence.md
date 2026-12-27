@@ -115,7 +115,8 @@ Classify store 복원 빼기·browser headless shell·shard 실행 시간 배정
 - Browser binary cache: Playwright 문서가 비권장합니다(복원 시간이 받기와 비슷). Playwright container image는 job의 OS·apt
   환경이 바뀌는 변경이라 이번에 재지 않았습니다.
 - Integration shard 셋 이상: shard마다 설치·prepare·PostgreSQL service가 되풀이돼 job 분이 늘어납니다. 두 shard를 실행 시간
-  표로 고르게 나눴습니다.
+  표로 고르게 나눴습니다. 2026-12-27에는 통합 test가 87파일로 늘고 화면 검사를 나눈 뒤 이 행들이 PR CI의 끝을 정하게 되어 셋으로
+  늘렸습니다([PR CI 행 shard evidence](./pr-ci-row-shards-evidence.md)).
 
 ## 6. 개선별 전후 측정
 
@@ -274,7 +275,7 @@ Lifecycle gate, CI summary는 세지 않습니다.
 | API·docs PR(#1177, 참고)              | `47989741921`                                           |     8 | 47s        | 24.3분           | 30분                   | 380s                  |
 
 - #1114 같은 head 재실행 셋의 분 올림 합 중앙값 51분과 merge 뒤 전 행 PR 8 run의 중앙값 49.5분은 #1089 뒤 전 lane 표본 중앙값
-  48분보다 3분·1.5분 크고, 행·profile 구조 상한 52분([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md))
+  48분보다 3분·1.5분 크고, 그때의 행·profile 구조 상한 52분([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md))
   안입니다. 재실행 셋 모두 가장 긴 job은 Web browser 행(475·443·416s)이었고, attempt 2는 plan job이 264s로 길어 wall이
   738s였습니다.
 - Merge 뒤 전 행 PR 8 run(분 올림 합·wall)은 #1118 `47439580683`(48분·427s), #1121
@@ -296,7 +297,7 @@ Lifecycle gate, CI summary는 세지 않습니다.
   모든 행을 골랐습니다. 앞 8 run과 같은 기준으로 Renovate PR run(Renovate 갱신을 모은 catch-up PR #1143 포함), 실패 run(#1163·#1178 첫 run), 일부
   job만 다시 돈 재실행 attempt는 넣지 않았습니다. 가장 긴 job은 #1181의 Cross-app e2e 행(516s) 밖에는 모두 Web browser 행(334~482s)입니다.
 - Merge 뒤 전 행 PR 17 run(앞 8 run과 위 9 run)의 분 올림 합 중앙값은 49분(45~58분, 17 run 가운데 16이 52분 이하, nearest-rank
-  p95 58분)이고 wall 중앙값은 481s입니다. #1089 뒤 전 lane 표본 중앙값 48분보다 1분(+2%) 크고 행·profile 구조 상한 52분 안이며,
+  p95 58분)이고 wall 중앙값은 481s입니다. #1089 뒤 전 lane 표본 중앙값 48분보다 1분(+2%) 크고 그때의 행·profile 구조 상한 52분 안이며,
   Owner가 2026-12-09에 이 증가를 받아들였습니다.
 - 좁은 제품 PR은 run head의 바꾼 경로로 고릅니다(§2 좁은 제품 PR 모양). Web만 #1188 `48199923167`(18분·423s)은 13 파일이 모두
   `apps/web/` 아래이고 Web·Web unit·Cross-app e2e·Infra tests·Infrastructure checks 다섯 행을 돌았습니다. 바꾼 route 파일이 infra

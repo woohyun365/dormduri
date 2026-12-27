@@ -35,7 +35,7 @@ pnpm --dir apps/web ci:storybook:visual
 - `loading-layout.storybook.ts`는 불러오는 중 story와 읽은 뒤 story에 함께 보이는 글이 같은 높이에 있는지 본다. 내용이 와도 화면이 밀리지 않게 하는 검사이고, 길이를 읽기만 아는 상자 아래의 글은 목록에 적은 만큼까지만 밀릴 수 있다. 자료를 읽는 새 화면은 그 목록에 더한다.
 - 픽셀 스크린샷은 비교하지 않는다. 글자 가장자리 픽셀이 Chromium 판마다 달라져 Playwright를 올릴 때마다 기준 그림이 실패했다(#1249). 의도한 token 값 변경은 어느 OS에서든 `--update-snapshots`로 기준 파일을 다시 만들어 함께 commit하고, 바뀐 줄이 의도한 token인지 diff로 확인한다.
 - Storybook의 `next/font/google`은 글꼴을 build에 포함하지 않고 실행 때 `fonts.gstatic.com`에서 받는다. 그래서 이 검사는 network가 필요하고, 글꼴을 받지 못하면 글꼴 적재 단언이 실패한다.
-- CI는 Storybook 변경(`.storybook`·story, `src/styles`·`src/screens`, token CSS를 import하는 `src/app/globals.css`와 `postcss.config.mjs`, 이 config와 `e2e/storybook`)에서 화면 검사 행 셋(`web-storybook-1-of-3`~`3-of-3`)이 `ci:storybook:visual:shard`를 나눠 실행한다. 행마다 Storybook을 먼저 build하고, 행 표가 준 `DORMDURI_WEB_STORYBOOK_SHARD`(`1/3`~`3/3`)를 Playwright `--shard`에 넘긴다. 로컬에서는 나누지 않는 `ci:storybook:visual`을 쓴다.
+- CI는 Storybook 변경(`.storybook`·story, `src/styles`·`src/screens`, token CSS를 import하는 `src/app/globals.css`와 `postcss.config.mjs`, 이 config와 `e2e/storybook`)에서 화면 검사 행 셋(`web-storybook-1-of-3`~`3-of-3`)이 `ci:storybook:visual:shard`를 나눠 실행한다. 행마다 Storybook을 먼저 build하고, 행 표가 준 `DORMDURI_WEB_STORYBOOK_SHARD`(`1/3`~`3/3`)를 Playwright `--shard`에 넘긴다. CI의 worker는 행마다 둘이다. 로컬에서는 나누지 않는 `ci:storybook:visual`을 쓴다.
 
 ## Boundary
 

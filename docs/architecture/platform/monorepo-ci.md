@@ -279,10 +279,14 @@ Web unit은 current Web job에서 가장 긴 독립 cohort였고 production buil
 evidence에서 unit만 별도 runner로 이동했을 때 workflow wall은 460s에서 286s로 줄었고 raw compute와 rounded billing은
 bounded하게 증가했다. 상세 수치는 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이 소유한다.
 
-Static, build, Storybook, browser는 `web` 행에 남는다. Static/build/browser를 더 나누는 구조, Web Node/jsdom project별
-shard, `api` 행의 추가 split, 별도 nested summary runner는 duplicated install과 job rounding 대비 추가 acceptance 근거가
-없어 채택하지 않는다. `CI summary`가 plan 결과와 profile job 결과·행 수로 행의 failure나 cancellation을 fail-closed하게
-판정한다.
+Static, build, Storybook build, browser는 `web` 행에 남는다. Storybook 화면 검사는 `web` 행의 나머지를 모두 합친 것보다 오래 걸려
+행 셋으로 나누고, 행마다 runner 하나에서 Playwright worker 둘로 돌린다. 화면 검사 행은 `web` 행을 기다리지 않으려고 Storybook을
+저마다 먼저 build한다. API integration도 행 셋이다. 두 가지를 함께 나눈 까닭과 전후 측정은
+[PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)가 소유한다. 나눈 뒤 PR CI의 끝을 정하는 행은
+`e2e`(Cross-app e2e)와 `backoffice-web`이고, `e2e` 행을 둘로 나누는 안이 다음 후보다. Static/build/browser를 더 나누는 구조, Web
+Node/jsdom project별 shard, `api` 행(unit·E2E·stress·build)의 추가 split, 별도 nested summary runner는 duplicated install과 job
+rounding 대비 추가 acceptance 근거가 없어 채택하지 않는다. `CI summary`가 plan 결과와 profile job 결과·행 수로 행의 failure나
+cancellation을 fail-closed하게 판정한다.
 
 ## API integration database 경계
 
@@ -296,12 +300,12 @@ Hosted runner에서는 같은 job의 worker 2가 CPU와 PostgreSQL resource를 �
 your test cases, into shards."), 세 shard는 CI shard job log의 파일별 시간 중앙값 표
 (`apps/api/test/setup/integration-shard-durations.json`)로 가장 긴 파일부터 합이 작은 shard에 나눈다(`sequence.sequencer`,
 파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 표에만 남은 지운 spec은 sequencer test가 거부한다.
-Current inventory 33 files / 266 tests는 local shard 기준 14 files / 94 tests와 19 files / 172 tests로 정확히 합쳐진다.
+2026-12-27 inventory 87 files / 888 tests는 27 files / 283 tests, 29 files / 297 tests, 31 files / 308 tests로 정확히 합쳐진다.
 E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 세 shard 행과 `api` 행이 든 db profile job 결과를
 fail-closed로 판정한다.
 
-두 hosted 반복에서 느린 shard도 frozen integration p50 대비 acceptance를 넘었고 full-run job rounding 환산은 기존
-baseline의 20% 증가 상한 안에 남았다. API-only run은 15-minute advisory를 초과하므로 duplicated install/prepare와 artifact
+처음 둘로 나눌 때 두 hosted 반복에서 느린 shard도 frozen integration p50 대비 acceptance를 넘었고 full-run job rounding 환산은
+그때 baseline의 20% 증가 상한 안에 남았다. API-only run은 15-minute advisory를 초과하므로 duplicated install/prepare와 artifact
 reuse는 후속 DAG 최적화 대상이다. Timing과 cost 수치는
 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이 소유한다.
 
@@ -390,9 +394,9 @@ Docs-only wall(3m)과 Docs/config/tooling 분(6분)은 바꾼 경로가 모두 `
 이 값을 넘을 수 있고, 그 PR은 위 Agent workflow 값으로 판정한다.
 
 Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 행·profile 구조의
-상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 52분이다(옛 lane 구조에서 모든 lane을 돈 PR 표본 넷의 중앙값 48의 +10%, 설계 목표는
-48 이하). `dev` push 전체 실행의 job 분은 PR run 상한과 따로 적는다. 표본과 산출 근거는 `docs/evidence/ci/`에
-유지한다.
+상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 125분이다. 화면 검사와 API 통합 test를 셋씩 나눈 뒤 같은 commit에서 모든
+행이 성공한 세 번의 중앙값 114분의 +10%이고, 표본은 [PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)에 있다.
+`dev` push 전체 실행의 job 분은 PR run 상한과 따로 적는다. 표본과 산출 근거는 `docs/evidence/ci/`에 유지한다.
 
 비용 budget은 초기에는 advisory다. 지금 저장소는 public이라 표준 GitHub-hosted runner 사용은 무료다. PR별 list-price
 estimate는 private 전환 뒤 비용을 미리 보는 값이고, 표준 Linux 2-core `$0.006/min`·1-core `$0.002/min`(2026-11-01 공식 문서
