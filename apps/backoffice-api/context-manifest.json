@@ -4,16 +4,16 @@
       "name": "platform",
       "modules": {
         "platform": "platform",
-        "health": "health"
+        "health": "platform/health"
       },
       "public": ["platform/**"]
     },
     {
       "name": "operator",
       "modules": {
-        "audit": "audit",
-        "admin-identity": "admin-identity",
-        "access-control": "access-control"
+        "audit": "operator/audit",
+        "admin-identity": "operator/admin-identity",
+        "access-control": "operator/access-control"
       },
       "public": [
         "audit/audit.module.ts",
@@ -30,8 +30,8 @@
     {
       "name": "compliance",
       "modules": {
-        "legal": "legal",
-        "retention": "retention"
+        "legal": "compliance/legal",
+        "retention": "compliance/retention"
       },
       "public": []
     },
@@ -45,16 +45,16 @@
     {
       "name": "user",
       "modules": {
-        "users": "users"
+        "users": "user/users"
       },
       "public": []
     },
     {
       "name": "engagement",
       "modules": {
-        "notices": "notices",
-        "support": "support",
-        "faq": "faq"
+        "notices": "engagement/notices",
+        "support": "engagement/support",
+        "faq": "engagement/faq"
       },
       "public": [
         "support/privacy-request-deadline.ts",
@@ -65,9 +65,9 @@
     {
       "name": "safety",
       "modules": {
-        "reports": "reports",
-        "sanctions": "sanctions",
-        "appeals": "appeals"
+        "reports": "safety/reports",
+        "sanctions": "safety/sanctions",
+        "appeals": "safety/appeals"
       },
       "public": []
     },
@@ -86,7 +86,7 @@
     "cli/lookup-key-check.ts",
     "cli/owner-recovery.ts"
   ],
-  "compositionRoots": ["app.module.ts", "app.factory.ts", "app.factory.spec.ts"],
+  "compositionRoots": ["app/**"],
   "restrictions": [
     {
       "id": "audit-order",
@@ -116,9 +116,7 @@
         "admin-identity/**",
         "legal/**",
         "retention/**",
-        "app.module.ts",
-        "app.factory.ts",
-        "app.factory.spec.ts",
+        "app/**",
         "main.ts",
         "cli/**"
       ],
@@ -134,9 +132,7 @@
         "reports/**",
         "sanctions/**",
         "appeals/**",
-        "app.module.ts",
-        "app.factory.ts",
-        "app.factory.spec.ts",
+        "app/**",
         "main.ts",
         "cli/**"
       ],
@@ -146,30 +142,14 @@
     {
       "id": "retention-closed",
       "from": ["**"],
-      "except": [
-        "retention/**",
-        "app.module.ts",
-        "app.factory.ts",
-        "app.factory.spec.ts",
-        "main.ts",
-        "cli/**"
-      ],
+      "except": ["retention/**", "app/**", "main.ts", "cli/**"],
       "to": ["retention/**"],
       "message": "제한 보존 정보를 여는 retention은 다른 module이 import하지 않습니다."
     },
     {
       "id": "support-readers",
       "from": ["**"],
-      "except": [
-        "support/**",
-        "appeals/**",
-        "operations/**",
-        "app.module.ts",
-        "app.factory.ts",
-        "app.factory.spec.ts",
-        "main.ts",
-        "cli/**"
-      ],
+      "except": ["support/**", "appeals/**", "operations/**", "app/**", "main.ts", "cli/**"],
       "to": ["support/**"],
       "message": "문의의 글 읽기와 상태 규칙은 appeals만, 개인정보 요청 기한 계산은 appeals와 operations만 import합니다."
     },

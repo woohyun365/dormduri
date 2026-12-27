@@ -1,7 +1,7 @@
 import { Controller, Get, Header, Inject } from '@nestjs/common';
-import { PublicRoute } from '../platform/security/route-access.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { PublicRoute } from '../security/route-access.js';
+import { BackofficeRuntimePrisma } from '../database/backoffice-prisma.js';
+import { BackofficeApiError } from '../http/api-error.js';
 
 /** Liveness and readiness for the host probe and the ready-failure alert. */
 @Controller('health')

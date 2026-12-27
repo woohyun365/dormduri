@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createBackofficeApplication } from '../../src/app.factory.js';
+import { createBackofficeApplication } from '../../src/app/app.factory.js';
 import { issueBootstrapOwnerInvitation } from '#operator/admin-identity/bootstrap/bootstrap-owner.js';
 import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import { loadBackofficeSettings } from '#platform/config/backoffice-settings.js';

@@ -8,7 +8,7 @@ import {
   ROUTE_ACCESS_METADATA,
   type RouteAccess,
 } from '#platform/security/route-access.js';
-import { BackofficeAppModule } from '../../src/app.module.js';
+import { BackofficeAppModule } from '../../src/app/app.module.js';
 import { loadBackofficeSettings } from '#platform/config/backoffice-settings.js';
 import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import { SystemClock } from '#platform/time/clock.js';

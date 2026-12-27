@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { createBackofficeApplication } from './app.factory.js';
+import { createBackofficeApplication } from './app/app.factory.js';
 import {
   BackofficeSettingsError,
   loadBackofficeSettings,

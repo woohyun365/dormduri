@@ -79,7 +79,7 @@
     {
       "globs": [
         "apps/api/src/engagement/support/**",
-        "apps/backoffice-api/src/support/**",
+        "apps/backoffice-api/src/engagement/support/**",
         "packages/support/**",
         "packages/database/prisma/sql/closeIdleSupportTickets.sql"
       ],
@@ -198,7 +198,7 @@
     },
     {
       "globs": [
-        "apps/backoffice-api/src/audit/retention/**",
+        "apps/backoffice-api/src/operator/audit/retention/**",
         "packages/database/prisma/sql/purge*.sql",
         "packages/database/prisma/sql/anonymize*.sql"
       ],
