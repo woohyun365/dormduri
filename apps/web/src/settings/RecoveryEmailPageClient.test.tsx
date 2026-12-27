@@ -1,8 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
+import { recall, tellSession } from '@/auth/pageMemory';
 import { recoveryEmailCopy as copy } from '@/screens/settings/model/settingsCopy';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import { signedIn } from '@/test/member-bff';
+import { recoveryEmailKeep } from './keptReads';
 import RecoveryEmailPageClient from './RecoveryEmailPageClient';
 import { offline, ok, refused, stubBff } from './test-support/memberPage';
 
@@ -337,6 +340,29 @@ describe('RecoveryEmailPageClient', () => {
     expect(screen.queryByText(OLD)).toBeNull();
     expect(field(copy.label)).toHaveValue(NEW);
     expect(calls.map(({ call }) => call)).toEqual([READ, ASK, SAVE]);
+  });
+
+  it('does not show the deleted address when the page is opened again before it is read', async () => {
+    tellSession(signedIn() as Parameters<typeof tellSession>[0]);
+    await open(
+      {
+        [READ]: [kept(), new Promise(() => undefined)],
+        [ASK]: [sent],
+        [SAVE]: [refusedWith('AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED')],
+      },
+      copy.registered.change,
+    );
+    expect(recall(recoveryEmailKeep)).toEqual({ value: { status: 'REGISTERED', email: OLD } });
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+
+    cleanup();
+    render(<RecoveryEmailPageClient />);
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(field(copy.label)).toHaveValue('');
   });
 
   it('deletes the address after asking once and goes back to the empty form', async () => {
