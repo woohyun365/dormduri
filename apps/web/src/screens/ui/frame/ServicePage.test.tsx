@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { activityCopy } from '../model/activityCopy';
 import { frameCopy } from '../model/frameCopy';
 import { ActivityPage } from '../nav/ActivityPage';
+import { serviceBarWidth } from './ServiceBar';
 import { StandingNotice } from './standingNotice';
 import { ServicePage } from './ServicePage';
 
@@ -17,7 +18,7 @@ const bands = {
 // The service pages' frame (Owner OUX-Q10) with its two band places: over the bar the legal revision notice, under it
 // the service notice, in the arrival screen's order (Notices plan D-NC2).
 describe('ServicePage', () => {
-  it('draws the band over the bar first, then the bar, then the notice band, each at the column width', () => {
+  it('draws the band over the bar first, then the bar, then the notice band, each at the bar width', () => {
     render(
       <ServicePage layout="single" title="공지" homeHref="/" {...bands}>
         본문
@@ -29,8 +30,8 @@ describe('ServicePage', () => {
 
     expect(before(above, bar)).toBe(true);
     expect(before(bar, notice)).toBe(true);
-    expect(above).toHaveAttribute('data-width', 'max-w-110');
-    expect(notice).toHaveAttribute('data-width', 'max-w-110');
+    expect(above).toHaveAttribute('data-width', serviceBarWidth);
+    expect(notice).toHaveAttribute('data-width', serviceBarWidth);
   });
 
   it('draws the band its layout stands on every page, unless the page gives its own', () => {
