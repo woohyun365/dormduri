@@ -48,7 +48,7 @@
   64 KiB 이하이며(넘으면 그 자리에서 읽기를 멈춤) shared 요청 schema에 맞는지(아니면 400)를 본 뒤에만 API를 한 번 부른다. 앞 단계에서 거절한 요청은 API에 닿지
   않는다. 모든 응답은 `Cache-Control: no-store`다. 본문 상한(`src/bff/body-limit.ts`)은 browser client(`postBff`)도
   지켜 넘는 본문을 보내지 않고 그 이유(`body_too_large`)를 결과 문단으로 보인다. `postBff`는 응답이 오다 끊겨도 던지지 않고
-  `network_error`로 답한다. 화면이 기다리는 읽기 넷(`state`·`latest`·`read` 둘)은 `readBff`로 부르고, 15초 안에 답이 없으면 같은 실패로 끝낸다.
+  `network_error`로, 성공인데 읽을 수 없으면 `upstream_invalid`로 답한다. 둘 다 처리되지 않았다고 말하지 않는다. 화면이 기다리는 읽기 넷(`state`·`latest`·`read` 둘)은 `readBff`로 부르고, 15초 안에 답이 없으면 같은 실패로 끝낸다.
 - `SameSite=Strict`는 같은 site인 다른 localhost port(사용자 Web 개발 server 3000, Grafana 터널 3001)의 요청을 막지 못한다. 위
   출처 대조가 browser가 보내는 위조 요청을 막고, 운영자 컴퓨터 안 process가 cookie를 재사용하는 것은 막지 못한다(전용 browser
   profile 안내는 배포 runbook).

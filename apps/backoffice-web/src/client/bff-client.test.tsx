@@ -95,7 +95,7 @@ describe('postBff', () => {
     expect(await postBff('/api/access/requests')).toEqual({
       ok: false,
       status: 200,
-      code: 'internal_error',
+      code: 'upstream_invalid',
     });
   });
 

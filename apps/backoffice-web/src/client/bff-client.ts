@@ -66,9 +66,10 @@ export async function postBff<T = undefined>(
       const data = response.status === 204 ? undefined : ((await response.json()) as T);
       return { ok: true, data: data as T };
     } catch (error) {
-      // The answer broke off on its way, or it came whole and is not JSON.
+      // The answer broke off on its way, or it came whole and is not JSON. What was asked may be done all the same, so
+      // neither code says it failed.
       return error instanceof SyntaxError
-        ? { ok: false, status: response.status, code: 'internal_error' }
+        ? { ok: false, status: response.status, code: 'upstream_invalid' }
         : { ok: false, status: 0, code: 'network_error' };
     }
   }
