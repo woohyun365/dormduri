@@ -83,6 +83,7 @@ describe('signup command', () => {
       error instanceof PasswordHashCapacityUnavailable ? error.retryAfterSeconds : null,
     ),
   };
+  const rejoin = { carryOverTx: vi.fn() };
   const deps = {
     prisma,
     verificationService,
@@ -92,6 +93,7 @@ describe('signup command', () => {
     nicknamePolicy,
     submissionAdmission,
     securityEvents,
+    rejoin,
     credentialMetrics,
     registrationMetrics,
   };
@@ -521,6 +523,11 @@ describe('signup command', () => {
         emailNormalized: 'test@kangwon.ac.kr',
       }),
     );
+    expect(rejoin.carryOverTx).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      userId: 'user-1',
+      email: 'test@kangwon.ac.kr',
+      now: databaseNow,
+    });
     expect(result).toMatchObject({
       success: true,
       accessToken: 'token',

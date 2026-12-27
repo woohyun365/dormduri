@@ -58,9 +58,13 @@ describe('retention product architecture boundary', () => {
     // The retention core disposal tasks: each takes a bounded ordered batch of unlocked rows, deletes it and adds the
     // count to today's DataDisposalRecord row in the same statement. The retention-case task locks its batch in a
     // statement of its own first and its disposal statement checks the locked cases again under a new snapshot. Access
-    // log rows are never updated and only an earlier step of the same sweep changes a registration block, so those
-    // batches take no row lock.
-    const unlockedTasks = new Set(['retention-access-log', 'registration-block']);
+    // log rows are never updated, only an earlier step of the same sweep changes a registration block and only the sweep
+    // deletes a link to an account signed up again, so those batches take no row lock.
+    const unlockedTasks = new Set([
+      'retention-access-log',
+      'registration-block',
+      'account-carryover',
+    ]);
     const disposalSql: Record<string, { take: string; dispose: string }> = {
       'retained-vault-object': same('disposeDueRetainedVaultObjects.sql'),
       'retained-identity-anchor': same('disposeDueRetainedIdentities.sql'),
@@ -71,6 +75,7 @@ describe('retention product architecture boundary', () => {
       },
       'retention-access-log': same('disposeDueRetentionAccessLogs.sql'),
       'registration-block': same('disposeEndedRegistrationBlocks.sql'),
+      'account-carryover': same('disposeEndedAccountCarryovers.sql'),
       'data-disposal-record': same('disposeOldDataDisposalRecords.sql'),
     };
     const holdCheck = /NOT EXISTS \(\s*SELECT 1 FROM "Retained(?:Identity|VaultObject)Hold"/g;

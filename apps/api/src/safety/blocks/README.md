@@ -13,7 +13,7 @@
 - `commands/`: block/unblock transaction orchestration.
 - `queries/`: cursor list read model.
 - `policies/`: target resolve, self/missing/deleted/current active match fail-closed 판단.
-- `repositories/`: `UserBlock` / `UserBlockEvent` persistence only.
+- `repositories/`: `UserBlock` / `UserBlockEvent` persistence only. `carried-block.repository.ts`는 다시 가입한 회원의 새 계정에 다른 회원이 건 차단을 잇고, 원래 차단을 풀 때 이어진 행을 지운다(`docs/policies/incident-enforcement.md` IE-R10).
 - `side-effects/`: bookmark cleanup, match pending cancel, chat direct-thread close port orchestration.
 - `retention/`: 풀렸거나 둘 중 한 명이 탈퇴한 지 3년이 지난 차단을 지우는 파기 작업(`user-block-disposal.task.ts`, `docs/policies/data-retention.md` DR-R16). provider가 아닌 상수라 lifecycle이 import한다.
 - `presenters/`: shared contract allowlist response mapping.
@@ -22,6 +22,7 @@
 ## Hard rules
 
 - Target user에게 block notification을 보내지 않는다.
+- 이어진 차단(`carriedFromBlockId`가 있는 행)은 노출 판정에만 쓴다. 차단한 회원의 목록·수·풀기에는 넣지 않고, 원래 차단을 풀거나 지우면 함께 사라진다. 상대가 다시 가입했다는 단서를 응답에 남기지 않는다.
 - Active match 관계는 block으로 자동 종료하지 않고 `ACTIVE_MATCH_BLOCK_NOT_ALLOWED`로 닫는다.
 - Block create는 양방향 active bookmark를 soft-delete하지만 unblock은 bookmark/request/thread를 복원하지 않는다. unblock 이후 explicit chat resume/send는 chat owner가 active block absence를 다시 확인한 뒤 lazy 처리한다.
 - Pending match request와 direct chat thread close는 matches/chat owner port를 통해서만 수행한다. Chat thread lifecycle audit에는 `UserBlock.id`만 `sourceBlockId` pointer로 전달하고, block note 원문은 social-safety block/event 원장에만 둔다.

@@ -29,6 +29,7 @@
         "retention/disposal/**",
         "retention/requests/**",
         "retention/registration-blocks/**",
+        "retention/account-carryovers/**",
         "retention/archive-jobs/archive-job.types.ts",
         "retention/archive-jobs/archive-job.payload.ts",
         "retention/archive-jobs/archive-job-transition.policy.ts",
@@ -72,7 +73,8 @@
       "modules": {
         "notifications": "engagement/notifications",
         "notices": "engagement/notices",
-        "support": "engagement/support"
+        "support": "engagement/support",
+        "member-feedback": "engagement/member-feedback"
       },
       "public": ["notifications/notifications.module.ts", "notifications/application/ports/**"]
     },
@@ -214,9 +216,10 @@
         "retention/catalogue/**",
         "retention/disposal/**",
         "retention/requests/**",
-        "retention/registration-blocks/**"
+        "retention/registration-blocks/**",
+        "retention/account-carryovers/**"
       ],
-      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal·requests·registration-blocks)만 import합니다."
+      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal·requests·registration-blocks·account-carryovers)만 import합니다."
     },
     {
       "id": "account-deletion-hold-source-port",
@@ -224,6 +227,7 @@
       "except": [
         "account-lifecycle/**",
         "chat/**",
+        "member-feedback/**",
         "season-participants/**",
         "safety/**",
         "support/**",
@@ -234,7 +238,7 @@
         "*.ts"
       ],
       "to": ["account-lifecycle/**", "app/restore-replay/**"],
-      "message": "탈퇴 port를 구현하는 기능(chat·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
+      "message": "탈퇴 port를 구현하는 기능(chat·member-feedback·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
     },
     {
       "id": "config-assembly-through-registry",

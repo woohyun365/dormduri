@@ -106,6 +106,7 @@ function makeDeps(
   const registrationBlockSource = {
     findBlockTx: vi.fn().mockResolvedValue(options.registrationBlock ?? null),
   };
+  const rejoin = { leaveCarryoverTx: vi.fn().mockResolvedValue(undefined) };
   const passwordVerifier = {
     verifyAccountPassword: vi
       .fn()
@@ -131,6 +132,7 @@ function makeDeps(
       accountIdentifiers: { findAccountIdentifiers },
       holdSources,
       registrationBlockSource,
+      rejoin,
     }),
     addressRecordEraser,
     sessionEndSignal,
@@ -139,6 +141,7 @@ function makeDeps(
     season,
     holdSources,
     registrationBlockSource,
+    rejoin,
     passwordVerifier,
     tx,
   };
@@ -602,6 +605,20 @@ describe('createRequestAccountDeletionCommand', () => {
       password: 'Pass1234',
     });
     expect(plain.registrationBlock.create).not.toHaveBeenCalled();
+  });
+
+  it('다시 가입할 계정에 이을 기록은 탈퇴 transaction에서 원래 이메일과 탈퇴 시각으로 남긴다', async () => {
+    const tx = makeAcceptedPathTx();
+    const { command, rejoin } = makeDeps({ tx, holdSources: { reportOpen: true } });
+
+    await command.requestAccountDeletion('user-1', { password: 'Pass1234' });
+
+    expect(rejoin.leaveCarryoverTx).toHaveBeenCalledExactlyOnceWith(tx, {
+      userId: 'user-1',
+      email: expect.stringContaining('@kangwon.ac.kr') as string,
+      withdrawnAt: NOW,
+      reportOpen: true,
+    });
   });
 
   it('운영자가 실행하는 탈퇴도 회원 탈퇴와 같은 원천을 받은 transaction에서 읽어 판정한다', async () => {

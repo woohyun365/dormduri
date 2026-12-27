@@ -37,6 +37,7 @@ import type { AuthCredentialMetricsService } from '../../auth/credentials/auth-c
 import type { AuthPasswordPolicyService } from '../../auth/credentials/password-policy/auth-password-policy.service.js';
 import type { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
 import type { AuthRegistrationMetricsService } from './auth-registration-metrics.service.js';
+import type { AccountRejoinService } from '../rejoin/account-rejoin.service.js';
 import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
 import { isRegistrationBlocked } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 
@@ -61,6 +62,7 @@ interface AuthSignupOwnerDeps {
   nicknamePolicy: Pick<DisplayIdentityNicknamePolicyService, 'validate'>;
   submissionAdmission: Pick<SignupSubmissionAdmissionService, 'consume'>;
   securityEvents: Pick<AuthSecurityEventService, 'recordInTransaction'>;
+  rejoin: Pick<AccountRejoinService, 'carryOverTx'>;
   credentialMetrics?: Pick<
     AuthCredentialMetricsService,
     'recordPasswordPolicyRejected' | 'recordSensitiveMutation'
@@ -261,6 +263,12 @@ export async function signup(
         type: 'ACCOUNT_CREATED',
         actorType: 'USER',
         actorUserId: createdUser.id,
+      });
+      // Always the same statements: nothing here may tell whether the email had an account (IE-R10).
+      await deps.rejoin.carryOverTx(tx, {
+        userId: createdUser.id,
+        email: emailNormalized,
+        now: emailVerifiedAt,
       });
 
       await createSignupLegalAcceptanceRecords(tx, createdUser.id, legalAcceptances);

@@ -13,6 +13,7 @@ import { BookmarkModule } from '#matching/bookmarks/bookmark.module.js';
 import { ChatModule } from '#matching/chat/chat.module.js';
 import { LegalModule } from '#compliance/legal/legal.module.js';
 import { MatchesModule } from '#matching/matches/matches.module.js';
+import { memberFeedbackDisposalTask } from '#engagement/member-feedback/retention/member-feedback-disposal.task.js';
 import { userNotificationDisposalTask } from '#engagement/notifications/retention/user-notification-disposal.task.js';
 import { PrismaModule } from '#platform/database/prisma.module.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
@@ -149,6 +150,7 @@ const RETENTION_REQUEST_TASKS = Symbol('RETENTION_REQUEST_TASKS');
           ...SAFETY_RECORD_DISPOSAL_TASKS,
           userBlockDisposalTask,
           userNotificationDisposalTask,
+          memberFeedbackDisposalTask,
           // Last: an account row goes once the records above it that name the member are gone.
           userAccountDisposalTask,
         ]),

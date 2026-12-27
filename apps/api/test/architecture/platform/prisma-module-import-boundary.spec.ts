@@ -11,6 +11,7 @@ const prismaModuleImportBaseline = [
   'src/app/synthetic-account-cli.module.ts',
   'src/compliance/legal/legal.module.ts',
   'src/compliance/retention/retention.module.ts',
+  'src/engagement/member-feedback/member-feedback.module.ts',
   'src/engagement/notices/notices.module.ts',
   'src/engagement/notifications/notifications.module.ts',
   'src/engagement/support/support.module.ts',

@@ -100,6 +100,8 @@ const INBOX = '알림함';
 const NICKNAME_REVIEW = '닉네임 검토 기록';
 const SEASON_DATA = '시즌 데이터';
 const PAST_SEASON = '지난 시즌 프로필';
+const REJOIN_RECORDS = '다시 가입한 계정에 이을 기록';
+const WITHDRAWAL_REASONS = '탈퇴 이유(선택)';
 
 export const RETENTION_MODEL_CATALOGUE = {
   // G01 계정 행·기본 정보·표시 identity
@@ -876,6 +878,41 @@ export const RETENTION_MODEL_CATALOGUE = {
       },
     ],
   },
+  AccountCarryover: {
+    group: 'G15',
+    personalData: true,
+    policyRows: ['DR-R27'],
+    privacyPolicyRows: [REJOIN_RECORDS],
+    rules: [
+      {
+        scope: '탈퇴 후 3년이 지난 이은 계정 연결 값',
+        basis: { kind: 'column', column: 'keepUntil', index: 'leading' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'account-carryover',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
+      },
+      {
+        scope: '이을 기록이 남지 않은 이은 계정 연결 값',
+        basis: {
+          kind: 'condition',
+          description: '세는 조치·열린 신고·유효한 차단·끝나지 않은 시즌의 철회가 없음',
+        },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'account-carryover',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
+      },
+    ],
+  },
   ParticipantVisibilityHold: {
     group: 'G15',
     personalData: true,
@@ -1257,4 +1294,33 @@ export const RETENTION_MODEL_CATALOGUE = {
   LegalDocumentDraft: reference('G24'),
   GlobalNotice: reference('G24'),
   ModerationTerm: reference('G24'),
+
+  // G25 회원 의견 건수
+  MemberFeedbackPeriod: {
+    group: 'G25',
+    personalData: false,
+    policyRows: ['DR-R28'],
+    privacyPolicyRows: [WITHDRAWAL_REASONS],
+    rules: [
+      {
+        scope: '끝난 회원 의견 기간',
+        basis: { kind: 'column', column: 'endsOn', index: 'leading' },
+        period: { kind: 'days', days: THREE_YEARS_DAYS },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'member-feedback',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
+      },
+    ],
+  },
+  MemberFeedbackCount: {
+    group: 'G25',
+    personalData: false,
+    policyRows: ['DR-R28'],
+    privacyPolicyRows: [WITHDRAWAL_REASONS],
+    rules: [withParent('MemberFeedbackPeriod')],
+  },
 } as const satisfies Readonly<Record<RetentionModelName, RetentionModelEntry>>;
