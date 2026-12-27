@@ -114,6 +114,18 @@ describe('backoffice report detail contract', () => {
     ).toBe(expected);
   });
 
+  it('says how many measures of earlier accounts the suggested steps count, only when there are any', () => {
+    const withCount = (earlierMeasureCount: unknown) => ({
+      ...detail,
+      reportedMember: { ...detail.reportedMember, earlierMeasureCount },
+    });
+
+    expect(backofficeReportDetailResponseSchema.parse(withCount(2))).toEqual(withCount(2));
+    for (const count of [0, -1, 1.5, null]) {
+      expect(accepts(backofficeReportDetailResponseSchema, withCount(count))).toBe(false);
+    }
+  });
+
   it('refuses the name and the address of a member and an attachment count', () => {
     for (const changed of [
       { ...detail, report: { ...detail.report, reporterEmail: 'member@example.test' } },
