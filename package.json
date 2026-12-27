@@ -164,7 +164,7 @@
     "eslint-config-prettier": "catalog:",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
-    "nx": "24.1.1",
+    "nx": "24.2.1",
     "prettier": "catalog:"
   }
 }
