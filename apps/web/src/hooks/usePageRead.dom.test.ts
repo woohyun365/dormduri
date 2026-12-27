@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import { useLayoutEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dropMemory, recall, tellSession, type Keep } from '@/auth/pageMemory';
 import { signedIn } from '@/test/member-bff';
@@ -116,6 +117,27 @@ describe('usePageRead with what the tab kept', () => {
     expect(given).not.toHaveBeenCalled();
     await pass(50);
     expect(given).toHaveBeenCalledWith('b');
+  });
+
+  // The member can press between the drawing of the failure and the effects that run after it.
+  it('waits for the read again also when it is asked for as soon as the failure is drawn', async () => {
+    const answers = [Promise.reject(new Error('offline')), answered('b')()];
+    const read = () => answers.shift() ?? never();
+    const given = vi.fn();
+    const { result } = renderHook(() => {
+      const page = usePageRead(read, { keep });
+      const asked = useRef(false);
+      useLayoutEffect(() => {
+        if (asked.current || page.state.status !== 'ready' || !page.state.failed) return;
+        asked.current = true;
+        void page.latest().then(given);
+      });
+      return page;
+    });
+    await pass(0);
+    await pass(0);
+    expect(given.mock.calls).toEqual([['b']]);
+    expect(result.current).toMatchObject(ready('b'));
   });
 
   it('stays under a failure until a read succeeds, and through a quiet read that fails', async () => {

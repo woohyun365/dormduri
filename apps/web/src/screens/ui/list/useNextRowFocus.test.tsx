@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 import { useNextRowFocus } from './useNextRowFocus';
 
@@ -31,6 +32,18 @@ describe('useNextRowFocus', () => {
     expect(screen.getByRole('button')).toHaveFocus();
     rerender(<List rows="abcde" hasMore />);
     expect(screen.getByText('d')).toHaveFocus();
+  });
+
+  // The member can press between the drawing of the list and the effects that run after it.
+  it('keeps a press made as soon as the list is drawn', () => {
+    function PressedAtOnce(props: Parameters<typeof List>[0]) {
+      useLayoutEffect(ask, []);
+      return <List {...props} />;
+    }
+    const { rerender } = render(<PressedAtOnce rows="ab" hasMore />);
+    rerender(<PressedAtOnce rows="ab" hasMore more="pending" />);
+    rerender(<PressedAtOnce rows="abc" hasMore={false} />);
+    expect(screen.getByText('c')).toHaveFocus();
   });
 
   it('stays on the last row when the last page brought none', () => {

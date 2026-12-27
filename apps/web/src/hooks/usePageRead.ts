@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
 import {
   amend,
@@ -148,9 +155,10 @@ export function usePageRead<T>(
     return () => controller.abort();
   }, [ask, onRefused, read, when]);
 
-  // Whoever waits for this page's own value gets it, or null when it cannot be read.
+  // Whoever waits for this page's own value gets it, or null when it cannot be read. With the drawing itself: after it,
+  // one who asked as soon as a failure was drawn would get that failure and not the read they started.
   const retrying = state.status === 'ready' && state.retrying === true;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (state.status === 'loading' || retrying || (unchecked && !failed)) return;
     const value = state.status === 'ready' && !failed ? state.value : null;
     waiting.current.splice(0).forEach((give) => give(value));
