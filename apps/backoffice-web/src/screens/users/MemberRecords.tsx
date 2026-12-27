@@ -9,6 +9,7 @@ import { StatusBadge } from '@/ui/status';
 import { Tabs } from '@/ui/Tabs';
 import { TimeText } from '@/ui/text';
 import { CodeMailRecords } from './CodeMailRecords';
+import { EarlierAccounts } from './EarlierAccounts';
 import {
   academicSourceLabel,
   accountChangeLabel,
@@ -97,7 +98,9 @@ export function MemberRecords({
             canDecide={canDecideSanctions}
             canDecideAppeals={canDecideAppeals}
             onAccount={onAccount}
-          />
+          >
+            <EarlierAccounts userId={detail.user.id} purpose={purpose} />
+          </MemberMeasures>
         </div>
       ) : null}
       {tab === 'changes' ? (

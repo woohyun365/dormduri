@@ -29,6 +29,7 @@ const SUPPORT = [
   'admin:user:academic-grant',
   'admin:moderation:term-write',
   'admin:moderation:nickname-review',
+  'admin:feedback:read',
 ];
 
 let database: E2eDatabase | undefined;

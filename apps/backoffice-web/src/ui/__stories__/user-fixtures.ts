@@ -26,6 +26,7 @@ export const activeCaseOperator: ActiveSession = {
       'admin:user:nickname-enforce',
       'admin:moderation:term-write',
       'admin:moderation:nickname-review',
+      'admin:feedback:read',
     ],
   } satisfies SessionInfoResponse,
 };
