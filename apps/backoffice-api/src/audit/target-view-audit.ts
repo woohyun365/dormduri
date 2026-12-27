@@ -20,7 +20,7 @@ export type TargetViewTargetType = Extract<
   'SUPPORT_TICKET' | 'REPORT_CASE' | 'USER_ACCOUNT'
 >;
 
-/** One operator opening more targets than this within the window raises the bulk view alert (OA-R12). */
+/** One operator opening more different targets than this within the window raises the bulk view alert (OA-R12). */
 export const BULK_TARGET_VIEW_LIMIT = 30;
 export const BULK_TARGET_VIEW_WINDOW_MS = 60 * 60 * 1_000;
 
@@ -109,7 +109,7 @@ export class TargetViewAudit {
     });
   }
 
-  /** A search counts as a view, so trying addresses one after another raises the alert too. */
+  /** Each search counts as one more target, so trying addresses one after another raises the alert too. */
   private recordLookup(
     tx: BackofficeTransaction,
     { actor, purpose, lookup, matches }: CodeMailLookupView & { lookup: 'MEMBER' | 'CODE_MAIL' },
@@ -121,7 +121,10 @@ export class TargetViewAudit {
     });
   }
 
-  /** The lock lets one operator's views through one at a time, so two at once do not both count without the other. */
+  /**
+   * The lock lets one operator's views through one at a time, so two at once do not both count without the other. An open
+   * inquiry is read again at each new message, so a target counts once however often it is read; every row stays.
+   */
   private async write(
     tx: BackofficeTransaction,
     actor: AuditActor,
@@ -136,13 +139,19 @@ export class TargetViewAudit {
     });
     // The row just written takes the transaction's clock as `occurredAt`, the same clock this reads.
     const now = await transactionNow(tx);
-    const views = await tx.adminAuditEvent.count({
+    const opened = await tx.adminAuditEvent.groupBy({
+      by: ['targetType', 'targetId'],
       where: {
         actorAccountId: actor.accountId,
         action: 'TARGET_VIEW',
         occurredAt: { gt: new Date(now.getTime() - BULK_TARGET_VIEW_WINDOW_MS) },
       },
+      _count: { _all: true },
     });
-    return views > BULK_TARGET_VIEW_LIMIT;
+    const targets = opened.reduce(
+      (sum, { targetId, _count }) => sum + (targetId === null ? _count._all : 1),
+      0,
+    );
+    return targets > BULK_TARGET_VIEW_LIMIT;
   }
 }

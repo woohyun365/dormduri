@@ -3,7 +3,7 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BffRouteContext } from '@/bff/mutation-route';
-import { appealUpheld } from '@/ui/__stories__/appeal-fixtures';
+import { appealUpheld, suspensionAppeal } from '@/ui/__stories__/appeal-fixtures';
 import {
   nicknameEnforced,
   recheckAnswer,
@@ -11,6 +11,7 @@ import {
   termSaved,
 } from '@/ui/__stories__/moderation-fixtures';
 import { memberMeasures, warned } from '@/ui/__stories__/report-fixtures';
+import { ticketAppeal } from '@/ui/__stories__/support-fixtures';
 import { codeMail, member } from '@/ui/__stories__/user-fixtures';
 
 /**
@@ -196,6 +197,8 @@ interface RouteSpec {
   readonly upstreamBody?: unknown;
   /** What the page gets: the upstream body unless the route projects it; none means 204. */
   readonly page?: unknown;
+  /** A request the screen makes on its own: the answer marks no activity (operator-access.md OA-R3). */
+  readonly background?: boolean;
   /** Login and registration put the token in the cookie, never in the page body. */
   readonly issuesSession?: boolean;
 }
@@ -484,6 +487,26 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     body: { body: '확인했습니다.', status: 'WAITING_USER', expectedStatusChangedAt: NOW },
     upstreamBody: { ticketId: ID, status: 'WAITING_USER', closedAt: null, statusChangedAt: NOW },
   },
+  'support/tickets/[ticketId]/state': {
+    access: 'session',
+    upstreamMethod: 'GET',
+    upstream: `/support/tickets/${ID}/state`,
+    upstreamBody: { status: 'WAITING_OPERATOR', statusChangedAt: NOW },
+    background: true,
+  },
+  'support/tickets/[ticketId]/latest': {
+    access: 'session',
+    upstreamMethod: 'GET',
+    upstream: `/support/tickets/${ID}/latest`,
+    upstreamBody: ticketAppeal,
+    background: true,
+  },
+  'support/tickets/[ticketId]/read': {
+    access: 'session',
+    upstreamMethod: 'GET',
+    upstream: `/support/tickets/${ID}`,
+    upstreamBody: ticketAppeal,
+  },
   'support/tickets/[ticketId]/resolve': {
     access: 'session',
     upstream: `/support/tickets/${ID}/resolve`,
@@ -648,6 +671,12 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstream: `/appeals/${ID}/decision`,
     body: { decision: 'UPHELD', message: '다시 확인했습니다.', expectedStatusChangedAt: NOW },
     upstreamBody: appealUpheld,
+  },
+  'appeals/[ticketId]/read': {
+    access: 'session',
+    upstreamMethod: 'GET',
+    upstream: `/appeals/${ID}`,
+    upstreamBody: suspensionAppeal,
   },
   sanctions: {
     access: 'session',
@@ -862,7 +891,7 @@ describe('BFF route table', () => {
         expect(cookies).toEqual([]);
       }
       expect(response.headers.get('x-backoffice-session-activity')).toBe(
-        access === 'session' && route !== 'auth/logout' ? '1' : null,
+        access === 'session' && route !== 'auth/logout' && !spec.background ? '1' : null,
       );
     });
 

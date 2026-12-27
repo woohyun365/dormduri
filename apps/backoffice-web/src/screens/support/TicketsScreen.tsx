@@ -2,14 +2,15 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useTransition } from 'react';
 import type { BackofficeSupportTicketQueueResponse } from '@repo/shared/backoffice';
 import { supportTicketCategorySchema } from '@repo/shared/support';
 import { Card } from '@/ui/Card';
 import { EmptyState } from '@/ui/EmptyState';
-import { formatKstShort, formatWait, shortId } from '@/ui/format';
+import { formatKstClock, formatKstShort, formatWait, shortId } from '@/ui/format';
 import { SUPPORT_APPEAL_LABELS, SUPPORT_CATEGORY_LABELS, SUPPORT_STATUS_LABELS } from '@/ui/labels';
 import { PageHeader } from '@/ui/PageHeader';
+import { RefreshButton } from '@/ui/RefreshButton';
 import { StatusBadge, SUPPORT_STATUS_MEANING } from '@/ui/status';
 import { StatusFilter } from '@/ui/StatusFilter';
 import { TableRegion, TD, TH } from '@/ui/table';
@@ -64,12 +65,23 @@ export function TicketsScreen({
   useEffect(() => {
     if (takeListIsOld()) router.refresh();
   }, [router]);
+  const [reading, startReading] = useTransition();
 
   const { status, category } = address;
   const filters = category === 'PRIVACY_REQUEST' ? PRIVACY_STATUS_FILTERS : STATUS_FILTERS;
   return (
     <>
-      <PageHeader title="문의" meta={`이 목록 ${tickets.length}건`} />
+      <PageHeader
+        title="문의"
+        meta={
+          <span role="status">
+            이 목록 {tickets.length}건 · {formatKstClock(renderedAt)} 기준
+          </span>
+        }
+        actions={
+          <RefreshButton reading={reading} onClick={() => startReading(() => router.refresh())} />
+        }
+      />
       <div className="flex flex-col gap-3">
         <StatusFilter
           label="문의 상태"

@@ -26,7 +26,7 @@ export interface IssuedSession {
 /**
  * Opaque DB sessions (README §3): the token goes to the BFF once and only its SHA-256 hash is stored.
  * Every request checks revocation, the absolute limit and the idle limit, then moves the last
- * activity time. There is no refresh token.
+ * activity time, unless an open screen made it on its own (`background`, OA-R3). There is no refresh token.
  */
 export class AdminSessionService {
   constructor(
@@ -56,7 +56,11 @@ export class AdminSessionService {
     return { sessionId: session.id, token, scope, absoluteExpiresAt };
   }
 
-  async resolve(token: string, requestId: string): Promise<AdminRequestSession> {
+  async resolve(
+    token: string,
+    requestId: string,
+    { background }: { readonly background: boolean },
+  ): Promise<AdminRequestSession> {
     const now = this.clock.now();
     const session = await this.prisma.adminSession.findUnique({
       where: { tokenHash: sha256Hex(token) },
@@ -87,17 +91,19 @@ export class AdminSessionService {
       await this.recordExpiry(session.id, session.accountId, state, requestId);
       throw new BackofficeApiError('session_expired');
     }
-    const touched = await this.prisma.adminSession.updateMany({
-      where: {
-        id: session.id,
-        revokedAt: null,
-        absoluteExpiresAt: { gt: now },
-        lastActivityAt: { gt: addMs(now, -SESSION_IDLE_TIMEOUT_MS) },
-      },
-      data: { lastActivityAt: now },
-    });
-    if (touched.count !== 1) {
-      throw new BackofficeApiError('session_expired');
+    if (!background) {
+      const touched = await this.prisma.adminSession.updateMany({
+        where: {
+          id: session.id,
+          revokedAt: null,
+          absoluteExpiresAt: { gt: now },
+          lastActivityAt: { gt: addMs(now, -SESSION_IDLE_TIMEOUT_MS) },
+        },
+        data: { lastActivityAt: now },
+      });
+      if (touched.count !== 1) {
+        throw new BackofficeApiError('session_expired');
+      }
     }
     const roles = session.account.roleAssignments.map((assignment) => assignment.role);
     return {
@@ -109,7 +115,7 @@ export class AdminSessionService {
       permissions: session.scope === 'FULL' ? permissionsForRoles(roles) : new Set(),
       reauthenticatedAt: session.reauthenticatedAt,
       absoluteExpiresAt: session.absoluteExpiresAt,
-      lastActivityAt: now,
+      lastActivityAt: background ? session.lastActivityAt : now,
     };
   }
 

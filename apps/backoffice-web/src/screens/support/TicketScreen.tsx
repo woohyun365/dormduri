@@ -2,37 +2,51 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import {
   MEASURE_APPEAL_CATEGORIES,
   type BackofficeSupportTicketCommandResponse,
   type BackofficeSupportTicketReplyRequest,
   type BackofficeSupportTicketResolveRequest,
 } from '@repo/shared/backoffice';
-import { postBff } from '@/client/bff-client';
+import { postBff, readBff } from '@/client/bff-client';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { SelectField, TextAreaField } from '@/ui/fields';
 import { formatKstDetail } from '@/ui/format';
+import { Icon } from '@/ui/icons';
 import { SUPPORT_APPEAL_LABELS, SUPPORT_CATEGORY_LABELS, SUPPORT_STATUS_LABELS } from '@/ui/labels';
 import { useLeaveGuard } from '@/ui/leave-guard';
 import { Notice } from '@/ui/Notice';
 import { Overlay } from '@/ui/Overlay';
 import { PageHeader } from '@/ui/PageHeader';
-import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
+import { RefreshButton } from '@/ui/RefreshButton';
+import {
+  failureText,
+  READ_FAILED,
+  success,
+  useFailure,
+  type ResultMessage,
+} from '@/ui/result-message';
 import { StatusBadge, SUPPORT_STATUS_MEANING } from '@/ui/status';
 import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
-import { MessageThread } from './MessageThread';
-import { noteTicketChange, ticketIsOld } from './ticket-changes';
+import { messageElementId, MessageThread } from './MessageThread';
 import {
+  isOwnTicketChange,
+  noteOwnTicketChange,
+  noteTicketChange,
+  ticketIsOld,
+} from './ticket-changes';
+import {
+  isNewer,
   pendingChange,
   shownTicket,
   type TicketChange,
   type TicketDetail,
   type TicketMessage,
 } from './ticket-view';
-import { dropKeptReply, keepReply, keptReply } from './unsent-reply';
+import { useTicketWatch } from './useTicketWatch';
 
 type NextStatus = NonNullable<BackofficeSupportTicketReplyRequest['status']>;
 type ResolveStatus = NonNullable<BackofficeSupportTicketResolveRequest['status']>;
@@ -66,6 +80,24 @@ const CHANGED_SINCE = {
   replies: '문의에 새 내용이 있어 보내지 않았습니다. 바뀐 내용을 확인하세요.',
   resolve: '문의에 새 내용이 있어 처리하지 않았습니다. 바뀐 내용을 확인하세요.',
 };
+const CHANGED_BUT_UNREAD = {
+  replies: '문의에 새 내용이 있어 보내지 않았습니다. 새 내용을 읽지 못했으니 새로고침을 누르세요.',
+  resolve:
+    '문의에 새 내용이 있어 처리하지 않았습니다. 새 내용을 읽지 못했으니 새로고침을 누르세요.',
+};
+const WATCH_FAILING = '새 글을 확인하지 못하고 있습니다. 새로고침을 누르세요.';
+
+/** A change the screen drew on its own and the operator did not go to yet. */
+interface Unseen {
+  readonly posts: number;
+  /** The first new message; none when only the state changed. */
+  readonly first: string | null;
+  /** All of it came before an answer was begun, so an answer begun now is written under it. */
+  readonly beforeAnswer: boolean;
+}
+
+const changeText = (posts: number) =>
+  posts > 0 ? `새 글이 ${posts}건 있습니다.` : '문의 상태가 바뀌었습니다.';
 
 const UNSENT = {
   title: '보내지 않은 답변',
@@ -77,8 +109,9 @@ const UNSENT = {
 
 /**
  * One inquiry: its text, what came after it and the answer (design guide ④). Reading it is recorded as a view, so after an answer the
- * screen draws the API's response instead of reading again (README §10). Every request names the state the operator saw;
- * when the member or another operator moved the ticket since, the API refuses it, and only then is the ticket read again.
+ * screen draws the API's response instead of reading again (README §10). While it is open it asks whether the ticket moved
+ * and draws what is new by itself; nothing goes out over that before the operator was told (support-communication.md
+ * SC-R2). Every request names the state the operator saw, and the API refuses one that names an older state.
  */
 export function TicketScreen({
   detail,
@@ -95,12 +128,18 @@ export function TicketScreen({
   const router = useRouter();
   const failure = useFailure();
   const [change, setChange] = useState<TicketChange | null>(null);
-  const [body, setBody] = useState(() => keptReply(detail.ticket.id));
+  // The last read: the page's own, then each newer one `take` let in.
+  const [read, setRead] = useState(detail);
+  const [body, setBody] = useState('');
   const [nextStatus, setNextStatus] = useState<NextStatus>('WAITING_USER');
-  const [sending, setSending] = useState(false);
-  // After a refusal the ticket on the screen is the old one until the read answers; nothing goes out over it.
-  const [rereading, startRereading] = useTransition();
-  const pending = sending || rereading;
+  // Nothing goes out over a ticket that is being read again.
+  const [busy, setBusy] = useState<'sending' | 'reading' | null>(null);
+  const pending = busy !== null;
+  const [readFailed, setReadFailed] = useState(false);
+  const [fresh, setFresh] = useState<readonly string[]>([]);
+  const [unseen, setUnseen] = useState<Unseen | null>(null);
+  // Numbered, so the same words are read out again.
+  const [told, setTold] = useState({ turn: 0, text: '' });
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const [closing, setClosing] = useState<'replies' | 'resolve' | null>(null);
   const [closingFailure, setClosingFailure] = useState<ResultMessage | null>(null);
@@ -119,13 +158,8 @@ export function TicketScreen({
   useEffect(() => {
     if (ticketIsOld(ticketId, readAt)) router.refresh();
   }, [ticketId, readAt, router]);
-  // This screen holds the reply again: it opened with it, or stayed until the read answered. A read that failed took
-  // the screen away before this, so the reply waits for the next one.
-  useEffect(() => {
-    if (!rereading) dropKeptReply();
-  }, [rereading, ticketId]);
 
-  const { ticket, messages } = shownTicket(detail, change);
+  const { ticket, messages } = shownTicket(read, change);
   // The first message is the inquiry itself (support-communication.md SC-R8).
   const [inquiry, ...later] = messages;
   const closed = ticket.status === 'CLOSED';
@@ -134,9 +168,115 @@ export function TicketScreen({
   const decidedApart = MEASURE_APPEAL_CATEGORIES.some((kind) => kind === ticket.appealCategory);
   const leaveDialog = useLeaveGuard(canReply && typed !== '', UNSENT);
 
+  // A message drawn above the answer that is being written leaves it where it was on the screen.
+  const answerTop = useRef<number | null>(null);
+  const answerBox = () => document.getElementById('ticket-reply');
+  useLayoutEffect(() => {
+    if (answerTop.current === null) return;
+    const moved = (answerBox()?.getBoundingClientRect().top ?? 0) - answerTop.current;
+    answerTop.current = null;
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: 'instant' });
+  }, [read]);
+
+  const watch = useTicketWatch({
+    ticketId,
+    shownAt: ticket.statusChangedAt,
+    paused: pending || closing !== null || closed,
+    onNewer: (newer) => take(newer, 'by itself'),
+  });
+
+  /**
+   * Draws a read when it is newer than the screen. What the operator asked for counts as seen, but not over a message
+   * that came on its own before and that nobody went to.
+   */
+  function take(newer: TicketDetail, how: 'asked' | 'by itself'): boolean {
+    if (!isNewer(newer.ticket.statusChangedAt, ticket.statusChangedAt)) return false;
+    // Messages are only ever added, and the ones sent from here have other ids until they are read.
+    const posts = newer.messages.slice(messages.length);
+    const box = answerBox();
+    if (box && box === document.activeElement) answerTop.current = box.getBoundingClientRect().top;
+    noteTicketChange(ticketId, newer.ticket.statusChangedAt);
+    setRead(newer);
+    if (isOwnTicketChange(ticketId, newer.ticket.statusChangedAt)) return true;
+    setFresh([...fresh, ...posts.map(({ id }) => id)]);
+    const waiting = (unseen?.posts ?? 0) + posts.length;
+    setUnseen(
+      how === 'asked' && !unseen
+        ? null
+        : {
+            posts: waiting,
+            first: unseen?.first ?? posts[0]?.id ?? null,
+            beforeAnswer: typed === '' && (unseen?.beforeAnswer ?? true),
+          },
+    );
+    tell(changeText(how === 'asked' ? waiting : posts.length));
+    return true;
+  }
+
+  function tell(text: string) {
+    setTold(({ turn }) => ({ turn: turn + 1, text }));
+  }
+
+  // The page was read again under the screen: what it brings goes the same way as what the watch finds.
+  const pageRead = useEffectEvent((page: TicketDetail) => take(page, 'by itself'));
+  useEffect(() => {
+    pageRead(detail);
+  }, [detail]);
+
+  // The page can bring something newer while a request is on its way, so its answer meets the screen as it is by then.
+  const latest = useRef({ take, unseen });
+  useLayoutEffect(() => {
+    latest.current = { take, unseen };
+  });
+
+  /** Reads the ticket again for the operator, in place: one that fails leaves the screen and the answer as they are. */
+  async function readAgain(): Promise<'newer' | 'same' | 'failed'> {
+    setBusy('reading');
+    setReadFailed(false);
+    const result = await readBff<TicketDetail>(`/api/support/tickets/${ticketId}/read`);
+    setBusy(null);
+    if (!result.ok) return 'failed';
+    watch.restart();
+    return latest.current.take(result.data, 'asked') ? 'newer' : 'same';
+  }
+
+  async function refresh() {
+    const outcome = await readAgain();
+    const waiting = latest.current.unseen;
+    if (outcome === 'same') tell(waiting ? changeText(waiting.posts) : '새 글이 없습니다.');
+    setReadFailed(outcome === 'failed');
+  }
+
+  function goToNew() {
+    const target = unseen?.first ? messageElementId(unseen.first) : 'ticket-status';
+    setUnseen(null);
+    document.getElementById(target)?.focus();
+  }
+
+  /** Over a change the operator did not go to, a press only says so, and the next one goes on. */
+  function heldBack(path: 'replies' | 'resolve'): boolean {
+    if (!unseen) return false;
+    setUnseen(null);
+    setClosing(null);
+    focusResult.current = true;
+    setMessage(failureText(CHANGED_SINCE[path]));
+    return true;
+  }
+
+  function begin(path: 'replies' | 'resolve', status: NextStatus) {
+    if (heldBack(path)) return;
+    if (status === 'CLOSED') {
+      setClosingFailure(null);
+      setClosing(path);
+    } else {
+      void send(path, status);
+    }
+  }
+
   async function send(path: 'replies' | 'resolve', status: NextStatus) {
-    if (pending) return;
-    setSending(true);
+    // The page can also be read again under an open confirmation.
+    if (pending || heldBack(path)) return;
+    setBusy('sending');
     setMessage(null);
     setClosingFailure(null);
     const seen = { status, expectedStatusChangedAt: ticket.statusChangedAt };
@@ -144,8 +284,8 @@ export function TicketScreen({
       `/api/support/tickets/${ticket.id}/${path}`,
       path === 'replies' ? { ...seen, body: typed } : seen,
     );
-    setSending(false);
     if (!result.ok && result.code !== 'conflict') {
+      setBusy(null);
       // A failure stays where the operator can try again: in the confirmation when that is what sent it.
       if (closing) setClosingFailure(failure(result.code));
       else setMessage(failure(result.code));
@@ -155,13 +295,17 @@ export function TicketScreen({
     focusResult.current = true;
     if (!result.ok) {
       setMessage(failureText(CHANGED_SINCE[path]));
-      if (body !== '') keepReply(ticket.id, body);
-      startRereading(() => router.refresh());
+      // This says so already: what the read brings is not held back again.
+      setUnseen(null);
+      if ((await readAgain()) === 'failed') setMessage(failureText(CHANGED_BUT_UNREAD[path]));
       return;
     }
+    setBusy(null);
+    setFresh([]);
+    setUnseen(null);
     const { status: moved, closedAt, statusChangedAt } = result.data;
-    noteTicketChange(ticket.id, statusChangedAt);
-    const sent = pendingChange(detail, change)?.sent ?? [];
+    noteOwnTicketChange(ticket.id, statusChangedAt);
+    const sent = pendingChange(read, change)?.sent ?? [];
     const reply: TicketMessage[] =
       path === 'replies'
         ? [
@@ -184,11 +328,7 @@ export function TicketScreen({
     );
   }
 
-  function askToClose(path: 'replies' | 'resolve') {
-    setClosingFailure(null);
-    setClosing(path);
-  }
-
+  const headNote = readFailed ? READ_FAILED : watch.failing ? WATCH_FAILING : null;
   const facts: readonly (readonly [string, string])[] = [
     ['분류', SUPPORT_CATEGORY_LABELS[ticket.category]],
     ...(ticket.appealCategory
@@ -210,19 +350,38 @@ export function TicketScreen({
     <>
       <PageHeader
         title="문의"
+        meta={headNote ? <span aria-hidden="true">{headNote}</span> : null}
         actions={
-          <TextLink href="/support" className="text-body">
-            답할 문의 보기
-          </TextLink>
+          <>
+            {closed ? null : (
+              <RefreshButton
+                reading={busy === 'reading'}
+                disabled={pending}
+                onClick={() => void refresh()}
+              />
+            )}
+            <TextLink href="/support" className="text-body">
+              답할 문의 보기
+            </TextLink>
+          </>
         }
       />
+      {/* On the page from the start, so a screen reader reads out what comes into them. */}
+      <p role="status" className="sr-only">
+        {headNote}
+      </p>
+      <p role="status" className="sr-only">
+        <span key={told.turn}>{told.text}</span>
+      </p>
       <Card
         id="ticket"
         title={ticket.subject}
         action={
-          <StatusBadge meaning={SUPPORT_STATUS_MEANING[ticket.status]}>
-            {SUPPORT_STATUS_LABELS[ticket.status]}
-          </StatusBadge>
+          <div id="ticket-status" tabIndex={-1} className="focus-ring">
+            <StatusBadge meaning={SUPPORT_STATUS_MEANING[ticket.status]}>
+              {SUPPORT_STATUS_LABELS[ticket.status]}
+            </StatusBadge>
+          </div>
         }
       >
         {inquiry ? (
@@ -253,7 +412,12 @@ export function TicketScreen({
         </dl>
       </Card>
       {later.length > 0 ? (
-        <MessageThread messages={later} title="답변과 추가 문의" memberName="회원 추가 문의" />
+        <MessageThread
+          messages={later}
+          title="답변과 추가 문의"
+          memberName="회원 추가 문의"
+          fresh={fresh}
+        />
       ) : null}
       {canReply ? (
         <Card id="ticket-answer" title="답변">
@@ -261,6 +425,16 @@ export function TicketScreen({
             <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
               {message.text}
             </Notice>
+          ) : null}
+          {answerable && unseen ? (
+            <button
+              type="button"
+              onClick={goToNew}
+              className="flex w-full items-center justify-between gap-3 rounded-card border border-stroke-info bg-info-weak px-4 py-3 text-left text-body font-semibold text-fg-info focus-ring"
+            >
+              {unseen.posts > 0 ? `새 글 ${unseen.posts}건 보기` : '바뀐 상태 보기'}
+              <Icon name="arrow" className="size-4 -rotate-90" />
+            </button>
           ) : null}
           {closed ? (
             <p className="text-body text-fg-description">
@@ -284,7 +458,10 @@ export function TicketScreen({
               maxLength={4_000}
               readOnly={closed || pending}
               value={body}
-              onChange={(event) => setBody(event.target.value)}
+              onChange={(event) => {
+                if (typed === '' && unseen?.beforeAnswer) setUnseen(null);
+                setBody(event.target.value);
+              }}
             />
           ) : null}
           {answerable ? (
@@ -315,11 +492,7 @@ export function TicketScreen({
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   disabled={pending || typed === ''}
-                  onClick={() =>
-                    nextStatus === 'CLOSED'
-                      ? askToClose('replies')
-                      : void send('replies', nextStatus)
-                  }
+                  onClick={() => begin('replies', nextStatus)}
                 >
                   답변 보내기
                 </Button>
@@ -329,7 +502,7 @@ export function TicketScreen({
                       <Button
                         tone="secondary"
                         disabled={pending || typed !== ''}
-                        onClick={() => void send('resolve', 'RESOLVED')}
+                        onClick={() => begin('resolve', 'RESOLVED')}
                       >
                         답변 없이 해결
                       </Button>
@@ -337,7 +510,7 @@ export function TicketScreen({
                     <Button
                       tone="danger"
                       disabled={pending || typed !== ''}
-                      onClick={() => askToClose('resolve')}
+                      onClick={() => begin('resolve', 'CLOSED')}
                     >
                       답변 없이 닫기
                     </Button>
