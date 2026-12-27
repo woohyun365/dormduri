@@ -7,7 +7,7 @@ import {
 } from '@repo/safety-data-access';
 import type { BackofficeReportDetailResponse } from '@repo/shared/backoffice';
 import { z } from 'zod';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 import { suggestedSteps } from '../sanctions/sanction-steps.js';
 import { REPORT_QUEUE_SELECT, serializeReportRow } from './report-queue.js';
 

@@ -4,9 +4,9 @@ import { AdminIdentityModule } from '../admin-identity/admin-identity.module.js'
 import { AdminSessionService } from '../admin-identity/session/admin-session.service.js';
 import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
 import { AuditModule } from '../audit/audit.module.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { Clock } from '../platform/time/clock.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { Clock } from '#platform/time/clock.js';
 import { AdminAccessGuard } from './admin-access.guard.js';
 import { ApprovalRequestsController } from './approval/approval-requests.controller.js';
 import { ApprovalRequestsService } from './approval/approval-requests.service.js';

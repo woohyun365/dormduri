@@ -2,13 +2,13 @@ import { Module } from '@nestjs/common';
 import {
   BACKOFFICE_SETTINGS,
   type BackofficeSettings,
-} from '../platform/config/backoffice-settings.js';
+} from '#platform/config/backoffice-settings.js';
 import {
   BackofficeRetentionPrisma,
   BackofficeRuntimePrisma,
-} from '../platform/database/backoffice-prisma.js';
-import { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { AdminAuditQueryService } from './admin-audit-query.service.js';
 import { AdminAuditWriter } from './admin-audit-writer.js';
 import { AuditController } from './audit.controller.js';

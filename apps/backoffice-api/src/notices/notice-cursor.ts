@@ -1,6 +1,6 @@
 import { globalNoticeIdSchema } from '@repo/shared/notices';
 import { z } from 'zod';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 /** The last row of a page: the list is ordered by creation time, then id, newest first. */
 export interface NoticeCursor {

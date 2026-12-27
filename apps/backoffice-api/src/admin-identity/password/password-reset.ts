@@ -1,5 +1,5 @@
-import type { BackofficeTransaction } from '../../platform/database/backoffice-prisma.js';
-import { addMs, MINUTE_MS } from '../../platform/time/clock.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
+import { addMs, MINUTE_MS } from '#platform/time/clock.js';
 import { generateOpaqueToken, sha256Hex } from '../crypto/tokens.js';
 
 /** A password reset code is used once within 15 minutes (OA-R13, OA-R14). */

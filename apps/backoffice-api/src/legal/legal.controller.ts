@@ -31,11 +31,11 @@ import {
   type LegalRequestRejectRequest,
   type LegalWithdrawRequestCreate,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../platform/security/route-access.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { CurrentSession, RequestId } from '../platform/http/request-decorators.js';
-import { UuidParamPipe, ZodPipe } from '../platform/http/zod-pipe.js';
+import { RequirePermission } from '#platform/security/route-access.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { CurrentSession, RequestId } from '#platform/http/request-decorators.js';
+import { UuidParamPipe, ZodPipe } from '#platform/http/zod-pipe.js';
 import { LegalDraftsService } from './legal-drafts.service.js';
 import { LegalRequestsService } from './legal-requests.service.js';
 

@@ -5,10 +5,10 @@ import {
   type BackofficeReportDecisionRequest,
   type BackofficeReportQueueQuery,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../platform/security/route-access.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { CurrentSession, RequestId } from '../platform/http/request-decorators.js';
-import { MemberServiceIdPipe, ZodPipe } from '../platform/http/zod-pipe.js';
+import { RequirePermission } from '#platform/security/route-access.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { CurrentSession, RequestId } from '#platform/http/request-decorators.js';
+import { MemberServiceIdPipe, ZodPipe } from '#platform/http/zod-pipe.js';
 import { ReportsService } from './reports.service.js';
 
 /** Backoffice report routes (README §15). The service asks for the re-authentication, which only some decisions need. */

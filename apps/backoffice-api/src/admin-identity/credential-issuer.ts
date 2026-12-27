@@ -1,4 +1,4 @@
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 import { generateRecoveryCodes, hashRecoveryCode } from './crypto/recovery-codes.js';
 import type { SecretBox } from './crypto/secret-box.js';
 import { encodeBase32, generateTotpSecret, totpProvisioningUri } from './crypto/totp.js';

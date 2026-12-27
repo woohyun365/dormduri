@@ -1,6 +1,6 @@
 import { Injectable, type CanActivate } from '@nestjs/common';
-import { BackofficeApiError } from '../../platform/http/api-error.js';
-import { MINUTE_MS } from '../../platform/time/clock.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import { MINUTE_MS } from '#platform/time/clock.js';
 
 /** Process-wide ceiling for unauthenticated login and registration requests (README §3: 30/min). */
 export const LOGIN_ATTEMPTS_PER_MINUTE = 30;

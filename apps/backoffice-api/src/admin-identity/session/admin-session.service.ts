@@ -5,10 +5,10 @@ import type { AdminAuditWriter } from '../../audit/admin-audit-writer.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../../platform/http/api-error.js';
-import type { AdminRequestSession } from '../../platform/http/request-context.js';
-import { addMs, type Clock } from '../../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { addMs, type Clock } from '#platform/time/clock.js';
 import { generateOpaqueToken, sha256Hex } from '../crypto/tokens.js';
 import {
   evaluateSession,

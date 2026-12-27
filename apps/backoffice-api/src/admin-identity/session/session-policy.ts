@@ -1,4 +1,4 @@
-import { HOUR_MS, MINUTE_MS } from '../../platform/time/clock.js';
+import { HOUR_MS, MINUTE_MS } from '#platform/time/clock.js';
 
 /** OA-R3 and OA-R4 values (operator-access.md). */
 export const SESSION_IDLE_TIMEOUT_MS = 15 * MINUTE_MS;

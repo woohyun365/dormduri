@@ -1,4 +1,4 @@
-import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
 import { LEGAL_REQUEST_KINDS } from './legal-records.js';
 
 /**

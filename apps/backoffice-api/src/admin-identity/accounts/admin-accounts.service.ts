@@ -1,11 +1,11 @@
 import type { AccountDeactivateRequest, InvitationCreateRequest } from '@repo/shared/backoffice';
 import type { RoleAssignmentStore } from '../../access-control/roles/role-assignment.store.js';
 import { adminActor, type AdminAuditWriter } from '../../audit/admin-audit-writer.js';
-import type { BackofficeRuntimePrisma } from '../../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../../platform/http/api-error.js';
-import type { AdminRequestSession } from '../../platform/http/request-context.js';
-import type { BackofficeMetrics } from '../../platform/observability/backoffice-metrics.js';
-import { addMs, MINUTE_MS, type Clock } from '../../platform/time/clock.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { addMs, MINUTE_MS, type Clock } from '#platform/time/clock.js';
 import { generateOpaqueToken } from '../crypto/tokens.js';
 import { revokePendingPasswordResets } from '../password/password-reset.js';
 import { invitationCodeHash } from '../registration/admin-registration.service.js';

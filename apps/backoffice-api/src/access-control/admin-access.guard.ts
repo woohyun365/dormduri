@@ -2,16 +2,16 @@ import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@ne
 import { Reflector } from '@nestjs/core';
 import { AdminSessionService } from '../admin-identity/session/admin-session.service.js';
 import { isRecentlyReauthenticated } from '../admin-identity/session/session-policy.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import {
   readBearerToken,
   resolveRequestId,
   type AdminRequestSession,
   type BackofficeRequest,
-} from '../platform/http/request-context.js';
-import { Clock } from '../platform/time/clock.js';
-import { ROUTE_ACCESS_METADATA, type RouteAccess } from '../platform/security/route-access.js';
+} from '#platform/http/request-context.js';
+import { Clock } from '#platform/time/clock.js';
+import { ROUTE_ACCESS_METADATA, type RouteAccess } from '#platform/security/route-access.js';
 
 /** Pure decision for one route and one resolved session (unit-tested without HTTP). */
 export function assertRouteAccess(

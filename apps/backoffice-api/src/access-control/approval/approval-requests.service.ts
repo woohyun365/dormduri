@@ -10,15 +10,15 @@ import { adminActor, type AdminAuditWriter } from '../../audit/admin-audit-write
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../../platform/http/api-error.js';
-import { nextPageAfter, pageCursor } from '../../platform/http/keyset-page.js';
-import type { AdminRequestSession } from '../../platform/http/request-context.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
 import type {
   BackofficeMetrics,
   SecurityEvent,
-} from '../../platform/observability/backoffice-metrics.js';
-import { addMs, type Clock } from '../../platform/time/clock.js';
+} from '#platform/observability/backoffice-metrics.js';
+import { addMs, type Clock } from '#platform/time/clock.js';
 import { ROLE_CHANGE_APPROVER_ROLES } from '../permissions.js';
 import type { RoleAssignmentStore } from '../roles/role-assignment.store.js';
 import {

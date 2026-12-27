@@ -1,5 +1,5 @@
 import { SafetyStateError, type SafetyStateErrorCode } from '@repo/safety-data-access';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 const NOT_FOUND: ReadonlySet<SafetyStateErrorCode> = new Set([
   'REPORT_NOT_FOUND',

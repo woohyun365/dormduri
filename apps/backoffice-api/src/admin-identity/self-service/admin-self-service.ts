@@ -6,10 +6,10 @@ import type {
   TotpConfirmRequest,
 } from '@repo/shared/backoffice';
 import { adminActor, type AdminAuditWriter } from '../../audit/admin-audit-writer.js';
-import type { BackofficeRuntimePrisma } from '../../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../../platform/http/api-error.js';
-import type { AdminRequestSession } from '../../platform/http/request-context.js';
-import { addMs, type Clock } from '../../platform/time/clock.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { addMs, type Clock } from '#platform/time/clock.js';
 import type { CredentialIssuer, IssuedTotp } from '../credential-issuer.js';
 import type { SecretBox } from '../crypto/secret-box.js';
 import { verifyTotp } from '../crypto/totp.js';

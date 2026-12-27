@@ -12,7 +12,7 @@ import {
   BACKOFFICE_ORIGIN,
   BACKOFFICE_WEBAUTHN_RP_ID,
   BACKOFFICE_WEBAUTHN_RP_NAME,
-} from '../../platform/config/backoffice-settings.js';
+} from '#platform/config/backoffice-settings.js';
 
 /** Five minutes for a passkey ceremony; the challenge row expires at the same time (README §3). */
 export const WEBAUTHN_CHALLENGE_TTL_MS = 5 * 60_000;

@@ -8,8 +8,8 @@ import {
   readMemberRestriction,
   releaseEndedSuspensionHolds,
 } from '@repo/safety-data-access';
-import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
 import type { EnforcementJobReporter } from './enforcement-job-reporter.js';
 
 export const ENDED_SUSPENSIONS_INTERVAL_MS = 5 * 60 * 1_000;

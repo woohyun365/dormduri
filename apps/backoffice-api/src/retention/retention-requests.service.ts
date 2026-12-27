@@ -9,20 +9,20 @@ import type {
 import {
   APPROVAL_REQUEST_TTL_MS,
   decideApproval,
-} from '../access-control/approval/approval-policy.js';
-import { effectiveStatusFilter } from '../access-control/approval/approval-requests.service.js';
-import { RETENTION_APPROVER_ROLES } from '../access-control/permissions.js';
-import type { RoleAssignmentStore } from '../access-control/roles/role-assignment.store.js';
-import { adminActor, type AdminAuditWriter } from '../audit/admin-audit-writer.js';
+} from '#operator/access-control/approval/approval-policy.js';
+import { effectiveStatusFilter } from '#operator/access-control/approval/approval-requests.service.js';
+import { RETENTION_APPROVER_ROLES } from '#operator/access-control/permissions.js';
+import type { RoleAssignmentStore } from '#operator/access-control/roles/role-assignment.store.js';
+import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import { nextPageAfter, pageCursor } from '../platform/http/keyset-page.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { addMs, type Clock } from '../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { addMs, type Clock } from '#platform/time/clock.js';
 import type { DisclosureDenials } from './disclosure-denials.js';
 import type { HoldExecutions } from './hold-executions.js';
 import type { HoldRequestDrafts, RequestDraft } from './hold-request-drafts.js';

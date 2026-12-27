@@ -2,16 +2,16 @@ import { RequestMethod, type DynamicModule, type Type } from '@nestjs/common';
 import { METHOD_METADATA, MODULE_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { BACKOFFICE_PERMISSIONS } from '../../src/access-control/permissions.js';
+import { BACKOFFICE_PERMISSIONS } from '#operator/access-control/permissions.js';
 import {
   describeRouteAccess,
   ROUTE_ACCESS_METADATA,
   type RouteAccess,
-} from '../../src/platform/security/route-access.js';
+} from '#platform/security/route-access.js';
 import { BackofficeAppModule } from '../../src/app.module.js';
-import { loadBackofficeSettings } from '../../src/platform/config/backoffice-settings.js';
-import { BackofficeLogger } from '../../src/platform/observability/backoffice-logger.js';
-import { SystemClock } from '../../src/platform/time/clock.js';
+import { loadBackofficeSettings } from '#platform/config/backoffice-settings.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { SystemClock } from '#platform/time/clock.js';
 
 /**
  * Every route of the backoffice API and the access rule it declares (default deny, README §4). A new

@@ -16,21 +16,21 @@ import type {
 } from '@repo/shared/backoffice';
 import { SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID } from '@repo/shared/support';
 import { isOpenSupportTicket } from '@repo/support-data-access';
-import { isRecentlyReauthenticated } from '../admin-identity/session/session-policy.js';
+import { isRecentlyReauthenticated } from '#operator/admin-identity/session/session-policy.js';
 import {
   adminActor,
   type AdminAuditWriter,
   type AuditMetadata,
-} from '../audit/admin-audit-writer.js';
-import type { TargetViewAudit } from '../audit/target-view-audit.js';
+} from '#operator/audit/admin-audit-writer.js';
+import type { TargetViewAudit } from '#operator/audit/target-view-audit.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import type { Clock } from '../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import type { Clock } from '#platform/time/clock.js';
 import { readCommandResult, readMemberMeasures } from './member-measures.js';
 import { notifyMembers, type MemberSignals } from './member-notices.js';
 import { refuseMeasure } from './measure-refusal.js';

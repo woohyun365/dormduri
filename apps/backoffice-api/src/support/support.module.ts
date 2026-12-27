@@ -1,16 +1,16 @@
 import { Module } from '@nestjs/common';
 import { notificationOutboxChannel } from '@repo/notifications-data-access';
-import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import { AuditModule } from '../audit/audit.module.js';
-import { TargetViewAudit } from '../audit/target-view-audit.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import { AuditModule } from '#operator/audit/audit.module.js';
+import { TargetViewAudit } from '#operator/audit/target-view-audit.js';
 import {
   BACKOFFICE_SETTINGS,
   type BackofficeSettings,
-} from '../platform/config/backoffice-settings.js';
+} from '#platform/config/backoffice-settings.js';
 import {
   BackofficeRuntimePrisma,
   splitConnectionUrl,
-} from '../platform/database/backoffice-prisma.js';
+} from '#platform/database/backoffice-prisma.js';
 import { SupportTicketsController } from './support-tickets.controller.js';
 import { SupportTicketsService } from './support-tickets.service.js';
 

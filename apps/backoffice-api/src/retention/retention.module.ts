@@ -1,20 +1,20 @@
 import { Module } from '@nestjs/common';
-import { AccessRolesModule } from '../access-control/roles/access-roles.module.js';
-import { RoleAssignmentStore } from '../access-control/roles/role-assignment.store.js';
-import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import { AuditModule } from '../audit/audit.module.js';
+import { AccessRolesModule } from '#operator/access-control/roles/access-roles.module.js';
+import { RoleAssignmentStore } from '#operator/access-control/roles/role-assignment.store.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import { AuditModule } from '#operator/audit/audit.module.js';
 import {
   BACKOFFICE_SETTINGS,
   type BackofficeSettings,
-} from '../platform/config/backoffice-settings.js';
+} from '#platform/config/backoffice-settings.js';
 import {
   BackofficeDisclosurePrisma,
   BackofficeRuntimePrisma,
-} from '../platform/database/backoffice-prisma.js';
-import { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { IntervalJob } from '../platform/observability/interval-job.js';
-import { Clock } from '../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { IntervalJob } from '#platform/observability/interval-job.js';
+import { Clock } from '#platform/time/clock.js';
 import {
   DISCLOSURE_RECORDS_FIRST_RUN_DELAY_MS,
   DISCLOSURE_RECORDS_INTERVAL_MS,

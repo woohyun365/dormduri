@@ -1,4 +1,4 @@
-import { MINUTE_MS } from '../../platform/time/clock.js';
+import { MINUTE_MS } from '#platform/time/clock.js';
 
 /** OA-R5: five consecutive password or second-factor failures lock the account for 15 minutes. */
 export const LOCKOUT_THRESHOLD = 5;

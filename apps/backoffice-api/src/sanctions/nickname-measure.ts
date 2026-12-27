@@ -17,8 +17,8 @@ import {
 } from '@repo/moderation-data-access';
 import { recordNicknameMeasure } from '@repo/safety-data-access';
 import type { NicknameEnforceRequest, NicknameRestoreOutcome } from '@repo/shared/backoffice';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 /** With six digits, a nickname the member nickname rules allow at its full length. */
 const TEMPORARY_NICKNAME_PREFIX = '회원';

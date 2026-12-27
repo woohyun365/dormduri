@@ -3,9 +3,9 @@ import {
   passwordResetCompleteRequestSchema,
   type PasswordResetCompleteRequest,
 } from '@repo/shared/backoffice';
-import { PublicRoute } from '../../platform/security/route-access.js';
-import { RequestId } from '../../platform/http/request-decorators.js';
-import { ZodPipe } from '../../platform/http/zod-pipe.js';
+import { PublicRoute } from '#platform/security/route-access.js';
+import { RequestId } from '#platform/http/request-decorators.js';
+import { ZodPipe } from '#platform/http/zod-pipe.js';
 import { LoginRateLimitGuard } from '../login/login-rate-limit.js';
 import { AdminPasswordService } from './admin-password.service.js';
 

@@ -14,7 +14,7 @@ import type {
   RestrictedWithdrawalState,
 } from '@repo/shared/backoffice';
 import { readMeasureAppeals } from '@repo/support-data-access';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 import { suggestedSteps, withoutSanction } from './sanction-steps.js';
 
 const SANCTION_SELECT = {

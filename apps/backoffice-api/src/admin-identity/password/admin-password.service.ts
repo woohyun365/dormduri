@@ -4,11 +4,11 @@ import { adminActor, type AdminAuditWriter } from '../../audit/admin-audit-write
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../../platform/http/api-error.js';
-import type { AdminRequestSession } from '../../platform/http/request-context.js';
-import type { BackofficeMetrics } from '../../platform/observability/backoffice-metrics.js';
-import type { Clock } from '../../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import type { Clock } from '#platform/time/clock.js';
 import type { PasswordHasher } from '../crypto/password-hasher.js';
 import type { AdminSessionService } from '../session/admin-session.service.js';
 import {

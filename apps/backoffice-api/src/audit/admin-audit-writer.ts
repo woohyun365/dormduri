@@ -7,8 +7,8 @@ import type {
   AdminAuditTargetType,
 } from '@repo/database/enums';
 import { insertAdminAuditEvent } from '@repo/database/sql';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
-import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 
 /** Metadata is a flat map of fixed facts: no secret, code, token or user personal data (OA-R7). */
 export type AuditMetadata = Readonly<Record<string, string | number | boolean | null>>;

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import { AuditModule } from '../audit/audit.module.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import { AuditModule } from '#operator/audit/audit.module.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
 import { FaqController } from './faq.controller.js';
 import { FaqService } from './faq.service.js';
 

@@ -3,8 +3,8 @@ import type { AdminAuditWriter } from '../../audit/admin-audit-writer.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../../platform/database/backoffice-prisma.js';
-import type { Clock } from '../../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import type { Clock } from '#platform/time/clock.js';
 import {
   issuePasswordReset,
   PASSWORD_RESET_TTL_MS,

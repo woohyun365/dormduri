@@ -10,10 +10,10 @@ import {
   adminActor,
   type AdminAuditWriter,
   type AuditMetadata,
-} from '../audit/admin-audit-writer.js';
-import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { nextPageAfter, pageCursor } from '../platform/http/keyset-page.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
+} from '#operator/audit/admin-audit-writer.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
 import { requireRetainedData, type RetainedDataAccess } from './retained-data-access.js';
 
 // The holds that still keep the row; their reasons are all a lookup says about them.

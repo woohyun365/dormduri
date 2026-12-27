@@ -1,6 +1,6 @@
 import type { AdminAuditWriter } from '../../audit/admin-audit-writer.js';
-import type { BackofficeRuntimePrisma } from '../../platform/database/backoffice-prisma.js';
-import { addMs, type Clock } from '../../platform/time/clock.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { addMs, type Clock } from '#platform/time/clock.js';
 import { INVITATION_TTL_MS, type IssuedInvitation } from '../accounts/admin-accounts.service.js';
 import { generateOpaqueToken } from '../crypto/tokens.js';
 import { invitationCodeHash } from '../registration/admin-registration.service.js';

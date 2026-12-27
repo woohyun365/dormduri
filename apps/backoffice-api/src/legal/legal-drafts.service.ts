@@ -8,16 +8,16 @@ import type {
 } from '@repo/shared/backoffice';
 import { type LegalVersionKey } from '@repo/legal-contract';
 import { compareLegalSections } from '@repo/legal-util';
-import { APPROVAL_REQUEST_TTL_MS } from '../access-control/approval/approval-policy.js';
-import { adminActor, type AdminAuditWriter } from '../audit/admin-audit-writer.js';
+import { APPROVAL_REQUEST_TTL_MS } from '#operator/access-control/approval/approval-policy.js';
+import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import { nextPageAfter, pageCursor } from '../platform/http/keyset-page.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { addMs, type Clock } from '../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { addMs, type Clock } from '#platform/time/clock.js';
 import {
   DRAFT_SELECT,
   REQUEST_SELECT,

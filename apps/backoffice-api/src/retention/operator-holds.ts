@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import type { RetentionTarget } from '@repo/shared/backoffice';
-import type { BackofficeDisclosurePrisma } from '../platform/database/backoffice-prisma.js';
+import type { BackofficeDisclosurePrisma } from '#platform/database/backoffice-prisma.js';
 
 const NOT_RELEASED = { releasedAt: null } as const;
 

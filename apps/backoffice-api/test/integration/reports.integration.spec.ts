@@ -5,7 +5,7 @@ import {
   backofficeReportQueueResponseSchema,
 } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BackofficeLogger } from '../../src/platform/observability/backoffice-logger.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import {
   bearer,
   bootstrapOwner,

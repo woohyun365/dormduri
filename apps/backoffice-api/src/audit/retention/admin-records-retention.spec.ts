@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BackofficeRetentionPrisma } from '../../platform/database/backoffice-prisma.js';
-import type { BackofficeLogger } from '../../platform/observability/backoffice-logger.js';
-import { BackofficeMetrics } from '../../platform/observability/backoffice-metrics.js';
+import type { BackofficeRetentionPrisma } from '#platform/database/backoffice-prisma.js';
+import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import {
   AdminRecordsRetention,
   RETENTION_STEP_ORDER,

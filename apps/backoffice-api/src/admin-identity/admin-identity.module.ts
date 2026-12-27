@@ -6,10 +6,10 @@ import { AuditModule } from '../audit/audit.module.js';
 import {
   BACKOFFICE_SETTINGS,
   type BackofficeSettings,
-} from '../platform/config/backoffice-settings.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { Clock } from '../platform/time/clock.js';
+} from '#platform/config/backoffice-settings.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { Clock } from '#platform/time/clock.js';
 import { AccountsController } from './accounts/accounts.controller.js';
 import { AdminAccountsService } from './accounts/admin-accounts.service.js';
 import { CredentialIssuer } from './credential-issuer.js';

@@ -2,18 +2,21 @@ import {
   retainedIdentityItemSchema,
   type RetentionDisclosureResponse,
 } from '@repo/shared/backoffice';
-import { adminActor, type AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import { BULK_TARGET_VIEW_LIMIT, BULK_TARGET_VIEW_WINDOW_MS } from '../audit/target-view-audit.js';
+import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import {
+  BULK_TARGET_VIEW_LIMIT,
+  BULK_TARGET_VIEW_WINDOW_MS,
+} from '#operator/audit/target-view-audit.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import type { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
-import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { addMs, type Clock } from '../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { addMs, type Clock } from '#platform/time/clock.js';
 import type { DisclosureDenials } from './disclosure-denials.js';
 import { requireRetainedData, type RetainedDataAccess } from './retained-data-access.js';
 import { openIdentity, openVaultObject } from './retained-payloads.js';

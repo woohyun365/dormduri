@@ -4,9 +4,9 @@ import type { BackofficeViewPurpose } from '@repo/shared/backoffice';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import {
   adminActor,
   type AdminAuditRecord,

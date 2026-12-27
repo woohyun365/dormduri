@@ -4,8 +4,8 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createBackofficeApplication } from './app.factory.js';
-import { loadBackofficeSettings } from './platform/config/backoffice-settings.js';
-import { BackofficeLogger } from './platform/observability/backoffice-logger.js';
+import { loadBackofficeSettings } from '#platform/config/backoffice-settings.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 
 describe('backoffice HTTP security headers', () => {
   let app: INestApplication;

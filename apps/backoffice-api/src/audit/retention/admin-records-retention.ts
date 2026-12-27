@@ -8,14 +8,14 @@ import {
   purgeExpiredAdminAuditEvents,
   purgeRevokedAdminRoleAssignments,
 } from '@repo/database/sql';
-import type { BackofficeRetentionPrisma } from '../../platform/database/backoffice-prisma.js';
-import type { BackofficeLogger } from '../../platform/observability/backoffice-logger.js';
+import type { BackofficeRetentionPrisma } from '#platform/database/backoffice-prisma.js';
+import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import type {
   BackofficeMetrics,
   RetentionFailurePoint,
   RetentionStep,
-} from '../../platform/observability/backoffice-metrics.js';
-import { DAY_MS } from '../../platform/time/clock.js';
+} from '#platform/observability/backoffice-metrics.js';
+import { DAY_MS } from '#platform/time/clock.js';
 
 export const AUDIT_RETENTION_YEARS = 3;
 export const ENDED_AUTH_STATE_RETENTION_MS = 7 * DAY_MS;

@@ -18,8 +18,8 @@ import type {
   BackofficeReportDecisionRequest,
   ReportSanctionRequest,
 } from '@repo/shared/backoffice';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 import {
   enforcementNotice,
   notifyMembers,

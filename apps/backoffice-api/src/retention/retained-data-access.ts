@@ -1,6 +1,6 @@
 import type { RetentionIdentityHmacKey, RetentionOpenKeyrings } from '@repo/retention-data-access';
-import type { BackofficeDisclosurePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import type { BackofficeDisclosurePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 /** Provider token of {@link RetainedDataAccess}; its value is null where the disclosure settings do not exist. */
 export const RETAINED_DATA_ACCESS = Symbol('RETAINED_DATA_ACCESS');

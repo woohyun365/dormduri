@@ -12,11 +12,11 @@ import {
 } from '@repo/notifications-data-access';
 import { toEnforcementNoticeId, type SanctionKind } from '@repo/safety-util';
 import type { NicknameRestoreOutcome } from '@repo/shared/backoffice';
-import type { BackofficeSettings } from '../platform/config/backoffice-settings.js';
+import type { BackofficeSettings } from '#platform/config/backoffice-settings.js';
 import {
   splitConnectionUrl,
   type BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
+} from '#platform/database/backoffice-prisma.js';
 
 /** One notification of a command, before it is known who sends it and when. */
 export type MemberNotice = NotificationWriteInput extends infer Input

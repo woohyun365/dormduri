@@ -133,5 +133,71 @@
         ]
       }
     }
+  },
+  "imports": {
+    "#platform/*.js": {
+      "dormduri-source": "./src/platform/*.ts",
+      "default": "./dist/platform/*.js"
+    },
+    "#platform/health/*.js": {
+      "dormduri-source": "./src/health/*.ts",
+      "default": "./dist/health/*.js"
+    },
+    "#operator/audit/*.js": {
+      "dormduri-source": "./src/audit/*.ts",
+      "default": "./dist/audit/*.js"
+    },
+    "#operator/admin-identity/*.js": {
+      "dormduri-source": "./src/admin-identity/*.ts",
+      "default": "./dist/admin-identity/*.js"
+    },
+    "#operator/access-control/*.js": {
+      "dormduri-source": "./src/access-control/*.ts",
+      "default": "./dist/access-control/*.js"
+    },
+    "#compliance/legal/*.js": {
+      "dormduri-source": "./src/legal/*.ts",
+      "default": "./dist/legal/*.js"
+    },
+    "#compliance/retention/*.js": {
+      "dormduri-source": "./src/retention/*.ts",
+      "default": "./dist/retention/*.js"
+    },
+    "#moderation/*.js": {
+      "dormduri-source": "./src/moderation/*.ts",
+      "default": "./dist/moderation/*.js"
+    },
+    "#user/users/*.js": {
+      "dormduri-source": "./src/users/*.ts",
+      "default": "./dist/users/*.js"
+    },
+    "#engagement/notices/*.js": {
+      "dormduri-source": "./src/notices/*.ts",
+      "default": "./dist/notices/*.js"
+    },
+    "#engagement/support/*.js": {
+      "dormduri-source": "./src/support/*.ts",
+      "default": "./dist/support/*.js"
+    },
+    "#engagement/faq/*.js": {
+      "dormduri-source": "./src/faq/*.ts",
+      "default": "./dist/faq/*.js"
+    },
+    "#safety/reports/*.js": {
+      "dormduri-source": "./src/reports/*.ts",
+      "default": "./dist/reports/*.js"
+    },
+    "#safety/sanctions/*.js": {
+      "dormduri-source": "./src/sanctions/*.ts",
+      "default": "./dist/sanctions/*.js"
+    },
+    "#safety/appeals/*.js": {
+      "dormduri-source": "./src/appeals/*.ts",
+      "default": "./dist/appeals/*.js"
+    },
+    "#operations/*.js": {
+      "dormduri-source": "./src/operations/*.ts",
+      "default": "./dist/operations/*.js"
+    }
   }
 }

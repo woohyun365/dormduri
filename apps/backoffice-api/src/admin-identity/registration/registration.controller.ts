@@ -5,9 +5,9 @@ import {
   type RegistrationOptionsRequest,
   type RegistrationRequest,
 } from '@repo/shared/backoffice';
-import { PublicRoute } from '../../platform/security/route-access.js';
-import { RequestId } from '../../platform/http/request-decorators.js';
-import { ZodPipe } from '../../platform/http/zod-pipe.js';
+import { PublicRoute } from '#platform/security/route-access.js';
+import { RequestId } from '#platform/http/request-decorators.js';
+import { ZodPipe } from '#platform/http/zod-pipe.js';
 import { sessionResponse } from '../login/login.controller.js';
 import { LoginRateLimitGuard } from '../login/login-rate-limit.js';
 import { AdminRegistrationService } from './admin-registration.service.js';

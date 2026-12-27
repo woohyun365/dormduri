@@ -16,9 +16,9 @@ import {
   type LegalVersionKey,
 } from '@repo/legal-contract';
 import { legalContentDigestInput, legalEffectiveInstant } from '@repo/legal-util';
-import { shownStatus } from '../access-control/approval/approval-requests.service.js';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { shownStatus } from '#operator/access-control/approval/approval-requests.service.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { LegalPublishedVersionFact } from './legal-publication-policy.js';
 
 /** `@db.Date` values travel as UTC midnight; the version key is that calendar date. */

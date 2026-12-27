@@ -5,7 +5,7 @@ import type {
   BackofficeReportQueueResponse,
 } from '@repo/shared/backoffice';
 import { z } from 'zod';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 /** What a queue row shows: no member, detail or snapshot (operator-access.md OA-R12). */
 export const REPORT_QUEUE_SELECT = {

@@ -1,5 +1,5 @@
 import type { BackofficeSupportTicketDetailResponse } from '@repo/shared/backoffice';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 
 /**
  * The thread as an operator reads it, the oldest message first. A mailed appeal is the member's message, so it names no

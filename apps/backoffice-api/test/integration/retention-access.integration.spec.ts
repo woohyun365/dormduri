@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { placeRetentionHoldTx, releaseRetentionHoldTx } from '@repo/retention-data-access';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BackofficeDisclosurePrisma } from '../../src/platform/database/backoffice-prisma.js';
-import { runDatabaseLoginSmoke } from '../../src/platform/database/database-login-smoke.js';
+import { BackofficeDisclosurePrisma } from '#platform/database/backoffice-prisma.js';
+import { runDatabaseLoginSmoke } from '#platform/database/database-login-smoke.js';
 import {
   createIntegrationSandbox,
   type IntegrationSandbox,

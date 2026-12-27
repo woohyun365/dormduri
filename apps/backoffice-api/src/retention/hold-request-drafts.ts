@@ -1,8 +1,8 @@
 import type { Prisma } from '@repo/database/client';
 import type { RetentionTarget } from '@repo/shared/backoffice';
-import type { AdminAuditRecord, AuditMetadata } from '../audit/admin-audit-writer.js';
-import type { BackofficeDisclosurePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import type { AdminAuditRecord, AuditMetadata } from '#operator/audit/admin-audit-writer.js';
+import type { BackofficeDisclosurePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 import { findOperatorHold, heldTarget, heldUntil, type OperatorHoldRow } from './operator-holds.js';
 import { requireRetainedData, type RetainedDataAccess } from './retained-data-access.js';
 import {

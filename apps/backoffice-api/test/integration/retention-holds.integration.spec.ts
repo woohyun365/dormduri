@@ -9,9 +9,9 @@ import {
   type RetentionRequest,
 } from '@repo/shared/backoffice';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { BackofficeDisclosurePrisma } from '../../src/platform/database/backoffice-prisma.js';
-import { BackofficeLogger } from '../../src/platform/observability/backoffice-logger.js';
-import { HoldExecutions } from '../../src/retention/hold-executions.js';
+import { BackofficeDisclosurePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { HoldExecutions } from '#compliance/retention/hold-executions.js';
 import {
   bearer,
   bootstrapOwner,

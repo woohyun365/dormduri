@@ -1,8 +1,8 @@
-import type { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
+import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import type {
   BackofficeMetrics,
   EnforcementJobName,
-} from '../platform/observability/backoffice-metrics.js';
+} from '#platform/observability/backoffice-metrics.js';
 
 /** Runs one item of a job. A failure is counted and the job goes on with the next item. */
 type AttemptItem = (item: () => Promise<void>) => Promise<void>;

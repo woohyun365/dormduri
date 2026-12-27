@@ -1,6 +1,6 @@
 import type { BackofficeSupportTicketQueueQuery } from '@repo/shared/backoffice';
 import { z } from 'zod';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 export type SupportTicketQueueSort = BackofficeSupportTicketQueueQuery['sort'];
 

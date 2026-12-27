@@ -14,10 +14,10 @@ import {
   type SignupFunnelQuery,
   type SignupFunnelResponse,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../platform/security/route-access.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { nextPageAfter, pageCursor } from '../platform/http/keyset-page.js';
-import { ZodPipe } from '../platform/http/zod-pipe.js';
+import { RequirePermission } from '#platform/security/route-access.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
+import { ZodPipe } from '#platform/http/zod-pipe.js';
 import { emailHashPrefix } from './user-detail-response.js';
 
 /**

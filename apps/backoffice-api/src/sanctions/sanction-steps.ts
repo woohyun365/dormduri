@@ -7,8 +7,8 @@ import {
   type SanctionSeverity,
   type SanctionStepKind,
 } from '@repo/safety-util';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 export type SuggestedSteps = Record<SanctionSeverity, SanctionStepKind>;
 

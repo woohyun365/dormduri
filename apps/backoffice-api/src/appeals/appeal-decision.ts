@@ -4,8 +4,8 @@ import type {
   NicknameRestoreOutcome,
 } from '@repo/shared/backoffice';
 import type { SupportAppealOutcome } from '@repo/shared/support';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { MemberNotice } from '../sanctions/member-notices.js';
 import {
   applyContentRestoration,

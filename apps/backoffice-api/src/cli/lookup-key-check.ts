@@ -1,5 +1,5 @@
-import { loadBackofficeSettings } from '../platform/config/backoffice-settings.js';
-import { runLookupKeyCheck } from '../platform/database/lookup-key-check.js';
+import { loadBackofficeSettings } from '#platform/config/backoffice-settings.js';
+import { runLookupKeyCheck } from '#platform/database/lookup-key-check.js';
 
 /**
  * One-off `lookup-key-check`, run by the backoffice deploy document inside the API container after the rollout:

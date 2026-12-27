@@ -6,15 +6,19 @@ import {
   RETENTION_POLICY_VERSION,
   type RetentionHoldSubject,
 } from '@repo/retention-data-access';
-import { adminActor, type AdminAuditWriter, type AuditActor } from '../audit/admin-audit-writer.js';
+import {
+  adminActor,
+  type AdminAuditWriter,
+  type AuditActor,
+} from '#operator/audit/admin-audit-writer.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import type { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
-import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { addMs, MINUTE_MS, type Clock } from '../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { addMs, MINUTE_MS, type Clock } from '#platform/time/clock.js';
 import type { RetainedDataAccess } from './retained-data-access.js';
 import {
   HOLD_KINDS,

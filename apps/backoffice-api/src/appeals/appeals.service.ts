@@ -18,21 +18,21 @@ import {
   isMeasureAppeal,
   recordMailedMeasureAppeal,
 } from '@repo/support-data-access';
-import { isRecentlyReauthenticated } from '../admin-identity/session/session-policy.js';
+import { isRecentlyReauthenticated } from '#operator/admin-identity/session/session-policy.js';
 import {
   adminActor,
   type AdminAuditWriter,
   type AuditMetadata,
-} from '../audit/admin-audit-writer.js';
-import type { TargetViewAudit } from '../audit/target-view-audit.js';
+} from '#operator/audit/admin-audit-writer.js';
+import type { TargetViewAudit } from '#operator/audit/target-view-audit.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import type { Clock } from '../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import type { Clock } from '#platform/time/clock.js';
 import { refuseMeasure } from '../sanctions/measure-refusal.js';
 import { readAppealed, readMemberMeasures } from '../sanctions/member-measures.js';
 import {
@@ -40,8 +40,8 @@ import {
   type MemberNotice,
   type MemberSignals,
 } from '../sanctions/member-notices.js';
-import { readSupportTicketMessages } from '../support/support-ticket-messages.js';
-import { refuseTicketState } from '../support/ticket-state.js';
+import { readSupportTicketMessages } from '#engagement/support/support-ticket-messages.js';
+import { refuseTicketState } from '#engagement/support/ticket-state.js';
 import { applyAppealDecision } from './appeal-decision.js';
 import {
   APPEAL_QUEUE_ORDER,

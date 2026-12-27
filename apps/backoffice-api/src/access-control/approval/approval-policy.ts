@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { AdminRole } from '@repo/database/enums';
 import type { AccessRequestKind, BackofficeRole } from '@repo/shared/backoffice';
-import { DAY_MS } from '../../platform/time/clock.js';
+import { DAY_MS } from '#platform/time/clock.js';
 
 /** A request waits seven days for a decision, then expires (OA-R9). */
 export const APPROVAL_REQUEST_TTL_MS = 7 * DAY_MS;

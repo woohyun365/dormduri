@@ -22,16 +22,16 @@ import type {
   BackofficeUserSessionEndResponse,
   BackofficeViewPurpose,
 } from '@repo/shared/backoffice';
-import { adminActor, type AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import type { TargetViewAudit } from '../audit/target-view-audit.js';
-import type { BackofficeSettings } from '../platform/config/backoffice-settings.js';
+import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import type { TargetViewAudit } from '#operator/audit/target-view-audit.js';
+import type { BackofficeSettings } from '#platform/config/backoffice-settings.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
 import { toCodeMailResponse, toUserDetailResponse } from './user-detail-response.js';
 
 /**

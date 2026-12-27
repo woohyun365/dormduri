@@ -9,9 +9,9 @@ import {
   type LoginRecoveryCodeRequest,
   type LoginTotpRequest,
 } from '@repo/shared/backoffice';
-import { PublicRoute } from '../../platform/security/route-access.js';
-import { RequestId } from '../../platform/http/request-decorators.js';
-import { ZodPipe } from '../../platform/http/zod-pipe.js';
+import { PublicRoute } from '#platform/security/route-access.js';
+import { RequestId } from '#platform/http/request-decorators.js';
+import { ZodPipe } from '#platform/http/zod-pipe.js';
 import type { IssuedSession } from '../session/admin-session.service.js';
 import { AdminLoginService } from './admin-login.service.js';
 import { LoginRateLimitGuard } from './login-rate-limit.js';

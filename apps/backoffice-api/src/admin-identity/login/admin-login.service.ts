@@ -9,10 +9,10 @@ import type { AdminAuditWriter } from '../../audit/admin-audit-writer.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../../platform/database/backoffice-prisma.js';
-import { BackofficeApiError } from '../../platform/http/api-error.js';
-import type { BackofficeMetrics } from '../../platform/observability/backoffice-metrics.js';
-import { addMs, type Clock } from '../../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { addMs, type Clock } from '#platform/time/clock.js';
 import { hashRecoveryCode } from '../crypto/recovery-codes.js';
 import type { SecretBox } from '../crypto/secret-box.js';
 import { verifyTotp } from '../crypto/totp.js';

@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import { AuditModule } from '../audit/audit.module.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import { AuditModule } from '#operator/audit/audit.module.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import { ModerationController } from './moderation.controller.js';
 import { ModerationTermsService } from './moderation-terms.service.js';
 import { NicknameRecheckRunner } from './nickname-recheck.js';

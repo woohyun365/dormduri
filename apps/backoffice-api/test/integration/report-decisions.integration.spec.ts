@@ -20,8 +20,8 @@ import {
   type IntegrationSandbox,
 } from '../support/integration-database.js';
 import { reportData, type Participation, type ReportData } from '../support/report-data.js';
-import { DueContentDeletions } from '../../src/reports/due-content-deletions.js';
-import { EndedSuspensions } from '../../src/reports/ended-suspensions.js';
+import { DueContentDeletions } from '#safety/reports/due-content-deletions.js';
+import { EndedSuspensions } from '#safety/reports/ended-suspensions.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const OVERRIDE_REASON = 'private reason of the operator';

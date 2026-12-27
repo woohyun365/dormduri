@@ -15,10 +15,10 @@ import {
   type RetentionRequestRejectRequest,
   type RetentionVaultObjectLookupRequest,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../platform/security/route-access.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { CurrentSession, RequestId } from '../platform/http/request-decorators.js';
-import { UuidParamPipe, ZodPipe } from '../platform/http/zod-pipe.js';
+import { RequirePermission } from '#platform/security/route-access.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { CurrentSession, RequestId } from '#platform/http/request-decorators.js';
+import { UuidParamPipe, ZodPipe } from '#platform/http/zod-pipe.js';
 import { RetentionDisclosureService } from './retention-disclosure.service.js';
 import { RetentionHoldsService } from './retention-holds.service.js';
 import { RetentionLookupService } from './retention-lookup.service.js';

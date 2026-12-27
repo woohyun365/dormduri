@@ -1,5 +1,5 @@
 import type { AdminRole } from '@repo/database/enums';
-import type { BackofficeTransaction } from '../../platform/database/backoffice-prisma.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 import {
   LEGAL_APPROVER_ROLES,
   RETENTION_APPROVER_ROLES,

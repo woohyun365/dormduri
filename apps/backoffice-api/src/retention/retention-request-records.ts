@@ -12,9 +12,9 @@ import {
   type RetentionRequestCreate,
   type RetentionTarget,
 } from '@repo/shared/backoffice';
-import { shownStatus } from '../access-control/approval/approval-requests.service.js';
-import type { AuditMetadata } from '../audit/admin-audit-writer.js';
-import { HOUR_MS } from '../platform/time/clock.js';
+import { shownStatus } from '#operator/access-control/approval/approval-requests.service.js';
+import type { AuditMetadata } from '#operator/audit/admin-audit-writer.js';
+import { HOUR_MS } from '#platform/time/clock.js';
 
 export type DisclosureRequestCreate = Extract<
   RetentionRequestCreate,

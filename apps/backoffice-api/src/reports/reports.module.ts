@@ -1,16 +1,16 @@
 import { Module } from '@nestjs/common';
-import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
-import { AuditModule } from '../audit/audit.module.js';
-import { TargetViewAudit } from '../audit/target-view-audit.js';
+import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
+import { AuditModule } from '#operator/audit/audit.module.js';
+import { TargetViewAudit } from '#operator/audit/target-view-audit.js';
 import {
   BACKOFFICE_SETTINGS,
   type BackofficeSettings,
-} from '../platform/config/backoffice-settings.js';
-import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { IntervalJob } from '../platform/observability/interval-job.js';
-import { Clock } from '../platform/time/clock.js';
+} from '#platform/config/backoffice-settings.js';
+import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { IntervalJob } from '#platform/observability/interval-job.js';
+import { Clock } from '#platform/time/clock.js';
 import { memberSignals } from '../sanctions/member-notices.js';
 import { DUE_CONTENT_DELETIONS_INTERVAL_MS, DueContentDeletions } from './due-content-deletions.js';
 import { ENDED_SUSPENSIONS_INTERVAL_MS, EndedSuspensions } from './ended-suspensions.js';

@@ -7,7 +7,7 @@ import {
 import type { SupportAppealCategory } from '@repo/shared/support';
 import { OPEN_SUPPORT_TICKET_STATUSES } from '@repo/support-data-access';
 import { z } from 'zod';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 

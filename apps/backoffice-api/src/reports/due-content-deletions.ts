@@ -8,8 +8,8 @@ import { OPEN_SUPPORT_TICKET_STATUSES } from '@repo/support-data-access';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
 import type { EnforcementJobReporter } from './enforcement-job-reporter.js';
 
 export const DUE_CONTENT_DELETIONS_INTERVAL_MS = 60 * 60 * 1_000;

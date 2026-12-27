@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
+} from '#platform/database/backoffice-prisma.js';
+import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import type { AdminAuditWriter } from './admin-audit-writer.js';
 import {
   BULK_TARGET_VIEW_LIMIT,

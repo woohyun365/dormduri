@@ -3,7 +3,7 @@ import { createBackofficeApplication } from './app.factory.js';
 import {
   BackofficeSettingsError,
   loadBackofficeSettings,
-} from './platform/config/backoffice-settings.js';
+} from '#platform/config/backoffice-settings.js';
 
 async function bootstrap(): Promise<void> {
   const settings = loadBackofficeSettings(process.env);

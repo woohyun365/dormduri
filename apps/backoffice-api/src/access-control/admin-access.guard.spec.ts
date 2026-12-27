@@ -2,12 +2,17 @@ import { Controller, Get, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminSessionService } from '../admin-identity/session/admin-session.service.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { SystemClock } from '../platform/time/clock.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { SystemClock } from '#platform/time/clock.js';
 import { AdminAccessGuard, assertRouteAccess } from './admin-access.guard.js';
 import { permissionsForRoles } from './permissions.js';
-import { PublicRoute, RequirePermission, SessionRoute, type RouteAccess } from '../platform/security/route-access.js';
+import {
+  PublicRoute,
+  RequirePermission,
+  SessionRoute,
+  type RouteAccess,
+} from '#platform/security/route-access.js';
 
 const NOW = new Date('2026-11-21T00:00:00.000Z');
 

@@ -13,10 +13,10 @@ import {
   type BackofficeNoticePublishRequest,
   type BackofficeNoticeRevisionRequest,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../platform/security/route-access.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { CurrentSession, RequestId } from '../platform/http/request-decorators.js';
-import { UuidParamPipe, ZodPipe } from '../platform/http/zod-pipe.js';
+import { RequirePermission } from '#platform/security/route-access.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { CurrentSession, RequestId } from '#platform/http/request-decorators.js';
+import { UuidParamPipe, ZodPipe } from '#platform/http/zod-pipe.js';
 import { NoticesService } from './notices.service.js';
 
 const READ = ['admin:notice:edit', 'admin:notice:publish'] as const;

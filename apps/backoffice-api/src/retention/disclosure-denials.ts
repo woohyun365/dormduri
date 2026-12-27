@@ -1,14 +1,14 @@
 import { acquireTransactionAdvisoryLock } from '@repo/database/sql';
 import type { Prisma } from '@repo/database/client';
-import type { AdminAuditWriter } from '../audit/admin-audit-writer.js';
+import type { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
-} from '../platform/database/backoffice-prisma.js';
-import { transactionNow } from '../platform/database/transaction-now.js';
-import type { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
-import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
-import { addMs, DAY_MS, MINUTE_MS, type Clock } from '../platform/time/clock.js';
+} from '#platform/database/backoffice-prisma.js';
+import { transactionNow } from '#platform/database/transaction-now.js';
+import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { addMs, DAY_MS, MINUTE_MS, type Clock } from '#platform/time/clock.js';
 import type { RetainedDataAccess } from './retained-data-access.js';
 import { accessLogRows, vaultTargetsOf, type AccessLogRequest } from './retention-access-log.js';
 import { DISCLOSURE_KIND, DISCLOSURE_WINDOW_MS } from './retention-request-records.js';

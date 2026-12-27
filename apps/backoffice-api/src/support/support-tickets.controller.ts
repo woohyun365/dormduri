@@ -18,11 +18,11 @@ import {
   type BackofficeSupportTicketReplyRequest,
   type BackofficeSupportTicketResolveRequest,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../platform/security/route-access.js';
-import { BackofficeApiError } from '../platform/http/api-error.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { CurrentSession, RequestId } from '../platform/http/request-decorators.js';
-import { ZodPipe } from '../platform/http/zod-pipe.js';
+import { RequirePermission } from '#platform/security/route-access.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { CurrentSession, RequestId } from '#platform/http/request-decorators.js';
+import { ZodPipe } from '#platform/http/zod-pipe.js';
 import { SupportTicketsService } from './support-tickets.service.js';
 
 const MAX_TICKET_ID_LENGTH = 128;

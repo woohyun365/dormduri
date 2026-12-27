@@ -3,7 +3,7 @@ import {
   backofficeSupportTicketQueueResponseSchema,
 } from '@repo/shared/backoffice';
 import { describe, expect, it } from 'vitest';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 import { decodeSupportTicketCursor, encodeSupportTicketCursor } from './support-ticket-cursor.js';
 import {
   supportTicketQueueOrder,

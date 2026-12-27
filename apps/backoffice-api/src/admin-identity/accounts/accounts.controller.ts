@@ -5,10 +5,10 @@ import {
   type AccountDeactivateRequest,
   type InvitationCreateRequest,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../../platform/security/route-access.js';
-import type { AdminRequestSession } from '../../platform/http/request-context.js';
-import { CurrentSession, RequestId } from '../../platform/http/request-decorators.js';
-import { UuidParamPipe, ZodPipe } from '../../platform/http/zod-pipe.js';
+import { RequirePermission } from '#platform/security/route-access.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { CurrentSession, RequestId } from '#platform/http/request-decorators.js';
+import { UuidParamPipe, ZodPipe } from '#platform/http/zod-pipe.js';
 import { AdminPasswordService } from '../password/admin-password.service.js';
 import { AdminAccountsService } from './admin-accounts.service.js';
 

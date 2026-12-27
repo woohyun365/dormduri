@@ -5,8 +5,8 @@ import type {
   RetentionAccessResult,
   RetentionAccessTargetType,
 } from '@repo/database/enums';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
-import { addMs, DAY_MS } from '../platform/time/clock.js';
+import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
+import { addMs, DAY_MS } from '#platform/time/clock.js';
 
 /** Access log rows are disposed three years after they are written (data-retention.md DR-R5). */
 const ACCESS_LOG_RETENTION_MS = 3 * 365 * DAY_MS;

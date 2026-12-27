@@ -1,5 +1,5 @@
 import { SupportTicketStateError } from '@repo/support-data-access';
-import { BackofficeApiError } from '../platform/http/api-error.js';
+import { BackofficeApiError } from '#platform/http/api-error.js';
 
 /**
  * A closed ticket, one another operator handled first, one that moved after the operator read it and an appeal ended the

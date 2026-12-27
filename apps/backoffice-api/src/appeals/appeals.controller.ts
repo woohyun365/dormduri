@@ -7,10 +7,10 @@ import {
   type BackofficeAppealQueueQuery,
   type BackofficeMailedAppealRequest,
 } from '@repo/shared/backoffice';
-import { RequirePermission } from '../platform/security/route-access.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { CurrentSession, RequestId } from '../platform/http/request-decorators.js';
-import { MemberServiceIdPipe, ZodPipe } from '../platform/http/zod-pipe.js';
+import { RequirePermission } from '#platform/security/route-access.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { CurrentSession, RequestId } from '#platform/http/request-decorators.js';
+import { MemberServiceIdPipe, ZodPipe } from '#platform/http/zod-pipe.js';
 import { AppealsService } from './appeals.service.js';
 
 /** Appeals and their final decision (README §17). */

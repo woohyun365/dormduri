@@ -4,10 +4,10 @@ import { NodeAdapter } from '@nestjs/platform-node';
 import helmet from 'helmet';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BackofficeAppModule } from './app.module.js';
-import type { BackofficeSettings } from './platform/config/backoffice-settings.js';
-import { ApiExceptionFilter } from './platform/http/api-exception.filter.js';
-import { BackofficeLogger } from './platform/observability/backoffice-logger.js';
-import { SystemClock, type Clock } from './platform/time/clock.js';
+import type { BackofficeSettings } from '#platform/config/backoffice-settings.js';
+import { ApiExceptionFilter } from '#platform/http/api-exception.filter.js';
+import { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { SystemClock, type Clock } from '#platform/time/clock.js';
 
 type SecurityHook = (
   request: IncomingMessage,

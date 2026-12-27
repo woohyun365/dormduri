@@ -1,7 +1,7 @@
 import type { AuditEventsQuery, AuditReviewRequest } from '@repo/shared/backoffice';
-import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
-import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { nextPageAfter, pageCursor } from '../platform/http/keyset-page.js';
+import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
 import { adminActor, type AdminAuditWriter } from './admin-audit-writer.js';
 
 /**
