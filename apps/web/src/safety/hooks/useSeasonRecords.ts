@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
 import { memoryLogin, recall, remember, type Keep, type MemoryLogin } from '@/auth/pageMemory';
 import { afterSkeleton } from '@/hooks/skeletonRest';
@@ -86,7 +86,8 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
   );
   const leaving = useRef<AbortController | null>(null);
   const reading = useRef(new Map<string, Promise<SeasonPages | null>>());
-  useEffect(() => {
+  // With the drawing itself: a press made as soon as the page is drawn reads too.
+  useLayoutEffect(() => {
     const controller = new AbortController();
     leaving.current = controller;
     return () => controller.abort();

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AUTH_ACCOUNT_RESTRICTED_CODE, AUTH_RECONSENT_REQUIRED_CODE } from '@repo/account-contract';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountApi, authApi } from '@/auth/api';
 import { dropMemory } from '@/auth/pageMemory';
@@ -42,7 +42,13 @@ const ME = 'GET /api/users/me';
 
 // What a page opened again shows first (fe.state.last-value-first, Owner 2026-12-26): its last values, or its blank places
 // when they may not be shown before the session is checked (AU-R76).
-type Opened = { readonly page: ReactElement; readonly words: string; readonly blank?: true };
+type Opened = {
+  readonly page: ReactElement;
+  readonly words: string;
+  readonly blank?: true;
+  /** How many failures it tells when none of its readings answers: one, unless its parts read apart. */
+  readonly failures?: number;
+};
 const reading: Record<string, readonly Opened[]> = {
   'auth/flows/account-devices/AccountDevicesPageClient.tsx': [
     { page: <AccountDevicesPageClient />, words: 'Chrome · macOS' },
@@ -60,7 +66,9 @@ const reading: Record<string, readonly Opened[]> = {
   'safety/MeasureDetailPageClient.tsx': [
     { page: <MeasureDetailPageClient id="sanction.e1" />, words: '범위 e1', blank: true },
   ],
-  'safety/RecordsPageClient.tsx': [{ page: <RecordsPageClient />, words: '프로필 r1' }],
+  'safety/RecordsPageClient.tsx': [
+    { page: <RecordsPageClient />, words: '프로필 r1', failures: 2 },
+  ],
   'safety/ReportDetailPageClient.tsx': [
     { page: <ReportDetailPageClient id="r1" />, words: '프로필 r1' },
   ],
@@ -88,7 +96,7 @@ const reading: Record<string, readonly Opened[]> = {
     },
   ],
   'support/SupportHomePageClient.tsx': [
-    { page: <SupportHomePageClient mayBeSignedIn />, words: '문의 t1' },
+    { page: <SupportHomePageClient mayBeSignedIn />, words: '문의 t1', failures: 2 },
   ],
 };
 // Pages with no value of a member's or of the service's to show again, and why.
@@ -112,7 +120,7 @@ const controllers = readdirSync(src, { recursive: true, encoding: 'utf8' })
   .map((file) => file.split(path.sep).join('/'));
 
 const opened = Object.entries(reading).flatMap(([file, pages]) =>
-  pages.map(({ page, words, blank }) => ({ file, page, words, blank })),
+  pages.map(({ failures = 1, ...page }) => ({ file, failures, ...page })),
 );
 
 /** The places left blank on the page, without a tab's that is not open. */
@@ -130,6 +138,17 @@ async function visit(page: ReactElement, words: string) {
   await waitFor(() => expect(blanks()).toEqual([]));
   await settle();
   unmount();
+}
+
+/** Its page, and what the member does as soon as it is drawn: before the effects that run after the drawing. */
+function AtOnce({ press, children }: { press: () => void; children: ReactNode }) {
+  const pressed = useRef(false);
+  useLayoutEffect(() => {
+    if (pressed.current) return;
+    pressed.current = true;
+    press();
+  });
+  return children;
 }
 
 beforeEach(() => {
@@ -454,6 +473,23 @@ describe('a press on values not checked yet', () => {
     await waitFor(() => expect(bff.calls).toContain(NICKNAME));
   });
 
+  it('waits for the check also as soon as the page is drawn', async () => {
+    const ALL_READ = 'POST /api/notifications/read-all';
+    await visit(<NotificationsPageClient />, '문의 t1');
+    const answer = bff.hold(SESSION);
+    bff.instead(ALL_READ, () => ({ status: 200, body: { readAt: '2026-12-20T04:00:00.000Z' } }));
+    const press = () => fireEvent.click(screen.getByRole('button', { name: '모두 읽음으로 표시' }));
+    render(
+      <AtOnce press={press}>
+        <NotificationsPageClient />
+      </AtOnce>,
+    );
+    await settle();
+    expect(bff.calls).not.toContain(ALL_READ);
+    answer();
+    await waitFor(() => expect(bff.calls).toContain(ALL_READ));
+  });
+
   it.each([
     ['another member is signed in', signedIn('user-2')],
     ['the login ended', { status: 'unauthenticated' }],
@@ -504,14 +540,13 @@ describe('a read again that fails', () => {
   );
   it.each(shownUnderFailure)(
     'stays under the last values of $file ($words) while they are read again, until they are read',
-    async ({ page, words }) => {
+    async ({ page, words, failures }) => {
       await visit(page, words);
       const reads = [...new Set(bff.calls)].filter((call) => call.startsWith('GET '));
       reads.forEach((call) => bff.instead(call, () => 'offline'));
       render(page);
-      await waitFor(() => expect(screen.getAllByRole('alert')).not.toEqual([]));
+      await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(failures));
       await settle();
-      const failures = screen.getAllByRole('alert').length;
       const stays = () => {
         expect(screen.getAllByRole('alert')).toHaveLength(failures);
         expect(shows(words)).toBe(true);
@@ -529,7 +564,7 @@ describe('a read again that fails', () => {
       answers.forEach((answer) => answer({ status: 503, body: {} }));
       await settle();
       await settle();
-      stays();
+      await waitFor(stays);
       reads.forEach((call) => bff.usual(call));
       retryAll();
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
@@ -597,6 +632,33 @@ describe('a read again that fails', () => {
     expect(season.queryByRole('alert')).toBeNull();
     fireEvent.click(season.getByRole('button', { name: '더 보기' }));
     await waitFor(() => expect(season.getAllByRole('listitem').length).toBeGreaterThan(shown));
+  });
+
+  it('brings more records of a season also when asked as soon as the page is drawn', async () => {
+    const [record] = (
+      usual('GET /api/reports', new URLSearchParams({ progress: 'RESOLVED' })) as {
+        items: object[];
+      }
+    ).items;
+    const items = Array.from({ length: 25 }, (_, index) => ({ ...record, id: `e${index}` }));
+    bff.instead('GET /api/reports', () => ({ status: 200, body: list(items) }));
+    await visit(<RecordsPageClient />, '프로필 r1');
+    const season = () => {
+      const line = screen.getByRole('button', { name: /이번 시즌/ });
+      return within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
+    };
+    let shown = 0;
+    const press = () => {
+      shown = season().getAllByRole('listitem').length;
+      fireEvent.click(season().getByRole('button', { name: '더 보기' }));
+    };
+    render(
+      <AtOnce press={press}>
+        <RecordsPageClient />
+      </AtOnce>,
+    );
+    expect(shown).toBeGreaterThan(0);
+    await waitFor(() => expect(season().getAllByRole('listitem').length).toBeGreaterThan(shown));
   });
 
   it('stays under the records of a season when the login changes, with the way to read them', async () => {
