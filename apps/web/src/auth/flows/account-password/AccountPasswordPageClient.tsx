@@ -17,6 +17,7 @@ import {
   useSignedInPage,
   useSubmitWait,
 } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import { watchJourneyScreen } from '@/observability/journey/journey-signal.client';
 import { withActionSpan } from '@/observability/sentry/action-span';
 import { validatePasswordConfirm } from '@/screens/ui/model/passwordConfirm';
@@ -59,6 +60,7 @@ export default function AccountPasswordPageClient() {
   const router = useRouter();
   const session = useAuthSession();
   const page = useSignedInPage(session, { path: PATH });
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const [mode, setMode] = useState<PasswordChangeMode>('current');
   const [verified, setVerified] = useState(false);
   const [restarted, setRestarted] = useState(false);
@@ -247,6 +249,7 @@ export default function AccountPasswordPageClient() {
       onRequestCode={code.requestCode}
       onVerifyCode={code.verifyCode}
       onCodeChange={code.changeCode}
+      unreadCount={unreadCount}
     />
   );
 }

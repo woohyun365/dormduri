@@ -1,7 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { SesEmailSenderError, toSesEmailSenderError } from '#platform/mail/ses-email-error.js';
-import { AuthMailDispatcherService } from './auth-mail-dispatcher.service.js';
+import {
+  AuthMailDispatcherService,
+  SHUTDOWN_SEND_DRAIN_TIMEOUT_MS,
+} from './auth-mail-dispatcher.service.js';
 
 const now = new Date('2026-07-30T00:00:00.000Z');
 const event = {
@@ -27,6 +30,7 @@ function createFixture(
     recordSucceeded: ReturnType<typeof vi.fn>;
     recordFailed: ReturnType<typeof vi.fn>;
   },
+  mailDispatcherBatchSize = 20,
 ) {
   const prisma = {
     getDatabaseNow: vi.fn().mockResolvedValue(now),
@@ -48,6 +52,7 @@ function createFixture(
   };
   const repository = {
     expirePayloads: vi.fn().mockResolvedValue(0),
+    findOldestWaitingSince: vi.fn().mockResolvedValue(null),
     claimBatch: vi.fn().mockResolvedValue([event]),
     markAccepted: vi.fn().mockResolvedValue(true),
     markDeliveryFailure: vi.fn().mockResolvedValue(undefined),
@@ -65,13 +70,14 @@ function createFixture(
   const settings = {
     mailDispatcherEnabled,
     mailDispatcherIntervalMs: 1_000,
-    mailDispatcherBatchSize: 20,
+    mailDispatcherBatchSize,
     mailDispatcherClaimLeaseMs: 30_000,
     mailSendTimeoutMs,
   };
   const metrics = {
     recordDispatch: vi.fn(),
     recordOutboxLag: vi.fn(),
+    recordSendDuration: vi.fn(),
   };
   const service = new AuthMailDispatcherService(
     prisma as never,
@@ -86,6 +92,54 @@ function createFixture(
   return { service, prisma, repository, emailSender, metrics, envelopeReader };
 }
 
+type SendAnswer = { afterMs: number; error?: Error };
+
+/**
+ * A dispatcher on its timer (every second, 10 mails a batch, 5 seconds a send) over a queue in memory and a mail
+ * server that answers each mail after a time of its own. Needs fake timers.
+ */
+function createQueueFixture(mailCount: number, answerOf: (index: number) => SendAnswer) {
+  const fixture = createFixture(5_000, true, undefined, 10);
+  const ids = Array.from({ length: mailCount }, (_value, index) => `mail-${index}`);
+  const waiting = [...ids];
+  const starts: { id: string; at: number }[] = [];
+  let open = 0;
+  let mostOpen = 0;
+  fixture.repository.claimBatch.mockImplementation((_prisma: unknown, input: { limit: number }) =>
+    Promise.resolve(waiting.splice(0, input.limit).map((id) => ({ ...event, id }))),
+  );
+  fixture.emailSender.sendPasswordResetCode.mockImplementation(
+    async (input: { correlationId: string }) => {
+      starts.push({ id: input.correlationId, at: performance.now() });
+      open += 1;
+      mostOpen = Math.max(mostOpen, open);
+      const { afterMs, error } = answerOf(ids.indexOf(input.correlationId));
+      // The dispatcher stops waiting at its own limit.
+      await new Promise((resolve) => setTimeout(resolve, Math.min(afterMs, 5_000)));
+      open -= 1;
+      if (afterMs >= 5_000) return new Promise(() => undefined);
+      if (error) throw error;
+      return { providerMessageId: `ses-${input.correlationId}` };
+    },
+  );
+  return { ...fixture, ids, starts, mostOpen: () => mostOpen };
+}
+
+/** Ends a dispatcher under fake timers, whatever it still has on its way. */
+async function stop(service: AuthMailDispatcherService) {
+  const closed = service.onModuleDestroy();
+  await vi.advanceTimersByTimeAsync(SHUTDOWN_SEND_DRAIN_TIMEOUT_MS);
+  await closed;
+}
+
+type AsyncMock = (...args: unknown[]) => Promise<unknown>;
+
+const eventIdsOf = (mark: ReturnType<typeof vi.fn>, status?: string) =>
+  mark.mock.calls
+    .map(([, input]) => input as { eventId: string; status?: string })
+    .filter((input) => status === undefined || input.status === status)
+    .map((input) => input.eventId);
+
 describe('AuthMailDispatcherService', () => {
   it.each([true, false])(
     'enabled=%s에 따라 timer를 등록하고 destroy 뒤에는 실행하지 않는다',
@@ -98,12 +152,12 @@ describe('AuthMailDispatcherService', () => {
         expect(vi.getTimerCount()).toBe(enabled ? 1 : 0);
         await vi.advanceTimersByTimeAsync(1_000);
         expect(repository.claimBatch).toHaveBeenCalledTimes(enabled ? 1 : 0);
-        service.onModuleDestroy();
+        await service.onModuleDestroy();
         expect(vi.getTimerCount()).toBe(0);
         await vi.advanceTimersByTimeAsync(2_000);
         expect(prisma.getDatabaseNow).toHaveBeenCalledTimes(enabled ? 1 : 0);
       } finally {
-        service.onModuleDestroy();
+        await stop(service);
         vi.clearAllTimers();
         vi.useRealTimers();
       }
@@ -134,7 +188,7 @@ describe('AuthMailDispatcherService', () => {
         expect(repository.markDeliveryFailure).not.toHaveBeenCalled();
         expect(warn).toHaveBeenCalledOnce();
       } finally {
-        service.onModuleDestroy();
+        await stop(service);
         vi.clearAllTimers();
         vi.useRealTimers();
         warn.mockRestore();
@@ -265,6 +319,18 @@ describe('AuthMailDispatcherService', () => {
     await service.dispatchOnce(now);
 
     expect(metrics.recordOutboxLag).toHaveBeenCalledWith(5);
+  });
+
+  it('집지 못하고 뒤에 남은 mail이 더 오래됐으면 그 mail의 lag을 기록한다', async () => {
+    const { service, repository, metrics } = createFixture(1_000);
+    // Code mails fill the batch while a revision notice has waited for two minutes.
+    repository.findOldestWaitingSince.mockResolvedValue(new Date('2026-07-29T23:58:00.000Z'));
+
+    await service.dispatchOnce(now);
+
+    expect(repository.findOldestWaitingSince).toHaveBeenCalledWith(expect.anything(), now);
+    expect(metrics.recordOutboxLag).toHaveBeenCalledOnce();
+    expect(metrics.recordOutboxLag).toHaveBeenCalledWith(120);
   });
 
   describe('개정 안내 메일', () => {
@@ -436,42 +502,242 @@ describe('AuthMailDispatcherService', () => {
     }
   });
 
-  it('동일 process의 overlapping tick은 두 번째 claim을 시작하지 않는다', async () => {
+  it('집는 단계가 겹치면 두 번째는 집지 않고, 보내는 중에는 남은 자리만큼 더 집는다', async () => {
     vi.useFakeTimers();
-    const { service, repository, emailSender } = createFixture(1_000);
-    let release!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    emailSender.sendPasswordResetCode.mockImplementationOnce(async () => {
-      await pending;
-      return { providerMessageId: 'ses-1' };
-    });
-
-    const first = service.dispatchOnce(now);
+    const { service, repository, emailSender } = createFixture(1_000, false, undefined, 1);
+    let claimed!: (events: unknown[]) => void;
+    repository.claimBatch.mockReturnValueOnce(new Promise((resolve) => (claimed = resolve)));
+    emailSender.sendPasswordResetCode.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve({ providerMessageId: 'ses' }), 900)),
+    );
+    const nothing = {
+      claimedCount: 0,
+      acceptedCount: 0,
+      failedCount: 0,
+      unknownCount: 0,
+      supersededCount: 0,
+    };
     try {
+      const first = service.dispatchOnce(now);
+      await vi.advanceTimersByTimeAsync(0);
+      await expect(service.dispatchOnce(now)).resolves.toEqual(nothing);
+      expect(repository.claimBatch).toHaveBeenCalledOnce();
+
+      claimed([event]);
       await vi.advanceTimersByTimeAsync(0);
       expect(emailSender.sendPasswordResetCode).toHaveBeenCalledOnce();
-      await expect(service.dispatchOnce(now)).resolves.toEqual({
-        claimedCount: 0,
-        acceptedCount: 0,
-        failedCount: 0,
-        unknownCount: 0,
-        supersededCount: 0,
-      });
-      expect(repository.claimBatch).toHaveBeenCalledOnce();
-      release();
-      await expect(first).resolves.toMatchObject({ acceptedCount: 1 });
-      await expect(service.dispatchOnce(now)).resolves.toMatchObject({ acceptedCount: 1 });
+      repository.claimBatch.mockResolvedValueOnce([{ ...event, id: 'mail-2' }]);
+      const second = service.dispatchOnce(now);
+      await vi.advanceTimersByTimeAsync(0);
       expect(repository.claimBatch).toHaveBeenCalledTimes(2);
+
+      // Two batches are on their way now.
+      await expect(service.dispatchOnce(now)).resolves.toEqual(nothing);
+      expect(repository.claimBatch).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(3_000);
+      await expect(first).resolves.toMatchObject({ acceptedCount: 1 });
+      await expect(second).resolves.toMatchObject({ acceptedCount: 1 });
     } finally {
-      release();
-      await Promise.allSettled([first]);
-      service.onModuleDestroy();
+      await service.onModuleDestroy();
       vi.clearAllTimers();
       vi.useRealTimers();
     }
   });
+
+  describe('느린 메일 서버', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it.each([200, 500])(
+      '답이 %dms 걸려도 1분에 요청될 237통을 30초 안에 보낸다',
+      async (afterMs) => {
+        const { service, repository, ids } = createQueueFixture(237, () => ({ afterMs }));
+        service.onApplicationBootstrap();
+
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        expect(eventIdsOf(repository.markAccepted).sort()).toEqual([...ids].sort());
+        await stop(service);
+      },
+    );
+
+    it('모든 답이 발송 제한까지 걸려도 초당 4통을 보내고, 동시에 두 묶음을 넘기지 않는다', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { service, repository, starts, mostOpen } = createQueueFixture(400, () => ({
+        afterMs: 5_000,
+      }));
+      service.onApplicationBootstrap();
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(starts.length).toBeGreaterThanOrEqual(200);
+      expect(mostOpen()).toBe(20);
+      const limits = repository.claimBatch.mock.calls.map(
+        ([, input]) => (input as { limit: number }).limit,
+      );
+      expect(Math.max(...limits)).toBe(10);
+      await stop(service);
+    });
+
+    it('집는 데 걸린 시간이 들쭉날쭉해도 어느 1초에도 한 묶음보다 많이 시작하지 않는다', async () => {
+      const { service, repository, starts } = createQueueFixture(100, () => ({ afterMs: 50 }));
+      const claimNow = repository.claimBatch.getMockImplementation() as AsyncMock;
+      const claimDelays = [900, 0, 700, 0, 300];
+      repository.claimBatch.mockImplementation(async (...args: unknown[]) => {
+        await new Promise((resolve) => setTimeout(resolve, claimDelays.shift() ?? 0));
+        return claimNow(...args);
+      });
+      service.onApplicationBootstrap();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(starts).toHaveLength(100);
+      const gaps = starts.slice(10).map((start, index) => start.at - starts[index]!.at);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(1_000);
+      await stop(service);
+    });
+
+    it('거절과 시간 초과가 섞여도 한 통은 한 번만 보내고 결과도 하나다', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { service, repository, ids, starts } = createQueueFixture(60, (index) => {
+        if (index % 3 === 1) return { afterMs: 5_000 };
+        if (index % 3 === 2) {
+          return { afterMs: 300, error: new SesEmailSenderError('MESSAGE_REJECTED') };
+        }
+        return { afterMs: 200 };
+      });
+      service.onApplicationBootstrap();
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      const third = (rest: number) => ids.filter((_id, index) => index % 3 === rest);
+      expect(starts.map((start) => start.id).sort()).toEqual([...ids].sort());
+      expect(eventIdsOf(repository.markAccepted).sort()).toEqual(third(0).sort());
+      expect(eventIdsOf(repository.markDeliveryFailure, 'UNKNOWN').sort()).toEqual(third(1).sort());
+      expect(eventIdsOf(repository.markDeliveryFailure, 'FAILED').sort()).toEqual(third(2).sort());
+      await stop(service);
+    });
+
+    it('보내는 중인 메일이 다시 집혀도 두 번 보내지 않는다', async () => {
+      const { service, repository, emailSender } = createFixture(5_000, true, undefined, 10);
+      emailSender.sendPasswordResetCode.mockImplementation(
+        () =>
+          new Promise((resolve) => setTimeout(() => resolve({ providerMessageId: 's' }), 3_500)),
+      );
+      repository.claimBatch.mockResolvedValue([]).mockResolvedValueOnce([event]);
+      repository.claimBatch.mockResolvedValueOnce([event]);
+      service.onApplicationBootstrap();
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(repository.claimBatch.mock.calls.length).toBeGreaterThan(2);
+      expect(emailSender.sendPasswordResetCode).toHaveBeenCalledOnce();
+      expect(eventIdsOf(repository.markAccepted)).toEqual(['mail-1']);
+      await stop(service);
+    });
+
+    it('한 통의 결과를 쓰지 못해도 나머지는 끝내고 그 tick은 실패로 남긴다', async () => {
+      const { service, repository } = createQueueFixture(10, () => ({ afterMs: 100 }));
+      const unavailable = new Error('database unavailable');
+      const failFor = (id: string) => (_prisma: unknown, input: { eventId: string }) =>
+        input.eventId === id ? Promise.reject(unavailable) : Promise.resolve(true);
+      repository.markAccepted.mockImplementation(failFor('mail-3'));
+      repository.markDeliveryFailure.mockImplementation(failFor('mail-3'));
+
+      const run = expect(service.dispatchOnce(now)).rejects.toBe(unavailable);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await run;
+
+      expect(new Set(eventIdsOf(repository.markAccepted)).size).toBe(10);
+    });
+
+    it('집기와 결과 쓰기는 한 번에 하나씩 한다', async () => {
+      const { service, repository } = createQueueFixture(40, () => ({ afterMs: 200 }));
+      let open = 0;
+      let mostOpen = 0;
+      for (const work of [repository.claimBatch, repository.markAccepted]) {
+        const answer = (work.getMockImplementation() ?? (() => Promise.resolve(true))) as AsyncMock;
+        work.mockImplementation(async (...args: unknown[]) => {
+          open += 1;
+          mostOpen = Math.max(mostOpen, open);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          open -= 1;
+          return answer(...args);
+        });
+      }
+      service.onApplicationBootstrap();
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(repository.markAccepted).toHaveBeenCalledTimes(40);
+      expect(mostOpen).toBe(1);
+      await stop(service);
+    });
+
+    it('꺼질 때 보내던 메일의 결과를 쓴 뒤에 끝난다', async () => {
+      const { service, repository } = createQueueFixture(5, () => ({ afterMs: 2_000 }));
+      service.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(repository.markAccepted).not.toHaveBeenCalled();
+
+      const closed = service.onModuleDestroy();
+      await vi.advanceTimersByTimeAsync(2_000);
+      await closed;
+
+      expect(repository.markAccepted).toHaveBeenCalledTimes(5);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('결과를 쓰지 못한 채 상한이 지나면 남은 수만 남기고 끝난다', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { service, repository } = createQueueFixture(2, () => ({ afterMs: 100 }));
+      repository.markAccepted.mockReturnValue(new Promise(() => undefined));
+      service.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(1_500);
+
+      let ended = false;
+      const closed = Promise.resolve(service.onModuleDestroy()).then(() => (ended = true));
+      await vi.advanceTimersByTimeAsync(SHUTDOWN_SEND_DRAIN_TIMEOUT_MS - 1);
+      expect(ended).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await closed;
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        '[AuthMailDispatcher] mails still on their way after 6000ms shutdown wait count=2',
+      );
+    });
+  });
+
+  it.each([
+    ['성공', () => Promise.resolve({ providerMessageId: 'ses-1' }), 'accepted'],
+    ['거절', () => Promise.reject(new SesEmailSenderError('MESSAGE_REJECTED')), 'failed'],
+    ['시간 초과', () => new Promise(() => undefined), 'unknown'],
+  ] as const)(
+    '메일 서버 응답 시간을 결과 종류와 함께 남긴다: %s',
+    async (_label, answer, outcome) => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { service, emailSender, metrics } = createFixture();
+      emailSender.sendPasswordResetCode.mockImplementation(answer);
+      try {
+        await service.dispatchOnce(now);
+      } finally {
+        warn.mockRestore();
+      }
+
+      expect(metrics.recordSendDuration).toHaveBeenCalledExactlyOnceWith(
+        outcome,
+        expect.any(Number),
+      );
+    },
+  );
 
   it.each([
     ['성공', false, 'recordSucceeded'],
@@ -494,7 +760,7 @@ describe('AuthMailDispatcherService', () => {
         const other = expected === 'recordFailed' ? 'recordSucceeded' : 'recordFailed';
         expect(backgroundJobMetrics[other]).not.toHaveBeenCalled();
       } finally {
-        service.onModuleDestroy();
+        await stop(service);
         vi.clearAllTimers();
         vi.useRealTimers();
         warn.mockRestore();
