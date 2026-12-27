@@ -197,7 +197,8 @@ container를 지우지 않는다(요청을 받는 쪽을 지울 수 있다).
    응답은 API가 있든 없든 같다([경로와 응답](../../user-host/README.md#경로와-응답) 원본 표의 HTTPS 행). API를 Web보다 먼저
    배포하므로 이때 떠 있는 ingress는 직전 Web 쌍일 수 있다. 외부 smoke는 그 ingress가 '준비 중'으로 닫던 조각
    (`ingress-smoke.mjs` `PREVIOUS_COMING_SOON_SEGMENTS`) 안 경로의 '준비 중'도 받고, 그 ingress에 아직 없던 경로(같은 파일의
-   `previousNotFound` 사례)의 404 화면도 받는다.
+   `previousNotFound` 사례)의 404 화면도 받는다. `deploy`면 이어서 점검 계정으로 로그인 흐름과 운영 화면, 실시간 연결을 본다. 이 단계에서
+   '준비 중'인 운영 화면은 건너뛰고 run 요약에 남긴다([운영 화면 점검](./components/auth/synthetic-accounts.md#운영-화면-점검)).
 6. 성공하면 tag·record job이 deploy image tag와 Release를 남긴다. Release의 `components`는 `미판정`으로 시작한다. Operator가
    evidence를 본 뒤 Release 본문을 고친다. `deploy` 기록의 DB migration 줄에는 host `RESULT=` 줄의 `migrateStarted`(UTC)를
    옮겨 적는다(데이터가 망가졌을 때의 PITR 기준 시각). `rollback`·`maintenance` 기록의 DB 항목은 `해당 없음(이 실행은 DB를
@@ -373,7 +374,8 @@ Web이 먼저 나가면 API가 앞 값으로 모든 Origin을 400으로 거부�
 | `api_realtime_*` metric                               | 연결 수가 늘고 `RealtimeListenDisconnected`·`RealtimeBrowserConnectionFailuresHigh`가 울리지 않음               |
 | 되돌림                                                | Web 기록의 직전 쌍과 API 기록의 직전 묶음이 있고, 직전 쌍이 socket을 닫은 판인지 확인함                         |
 
-연결과 허용 밖 Origin은 checkout에서 아래로 잰다. Ticket은 60초 안에 한 번만 쓸 수 있다. 로그인한 브라우저의 개발자 도구에서
+배포 뒤 smoke와 매시 점검이 연결과 허용 밖 Origin을 자동으로 본다([운영 화면 점검](./components/auth/synthetic-accounts.md#운영-화면-점검)).
+손으로 다시 잴 때는 checkout에서 아래로 잰다. Ticket은 60초 안에 한 번만 쓸 수 있다. 로그인한 브라우저의 개발자 도구에서
 `copy((await (await fetch('/api/realtime/tickets', { method: 'POST' })).json()).ticket)`로 clipboard에만 복사하고 화면이나 기록에 남기지
 않는다. 두 단계의 `problem`이 모두 `null`이면 통과다.
 
