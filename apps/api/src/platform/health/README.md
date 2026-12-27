@@ -14,11 +14,13 @@ mount path, provider 설정과 raw error는 public response에 포함하지 않�
 ## Runtime checks
 
 - `checks/database-health.check.ts`: DB connectivity, DB clock, Prisma migration baseline을 하나의 bounded
-  query로 확인한다.
+  query로 확인한다. 끝나지 않았고 되돌림 표시(`prisma migrate resolve`)도 없는 migration이 하나라도 있으면 준비되지 않은 것이다.
+  표시한 뒤의 순서는 [Database operator scripts](../../../../../infra/database/README.md#release-order)의 실패 처리가 소유한다.
 - `checks/runtime-bootstrap-health.check.ts`: `env`, `mounted-files`, `aws-secrets-manager`가 bootstrap 전에
   만든 secret-free receipt가 존재하는지만 확인한다.
 - `health-observability.service.ts`: readiness outcome/failure code/duration을 bounded metric으로 기록하고
-  상태 전환만 structured log로 남긴다.
+  상태 전환만 structured log로 남긴다. container healthcheck가 30초마다 부른 결과가 이 metric에 쌓이고, 실패만 이어지면
+  `ApiNotReady` 경보가 울린다([운영 관측 runbook](../../../../../infra/observability/runbooks/production-stack.md#경보-대응)).
 - `health-metric.definitions.ts`: HealthModule이 등록하는 readiness counter/histogram definition catalog다.
   Health는 하나의 module/runtime slice이므로 definition은 root에 두고 recorder와 platform adapter를 섞지 않는다.
 

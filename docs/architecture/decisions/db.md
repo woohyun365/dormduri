@@ -128,8 +128,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   SELECT만 더 받는다. 3년이 지난 제재·임시조치 장부의 DELETE와, 신고가 끝나거나 조치가 풀린 뒤 다시 맞추는 재가입 제한(`RegistrationBlock`)의 사유·제재·기한 열 UPDATE, 다시 가입한 계정에 이을 기록(`AccountCarryover`)의 INSERT·DELETE도 worker가 갖는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
   열은 닫힘). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
   `RetentionCase.id`만 읽어 복원 훈련이 행 수를 대조한다. 사람 조회는 secret·
-  content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 실패하거나 되돌린
-  migration이 없는지를 runtime 연결로 보므로 그 두 열만 읽는다(migration 이름·log·checksum은 닫힘). Connection 예산은 role별
+  content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 끝나지 않았고
+  되돌림 표시도 없는 migration이 없는지를 runtime 연결로 보므로 그 두 열만 읽는다(migration 이름·log·checksum은 닫힘). 되돌림 표시가
+  있는 행은 사람이 schema를 정리하고 남긴 기록이고 다시 적용한 뒤에도 남으므로 세지 않는다. Connection 예산은 role별
   pool과 `max_connections` × 0.6 규칙이다([Connection budget](../../../infra/database/README.md#connection-budget)). 관리자 table은 백오피스
   role 둘만 쓴다: `backoffice_runtime`은 감사를 append만 하고, 보존이 끝난 관리자 기록의 폐기·익명화는 백오피스 host에만 credential이
   있는 `backoffice_retention`이 한다. 사용자 API role 셋은 관리자 table 권한이 없어 공개 ingress 뒤 process가 뚫려도 관리자 기록에
