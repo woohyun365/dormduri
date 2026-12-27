@@ -7,7 +7,8 @@ export type Choice<Value extends string> = { readonly value: Value; readonly lab
 
 // A few choices side by side, one of them picked (campus, gender): native radios, so the arrow keys move the choice.
 // On a phone too narrow for all of them (the three campuses under 375px) the last ones take the next row.
-// The picked one has the brand edge, fill and a heavier name besides its dot.
+// The picked one has the brand edge, fill and a heavier name besides its dot. Many or long choices stand one under
+// another (`stacked`). Where the answer is optional, pressing the picked one again takes it back (`onClear`).
 export function ChoiceGroup<Value extends string>({
   label,
   options,
@@ -15,6 +16,9 @@ export function ChoiceGroup<Value extends string>({
   onChange,
   error,
   note,
+  readHint,
+  stacked = false,
+  onClear,
   disabled = false,
   firstRef,
 }: {
@@ -25,6 +29,10 @@ export function ChoiceGroup<Value extends string>({
   error?: string;
   /** A line about the picked choice, read with the group. */
   note?: ReactNode;
+  /** What the group does beyond a usual one, said to a screen reader only. */
+  readHint?: string;
+  stacked?: boolean;
+  onClear?: () => void;
   disabled?: boolean;
   /** The first choice, which takes the focus when the group is missing an answer. */
   firstRef?: Ref<HTMLInputElement>;
@@ -32,7 +40,10 @@ export function ChoiceGroup<Value extends string>({
   const id = useId();
   const errorId = `${id}-error`;
   const noteId = `${id}-note`;
-  const description = [error ? errorId : null, note ? noteId : null].filter(Boolean).join(' ');
+  const readHintId = `${id}-read`;
+  const description = [error ? errorId : null, note ? noteId : null, readHint ? readHintId : null]
+    .filter(Boolean)
+    .join(' ');
   return (
     <fieldset
       role="radiogroup"
@@ -45,7 +56,7 @@ export function ChoiceGroup<Value extends string>({
       <legend id={`${id}-label`} className="mb-2 text-body-sm font-medium">
         {label}
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={stacked ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-2'}>
         {options.map((option, at) => (
           <label
             key={option.value}
@@ -58,6 +69,14 @@ export function ChoiceGroup<Value extends string>({
               value={option.value}
               checked={option.value === value}
               onChange={() => onChange(option.value)}
+              // A radio that is on tells no change when it is pressed again. A pointer still clicks; Space does not, and
+              // left alone it would choose the radio that has just been taken back.
+              onClick={option.value === value ? onClear : undefined}
+              onKeyUp={(event) => {
+                if (event.key !== ' ' || option.value !== value || !onClear) return;
+                event.preventDefault();
+                onClear();
+              }}
               className="size-4 shrink-0 appearance-none rounded-full border border-stroke-neutral bg-layer-default checked:border-4 checked:border-brand-solid focus-visible:focus-ring"
             />
             {option.label}
@@ -66,6 +85,11 @@ export function ChoiceGroup<Value extends string>({
       </div>
       {error ? <FieldError id={errorId}>{error}</FieldError> : null}
       {note ? <div id={noteId}>{note}</div> : null}
+      {readHint ? (
+        <p id={readHintId} className="sr-only">
+          {readHint}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

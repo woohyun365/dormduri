@@ -69,6 +69,10 @@ async function press(name: string) {
   });
 }
 
+/** A reason in the question. */
+const reason = (label: string) => within(question()!).getByRole('radio', { name: label });
+const { HARD_TO_USE, OTHER } = deleteCopy.reason.options;
+
 async function leaveWith(password: string) {
   await askToLeave(password);
   await press(deleteCopy.confirm.submit);
@@ -107,6 +111,54 @@ describe('AccountDeletePageClient', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: deleteCopy.done.home }));
     expect(mockLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the reason the member chose with the password', async () => {
+    mockDelete.mockResolvedValue({
+      ok: true,
+      data: { state: 'DEIDENTIFIED_RETAINED', deletedAt: '2026-12-28T00:00:00.000Z' },
+    });
+    render(<AccountDeletePageClient />);
+
+    await askToLeave('sample-password');
+    fireEvent.click(reason(OTHER));
+    fireEvent.click(reason(HARD_TO_USE));
+    await press(deleteCopy.confirm.submit);
+
+    expect(mockDelete).toHaveBeenCalledExactlyOnceWith('sample-password', 'HARD_TO_USE');
+  });
+
+  it('sends no reason once the chosen one is pressed again', async () => {
+    mockDelete.mockResolvedValue({ ok: false, status: 500, code: undefined });
+    render(<AccountDeletePageClient />);
+
+    await askToLeave('sample-password');
+    fireEvent.click(reason(OTHER));
+    expect(reason(OTHER)).toBeChecked();
+    fireEvent.click(reason(OTHER));
+    expect(reason(OTHER)).not.toBeChecked();
+    await press(deleteCopy.confirm.submit);
+
+    expect(mockDelete).toHaveBeenCalledExactlyOnceWith('sample-password');
+  });
+
+  it('keeps the reason after a wrong password and sends it with the next try', async () => {
+    mockDelete.mockResolvedValue({
+      ok: false,
+      status: 400,
+      code: 'ACCOUNT_DELETION_PASSWORD_MISMATCH',
+    });
+    render(<AccountDeletePageClient />);
+
+    await askToLeave('wrong-password');
+    fireEvent.click(reason(OTHER));
+    await press(deleteCopy.confirm.submit);
+    expect(question()).toBeNull();
+
+    await askToLeave('sample-password');
+    expect(reason(OTHER)).toBeChecked();
+    await press(deleteCopy.confirm.submit);
+    expect(mockDelete).toHaveBeenLastCalledWith('sample-password', 'OTHER');
   });
 
   it('asks once more before asking the service, with the focus on the way back', async () => {

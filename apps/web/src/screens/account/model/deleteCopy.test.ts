@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withdrawalCopy } from '@/screens/safety';
 import { informalSentences } from '@/screens/ui/test-support/userCopyChecks';
 import { deleteCopy } from './deleteCopy';
 
@@ -16,6 +17,11 @@ describe('the season box of leaving the service', () => {
 });
 
 describe('the notices of leaving the service', () => {
+  // A restricted member leaves by asking the operators on another screen (/restricted/withdrawal).
+  it('say the same on signing up again to a restricted member', () => {
+    expect(withdrawalCopy.facts.rejoin).toBe(deleteCopy.facts.rejoin);
+  });
+
   it('are formal', () => {
     const { factsTitle, facts, seasonBlocked, confirm, done } = deleteCopy;
 

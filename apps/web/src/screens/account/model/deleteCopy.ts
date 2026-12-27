@@ -1,10 +1,12 @@
+import type { AccountDeletionReason } from '@repo/account-contract';
 import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of leaving the service (src/screens/account/README.md). What happens afterwards is said as what the
 // service does (Owner 2026-12-09); a member in a season is told why they cannot leave now and when they can
 // (Owner 2026-12-09). Withdrawing from the season is not open to every such member (not after the matching, not
 // with a confirmed roommate: docs/policies/season-participation.md), so the box asks them to check it first and
-// otherwise to leave after the season (Owner 2026-12-13). The words after leaving are the screen's own.
+// otherwise to leave after the season (Owner 2026-12-13). Every member reads the same line on signing up again,
+// whatever their record holds (Owner 2026-12-27). The words after leaving are the screen's own.
 export const deleteCopy = {
   title: '탈퇴하기',
   factsTitle: '탈퇴하면 다음과 같이 처리합니다',
@@ -12,6 +14,7 @@ export const deleteCopy = {
     identity: '닉네임·프로필·생활 패턴을 바로 알아볼 수 없게 처리합니다. 되돌릴 수 없습니다.',
     chats: "주고받은 채팅은 지우지 않으며, 상대에게는 '탈퇴한 사용자'로 표시됩니다.",
     records: '신고·분쟁처럼 법령과 처리방침이 정한 사유가 있으면 필요한 기록을 따로 보관합니다.',
+    rejoin: '다시 가입해도 이용 제한과 차단 기록, 이번 시즌 참여 철회는 이어질 수 있습니다.',
   },
   seasonBlocked: {
     title: '시즌 참여 중에는 탈퇴할 수 없습니다.',
@@ -33,6 +36,21 @@ export const deleteCopy = {
     detail: '탈퇴하면 되돌릴 수 없습니다.',
     cancel: '취소',
     submit: '탈퇴하기',
+  },
+  // Why the member leaves (Owner 2026-12-27), one of eight or none, asked with the question. The service only counts it.
+  reason: {
+    label: '탈퇴하는 이유(선택)',
+    clearHint: '고른 이유를 다시 누르면 해제돼요.',
+    options: {
+      NO_LONGER_NEEDED: '더 이상 필요하지 않아요',
+      RARELY_USED: '자주 쓰지 않아요',
+      NO_SUITABLE_MEMBER: '마음에 맞는 회원이 없어요',
+      HARD_TO_USE: '사용하기 불편해요',
+      FREQUENT_ERRORS: '오류가 자주 생겨요',
+      UNCOMFORTABLE_WITH_MEMBER: '다른 회원 때문에 불편했어요',
+      PRIVACY_CONCERN: '개인정보가 걱정돼요',
+      OTHER: '그 밖의 이유',
+    } satisfies Record<AccountDeletionReason, string>,
   },
   submitting: '탈퇴를 처리하고 있어요.',
   // After leaving, what the service did (every device's login ended) and what stays open (the same school email

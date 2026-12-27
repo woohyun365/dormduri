@@ -1,5 +1,6 @@
 'use client';
 
+import type { AccountDeletionReason } from '@repo/account-contract';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -30,7 +31,8 @@ const PATH = accountPaths.delete;
 // owes reconsent stay (AU-R156: leaving is one of the two ways out of the reconsent screen). The password is checked
 // for being entered here and against the account by the service. '탈퇴하기' only opens the question; its answer sends the
 // request, and the service's answer then closes the question and says where to look
-// (src/screens/account/model/deleteAccount.ts). Once the account is gone the BFF has cleared the cookies, so the
+// (src/screens/account/model/deleteAccount.ts). Why the member leaves is kept here only, over a refused try too, and
+// goes with the request when one is chosen. Once the account is gone the BFF has cleared the cookies, so the
 // session check is cut first and the screen says it is done, with the way to the landing as a full load.
 export default function AccountDeletePageClient() {
   const router = useRouter();
@@ -38,6 +40,7 @@ export default function AccountDeletePageClient() {
   const page = useSignedInPage(session, { path: PATH, allowPendingReconsent: true });
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | undefined>(undefined);
+  const [reason, setReason] = useState<AccountDeletionReason | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -51,7 +54,9 @@ export default function AccountDeletePageClient() {
 
   const send = async (): Promise<DeleteAccountFailure | null> => {
     try {
-      const answer = await accountApi.deleteAccount(password);
+      const answer = await (reason === null
+        ? accountApi.deleteAccount(password)
+        : accountApi.deleteAccount(password, reason));
       return answer.ok ? null : mapDeleteAccountRefusal(answer);
     } catch {
       return { kind: 'network' };
@@ -129,6 +134,7 @@ export default function AccountDeletePageClient() {
       blocked={blocked}
       synthetic={synthetic}
       confirming={confirming}
+      reason={reason}
       submitting={submitting}
       focus={focus}
       onChange={(value) => {
@@ -138,6 +144,7 @@ export default function AccountDeletePageClient() {
         setSynthetic(false);
       }}
       onSubmit={handleSubmit}
+      onReasonChange={setReason}
       onConfirm={() => void handleConfirm()}
       onCancel={handleCancel}
       unreadCount={unreadCount}
