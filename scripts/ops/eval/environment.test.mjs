@@ -135,7 +135,7 @@ test('any other output under the plans root is refused', (t) => {
   ])
     assert.throws(
       () => resolveOutput(`${plans}/${output}`, { repoRoot: checkout }),
-      { code: 'output-location' },
+      { code: 'output-location', message: /: --output must point below .* plan\.md, outside /u },
       output,
     );
 });

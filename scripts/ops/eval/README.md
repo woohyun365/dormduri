@@ -108,8 +108,10 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   따릅니다. 바뀐 파일 목록은 이름 변경으로 짝짓지 않아 옮긴 파일은 옛 경로와 새 경로가 모두 들고, 바뀐 것이 없으면
   빈 목록입니다. 오류는 `failure`(`collect-error`)입니다.
 - 사본 index(`.git/index`)는 `.gitignore`가 무시하지만 index에 든 파일(원래 추적되던 것, `git add -f`로 넣은 것)을 더할
-  때만, 도구 git 디렉터리에 복사해 읽습니다. 없거나 깨졌으면 무엇을 더할지 알 수 없으므로 넘어가지 않고 위 두 명령의
-  오류로 끝냅니다. 입력 적용과 수집은 그때마다 사본 파일을 모두 새로 담아, trial마다 합쳐서 몇 초가 듭니다.
+  때만, 도구 git 디렉터리에 복사해 읽습니다. 항목은 빈 자리에만 더하고, 이미 담은 파일이나 디렉터리와 자리가 겹치는
+  항목은 버려서 그 항목이 사본 파일의 변경을 가리지 않습니다. index가 없거나 깨졌으면 무엇을 더할지 알 수 없으므로
+  넘어가지 않고 위 두 명령의 오류로 끝냅니다. 입력 적용과 수집은 그때마다 사본 파일을 모두 새로 담아, trial마다 합쳐서
+  몇 초가 듭니다.
 - 429: 결과의 `api_error_status`가 429이면 30·60·120초 뒤 같은 이름의 compose project를 다시 띄워
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
 - 비용 상한은 trial 단위입니다. 429로 다시 돈 시도까지 합한 비용(보고하지 못한 시도는 상한)이 상한에 이르면 재시도하지
@@ -168,15 +170,17 @@ encode 꼴은 본문에서 글자 escape의 머리(`\n`·`\r`·`\t`, `\x`, `\u00
 - 산출 diff의 binary 판단은 git(내용과 사본의 `.gitattributes`)을 따르고, 외부 diff와 textconv는 쓰지 않습니다. 사본
   attribute로 text diff가 된 파일은 원래 바이트가 `diff.patch`에 그대로 남고, 반출 전 key 검사가 그 바이트를 봅니다. 사본
   attribute가 diff를 끈 파일은 본문이 빠지고 binary 파일 목록에 경로와 sha256이 남습니다.
-- key 검사가 찾지 못하는 꼴: base64 두 번, gzip 뒤 base64, 거꾸로 적은 것, 앞 24자만 적은 것, `hexdump -C`처럼 줄마다
-  주소나 글자 열의 영문·숫자가 끼는 것, transcript의 JSON 안에 적힌 UTF-16LE 바이트, 32자보다 짧은 key의 encode 꼴입니다.
+- key 검사가 찾지 못하는 꼴: base64 두 번, gzip 뒤 base64, base32, 거꾸로 적은 것, 앞 24자만 적은 것, 바이트를 십진수나
+  `0x` 붙은 수로 늘어놓은 배열, 8진 escape(`\163`), `\u{…}` escape, `hexdump -C`처럼 줄마다 주소나 글자 열의 영문·숫자가
+  끼는 것, transcript의 JSON 안에 적힌 UTF-16LE 바이트, 32자보다 짧은 key의 encode 꼴입니다.
 - 도구 git 디렉터리는 executor와 같은 사용자 권한으로 씁니다. executor가 그 자리를 찾아 고치면 목록이 달라질 수 있습니다.
 - 바뀐 파일 목록에 없는 것: 사본 index에서 뺀 무시 파일(`git add -f` 뒤 `git rm --cached`, 또는 `.git`을 지우고 새로 만든 뒤
   `git add -A`)은 처음부터 더하지 않은 것과 같아 목록에 없습니다. 입력 tree에 있던 무시 파일은 index에서 빼도 고친 것이
   보입니다. 자기 자신까지 무시하는 새 `.gitignore`(예: 한 줄 `*`)를 만들면 그 디렉터리의 새 파일과 그 `.gitignore`가 모두
   목록에 없습니다. 추적되던 파일을 고친 것은 보입니다.
 - 다르게 보이는 것: sparse-checkout이 치운 파일은 지운 파일로 보입니다. 사본 안에 새로 만든 git 저장소는 commit이 있으면
-  디렉터리 이름 하나로 보이고, 없으면 `collect-error`입니다.
+  디렉터리 이름 하나로 보이고, 없으면 `collect-error`입니다. 안쪽 `.git`을 지우면 파일이 보이지만, 무시되는 디렉터리에
+  만들어 `git add -f`로 넣은 저장소는 지운 뒤에도 이름 하나로 보입니다.
 - 바뀐 파일의 Nx project는 산출물 쪽 `project.json`의 이름으로 정합니다. executor가 그 이름을 바꾸면 scope 판정이
   따라갑니다.
 - transcript 모양 검사는 result·init 줄의 수·위치와 `session_id`만 봅니다. 컨테이너 안 process(평가 대상 CLI와 같은 사용자)가

@@ -192,6 +192,15 @@ for (const [name, length, found] of [
       assert.equal(keyFound(text, key), found);
   });
 
+test('a long run of backslashes takes no longer than other text of its length', () => {
+  // One pass over the text takes milliseconds; a pass from each backslash of the run would take many seconds.
+  const text = `${'\\'.repeat(200_000)}!`;
+  const started = performance.now();
+  assert.equal(keyFound(text, KEY), false);
+  assert.equal(keyFound(`${text}${KEY}`, KEY), true);
+  assert.ok(performance.now() - started < 5000);
+});
+
 test('an empty value and a value without letters or digits match no ordinary text', () => {
   assert.equal(keyFound('no key here', ''), false);
   assert.equal(keyFound('no key here', '-'.repeat(40)), false);

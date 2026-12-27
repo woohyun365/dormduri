@@ -224,10 +224,17 @@ const recordGit = ({ repo, gitDir }, args, { input, indexFile } = {}) => {
   return result.stdout;
 };
 
-// The entries of the copy's own index (`ls-files --stage` lines), read from a copy of it in the runner's git directory,
-// so the copy's config has no part in it. They hold the files that .gitignore excludes but the index has (tracked at the
-// base or added with `add -f`). An index that is missing or unreadable is an error: nothing else tells those files. The
-// stages of a merge conflict become one plain entry, since only the paths count here. latin1 keeps every path byte.
+// The `ls-files --stage` lines of an index. latin1 keeps every byte of a path.
+const indexEntries = (record, options) =>
+  recordGit(record, ['ls-files', '--stage', '-z'], options)
+    .toString('latin1')
+    .split('\0')
+    .filter(Boolean);
+
+// The entries of the copy's own index, read from a copy of it in the runner's git directory, so the copy's config has no
+// part in it. They hold the files that .gitignore excludes but the index has (tracked at the base or added with
+// `add -f`). An index that is missing or unreadable is an error: nothing else tells those files. The stages of a merge
+// conflict become one plain entry, since only the paths count here.
 const copyIndexEntries = (record) => {
   const source = join(record.repo, '.git');
   const indexFile = join(record.gitDir, 'copy-index');
@@ -239,21 +246,47 @@ const copyIndexEntries = (record) => {
   } catch (error) {
     throw new InputError(`the index of the copy cannot be read (${error.code})`);
   }
-  const listed = recordGit(record, ['ls-files', '--stage', '-z'], { indexFile });
-  const entries = listed
-    .toString('latin1')
-    .split('\0')
-    .map((entry) => entry.replace(/^(\S+ \S+) [123]\t/u, '$1 0\t'));
-  return Buffer.from(entries.join('\0'), 'latin1');
+  return indexEntries(record, { indexFile }).map((entry) =>
+    entry.replace(/^(\S+ \S+) [123]\t/u, '$1 0\t'),
+  );
+};
+
+const entryPath = (entry) => entry.slice(entry.indexOf('\t') + 1);
+// A directory the index holds as a repository of its own (a gitlink); git looks at no file below such an entry.
+const isRepository = (entry) => entry.startsWith('160000 ');
+// A path and every directory above it.
+const withParents = (path) =>
+  path.split('/').map((_, index, parts) => parts.slice(0, index + 1).join('/'));
+
+// Adds entries to the runner's index, only where nothing is: an entry never takes the place of a file or a directory
+// that the index has. `add -A` then sets every entry to the file on disk: changed, removed and new files alike, and an
+// excluded file only when an entry names it.
+const addEntries = (record, entries) => {
+  const present = indexEntries(record).map(entryPath);
+  const files = new Set(present);
+  const taken = new Set(present.flatMap(withParents));
+  const added = entries.filter((entry) => {
+    const path = entryPath(entry);
+    return !taken.has(path) && !withParents(path).some((parent) => files.has(parent));
+  });
+  recordGit(record, ['update-index', '-z', '--index-info'], {
+    input: Buffer.from(added.map((entry) => `${entry}\0`).join(''), 'latin1'),
+  });
+  recordGit(record, ['add', '-A']);
 };
 
 // Records the copy's files as a tree in the runner's git directory. The index starts anew from the input tree (when
-// there is one) and the copy's index entries, without their marks and file times, and `add -A` then sets every entry to
-// the file on disk: changed, removed and new files alike, and an excluded file only when an entry names it.
+// there is one), and the copy's index only adds paths to it, without their marks and file times. The second pass adds
+// what the files on disk leave room for: an excluded file where the input tree had a file in the way, and a repository
+// in an excluded directory (`add -A` finds any other repository by itself).
 const recordTree = (record, inputTree) => {
   if (inputTree) recordGit(record, ['read-tree', inputTree]);
-  recordGit(record, ['update-index', '-z', '--index-info'], { input: copyIndexEntries(record) });
-  recordGit(record, ['add', '-A']);
+  const entries = copyIndexEntries(record);
+  addEntries(
+    record,
+    entries.filter((entry) => !isRepository(entry)),
+  );
+  addEntries(record, entries);
   return recordGit(record, ['write-tree']).toString('utf8').trim();
 };
 

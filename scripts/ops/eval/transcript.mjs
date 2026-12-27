@@ -108,11 +108,11 @@ export const forbiddenFound = (text, strings) => strings.filter((value) => text.
 // A shorter value has pieces short enough to turn up in ordinary text.
 const ENCODED_KEY_MIN_LENGTH = 32;
 
-// Text as its letters and digits alone, without the heads of character escapes (backslashes and n, r, t, x or u00).
-// Line breaks, quotes, spaces, diff marks, percent signs and the - _ + / of base64 go with the rest, so a value split
-// by them reads as one run.
+// Text as its letters and digits alone, without the heads of character escapes (a backslash and n, r, t, x or u00).
+// Line breaks, quotes, spaces, diff marks, percent signs, further backslashes and the - _ + / of base64 go with the
+// rest, so a value split by them reads as one run.
 const lettersAndDigits = (text) =>
-  text.replace(/\\+(?:[nrt]|x|u00)/gu, '').replace(/[^A-Za-z0-9]+/gu, '');
+  text.replace(/\\(?:[nrt]|x|u00)/gu, '').replace(/[^A-Za-z0-9]+/gu, '');
 
 // What the key leaves in lettersAndDigits of a text that holds it as text, base64 or hex. In base64 a value stands in one
 // of three ways, by the number of bytes before it modulo 3; the characters that mix in a neighbour's bits are left out:

@@ -55,10 +55,16 @@ export function resolveOutput(output, { repoRoot }) {
   if (typeof output !== 'string' || output.trim() === '')
     throw new EvalError('output-required', '--output is required and has no default');
   const absolute = resolve(output.trim());
-  if (inUnitWork(absolute, repoRoot)) return absolute;
   try {
+    if (inUnitWork(absolute, repoRoot)) return absolute;
     return resolveArtifactsDirectory(repoRoot, { KNU_ARTIFACTS_DIR: absolute });
   } catch (error) {
-    throw new EvalError('output-location', error.message.replace('KNU_ARTIFACTS_DIR', '--output'));
+    throw new EvalError(
+      'output-location',
+      error.message.replace(
+        'KNU_ARTIFACTS_DIR must point',
+        '--output must point below the work directory of a plan unit that has its plan.md,',
+      ),
+    );
   }
 }

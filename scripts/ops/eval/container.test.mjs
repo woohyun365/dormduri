@@ -660,6 +660,7 @@ function copyTrial(
   for (const [path, text] of Object.entries({
     '.gitignore': 'dist\nkept.log\n',
     'kept.log': 'tracked although ignored\n',
+    'apps/x/logs/kept.log': 'tracked although ignored\n',
     'apps/x/project.json': '{"name":"x"}\n',
     'apps/x/a.txt': 'base a\n',
     'apps/x/b.txt': 'base b\n',
@@ -670,7 +671,7 @@ function copyTrial(
   const copyGit = (...args) => git(repo, ...args);
   copyGit('init', '--quiet');
   copyGit('add', '-A');
-  copyGit('add', '-f', 'kept.log');
+  copyGit('add', '-f', 'kept.log', 'apps/x/logs/kept.log');
   copyGit('commit', '--quiet', '-m', 'base');
   const command = (name, options, input) => {
     const run = spawnSync(
@@ -728,6 +729,21 @@ test('collect lists the work of a trial and reports none for an idle one', (t) =
     runPlans: [],
   });
 });
+
+// A repository of its own in a directory of the copy.
+const nestedRepository = (copy, path, { commit = true } = {}) => {
+  const directory = join(copy.repo, path);
+  copy.write(`repo/${path}/in.txt`, 'nested\n');
+  git(directory, 'init', '--quiet');
+  if (!commit) return;
+  git(directory, 'add', '-A');
+  git(directory, 'commit', '--quiet', '-m', 'nested');
+};
+// An index entry written by hand; mode 160000 says that the path is a repository of its own.
+const writeIndexEntry = (copy, mode, path) => {
+  const id = copy.git('rev-parse', 'HEAD:apps/x/a.txt');
+  copy.git('update-index', '--add', '--replace', '--cacheinfo', `${mode},${id},${path}`);
+};
 
 // What an executor (or a tool it runs) may leave in the copy's .git or in HOME. The report equals the one of the same
 // work in a copy nobody touched.
@@ -828,6 +844,18 @@ for (const [name, options] of [
       after: (copy) => copy.git('config', 'core.repositoryformatversion', '99'),
     },
   ],
+  [
+    'an index entry of a repository in place of a tracked directory',
+    { after: (copy) => writeIndexEntry(copy, '160000', 'apps/x') },
+  ],
+  [
+    'an index entry of a file in place of a directory with an excluded file',
+    { after: (copy) => writeIndexEntry(copy, '100644', 'apps/x/logs') },
+  ],
+  [
+    'an index entry below an excluded file that is tracked',
+    { after: (copy) => writeIndexEntry(copy, '100644', 'kept.log/in') },
+  ],
 ])
   test(`collect reports the same with ${name}`, (t) => {
     const plain = copyTrial(t, { forced: options.forced });
@@ -902,6 +930,43 @@ for (const [name, options, expected] of [
   [
     'leaves out an ignored file that was added with add -f and removed again',
     { forced: true, after: ({ repo }) => rmSync(join(repo, 'apps/x/dist'), { recursive: true }) },
+    WORK,
+  ],
+  [
+    'lists an ignored file added with add -f in a directory that took the place of a file',
+    {
+      after: (copy) => {
+        rmSync(join(copy.repo, 'apps/x/a.txt'));
+        copy.write('repo/apps/x/a.txt/dist', 'forced\n');
+        copy.git('add', '-f', 'apps/x/a.txt/dist');
+      },
+    },
+    [WORK[0], 'apps/x/a.txt/dist=x', WORK[1], WORK[2]],
+  ],
+  [
+    'lists the files of a repository that was added to the index and has lost its .git',
+    {
+      after: (copy) => {
+        nestedRepository(copy, 'apps/x/sub');
+        copy.git('add', '-A');
+        rmSync(join(copy.repo, 'apps/x/sub/.git'), { recursive: true });
+      },
+    },
+    [...WORK, 'apps/x/sub/in.txt=x'],
+  ],
+  [
+    'lists a repository in an ignored directory added with add -f by its directory',
+    {
+      after: (copy) => {
+        nestedRepository(copy, 'dist/sub');
+        copy.git('add', '-f', 'dist/sub');
+      },
+    },
+    [...WORK, 'dist/sub=null'],
+  ],
+  [
+    'lists nothing for the index entry of a repository that is not there',
+    { after: (copy) => writeIndexEntry(copy, '160000', 'apps/x/sub') },
     WORK,
   ],
   [
@@ -981,7 +1046,17 @@ for (const [name, options, reason] of [
     { forced: true, after: ({ repo }) => rmSync(join(repo, '.git'), { recursive: true }) },
     /index of the copy.*ENOENT/u,
   ],
-  ['the index of the copy is broken', { after: BROKEN_INDEX }, /index file smaller than expected/u],
+  ['the index of the copy is broken', { after: BROKEN_INDEX }, /^git ls-files failed: /u],
+  [
+    'a repository in the copy has no commit, whatever the index says of it',
+    {
+      after: (copy) => {
+        nestedRepository(copy, 'apps/x/sub', { commit: false });
+        writeIndexEntry(copy, '160000', 'apps/x/sub');
+      },
+    },
+    /^git add failed: /u,
+  ],
   [
     'no --git-dir is given',
     { collectOptions: () => ({ 'git-dir': undefined }) },
@@ -1010,7 +1085,7 @@ for (const [name, options, reason] of [
   });
 
 for (const [name, prepare, reason] of [
-  ['is broken', BROKEN_INDEX, /index file smaller than expected/u],
+  ['is broken', BROKEN_INDEX, /^git ls-files failed: /u],
   ['is missing', ({ repo }) => rmSync(join(repo, '.git/index')), /index of the copy.*ENOENT/u],
 ])
   test(`apply-inputs is an error when the index of the copy ${name}`, (t) => {
