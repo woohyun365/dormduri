@@ -64,6 +64,7 @@ describe('backoffice earlier accounts contract', () => {
     ]) {
       expect(accepts({ accounts: [{ ...account, ...changed }] })).toBe(false);
     }
+    expect(accepts({ accounts: [account], total: 1 })).toBe(false);
   });
 
   it.each([

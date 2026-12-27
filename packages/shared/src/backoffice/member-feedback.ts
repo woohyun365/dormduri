@@ -22,7 +22,7 @@ const memberFeedbackPeriodSchema = z
     endsOn: z.iso.date(),
     total: z.number().int().min(MEMBER_FEEDBACK_MIN_PERIOD_TOTAL),
     choices: z.array(z.strictObject({ choice: codeSchema, count: shownCountSchema })),
-    /** Null when every choice is shown by itself. */
+    /** Null when no choice has too few answers to show. A choice nobody picked is left out. */
     smallChoicesTotal: shownCountSchema.nullable(),
   })
   .refine(({ startsOn, endsOn }) => startsOn <= endsOn, {

@@ -64,4 +64,24 @@ describe('member feedback contract', () => {
   ])('refuses %s', (_, changed) => {
     expect(withPeriod(changed)).toBe(false);
   });
+
+  it.each(['한 줄 의견', 'no_longer_needed', 'member@school.test', ''])(
+    'refuses %j where a code belongs',
+    (text) => {
+      const [first, ...others] = period.choices;
+      expect(withPeriod({ choices: [{ ...first, choice: text }, ...others] })).toBe(false);
+      expect(accepts({ surveys: [{ ...survey, survey: text }] })).toBe(false);
+      expect(accepts({ surveys: [{ ...survey, question: text }] })).toBe(false);
+    },
+  );
+
+  it('refuses an unknown field at every level', () => {
+    const [first, ...others] = period.choices;
+    const unknown = { note: '글' };
+    expect(accepts({ surveys: [survey] })).toBe(true);
+    expect(accepts({ surveys: [survey], ...unknown })).toBe(false);
+    expect(accepts({ surveys: [{ ...survey, ...unknown }] })).toBe(false);
+    expect(withPeriod(unknown)).toBe(false);
+    expect(withPeriod({ choices: [{ ...first, ...unknown }, ...others] })).toBe(false);
+  });
 });

@@ -108,7 +108,7 @@ export const backofficeUserSanctionsResponseSchema = z.strictObject({
 /**
  * The measures of accounts the member withdrew before that the suggested steps count: their kind, state and times, never
  * the reason, the severity or a note (operator-access.md OA-R12). An account without such a measure is not named. The
- * API records the read.
+ * account withdrawn last and the newest measure come first. The API records the read.
  */
 export const backofficeEarlierAccountsResponseSchema = z.strictObject({
   accounts: z.array(
