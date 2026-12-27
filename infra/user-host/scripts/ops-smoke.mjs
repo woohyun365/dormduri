@@ -52,7 +52,8 @@ const ITEM_LABELS = Object.freeze({
   'foreign-origin': '허용 밖 Origin 거부',
 });
 
-// 요청 하나, 연결 뒤 거부를 기다리는 시간은 realtime-smoke.mjs가 정한다. 전체 상한은 매시 점검 job의 5분 안에 든다.
+// 요청 하나의 제한 시간, 다시 해 보기 전에 쉬는 시간, 점검 전체의 상한이다. 전체 상한은 매시 점검 job의 5분 안에 든다. 연결 뒤 거부를
+// 기다리는 시간은 realtime-smoke.mjs가 정한다.
 export const REQUEST_TIMEOUT_MS = 10_000;
 export const RETRY_DELAY_MS = 3_000;
 export const BUDGET_MS = 120_000;

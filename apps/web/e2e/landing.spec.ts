@@ -78,8 +78,9 @@ test.describe('Landing public experience', () => {
     await expect(actions.first()).toBeVisible();
     for (const action of await actions.all()) {
       const box = await action.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(44);
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      // The browser can measure a 44px box as 43.99997.
+      expect(box?.width).toBeGreaterThanOrEqual(44 - 0.01);
+      expect(box?.height).toBeGreaterThanOrEqual(44 - 0.01);
     }
 
     const signUp = page.locator('#hero a[href="/signup"]');

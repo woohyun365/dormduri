@@ -462,6 +462,7 @@ Host는 지금 묶음 조각에 가입 허용 목록 판정(`AUTH_SIGNUP_MODE`)�
   [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와 대조한다. 값은 기록하지 않는다.
 - 외부 smoke 실패: deploy job이 기록의 직전 묶음으로 `rollback`을 보낸다. 직전 묶음이 없거나 host가 그 rollback을 받지 않으면
   (가입 판정 전 묶음으로의 되돌림 거부 `signup-gate-missing` 포함) `maintenance`로 API를 내린다(공개 법적 문서는 Web의 마지막 성공본). 결과는 run 요약의 `recovered:` 줄이다.
+  운영 화면 줄의 실패는 [운영 화면 점검 실패](./components/auth/synthetic-accounts.md#운영-화면-점검-실패)의 분류로 원인을 본다.
 - Host는 바뀌었는데 `tag`나 `record` job이 실패했거나 `record`가 403으로 실패했으면 Web 단계 배포의
   [실패 대응](./web-stage-deploy.md#실패-대응)과 같이 Re-run failed jobs, 그다음 실행 종류별 재전송으로 기록과 host를 맞춘다.
 - 결과 줄 없이 끝난 command(`TimedOut`·`Cancelled` 등): CD는 외부 smoke·자동 되돌림·단계 기록을 건너뛴다. 관측 단계는 상한 안에서

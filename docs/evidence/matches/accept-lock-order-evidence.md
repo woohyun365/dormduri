@@ -2,7 +2,7 @@
 
 > **Audience:** human-to-human portfolio, onboarding, and engineering discussion reference.
 > 이 문서는 매칭 lock 규칙의 owner가 아닙니다. 현재 transaction·lock 불변 조건은
-> [Matches module README](../../../apps/api/src/matches/README.md#transaction-and-concurrency-invariants), 매칭 상태 정책은
+> [Matches module README](../../../apps/api/src/matching/matches/README.md#transaction-and-concurrency-invariants), 매칭 상태 정책은
 > [Matching lifecycle](../../policies/matching-lifecycle.md)이 소유합니다.
 
 같은 참가자가 걸린 매칭 수락이 동시에 들어올 때 생긴 교착(deadlock)의 문제, 측정 방법, 원인, 대안, 수정 전후 측정을
@@ -28,7 +28,7 @@
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 --reporter=verbose \
-  test/integration/matches/matches.integration.spec.ts -t "accept에서도|엇갈린 accept"
+  test/integration/matching/matches/matches.integration.spec.ts -t "accept에서도|엇갈린 accept"
 ```
 
 - 테스트 시간: vitest verbose 출력의 case별 시간입니다. 요청 생성 2건과 동시 수락 2건, 결과 조회를 포함합니다.
