@@ -22,6 +22,17 @@ export class AuthMailMetricsService {
     );
   }
 
+  /** From the start of a send to the mail server's answer or the send limit. */
+  recordSendDuration(outcome: 'accepted' | 'failed' | 'unknown', durationSeconds: number) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.observeHistogram({
+        name: 'api_auth_mail_send_duration_seconds',
+        labels: { outcome },
+        value: durationSeconds,
+      }),
+    );
+  }
+
   recordOutboxLag(lagSeconds: number) {
     recordDomainMetricSafely(this.domainMetrics, (metrics) =>
       metrics.setGauge({
