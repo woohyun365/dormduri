@@ -29,6 +29,7 @@ const meta = {
     onSubmit: fn(),
     onConfirm: fn(),
     onCancel: fn(),
+    unreadCount: 3,
     palette: 'dark',
   },
   argTypes: { palette: { control: 'radio', options: ['auto', 'dark', 'light'] } },

@@ -1,7 +1,7 @@
 import { AUTH_ACCOUNT_RESTRICTED_CODE } from '@repo/account-contract';
 import type { AccountResult } from './account-result';
 import { authApi } from './client';
-import { tellRestrictedRefusal } from './restricted-refusal';
+import { checkingSession, loginChange, tellRestrictedRefusal } from './restricted-refusal';
 
 /** How long the session check behind a refused call may take, as long as the pages' own check. */
 export const SESSION_RENEWAL_TIMEOUT_MS = 3_000;
@@ -17,6 +17,8 @@ export const sessionUnconfirmed = {
 // call's own BFF route answers 401 once that cookie expired, while the login itself still holds. So a 401 asks the
 // session check once, which renews the cookies, and makes the call again when the check says signed in; the 401 stands
 // only when the check says signed out. A check that could not answer, or took too long, leaves `sessionUnconfirmed`.
+// A call refused while this tab changes its login (a password change) is made again with the new cookies instead, each
+// time it happens: a check on the ended login would clear them.
 // A call refused because the account is suspended or banned is told to the page's session check, whichever call it was;
 // any other 403 is the caller's alone.
 export async function withSessionRenewal<T>(
@@ -34,11 +36,22 @@ async function renewed<T>(
   call: () => Promise<AccountResult<T>>,
   signal: AbortSignal | undefined,
 ): Promise<AccountResult<T>> {
-  const first = await call();
-  if (first.ok || first.status !== 401) return first;
-  const check = await checkSession(signal);
-  if (check === 'authenticated') return call();
-  return check === 'unauthenticated' ? first : sessionUnconfirmed;
+  let answer = await call();
+  let checked = false;
+  while (!answer.ok && answer.status === 401) {
+    const change = loginChange();
+    if (change) {
+      await change;
+    } else {
+      if (checked) return answer;
+      const check = await checkingSession(() => checkSession(signal));
+      if (check === 'unauthenticated') return answer;
+      if (check === 'unavailable') return sessionUnconfirmed;
+      checked = true;
+    }
+    answer = await call();
+  }
+  return answer;
 }
 
 async function checkSession(signal: AbortSignal | undefined) {

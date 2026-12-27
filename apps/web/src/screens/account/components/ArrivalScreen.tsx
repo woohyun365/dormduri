@@ -15,13 +15,13 @@ import {
   pictureCardPage,
   RevisionNoticeBand,
   ServiceBar,
+  serviceBarWidth,
 } from '@/screens/ui/frame';
 import { activityCopy } from '@/screens/ui/model/activityCopy';
 import { toRevisionLines } from '@/screens/ui/model/revisionNotices';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityBarLinks, serviceRoute } from '@/screens/ui/nav';
 import { arrivalCopy } from '../model/arrivalCopy';
-import { accountGroupWidth } from './AccountFrame';
 
 export type LogoutState = 'idle' | 'pending' | 'failed';
 
@@ -51,7 +51,7 @@ export function ArrivalScreen({
   palette?: AuthPalette;
   /** The unread notifications the bar's bell shows. */
   unreadCount?: number;
-  /** A notice band under the bar, given the bar column's width classes. */
+  /** A notice band under the bar, given the bar's width classes. */
   topNotice?: (width: string) => ReactNode;
   /** A notice window over the screen. */
   overlay?: ReactNode;
@@ -64,11 +64,10 @@ export function ArrivalScreen({
     <div {...root} className={`${className} flex min-h-svh flex-col`}>
       <RevisionNoticeBand lines={toRevisionLines(revisionNotices)} inner={bandInner} />
       <ServiceBar
-        width={barWidth}
         homeHref={AUTH_ARRIVAL_PATH}
         actions={<ActivityBarLinks unreadCount={unreadCount} />}
       />
-      <PageTitleFocus value={focusTitle}>{topNotice?.(barWidth)}</PageTitleFocus>
+      <PageTitleFocus value={focusTitle}>{topNotice?.(serviceBarWidth)}</PageTitleFocus>
       <main className={pictureCardPage}>
         <PictureCard picture={moveInPicture()}>
           <h1
@@ -102,10 +101,8 @@ export function ArrivalScreen({
   );
 }
 
-// The bar's column, from lg the account group's width: the logo stands where it does on the account pages, and each line
-// of the revision band over it fits on one line (Owner 2026-12-14).
-const barWidth = `max-w-110 ${accountGroupWidth}`;
-const bandInner = `mx-auto box-content px-gutter lg:px-10 ${barWidth}`;
+// The bar's column, so each line of the revision band over it fits on one line from lg (Owner 2026-12-14).
+const bandInner = `mx-auto box-content px-gutter lg:px-10 ${serviceBarWidth}`;
 
 // The notices, the one activity page the card holds (Owner 2026-12-16): the others open from the bar and the member's hub.
 function NoticesLink() {
