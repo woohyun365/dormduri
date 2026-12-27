@@ -62,6 +62,24 @@ export class SupportTicketsController {
     return this.tickets.detail(session, ticketId, requestId);
   }
 
+  /** An open inquiry asks this on its own to learn whether it moved. */
+  @Get(':ticketId/state')
+  @RequirePermission('admin:support:read', { background: true })
+  state(@Param('ticketId', SupportTicketIdPipe) ticketId: string) {
+    return this.tickets.state(ticketId);
+  }
+
+  /** The detail again, which an open inquiry reads on its own once it moved. */
+  @Get(':ticketId/latest')
+  @RequirePermission('admin:support:read', { background: true })
+  latest(
+    @CurrentSession() session: AdminRequestSession,
+    @Param('ticketId', SupportTicketIdPipe) ticketId: string,
+    @RequestId() requestId: string,
+  ) {
+    return this.tickets.detail(session, ticketId, requestId);
+  }
+
   @Post(':ticketId/replies')
   @RequirePermission('admin:support:reply')
   @HttpCode(200)

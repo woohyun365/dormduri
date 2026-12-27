@@ -67,6 +67,8 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /legal/requests/:requestId/cancel': 'admin:legal:edit',
   'GET /support/tickets': 'admin:support:read',
   'GET /support/tickets/:ticketId': 'admin:support:read',
+  'GET /support/tickets/:ticketId/state': 'admin:support:read+background',
+  'GET /support/tickets/:ticketId/latest': 'admin:support:read+background',
   'POST /support/tickets/:ticketId/replies': 'admin:support:reply',
   'POST /support/tickets/:ticketId/resolve': 'admin:support:reply',
   'GET /appeals': 'admin:appeal:decide',

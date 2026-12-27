@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_ACTIVITY_HEADER } from '@/bff/session-activity';
-import { postBff, SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from './bff-client';
+import { postBff, readBff, SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from './bff-client';
 
 const fetchMock = vi.fn<typeof fetch>();
 const activity = vi.fn();
@@ -78,6 +78,27 @@ describe('postBff', () => {
     });
   });
 
+  it('says the connection was lost when a success breaks off, and not that when it cannot be read', async () => {
+    const brokenOff = new ReadableStream({
+      start(stream) {
+        stream.enqueue(new TextEncoder().encode('{"ticket":'));
+        stream.error(new TypeError('network error'));
+      },
+    });
+    fetchMock.mockResolvedValueOnce(new Response(brokenOff, { status: 200 }));
+    expect(await postBff('/api/access/requests')).toEqual({
+      ok: false,
+      status: 0,
+      code: 'network_error',
+    });
+    fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 200 }));
+    expect(await postBff('/api/access/requests')).toEqual({
+      ok: false,
+      status: 200,
+      code: 'upstream_invalid',
+    });
+  });
+
   it('announces a closed session when the BFF answers 401 session_required', async () => {
     fetchMock.mockResolvedValueOnce(answer(401, { error: { code: 'session_required' } }, false));
     expect(await postBff('/api/auth/passkeys/options')).toEqual({
@@ -99,5 +120,26 @@ describe('postBff', () => {
       code: 'network_error',
     });
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('readBff', () => {
+  it('gives up a read that is never answered, which postBff does not', async () => {
+    const timer = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timer.signal);
+    fetchMock.mockImplementation(
+      (_path, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error));
+        }),
+    );
+    const read = readBff('/api/access/requests');
+    timer.abort(new DOMException('timed out', 'TimeoutError'));
+    expect(await read).toEqual({ ok: false, status: 0, code: 'network_error' });
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(15_000);
+
+    void postBff('/api/access/requests');
+    expect(fetchMock.mock.lastCall![1]?.signal).toBeUndefined();
+    timeout.mockRestore();
   });
 });

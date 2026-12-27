@@ -135,6 +135,8 @@ const reportedMemberSchema = z.strictObject({
     MAJOR: sanctionStepKindSchema,
     CRITICAL: sanctionStepKindSchema,
   }),
+  /** How many measures of accounts the member withdrew before the suggested steps count; left out when there are none. */
+  earlierMeasureCount: z.number().int().min(1).optional(),
 });
 
 /** One report as the operator decides it; the API records the read. Both members are ids, without name or email. */

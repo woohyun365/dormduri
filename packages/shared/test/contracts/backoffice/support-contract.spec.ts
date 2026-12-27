@@ -14,6 +14,7 @@ import {
   backofficeSupportTicketQueueResponseSchema,
   backofficeSupportTicketReplyRequestSchema,
   backofficeSupportTicketResolveRequestSchema,
+  backofficeSupportTicketStateResponseSchema,
 } from '@repo/shared/backoffice';
 import { supportTicketCategorySchema } from '@repo/shared/support';
 
@@ -183,6 +184,15 @@ describe('backoffice support ticket contract', () => {
     expect(parsesDetail({ message: { senderUserId: 'user-1' } })).toBe(false);
     expect(parsesDetail({ message: { operatorDisplayName: '운영 A' } })).toBe(false);
     expect(parsesDetail({ ticket: { privacyRequestDueAt: DUE } })).toBe(false);
+  });
+
+  it('the check of an open ticket refuses anything the member wrote or that names them', () => {
+    const state = { status: 'WAITING_OPERATOR', statusChangedAt: TIME };
+    expect(backofficeSupportTicketStateResponseSchema.parse(state)).toEqual(state);
+    for (const extra of [{ subject: '제목' }, { messages: [] }, { requesterUserId: 'user-1' }])
+      expect(
+        backofficeSupportTicketStateResponseSchema.safeParse({ ...state, ...extra }).success,
+      ).toBe(false);
   });
 
   it('a reply, resolve or close answers with the state only', () => {

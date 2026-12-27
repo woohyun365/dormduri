@@ -66,7 +66,8 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   감사·session 행의 FK 검사는 기다리지 않는다(credential 행을 잡고 감사 행을 쓰는 재인증과 엇갈려도 deadlock이 없다). 로그인 route 전체는 process 안에서 분당 30번으로 막는다.
 - Session token은 32 byte 불투명 값이고 DB에는 SHA-256 hash만 둔다. 15분 동안 요청이 없거나 로그인 뒤 8시간이 지나면
   끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할
-  회수와 비밀번호 변경·재설정은 바로 끝낸다.
+  회수와 비밀번호 변경·재설정은 바로 끝낸다. 요청마다 마지막 활동 시각을 옮기되, 화면이 스스로 보내는 요청의 route
+  (`@RequirePermission(…, { background: true })`)는 옮기지 않는다. 만료 판정과 권한은 다른 route와 같다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
   승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 금칙어의 추가·수정, 회원의 학업 변경 기회 열기, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
   code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정과 신고 없는 조치 가운데 이용 정지·영구정지, 제재의 취소·변경(이의의 결정으로 하는 것도 같음), 이용이 제한된 회원의 탈퇴 실행은 재인증을 요구한다(`OA-R4`).
@@ -94,7 +95,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   그 업무 module이다.
 - 회원 개인정보(`column-classes.csv`의 content 열과 회원 메일·닉네임)를 응답에 담는 route는 `TargetViewAudit.open`(`src/audit/target-view-audit.ts`) 안에서
   대상을 읽고, 받은 기록 함수를 응답 전에 부른다. 감사 행(`TARGET_VIEW`, 대상 종류·id, 업무 목적 code)이
-  실패하면 읽기도 rollback되고 응답하지 않는다. 같은 운영자의 열람은 한 번에 하나씩 세고, 지난 1시간 대상 열람이 30건을 넘으면 그 뒤 열람마다 commit이 끝난 다음
+  실패하면 읽기도 rollback되고 응답하지 않는다. 같은 운영자의 열람은 한 번에 하나씩 세고, 지난 1시간에 연 서로 다른 대상(대상 id가 없는 행은 하나씩)이 30건을 넘으면 그 뒤 열람마다 commit이 끝난 다음
   `backoffice_security_events_total{event="bulk_target_view"}`가 늘고 경보 `BackofficeBulkTargetView`가 울린다(`OA-R12`). 대상
   종류는 `SUPPORT_TICKET`·`REPORT_CASE`·`USER_ACCOUNT`이고 다른 종류는 그것을 여는 module이 enum과 함께 더한다. RRPD 열람은 `TARGET_VIEW` 대신 자기
   감사 행과 `RetentionAccessLog`로 남고, 같은 1시간 30건 event를 연 대상 수로 센다(§12).
@@ -283,6 +284,9 @@ pnpm backoffice-api:test:integration:prepared
 - 상세(`GET /support/tickets/:ticketId`): 회원의 글을 주므로 `TargetViewAudit.open` 안에서 읽는다(§4). 업무 목적은
   `SUPPORT_HANDLING`이고 이의 신청이면 `APPEAL_REVIEW`다. 운영자 답변의 이름은 답변이 가리키는 감사 행의 계정에서 읽고, 3년이 지나 감사
   행이 지워졌으면 비어 있다.
+- 열어 둔 문의: 화면이 스스로 부르는 route가 둘이고 활동으로 세지 않는다(§3). `GET /support/tickets/:ticketId/state`는 상태와
+  `statusChangedAt`만 주어 열람 감사를 쓰지 않는다. 그 시각이 바뀌었을 때 부르는 `GET /support/tickets/:ticketId/latest`는 상세와
+  같은 응답이고 열람 행을 남긴다.
 - 읽은 뒤 바뀐 문의: 상세와 쓰기 응답이 `statusChangedAt`을 주고, 답변·해결·닫기 요청은 그 값을 `expectedStatusChangedAt`으로 돌려보낸다.
   그 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면 `conflict`다.
 - 쓰기: 한 Read Committed transaction에서 감사 행 → library 함수 → 회원 알림 순서로 쓴다. 읽은 상태가 그사이 바뀌었거나 이미 끝난

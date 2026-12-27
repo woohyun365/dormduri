@@ -136,6 +136,24 @@ describe('target-view audit and the bulk view signal (OA-R7, OA-R12)', () => {
     expect(await bulkViews()).toBe(before + 1);
   });
 
+  it('counts a target opened again once, and every search on its own (OA-R12)', async () => {
+    const heavy = await inviteOperator(test, owner, 'again-viewer@backoffice.test');
+    const before = await bulkViews();
+    const busy = viewOf(heavy);
+    for (let index = 0; index < 31; index += 1) await view(busy);
+    expect(await rowsFor(busy.targetId)).toHaveLength(31);
+    expect(await bulkViews()).toBe(before);
+
+    const search = () =>
+      audit.open(test.prisma, (_tx, _recordView, recordEmptyLookup) =>
+        recordEmptyLookup({ actor: busy.actor, purpose: 'NICKNAME_REVIEW' }),
+      );
+    for (let index = 0; index < 29; index += 1) await search();
+    expect(await bulkViews()).toBe(before);
+    await search();
+    expect(await bulkViews()).toBe(before + 1);
+  });
+
   it('counts two views opened at once one after the other, so the 31st raises one event', async () => {
     const heavy = await inviteOperator(test, owner, 'twice-viewer@backoffice.test');
     for (let index = 0; index < 29; index += 1) await view(viewOf(heavy));

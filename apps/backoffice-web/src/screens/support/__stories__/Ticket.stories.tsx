@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { activeAppealOperator, measureAppealTicket } from '../../../ui/__stories__/appeal-fixtures';
-import { answerBff, bffFailure } from '../../../ui/__stories__/bff-stub';
+import { answerBff, bffFailure, bffWaiting } from '../../../ui/__stories__/bff-stub';
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import {
   activeSupportOperator,
@@ -17,6 +17,9 @@ import { TicketScreen } from '../TicketScreen';
 
 const repliesPath = `/api/support/tickets/${ticketOpen.ticket.id}/replies` as const;
 const resolvePath = `/api/support/tickets/${ticketOpen.ticket.id}/resolve` as const;
+const readPath = `/api/support/tickets/${ticketOpen.ticket.id}/read` as const;
+const statePath = `/api/support/tickets/${ticketOpen.ticket.id}/state` as const;
+const latestPath = `/api/support/tickets/${ticketOpen.ticket.id}/latest` as const;
 const ANSWERED_AT = '2026-12-01T01:04:00.000Z';
 const moved = (status: string) => ({
   ticketId: ticketOpen.ticket.id,
@@ -24,6 +27,27 @@ const moved = (status: string) => ({
   closedAt: status === 'WAITING_USER' ? null : ANSWERED_AT,
   statusChangedAt: ANSWERED_AT,
 });
+
+const WROTE_AGAIN_AT = '2026-12-01T01:02:10.000Z';
+/** The inquiry once the member wrote again. */
+const wroteAgain: typeof ticketOpen = {
+  ticket: { ...ticketOpen.ticket, status: 'WAITING_OPERATOR', statusChangedAt: WROTE_AGAIN_AT },
+  messages: [
+    ...ticketOpen.messages,
+    {
+      id: 'wrote-again',
+      senderType: 'USER',
+      operatorDisplayName: null,
+      body: '방금 다시 여니 결과가 잠깐 보였다가 사라졌어요.',
+      createdAt: WROTE_AGAIN_AT,
+    },
+  ],
+};
+const answerWroteAgain = () =>
+  answerBff({
+    [statePath]: { status: wroteAgain.ticket.status, statusChangedAt: WROTE_AGAIN_AT },
+    [latestPath]: wroteAgain,
+  });
 
 const meta = {
   title: 'Support/Ticket',
@@ -86,10 +110,50 @@ export const Answered: Story = {
 
 /** The inquiry moved since it was read: nothing was sent and the written answer stays. */
 export const MovedSince: Story = {
-  beforeEach: () => answerBff({ [repliesPath]: bffFailure(409, 'conflict') }),
+  beforeEach: () =>
+    answerBff({ [repliesPath]: bffFailure(409, 'conflict'), [readPath]: wroteAgain }),
   play: async (context) => {
     await send(context);
+    await context.canvas.findByText('방금 다시 여니 결과가 잠깐 보였다가 사라졌어요.');
+  },
+};
+
+/** A tab that is seen again asks at once, so the story does not wait ten seconds. */
+const check = () => document.dispatchEvent(new Event('visibilitychange'));
+
+const arrive: Play = async (context) => {
+  await typeAnswer(context);
+  check();
+  await context.canvas.findByRole('button', { name: '새 글 1건 보기' });
+};
+
+/** The member wrote again while the inquiry is open: it is drawn by itself, under the answer that is being written. */
+export const NewMessage: Story = { beforeEach: answerWroteAgain, play: arrive };
+
+/** Sending over a message the operator did not go to stops once and says so. */
+export const NewMessageHeldBack: Story = {
+  beforeEach: answerWroteAgain,
+  play: async (context) => {
+    await arrive(context);
+    await context.userEvent.click(context.canvas.getByRole('button', { name: '답변 보내기' }));
     await context.canvas.findByText(/새 내용이 있어 보내지 않았습니다/u);
+  },
+};
+
+export const Refreshing: Story = {
+  beforeEach: () => answerBff({ [readPath]: bffWaiting() }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: '새로고침' }));
+  },
+};
+
+/** The check cannot go on: the screen says that new messages may be missing. */
+export const CheckFailing: Story = {
+  beforeEach: () => answerBff({ [statePath]: bffFailure(403, 'permission_denied') }),
+  play: async (context) => {
+    await typeAnswer(context);
+    check();
+    await context.canvas.findAllByText(/새 글을 확인하지 못하고 있습니다/u);
   },
 };
 
@@ -138,6 +202,11 @@ export const LeaveConfirm: Story = {
 
 export const Narrow: Story = {
   args: { detail: ticketAppeal },
+  globals: { viewport: { value: 'mobile390' } },
+};
+
+export const NarrowNewMessage: Story = {
+  ...NewMessage,
   globals: { viewport: { value: 'mobile390' } },
 };
 

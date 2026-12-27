@@ -8,8 +8,8 @@ import { activeMemberAccountWhere } from '../../accounts/records/account-records
 const PASSWORD_CHANGED_MAIL_EXPIRY_MS = 24 * 60 * 60 * 1_000;
 // Revision notice mails become available five per second, counted over every notice still queued: a
 // version's mails start the second after the last queued notice mail, so versions noticed by one sweep do
-// not add up their rates. The dispatcher claims in availableAt order, up to its batch size each tick (20
-// a second by default), so while it keeps up a verification mail queued meanwhile goes out in the next tick.
+// not add up their rates. The dispatcher claims up to its batch size each tick (8 a second by default) and takes
+// every other mail before a revision notice, so a verification mail queued meanwhile does not wait behind them.
 const LEGAL_REVISION_NOTICE_MAILS_PER_SECOND = 5;
 
 export type LegalRevisionNoticeOutboxInput = {
