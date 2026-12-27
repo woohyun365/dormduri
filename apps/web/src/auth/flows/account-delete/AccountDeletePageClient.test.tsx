@@ -73,6 +73,15 @@ async function press(name: string) {
 const reason = (label: string) => within(question()!).getByRole('radio', { name: label });
 const { HARD_TO_USE, OTHER } = deleteCopy.reason.options;
 
+/**
+ * Waits for a question that closed to give its history entry back (useBackDismiss): that return comes later, and one
+ * opened before it would close with it.
+ */
+async function entryGivenBack() {
+  await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
+  await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
+}
+
 async function leaveWith(password: string) {
   await askToLeave(password);
   await press(deleteCopy.confirm.submit);
@@ -84,12 +93,10 @@ describe('AccountDeletePageClient', () => {
     sessionIs();
   });
 
-  // The question holds a history entry (useBackDismiss) and gives it back as it closes: that return comes later, so
-  // each case waits for it instead of leaving it to the next one.
+  // Each case waits for the return of its question's entry instead of leaving it to the next one.
   afterEach(async () => {
     cleanup();
-    await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
-    await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
+    await entryGivenBack();
     vi.clearAllMocks();
   });
 
@@ -154,6 +161,7 @@ describe('AccountDeletePageClient', () => {
     fireEvent.click(reason(OTHER));
     await press(deleteCopy.confirm.submit);
     expect(question()).toBeNull();
+    await entryGivenBack();
 
     await askToLeave('sample-password');
     expect(reason(OTHER)).toBeChecked();

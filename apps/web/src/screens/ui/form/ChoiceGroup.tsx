@@ -8,7 +8,7 @@ export type Choice<Value extends string> = { readonly value: Value; readonly lab
 // A few choices side by side, one of them picked (campus, gender): native radios, so the arrow keys move the choice.
 // On a phone too narrow for all of them (the three campuses under 375px) the last ones take the next row.
 // The picked one has the brand edge, fill and a heavier name besides its dot. Many or long choices stand one under
-// another (`stacked`). Where the answer is optional, pressing the picked one again takes it back (`onClear`).
+// another (`stacked`), two by two on a phone on its side. Where the answer is optional, pressing the picked one again takes it back (`onClear`).
 export function ChoiceGroup<Value extends string>({
   label,
   options,
@@ -56,7 +56,13 @@ export function ChoiceGroup<Value extends string>({
       <legend id={`${id}-label`} className="mb-2 text-body-sm font-medium">
         {label}
       </legend>
-      <div className={stacked ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-2'}>
+      <div
+        className={
+          stacked
+            ? 'flex flex-col gap-1.5 on-side:grid on-side:grid-cols-2'
+            : 'flex flex-wrap gap-2'
+        }
+      >
         {options.map((option, at) => (
           <label
             key={option.value}

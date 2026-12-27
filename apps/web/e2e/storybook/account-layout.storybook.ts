@@ -108,6 +108,46 @@ for (const viewport of [
   });
 }
 
+// A phone on its side: the reasons stand two by two and the answers side by side, so four reasons are read without
+// scrolling and the rest are reached under them (Owner 2026-12-27). The smallest phones keep both answers under the
+// browser's bars too, with a row of reasons above them (all but its last line at 232).
+for (const { width, height, whole, seen = 1 } of [
+  { width: 667, height: 331, whole: 4 },
+  { width: 750, height: 342, whole: 4 },
+  { width: 844, height: 340, whole: 4 },
+  { width: 667, height: 290, whole: 4 },
+  { width: 640, height: 256, whole: 2 },
+  { width: 568, height: 232, whole: 2, seen: 0.9 },
+]) {
+  test(`reasons and both answers of the question before leaving are on the screen at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/iframe.html?id=account-page-delete--reason-chosen&viewMode=story');
+    const dialog = page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    const answersStay = async () => {
+      for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit]) {
+        const answer = dialog.getByRole('button', { name });
+        await expect(answer).toBeInViewport({ ratio: 1 });
+        expect((await answer.boundingBox())?.height, name).toBeGreaterThanOrEqual(44);
+        // Nothing lies over it: a list that does not keep to its own place would.
+        await answer.click({ trial: true });
+      }
+    };
+    const reasons = Object.values(deleteCopy.reason.options);
+    await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
+    for (const reason of reasons.slice(0, whole))
+      await expect(dialog.locator('label', { hasText: reason }), reason).toBeInViewport({
+        ratio: seen,
+      });
+    await answersStay();
+    const last = dialog.locator('label', { hasText: reasons.at(-1)! });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await answersStay();
+  });
+}
+
 // A desktop screen enlarged to 400%: the title and the answers fill it, so the whole question scrolls and the list is
 // not pressed to nothing between them.
 test('each reason and answer of the question before leaving can be read at 320×256', async ({

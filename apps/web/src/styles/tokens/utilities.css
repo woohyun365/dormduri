@@ -332,6 +332,11 @@
    on its side. A window over the screen spends less of it on its title and the room above it there. */
 @custom-variant short (@media (max-height: 20rem));
 
+/* A phone on its side, also a small one under the browser's bars: low, and wide enough for two columns. Lower still, a
+   list has no line left between a title and the answers. No phone is this low upright. After `short`, which it takes
+   the place of where both hold. */
+@custom-variant on-side (@media (min-width: 35rem) and (min-height: 13.5rem) and (max-height: 30rem));
+
 /* Large text on a phone: with the browser's text at 200% a 390px screen is only 12rem wide, and every space, icon and
    button counted in rem doubles with the words and pushes them out. Inside data-spacing="steady" (the spacing context of
    knu.resolver.json, under the same width) the words still grow and the rest keeps the size it has at 100%. No phone is

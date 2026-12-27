@@ -126,7 +126,8 @@ export function usePageRead<T>(
       if (leaves) forget(kept);
       setHeld((current) => {
         const mine = current.from === read && current.state.status === 'ready' ? current : null;
-        if (mine && ask.quiet && mine.kept === undefined) return mine;
+        const told = current.state.status === 'ready' && current.state.failed;
+        if (mine && ask.quiet && mine.kept === undefined && !told) return mine;
         if (!mine || leaves || (typeof mine.kept === 'number' && mine.kept !== memoryLogin())) {
           return { from: read, state: { status: 'unavailable', refusal } };
         }
@@ -165,13 +166,25 @@ export function usePageRead<T>(
   }, [state, unchecked, failed, retrying]);
   useEffect(() => () => waiting.current.splice(0).forEach((give) => give(null)), []);
 
-  /** Reads again. A last value under a failure stays with it until this read succeeds. */
+  // Whether a failure stands over the value as it is drawn now: a save asks when it is answered, and the failure may have
+  // come after it went out.
+  const failing = useRef(false);
+  useLayoutEffect(() => {
+    failing.current = failed;
+  });
+
+  /**
+   * Reads again. A last value under a failure stays with it until this read succeeds. One read meanwhile stays too:
+   * whoever asks may have started from the failure before it.
+   */
   const retry = useCallback(() => {
-    setHeld((current) =>
-      current.from === read && current.state.status === 'ready' && current.state.failed
+    setHeld((current) => {
+      if (current.from !== read || current.state.status !== 'ready')
+        return { from: read, state: loading };
+      return current.state.failed
         ? { ...current, state: { ...current.state, retrying: true } }
-        : { from: read, state: loading },
-    );
+        : current;
+    });
     setAsk(({ attempt }) => ({ attempt: attempt + 1, quiet: false }));
   }, [read]);
 
@@ -193,15 +206,17 @@ export function usePageRead<T>(
 
   /**
    * Puts what an action answered into the value on the page, unless another read has taken its place, and into what the
-   * tab keeps, also after the page was left. `kept` is for a page that shows more than the next one starts with.
+   * tab keeps, also after the page was left. `kept` is for a page that shows more than the next one starts with. Under a
+   * failure the page is read again behind it: the failure leaves when that succeeds.
    */
   const change = useCallback(
     (next: (value: T) => T, kept = next) => {
       if (shows.current) changes.current += 1;
       amend(keep, kept, login);
       put(next);
+      if (failing.current) readAgain();
     },
-    [keep, login, put],
+    [keep, login, put, readAgain],
   );
 
   /**
