@@ -1,9 +1,9 @@
 import type { Prisma } from '@repo/database/client';
 import type { AuthSecurityEventType } from '@repo/database/enums';
-import { forgetArchiveJobAuthSubjectTx } from '#compliance/retention/archive-jobs/archive-job.repository.js';
 import {
   buildJobMetadata,
   buildVaultAad,
+  forgetArchiveJobAuthSubjectTx,
   readArchiveJobAuthSubject,
   toVaultJson,
 } from '#compliance/retention/archive-jobs/archive-job.payload.js';

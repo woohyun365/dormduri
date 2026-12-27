@@ -19,11 +19,6 @@ export const blockListRecordSelect = {
   blockedUser: {
     select: {
       ...memberRefSelectFields,
-      displayIdentity: {
-        select: {
-          nickname: true,
-        },
-      },
     },
   },
 } as const;

@@ -154,7 +154,6 @@ export default defineConfig([
     files: [
       'test/operations/reference-data/reference-seed-scripts.spec.ts',
       'test/operations/reference-data/reference-seed-sql-export.spec.ts',
-      'test/integration/support/integration-db.ts',
     ],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',

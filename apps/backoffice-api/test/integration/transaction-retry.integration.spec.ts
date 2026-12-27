@@ -44,12 +44,15 @@ describe('backoffice transactions', () => {
 
   it('COMMIT 때 드러난 직렬화 충돌도 다시 시도해 둘 다 끝난다', async () => {
     const written = [signal(), signal()] as const;
+    const winnerCommitted = signal();
     const before = await prisma.supportFaqArticle.count();
     let attempts = 0;
     // Each counts what the other adds, and both have written before either commits, so PostgreSQL refuses one COMMIT.
-    const addCounted = (own: 0 | 1, other: 0 | 1) =>
-      prisma.serializable(async (tx) => {
+    // The retry reads only after the winner's COMMIT has returned: a slow COMMIT would make it lose once more.
+    const addCounted = async (own: 0 | 1, other: 0 | 1) => {
+      const counted = await prisma.serializable(async (tx) => {
         attempts += 1;
+        if (attempts > 2) await winnerCommitted.promise;
         const seen = await tx.supportFaqArticle.count();
         await tx.supportFaqArticle.create({
           data: { category: 'OTHER', question: `question ${own}`, answer: 'answer' },
@@ -58,6 +61,9 @@ describe('backoffice transactions', () => {
         await written[other].promise;
         return seen;
       });
+      winnerCommitted.resolve();
+      return counted;
+    };
 
     const seen = await Promise.all([addCounted(0, 1), addCounted(1, 0)]);
 
