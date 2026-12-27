@@ -485,3 +485,147 @@ tests:
       - eval_time: 60m
         alertname: NotificationMailDeliveryFailing
         exp_alerts: []
+  # 준비 상태: 30초마다 하나씩 센다. 5분까지 성공하고 그 뒤 실패만 하면 7분(2분 창에서 성공이 사라짐)에서 1분 뒤인 8분에 울린다.
+  # 12분 30초에 다시 성공하면 그친다.
+  - interval: 30s
+    input_series:
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="success"}'
+        values: '0+1x10 10x13 11+1x20'
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="failure"}'
+        values: '_x11 1+1x13 14x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: ApiNotReady
+        exp_alerts:
+          - exp_labels: { severity: critical, service: api }
+            exp_annotations:
+              summary: API가 떠 있지만 준비 상태 확인이 약 3분 동안 실패만 했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 12m
+        alertname: ApiNotReady
+        exp_alerts:
+          - exp_labels: { severity: critical, service: api }
+            exp_annotations:
+              summary: API가 떠 있지만 준비 상태 확인이 약 3분 동안 실패만 했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 13m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: ApiNotReady
+        exp_alerts: []
+  # 시작한 뒤 한 번도 준비되지 않은 API는 성공 series가 없어도 울린다.
+  - interval: 30s
+    input_series:
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="failure"}'
+        values: '1+1x20'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ApiNotReady
+        exp_alerts:
+          - exp_labels: { severity: critical, service: api }
+            exp_annotations:
+              summary: API가 떠 있지만 준비 상태 확인이 약 3분 동안 실패만 했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+  # 무중단 배포: 옛 API가 성공하는 동안 준비 전인 새 API의 실패가 섞여 보이고, 작업을 넘긴 뒤에는 새 API의 counter가 처음부터 이어진다.
+  - interval: 30s
+    input_series:
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="success"}'
+        values: '500+1x9 _x2 512 _ 513 514 1+1x20'
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="failure"}'
+        values: '_x10 4 9 _ 14 _x2 15x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ApiNotReady
+        exp_alerts: []
+  # 끊는 배포: 옛 API가 5분에 멈추고 새 API가 1분 동안 준비되지 않다가 성공하면 울리지 않는다.
+  - interval: 30s
+    input_series:
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="success"}'
+        values: '500+1x10 stale _x2 1+1x20'
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="failure"}'
+        values: '_x11 3 18 30x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiNotReady
+        exp_alerts: []
+  # 실패가 잦아도 2분 안에 성공이 하나씩 있으면 울리지 않는다.
+  - interval: 30s
+    input_series:
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="success"}'
+        values: '0 0 0 1 1 1 2 2 2 3 3 3 4 4 4 5 5 5 6 6 6 7 7 7 8'
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="failure"}'
+        values: '0 1 2 2 3 4 4 5 6 6 7 8 8 9 10 10 11 12 12 13 14 14 15 16 16'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ApiNotReady
+        exp_alerts: []
+  # API가 내려가 지표가 끊기면 이 경보는 울리지 않는다(ApiMetricsTargetDown이 맡는다).
+  - interval: 30s
+    input_series:
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="success"}'
+        values: '0+1x10 stale'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: ApiNotReady
+        exp_alerts: []

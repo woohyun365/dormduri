@@ -70,6 +70,7 @@ const trackedPrometheusQueryMetricFamilies = [
   'api_db_table_dead_tuple_ratio',
   'api_db_table_dead_tuples',
   'api_exceptions_total',
+  'api_health_readiness_total',
   'api_http_request_duration_seconds_bucket',
   'api_http_request_in_flight',
   'api_http_requests_total',
