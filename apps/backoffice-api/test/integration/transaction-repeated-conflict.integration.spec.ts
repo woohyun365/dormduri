@@ -34,7 +34,7 @@ describe('a backoffice save that meets several conflicts', () => {
       select: { id: true },
     });
 
-  it('세 번 이어 충돌해도 네 번째에 새로 읽어 저장한다', async () => {
+  it('거듭 충돌해도 새로 읽어 저장한다', async () => {
     const before = await prisma.supportFaqArticle.count();
     let attempts = 0;
 

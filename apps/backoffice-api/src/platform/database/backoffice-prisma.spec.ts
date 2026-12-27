@@ -65,7 +65,7 @@ describe('BackofficePrismaClient.serializable', () => {
     expect(await outcome).toBe('saved');
   });
 
-  it('충돌이 끝나지 않으면 모두 1.55초까지만 기다리고 그 오류로 끝난다', async () => {
+  it('충돌이 끝나지 않으면 정한 상한까지만 기다리고 그 오류로 끝난다', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(1);
     const last = conflict();
     const starts = attemptsOf(prisma, [...Array.from({ length: 5 }, conflict), last]);
@@ -78,7 +78,7 @@ describe('BackofficePrismaClient.serializable', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('시도 하나가 오래 걸리면 세 번까지만 시도해 요청 시간을 넘기지 않는다', async () => {
+  it('시도 하나가 오래 걸리면 늦은 시도를 시작하지 않아 요청 시간을 넘기지 않는다', async () => {
     let attempts = 0;
     vi.spyOn(prisma, '$transaction').mockImplementation(async () => {
       attempts += 1;
