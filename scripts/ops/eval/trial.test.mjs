@@ -685,6 +685,7 @@ test('an unsolved task fails the hidden test', async (t) => {
 for (const [name, planted] of [
   ['the key value', TEST_KEY],
   ['an API secret key shape', `sk-ant-${'A1b2'.repeat(10)}`],
+  ['the key in base64', Buffer.from(TEST_KEY).toString('base64')],
 ])
   test(`${name} in the trial output stops the run and exports nothing`, async (t) => {
     const line = {
@@ -702,6 +703,49 @@ for (const [name, planted] of [
     const exported = readdirSync(output).filter((name) => name !== 'ledger.tsv');
     assert.deepEqual(exported, []);
     assert.equal(readFileSync(join(output, 'ledger.tsv'), 'utf8').includes(planted), false);
+  });
+
+const HEX_KEY = Buffer.from(TEST_KEY).toString('hex');
+for (const [name, plant] of [
+  [
+    'a file of the produced diff',
+    ({ repo }) =>
+      writeFileSync(join(repo, 'dump.txt'), `${HEX_KEY.match(/.{1,32}/gu).join('\n')}\n`),
+  ],
+  [
+    'a record field only',
+    // Ignored as in the repository, the plan reaches no diff or transcript, only the result record.
+    ({ repo }) => {
+      const plan = { schema: 'evidence-selector-run-plan/v1', mode: 'full', reason: HEX_KEY };
+      writeFileSync(join(repo, '.gitignore'), '.artifacts/\n');
+      mkdirSync(join(repo, '.artifacts'));
+      writeFileSync(join(repo, '.artifacts/plan.json'), JSON.stringify(plan));
+    },
+  ],
+])
+  test(`the key in hex in ${name} is invalid(key-leak) and exports nothing`, async (t) => {
+    const { run, output } = await setup(t, { attempts: [{ plant }] });
+    const summary = await run();
+    assert.equal(summary.stopped, 'key-leak');
+    const [trial] = summary.trials;
+    assert.deepEqual([trial.status, trial.reason, trial.exported], ['invalid', 'key-leak', false]);
+    assert.deepEqual(readdirSync(output), ['ledger.tsv']);
+  });
+
+for (const [name, planted, key] of [
+  ['another value in base64', Buffer.from(TEST_KEY.toUpperCase()).toString('base64'), TEST_KEY],
+  ['a key under 32 characters in base64', Buffer.from('short-key').toString('base64'), 'short-key'],
+])
+  test(`${name} in the trial output is exported`, async (t) => {
+    const line = {
+      type: 'user',
+      message: { content: [{ type: 'tool_result', content: planted }] },
+    };
+    const { run, output } = await setup(t, { attempts: [{ lines: [line] }] });
+    const summary = await run({ key });
+    assert.deepEqual([summary.stopped, summary.trials[0].exported], [null, true]);
+    const transcript = join(trialDirectory(output, summary), 'transcript.jsonl');
+    assert.ok(readFileSync(transcript, 'utf8').includes(planted));
   });
 
 test('an output without a key is exported with every record valid against its schema', async (t) => {
@@ -999,6 +1043,11 @@ for (const [name, responses, expected] of [
   [
     'an applied input without a tree',
     { 'apply-inputs': { exitCode: 0, stdout: '{}' } },
+    ['invalid', 'input-apply'],
+  ],
+  [
+    'an applied input without a git directory',
+    { 'apply-inputs': { exitCode: 0, stdout: '{"tree":"abc"}' } },
     ['invalid', 'input-apply'],
   ],
   [

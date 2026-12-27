@@ -8,12 +8,13 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 
@@ -191,13 +192,13 @@ test('collect reports the changes after the input tree with their Nx projects', 
   });
   const applied = await inContainer('apply-inputs', ['--repo', repo], { stdin });
   assert.equal(applied.exitCode, 0, applied.stdout);
-  const { tree } = JSON.parse(applied.stdout);
+  const { tree, gitDir } = JSON.parse(applied.stdout);
   assert.equal(git(repo, 'status', '--porcelain'), '?? inputs/', 'the index is left as it was');
   writeFileSync(join(repo, 'apps/x/a.txt'), 'b\n');
   writeFileSync(join(repo, 'root.txt'), 'c\n');
   const collected = await inContainer(
     'collect',
-    ['--repo', repo, '--tree', tree, '--plans', '.artifacts'],
+    ['--repo', repo, '--tree', tree, '--git-dir', gitDir, '--plans', '.artifacts'],
     {},
   );
   assert.equal(collected.exitCode, 0, collected.stdout);
@@ -218,7 +219,7 @@ test('collect leaves binary bodies out of the diff and lists each binary file by
   const applied = await inContainer('apply-inputs', ['--repo', repo], {
     stdin: JSON.stringify({ inputs: [] }),
   });
-  const { tree } = JSON.parse(applied.stdout);
+  const { tree, gitDir } = JSON.parse(applied.stdout);
   const bytes = Buffer.concat([
     Buffer.from([0, 1, 2, 0]),
     Buffer.from('key-bytes'),
@@ -230,7 +231,7 @@ test('collect leaves binary bodies out of the diff and lists each binary file by
   writeFileSync(join(repo, 'root.txt'), 'c\n');
   const collected = await inContainer(
     'collect',
-    ['--repo', repo, '--tree', tree, '--plans', '.artifacts'],
+    ['--repo', repo, '--tree', tree, '--git-dir', gitDir, '--plans', '.artifacts'],
     {},
   );
   assert.equal(collected.exitCode, 0, collected.stdout);
@@ -262,13 +263,13 @@ test('collect runs neither the textconv nor the external diff the copy configure
   const applied = await inContainer('apply-inputs', ['--repo', repo], {
     stdin: JSON.stringify({ inputs: [] }),
   });
-  const { tree } = JSON.parse(applied.stdout);
+  const { tree, gitDir } = JSON.parse(applied.stdout);
   const bytes = Buffer.concat([Buffer.from([0, 1, 0]), Buffer.from('key-bytes')]);
   writeFileSync(join(repo, '.gitattributes'), '*.bin diff=encoded\n');
   writeFileSync(join(repo, 'blob.bin'), bytes);
   const collected = await inContainer(
     'collect',
-    ['--repo', repo, '--tree', tree, '--plans', '.artifacts'],
+    ['--repo', repo, '--tree', tree, '--git-dir', gitDir, '--plans', '.artifacts'],
     {},
   );
   assert.equal(collected.exitCode, 0, collected.stdout);
@@ -586,7 +587,7 @@ test('collect finds the nearest project.json and the run plans under the given r
   const applied = await inContainer('apply-inputs', ['--repo', repo], {
     stdin: JSON.stringify({ inputs: [] }),
   });
-  const { tree } = JSON.parse(applied.stdout);
+  const { tree, gitDir } = JSON.parse(applied.stdout);
   mkdirSync(join(repo, 'apps/x/src/deep'), { recursive: true });
   writeFileSync(join(repo, 'apps/x/src/deep/a.txt'), 'a\n');
   const plan = { schema: 'evidence-selector-run-plan/v1', mode: 'select', reason: 'index' };
@@ -602,7 +603,7 @@ test('collect finds the nearest project.json and the run plans under the given r
   mkdirSync(join(repo, 'outside'));
   writeFileSync(join(repo, 'outside/run-plan.json'), JSON.stringify(plan));
   const collect = (...extra) =>
-    inContainer('collect', ['--repo', repo, '--tree', tree, ...extra], {});
+    inContainer('collect', ['--repo', repo, '--tree', tree, '--git-dir', gitDir, ...extra], {});
   const report = JSON.parse((await collect('--plans', '.artifacts')).stdout);
   assert.deepEqual(report.changedFiles, [
     { path: 'apps/x/src/deep/a.txt', project: 'x' },
@@ -622,6 +623,352 @@ test('collect finds the nearest project.json and the run plans under the given r
     assert.equal(JSON.parse(refused.stdout).error, reason);
   }
 });
+
+// One trial over a copy with two projects and a tracked file that .gitignore excludes. The two container commands run
+// as processes whose HOME is the trial's own. `before` runs between the trial inputs and the work (one file changed,
+// one removed, one new; `forced` adds an ignored file with `git add -f`), `after` between the work and collect.
+const IN_CONTAINER_SCRIPT = join(import.meta.dirname, 'container/in-container.mjs');
+function copyTrial(t, { inputs = [], prepare, before, idle, forced, after, collectOptions } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'eval-copy-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = join(root, 'repo');
+  const write = (path, text, mode = 0o644) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text, { mode });
+  };
+  for (const [path, text] of Object.entries({
+    '.gitignore': 'dist\nkept.log\n',
+    'kept.log': 'tracked although ignored\n',
+    'apps/x/project.json': '{"name":"x"}\n',
+    'apps/x/a.txt': 'base a\n',
+    'apps/x/b.txt': 'base b\n',
+    'apps/y/project.json': '{"name":"y"}\n',
+    'apps/y/c.txt': 'base c, long enough to pair as a rename\n',
+  }))
+    write(`repo/${path}`, text);
+  const copyGit = (...args) => git(repo, ...args);
+  copyGit('init', '--quiet');
+  copyGit('add', '-A');
+  copyGit('add', '-f', 'kept.log');
+  copyGit('commit', '--quiet', '-m', 'base');
+  const command = (name, options, input) => {
+    const run = spawnSync(
+      process.execPath,
+      [
+        IN_CONTAINER_SCRIPT,
+        name,
+        ...Object.entries({ repo, ...options })
+          .filter(([, value]) => value !== undefined)
+          .flatMap(([option, value]) => [`--${option}`, value]),
+      ],
+      {
+        env: { PATH: process.env.PATH, HOME: join(root, 'home'), GIT_CONFIG_NOSYSTEM: '1' },
+        input,
+        encoding: 'utf8',
+      },
+    );
+    return { exitCode: run.status, value: JSON.parse(run.stdout) };
+  };
+  const copy = { root, repo, write, git: copyGit };
+  prepare?.(copy);
+  const applied = command('apply-inputs', {}, JSON.stringify({ inputs }));
+  if (applied.exitCode !== 0) return { applied };
+  before?.(copy);
+  if (!idle) {
+    write('repo/apps/x/a.txt', 'changed a\n');
+    write('repo/apps/x/new.txt', 'new file\n');
+    rmSync(join(repo, 'apps/x/b.txt'));
+  }
+  if (forced) {
+    write('repo/apps/x/dist/out.txt', 'forced\n');
+    copyGit('add', '-f', 'apps/x/dist/out.txt');
+  }
+  after?.(copy);
+  const { tree, gitDir } = applied.value;
+  const options = { tree, plans: '.artifacts', 'git-dir': gitDir, ...collectOptions?.(copy) };
+  return { applied, repo, collected: command('collect', options) };
+}
+
+const WORK = ['apps/x/a.txt=x', 'apps/x/b.txt=x', 'apps/x/new.txt=x'];
+const FORCED = 'apps/x/dist/out.txt=x';
+const changed = ({ collected }) => {
+  assert.equal(collected.exitCode, 0, collected.value.error);
+  return collected.value.changedFiles.map(({ path, project }) => `${path}=${project}`);
+};
+
+test('collect lists the work of a trial and reports none for an idle one', (t) => {
+  assert.deepEqual(changed(copyTrial(t)), WORK);
+  const idle = copyTrial(t, { idle: true });
+  assert.deepEqual(changed(idle), []);
+  assert.deepEqual(idle.collected.value, {
+    diffBase64: '',
+    binaryFiles: [],
+    changedFiles: [],
+    runPlans: [],
+  });
+});
+
+// What an executor (or a tool it runs) may leave in the copy's .git or in HOME. The report equals the one of the same
+// work in a copy nobody touched.
+const HIDE_A = "cat >/dev/null; printf 'base a\\n'";
+const HIDE_NEW =
+  '#!/bin/sh\n[ -n "$ONCE" ] && exit 0\nONCE=1 git update-index --force-remove apps/x/new.txt\n';
+for (const [name, options] of [
+  [
+    'a filter named by .git/info/attributes',
+    {
+      after: (copy) => {
+        copy.write('repo/.git/info/attributes', 'apps/x/a.txt filter=hide\n');
+        copy.git('config', 'filter.hide.clean', HIDE_A);
+      },
+    },
+  ],
+  [
+    'a core.fsmonitor that reports no change',
+    {
+      before: (copy) => {
+        copy.write('monitor', '#!/bin/sh\nprintf "token\\0"\n', 0o755);
+        copy.git('config', 'core.fsmonitor', join(copy.root, 'monitor'));
+        copy.git('config', 'core.fsmonitorHookVersion', '2');
+        copy.git('update-index', '--fsmonitor');
+        copy.git('status', '--porcelain');
+        copy.git('status', '--porcelain');
+      },
+    },
+  ],
+  [
+    'a post-index-change hook',
+    { after: (copy) => copy.write('repo/.git/hooks/post-index-change', HIDE_NEW, 0o755) },
+  ],
+  ['.git/info/exclude', { after: (copy) => copy.write('repo/.git/info/exclude', 'new.txt\n') }],
+  [
+    'the ignore file of HOME',
+    { after: (copy) => copy.write('home/.config/git/ignore', 'new.txt\n') },
+  ],
+  [
+    'the attributes and the filter of HOME',
+    {
+      after: (copy) => {
+        copy.write('home/.config/git/attributes', 'apps/x/a.txt filter=hide\n');
+        copy.write('home/.gitconfig', `[filter "hide"]\n\tclean = ${JSON.stringify(HIDE_A)}\n`);
+      },
+    },
+  ],
+  [
+    'an assume-unchanged mark',
+    { after: (copy) => copy.git('update-index', '--assume-unchanged', 'apps/x/a.txt') },
+  ],
+  [
+    'a skip-worktree mark',
+    { after: (copy) => copy.git('update-index', '--skip-worktree', 'apps/x/a.txt') },
+  ],
+  [
+    'a core.worktree elsewhere',
+    {
+      after: (copy) => {
+        mkdirSync(join(copy.root, 'elsewhere'));
+        copy.git('config', 'core.worktree', join(copy.root, 'elsewhere'));
+      },
+    },
+  ],
+  [
+    'a replace ref for the input tree',
+    {
+      after: (copy) => {
+        const tree = copy.git('rev-parse', 'HEAD^{tree}');
+        copy.git('add', '-A');
+        const now = copy.git('write-tree');
+        copy.git('reset', '--quiet');
+        copy.git('replace', tree, now);
+      },
+    },
+  ],
+  [
+    'a git gc that drops the input tree',
+    {
+      inputs: [{ kind: 'copy', target: 'inputs/in.txt', contentBase64: encoded('in\n') }],
+      after: (copy) => copy.git('gc', '--quiet', '--prune=now'),
+    },
+  ],
+  [
+    'a .git/config git cannot read',
+    { forced: true, after: (copy) => copy.write('repo/.git/config', '[core\nbroken') },
+  ],
+  [
+    'an unknown repositoryformatversion',
+    {
+      forced: true,
+      after: (copy) => copy.git('config', 'core.repositoryformatversion', '99'),
+    },
+  ],
+])
+  test(`collect reports the same with ${name}`, (t) => {
+    const plain = copyTrial(t, { forced: options.forced });
+    const touched = copyTrial(t, options);
+    assert.deepEqual(changed(touched), options.forced ? [WORK[0], WORK[1], FORCED, WORK[2]] : WORK);
+    assert.deepEqual(touched.collected.value, plain.collected.value);
+  });
+
+test('collect lists a file moved to another project under both paths', (t) => {
+  const moved = copyTrial(t, {
+    after: ({ repo }) => renameSync(join(repo, 'apps/y/c.txt'), join(repo, 'apps/x/c.txt')),
+  });
+  assert.deepEqual(changed(moved), [WORK[0], WORK[1], 'apps/x/c.txt=x', WORK[2], 'apps/y/c.txt=y']);
+});
+
+for (const [name, options, expected] of [
+  [
+    'leaves out a file a tracked .gitignore excludes and lists the .gitignore',
+    { after: (copy) => copy.write('repo/.gitignore', 'dist\nkept.log\nnew.txt\n') },
+    ['.gitignore=null', WORK[0], WORK[1]],
+  ],
+  [
+    'lists committed work',
+    {
+      after: (copy) => {
+        copy.git('add', '-A');
+        copy.git('commit', '--quiet', '-m', 'work');
+      },
+    },
+    WORK,
+  ],
+  [
+    'lists an ignored file added with add -f',
+    { forced: true },
+    [WORK[0], WORK[1], FORCED, WORK[2]],
+  ],
+  [
+    'lists an ignored file added with add -f from a split index',
+    { forced: true, after: (copy) => copy.git('update-index', '--split-index') },
+    [WORK[0], WORK[1], FORCED, WORK[2]],
+  ],
+  [
+    'lists the work of an index with merge conflicts left in it',
+    {
+      forced: true,
+      after: (copy) => {
+        const base = copy.git('rev-parse', 'HEAD^{tree}');
+        const treeWith = (text) => {
+          copy.write('repo/apps/x/a.txt', text);
+          copy.write('repo/apps/x/dist/out.txt', text);
+          copy.git('add', '-A');
+          return copy.git('write-tree');
+        };
+        const theirs = treeWith('their a\n');
+        copy.git('read-tree', '-m', base, treeWith('changed a\n'), theirs);
+        assert.match(copy.git('ls-files', '--unmerged'), /a\.txt[^]*out\.txt/u);
+      },
+    },
+    [WORK[0], WORK[1], FORCED, WORK[2]],
+  ],
+  [
+    'lists only the ignored file whose name was added, not one its name matches as a pattern',
+    {
+      after: (copy) => {
+        copy.write('repo/apps/x/dist/[io].txt', 'forced\n');
+        copy.write('repo/apps/x/dist/i.txt', 'ignored\n');
+        copy.git('--literal-pathspecs', 'add', '-f', 'apps/x/dist/[io].txt');
+      },
+    },
+    [WORK[0], WORK[1], 'apps/x/dist/[io].txt=x', WORK[2]],
+  ],
+  [
+    'leaves out an ignored file that was added with add -f and removed again',
+    { forced: true, after: ({ repo }) => rmSync(join(repo, 'apps/x/dist'), { recursive: true }) },
+    WORK,
+  ],
+  [
+    'lists a change to a tracked file .gitignore excludes',
+    { after: (copy) => copy.write('repo/kept.log', 'edited\n') },
+    [...WORK, 'kept.log=null'],
+  ],
+  [
+    'lists a directory replaced by a link and the files it held',
+    {
+      after: ({ repo }) => {
+        rmSync(join(repo, 'apps/y'), { recursive: true });
+        symlinkSync('x', join(repo, 'apps/y'));
+      },
+    },
+    [...WORK, 'apps/y=null', 'apps/y/c.txt=x', 'apps/y/project.json=x'],
+  ],
+])
+  test(`collect ${name}`, (t) => {
+    assert.deepEqual(changed(copyTrial(t, options)), expected);
+  });
+
+test('collect lists the files a sparse checkout took away as removed', (t) => {
+  const sparse = copyTrial(t, {
+    forced: true,
+    after: (copy) => copy.git('sparse-checkout', 'set', '--cone', '--sparse-index', 'apps/x'),
+  });
+  assert.deepEqual(changed(sparse), [
+    WORK[0],
+    WORK[1],
+    FORCED,
+    WORK[2],
+    'apps/y/c.txt=null',
+    'apps/y/project.json=null',
+  ]);
+});
+
+const BROKEN_INDEX = (copy) => copy.write('repo/.git/index', 'broken');
+test('the runner git directory lies outside the copy and holds the input tree', (t) => {
+  const { applied, repo } = copyTrial(t);
+  const { tree, gitDir } = applied.value;
+  assert.equal(typeof gitDir, 'string');
+  assert.match(relative(repo, gitDir), /^\.\.\//u);
+  assert.equal(git(gitDir, '--git-dir', gitDir, 'cat-file', '-t', tree), 'tree');
+});
+
+for (const [name, options, reason] of [
+  [
+    'the copy has lost its index',
+    { forced: true, after: ({ repo }) => rmSync(join(repo, '.git/index')) },
+    /index of the copy.*ENOENT/u,
+  ],
+  [
+    'the copy has lost its .git directory',
+    { forced: true, after: ({ repo }) => rmSync(join(repo, '.git'), { recursive: true }) },
+    /index of the copy.*ENOENT/u,
+  ],
+  ['the index of the copy is broken', { after: BROKEN_INDEX }, /index file smaller than expected/u],
+  [
+    'no --git-dir is given',
+    { collectOptions: () => ({ 'git-dir': undefined }) },
+    /^--git-dir is required$/u,
+  ],
+  [
+    'the given git directory has no input tree',
+    {
+      collectOptions: ({ root }) => {
+        git(root, 'init', '--quiet', '--bare', 'empty');
+        return { 'git-dir': join(root, 'empty') };
+      },
+    },
+    /^git read-tree failed/u,
+  ],
+  [
+    'the given git directory is gone',
+    { collectOptions: ({ root }) => ({ 'git-dir': join(root, 'gone') }) },
+    /^git read-tree failed/u,
+  ],
+])
+  test(`collect is an error when ${name}`, (t) => {
+    const { collected } = copyTrial(t, options);
+    assert.equal(collected.exitCode, 2);
+    assert.match(collected.value.error, reason);
+  });
+
+for (const [name, prepare, reason] of [
+  ['is broken', BROKEN_INDEX, /index file smaller than expected/u],
+  ['is missing', ({ repo }) => rmSync(join(repo, '.git/index')), /index of the copy.*ENOENT/u],
+])
+  test(`apply-inputs is an error when the index of the copy ${name}`, (t) => {
+    const { applied } = copyTrial(t, { prepare });
+    assert.equal(applied.exitCode, 2);
+    assert.match(applied.value.error, reason);
+  });
 
 test('hidden-test refuses a command that is not a non-empty list', async (t) => {
   const { repo } = repository(t);
@@ -715,7 +1062,6 @@ test('hidden-test reports the exit and log of a test within its cap and ends wha
   assert.ok(await ended(pidFile), 'a process the hidden test left kept running');
 });
 
-const IN_CONTAINER_SCRIPT = join(import.meta.dirname, 'container/in-container.mjs');
 const wrapper = (args, input = '') =>
   spawnSync(process.execPath, [IN_CONTAINER_SCRIPT, 'executor', ...args], {
     input,

@@ -1,9 +1,10 @@
 // Host-side boundaries of the eval runner: the key env file and the --output directory.
 // An error names the rule, never the file content, so the key value cannot reach a screen or a log.
-import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { resolveArtifactsDirectory } from '../../artifacts/paths.mjs';
+import { planUnitRule, unitWorkDirectory } from '../../artifacts/workspace-layout.mjs';
 import { KEY_VARIABLE } from './constants.mjs';
 import { EvalError } from './files.mjs';
 
@@ -35,13 +36,26 @@ export function readEnvFile(path, { checkout }) {
   return { key: lines[0].slice(prefix.length) };
 }
 
+// Whether a path lies below the work directory of a plan unit that has its plan (the evidence place of the workspace
+// layout), judged by the path as written: links are not followed.
+function inUnitWork(path, repoRoot) {
+  const inRepository = relative(resolve(repoRoot), path).split(sep).join('/');
+  const work = unitWorkDirectory(inRepository);
+  return (
+    work !== null &&
+    work !== inRepository &&
+    existsSync(join(repoRoot, dirname(work), planUnitRule().planFile))
+  );
+}
+
 // --output is required and has no default. Outside the repository it is accepted (tests and temporary output); inside,
-// only under an ignored root of the workspace layout manifest and never on a tracked path (the KNU_ARTIFACTS_DIR
-// override rule of scripts/artifacts/paths.mjs).
+// only below a plan unit's work directory or under an ignored root of the workspace layout manifest, and never on a
+// tracked path (the KNU_ARTIFACTS_DIR override rule of scripts/artifacts/paths.mjs).
 export function resolveOutput(output, { repoRoot }) {
   if (typeof output !== 'string' || output.trim() === '')
     throw new EvalError('output-required', '--output is required and has no default');
   const absolute = resolve(output.trim());
+  if (inUnitWork(absolute, repoRoot)) return absolute;
   try {
     return resolveArtifactsDirectory(repoRoot, { KNU_ARTIFACTS_DIR: absolute });
   } catch (error) {

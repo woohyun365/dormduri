@@ -4,19 +4,29 @@
 //
 // Usage: node in-container.mjs preflight --repo <copy> --arm <arm>
 //        node in-container.mjs apply-inputs --repo <copy>      (stdin: {"inputs":[{kind, target, contentBase64}]})
-//        node in-container.mjs collect --repo <copy> --tree <input tree> --plans <run plan root>
+//        node in-container.mjs collect --repo <copy> --tree <input tree> --git-dir <git directory> --plans <run plan root>
 //        node in-container.mjs hidden-test --repo <copy>       (stdin: {target, contentBase64, command, seconds})
 //        node in-container.mjs executor --seconds <cap> -- <command…>
 // apply-inputs copies the trial inputs into the copy (kind copy) or applies them with `git apply` (kind apply), then
-// prints the tree of that state and leaves the index as it was; collect diffs the copy against that tree, so the
-// produced diff holds only the executor's changes, as a text diff whose binary files are listed by path, sha256 and
-// size instead of carried, and lists the run plans under the root the runner passes (the
-// workspace layout's artifacts root, read on the host). hidden-test and executor run their command under a cap (see
+// records the tree of that state in a git directory of its own beside the copy and prints both ({tree, gitDir}); the
+// copy's index stays as it was. collect records the copy again in that git directory and diffs the two trees, so the
+// produced diff holds only the executor's changes, whatever the executor did to the copy's .git. The diff is a text diff
+// whose binary files are listed by path, sha256 and size instead of carried. collect also lists the run plans under the
+// root the runner passes (the workspace layout's artifacts root, read on the host). hidden-test and executor run their command under a cap (see
 // runCapped); executor passes its stdin and stdout through and exits with the command's exit, or TIMEOUT_EXIT at the
 // cap. Node built-in modules only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -192,19 +202,65 @@ const insideCopy = (repo, target) => {
   return path;
 };
 
-const git = (repo, args, input) => {
-  const result = run('git', args, { cwd: repo, input });
+// git over the copy's files with the runner's git directory. The env is built here, so git reads no config, attributes,
+// excludes, hooks, index marks or replace refs of the copy or of HOME; of the copy only the files count, the
+// .gitignore and .gitattributes files among them. Returns stdout as bytes.
+const recordGit = ({ repo, gitDir }, args, { input, indexFile } = {}) => {
+  const result = run('git', args, {
+    cwd: repo,
+    input,
+    encoding: 'buffer',
+    env: {
+      PATH: process.env.PATH,
+      HOME: gitDir,
+      GIT_DIR: gitDir,
+      GIT_WORK_TREE: repo,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_ATTR_NOSYSTEM: '1',
+      GIT_NO_REPLACE_OBJECTS: '1',
+      ...(indexFile && { GIT_INDEX_FILE: indexFile }),
+    },
+  });
   if (result.status !== 0)
-    throw new InputError(`git ${args[0]} failed: ${(result.stderr ?? '').trim()}`);
-  return result.stdout.trim();
+    throw new InputError(`git ${args[0]} failed: ${String(result.stderr ?? '').trim()}`);
+  return result.stdout;
 };
 
-// The tree of the copy's working state (tracked and untracked files under .gitignore), leaving the index unchanged.
-const workingTree = (repo) => {
-  git(repo, ['add', '-A']);
-  const tree = git(repo, ['write-tree']);
-  git(repo, ['reset', '--quiet']);
-  return tree;
+// The entries of the copy's own index (`ls-files --stage` lines), read from a copy of it in the runner's git directory,
+// so the copy's config has no part in it. They hold the files that .gitignore excludes but the index has (tracked at the
+// base or added with `add -f`). An index that is missing or unreadable is an error: nothing else tells those files. The
+// directory entries of a sparse index are left out (their files are in the input tree), and the stages of a merge
+// conflict become one plain entry, since only the paths count here. latin1 keeps every path byte.
+const copyIndexEntries = (record) => {
+  const source = join(record.repo, '.git');
+  const indexFile = join(record.gitDir, 'copy-index');
+  try {
+    copyFileSync(join(source, 'index'), indexFile);
+    for (const name of readdirSync(source))
+      if (name.startsWith('sharedindex.'))
+        copyFileSync(join(source, name), join(record.gitDir, name));
+  } catch (error) {
+    throw new InputError(`the index of the copy cannot be read (${error.code})`);
+  }
+  const listed = recordGit(record, ['ls-files', '--stage', '--sparse', '-z'], { indexFile });
+  const entries = listed
+    .toString('latin1')
+    .split('\0')
+    .filter((entry) => !entry.startsWith('040000 '))
+    .map((entry) => entry.replace(/^(\S+ \S+) [123]\t/u, '$1 0\t'));
+  return Buffer.from(entries.join('\0'), 'latin1');
+};
+
+// Records the copy's files as a tree in the runner's git directory. The index starts anew from the input tree (when
+// there is one) and the copy's index entries, without their marks and file times, and `add -A` then sets every entry to
+// the file on disk: changed, removed and new files alike, and an excluded file only when an entry names it.
+const recordTree = (record, inputTree) => {
+  rmSync(join(record.gitDir, 'index'), { force: true });
+  if (inputTree) recordGit(record, ['read-tree', inputTree]);
+  recordGit(record, ['update-index', '-z', '--index-info'], { input: copyIndexEntries(record) });
+  recordGit(record, ['add', '-A']);
+  return recordGit(record, ['write-tree']).toString('utf8').trim();
 };
 
 function applyInputs({ repo }, stdin) {
@@ -220,9 +276,19 @@ function applyInputs({ repo }, stdin) {
     if (input.kind === 'copy') {
       mkdirSync(dirname(paths[index]), { recursive: true });
       writeFileSync(paths[index], content);
-    } else git(repo, ['apply', '--whitespace=nowarn', '-'], content);
+    } else {
+      const applied = run('git', ['apply', '--whitespace=nowarn', '-'], {
+        cwd: repo,
+        input: content,
+      });
+      if (applied.status !== 0)
+        throw new InputError(`git apply failed: ${(applied.stderr ?? '').trim()}`);
+    }
   });
-  return { exitCode: 0, value: { tree: workingTree(repo) } };
+  // Made before the executor runs, so the input tree outlives whatever the executor does to the copy's objects.
+  const record = { repo, gitDir: mkdtempSync(join(dirname(repo), 'eval-git-')) };
+  recordGit(record, ['init', '--quiet', '--template=']);
+  return { exitCode: 0, value: { tree: recordTree(record), gitDir: record.gitDir } };
 }
 
 // The Nx project of a changed file: the name in the nearest project.json between the file and the copy root.
@@ -272,25 +338,18 @@ function runPlans(repo, root) {
   return plans.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
-// The diff options that keep the copy's git config out of the output: no external diff and no textconv.
+// No external diff and no textconv, whatever attribute names one.
 const PLAIN_DIFF = ['diff', '--no-ext-diff', '--no-textconv'];
 
 // The files of the produced diff that git judges binary (numstat `-`), each with the sha256 and size of its content in
 // the produced tree, or null for both when the file was removed. Listed without rename pairing, by path.
-function binaryFiles(repo, tree, after) {
-  const fields = (args) => {
-    const result = run('git', [...PLAIN_DIFF, '--no-renames', '-z', ...args, tree, after], {
-      cwd: repo,
-    });
-    if (result.status !== 0) throw new InputError(`git diff ${args[0]} failed`);
-    return result.stdout.split('\0');
-  };
+function binaryFiles(record, diffFields) {
   const binary = new Set(
-    fields(['--numstat'])
+    diffFields('--numstat')
       .filter((entry) => entry.startsWith('-\t-\t'))
       .map((entry) => entry.slice('-\t-\t'.length)),
   );
-  const raw = fields(['--raw', '--no-abbrev']);
+  const raw = diffFields('--raw', '--no-abbrev');
   const files = [];
   for (let index = 0; index + 1 < raw.length; index += 2) {
     const path = raw[index + 1];
@@ -300,31 +359,36 @@ function binaryFiles(repo, tree, after) {
       files.push({ path, sha256: null, size: null });
       continue;
     }
-    const content = run('git', ['cat-file', 'blob', blob], { cwd: repo, encoding: 'buffer' });
-    if (content.status !== 0) throw new InputError(`git cat-file failed for ${path}`);
+    const content = recordGit(record, ['cat-file', 'blob', blob]);
     files.push({
       path,
-      sha256: createHash('sha256').update(content.stdout).digest('hex'),
-      size: content.stdout.length,
+      sha256: createHash('sha256').update(content).digest('hex'),
+      size: content.length,
     });
   }
   return files.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
-function collect({ repo, tree, plans }) {
+function collect({ repo, tree, plans, 'git-dir': gitDir }) {
   if (!/^[0-9a-f]{40,64}$/u.test(tree ?? '')) throw new InputError('--tree must be a tree id');
+  if (!gitDir) throw new InputError('--git-dir is required');
   if (!plans) throw new InputError('--plans is required');
   const planRoot = insideCopy(repo, plans);
-  const after = workingTree(repo);
+  const record = { repo, gitDir };
+  const after = recordTree(record, tree);
   // A text diff: a binary file shows as one `Binary files … differ` line and its body stays out of the output.
-  const diff = run('git', [...PLAIN_DIFF, tree, after], { cwd: repo, encoding: 'buffer' });
-  if (diff.status !== 0) throw new InputError('git diff failed');
-  const names = git(repo, ['diff', '--name-only', '-z', tree, after]).split('\0').filter(Boolean);
+  const diff = recordGit(record, [...PLAIN_DIFF, tree, after]);
+  // The lists do not pair renames: a moved file has its old path and its new one.
+  const diffFields = (...args) =>
+    recordGit(record, [...PLAIN_DIFF, '--no-renames', '-z', ...args, tree, after])
+      .toString('utf8')
+      .split('\0');
+  const names = diffFields('--name-only').filter(Boolean);
   return {
     exitCode: 0,
     value: {
-      diffBase64: diff.stdout.toString('base64'),
-      binaryFiles: binaryFiles(repo, tree, after),
+      diffBase64: diff.toString('base64'),
+      binaryFiles: binaryFiles(record, diffFields),
       changedFiles: names.sort().map((path) => ({ path, project: nxProject(repo, path) })),
       runPlans: runPlans(repo, planRoot),
     },
@@ -369,7 +433,7 @@ export async function executor(args) {
 const COMMANDS = {
   preflight: { options: ['repo', 'arm'], run: (options, _stdin, env) => preflight(options, env) },
   'apply-inputs': { options: ['repo'], run: (options, stdin) => applyInputs(options, stdin) },
-  collect: { options: ['repo', 'tree', 'plans'], run: (options) => collect(options) },
+  collect: { options: ['repo', 'tree', 'git-dir', 'plans'], run: (options) => collect(options) },
   'hidden-test': {
     options: ['repo'],
     run: (options, stdin, env) => hiddenTest(options, stdin, env),
