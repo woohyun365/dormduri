@@ -629,3 +629,20 @@ tests:
       - eval_time: 15m
         alertname: ApiNotReady
         exp_alerts: []
+  # 확인 자체가 멈춰 두 counter가 그대로면 준비되지 않았다는 근거가 없으므로 울리지 않는다.
+  - interval: 30s
+    input_series:
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="success"}'
+        values: '0+1x10 10x20'
+      - series: 'api_health_readiness_total{job="api",instance="api:4000",service="api",env="production",outcome="failure"}'
+        values: '3x30'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiNotReady
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: ApiNotReady
+        exp_alerts: []
