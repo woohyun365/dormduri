@@ -150,7 +150,8 @@ const INSUFFICIENT_CAPABILITY: Refusal = {
   error: '요청을 수행할 권한이 없습니다.',
   extras: { requiredCapabilities: ['auth.password.change.self'] },
 };
-// The IP limit of the API throttler guard, on every route.
+// The request limit of the API throttler guards, on every route: by account for a signed-in member, whose requests also
+// have an address limit, and by address without a session and on a public route (AU-R165).
 const IP_LIMIT: Refusal = {
   status: 429,
   code: 'TOO_MANY_REQUESTS',

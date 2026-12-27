@@ -25,7 +25,6 @@ Signup/Change Password failure schema에 제거된 부분 성공 code가 다시 
 pnpm --dir apps/api exec vitest run \
   --config ./vitest.config.unit.ts \
   --maxWorkers=50% \
-  src/auth/contracts/auth-shared-contract.spec.ts \
   src/user/account-lifecycle/registration/auth-registration-use-cases.service.spec.ts \
   src/user/account-lifecycle/registration/signup-nickname-validation-admission.service.spec.ts \
   src/user/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
@@ -36,8 +35,12 @@ pnpm --dir apps/api exec vitest run \
   src/user/auth/credentials/change-password.command.spec.ts \
   src/user/profiles/identity/display/display-identity-nickname-policy.service.spec.ts \
   src/user/profiles/identity/display/display-identity.repository.spec.ts \
-  src/user/profiles/identity/display/update-display-identity.command.spec.ts \
-  test/operations/platform/observability-infra.spec.ts
+  src/user/profiles/identity/display/update-display-identity.command.spec.ts
+pnpm --dir packages/account/contract exec vitest run --config ./vitest.config.ts \
+  test/contracts/auth-contract.spec.ts
+pnpm --dir infra exec vitest run \
+  observability/test/observability-alert-contract.spec.ts \
+  release/test/observability-release-evidence.spec.ts
 ```
 
 Nickname parse/moderation/current availability는 Profiles Display Identity owner를 사용하고, 가입(account-lifecycle)은 signup admission과 finalization만 orchestration하며 비밀번호 hash는 auth hash port(`AuthPasswordHasher`)로만 계산하는지 확인한다. 사전 확인은 reservation이 아니며 final unique conflict는 안정적인 field recovery로 수렴해야 한다.

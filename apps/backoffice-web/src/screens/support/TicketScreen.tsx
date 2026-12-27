@@ -33,9 +33,9 @@ import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
 import { messageElementId, MessageThread } from './MessageThread';
 import {
-  isOwnTicketChange,
   noteOwnTicketChange,
   noteTicketChange,
+  seenAtOwnTicketChange,
   ticketIsOld,
 } from './ticket-changes';
 import {
@@ -191,13 +191,16 @@ export function TicketScreen({
    */
   function take(newer: TicketDetail, how: 'asked' | 'by itself'): boolean {
     if (!isNewer(newer.ticket.statusChangedAt, ticket.statusChangedAt)) return false;
-    // Messages are only ever added, and the ones sent from here have other ids until they are read.
-    const posts = newer.messages.slice(messages.length);
+    // Messages are only ever added, and the ones sent from here have other ids until they are read. A page from before an
+    // answer also brings back that answer and what it was written over.
+    const posts = newer.messages
+      .slice(messages.length)
+      .filter(({ createdAt }) => !seenAtOwnTicketChange(ticketId, createdAt));
     const box = answerBox();
     if (box && box === document.activeElement) answerTop.current = box.getBoundingClientRect().top;
     noteTicketChange(ticketId, newer.ticket.statusChangedAt);
     setRead(newer);
-    if (isOwnTicketChange(ticketId, newer.ticket.statusChangedAt)) return true;
+    if (seenAtOwnTicketChange(ticketId, newer.ticket.statusChangedAt)) return true;
     setFresh([...fresh, ...posts.map(({ id }) => id)]);
     const waiting = (unseen?.posts ?? 0) + posts.length;
     setUnseen(
