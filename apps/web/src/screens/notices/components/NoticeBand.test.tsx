@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ServicePage } from '@/screens/ui/frame';
-import { maintenanceTime, noticeBandCopy as copy, noticeSeverityLabels } from '../model/noticeCopy';
+import { noticeBandCopy as copy, noticeSeverityLabels } from '../model/noticeCopy';
 import type { NoticeRow } from '../model/noticeRows';
 import { NoticeBand } from './NoticeBand';
 
@@ -40,7 +40,7 @@ function Page({ rows }: { rows: readonly NoticeRow[] }) {
 const close = () => screen.getByRole('button', { name: copy.close });
 
 describe('NoticeBand', () => {
-  it('shows one notice with its kind, its time and the ways on', () => {
+  it('is one line: the kind, the time and the title as the link to the notice, and the way to the others', () => {
     render(
       <NoticeBand
         inner="max-w-110"
@@ -55,11 +55,24 @@ describe('NoticeBand', () => {
       />,
     );
     const band = screen.getByRole('region', { name: copy.regionName });
-    expect(band).toHaveTextContent(`${noticeSeverityLabels.MAINTENANCE}·새벽 점검`);
-    expect(band).toHaveTextContent(maintenanceTime('12월 20일 오전 2:00~4:00'));
     expect(band).not.toHaveTextContent('신청 마감');
-    expect(screen.getByRole('link', { name: copy.open })).toHaveAttribute('href', '/notices/a');
-    expect(screen.getByRole('link', { name: copy.more(2) })).toHaveAttribute('href', '/notices');
+    expect(band).not.toHaveTextContent('새벽 점검 요약');
+    const [notice, others, ...rest] = screen.getAllByRole('link');
+    expect(notice).toHaveAccessibleName(
+      `${noticeSeverityLabels.MAINTENANCE} 12월 20일 오전 2:00~4:00 새벽 점검`,
+    );
+    expect(notice).toHaveAttribute('href', '/notices/a');
+    expect(others).toHaveAccessibleName(`${copy.others(2)}, ${copy.toList}`);
+    expect(others).toHaveAttribute('href', '/notices');
+    expect(rest).toEqual([]);
+  });
+
+  it('has no way to the others while one notice shows', () => {
+    render(<NoticeBand inner="max-w-110" notices={[row('b', '신청 마감')]} />);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link')).toHaveAccessibleName(
+      `${noticeSeverityLabels.WARNING} 신청 마감`,
+    );
   });
 
   it('draws nothing without a notice', () => {

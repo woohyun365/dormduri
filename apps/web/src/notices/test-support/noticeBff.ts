@@ -26,6 +26,10 @@ export const bundle = (items: readonly GlobalNoticePreview[], at?: string): Repl
   body: { items },
   at,
 });
+/** The notice with its text, as its page and the window read it. */
+export const noticeText = (id: string, body = `공지 ${id} 본문`): Reply => ({
+  body: { notice: { ...notice(id), body } },
+});
 export const closedRecord = (...noticeIds: string[]): Reply => ({ body: { noticeIds } });
 export const signedOut: Reply = { status: 401, body: { code: 'AUTH_SESSION_INVALID' } };
 
@@ -33,15 +37,17 @@ const BANNER = 'GET /api/notices/banner';
 const CLOSED = 'GET /api/notices/dismissals';
 const CLOSE = 'POST /api/notices/dismissals';
 const SESSION = 'POST /api/auth/session/resolve';
+const TEXT = /^GET \/api\/notices\/(?!banner$|dismissals$)([^/?]+)$/u;
 
 /**
  * The BFF for the band and the window. Each call takes the next reply of its list and the last one again once the list
- * is over. A call whose signal is aborted rejects, as the browser's does.
+ * is over. A notice without replies of its own in `texts` answers with its text. A call whose signal is aborted rejects, as the browser's does.
  */
 export function stubNotices(replies: {
   banner?: Next[];
   closed?: Next[];
   close?: Next[];
+  texts?: Record<string, Next[]>;
   session?: Next[];
   others?: Record<string, Next[]>;
 }) {
@@ -59,7 +65,9 @@ export function stubNotices(replies: {
       const call = `${init.method ?? 'GET'} ${path}`;
       const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       calls.push({ call, body, signal: init.signal });
-      const list = lists[call];
+      const textOf = TEXT.exec(call)?.[1];
+      const list =
+        lists[call] ?? (textOf ? (replies.texts?.[textOf] ?? [noticeText(textOf)]) : undefined);
       const next = list && (list.length > 1 ? list.shift() : list[0]);
       if (!next) throw new Error(`no reply for ${call}`);
       if (next === 'offline') throw new TypeError('offline');
@@ -81,9 +89,13 @@ export function stubNotices(replies: {
     banners: () => count(BANNER),
     records: () => count(CLOSED),
     closes: () => calls.filter(({ call }) => call === CLOSE).map(({ body }) => body),
+    /** The notices whose text was read, in order. */
+    texts: () => calls.flatMap(({ call }) => TEXT.exec(call)?.[1] ?? []),
     sessions: () => count(SESSION),
-    signalOf: (call: 'closed' | 'close') =>
-      calls.findLast((made) => made.call === (call === 'closed' ? CLOSED : CLOSE))?.signal,
+    signalOf: (call: 'closed' | 'close' | 'text') =>
+      calls.findLast((made) =>
+        call === 'text' ? TEXT.test(made.call) : made.call === (call === 'closed' ? CLOSED : CLOSE),
+      )?.signal,
   };
 }
 

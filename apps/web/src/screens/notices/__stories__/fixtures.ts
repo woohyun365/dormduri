@@ -77,6 +77,32 @@ export const criticalDetail: NoticeDetail = {
   updatedAt: '12월 14일 오후 3:10',
 };
 
+export const critical2Detail: NoticeDetail = {
+  ...critical2,
+  body: '보존 기간 표가 새로 정리돼요.\n\n기록마다 얼마 동안 보관하는지 한 표에서 볼 수 있게 바꿨어요. 보관하는 기간은 그대로예요.',
+  updatedAt: null,
+};
+
+/** A text longer than the window, a list and an address in it. */
+export const longDetail: NoticeDetail = {
+  ...critical2,
+  id: 'n-7',
+  body: [
+    ...Array.from({ length: 6 }, (_, at) => [
+      `${at + 1}. 보존 기간 표가 새로 정리돼요.`,
+      '기록마다 얼마 동안 보관하는지 한 표에서 볼 수 있게 바꿨어요. 보관하는 기간은 그대로예요.\n- 로그인 기록\n- 문의와 답변\n- 신고 처리 기록',
+    ]).flat(),
+    '자세한 내용은 https://dormduri.com/privacy?version=2027-01-05&section=retention-periods-and-records 에서 볼 수 있어요.',
+  ].join('\n\n'),
+  updatedAt: null,
+};
+
+/** The longest title the contract takes (120 letters). */
+export const longestTitle =
+  '기숙사 입사 기간 동안 학교 메일 인증과 로그인 확인 방식이 함께 바뀌니 새 기기에서 로그인하기 전에 학교 메일을 받을 수 있는지 먼저 확인하고 메일함이 가득 찼다면 비워 두어야 인증 코드를 제때 받을 수 있다는 점을 꼭 알아 두세요.'
+    .padEnd(120, '요')
+    .slice(0, 120);
+
 export const infoDetail: NoticeDetail = {
   ...info,
   body: '고객센터에서 자주 묻는 질문을 분류별로 볼 수 있어요.\n\n로그인하면 문의를 남기고 답변을 받을 수 있어요. 로그인이 안 될 때는 고객센터 홈의 안내를 보세요.',

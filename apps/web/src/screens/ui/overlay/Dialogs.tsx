@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useId, type ReactNode, type RefObject } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ModalLayer } from './ModalLayer';
 import { useBackDismiss } from './useBackDismiss';
 
@@ -14,24 +14,17 @@ type DialogBoxProps = {
   children?: ReactNode;
 };
 
-// A question over the screen (leaving signup, a notice that asks to be read): it is closed by its answers, and Esc is
-// the answer that keeps the screen.
+// A question over the screen (leaving signup): it is closed by its answers, and Esc is the answer that keeps the screen.
 export function QuestionDialog({
   title,
-  eyebrow,
   description,
   onDismiss,
   actions,
-  initialFocusRef,
 }: {
   title: string;
-  /** A small line over the title (which of several notices this is). */
-  eyebrow?: string;
   description: string;
   onDismiss: () => void;
   actions: ReactNode;
-  /** The action that takes the focus on opening when it is not the first one (a pager's '다음'). */
-  initialFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const id = useId();
   return (
@@ -40,10 +33,9 @@ export function QuestionDialog({
       labelledBy={`${id}-title`}
       describedBy={`${id}-description`}
       onDismiss={onDismiss}
-      initialFocusRef={initialFocusRef}
       className="md:p-gutter"
     >
-      <DialogBox id={id} title={title} eyebrow={eyebrow} description={description}>
+      <DialogBox id={id} title={title} description={description}>
         <div className="flex flex-col gap-2 p-5 md:flex-row">{actions}</div>
       </DialogBox>
     </ModalLayer>

@@ -30,11 +30,11 @@ it('keeps the last notice away for good and the ones passed before it for the da
   const two = bundle([critical('a'), critical('b')]);
   const bff = stubNotices({ banner: [two], closed: [closedRecord(), closedRecord('b')] });
   const visit = render(<Arrival />);
-  expect(await screen.findByRole('alertdialog', { name: '공지 a' })).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: /공지 a$/u })).toBeInTheDocument();
   press(copy.next);
   press(copy.hide);
 
-  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(bff.closes()).toEqual([{ noticeId: 'b' }]);
   expect([...setAsideToday(new Date())]).toEqual(['a']);
   visit.unmount();
@@ -42,5 +42,6 @@ it('keeps the last notice away for good and the ones passed before it for the da
   // The next visit of the day: the passed notice stands in the band and opens no window.
   render(<Arrival />);
   expect(await screen.findByRole('region', { name: '공지' })).toHaveTextContent('공지 a');
-  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(bff.texts()).toEqual(['a', 'b']);
 });

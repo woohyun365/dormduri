@@ -4,6 +4,7 @@ import {
   closedRecord,
   later,
   notice,
+  noticeText,
   signedOut,
   stubNotices,
 } from '../test-support/noticeBff';
@@ -31,6 +32,7 @@ async function stay(options: Options) {
 type Notices = Awaited<ReturnType<typeof stay>>;
 const band = (notices: Notices) => notices.shown().band.map(({ id }) => id);
 const windowOf = (notices: Notices) => notices.shown().window.map(({ id }) => id);
+const textsOf = (notices: Notices) => notices.shown().window.map(({ body }) => body);
 
 const member = { member: true };
 const arrival = { member: true, opensWindow: true };
@@ -225,6 +227,86 @@ describe('the window', () => {
     notices.close('a');
     expect(windowOf(notices)).toEqual(['a', 'b']);
     expect(band(notices)).toEqual(['b']);
+  });
+});
+
+describe("the window's texts", () => {
+  const two = bundle([critical('a'), critical('b')]);
+
+  it('are all read before it opens, once, and only for the notices it holds', async () => {
+    setAsideForToday(['c'], start);
+    const late = later<ReturnType<typeof noticeText>>();
+    const bff = stubNotices({
+      banner: [bundle([critical('a'), critical('b'), critical('c'), notice('d')])],
+      texts: { b: [late.promise] },
+    });
+    const notices = await stay(arrival);
+    await pass(1_999);
+    expect(band(notices)).toEqual(['a', 'b', 'c', 'd']);
+    expect(windowOf(notices)).toEqual([]);
+    notices.visit();
+    await settle();
+    late.answer(noticeText('b'));
+    await settle();
+    expect(windowOf(notices)).toEqual(['a', 'b']);
+    expect(textsOf(notices)).toEqual(['공지 a 본문', '공지 b 본문']);
+    expect(bff.texts()).toEqual(['a', 'b']);
+  });
+
+  it('are waited for two seconds: a late one is left to the summary', async () => {
+    const never = new Promise<never>(() => undefined);
+    const bff = stubNotices({ banner: [two], texts: { b: [never] } });
+    const notices = await stay(arrival);
+    await pass(2_000);
+    expect(windowOf(notices)).toEqual(['a', 'b']);
+    expect(textsOf(notices)).toEqual(['공지 a 본문', null]);
+    expect(bff.signalOf('text')?.aborted).toBe(true);
+  });
+
+  it.each(['offline' as const, { status: 500, body: {} }, { status: 429, body: {} }])(
+    'leave the summary when they cannot be read (%s)',
+    async (failure) => {
+      stubNotices({ banner: [two], texts: { a: [failure] } });
+      const notices = await stay(arrival);
+      expect(windowOf(notices)).toEqual(['a', 'b']);
+      expect(textsOf(notices)).toEqual([null, '공지 b 본문']);
+    },
+  );
+
+  it('take a notice taken down meanwhile out of the window', async () => {
+    const gone = { status: 404, body: { code: 'GLOBAL_NOTICE_NOT_FOUND' } };
+    stubNotices({ banner: [two], texts: { a: [gone] } });
+    expect(windowOf(await stay(arrival))).toEqual(['b']);
+    stubNotices({ banner: [two], texts: { a: [gone], b: [gone] } });
+    expect(windowOf(await stay(arrival))).toEqual([]);
+  });
+
+  it('take a notice closed in the band meanwhile out of the window', async () => {
+    const late = later<ReturnType<typeof noticeText>>();
+    stubNotices({ banner: [two], texts: { a: [late.promise] } });
+    const notices = await stay(arrival);
+    notices.close('a');
+    late.answer(noticeText('a'));
+    await settle();
+    expect(windowOf(notices)).toEqual(['b']);
+  });
+
+  it('are cut when the page goes, and when the session ended', async () => {
+    const never = new Promise<never>(() => undefined);
+    const leaving = stubNotices({ banner: [two], texts: { b: [never] } });
+    const first = await stay(arrival);
+    first.stop();
+    expect(leaving.signalOf('text')?.aborted).toBe(true);
+    await pass(2_000);
+    expect(windowOf(first)).toEqual([]);
+
+    const ending = stubNotices({ banner: [two], texts: { b: [never] }, close: [signedOut] });
+    const second = await stay(arrival);
+    second.close('a');
+    await settle();
+    expect(ending.signalOf('text')?.aborted).toBe(true);
+    await pass(2_000);
+    expect(windowOf(second)).toEqual([]);
   });
 });
 

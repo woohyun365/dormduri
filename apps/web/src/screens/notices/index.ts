@@ -4,4 +4,10 @@ export { NoticeDetailScreen, type NoticeRead } from './components/NoticeDetailSc
 export { NoticesScreen, type MoreRead } from './components/NoticesScreen';
 export { NoticeWindow } from './components/NoticeWindow';
 export { toNoticeDetail, toNoticePage, toNoticeRow } from './model/noticeAnswers';
-export { bandNotices, readSeverity, windowNotices, type NoticeRow } from './model/noticeRows';
+export {
+  bandNotices,
+  readSeverity,
+  windowNotices,
+  type NoticeRow,
+  type WindowNotice,
+} from './model/noticeRows';

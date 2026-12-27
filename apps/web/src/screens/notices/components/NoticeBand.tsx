@@ -1,28 +1,20 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import Link from 'next/link';
-import { inlineLink } from '@/screens/ui/controls/buttons';
 import { useFocusPageTitle } from '@/screens/ui/frame';
 import { noticePath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
-import { maintenanceTime, noticeBandCopy, noticeSeverityLabels } from '../model/noticeCopy';
-import { noticeTone, type NoticeRow, type NoticeTone } from '../model/noticeRows';
-import { noticeIcons } from './noticeLook';
-
-const look: Record<Exclude<NoticeTone, 'neutral'>, { box: string; mark: string }> = {
-  danger: { box: 'border-danger-stroke bg-danger-weak', mark: 'text-fg-danger' },
-  caution: { box: 'border-caution-stroke bg-caution-weak', mark: 'text-fg-caution' },
-};
+import { noticeBandCopy, noticeSeverityLabels } from '../model/noticeCopy';
+import { noticeTone, type NoticeRow } from '../model/noticeRows';
 
 // The notice band under the bar of a service page (ServicePage's and the arrival screen's `topNotice`): one notice, the
-// most pressing, with its kind in words and its own icon, its summary, the way to read it and, when more are showing,
-// the way to the notices. Only one band stands on a page (GOV.UK notification banner). It is a named region, not an
-// alert: it is there when the page opens and is not news to announce. Closing it hides that notice from the band: the
-// next one comes under the same close button, which keeps the keyboard, and after the last one the keyboard goes to the
-// page's title.
-const bandLink = 'inline-flex min-h-6 items-center';
-
+// most pressing, as one line on the bar's own ground with a line under it (Owner PC9-Q61). Only the kind's word has a
+// color. The words are the link to the notice; beside them, when more are showing, the way to the notices. On a phone
+// the kind and a maintenance's time stand over the title. Only one band stands on a page (GOV.UK notification banner).
+// It is a named region, not an alert: it is there when the page opens and is not news to announce. Closing it hides
+// that notice from the band: the next one comes under the same close button, which keeps the keyboard, and after the
+// last one the keyboard goes to the page's title.
 export function NoticeBand({
   notices,
   inner,
@@ -30,16 +22,13 @@ export function NoticeBand({
 }: {
   /** The band's notices, the most pressing first (bandNotices). */
   notices: readonly NoticeRow[];
-  /** The width classes of the page column under the bar. */
+  /** The width classes of the bar over it. */
   inner: string;
   onClose?: (id: string) => void;
 }) {
   const focusPageTitle = useFocusPageTitle();
   const notice = notices[0];
   if (!notice) return null;
-  const tone = noticeTone(notice.severity);
-  const { box, mark } = look[tone === 'neutral' ? 'caution' : tone];
-  const Icon = noticeIcons[notice.severity];
   const more = notices.length - 1;
 
   function close(id: string) {
@@ -50,44 +39,47 @@ export function NoticeBand({
   return (
     <section
       aria-label={noticeBandCopy.regionName}
-      className={`border-b px-gutter text-body-sm lg:px-10 ${box}`}
+      className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
     >
-      <div className={`mx-auto flex w-full items-start gap-3 py-3 ${inner}`}>
-        <Icon aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${mark}`} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1 break-keep">
-          <p className="font-medium">
-            <span className={mark}>{noticeSeverityLabels[notice.severity]}</span>
-            <span aria-hidden="true" className="px-1.5 text-fg-muted">
-              ·
-            </span>
-            {notice.title}
-          </p>
-          {notice.maintenance ? <p>{maintenanceTime(notice.maintenance)}</p> : null}
-          <p className="line-clamp-2 text-fg-muted">{notice.summary}</p>
-          {/* The links stand on their own line, not in a sentence, so each keeps a 24px high target. */}
-          <p className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link
-              href={serviceRoute(noticePath(notice.id))}
-              className={`${inlineLink} ${bandLink}`}
-            >
-              {noticeBandCopy.open}
-            </Link>
-            {more > 0 ? (
-              <Link
-                href={serviceRoute(servicePaths.notices)}
-                className={`${inlineLink} ${bandLink}`}
+      <div className={`mx-auto flex w-full flex-wrap items-center justify-end gap-x-3 ${inner}`}>
+        <Link
+          href={serviceRoute(noticePath(notice.id))}
+          className="flex min-h-14 min-w-0 grow basis-40 items-center gap-1.5 rounded-control py-2 focus-visible:focus-ring md:min-h-target-primary md:gap-3"
+        >
+          <span className="flex min-w-0 flex-col break-keep md:flex-row md:items-baseline md:gap-x-3">
+            <span className="flex flex-wrap items-baseline gap-x-2 text-label md:contents">
+              <span
+                className={`shrink-0 font-bold ${
+                  noticeTone(notice.severity) === 'danger' ? 'text-fg-danger' : 'text-fg-caution'
+                }`}
               >
-                {noticeBandCopy.more(more)}
-              </Link>
-            ) : null}
-          </p>
-        </div>
+                {noticeSeverityLabels[notice.severity]}
+              </span>{' '}
+              {notice.maintenance ? (
+                <span className="text-fg-muted md:order-last md:shrink-0">
+                  {notice.maintenance}
+                </span>
+              ) : null}
+            </span>{' '}
+            <span className="min-w-0 text-body-sm font-medium wrap-anywhere">{notice.title}</span>
+          </span>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+        </Link>
+        {more > 0 ? (
+          <Link
+            href={serviceRoute(servicePaths.notices)}
+            className="relative inline-flex min-h-target-primary shrink-0 items-center rounded-control text-label whitespace-nowrap text-fg-muted underline underline-offset-4 focus-visible:focus-ring"
+          >
+            {noticeBandCopy.others(more)}
+            <span className="sr-only">, {noticeBandCopy.toList}</span>
+          </Link>
+        ) : null}
         {onClose ? (
           <button
             type="button"
             aria-label={noticeBandCopy.close}
             onClick={() => close(notice.id)}
-            className="-my-2 -mr-2 flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+            className="-mr-3 flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
