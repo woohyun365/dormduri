@@ -23,6 +23,7 @@
     "./playwright": "./playwright.mjs"
   },
   "dependencies": {
+    "prettier": "catalog:",
     "typescript": "catalog:"
   },
   "nx": {
