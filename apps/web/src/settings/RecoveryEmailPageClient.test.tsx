@@ -342,6 +342,56 @@ describe('RecoveryEmailPageClient', () => {
     expect(calls.map(({ call }) => call)).toEqual([READ, ASK, SAVE]);
   });
 
+  // The delete takes the code of the change with it, so the service only says that the code is wrong.
+  it('starts over with the consent when the address was deleted after its new code came', async () => {
+    tellSession(signedIn() as Parameters<typeof tellSession>[0]);
+    const calls = await open(
+      {
+        [READ]: [kept(), none],
+        [ASK]: [sent],
+        [SAVE]: [refusedWith('AUTH_VERIFICATION_CODE_INVALID')],
+      },
+      copy.registered.change,
+    );
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+    await expectFocus(consent);
+    expect(consent()).not.toBeChecked();
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(field(copy.label)).toHaveValue(NEW);
+    expect(calls.map(({ call }) => call)).toEqual([READ, ASK, SAVE, READ]);
+    expect(recall(recoveryEmailKeep)).toEqual({ value: { status: 'NONE' } });
+  });
+
+  it.each([
+    ['is still there', kept()],
+    ['cannot be read', offline],
+  ] as const)('says a wrong code of a change when the address %s', async (_what, again) => {
+    await open(
+      {
+        [READ]: [kept(), again],
+        [ASK]: [sent],
+        [SAVE]: [refusedWith('AUTH_VERIFICATION_CODE_INVALID')],
+      },
+      copy.registered.change,
+    );
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+
+    await vi.waitFor(() =>
+      expect(field(emailCodeCopy.codeLabel)).toHaveAccessibleDescription(
+        expect.stringContaining(emailCodeCopy.codeInvalid),
+      ),
+    );
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
   it('does not show the deleted address when the page is opened again before it is read', async () => {
     tellSession(signedIn() as Parameters<typeof tellSession>[0]);
     await open(

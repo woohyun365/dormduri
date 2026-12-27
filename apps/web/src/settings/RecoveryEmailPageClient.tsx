@@ -1,6 +1,9 @@
 'use client';
 
-import { RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS } from '@repo/account-contract';
+import {
+  AUTH_VERIFICATION_CODE_INVALID_CODE,
+  RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
+} from '@repo/account-contract';
 import { useState } from 'react';
 import { accountApi } from '@/auth/api';
 import { useAuthSession, useEmailCode, useFocusRequests, useSignedInPage } from '@/auth/hooks';
@@ -22,8 +25,8 @@ type Saved = { email: string; replaced: boolean };
 
 // The recovery address's controller (/settings/recovery-email). The page reads the address kept now first. A first
 // address needs the consent, checked before a code is asked for; a change does not ask it again, and when the address
-// being changed was deleted meanwhile (another device) the service asks for it, at the code request or at the code itself,
-// and the page is back at the first form with the typed address.
+// being changed was deleted meanwhile (another device) the page is back at the first form with the typed address: the
+// service asks for the consent, or refuses the code the delete took with it and the page reads that no address is kept.
 // The shared code hook asks for and checks the code; the right one keeps the address, and an address another account
 // keeps goes back to its field. The code lives as long as the password reset's (AU-R161). The typed address and the code
 // stay in this page's state and the request bodies. A request stopped by the missing consent takes the focus to its box,
@@ -71,7 +74,12 @@ export default function RecoveryEmailPageClient() {
     verify: async (address, typed) => {
       const answer = await accountApi.saveRecoveryEmail(address, typed);
       if (answer.ok) return { success: true, answer: answer.data };
-      if (asksRecoveryEmailConsent(answer.code)) startAgain(address);
+      const deleted =
+        asksRecoveryEmailConsent(answer.code) ||
+        (changing &&
+          answer.code === AUTH_VERIFICATION_CODE_INVALID_CODE &&
+          (await isNoneKeptNow()));
+      if (deleted) startAgain(address);
       else sendAway(answer);
       return {
         success: false,
@@ -103,6 +111,12 @@ export default function RecoveryEmailPageClient() {
   function startOver() {
     clearForm();
     changeKept(() => ({ status: 'NONE' }));
+  }
+
+  /** A delete elsewhere takes the code of a change with it, and the service then says that the code is wrong. */
+  async function isNoneKeptNow() {
+    const now = await accountApi.readRecoveryEmail().catch(() => null);
+    return now?.ok === true && now.data.status === 'NONE';
   }
 
   /** Nothing was kept without the consent: the typed address stays, and a change says that its old one is gone. */

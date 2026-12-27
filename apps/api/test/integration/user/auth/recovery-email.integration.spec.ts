@@ -202,6 +202,23 @@ describe('Recovery email and find-email HTTP boundary', () => {
       expect(await addressRecords(first)).toEqual({ codes: 0, requestLogs: 0 });
     });
 
+    it('registers nothing with the code of a change once the address is deleted, which takes that code too', async () => {
+      const signedIn = await member('recovery-deleted@kangwon.ac.kr');
+      const email = 'deleted-new@example.com';
+      await register(signedIn.accessToken, 'deleted-old@example.com');
+      await requestCode(signedIn.accessToken, { email }).expect(200, { success: true });
+      const code = await auth.takeIssuedCode('RECOVERY_EMAIL', email);
+      await remove(signedIn.accessToken).expect(200, { success: true });
+
+      const refused = await save(signedIn.accessToken, email, code).expect(200);
+
+      expect(refused.body).toMatchObject({
+        success: false,
+        code: 'AUTH_VERIFICATION_CODE_INVALID',
+      });
+      expect(await suite.prisma.userRecoveryEmail.count()).toBe(0);
+    });
+
     // The deletion drops the codes it sees, and a code being written at that moment stays.
     it('registers nothing when the address being changed was deleted meanwhile, until the member agrees again', async () => {
       const signedIn = await member('recovery-gone@kangwon.ac.kr');
