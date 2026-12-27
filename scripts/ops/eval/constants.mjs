@@ -15,8 +15,8 @@ export const KILL_GRACE_SECONDS = 10;
 export const TIMEOUT_EXIT = 124;
 export const HIDDEN_TEST_SECONDS = 600;
 
-// The repository copy keeps one local branch at the base commit: the repository's Claude native harness refuses a
-// detached HEAD.
+// The repository copy keeps one local branch at the base commit: the in-container preflight of the workflow arm requires
+// `baseline.branch` in the `claude:preflight` report, which is null on a detached HEAD (the command itself exits 0).
 export const COPY_BRANCH = 'eval-base';
 
 export const KEY_VARIABLE = 'ANTHROPIC_API_KEY';

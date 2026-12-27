@@ -16,8 +16,11 @@ node scripts/ops/eval/eval-runner.mjs run --conditions <conditions.json> \
   --run-id <[a-z0-9]{1,24}> --env-file <file> --spend-limit-usd <usd> --output <dir> [--concurrency 1|2]
 ```
 
-- `--output`은 필수이고 기본 위치가 없습니다. 저장소 밖이거나 workspace layout manifest의 ignored root 아래여야 하며 추적
-  경로는 거부합니다(`scripts/artifacts/paths.mjs`의 override 규칙).
+- `--output`은 필수이고 기본 위치가 없습니다. 저장소 밖이거나, workspace layout manifest의 ignored root 아래(`.plans`와
+  `.artifacts/state` 같은 기록 자리는 빼고, `scripts/artifacts/paths.mjs`의 override 규칙)이거나, 계획 단위의 증거 자리
+  `work/` 아래여야 합니다. 추적 경로는 거부합니다.
+- 계획 단위의 `work/`는 그 단위에 `plan.md`가 있을 때만 받습니다(`scripts/artifacts/workspace-layout.mjs`의 규칙). `work/`
+  자체와 `.plans/`의 다른 자리는 `output-location`으로 거부합니다. 경로는 적은 글자로 보고 symlink를 풀지 않습니다.
 - `--env-file`은 checkout 밖, 권한 600, `ANTHROPIC_API_KEY=<값>` 한 줄이어야 합니다. 오류 문장과 출력에 key 값을 쓰지
   않고, docker client에는 key를 이름(`--env ANTHROPIC_API_KEY`)으로만 넘겨 값이 인자 목록에 남지 않습니다.
 - stdout은 JSON 하나입니다. exit 0은 끝남, 1은 run 멈춤(key 유출·mask 실패·지출 guard·같은 원인 invalid 둘·`down -v`
@@ -96,6 +99,19 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   `$`, `;`, `&`, `|`, `<`, `>`, backtick)가 없을 때만, shell 없이 컨테이너 Node로 둘째 낱말부터의 인자에
   `-- --mode fresh`를 붙여 부릅니다. 값이 없거나 모양이 다르면 부르지 않고 `preflight-claude`입니다. 그래서 진입 명령이
   다른 옛 base(`node scripts/agents/claude/session-preflight.mjs --json`)도 그 base의 진입으로 검사합니다.
+- 입력 적용(`apply-inputs`): 입력을 넣은 직후, executor를 부르기 전에 사본 밖(사본 옆 `eval-git-*`)에 도구 전용 git
+  디렉터리를 만들어 입력 tree를 적고 `{tree, gitDir}`로 답합니다. 실패하거나 답에 둘 중 하나가 없으면
+  `invalid`(`input-apply`)입니다.
+- 산출 수집(`collect`): `--git-dir`(필수)로 받은 그 디렉터리에 사본 파일을 다시 담고, 두 tree에서 diff와 binary 파일 목록,
+  바뀐 파일 목록을 냅니다. 사본과 HOME의 git 설정, attributes·exclude 파일, hook, index 표시, replace ref는 읽지 않으므로
+  executor가 그것을 바꿔도 결과가 같습니다. 사본 파일인 `.gitignore`와 `.gitattributes`는 산출물의 일부라
+  따릅니다. 바뀐 파일 목록은 이름 변경으로 짝짓지 않아 옮긴 파일은 옛 경로와 새 경로가 모두 들고, 바뀐 것이 없으면
+  빈 목록입니다. 오류는 `failure`(`collect-error`)입니다.
+- 사본 index(`.git/index`)는 `.gitignore`가 무시하지만 index에 든 파일(원래 추적되던 것, `git add -f`로 넣은 것)을 더할
+  때만, 도구 git 디렉터리에 복사해 읽습니다. 항목은 빈 자리에만 더하고, 이미 담은 파일이나 디렉터리와 자리가 겹치는
+  항목은 버려서 그 항목이 사본 파일의 변경을 가리지 않습니다. index가 없거나 깨졌으면 무엇을 더할지 알 수 없으므로
+  넘어가지 않고 위 두 명령의 오류로 끝냅니다. 입력 적용과 수집은 그때마다 사본 파일을 모두 새로 담아, trial마다 합쳐서
+  몇 초가 듭니다.
 - 429: 결과의 `api_error_status`가 429이면 30·60·120초 뒤 같은 이름의 compose project를 다시 띄워
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
 - 비용 상한은 trial 단위입니다. 429로 다시 돈 시도까지 합한 비용(보고하지 못한 시도는 상한)이 상한에 이르면 재시도하지
@@ -138,15 +154,35 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   종류별 수).
 - `--output/ledger.tsv`: trial마다 비용 한 줄.
 
-반출할 파일 전부에서 key 값과 API secret key 꼴(`scripts/git/tracked-scope.mjs`와 같은 정규식, test가 묶음)을 두 번
-찾습니다. mask 전에 한 번, 컨테이너가 만든 문자열(run plan 사유·오류 문장)을 옮겨 적은 manifest·result·usage·mask 기록을
+반출할 파일 전부에서 key 값, API secret key 꼴(`scripts/git/tracked-scope.mjs`와 같은 정규식, test가 묶음), key 값의 흔한
+encode 꼴을 두 번 찾습니다. mask 전에 한 번, 컨테이너가 만든 문자열(run plan 사유·오류 문장)을 옮겨 적은 manifest·result·usage·mask 기록을
 쓴 뒤 반출 직전에 한 번입니다. 찾으면 그 trial 출력을 지우고 반출하지 않으며 run을 `key-leak`으로 멈춥니다. mask가
 실패해도 반출하지 않고 멈춥니다.
+
+encode 꼴은 본문에서 글자 escape의 머리(`\n`·`\r`·`\t`, `\x`, `\u00`)를 지우고 영문과 숫자만 남긴 뒤, key로 만든 조각이
+있는지 봅니다. 조각은 key 글자, base64(앞에 다른 바이트가 0·1·2개 붙은 세 가지), hex 소문자와 대문자입니다. 그래서 줄바꿈,
+빈칸, 따옴표, diff의 `+`, URL encode의 `%`가 끼거나 base64url로 적어도 찾습니다. key가 32자보다 짧으면 앞의 두 가지만
+봅니다. key가 비었으면 preflight가 `preflight-key`로 끝내고, 검사는 API secret key 꼴만 봅니다. key와 조각은 출력과 오류
+문장에 쓰지 않습니다.
 
 ## 경계와 한계
 
 - 산출 diff의 binary 판단은 git(내용과 사본의 `.gitattributes`)을 따르고, 외부 diff와 textconv는 쓰지 않습니다. 사본
-  attribute로 text diff가 된 파일은 원래 바이트가 `diff.patch`에 그대로 남고, 반출 전 key 검사가 그 바이트를 봅니다.
+  attribute로 text diff가 된 파일은 원래 바이트가 `diff.patch`에 그대로 남고, 반출 전 key 검사가 그 바이트를 봅니다. 사본
+  attribute가 diff를 끈 파일은 본문이 빠지고 binary 파일 목록에 경로와 sha256이 남습니다.
+- key 검사가 찾지 못하는 꼴: base64 두 번, gzip 뒤 base64, base32, 거꾸로 적은 것, 앞 24자만 적은 것, 바이트를 십진수나
+  `0x` 붙은 수로 늘어놓은 배열, 8진 escape(`\163`), `\u{…}` escape, `hexdump -C`처럼 줄마다 주소나 글자 열의 영문·숫자가
+  끼는 것, transcript의 JSON 안에 적힌 UTF-16LE 바이트, 32자보다 짧은 key의 encode 꼴입니다.
+- 도구 git 디렉터리는 executor와 같은 사용자 권한으로 씁니다. executor가 그 자리를 찾아 고치면 목록이 달라질 수 있습니다.
+- 바뀐 파일 목록에 없는 것: 사본 index에서 뺀 무시 파일(`git add -f` 뒤 `git rm --cached`, 또는 `.git`을 지우고 새로 만든 뒤
+  `git add -A`)은 처음부터 더하지 않은 것과 같아 목록에 없습니다. 입력 tree에 있던 무시 파일은 index에서 빼도 고친 것이
+  보입니다. 자기 자신까지 무시하는 새 `.gitignore`(예: 한 줄 `*`)를 만들면 그 디렉터리의 새 파일과 그 `.gitignore`가 모두
+  목록에 없습니다. 추적되던 파일을 고친 것은 보입니다.
+- 다르게 보이는 것: sparse-checkout이 치운 파일은 지운 파일로 보입니다. 사본 안에 새로 만든 git 저장소는 commit이 있으면
+  디렉터리 이름 하나로 보이고, 없으면 `collect-error`입니다. 안쪽 `.git`을 지우면 파일이 보이지만, 무시되는 디렉터리에
+  만들어 `git add -f`로 넣은 저장소는 지운 뒤에도 이름 하나로 보입니다.
+- 바뀐 파일의 Nx project는 산출물 쪽 `project.json`의 이름으로 정합니다. executor가 그 이름을 바꾸면 scope 판정이
+  따라갑니다.
 - transcript 모양 검사는 result·init 줄의 수·위치와 `session_id`만 봅니다. 컨테이너 안 process(평가 대상 CLI와 같은 사용자)가
   CLI를 result 줄 전에 멈추고 init의 `session_id`를 담은 result 줄 하나를 마지막 JSON 줄로 쓰면 모양 안이라 그 줄의 비용·
   subtype으로 판정합니다. result 줄이 있는 시도의 판정에는 wrapper exit를 쓰지 않습니다(exit는 `usage.json`에 남음). 숨긴
