@@ -126,4 +126,8 @@ test('each reason and answer of the question before leaving can be read at 320×
     await answer.scrollIntoViewIfNeeded();
     await expect(answer).toBeInViewport({ ratio: 1 });
   }
+  // The wheel over the reasons moves the question back to its title: the list keeps no scroll of its own there.
+  await dialog.getByText(deleteCopy.reason.options.OTHER).hover();
+  await page.mouse.wheel(0, -1000);
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
 });
