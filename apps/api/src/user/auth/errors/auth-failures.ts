@@ -199,7 +199,7 @@ export const authFailures = {
     );
   },
 
-  /** A first registration without the optional consent (AU-R159). */
+  /** An address to register without the optional consent (AU-R159). */
   recoveryEmailConsentRequired() {
     return createFailure(
       AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED_CODE,

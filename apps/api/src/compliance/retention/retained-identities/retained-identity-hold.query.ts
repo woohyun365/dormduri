@@ -100,16 +100,14 @@ function retentionHoldPriority(reason: string) {
   switch (reason) {
     case 'LEGAL_HOLD':
       return 0;
-    case 'ADMIN_MANUAL':
-      return 1;
     case 'DISPUTE_RESPONSE':
-      return 2;
+      return 1;
     case 'REPORT_REVIEW':
-      return 3;
+      return 2;
     case 'ENFORCEMENT_RECORD':
-      return 4;
+      return 3;
     case 'ACCOUNT_DELETION':
-      return 5;
+      return 4;
     default:
       return 99;
   }
