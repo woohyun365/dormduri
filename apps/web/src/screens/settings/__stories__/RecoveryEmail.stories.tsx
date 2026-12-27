@@ -80,6 +80,10 @@ export const ConsentMissing: Story = {
   name: '동의 없이 누름',
   args: { view: { ...typed, consent: false, consentMissing: true } },
 };
+export const DeletedMeanwhile: Story = {
+  name: '바꾸는 사이 지워짐',
+  args: { view: { ...typed, consent: false, consentMissing: 'deleted' } },
+};
 export const Requesting: Story = {
   name: '코드 보내는 중',
   args: { view: { ...typed, code: { ...idle, requesting: true } } },

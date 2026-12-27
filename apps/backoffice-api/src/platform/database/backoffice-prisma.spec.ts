@@ -52,6 +52,47 @@ describe('BackofficePrismaClient.serializable', () => {
     expect(starts).toEqual(expected);
   });
 
+  it('앞 저장이 늦게 끝나도 그동안의 충돌을 지나 저장한다', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const winnerEnds = Date.now() + 700;
+    vi.spyOn(prisma, '$transaction').mockImplementation(() =>
+      Date.now() < winnerEnds ? Promise.reject(conflict()) : Promise.resolve('saved'),
+    );
+
+    const outcome = prisma.serializable(() => Promise.resolve('unused')).catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+
+    expect(await outcome).toBe('saved');
+  });
+
+  it('충돌이 끝나지 않으면 정한 상한까지만 기다리고 그 오류로 끝난다', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const last = conflict();
+    const starts = attemptsOf(prisma, [...Array.from({ length: 5 }, conflict), last]);
+
+    const outcome = prisma.serializable(() => Promise.resolve('unused')).catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+
+    expect(await outcome).toBe(last);
+    expect(starts).toEqual([0, 50, 150, 350, 750, 1_550]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('시도 하나가 오래 걸리면 늦은 시도를 시작하지 않아 요청 시간을 넘기지 않는다', async () => {
+    let attempts = 0;
+    vi.spyOn(prisma, '$transaction').mockImplementation(async () => {
+      attempts += 1;
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      throw conflict();
+    });
+
+    const outcome = prisma.serializable(() => Promise.resolve('unused')).catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+
+    expect(await outcome).toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
+    expect(attempts).toBe(3);
+  });
+
   it('마지막 시도가 충돌하면 더 기다리지 않고 그 오류로 끝난다', async () => {
     const last = conflict();
     const starts = attemptsOf(prisma, [conflict(), last]);

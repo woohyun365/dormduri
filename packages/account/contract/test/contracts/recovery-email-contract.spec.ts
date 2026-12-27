@@ -101,7 +101,7 @@ describe('recovery email and find email contract (account-recovery D-K3·D-K5·D
     expect(recoveryEmailCodeResponseSchema.safeParse({ success: false }).success).toBe(false);
   });
 
-  it('저장 결과는 저장한 주소와 바꾸기 여부, 실패는 틀린 코드·다른 계정 주소 두 code다', () => {
+  it('저장 결과는 저장한 주소와 바꾸기 여부, 실패는 틀린 코드·동의 빠짐·다른 계정 주소 세 code다', () => {
     expect(
       recoveryEmailSaveResponseSchema.safeParse({ success: true, email: OUTSIDE, replaced: false })
         .success,
@@ -109,7 +109,11 @@ describe('recovery email and find email contract (account-recovery D-K3·D-K5·D
     expect(
       recoveryEmailSaveResponseSchema.safeParse({ success: true, email: OUTSIDE }).success,
     ).toBe(false);
-    for (const code of [AUTH_VERIFICATION_CODE_INVALID_CODE, AUTH_RECOVERY_EMAIL_IN_USE_CODE]) {
+    for (const code of [
+      AUTH_VERIFICATION_CODE_INVALID_CODE,
+      AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED_CODE,
+      AUTH_RECOVERY_EMAIL_IN_USE_CODE,
+    ]) {
       expect(
         recoveryEmailSaveResponseSchema.safeParse({ success: false, code }).success,
         code,

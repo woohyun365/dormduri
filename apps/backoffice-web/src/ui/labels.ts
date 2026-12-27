@@ -304,7 +304,6 @@ export const RETENTION_CASE_REASON_LABELS: Record<RetentionCaseReason, string> =
   ENFORCEMENT_RECORD: '제재 기록',
   DISPUTE_RESPONSE: '분쟁 대응',
   LEGAL_HOLD: '법적 보존',
-  ADMIN_MANUAL: '운영자 지정',
   CHAT_THREAD_ARCHIVE: '채팅 보관',
 };
 

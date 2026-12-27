@@ -40,6 +40,10 @@ class RecoveryEmailInUseError extends Error {
   override readonly name = 'RecoveryEmailInUseError';
 }
 
+class RecoveryEmailConsentMissingError extends Error {
+  override readonly name = 'RecoveryEmailConsentMissingError';
+}
+
 /**
  * The optional recovery email of a signed-in member and the public find-email check (authentication AU-R159~AU-R161,
  * account-recovery D-K3·D-K5). Codes go to the typed address and are bound to the member from issue; the API checks a
@@ -89,7 +93,7 @@ export class AuthRecoveryEmailUseCases {
     }
     await this.verificationService.maybeSendRecoveryEmailCode(
       emailNormalized,
-      authUser.id,
+      { userId: authUser.id, consented: request.consent === true },
       requestContext,
     );
     return { success: true };
@@ -150,6 +154,15 @@ export class AuthRecoveryEmailUseCases {
           return true;
         }
 
+        // A change asks for no consent, so when the address being changed was deleted while its code was being sent, the
+        // member agrees again first. The code itself says whether they did.
+        const code = await tx.verificationCode.findUnique({
+          where: { id: grant.id },
+          select: { recoveryEmailConsent: true },
+        });
+        if (!code?.recoveryEmailConsent) {
+          throw new RecoveryEmailConsentMissingError();
+        }
         await tx.userRecoveryEmail.create({
           data: {
             userId: authUser.id,
@@ -174,6 +187,9 @@ export class AuthRecoveryEmailUseCases {
           prismaErrorTargetIncludes(error, 'emailNormalized'))
       ) {
         return authFailures.recoveryEmailInUse();
+      }
+      if (error instanceof RecoveryEmailConsentMissingError) {
+        return authFailures.recoveryEmailConsentRequired();
       }
       if (error instanceof Error && error.message === RECOVERY_EMAIL_GRANT_UNAVAILABLE) {
         return authFailures.verificationCodeInvalid();

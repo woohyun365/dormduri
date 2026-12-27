@@ -64,7 +64,13 @@ function isRetryableConflict(error: unknown): boolean {
 // finish, and its random half separates losers that failed at the same moment (the user API waits the same way, #703).
 const RETRY_BACKOFF_BASE_MS = 50;
 
-/** Wait after the `failedAttempts`-th conflict: 25-50 ms, then 50-100 ms. */
+/** The waits between six attempts add up to 1.55 s at most. */
+const DEFAULT_ATTEMPTS = 6;
+/** Attempts that always run. A later one starts only within the time below, as the BFF gives a whole request ten seconds. */
+const SURE_ATTEMPTS = 3;
+const LATE_ATTEMPT_WITHIN_MS = 3_000;
+
+/** Wait after the `failedAttempts`-th conflict: 25-50 ms, then twice as long each time. */
 function retryDelayMs(failedAttempts: number): number {
   const upperBound = RETRY_BACKOFF_BASE_MS * 2 ** (failedAttempts - 1);
   return (upperBound * (1 + Math.random())) / 2;
@@ -121,33 +127,34 @@ export class BackofficePrismaClient extends PrismaClient {
 
   /**
    * Serializable transaction with retries on serialization conflicts and deadlocks. Decisions that count
-   * approvers or change roles use it so two concurrent decisions cannot both see a stale count. Between two attempts it
-   * waits for a short random time without holding a connection. `limits` replaces the wait for a connection and the time
-   * of each attempt.
+   * approvers or change roles use it so two concurrent decisions cannot both see a stale count: `work` runs again from
+   * its first read. Between two attempts it waits for a short random time without holding a connection. `limits`
+   * replaces the wait for a connection and the time of each attempt.
    */
   async serializable<T>(
     work: (tx: BackofficeTransaction) => Promise<T>,
-    attempts = 3,
+    attempts = DEFAULT_ATTEMPTS,
     limits: TransactionLimits = {},
   ): Promise<T> {
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const began = performance.now();
+    for (let attempt = 1; ; attempt += 1) {
       try {
         return await this.$transaction(work, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
           ...limits,
         });
       } catch (error) {
-        if (!isRetryableConflict(error)) {
+        if (!isRetryableConflict(error) || attempt >= attempts) {
           throw error;
         }
-        lastError = error;
-      }
-      if (attempt < attempts) {
-        await new Promise((resolve) => setTimeout(resolve, retryDelayMs(attempt)));
+        const delayMs = retryDelayMs(attempt);
+        const startsAfterMs = performance.now() - began + delayMs;
+        if (attempt >= SURE_ATTEMPTS && startsAfterMs > LATE_ATTEMPT_WITHIN_MS) {
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
     }
-    throw lastError instanceof Error ? lastError : new Error('serializable transaction failed');
   }
 }
 
