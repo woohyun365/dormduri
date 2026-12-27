@@ -11,6 +11,7 @@ import { measurePath } from '@/screens/ui/model/servicePaths';
 import { safetyApi } from './api/safetyApi';
 
 // One measure's controller (/account/records/measures/[id]). A measure that is gone or another member's reads as missing.
+// Nothing of it shows before the session is checked (AU-R76).
 export default function MeasureDetailPageClient({ id }: { id: string }) {
   const path = measurePath(id);
   const session = useAuthSession();
@@ -19,7 +20,11 @@ export default function MeasureDetailPageClient({ id }: { id: string }) {
   const unreadCount = useUnreadNotifications(page.signedIn && !restricted);
   const sendAway = useSendAway(path);
   const read = useCallback((signal: AbortSignal) => safetyApi.measure(id, signal), [id]);
-  const { state, retry } = usePageRead(read, { when: page.signedIn, onRefused: sendAway });
+  const { state, retry } = usePageRead(read, {
+    keep: 'never',
+    when: page.signedIn,
+    onRefused: sendAway,
+  });
 
   return (
     <GatedPage page={page}>

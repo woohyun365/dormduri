@@ -117,7 +117,7 @@ function SpeedRead({ speed, ...args }: Parameters<typeof NoticesScreen>[0] & { s
       }),
     [speed],
   );
-  const { state, stale, retry } = usePageRead(read);
+  const { state, stale, retry } = usePageRead(read, { keep: 'never' });
   return (
     <NoticesScreen
       {...args}

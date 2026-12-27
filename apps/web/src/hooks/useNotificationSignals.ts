@@ -2,7 +2,8 @@
 
 import type { ReceivedNotification } from '@repo/notifications-contract';
 import { useEffect, useEffectEvent } from 'react';
-import { useFeedCount, useNotificationFeed } from '@/notifications/hooks/useNotificationFeed';
+import { useNotificationFeed } from '@/notifications/hooks/useNotificationFeed';
+import { useLastCount } from './useUnreadNotifications';
 
 /**
  * Tells an open page of a signed-in member when to read again: a notification arrived, or some may have been missed. A
@@ -35,5 +36,5 @@ export function useNotificationSignals(
       window.removeEventListener('online', handleBack);
     };
   }, [feed, signedIn]);
-  return useFeedCount(feed) ?? 0;
+  return useLastCount(feed) ?? 0;
 }

@@ -10,8 +10,9 @@ import { LOADING_QUIET_MS, type LoadState } from '../model/loadState';
 /** How long a read runs before a screen reader hears that it takes long. */
 const SLOW_MS = 5_000;
 
-/** A read's phase, or `missing`: it ended and there is nothing to show (a record that is gone). */
-type Phase = LoadState<unknown>['status'] | 'missing';
+/** A read's phase, `retrying`: a last value is read again under its failure, or `missing`: it ended and there is nothing to
+ *  show (a record that is gone). */
+type Phase = LoadState<unknown>['status'] | 'retrying' | 'missing';
 
 type Words = {
   readonly loading: string;
@@ -35,7 +36,7 @@ export function LoadAnnouncement({
   changing?: boolean;
   words: Words;
 }) {
-  const waiting = changing || status === 'loading';
+  const waiting = changing || status === 'loading' || status === 'retrying';
   const [told, setTold] = useState<keyof Words | null>(null);
   useEffect(() => {
     if (!waiting) return;
@@ -66,7 +67,9 @@ export function LoadAnnouncement({
 
 // A read of the page, before what it reads. While it runs its skeleton (`children`) keeps the place; a page that only
 // lacks values has none and leaves bars where they go. A failure says so with the way to read again: the retry button goes
-// away while the read runs, so the keyboard goes to the page's title. Keep it in its place when the read is done, with
+// away while the read runs, so the keyboard goes to the page's title. Under a last value (`retrying`) the failure stays
+// until the read succeeds: it dims when the read takes a while, its button takes no second press, and a read that fails
+// again puts a new box there, which a screen reader says as the first. Keep it in its place when the read is done, with
 // what was read after it: the screen reader's line that says so is spoken only from an element that was there while the
 // read ran.
 //
@@ -94,6 +97,10 @@ export function LoadStatus({
   children?: ReactNode;
 }) {
   const focusTitle = useFocusPageTitle();
+  const retrying = status === 'retrying';
+  const [last, setLast] = useState({ retrying, failures: 0 });
+  if (last.retrying !== retrying)
+    setLast({ retrying, failures: last.failures + (status === 'unavailable' ? 1 : 0) });
   return (
     <>
       {silent ? null : (
@@ -109,13 +116,18 @@ export function LoadStatus({
           }}
         />
       )}
-      {status === 'unavailable' && !side ? (
-        <div className="flex flex-col gap-4">
+      {(status === 'unavailable' || retrying) && !side ? (
+        <div
+          key={last.failures}
+          aria-busy={retrying}
+          className={`flex flex-col gap-4 ${retrying ? 'dim-late' : ''}`}
+        >
           <FormMessage detail={copy.failed.detail}>{copy.failed.title}</FormMessage>
           <div className="w-full sm:w-auto sm:self-start">
             <button
               type="button"
               onClick={() => {
+                if (retrying) return;
                 focusTitle();
                 onRetry?.();
               }}

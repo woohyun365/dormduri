@@ -79,7 +79,7 @@ function SpeedRead({ ms, ...args }: Parameters<typeof SettingsScreen>[0] & { ms:
       }),
     [ms],
   );
-  return <SettingsScreen {...args} account={usePageRead(read).state} />;
+  return <SettingsScreen {...args} account={usePageRead(read, { keep: 'never' }).state} />;
 }
 
 // The page's own read hook, answered so quickly that no bar shows and slowly enough that they do.

@@ -2,4 +2,4 @@
 // window by going back. The auth, legal and service screens share them.
 export { QuestionDialog, ReadingDialog } from './Dialogs';
 export { ModalLayer } from './ModalLayer';
-export { useBackDismiss } from './useBackDismiss';
+export { afterWindowReturn, useBackDismiss } from './useBackDismiss';

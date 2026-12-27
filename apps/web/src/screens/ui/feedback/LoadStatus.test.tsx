@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LoadCopy } from '../model/loadCopy';
 import { LOADING_QUIET_MS } from '../model/loadState';
@@ -60,6 +60,33 @@ describe('LoadStatus', () => {
     rerender(status({ status: 'unavailable' }));
     expect(screen.getByRole('alert')).toHaveTextContent('공지를 불러오지 못했어요');
     expect(screen.queryByText(/불러(오고 있어요|왔어요)/)).toBeNull();
+  });
+
+  it('keeps a failure while it is read again, takes no second press, and says the next failure anew', () => {
+    const onRetry = vi.fn();
+    const { rerender } = render(status({ status: 'unavailable', onRetry }));
+    const told = screen.getByRole('alert');
+    rerender(status({ status: 'retrying', onRetry }));
+    expect(screen.getByRole('alert')).toBe(told);
+    fireEvent.click(screen.getByRole('button', { name: '다시' }));
+    expect(onRetry).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    pass(LOADING_QUIET_MS);
+    expect(screen.getByRole('status')).toHaveTextContent('공지를 불러오고 있어요.');
+    expect(screen.queryByText('자리')).toBeNull();
+    rerender(status({ status: 'unavailable', onRetry }));
+    expect(screen.queryByText('공지를 불러오고 있어요.')).toBeNull();
+    // A new element, or a screen reader says nothing of the same words.
+    expect(told).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('공지를 불러오지 못했어요');
+  });
+
+  it('tells that a read again under a failure is done', () => {
+    const { rerender } = render(status({ status: 'retrying' }));
+    pass(LOADING_QUIET_MS);
+    rerender(status({ status: 'ready' }));
+    expect(screen.getByRole('status')).toHaveTextContent('공지를 불러왔어요.');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('tells the end of a read that found nothing', () => {

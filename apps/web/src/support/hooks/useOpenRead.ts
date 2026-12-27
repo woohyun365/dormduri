@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
+import { forget, type Keep } from '@/auth/pageMemory';
 import { usePageRead, type PageRead } from '@/hooks/usePageRead';
 import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
 
@@ -9,20 +10,24 @@ import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
 // new answer, and for good when none comes; a record deleted meanwhile reads as missing. One read runs at a time and one
 // more follows when something changed meanwhile, so many signals cost one read and an older answer never lands last. What
 // the member sends goes first: a read that ran beside it may not know of it, so its answer is dropped and asked for again.
+// The last value the tab kept is no answer yet: nothing is read beside the page's first read, and what comes in its place
+// is not told as news.
 export function useOpenRead<T>(
   read: (signal: AbortSignal) => Promise<AccountResult<T>>,
   {
+    keep,
     when,
     onRefused,
     onReread,
   }: {
+    keep: Keep<T>;
     when: boolean;
     onRefused?: (refusal: AccountRefusal) => boolean;
     /** What the page showed and what takes its place now. */
     onReread?: (before: T, now: T) => void;
   },
 ) {
-  const { state, retry, change } = usePageRead(read, { when, onRefused });
+  const { state, unchecked, retry, change } = usePageRead(read, { keep, when, onRefused });
   const [gone, setGone] = useState<AccountRefusal>();
   const shown = useRef<T>(undefined);
   const page = useRef<AbortController>(undefined);
@@ -53,6 +58,7 @@ export function useOpenRead<T>(
       if (state.refusal?.status !== 404) retry();
       return;
     }
+    if (state.status === 'ready' && state.failed) return retry();
     due.current = true;
     const signal = page.current?.signal;
     if (!signal || reading.current) return;
@@ -64,7 +70,10 @@ export function useOpenRead<T>(
       if (signal.aborted) break;
       if (sendings.current !== before) due.current = true;
       else if (answer?.ok) show(answer.data);
-      else if (answer && !onRefused?.(answer) && answer.status === 404) setGone(answer);
+      else if (answer && !onRefused?.(answer) && answer.status === 404) {
+        forget(keep);
+        setGone(answer);
+      }
     }
     reading.current = false;
   }
@@ -85,9 +94,10 @@ export function useOpenRead<T>(
     if (due.current) void refresh();
   });
   useEffect(() => {
-    shown.current = state.status === 'ready' ? state.value : undefined;
-    if (state.status === 'ready') refreshDue();
-  }, [state]);
+    const mine = state.status === 'ready' && !unchecked;
+    shown.current = mine ? state.value : undefined;
+    if (mine) refreshDue();
+  }, [state, unchecked]);
 
   const now: PageRead<T> = gone ? { status: 'unavailable', refusal: gone } : state;
   return { state: now, retry, change, show, refresh, whileSending };

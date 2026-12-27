@@ -35,12 +35,16 @@ export const noticesApi = {
     const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
     if (cursor) query.set('cursor', cursor);
     if (severity) query.set('severity', severity);
-    return signedInRequest(`${NOTICES}?${query}`, globalNoticeListResponseSchema, { signal });
+    return signedInRequest(`${NOTICES}?${query}`, globalNoticeListResponseSchema, {
+      signal,
+      besideCheck: true,
+    });
   },
 
   notice: (id: string, signal?: AbortSignal): Promise<AccountResult<GlobalNoticeDetailResponse>> =>
     signedInRequest(`${NOTICES}/${encodeURIComponent(id)}`, globalNoticeDetailResponseSchema, {
       signal,
+      besideCheck: true,
     }),
 
   /** The band's bundle, or null when it cannot be read. Its end times are compared with the answer's own clock. */

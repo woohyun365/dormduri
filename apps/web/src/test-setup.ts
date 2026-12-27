@@ -1,11 +1,24 @@
 import '@testing-library/jest-dom/vitest';
 
+import { threadId } from 'node:worker_threads';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+import { resetMemory } from '@/auth/pageMemory';
 
 afterEach(() => {
   cleanup();
+  // Each test is a new document: what the pages of the last one read is not there.
+  resetMemory();
 });
+
+// The files run in threads of one process, and a channel of the same name reaches them all: another file's login change
+// would drop this one's memory. Each thread is a browser of its own.
+const Channel = BroadcastChannel;
+globalThis.BroadcastChannel = class extends Channel {
+  constructor(name: string) {
+    super(`${name}:${threadId}`);
+  }
+};
 
 const createMediaQueryList = (query: string): MediaQueryList => ({
   matches: false,

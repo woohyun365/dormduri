@@ -13,7 +13,7 @@ import {
 } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ListPane } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
 import {
@@ -84,7 +84,7 @@ export function NoticeDetailScreen({
       }
     >
       <LoadStatus
-        status={notice.status}
+        status={phaseOf(notice)}
         copy={copy.load}
         missing={copy.missing.title}
         onRetry={onRetry}

@@ -8,7 +8,7 @@ import { Bar, EmptyState, LoadStatus, Skeleton, Spot } from '@/screens/ui/feedba
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, crumbs } from '@/screens/ui/nav';
 import { blocksCopy } from '../model/safetyCopy';
 import type { BlockPage, BlockRow, MoreRead } from '../model/safetyRows';
@@ -71,7 +71,7 @@ export function BlocksScreen({
       title={blocksCopy.title}
       description={blocksCopy.description}
     >
-      <LoadStatus status={blocks.status} copy={blocksCopy.load} onRetry={onRetry}>
+      <LoadStatus status={phaseOf(blocks)} copy={blocksCopy.load} onRetry={onRetry}>
         <CardsSkeleton />
       </LoadStatus>
       {blocks.status !== 'ready' ? null : (
