@@ -2,7 +2,7 @@
 
 ## 책임
 
-돔두리의 pull request와 `main`·`dev` push 검증은 `.github/workflows/ci.yml`이 진입점이다. `Plan CI rows` job이 비교 범위의 Nx task 단위 affected로 CI target을 고르고 행으로 묶어, 실행 자원 profile(static·db·browser·container·governance) matrix job 다섯이 그 행을 돌린다. `dev` push는 PR 선택과 별개로 모든 행을 돌리는 안전망이다: `dev`는 active ruleset이 PR-only integration과 green `CI summary`를 요구하지만, task 단위 선택이 target inputs 선언에 기대므로 merge된 tree 전체를 한 번 더 돌려 선택 누락을 찾는다. Pull request에서는 plan과 무관하게 `Lifecycle gate`도 실행하고, 항상 존재하는 `CI summary` job에서 plan 결과, profile별 행 수와 job 결과, `Lifecycle gate`의 성공 여부를 fail-closed로 판정한다.
+돔두리의 pull request와 `main`·`dev` push 검증은 `.github/workflows/ci.yml`이 진입점이다. `Plan CI rows` job이 비교 범위의 Nx task 단위 affected로 CI target을 고르고 행으로 묶어, 실행 자원 profile(static·db·browser·container·governance) matrix job 다섯이 그 행을 돌린다. `dev` push는 PR 선택과 별개로 모든 행을 돌리는 안전망이다: `dev`는 active ruleset이 PR-only integration과 green `CI summary`를 요구하지만, task 단위 선택이 target inputs 선언에 기대므로 merge된 tree 전체를 한 번 더 돌려 선택 누락과 두 PR이 합쳐져 깨지는 조합을 찾는다. Pull request에서는 plan과 무관하게 `Lifecycle gate`도 실행하고, 항상 존재하는 `CI summary` job에서 plan 결과, profile별 행 수와 job 결과, `Lifecycle gate`의 성공 여부를 fail-closed로 판정한다.
 
 이 문서의 CI workflow는 production deploy 권한을 갖지 않는다(`PRS-R47`). CD는 서비스마다 별도 workflow다. Web 단계는
 `.github/workflows/web-cd.yml`, API 단계는 `.github/workflows/api-cd.yml`, 백오피스 단계는 `.github/workflows/backoffice-cd.yml`이고,
@@ -410,8 +410,9 @@ list-price estimate와 account-level discount/net은 서로 다른 책임이므�
 - `pnpm github:account:evidence`는 billing token을 daily gh와 분리하고 account usage·repository resource의 sanitized
   snapshot만 `.artifacts/tools/github/`에 기록한다. 지금 유효한 billing token이 없어 쓸 때 새로 만든다
   ([GitHub authentication and operator access](../../development/github/authentication-and-operator-access.md#billing과-임시-권한)).
-- Concurrent contributor, stale-base failure, p95 budget 초과, cache 80% 이상 churn, test inventory drift 또는 default-branch
-  검증 공백, `dev` 전체 실행의 누락 행이 관측되면 target inputs·ruleset·job graph를 재검토한다.
+- Concurrent contributor, p95 budget 초과, cache 80% 이상 churn, test inventory drift 또는 default-branch
+  검증 공백, `dev` 전체 실행의 누락 행이 관측되면 target inputs·ruleset·job graph를 재검토한다. 두 PR이 합쳐져 `dev`가 깨진
+  실패는 작은 수정 PR로 고치고, strict up-to-date를 다시 켜는 자동 조건으로 삼지 않는다.
 - Repository 분리는 독립 release/data/ownership boundary가 실제로 생겼을 때, Turborepo/remote cache는 native 개선 후에도
   대표 narrow PR에서 비용을 포함한 추가 이득이 남을 때만 재검토한다.
 
@@ -420,16 +421,18 @@ list-price estimate와 account-level discount/net은 서로 다른 책임이므�
 Profile job은 plan에 따라 `skipped`되거나 matrix 행 이름이 PR마다 달라지므로 개별 job이 아니라 `CI summary` 하나를 required
 check로 사용한다.
 
-- `dev-integration-gate`: exact `dev`, PR 필수, conversation resolution, linear history, squash only, `CI summary`와 strict
-  up-to-date, force push/deletion 차단.
+- `dev-integration-gate`: exact `dev`, PR 필수, conversation resolution, linear history, squash only, `CI summary`, force
+  push/deletion 차단.
 - `main-release-gate`: default `main`, PR 필수, conversation resolution, merge commit only, `CI summary`, force push/deletion
   차단.
-- Strict up-to-date는 `dev`에서만 켠다. `dev`는 Renovate 자동 merge와 사람 PR로 자주 움직이고(Renovate 자동 merge 설정을 `main`에
-  올린 뒤 약 2.1일 동안 34번), PR CI가 검사한 base와 merge 시점의 `dev`가 달라지는 일이 잦다. Strict는 그런 PR의 merge를 막고 Update branch 뒤
-  `CI summary`를 다시 요구한다. Renovate PR의 GitHub 자동 merge(`platformAutomerge`)가 뒤처진 branch를 merge하지 않는 것도
-  이 strict에 기댄다([자동 merge 경계](./dependency-automation.md#자동-merge-경계)). 사람 PR의 추가 CI 수는 이전의 수동 확인 절차와 같다. `dev` push 전체 실행은 merge 전 판정을
-  대신하지 않는다: merge 뒤에야 깨진 조합을 알기 때문이다. 그 실행은 task 단위 선택의 누락을 찾는 안전망이고,
-  strict up-to-date가 merge 전 판정을 맡는다. 근거와 수치는
+- Strict up-to-date는 `dev`와 `main` 모두 끈다. `dev`에서는 2026-11-01에 켰다가 2026-12-27에 껐다(Owner). `dev`는 Renovate 자동
+  merge와 사람 PR로 자주 움직여, 켜 두면 PR이 merge를 기다리는 동안 `dev`를 받고 CI를 다시 돌리는 일이 잦다. 끄기 전 한 주에 그런 PR
+  CI가 103번 돌았지만 두 PR이 합쳐져 깨진 것을 잡은 일은 0건이었다. 끈 뒤에는 PR CI가 검사한 base와 merge 시점의 `dev`가 다른 조합을
+  merge 전에 required check로 막지 않는다. 사람 PR은 merge 직전에 PR head 뒤로 `dev`에 들어온 commit을 보고 겹칠 때만 `dev`를
+  받는다([PR과 merge](../../development/github/branch-and-pr-strategy.md#pr과-merge) 7). Renovate PR의 GitHub 자동
+  merge(`platformAutomerge`)는 뒤처진 branch도 merge한다([자동 merge 경계](./dependency-automation.md#자동-merge-경계)). 남는 조합 실패는
+  `dev` push 전체 실행이 merge 뒤에 찾고, 작은 수정 PR로 고친다([`dev` push CI
+  실패](../../development/github/branch-and-pr-strategy.md#dev-push-ci-실패)). 근거와 수치는
   [`dev` up-to-date gate evidence](../../evidence/ci/dev-up-to-date-gate-evidence.md)가 소유한다. `main`은 `dev`→`main` 승격
   PR만 받으므로 끈다.
 

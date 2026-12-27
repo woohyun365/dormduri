@@ -5,13 +5,15 @@
 > [Monorepo CI architecture의 Branch protection 적용](../../architecture/platform/monorepo-ci.md#branch-protection-적용)이
 > 소유합니다.
 
-`dev-integration-gate` ruleset의 "Require branches to be up to date before merging"(strict)를 켠 결정의 기록입니다
-([#713](https://github.com/woohyun365/dormduri/issues/713)). 측정 구간은 Renovate 자동 merge 설정(#733)을 기본 branch
-`main`에 올린 승격 PR #737의 merge(2026-10-29T12:42:09Z)부터 #784의 merge(2026-10-31T15:25:37Z, `dcfa5d9c`)까지 약 2.1일입니다.
+`dev-integration-gate` ruleset의 "Require branches to be up to date before merging"(strict)를 2026-11-01에 켠 결정의 기록입니다
+([#713](https://github.com/woohyun365/dormduri/issues/713)). 2026-12-27에는 이 요구를 껐고, 그 결정과 끈 뒤의 관측은
+[9절](#9-끈-결정2026-12-27)에 있습니다. 1~8절은 켤 때의 상태와 판단입니다. 켤 때의 측정 구간은 Renovate 자동 merge
+설정(#733)을 기본 branch `main`에 올린 승격 PR #737의 merge(2026-10-29T12:42:09Z)부터 #784의 merge(2026-10-31T15:25:37Z, `dcfa5d9c`)까지 약 2.1일입니다.
 
 ## 1. 문제와 관측
 
-- CI workflow는 `pull_request`와 `main` push에서만 돕니다. `dev` merge push에는 CI가 없습니다.
+- 켤 때 CI workflow는 `pull_request`와 `main` push에서만 돌았고 `dev` merge push에는 CI가 없었습니다. `dev` push에서 모든 행을 도는
+  CI는 2026-12-05에 생겼습니다([#1114](https://github.com/woohyun365/dormduri/pull/1114)).
 - `dev-integration-gate`는 `CI summary`를 요구했지만 strict가 꺼져 있어, PR head가 최신 `dev`보다 뒤처져도 merge할 수
   있었습니다. 그러면 squash merge가 만드는 `dev` tree(최신 `dev`와 PR 변경의 조합)는 어떤 CI도 검사하지 않은 상태로
   `dev`에 들어갑니다.
@@ -104,4 +106,57 @@ Bot PR은 막히지 않습니다. Renovate의 `rebaseWhen=auto`는 자동 merge 
 | 원인을 어떻게 좁혔는가                    | §4      |
 | 왜 다른 방법을 쓰지 않았는가              | §5      |
 | 적용을 어떻게 확인하는가                  | §2, §6  |
-| 측정의 한계와 다시 측정할 조건은 무엇인가 | §7      |
+| 측정의 한계와 다시 측정할 조건은 무엇인가 | §7, §9  |
+| 켠 결정을 왜 뒤집었는가                   | §9      |
+
+## 9. 끈 결정(2026-12-27)
+
+Owner가 2026-12-27 16:48 KST에 `dev-integration-gate`의 strict를 껐습니다. 같은 날 read-only 조회(§6과 같은 API)에서
+`strict_required_status_checks_policy`는 false, `updated_at`은 2026-12-27T16:48:12+09:00이었습니다.
+
+### 켜 둔 마지막 한 주
+
+구간은 2026-12-20T07:53Z부터 2026-12-27T07:46Z까지이고, 그 사이 만들어진 `Monorepo CI` run은 544개(PR 370, push 174)입니다.
+
+| 신호                                        | 값                                                                                                                     |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `dev`를 받은 merge commit에서 다시 돈 PR CI | 103번(branch 71개): 성공 91, 취소 9, 실패 3                                                                            |
+| 성공한 91번의 CI 시간                       | 중앙값 14.3분, 합 22.8시간                                                                                             |
+| 실패 3의 원인                               | 두 PR이 합쳐져 깨진 것 0. 그 branch 자신의 변경 2(run 51209533350, 50631603844), 글꼴 내려받기 실패 1(run 51192448085) |
+| 취소 9에서 취소 전에 실패한 행              | 두 PR이 합쳐져 깨진 것 0. 행이 실패한 run은 1(run 51094846224)이고 그 branch 자신의 변경                               |
+| `dev` push CI                               | 174번: 성공 172, 실패 2(run 51172187300 글꼴 내려받기, 51843403820 image 내려받기)                                     |
+
+- 방법: `gh run list --workflow ci.yml --json databaseId,event,headBranch,headSha,conclusion,startedAt,updatedAt`을 구간의 `--created`로
+  나눠 받고, PR run의 head 가운데 parent가 둘이고 `dev`를 받은 commit만 셉니다. CI 시간은 `updatedAt`에서 `startedAt`을 뺀 값입니다.
+  실패한 run은 log와 그 branch의 앞뒤 commit을 읽어 원인을 나눴습니다.
+- PR CI는 PR head가 아니라 run이 만들어질 때의 `dev`와 합친 판(`refs/pull/<번호>/merge`)을 검사합니다. 그래서 strict를 끄면 비는 곳은 마지막
+  run이 만들어진 뒤 merge까지 `dev`에 들어온 변경뿐입니다. 켤 때는 `dev` push CI가 없어 이 조합을 아무 CI도 검사하지 않았지만(§1), 지금은
+  merge 뒤 `dev` push CI가 검사합니다.
+
+### 대안과 판정
+
+| 대안                                                 | 비용과 효과                                               | 판정                   |
+| ---------------------------------------------------- | --------------------------------------------------------- | ---------------------- |
+| 계속 켜 두기                                         | 한 주에 PR CI 103번을 더 돌았고 조합 실패를 잡은 일은 0건 | 기각                   |
+| 끄고, 조합 실패가 정한 횟수를 넘으면 다시 켜기       | 드문 실패 때문에 위 비용으로 돌아감                       | 기각                   |
+| 끄고, 실패를 고칠 때까지 다른 merge를 멈추기         | 실패와 관계없는 PR까지 기다림                             | 기각                   |
+| 끄고, `dev` push CI가 실패하면 작은 수정 PR로 고치기 | 고쳐질 때까지 `dev`가 실패한 채로 있음                    | 채택(Owner 2026-12-27) |
+
+Renovate 자동 merge는 켜 둡니다. 사람 PR이 merge 직전에 볼 것과 `dev` push CI가 실패했을 때 할 일은
+[Branch와 PR 전략](../../development/github/branch-and-pr-strategy.md#pr과-merge)이 소유합니다.
+
+### 끈 뒤의 관측
+
+| 구간                                  | `dev` push CI       | 두 PR이 합쳐져 깨진 수 |
+| ------------------------------------- | ------------------- | ---------------------: |
+| 2026-12-27T07:48Z ~ 2026-12-27T10:43Z | 7번: 성공 6, 실패 1 |                      0 |
+
+실패 1(run 52079843395)은 [#1587](https://github.com/woohyun365/dormduri/pull/1587)이 스스로 만든 결함이 때에 따라 드러난 것이라 세지
+않았습니다. PR CI와 리뷰는 통과했고, 그 뒤의 `dev` push CI도 다시 통과했습니다.
+[#1589](https://github.com/woohyun365/dormduri/pull/1589)가 고쳤고, 그 run이 끝난 17:35 KST부터 고침이 merge된 18:35까지 1시간
+동안 다른 PR 둘(#1585, #1586)이 멈추지 않고 merge됐습니다. 다음 run이 통과한 것을 끝으로 보았다면 이 결함을 놓쳤습니다.
+
+### 한계와 재측정 조건
+
+- 켜 둔 때의 표본은 한 주이고 끈 뒤의 표본은 하루가 안 됩니다. 0건은 조합 실패가 생기지 않는다는 뜻이 아닙니다.
+- 조합 실패가 생기면 수, 원인, 고쳐질 때까지 걸린 시간을 위 표에 이어 적습니다. 이 수로 요구를 저절로 다시 켜지 않습니다.

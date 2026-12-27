@@ -133,8 +133,7 @@ Suspend, repository access 변경을 수행하지 않는다.
 - Job log를 operator가 열람할 수 없거나 Suspend·Uninstall owner가 없다.
 - Catalog·manifest·lockfile과 image·workflow owner 파일 밖의 source 변경이 dependency PR에 포함된다.
 - PR base가 `dev`가 아니다.
-- Major·GitHub Actions digest PR에 자동 merge가 걸리거나, `dev` ruleset의 최신 branch 요구(strict)가 꺼진다. 그러면 GitHub
-  자동 merge가 뒤처진 branch를 merge할 수 있다.
+- Major·GitHub Actions digest PR에 자동 merge가 걸린다.
 - `dev` ruleset의 required check `CI summary`가 빠지거나 이름이 바뀐다. GitHub 자동 merge는 required check만 기다리므로
   CI를 거치지 않은 Renovate PR이 merge될 수 있다.
 
