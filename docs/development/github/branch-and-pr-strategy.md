@@ -189,8 +189,11 @@ Local iteration은 빠른 feedback 경계이고 remote push는 GitHub Actions �
    반복적인 trial push를 debugging loop로 사용하지 않습니다.
 6. Provider permission, billing, budget 같은 control-plane 문제는 source를 변경하지 않습니다. GitHub가 prior success를
    보존하면 failed job만 rerun하고, source/workflow가 바뀐 경우에만 새 full run을 시작합니다.
-7. `cancel-in-progress`는 superseded completion을 막지만 이미 사용한 runner minutes를 복구하지 않습니다. 알려진 security,
-   credential, destructive migration 문제를 중단할 때만 active run을 즉시 supersede합니다.
+7. `cancel-in-progress`는 superseded completion을 막지만 이미 사용한 runner minutes를 복구하지 않습니다. 그래서 active run을 끊는
+   push는 두 경우에만 합니다. 하나는 PASS를 얻지 못한 검토 회차의 지적을 고친 corrective push입니다. 그 head는 merge하지 않으므로 run이
+   끝나기를 기다리지 않고, 보내기 전에 그때까지 실패한 행의 log를 읽어 함께 고칩니다. 다른 하나는 알려진 security, credential,
+   destructive migration 문제를 중단할 때이고, 검토 중이어도 바로 보냅니다. 그 밖의 push(PASS 뒤에 생긴 commit, 독립 검토가 필요 없는
+   변경의 corrective push)는 active run이 끝난 뒤에 보냅니다.
 8. Draft PR도 현재 `pull_request` workflow를 실행합니다. 독립 검토가 필요한 변경은 local gate가 통과한 뒤 1회차 검토와 함께 draft
    PR을 엽니다. 그 밖에는 remote test runner 용도로만 draft를 일찍 열지 않고, hosted-only evidence나 PR에서만 할 수 있는
    review(사람 reviewer 등)가 필요할 때 생성합니다.
@@ -294,11 +297,12 @@ NODE
    하며 실제 검증 결과와 검증 공백을 기록합니다. merge 전 독립 검토가 필요한 변경([QA disposition](../agent-workflows/qa.md#independent-review-disposition))은
    draft로 열고, `Lifecycle` 절은 `리뷰 PASS:` 줄만 빼고 처음 열 때 다 적습니다.
 6. 독립 검토는 1회차부터 push한 head에서 hosted CI와 함께 받습니다. 검토 중에는 push하지 않습니다. 검토 지적과 그동안 나온 CI 실패는
-   함께 고쳐 local commit으로 모으고, push 한 번으로 보낸 뒤 [다음 회차](../agent-workflows/qa.md#리뷰-회차)를
-   등록합니다(reviewer가 읽는 delta와 전 범위로 돌아가는 조건은 그 회차 규칙을 따릅니다). PASS 뒤에 CI 실패 등으로 source가 바뀌어도
-   다음 회차로 다시 검토합니다. 실행 의미가 바뀌지 않는 기계적 수정은 [QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)으로
-   닫고, `dev`를 받은 경우는 7의 같은 diff 대조를 따릅니다. PASS가 나오면 검토 결과와 `리뷰 PASS:` 줄을 PR에 더하고, 그 CI run이
-   끝난 다음 `Lifecycle gate` job만 다시 돌린 뒤 draft를 풉니다([Lifecycle 절](./collaboration.md#lifecycle-절)).
+   함께 고쳐 local commit으로 모으고, push 한 번으로 보낸 뒤(도는 CI run을 기다리지 않음, [Remote push budget](#remote-push-budget) 7)
+   [다음 회차](../agent-workflows/qa.md#리뷰-회차)를 등록합니다(reviewer가 읽는 delta와 전 범위로 돌아가는 조건은 그 회차 규칙을
+   따릅니다). PASS 뒤에 CI 실패 등으로 source가 바뀌어도 다음 회차로 다시 검토합니다. 실행 의미가 바뀌지 않는 기계적 수정은
+   [QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)으로 닫고, `dev`를 받은 경우는 7의 같은 diff 대조를 따릅니다. PASS가 나오면
+   검토 결과와 `리뷰 PASS:` 줄을 PR에 더하고, 그 CI run이 끝난 다음 `Lifecycle gate` job만 다시 돌린 뒤 draft를
+   풉니다([Lifecycle 절](./collaboration.md#lifecycle-절)).
 7. Required CI가 green이 된 뒤 target branch가 허용하는 merge method로 merge합니다. `dev`는 최신 branch를 요구하지 않으므로, merge
    직전에 `git fetch origin dev`를 하고 PR head 뒤에 `dev`로 들어온 commit(`git log <head>..origin/dev`)을 봅니다. PR이 바꾼 것과 같은
    파일이나 DB migration, 공유 계약, lockfile, CI·lint·formatting 규칙이 바뀌었으면 `dev`를 받아 관련 검사를 다시 하고, 없으면 받지 않고
