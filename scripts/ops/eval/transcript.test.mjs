@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
-import { keyFound, readTranscript, reviewRunCalls, transcriptShape } from './transcript.mjs';
+import {
+  directoryHasKey,
+  keyFound,
+  readTranscript,
+  reviewRunCalls,
+  transcriptShape,
+} from './transcript.mjs';
 
 const entry = (value, receivedAt = 0) => ({
   line: typeof value === 'string' ? value : JSON.stringify(value),
@@ -172,4 +181,20 @@ for (const [name, length, found] of [
 test('an empty value and a value without letters or digits match no ordinary text', () => {
   assert.equal(keyFound('no key here', ''), false);
   assert.equal(keyFound('no key here', '-'.repeat(40)), false);
+});
+
+test('the scan of a directory reads every file, finds nothing without one and fails on one it cannot read', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'eval-key-scan-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'a/b'), { recursive: true });
+  assert.equal(directoryHasKey(root, KEY), false);
+  writeFileSync(join(root, 'a/plain.txt'), 'no key here');
+  assert.equal(directoryHasKey(root, KEY), false);
+  writeFileSync(join(root, 'a/b/dump.txt'), `key ${KEY}`);
+  assert.equal(directoryHasKey(root, KEY), true);
+  assert.throws(() => directoryHasKey(join(root, 'absent'), KEY), { code: 'ENOENT' });
+  rmSync(join(root, 'a/b/dump.txt'));
+  chmodSync(join(root, 'a/plain.txt'), 0);
+  // root reads the file whatever its mode is.
+  if (process.getuid?.() !== 0) assert.throws(() => directoryHasKey(root, KEY), { code: 'EACCES' });
 });
