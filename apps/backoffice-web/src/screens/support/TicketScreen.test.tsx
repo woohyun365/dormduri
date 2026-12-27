@@ -1,6 +1,5 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Suspense, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   backofficeSupportTicketReplyRequestSchema,
@@ -26,6 +25,15 @@ const fetchMock = vi.fn<typeof fetch>();
 
 const FIRST = '2026-12-01T01:00:10.000Z';
 const SECOND = '2026-12-01T01:02:00.000Z';
+const READ = `/api/support/tickets/${ticketOpen.ticket.id}/read`;
+/** The inquiry once the member wrote again. */
+const newer: TicketDetail = {
+  ticket: { ...ticketOpen.ticket, status: 'WAITING_OPERATOR', statusChangedAt: FIRST },
+  messages: [
+    ...ticketOpen.messages,
+    { ...ticketOpen.messages[0]!, id: 'newer', body: '지금은 보입니다.', createdAt: FIRST },
+  ],
+};
 
 beforeEach(() => vi.stubGlobal('fetch', fetchMock));
 afterEach(() => {
@@ -97,7 +105,9 @@ describe('what the inquiry shows', () => {
   it('only reads without the permission to answer', () => {
     show(ticketOpen, false);
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+      '새로고침',
+    ]);
     expect(screen.queryByRole('region', { name: '답변' })).toBeNull();
     expect(inquiryText()).toBeVisible();
     expect(thread()).toHaveLength(0);
@@ -184,97 +194,68 @@ describe('an answer', () => {
   });
 
   it('keeps what is written and reads the inquiry again when it moved since', async () => {
-    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
-    const { rerender } = show();
+    fetchMock
+      .mockResolvedValueOnce(failed(409, 'conflict'))
+      .mockResolvedValueOnce(Response.json(newer));
+    show();
     await userEvent.type(answer(), '확인하고 있습니다.');
     await userEvent.click(button('답변 보내기')!);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '문의에 새 내용이 있어 보내지 않았습니다',
+      '문의에 새 내용이 있어 보내지 않았습니다. 바뀐 내용을 확인하세요.',
     );
-    expect(router.refresh).toHaveBeenCalledTimes(1);
-    expect(thread()).toHaveLength(0);
-
-    const newer: TicketDetail = {
-      ticket: { ...ticketOpen.ticket, status: 'WAITING_OPERATOR', statusChangedAt: FIRST },
-      messages: [
-        ...ticketOpen.messages,
-        { ...ticketOpen.messages[0]!, id: 'newer', body: '지금은 보입니다.', createdAt: FIRST },
-      ],
-    };
-    rerender(view(newer));
-    expect(thread()[0]).toContain('지금은 보입니다.');
+    await waitFor(() => expect(thread()[0]).toContain('지금은 보입니다.'));
+    expect(fetchMock.mock.calls[1]![0]).toBe(READ);
+    expect(screen.getByRole('alert')).toHaveFocus();
     expect(answer()).toHaveValue('확인하고 있습니다.');
 
     fetchMock.mockResolvedValueOnce(answered('WAITING_USER', SECOND));
     await userEvent.click(button('답변 보내기')!);
     expect(await screen.findByText(/답변을 보냈습니다/u)).toBeVisible();
-    expect(sent(1).body).toMatchObject({ expectedStatusChangedAt: FIRST });
+    expect(sent(2).body).toMatchObject({ expectedStatusChangedAt: FIRST });
     expect(thread()).toHaveLength(2);
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it('sends nothing over the old inquiry while it is read again', async () => {
-    let answerRead = () => {};
-    const read = new Promise<void>((resolve) => (answerRead = resolve));
-    function Page() {
-      const [reading, setReading] = useState<Promise<void> | null>(null);
-      router.refresh.mockImplementation(() => setReading(read));
-      return (
-        <Suspense>
-          {view(ticketOpen)}
-          <Read reading={reading} />
-        </Suspense>
-      );
-    }
-    function Read({ reading }: { readonly reading: Promise<void> | null }) {
-      if (reading) use(reading);
-      return null;
-    }
-    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
-    render(<Page />);
+    let answerRead = (_response: Response) => {};
+    fetchMock
+      .mockResolvedValueOnce(failed(409, 'conflict'))
+      .mockReturnValueOnce(new Promise((resolve) => (answerRead = resolve)));
+    show();
     await userEvent.type(answer(), '확인하고 있습니다.');
     await userEvent.click(button('답변 보내기')!);
     await screen.findByRole('alert');
     expect(button('답변 보내기')).toBeDisabled();
-    await act(async () => answerRead());
+    expect(answer()).toHaveAttribute('readonly');
+    await act(async () => answerRead(Response.json(newer)));
     await waitFor(() => expect(button('답변 보내기')).toBeEnabled());
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('brings the unsent answer back, once, after the read failed', async () => {
-    // The error screen takes the inquiry's place in the same update, and its retry draws the inquiry anew.
-    function Page() {
-      const [broken, setBroken] = useState(false);
-      router.refresh.mockImplementation(() => setBroken(true));
-      return broken ? (
-        <button onClick={() => setBroken(false)}>다시 시도</button>
-      ) : (
-        view(ticketOpen)
-      );
-    }
-    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
-    const { unmount } = render(<Page />);
+  it('keeps the inquiry and the unsent answer on the screen when the read failed', async () => {
+    fetchMock
+      .mockResolvedValueOnce(failed(409, 'conflict'))
+      .mockResolvedValueOnce(failed(502, 'upstream_unavailable'));
+    show();
     await userEvent.type(answer(), '확인하고 있습니다.');
     await userEvent.click(button('답변 보내기')!);
-    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
-    await waitFor(() => expect(answer()).toHaveValue('확인하고 있습니다.'));
-    unmount();
-    show();
-    expect(answer()).toHaveValue('');
+    expect(await screen.findByText(/새 내용을 읽지 못했으니 새로고침을 누르세요/u)).toBeVisible();
+    expect(inquiryText()).toBeVisible();
+    expect(answer()).toHaveValue('확인하고 있습니다.');
+    expect(button('새로고침')).toBeEnabled();
   });
 
   it('keeps an unsent answer readable when another operator closed the inquiry', async () => {
-    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
-    const { rerender } = show();
-    await userEvent.type(answer(), '확인하고 있습니다.');
-    await userEvent.click(button('답변 보내기')!);
-    await screen.findByRole('alert');
-    rerender(
-      view({
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict')).mockResolvedValueOnce(
+      Response.json({
         ...ticketOpen,
         ticket: { ...ticketOpen.ticket, status: 'CLOSED', closedAt: FIRST, statusChangedAt: FIRST },
       }),
     );
-    const kept = screen.getByRole('textbox', { name: '보내지 않은 답변' });
+    show();
+    await userEvent.type(answer(), '확인하고 있습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    const kept = await screen.findByRole('textbox', { name: '보내지 않은 답변' });
     expect(kept).toHaveValue('확인하고 있습니다.');
     expect(kept).toHaveAttribute('readonly');
     expect(button('답변 보내기')).toBeNull();
@@ -372,11 +353,14 @@ describe('closing', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '문의 닫기' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('처리하지 못했습니다');
     expect(router.refresh).not.toHaveBeenCalled();
-    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    fetchMock
+      .mockResolvedValueOnce(failed(409, 'conflict'))
+      .mockResolvedValueOnce(Response.json(newer));
     await userEvent.click(within(dialog).getByRole('button', { name: '문의 닫기' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(screen.getByRole('alert')).toHaveTextContent('새 내용이 있어 처리하지 않았습니다');
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.slice(2).map(([url]) => url)).toEqual([READ]);
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
 

@@ -24,6 +24,12 @@ export function formatKstShort(iso: string | null): string {
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
+/** The time of day a list was read (`09:58`), beside its count. */
+export function formatKstClock(iso: string): string {
+  const parts = kstParts(iso);
+  return `${parts.hour}:${parts.minute}`;
+}
+
 export function formatKstSeconds(iso: string | null): string {
   if (!iso) return '—';
   const parts = kstParts(iso);

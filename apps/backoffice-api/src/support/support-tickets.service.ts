@@ -11,6 +11,7 @@ import type {
   BackofficeSupportTicketQueueResponse,
   BackofficeSupportTicketReplyRequest,
   BackofficeSupportTicketResolveRequest,
+  BackofficeSupportTicketStateResponse,
 } from '@repo/shared/backoffice';
 import {
   replyToSupportTicket,
@@ -77,6 +78,16 @@ export class SupportTicketsService {
       select: SUPPORT_TICKET_QUEUE_SELECT,
     });
     return toSupportTicketQueueResponse(rows, query);
+  }
+
+  /** Whether a ticket moved, without anything of the member: no view is recorded (operator-access.md OA-R12). */
+  async state(ticketId: string): Promise<BackofficeSupportTicketStateResponse> {
+    const ticket = await this.prisma.supportTicket.findUnique({
+      where: { id: ticketId },
+      select: { status: true, statusChangedAt: true },
+    });
+    if (!ticket) throw new BackofficeApiError('not_found');
+    return { status: ticket.status, statusChangedAt: ticket.statusChangedAt.toISOString() };
   }
 
   /** The thread with the member's text, so the read is recorded in its transaction (operator-access.md OA-R12). */
