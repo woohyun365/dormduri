@@ -60,7 +60,7 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
 - 상태: validated
 - 고른 선택지: 업무 capability 단위. 사용자 API(`apps/api`)는 한 process 안에서 업무 context 일곱과 app으로 나누고 한 방향 층으로 둔다(아래 →
   위): `platform` ← `compliance`(legal·retention·privacy) ← `moderation` ← `user`(accounts·auth·profiles·account-lifecycle·members·
-  identity) ← `engagement`(notifications·notices·support) ← `matching`(seasons·season-participants·roommate-search·matches·chat·
+  identity) ← `engagement`(notifications·notices·support·member-feedback) ← `matching`(seasons·season-participants·roommate-search·matches·chat·
   dormitories·home·public-profiles·bookmarks) ← `safety`(blocks·reports·enforcements) ← `app`(조립). User 관련 기능은 user context 하나가 소유하고 다른 context는 공개
   entry로 읽는다. 위 context는 아래 context의 공개 entry만 import하고, 거꾸로 필요한 호출은 아래 context가 정의한 port를 위 context가
   구현해 등록한다. user 안 module은 `accounts` ← `auth`·`profiles` ← `members`이고 `account-lifecycle`(가입·탈퇴를 묶음)이 맨 위다. `members`는 다른

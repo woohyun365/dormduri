@@ -12,7 +12,7 @@
 - `application/`: thin service facade.
 - `commands/`: block/unblock transaction orchestration.
 - `queries/`: cursor list read model.
-- `policies/`: target resolve, self/missing/deleted/current active match fail-closed 판단.
+- `policies/`: 차단할 수 있는 상대인지 fail-closed로 판단한다. 자기 자신과 지금 매칭된 상대는 여기서 막고, 시즌 참여는 matching의 port `BLOCK_PARTICIPATION_PORT`가 답한다.
 - `repositories/`: `UserBlock` / `UserBlockEvent` persistence only. `carried-block.repository.ts`는 다시 가입한 회원의 새 계정에 다른 회원이 건 차단을 잇고, 원래 차단을 풀 때 이어진 행을 지운다(`docs/policies/incident-enforcement.md` IE-R10).
 - `side-effects/`: bookmark cleanup, match pending cancel, chat direct-thread close port orchestration.
 - `retention/`: 풀렸거나 둘 중 한 명이 탈퇴한 지 3년이 지난 차단을 지우는 파기 작업(`user-block-disposal.task.ts`, `docs/policies/data-retention.md` DR-R16). provider가 아닌 상수라 lifecycle이 import한다.
@@ -39,6 +39,6 @@
 
 - API shape/response allowlist: `packages/shared/src/social-safety/block.ts` + `presenters/`.
 - Block relation/event persistence: `repositories/` + Prisma schema/migration SQL.
-- Target availability: `policies/block-target-policy.evaluator.ts`.
+- Target availability: 판단 순서, 자기 자신, 지금 매칭된 상대는 `policies/block-target-policy.evaluator.ts`. 시즌 참여의 조건(숨김·비활성·탈퇴·만료, 같은 캠퍼스·성별)과 목록에 보일 닉네임은 `matching/season-participants/participants/block-participation.query.ts`.
 - Cross-domain side-effect handoff: `side-effects/block-side-effect.service.ts` and owner ports in `matching/matches/` / `matching/chat/`.
 - Shared contract regression: `packages/shared/test/contracts/social-safety/block-contract.spec.ts`.

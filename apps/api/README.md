@@ -304,16 +304,18 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 - app 층은 조립 root(manifest `compositionRoots`: `src/app/`의 `app.module.ts`, `lifecycle/`, 설정 집계 `config/`, runtime 준비 `bootstrap/`, 복원 재적용
   CLI `restore-replay/`와 여러 context를 함께 조립하는 spec)이고 그 위에 `src/` 바로 아래 진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
 - 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `user/members/**`, auth 접근 port(`user/auth/auth.module.ts`·
-  `user/auth/access/authenticated-user.guard.ts`·`user/auth/application/auth-actor-context.resolver.ts`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데 `catalogue`·`disposal` 밖),
+  `user/auth/access/authenticated-user.guard.ts`·`user/auth/application/auth-actor-context.resolver.ts`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데
+  보존 contract(`catalogue`·`disposal`·`requests`·`registration-blocks`·`account-carryovers`)와 `account-lifecycle`만 쓰는 보존 사본·보존 작업 생성 함수 밖),
   탈퇴 port `user/account-lifecycle/ports/**`다. 탈퇴 port에서 hold 원천 다섯과 재가입 제한 판정은 `chat`·`season-participants`·`safety`·`support`가
   등록하고, 다시 가입한 계정에 이을 기록은 `safety`·`season-participants`가, 탈퇴 이유를 세는 port는 `member-feedback`이 등록하고, 지금 시즌과 참여를 답하는 port와 이용이 제한된 회원의 시즌 참여를 끝내는 port는
   `season-participants`만 구현한다. 차단 대상과 차단 목록이 읽는 시즌 참여는 `season-participants`의 port `matching/season-participants/ports/**`가 답한다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
-  auth 접근 port, 보존 참여 port와 탈퇴 port를 쓰는 module 목록, 보존 payload disclosure, 비밀번호 hash, 설정 집계.
+  auth 접근 port, 닉네임 금칙어 판정, 보존 참여 port와 탈퇴 port를 쓰는 module 목록, 가입의 약관 동의 기록과 탈퇴의 보존 사본·보존 작업 생성,
+  보존 작업의 계정 연결 지우기, test 자료(`test-support`), 보존 payload disclosure, 비밀번호 hash, 설정 집계.
   항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름, context가 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
-- 보존 contract `compliance/retention/catalogue/**`(보존 목록과 기간 상수)와 `compliance/retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는
-  순수 data·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/compliance/retention-catalogue.spec.ts`가 본다.
+- 보존 contract `compliance/retention/catalogue/**`(보존 목록, 기간 상수와 기간 계산)와 `compliance/retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는
+  순수 data·계산·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/compliance/retention-catalogue.spec.ts`가 본다.
 - 위반을 적어 두고 넘어가는 목록은 없다. 위 층 import, 공개 entry 밖 import, `restrictions` 위반은 하나라도 있으면 실패한다.
 - 층·공개 entry·`restrictions` 판정은 `src` 파일의 import·re-export·literal dynamic import·`import()` type을 본다. `test/` 파일은 import와 `vi.mock` 같은
   mock의 module 인자가 파일로 풀리는지와 적는 방법만 본다. 변수에 담아 `import()`에 넘기는 경로처럼 `./….js`나 `#….js` 모양인 문자열도 app 파일을 가리키면

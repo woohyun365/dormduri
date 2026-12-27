@@ -9,7 +9,7 @@
 
 - `RetentionModule`: retention sweep/observability provider wiring의 module surface다. 현재 Nest export는 아래 port, 처리기 registry와 계정 식별자 원천 registry다.
 - `RETENTION_SWEEP_PORT`: lifecycle module이 조립하는 retention sweep이 archive job과 파기 작업을 실행할 때 사용하는 narrow surface다. 이 port 뒤의 `application/retention-sweep.service.ts`가 탈퇴 transaction 밖에서 `retention_worker` 연결을 쥐는 유일한 자리이고, 파기 작업에는 batch transaction만 넘긴다. Archive job gauge·alert snapshot도 이 port(`emitSweepSnapshot`)로 내고 observability provider는 export하지 않는다.
-- 보존 목록 contract(`catalogue/`): model마다와 DB 밖 자리마다 개인정보 여부, 정책 행(`docs/policies/data-retention.md`), 처리방침 보유기간 표의 행 이름, 기준 열과 기간, 행동(비식별·삭제·보관소 이동·부모와 함께 삭제), 실행 작업과 DB role, 예외를 담은 보존 목록과 기간 상수(`retention-periods.ts`)다. `src/`의 다른 파일을 import하지 않는 순수 data라 platform 위 모든 module이 import하고, 정리 설정 기본값과 파기 작업은 기간을 여기서 읽는다. 아직 지우는 code가 없는 규칙은 그 code를 맡은 작업 이슈 번호와 첫 기한 사건을 적는다.
+- 보존 목록 contract(`catalogue/`): model마다와 DB 밖 자리마다 개인정보 여부, 정책 행(`docs/policies/data-retention.md`), 처리방침 보유기간 표의 행 이름, 기준 열과 기간, 행동(비식별·삭제·보관소 이동·부모와 함께 삭제), 실행 작업과 DB role, 예외를 담은 보존 목록과 기간 상수·기간 계산(`retention-periods.ts`)이다. `src/`의 다른 파일을 import하지 않는 순수 data와 계산이라 platform 위 모든 module이 import하고, 정리 설정 기본값과 파기 작업은 기간을 여기서 읽는다. 아직 지우는 code가 없는 규칙은 그 code를 맡은 작업 이슈 번호와 첫 기한 사건을 적는다.
 - 파기 작업 contract(`disposal/retention-disposal-task.ts`): 보존 목록의 실행 작업 가운데 `sweep-task`의 모양이다. 행을 소유한 module이 작업 이름, 기한이 지난 행을 `limit`까지 지우는 batch, 지우는 조건과 같은 조건의 가장 오래된 기한 조회를 구현하고, 받은 transaction(`tx`)과 DB 시각(`now`)만 쓴다. Prisma type만 import하는 순수 type이라 보존 목록 contract와 함께 보존 contract로 platform 위 모든 module이 import한다.
 - `RetentionTargetHandlerRegistry`(`composition/retention-target-handler.registry.ts`): 원천 owner module이 자기 archive 처리기를 bootstrap 때 등록하는 DI provider다. Archive dispatch(`archive-jobs/targets/archive-target-handlers.ts`)는 등록된 처리기로 넘기기만 하고, retention은 기능 module을 import하지 않는다.
 - `AccountIdentifierSourceRegistry`(`retained-identities/account-identifier-source.port.ts`): 탈퇴 snapshot이 봉인할 계정 식별자를 읽는 원천 port다. retention이 정하고, 구현은 `accounts`의 읽기 함수이며 `account-lifecycle`이 등록한다. snapshot은 부른 쪽의 transaction client를 넘겨 읽는다. 등록이 없으면 API가 시작을 멈춘다(`platform/composition`).
@@ -20,7 +20,7 @@
 
 ## Directory responsibilities
 
-- `catalogue/`: 보존 목록과 기간 상수(보존 목록 contract). Nest provider·Prisma 실행 code를 두지 않는다.
+- `catalogue/`: 보존 목록, 기간 상수와 기간 계산(보존 목록 contract). Nest provider·Prisma 실행 code를 두지 않는다.
 - `disposal/`: 파기 작업 contract. 작업 구현은 행을 소유한 module에 두고 여기는 type만 둔다.
 - `requests/`: 다른 module이 행으로 남긴 보존 요청의 작업 contract(`retention-request-task.ts`)와, 탈퇴한 회원의 anchor·보관 객체에 신고 보류를 걸고(`hold-withdrawn-member-records.command.ts`) 푸는(`release-withdrawn-member-report-holds.command.ts`) 함수. 풀기는 부르는 쪽이 보존할 다른 이유가 없다고 확인한 뒤에만 부른다. 신고·분쟁 대응·제재 기록 때문에 걸린 보류만 풀고 백오피스 승인으로 건 보류와 법적 보존은 건드리지 않으며, 탈퇴 때 만든 case의 보류는 일반 탈퇴 보존 기한으로 다시 건다. 요청 하나는 Serializable transaction 하나로 처리하고, 작업이 `prepare`를 두면 그 앞에서 다른 연결의 일을 마친 뒤 결과를 넘긴다. 준비가 실패하면 그 요청만 남아 다음 실행이 다시 한다. 이 판이 모르는 종류의 요청은 지우지 않고 남긴다. archive job도 Serializable이고 anchor의 보류를 새 보관 객체에 옮겨 적으므로, 둘이 겹쳐도 보류가 빠진 객체가 남지 않는다.
 - `registration-blocks/`: 재가입 제한 대조 값(`RegistrationBlock`, DR-R26)을 쓰고, 신고가 끝나거나 조치가 취소된 뒤 다시 맞추고, 대조하는 함수. 이메일은 식별 HMAC으로만 남긴다.
@@ -127,7 +127,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - Archive job claim SQL: `packages/database/prisma/sql/claimRetentionArchiveJobs.sql`.
 - Archive job creation and payload shape: `archive-jobs/create-deletion-archive-jobs.command.ts`, `archive-jobs/archive-job.payload.ts`.
 - Archive target dispatch only: `archive-jobs/targets/archive-target-handlers.ts`; 처리기 등록 registry: `composition/retention-target-handler.registry.ts`. Source row transformation은 각 owner domain handler에서 수정한다.
-- 보존 기간·대상·실행 작업·예외: `catalogue/`(기간 상수는 `catalogue/retention-periods.ts`).
+- 보존 기간·대상·실행 작업·예외: `catalogue/`(기간 상수와 계산은 `catalogue/retention-periods.ts`).
 - Retained identity decision/hold priority: `retained-identities/retained-identity-decision.policy.ts`.
 - Retained identity snapshot transaction: `retained-identities/create-retained-identity-snapshot.command.ts`.
 - 탈퇴 snapshot의 계정 식별자 원천: port `retained-identities/account-identifier-source.port.ts`, 읽기 `user/accounts/records/account-records.reader.ts`, 등록 `user/account-lifecycle/retention/account-identifier-source.registration.ts`.
