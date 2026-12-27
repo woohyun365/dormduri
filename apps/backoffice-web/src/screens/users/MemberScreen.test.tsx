@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveShell, showSessionEnd } from '@/client/session-end';
 import { takeClosedReview } from '@/screens/moderation/closed-reviews';
 import { nicknameEnforced, reviewDismissed } from '@/ui/__stories__/moderation-fixtures';
+import { earlierAccounts, withdrawnMeasures } from '@/ui/__stories__/report-fixtures';
 import {
   member,
   MEMBER_EMAIL,
@@ -280,6 +281,16 @@ describe('MemberScreen', () => {
       '제재 이력 보기',
     ]);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the earlier accounts of a withdrawn member with the measures', async () => {
+    fetchMock.mockImplementation(async (url) =>
+      respond(200, String(url).endsWith('/earlier-accounts') ? earlierAccounts : withdrawnMeasures),
+    );
+    show({ detail: withdrawnMember });
+    await userEvent.click(screen.getByRole('button', { name: '제재 이력 보기' }));
+    const card = await screen.findByRole('region', { name: '전 계정의 제재 이력' });
+    expect(within(card).getAllByRole('table')).toHaveLength(earlierAccounts.accounts.length);
   });
 
   it('takes the member away when the session ends and does not bring it back', () => {

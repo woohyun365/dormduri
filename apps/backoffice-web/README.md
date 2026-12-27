@@ -2,7 +2,7 @@
 
 운영자가 SSM 포트 포워딩의 `http://localhost:4300`으로 여는 백오피스 화면과 BFF다. 로그인·초대 등록·복구 로그인·비밀번호 재설정, 운영자 계정·초대,
 권한 요청·승인, 법적 문서의 초안·게시·철회(§8), 공지 작성·게시(§9), 회원 문의의 답변·해결·닫기(§10), FAQ 편집·게시(§12), 회원 찾기·상세·접속 끝내기·학업 변경 기회 열기와
-인증 사건(§13), 금칙어 사전과 닉네임 검토(§14), 신고 검토와 결정(§15), 회원별 제재 이력과 조치(§16), 이의의 최종 결정(§17), 보존 정보의 대상 찾기·열람 요청·열기와 보존 목록(§11), 감사 목록과 월 점검 기록, 내 보안 설정을 보인다. 운영자 접근 규칙의 원본은
+인증 사건(§13), 금칙어 사전과 닉네임 검토(§14), 신고 검토와 결정(§15), 회원별 제재 이력과 조치(§16), 이의의 최종 결정(§17), 회원 의견의 건수(§18), 보존 정보의 대상 찾기·열람 요청·열기와 보존 목록(§11), 감사 목록과 월 점검 기록, 내 보안 설정을 보인다. 운영자 접근 규칙의 원본은
 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 업무 판정은 [백오피스 API](../backoffice-api/README.md)가 한다.
 이 문서는 화면과 BFF가 그 규칙을 어디서 지키는지와 실행·test 방법을 설명한다.
 
@@ -21,20 +21,20 @@
 
 ## 2. 구조
 
-| 위치                                 | 책임                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/proxy.ts`                       | 모든 page 요청의 nonce CSP(§5)                                                                                                                                                                                                                                                                                                                                                 |
-| `src/bff/`                           | 출처 대조(`request-guard.ts`), session cookie, 활동 header, upstream client, BFF route wrapper                                                                                                                                                                                                                                                                                 |
-| `src/app/api/**`                     | BFF route 76개. 모두 `bffMutation`으로 만든 POST(upstream `PUT` 여섯과 `GET` 다섯은 §3)                                                                                                                                                                                                                                                                                        |
-| `src/server/`                        | server render read: session gate(`requireFullSession`·`requireRecoverySession`), 화면 read                                                                                                                                                                                                                                                                                     |
-| `src/app/(auth)/**`                  | 로그인·초대 등록·복구 로그인·비밀번호 재설정 page. layout은 인증 카드(`AuthCard`)                                                                                                                                                                                                                                                                                              |
-| `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 공지(목록·새 공지·공지 하나), FAQ(목록·새 FAQ·FAQ 하나), 문의(목록·문의 하나), 회원(찾기·회원 하나·인증 사건), 신고(목록·신고 하나), 이의(목록·이의 하나), 금칙어 사전, 닉네임 검토, 보존 정보(대상 찾기·열람 요청·보존 목록), 감사 기록, 내 보안 설정. layout은 console 셸 |
-| `src/screens/<기능>/`                | 화면 component. `console/`은 셸(menu 묶음 `navigation.ts`, `ConsoleFrame`), `credentials/`는 한 번만 보이는 값(TOTP·복구 code·재설정 code)과 새 비밀번호 입력을 여러 화면이 같이 씀, `feedback/`은 없는 화면·오류                                                                                                                                                              |
-| `src/client/`                        | browser의 BFF 호출과 passkey 의식(`@simplewebauthn/browser`)·재인증                                                                                                                                                                                                                                                                                                            |
-| `src/ui/`                            | 공통 부품(단추·입력·카드·상태 표시·안내 문단·표·drawer·확인 창 등), 로고 사본, 오류 문구, 한국어 이름표, KST 시각 표시. 디자인 지침은 [`src/ui/README.md`](./src/ui/README.md)                                                                                                                                                                                                 |
-| `src/app/globals.css`                | 시각 값 token 원본(`@theme`, 폭별 값은 `@media`). 화면은 token 이름만 쓰고 ESLint가 그 밖의 값을 막는다                                                                                                                                                                                                                                                                        |
-| `src/security/`                      | CSP와 공통 보안 header 값                                                                                                                                                                                                                                                                                                                                                      |
-| `.storybook/`, `src/**/__stories__/` | Storybook 설정과 story(가짜 fixture, 디자인 지침 ⑨)                                                                                                                                                                                                                                                                                                                            |
+| 위치                                 | 책임                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/proxy.ts`                       | 모든 page 요청의 nonce CSP(§5)                                                                                                                                                                                                                                                                                                                                                            |
+| `src/bff/`                           | 출처 대조(`request-guard.ts`), session cookie, 활동 header, upstream client, BFF route wrapper                                                                                                                                                                                                                                                                                            |
+| `src/app/api/**`                     | BFF route 77개. 모두 `bffMutation`으로 만든 POST(upstream `PUT` 여섯과 `GET` 여섯은 §3)                                                                                                                                                                                                                                                                                                   |
+| `src/server/`                        | server render read: session gate(`requireFullSession`·`requireRecoverySession`), 화면 read                                                                                                                                                                                                                                                                                                |
+| `src/app/(auth)/**`                  | 로그인·초대 등록·복구 로그인·비밀번호 재설정 page. layout은 인증 카드(`AuthCard`)                                                                                                                                                                                                                                                                                                         |
+| `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 공지(목록·새 공지·공지 하나), FAQ(목록·새 FAQ·FAQ 하나), 문의(목록·문의 하나), 회원(찾기·회원 하나·인증 사건), 신고(목록·신고 하나), 이의(목록·이의 하나), 금칙어 사전, 닉네임 검토, 회원 의견, 보존 정보(대상 찾기·열람 요청·보존 목록), 감사 기록, 내 보안 설정. layout은 console 셸 |
+| `src/screens/<기능>/`                | 화면 component. `console/`은 셸(menu 묶음 `navigation.ts`, `ConsoleFrame`), `credentials/`는 한 번만 보이는 값(TOTP·복구 code·재설정 code)과 새 비밀번호 입력을 여러 화면이 같이 씀, `feedback/`은 없는 화면·오류                                                                                                                                                                         |
+| `src/client/`                        | browser의 BFF 호출과 passkey 의식(`@simplewebauthn/browser`)·재인증                                                                                                                                                                                                                                                                                                                       |
+| `src/ui/`                            | 공통 부품(단추·입력·카드·상태 표시·안내 문단·표·drawer·확인 창 등), 로고 사본, 오류 문구, 한국어 이름표, KST 시각 표시. 디자인 지침은 [`src/ui/README.md`](./src/ui/README.md)                                                                                                                                                                                                            |
+| `src/app/globals.css`                | 시각 값 token 원본(`@theme`, 폭별 값은 `@media`). 화면은 token 이름만 쓰고 ESLint가 그 밖의 값을 막는다                                                                                                                                                                                                                                                                                   |
+| `src/security/`                      | CSP와 공통 보안 header 값                                                                                                                                                                                                                                                                                                                                                                 |
+| `.storybook/`, `src/**/__stories__/` | Storybook 설정과 story(가짜 fixture, 디자인 지침 ⑨)                                                                                                                                                                                                                                                                                                                                       |
 
 ## 3. BFF와 session
 
@@ -42,7 +42,7 @@
   `SameSite=Strict`·`Path=/`이고 Domain과 만료가 없다(browser를 닫으면 사라진다). page에는 token을 주지 않는다. API가
   `session_required`·`session_expired`로 답한 BFF 응답은 cookie를 지운다. 로그아웃은 API 결과와 관계없이 cookie를 지우고,
   API가 끝냈음을 확인하지 못했으면(닿지 못함·오류) 그 오류로 답해 로그인 화면이 그 사실을 알린다.
-- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`), FAQ 초안 저장(`PUT /faq/articles/:articleId`), 게시 중 FAQ 수정(`PUT /faq/articles/:articleId/published`), 금칙어 수정(`PUT /moderation/terms/:termId`)만 PUT이다. 회원별 제재 이력(`GET /users/:userId/sanctions`)은 GET이고 본문의 칸을 query로 보낸다. 열어 둔 문의를 다시 확인하고 읽는 셋(`state`·`latest`·`read`, §10)과 이의를 다시 읽는 하나(`read`, §17)는 본문 없는 GET이다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
+- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`), FAQ 초안 저장(`PUT /faq/articles/:articleId`), 게시 중 FAQ 수정(`PUT /faq/articles/:articleId/published`), 금칙어 수정(`PUT /moderation/terms/:termId`)만 PUT이다. 회원별 제재 이력(`GET /users/:userId/sanctions`)과 전 계정의 제재 이력(`GET /users/:userId/earlier-accounts`)은 GET이고 본문의 칸을 query로 보낸다. 열어 둔 문의를 다시 확인하고 읽는 셋(`state`·`latest`·`read`, §10)과 이의를 다시 읽는 하나(`read`, §17)는 본문 없는 GET이다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
   `Sec-Fetch-Site`가 `same-origin`이며 `Host`가 `localhost:4300`인지(하나라도 없거나 다르면 403 `forbidden_origin`), ② path id가
   UUID인지(FAQ는 처음 문안의 글자 id도 받는다. `src/bff/path-ids.ts`. 아니면 404), ③ session이 필요한 route에 cookie가 있는지(없으면 401), ④ 본문이 `application/json`이고(아니면 415)
   64 KiB 이하이며(넘으면 그 자리에서 읽기를 멈춤) shared 요청 schema에 맞는지(아니면 400)를 본 뒤에만 API를 한 번 부른다. 앞 단계에서 거절한 요청은 API에 닿지
@@ -152,15 +152,15 @@ FAQ는 처음 문안 하나를 고치다 browser 뒤로 가기의 확인 창에�
 회원은 새로 만든 사건 처리 운영자가 닉네임으로 찾아 접속을 모두 끝내고(탭을 옮겨도 열람은 한 건), 주소의 코드 메일과 인증 사건·가입 흐름을 본다. 이어
 금칙어를 더해 걸린 닉네임을 검토 목록에서 열어 닫고, 뒤로 가기로 돌아온 목록에서 빠진 것을 본 뒤 그 금칙어를 끈다. 다른 회원에게는 단과대 변경 기회를 열고, 두 번째가 거절되는 것과 변경 이력에 남은 줄을 본다.
 이어 신고 하나를 목록에서 열어 검토를 시작하고, 제안과 다른 단계인 이용 정지로 결정하며 신고된 글도 가린다. 그 회원의 제재 이력에서 정지를 바꾸고, 계정의 학교 메일이 아닌 주소로는 거절되는
-탈퇴 실행을 요청하고, 가린 글을 되돌리고, 정지를 취소한 뒤 신고 없이 조치한다. 목록만 보면 열람이 남지 않고, 신고 열람은 한 건, 회원과 제재 이력 열람은 한 건씩인 것을 함께 본다.
-이어 그 회원의 조치에 메일로 온 이의를 적고(다른 주소로는 거절됨), 목록에서 열어 철회로 결정한다. 목록만 보면 열람이 남지 않고, 결정한 뒤에도 이의 열람은 한 건인 것을 함께 본다.
+탈퇴 실행을 요청하고, 가린 글을 되돌리고, 정지를 취소한 뒤 신고 없이 조치한다. 목록만 보면 열람이 남지 않고, 신고 열람은 한 건, 회원과 제재 이력과 전 계정의 제재 이력 열람은 한 건씩인 것을 함께 본다.
+이어 그 회원의 조치에 메일로 온 이의를 적고(다른 주소로는 거절됨), 목록에서 열어 철회로 결정한다. 목록만 보면 열람이 남지 않고, 결정한 뒤에도 이의 열람은 한 건인 것을 함께 본다. 메뉴로 회원 의견을 연다.
 가짜 시계로 접속이 끝나 지운 회원은 다른 화면에 갔다가 뒤로 와도 다시 보이지 않고, 다른 창에서 접속이 끝나 로그인 화면으로 옮겨진 뒤에 뒤로 가도 그렇다. 새 콘텐츠 운영자에게는 이 화면들의
 메뉴·page·BFF가 모두 막힌 것을 본다.
 이어 둘째 owner의 역할 요청·법적 문서 게시 요청 거절, 요청 취소, 초대 취소, 계정 비활성화, 월 점검 기록, TOTP·복구 code 재발급, 다른 기기 passkey 추가, TOTP·복구 code 복구
 로그인과 복구 session의 passkey 등록, 비밀번호 변경과 재설정 code로 모든 BFF route를 실제 API로 한 번씩 지난다.
 모든 page의 CSP 위반 0, cookie 속성, 보안
 header, 가짜 시계로 16분을 보낸 page의 요청 0과 idle 안내, 비활성화된 운영자의 끝난 접속 안내(새 page의 `/login?ended=closed`, 열려
-있던 page의 셸 안내), 감사 표의 복구 로그인 이름, 위조 출처 403, 법적 문서·공지·문의·FAQ·보존 정보·회원·금칙어·닉네임 검토·신고·제재 이력·이의 화면의 axe 검사를 본다.
+있던 page의 셸 안내), 감사 표의 복구 로그인 이름, 위조 출처 403, 법적 문서·공지·문의·FAQ·보존 정보·회원·금칙어·닉네임 검토·신고·제재 이력·이의·회원 의견 화면의 axe 검사를 본다.
 `e2e/cross-port-request.spec.ts`는 다른 localhost port에 띄운 page의 이미지·prefetch를 실제 Chromium이 `Sec-Fetch-Site: same-site`로
 보내고 403을 받는지 본다(§5). Admin DB URL은
 `DORMDURI_BACKOFFICE_E2E_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
@@ -369,6 +369,7 @@ pnpm backoffice-web:e2e:prepared
 - 신고 하나: 열 때마다 열람이 감사에 남는다. 그래서 검토 시작과 결정 뒤에 다시 읽지 않고 응답으로 그린다. 조치하기로 결정하면 아래 회원 기록은 결정 전 것이라고 적고 이번 조치는 제재 이력에서 보라고 안내하며, 함께 가린 글에는 가려 둔 글 표시를 단다. 보관소로 옮긴 글은 글이 있었다고 단정하지 않고, 원문은 보존 정보(§11)의 절차로만 연다고 적는다.
 - 결정: 경중을 고르면 API가 준 단계 제안이 먼저 골라지고, 다른 단계를 고르면 이유 칸이 필수가 된다. API가 신고된 글을 가릴 수 없다고 답하면(신고받은 회원이 쓴 글이 아니거나 남은 글이 없음) 글 가리기를 고를 수 없다. 이용 정지와 영구정지는 확인 창과
   passkey 재인증을 지난다. 탈퇴한 회원이면 이용 제한과 알림 없이 기록만 남는다고 적는다. 서버 오류로 끝나면 입력을 그대로 두고 다시 보낼 수 있다.
+  제안에 전 계정의 조치를 셌으면 그 수를 제안 아래에 적고, `admin:user:read`가 있으면 회원 하나로 가는 링크를 둔다. 센 것이 없으면 아무것도 적지 않는다.
 - 접속이 끝나면 신고 내용을 화면에서 지우고 그 이유를 적는다. 규칙은 회원 하나와 같다(`useRemovedBySessionEnd`, §13).
 
 ## 16. 제재 이력
@@ -380,6 +381,9 @@ pnpm backoffice-web:e2e:prepared
 - 신고 없는 조치는 화면에 보이는 가장 새 조치의 id를 함께 보낸다. 그사이 이력이 바뀌었거나 같은 조치를 다시 보냈으면 API가 거절하고, 화면은 회원을 다시 열어 이력을 확인하라고 적는다.
 - 닉네임 변경은 `바꿈`·`확정`·`되돌림`으로 보인다. 되돌리면 원래 닉네임으로 돌아갔는지, 회원이 새로 정했거나 다른 회원이 써서 그대로인지를 결과 문장으로 알린다.
 - 탈퇴한 회원은 종류·상태·시각만 보이고 취소와 되돌리기만 할 수 있다.
+- 전 계정의 제재 이력: 단계 제안에 세는 조치가 있는 전 계정이 있으면 제재 이력 아래에 카드 하나로 보인다. 계정마다 탈퇴 시각, 조치의 종류·상태·기간, 그 계정으로 가는 링크를 둔다. 제재 이력을 열 때 한 번 따로
+  읽고(열람 감사), 없으면 카드가 없으며, 읽지 못하면 카드에 그 사실과 `다시 불러오기`를 둔다. 읽는 동안은
+  그렇다고 적고, 다시 읽는 동안에도 카드를 둔다. 탈퇴한 회원에게도 같다.
 - 이의: `admin:appeal:decide`가 있으면 조치마다 `메일 이의 적기`나 `이의 보기`(§17)가 보인다. 회원이 메일로 보낸 이의를 주소·제목(50자까지, `SC-R8`)·내용으로 접수하고, 접수한 뒤에는 응답이 준 id로 링크를 그린다.
   이의의 결정으로 생긴 조치와 탈퇴한 회원의 조치에는 둘 다 없다.
 - 끝을 정하지 않은 정지는 회원 머리에 `끝을 정하지 않음, 운영자가 풀 때까지`로 보인다.
@@ -397,3 +401,13 @@ pnpm backoffice-web:e2e:prepared
   지난다. 제재의 철회와 변경은 passkey 재인증도 지나고, 가린 글과 바꾼 닉네임의 철회는 지나지 않는다. 닉네임을 바꾼 조치를 철회하면 닉네임이 돌아왔는지 결과에 적는다.
 - 다른 처리와 겹침: 그사이 회원이 글을 썼거나 다른 운영자가 처리했으면 API가 거절한다. 화면은 저절로 다시 읽지 않고 `이의 다시 읽기`나 제목 옆 새로고침 단추를 눌렀을 때만 읽는다(BFF `read`, 열람 한 건). 그 자리에서 다시 그려 고른 결과·쓰던 이유와 답변이 남고, 읽지 못하면 화면을 그대로 두고 제목 아래에 적는다. 조치가 바뀌어 고른 결과를 더 할 수 없으면 다시 고르게 한다. 닫힌 이의에는 단추가 없다.
 - 접속이 끝나면 이의 내용을 화면에서 지우고 그 이유를 적는다. 규칙은 회원 하나와 같다(`useRemovedBySessionEnd`, §13).
+
+## 18. 회원 의견
+
+무엇을 세고 얼마나 두는지의 원본은 [data-retention.md](../../docs/policies/data-retention.md) `DR-R28`이고, 보일 기간과 적은 수 합치기는 [백오피스 API §18](../backoffice-api/README.md#18-회원-의견)이 한다.
+
+- 메뉴: `서비스 개선` 묶음의 `회원 의견`(`/insights/feedback`, `admin:feedback:read`)이다.
+- 질문마다 카드 하나다. 고른 기간(처음에는 가장 새 기간)과 바로 앞 기간의 건수를 표로 나란히 보이고, 기간이 둘 이상이면 `기간`에서 바꾼다. 고른 기간은 화면 상태다.
+- 앞 기간에 따로 보이지 않는 보기는 `합계에 포함`으로 적는다. 합친 줄이 없는 기간이면 아무도 고르지 않은 것이라 `0건`이다.
+- 보일 기간이 없고 답이 들어오는 중이면 `모으는 중입니다.`, 답이 하나도 없으면 `받은 의견이 없습니다.`다.
+- 설문·질문·보기의 이름은 `member-feedback-labels.ts`에 있다. 이름이 없는 code는 그대로 보여 합이 맞지 않는 일이 없다. 새 설문을 더하면 이름만 더한다.

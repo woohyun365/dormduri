@@ -2,6 +2,7 @@ import type { AdminAuditTargetType } from '@repo/database/enums';
 import { readMemberStanding } from '@repo/account-data-access';
 import { requestMemberWithdrawal } from '@repo/safety-data-access';
 import type {
+  BackofficeEarlierAccountsResponse,
   BackofficeUserSanctionsResponse,
   BackofficeViewPurpose,
   DirectSanctionRequest,
@@ -31,6 +32,7 @@ import { transactionNow } from '#platform/database/transaction-now.js';
 import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { AdminRequestSession } from '#platform/http/request-context.js';
 import type { Clock } from '#platform/time/clock.js';
+import { readEarlierAccountRecord } from './earlier-accounts.js';
 import { readCommandResult, readMemberMeasures } from './member-measures.js';
 import { notifyMembers, type MemberSignals } from './member-notices.js';
 import { refuseMeasure } from './measure-refusal.js';
@@ -98,6 +100,32 @@ export class SanctionsService {
         targetId: userId,
         purpose,
       });
+      return record;
+    });
+  }
+
+  /**
+   * What the accounts the member had before add to the next step. The read is recorded in its transaction for the member
+   * and for every account the answer names (operator-access.md OA-R12).
+   */
+  earlierAccounts(
+    session: AdminRequestSession,
+    userId: string,
+    purpose: BackofficeViewPurpose,
+    requestId: string,
+  ): Promise<BackofficeEarlierAccountsResponse> {
+    return this.targetViews.open(this.prisma, async (tx, recordView) => {
+      const now = await transactionNow(tx);
+      if (!(await readMemberStanding(tx, userId, now))) throw new BackofficeApiError('not_found');
+      const record = await readEarlierAccountRecord(tx, userId, now);
+      for (const targetId of [userId, ...record.accounts.map((account) => account.userId)]) {
+        await recordView({
+          actor: { ...session, requestId },
+          targetType: 'USER_ACCOUNT',
+          targetId,
+          purpose,
+        });
+      }
       return record;
     });
   }

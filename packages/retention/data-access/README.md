@@ -17,6 +17,8 @@ type·tag의 기준은 결정 기록 [`infra.arch.code-unit`](../../../docs/arch
 - `hmac.ts`: email hash·익명 행위자 key·payload digest를 HMAC-SHA256(domain 분리 접두사 포함)으로 만듭니다. key는 32 byte
   이상이어야 합니다. 저장소에 있는 local key와 그 version 이름 상수도 두며, 두 API는 production에서 이 값을 거부합니다.
 - `holds.ts`: 보존 정지를 걸고 풉니다. 마지막 정지가 풀리면 폐기 시각을 푼 시각으로 둡니다.
+- `account-carryovers.ts`: `findCarriedAccountIds`가 지금 계정에 이어진 탈퇴 계정의 id를 읽습니다. 보관이 끝난 것은 뺍니다. 부르는
+  쪽은 세는 조치가 있는 계정만 응답에 담습니다. 백오피스 API가 씁니다.
 - `payloads.ts`: 보관 payload의 schema version별 parser입니다. 닉네임·학적 감사 기록은 version 1(event 원본)과 version 2(필요한
   field만)를 함께 읽습니다.
 

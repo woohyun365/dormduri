@@ -15,7 +15,7 @@ import type {
 } from '@repo/shared/backoffice';
 import { readMeasureAppeals } from '@repo/support-data-access';
 import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
-import { suggestedSteps, withoutSanction } from './sanction-steps.js';
+import { suggestedSteps, withEarlierAccounts, withoutSanction } from './sanction-steps.js';
 
 const SANCTION_SELECT = {
   id: true,
@@ -80,7 +80,10 @@ async function readMeasures(
     where,
     select: CONTENT_MEASURE_SELECT,
   });
-  const history = { sanctions, contentMeasures };
+  const own = { sanctions, contentMeasures };
+  const { history } = withdrawn
+    ? { history: own }
+    : await withEarlierAccounts(tx, userId, own, now);
   const rows = [
     ...sanctions.map((row) => ({
       row,

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import type { Route } from 'next';
 import type {
   BackofficeReportDecisionRequest,
   BackofficeReportDetailResponse,
@@ -12,6 +13,7 @@ import {
 } from '@/screens/measures/MeasureFields';
 import { Button } from '@/ui/Button';
 import { SelectField } from '@/ui/fields';
+import { TextLink } from '@/ui/TextLink';
 import { RESOLUTION_LABELS } from './report-labels';
 
 type Resolution = BackofficeReportDecisionRequest['resolution'];
@@ -30,10 +32,12 @@ const RESOLUTION_EFFECT: Record<Resolution, string> = {
  */
 export function ReportDecisionForm({
   detail,
+  canOpenMember,
   pending,
   onDecide,
 }: {
   readonly detail: BackofficeReportDetailResponse;
+  readonly canOpenMember: boolean;
   readonly pending: boolean;
   readonly onDecide: (decision: BackofficeReportDecisionRequest, risky: boolean) => void;
 }) {
@@ -147,6 +151,16 @@ export function ReportDecisionForm({
               disabled={pending}
               onChange={setStep}
             />
+          ) : null}
+          {action === 'STEP' && reportedMember.earlierMeasureCount ? (
+            <p className="text-caption text-fg-description">
+              전 계정의 조치 {reportedMember.earlierMeasureCount}건을 함께 셌습니다.{' '}
+              {canOpenMember ? (
+                <TextLink href={`/users/${reportedMember.userId}?purpose=REPORT_REVIEW` as Route}>
+                  회원 상세에서 보기
+                </TextLink>
+              ) : null}
+            </p>
           ) : null}
           {action !== 'TEXT_ONLY' && available.hideReportedText ? (
             <label className="flex items-start gap-2 text-body text-fg-neutral">

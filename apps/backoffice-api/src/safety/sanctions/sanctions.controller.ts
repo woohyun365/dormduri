@@ -35,6 +35,17 @@ export class SanctionsController {
     return this.sanctions.memberMeasures(session, userId, query.purpose, requestId);
   }
 
+  @Get('users/:userId/earlier-accounts')
+  @RequirePermission('admin:user:read')
+  earlierAccounts(
+    @CurrentSession() session: AdminRequestSession,
+    @Param('userId', UuidParamPipe) userId: string,
+    @Query(new ZodPipe(backofficeUserDetailQuerySchema)) query: BackofficeUserDetailQuery,
+    @RequestId() requestId: string,
+  ) {
+    return this.sanctions.earlierAccounts(session, userId, query.purpose, requestId);
+  }
+
   @Post('users/:userId/nickname/enforce')
   @RequirePermission('admin:user:nickname-enforce', { reauthentication: true })
   @HttpCode(200)

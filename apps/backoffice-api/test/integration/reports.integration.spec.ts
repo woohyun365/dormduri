@@ -199,6 +199,43 @@ describe('backoffice reports', () => {
     expect(recorded).not.toContain('what the reporter wrote');
   });
 
+  it('shows the measures of a withdrawn member with their reasons, as of a member who stays (OA-R12)', async () => {
+    const target = await data.participant(await data.member(), seasonId);
+    const sanctionId = await data.sanction(target.userId, {
+      severity: 'MAJOR',
+      reason: 'FALSE_PROFILE',
+      createdAt: data.hoursAgo(48),
+    });
+    const { id: measureId } = await data.db.contentMeasure.create({
+      data: {
+        targetUserId: target.userId,
+        targetType: 'NICKNAME',
+        targetId: target.userId,
+        status: 'HIDDEN',
+        reason: 'OTHER',
+        hiddenAt: data.hoursAgo(24),
+        deletionDueAt: new Date(Date.now() + 86_400_000),
+        operatorAuditEventId: randomUUID(),
+      },
+    });
+    const reportId = await data.profileReport(reporter.userId, target, seasonId);
+    const before = (await detail(reportId)).reportedMember;
+    await data.db.userAccount.update({
+      where: { id: target.userId },
+      data: { deletedAt: new Date() },
+    });
+
+    const after = (await detail(reportId)).reportedMember;
+
+    expect(after).toEqual({ ...before, withdrawn: true });
+    expect(after).toMatchObject({
+      sanctions: [{ id: sanctionId, kind: 'WARNING', severity: 'MAJOR', reason: 'FALSE_PROFILE' }],
+      contentMeasures: [
+        { id: measureId, targetType: 'NICKNAME', status: 'HIDDEN', reason: 'OTHER' },
+      ],
+    });
+  });
+
   it('shows the nickname intake kept on a profile report only', async () => {
     const target = await data.participant(await data.member(), seasonId);
     const reportId = await data.profileReport(reporter.userId, target, seasonId, {

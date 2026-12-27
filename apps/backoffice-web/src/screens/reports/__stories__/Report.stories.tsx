@@ -3,6 +3,7 @@ import { answerBff, bffFailure, type BffAnswers } from '../../../ui/__stories__/
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import {
   activeReportOperator,
+  earlierMeasuresReport,
   messageReport,
   profileReport,
   RENDERED_AT,
@@ -66,6 +67,11 @@ export const Submitted: Story = {};
 export const Profile: Story = { args: { detail: profileReport } };
 export const SuggestedStep: Story = { args: { detail: profileReport }, play: act('MAJOR') };
 export const OtherStep: Story = { play: other };
+/** The suggested step counts measures of the member's earlier accounts too. */
+export const EarlierMeasures: Story = {
+  args: { detail: earlierMeasuresReport },
+  play: act('MINOR'),
+};
 export const SuspensionConfirm: Story = { play: suspend };
 export const Decided: Story = {
   beforeEach: () => answerBff({ [path('decision')]: resolved }),

@@ -49,7 +49,7 @@ describe('backoffice permissions', () => {
   it('computes permissions from roles and nothing else', () => {
     expect([...permissionsForRoles([])]).toEqual([]);
     expect([...permissionsForRoles(['AUDITOR'])]).toEqual(['admin:audit:read']);
-    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(27);
+    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(28);
   });
 
   it('gives the content role notices and FAQs and no permission that opens member personal data (D-BOF2)', () => {
@@ -80,12 +80,20 @@ describe('backoffice permissions', () => {
       'admin:user:academic-grant',
       'admin:moderation:term-write',
       'admin:moderation:nickname-review',
+      'admin:feedback:read',
     ]);
     expect(
       ROLE_PERMISSIONS.SUPPORT_OPERATOR.filter((permission) =>
         /^admin:(notice|faq):/u.test(permission),
       ),
     ).toEqual([]);
+  });
+
+  it('opens member feedback to the owner and the case handling role only (OA-R9)', () => {
+    const holders = Object.entries(ROLE_PERMISSIONS)
+      .filter(([, permissions]) => permissions.includes('admin:feedback:read'))
+      .map(([role]) => role);
+    expect(holders).toEqual(['OWNER', 'SUPPORT_OPERATOR']);
   });
 
   it('gives the owner role every operation permission', () => {

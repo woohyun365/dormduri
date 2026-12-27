@@ -1,4 +1,5 @@
 import type {
+  BackofficeEarlierAccountsResponse,
   BackofficeReportDetailResponse,
   BackofficeReportQueueResponse,
   BackofficeUserSanctionsResponse,
@@ -152,6 +153,16 @@ export const messageReport: BackofficeReportDetailResponse = {
     },
   },
   available: { hideReportedText: false, contentRestriction: true },
+};
+
+/** Measures of the member's earlier accounts count in the suggested step. */
+export const earlierMeasuresReport: BackofficeReportDetailResponse = {
+  ...messageReport,
+  reportedMember: {
+    ...messageReport.reportedMember!,
+    suggestedSteps: { MINOR: 'SUSPENSION', MAJOR: 'SUSPENSION', CRITICAL: 'PERMANENT_BAN' },
+    earlierMeasureCount: 2,
+  },
 };
 
 /** The operator put a warning in the place of a suspension. */
@@ -436,4 +447,48 @@ export const warned: MeasureCommandResponse = {
   suggestedSteps: AFTER_WARNING,
   account: { status: 'ACTIVE', suspendedUntil: null },
   nicknameRestore: null,
+};
+
+export const noEarlierAccounts: BackofficeEarlierAccountsResponse = { accounts: [] };
+export const earlierAccount: BackofficeEarlierAccountsResponse = {
+  accounts: [
+    {
+      userId: id('a71c04d2', 'd011'),
+      withdrawnAt: '2026-08-20T04:12:30.000Z',
+      measures: [
+        {
+          record: 'SANCTION',
+          kind: 'SUSPENSION',
+          state: 'ENDED',
+          startsAt: '2026-08-03T05:20:00.000Z',
+          endsAt: '2026-08-10T05:20:00.000Z',
+        },
+        {
+          record: 'CONTENT_MEASURE',
+          targetType: 'SEASON_PROFILE_INTRO',
+          state: 'DELETED',
+          startsAt: '2026-08-03T05:20:00.000Z',
+          closedAt: '2026-08-20T04:12:30.000Z',
+        },
+      ],
+    },
+  ],
+};
+export const earlierAccounts: BackofficeEarlierAccountsResponse = {
+  accounts: [
+    ...earlierAccount.accounts,
+    {
+      userId: id('5e80b3f6', 'd012'),
+      withdrawnAt: '2026-05-12T11:40:05.000Z',
+      measures: [
+        {
+          record: 'SANCTION',
+          kind: 'WARNING',
+          state: 'ACTIVE',
+          startsAt: '2026-04-28T01:05:00.000Z',
+          endsAt: null,
+        },
+      ],
+    },
+  ],
 };

@@ -3,9 +3,12 @@ import { answerBff, bffFailure, type BffAnswers } from '../../../ui/__stories__/
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import {
   activeReportOperator,
+  earlierAccount,
+  earlierAccounts,
   memberMeasures,
   nicknameMeasures,
   nicknameRestored,
+  noEarlierAccounts,
   noMeasures,
   openEnded,
   openEndedMeasures,
@@ -28,9 +31,12 @@ import { MemberScreen } from '../MemberScreen';
 // The 제재 이력 tab of one member and what an operator does there.
 
 const RECORD: keyof BffAnswers = `/api/users/${MEMBER_ID}/sanctions`;
+const EARLIER: keyof BffAnswers = `/api/users/${MEMBER_ID}/earlier-accounts`;
 const REVOKE: keyof BffAnswers = `/api/sanctions/${openEnded.id}/revoke`;
 const REPLACE: keyof BffAnswers = `/api/sanctions/${openEnded.id}/replace`;
 const WITHDRAW: keyof BffAnswers = `/api/users/${MEMBER_ID}/restricted-withdrawal`;
+/** The record reads the member's earlier accounts too; most members have none. */
+const answer = (answers: BffAnswers) => answerBff({ [EARLIER]: noEarlierAccounts, ...answers });
 const openEndedMember = {
   ...suspendedMember,
   user: { ...suspendedMember.user, suspendedUntil: null },
@@ -64,6 +70,10 @@ type Play = NonNullable<Story['play']>;
 const openTab: Play = async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole('tab', { name: '제재 이력' }));
   await canvas.findByRole('heading', { name: '제재 이력' });
+};
+const openEarlier: Play = async (context) => {
+  await openTab(context);
+  await context.canvas.findByRole('region', { name: '전 계정의 제재 이력' });
 };
 const press =
   (name: string | RegExp): Play =>
@@ -121,20 +131,34 @@ const click =
 
 const restricted = {
   args: { detail: openEndedMember },
-  beforeEach: () => answerBff({ [RECORD]: openEndedMeasures }),
+  beforeEach: () => answer({ [RECORD]: openEndedMeasures }),
 } satisfies Partial<Story>;
 
 export const History: Story = {
-  beforeEach: () => answerBff({ [RECORD]: memberMeasures }),
+  beforeEach: () => answer({ [RECORD]: memberMeasures }),
   play: openTab,
 };
 export const NoHistory: Story = {
-  beforeEach: () => answerBff({ [RECORD]: noMeasures }),
+  beforeEach: () => answer({ [RECORD]: noMeasures }),
   play: openTab,
+};
+/** Measures of an account the member had before, which the suggested step counts. */
+export const EarlierAccount: Story = {
+  beforeEach: () => answer({ [RECORD]: memberMeasures, [EARLIER]: earlierAccount }),
+  play: openEarlier,
+};
+export const EarlierAccounts: Story = {
+  beforeEach: () => answer({ [RECORD]: memberMeasures, [EARLIER]: earlierAccounts }),
+  play: openEarlier,
+};
+export const EarlierAccountsUnread: Story = {
+  beforeEach: () =>
+    answer({ [RECORD]: memberMeasures, [EARLIER]: bffFailure(503, 'upstream_unavailable') }),
+  play: openEarlier,
 };
 export const OpenEndedSuspension: Story = { ...restricted, play: openTab };
 export const LoadFailed: Story = {
-  beforeEach: () => answerBff({ [RECORD]: bffFailure(503, 'upstream_unavailable') }),
+  beforeEach: () => answer({ [RECORD]: bffFailure(503, 'upstream_unavailable') }),
   play: openTab,
 };
 export const ReadOnly: Story = {
@@ -143,11 +167,11 @@ export const ReadOnly: Story = {
   play: openTab,
 };
 export const DirectMeasure: Story = {
-  beforeEach: () => answerBff({ [RECORD]: noMeasures }),
+  beforeEach: () => answer({ [RECORD]: noMeasures }),
   play: direct,
 };
 export const DirectMeasureDone: Story = {
-  beforeEach: () => answerBff({ [RECORD]: noMeasures, '/api/sanctions': warned }),
+  beforeEach: () => answer({ [RECORD]: noMeasures, '/api/sanctions': warned }),
   play: async (context) => {
     await direct(context);
     await click('조치하기')(context);
@@ -155,8 +179,7 @@ export const DirectMeasureDone: Story = {
   },
 };
 export const DirectMeasureRefused: Story = {
-  beforeEach: () =>
-    answerBff({ [RECORD]: noMeasures, '/api/sanctions': bffFailure(409, 'conflict') }),
+  beforeEach: () => answer({ [RECORD]: noMeasures, '/api/sanctions': bffFailure(409, 'conflict') }),
   play: async (context) => {
     await direct(context);
     await click('조치하기')(context);
@@ -166,7 +189,7 @@ export const DirectMeasureRefused: Story = {
 export const RevokeConfirm: Story = { ...restricted, play: revoke };
 export const Revoked: Story = {
   ...restricted,
-  beforeEach: () => answerBff({ [RECORD]: openEndedMeasures, [REVOKE]: suspensionRevoked }),
+  beforeEach: () => answer({ [RECORD]: openEndedMeasures, [REVOKE]: suspensionRevoked }),
   play: async (context) => {
     await revoke(context);
     await click('조치 취소하기')(context);
@@ -176,7 +199,7 @@ export const Revoked: Story = {
 export const Replace: Story = { ...restricted, play: replace };
 export const Replaced: Story = {
   ...restricted,
-  beforeEach: () => answerBff({ [RECORD]: openEndedMeasures, [REPLACE]: suspensionReplaced }),
+  beforeEach: () => answer({ [RECORD]: openEndedMeasures, [REPLACE]: suspensionReplaced }),
   play: async (context) => {
     await replace(context);
     await click('조치 바꾸기')(context);
@@ -185,8 +208,7 @@ export const Replaced: Story = {
 };
 export const ReplaceRefused: Story = {
   ...restricted,
-  beforeEach: () =>
-    answerBff({ [RECORD]: openEndedMeasures, [REPLACE]: bffFailure(409, 'conflict') }),
+  beforeEach: () => answer({ [RECORD]: openEndedMeasures, [REPLACE]: bffFailure(409, 'conflict') }),
   play: async (context) => {
     await replace(context);
     await click('조치 바꾸기')(context);
@@ -194,14 +216,14 @@ export const ReplaceRefused: Story = {
   },
 };
 export const RestoreConfirm: Story = {
-  beforeEach: () => answerBff({ [RECORD]: memberMeasures }),
+  beforeEach: () => answer({ [RECORD]: memberMeasures }),
   play: press(/^시즌 소개 가림 글 되돌리기/u),
 };
 export const MailedAppeal: Story = { ...restricted, play: mailedAppeal };
 export const MailedAppealRecorded: Story = {
   ...restricted,
   beforeEach: () =>
-    answerBff({
+    answer({
       [RECORD]: openEndedMeasures,
       '/api/appeals': { ticketId: 'd4a7c103-0000-4000-8000-00000000f301' },
     }),
@@ -214,7 +236,7 @@ export const MailedAppealRecorded: Story = {
 export const MailedAppealRefused: Story = {
   ...restricted,
   beforeEach: () =>
-    answerBff({ [RECORD]: openEndedMeasures, '/api/appeals': bffFailure(409, 'conflict') }),
+    answer({ [RECORD]: openEndedMeasures, '/api/appeals': bffFailure(409, 'conflict') }),
   play: async (context) => {
     await mailedAppeal(context);
     await click('이의 접수하기')(context);
@@ -232,13 +254,13 @@ const nicknameRestore: Play = async (context) => {
   await fill(context, '이유(필수)', '이의 신청을 확인해 보니 다른 뜻으로 쓴 말이었음');
 };
 export const NicknameHistory: Story = {
-  beforeEach: () => answerBff({ [RECORD]: nicknameMeasures }),
+  beforeEach: () => answer({ [RECORD]: nicknameMeasures }),
   play: openTab,
 };
 export const NicknameRestoreConfirm: Story = { ...NicknameHistory, play: nicknameRestore };
 export const NicknameKept: Story = {
   beforeEach: () =>
-    answerBff({
+    answer({
       [RECORD]: nicknameMeasures,
       [`/api/content-measures/${RENAMED_ID}/restore`]: nicknameRestored('KEPT_ORIGINAL_TAKEN'),
     }),
@@ -253,7 +275,7 @@ export const WithdrawalByEmail: Story = { ...restricted, play: withdrawByEmail }
 export const WithdrawalRequested: Story = {
   ...restricted,
   beforeEach: () =>
-    answerBff({
+    answer({
       [RECORD]: openEndedMeasures,
       [WITHDRAW]: { requestedAt: '2026-12-23T03:00:00.000Z', skipped: null },
     }),
@@ -265,12 +287,12 @@ export const WithdrawalRequested: Story = {
 };
 export const WithdrawalSkipped: Story = {
   ...restricted,
-  beforeEach: () => answerBff({ [RECORD]: skippedWithdrawal }),
+  beforeEach: () => answer({ [RECORD]: skippedWithdrawal }),
   play: openTab,
 };
 /** Only the season was left: the restriction ended before the withdrawal. */
 export const WithdrawalStopped: Story = {
-  beforeEach: () => answerBff({ [RECORD]: stoppedWithdrawal }),
+  beforeEach: () => answer({ [RECORD]: stoppedWithdrawal }),
   play: openTab,
 };
 export const WithdrawnMember: Story = {
@@ -284,7 +306,7 @@ export const WithdrawnMember: Story = {
       },
     },
   },
-  beforeEach: () => answerBff({ [RECORD]: withdrawnMeasures }),
+  beforeEach: () => answer({ [RECORD]: withdrawnMeasures }),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: '제재 이력 보기' }));
     await canvas.findByRole('region', { name: '제재 이력' });
@@ -292,6 +314,7 @@ export const WithdrawnMember: Story = {
 };
 const narrow = { globals: { viewport: { value: 'mobile390' } } } as const;
 export const NarrowHistory: Story = { ...OpenEndedSuspension, ...narrow };
+export const NarrowEarlierAccounts: Story = { ...EarlierAccounts, ...narrow };
 export const NarrowDirectMeasure: Story = { ...DirectMeasure, ...narrow };
 export const NarrowRevokeConfirm: Story = { ...RevokeConfirm, ...narrow };
 export const NarrowMailedAppeal: Story = { ...MailedAppeal, ...narrow };

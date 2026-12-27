@@ -4,6 +4,8 @@ import {
   backofficeAppealDecisionResponseSchema,
   backofficeAppealDetailResponseSchema,
   backofficeAppealQueueResponseSchema,
+  backofficeEarlierAccountsResponseSchema,
+  backofficeReportDetailResponseSchema,
   authEventDailyResponseSchema,
   authEventListResponseSchema,
   backofficeCodeMailLookupResponseSchema,
@@ -33,6 +35,7 @@ import {
   invitationCreatedResponseSchema,
   issuedTotpSchema,
   loginPasswordResponseSchema,
+  memberFeedbackResponseSchema,
   operationsOverviewResponseSchema,
   passwordResetIssuedResponseSchema,
   recoveryCodesResponseSchema,
@@ -180,6 +183,12 @@ import {
   waitingHoldRequest,
 } from './__stories__/retention-fixtures';
 import {
+  collectingFeedback,
+  firstFeedbackPeriod,
+  memberFeedback,
+  noFeedback,
+} from './__stories__/member-feedback-fixtures';
+import {
   dismissedReviews,
   noReviews,
   noTerms,
@@ -190,6 +199,12 @@ import {
   termSaved,
   termSavedUnchecked,
 } from './__stories__/moderation-fixtures';
+import {
+  earlierAccount,
+  earlierAccounts,
+  earlierMeasuresReport,
+  noEarlierAccounts,
+} from './__stories__/report-fixtures';
 import {
   activeCaseOperator,
   authEventList,
@@ -455,6 +470,24 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
   ['dismissed nickname reviews', nicknameReviewListResponseSchema, dismissedReviews],
   ['no nickname reviews', nicknameReviewListResponseSchema, noReviews],
   ['closed nickname review', nicknameReviewDismissResponseSchema, reviewDismissed],
+  ...Object.entries({ no: noEarlierAccounts, one: earlierAccount, two: earlierAccounts }).map(
+    ([name, accounts]) =>
+      [`${name} earlier accounts`, backofficeEarlierAccountsResponseSchema, accounts] as const,
+  ),
+  [
+    'report with measures of earlier accounts',
+    backofficeReportDetailResponseSchema,
+    earlierMeasuresReport,
+  ],
+  ...Object.entries({
+    'three periods': memberFeedback,
+    'one period': firstFeedbackPeriod,
+    'no ended period': collectingFeedback,
+    'no answers': noFeedback,
+  }).map(
+    ([name, feedback]) =>
+      [`member feedback with ${name}`, memberFeedbackResponseSchema, feedback] as const,
+  ),
 ];
 
 describe('story fixtures', () => {
