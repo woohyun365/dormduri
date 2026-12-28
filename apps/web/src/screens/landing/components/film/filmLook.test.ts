@@ -10,6 +10,7 @@ import {
 } from './filmLook';
 
 const top: NightProgress = {
+  passing: 0,
   before: 0,
   items: 0,
   itemsPinned: false,
@@ -27,6 +28,22 @@ describe('nightLook', () => {
   it('dims the room behind the windows and gives it back for the room', () => {
     expect(nightLook({ ...top, before: 0.5 }).dim).toBeGreaterThan(0.5);
     expect(nightLook({ ...top, before: 1, room: 'bedtime' }).dim).toBe(0);
+  });
+
+  it('puts a cloud over the moon while words pass it, and takes it off for the way out', () => {
+    expect(nightLook({ ...top, passing: 1 }).cloud).toBe(1);
+    expect(nightLook({ ...top, passing: 1, stepsSeen: true, steps: 0.05 }).cloud).toBe(0);
+  });
+
+  it('is dark behind the first words after the first screen from their start', () => {
+    expect(nightLook({ ...top, passing: 1, before: 0.05 }).dim).toBeCloseTo(0.62);
+  });
+
+  it('gives the words of the room their shade back as the room leaves', () => {
+    const standing = nightLook({ ...top, before: 1, room: 'wakeTime' });
+    const leaving = nightLook({ ...top, before: 1, room: 'wakeTime', passing: 1 });
+    expect(standing.scrim).toBeLessThan(0.5);
+    expect(leaving).toEqual({ ...standing, cloud: 1, scrim: 1 });
   });
 
   it('changes the room for every habit, each in its own way', () => {

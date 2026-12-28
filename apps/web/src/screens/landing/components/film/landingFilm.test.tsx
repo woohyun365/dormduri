@@ -164,6 +164,20 @@ describe('the landing film', () => {
     expect(shownHabit()).toBe(roomHabits[2]!.label);
   });
 
+  it('keeps the room as it is while the focus is on one of its habits', async () => {
+    await open();
+    places = { room: { top: 0, height: screenHeight } };
+    await scroll();
+    const pick = within(screen.getByRole('group', { name: roomCopy.pickLabel }));
+    const last = pick.getByRole('button', { name: roomHabits.at(-1)!.label });
+    act(() => last.focus());
+    await wait(10_000);
+    expect(shownHabit()).toBe(roomHabits[0]!.label);
+    act(() => last.blur());
+    await wait(4300);
+    expect(shownHabit()).toBe(roomHabits[1]!.label);
+  });
+
   it('draws the night only while the page shows it, and the morning only at the end', async () => {
     const { night, dawn } = await open();
     expect(night.setVisible).toHaveBeenLastCalledWith(true);
@@ -178,6 +192,21 @@ describe('the landing film', () => {
     await scroll();
     expect(night.setVisible).toHaveBeenLastCalledWith(false);
     expect(dawn.setVisible).toHaveBeenLastCalledWith(true);
+  });
+
+  it('darkens the moon only while words pass over it', async () => {
+    const { night } = await open();
+    const cloud = () => (night.setLook.mock.lastCall![0] as { cloud: number }).cloud;
+    expect(cloud()).toBe(0);
+    places = { hero: { top: -200, height: 900 } };
+    await scroll();
+    expect(cloud()).toBe(1);
+    places = { hero: { top: -900, height: 900 }, room: { top: 0, height: screenHeight } };
+    await scroll();
+    expect(cloud()).toBe(0);
+    places = { hero: { top: -1100, height: 900 }, room: { top: -200, height: screenHeight } };
+    await scroll();
+    expect(cloud()).toBe(1);
   });
 
   it('stills the pictures when the visitor asks for reduced motion with the page open', async () => {

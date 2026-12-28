@@ -34,6 +34,8 @@ export function RoomSection() {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState(false);
   const [inRoom, setInRoom] = useState(false);
+  // Under the focus a button keeps the state a screen reader has said, as the hero question does.
+  const [resting, setResting] = useState(false);
   const mineRef = useRef<HTMLParagraphElement>(null);
   const theirsRef = useRef<HTMLParagraphElement>(null);
   const habit = roomHabits[index]!;
@@ -45,7 +47,7 @@ export function RoomSection() {
 
   useFilmWatch((view) => setInRoom(view.inRoom));
 
-  const turning = inRoom && !picked && !paused && !reduced;
+  const turning = inRoom && !picked && !resting && !paused && !reduced;
   useEffect(() => {
     if (!turning) return;
     const timer = window.setTimeout(() => {
@@ -165,6 +167,8 @@ export function RoomSection() {
                   key={entry.id}
                   type="button"
                   aria-pressed={place === index}
+                  onFocus={() => setResting(true)}
+                  onBlur={() => setResting(false)}
                   onClick={() => {
                     setPicked(true);
                     show(place);

@@ -24,6 +24,8 @@ export interface SceneLook {
   scrim: number;
   /** The whole picture darker, behind windows and cards. */
   dim: number;
+  /** A cloud over the moon, which would else shine through words that pass it. */
+  cloud: number;
   /** Morning outside the window. */
   dawn: number;
   /** Light of a screen on the right bear. */
@@ -44,6 +46,7 @@ export const restingLook: SceneLook = {
   sound: 0,
   scrim: 1,
   dim: 0,
+  cloud: 0,
   dawn: 0,
   screen: 0,
   snow: 0,
@@ -62,6 +65,8 @@ export const roomLooks: Record<RoomHabitId, Partial<SceneLook>> = {
 };
 
 export interface NightProgress {
+  /** Words move over the picture: neither the first screen nor the room stands in its place. */
+  passing: number;
   /** 무엇이 다른가요 crossing the screen, 0 to 1. */
   before: number;
   /** The cards: how far they have crossed, or how far their pinned stage has run. */
@@ -79,16 +84,20 @@ export interface NightProgress {
 
 /** The night picture for a place on the page. */
 export function nightLook(at: NightProgress): SceneLook {
-  const before = smooth(0.1, 0.3, at.before) * (1 - smooth(0.8, 0.97, at.before));
+  // Dark by the time the first words are up: they come in over the lamplit floor and the bears.
+  const before = smooth(0, 0.05, at.before) * (1 - smooth(0.8, 0.97, at.before));
   const items = at.itemsPinned
     ? smooth(0, 0.05, at.items) * (1 - smooth(0.93, 1, at.items))
     : smooth(0.05, 0.2, at.items) * (1 - smooth(0.85, 1, at.items));
   const steps = at.stepsSeen ? at.steps : 0;
+  const room = at.room && { scrim: 0.55, ...roomLooks[at.room] };
   return {
     ...restingLook,
-    scrim: 1 + before * 0.2,
-    ...(at.room ? { scrim: 0.55, ...roomLooks[at.room] } : {}),
+    ...room,
+    // The room is lit while it stands; as it leaves, its words cross the window and need their shade.
+    scrim: room ? room.scrim + (1 - room.scrim) * at.passing : 1 + before * 0.2,
     dim: before * 0.62 + items * 0.4,
+    cloud: at.stepsSeen ? 0 : at.passing,
     zoom: steps === null ? 0 : smooth(0, 0.13, steps),
     sky: steps === null ? smooth(0, 0.12, at.stepsEnter) : smooth(0.06, 0.13, steps),
   };

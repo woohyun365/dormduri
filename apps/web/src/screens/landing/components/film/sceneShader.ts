@@ -21,7 +21,7 @@ uniform float uBox, uOverscan, uUnit, uTime, uSnowTime, uFlicker;
 uniform vec2 uLampLeft, uLampRight, uMoon, uEarLeft, uEarRight, uMug, uWindowFrom, uWindowTo, uFloor, uSides;
 uniform vec2 uHeadLeft, uHeadRight, uLeavesLeft, uLeavesRight, uCenter, uBook;
 uniform vec4 uEyes[4];
-uniform float uZoom, uSky, uOnLeft, uOnRight, uSound, uScrim, uDim, uDawn, uScreen, uSnow, uRise;
+uniform float uZoom, uSky, uOnLeft, uOnRight, uSound, uScrim, uDim, uCloud, uDawn, uScreen, uSnow, uRise;
 
 const float TURN = .5235987756;
 
@@ -86,6 +86,7 @@ vec3 outside(vec3 c, vec2 p) {
   }
   c += vec3(.95, .84, .58) * exp(-max(moon - 30., 0.) / 46.) * .13
     * (1. + .25 * sin(uTime * TURN * 2.)) * step(p.y, uWindowTo.y);
+  c *= 1. - .72 * uCloud * (1. - smoothstep(48., 130., moon));
   float top = max(uWindowFrom.y, 0.);
   if (w > 0. && uDawn > 0.) {
     float pane = smoothstep(.075, .135, dot(c, vec3(.1, .3, .6)));

@@ -78,6 +78,7 @@ const lookUniforms: Record<Exclude<keyof SceneLook, 'eyesLeft' | 'eyesRight'>, s
   sound: 'uSound',
   scrim: 'uScrim',
   dim: 'uDim',
+  cloud: 'uCloud',
   dawn: 'uDawn',
   screen: 'uScreen',
   snow: 'uSnow',

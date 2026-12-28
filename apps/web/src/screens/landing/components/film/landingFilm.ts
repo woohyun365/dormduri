@@ -141,7 +141,12 @@ export function createLandingFilm(): LandingFilm {
 
       if (night) {
         const stepsTop = top('steps') ?? Infinity;
+        const firstScreen = smooth(0.06, 0.01, -(top('hero') ?? -Infinity) / screen);
+        const roomStands = room
+          ? smooth(0.1, 0, room.top / screen) * smooth(0.9, 1, room.bottom / screen)
+          : 0;
         const look = nightLook({
+          passing: 1 - Math.max(firstScreen, roomStands),
           before: enter('before'),
           items: itemsRun ?? enter('items'),
           itemsPinned: itemsRun !== null,
