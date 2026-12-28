@@ -72,7 +72,8 @@ describe('ArrivalScreen', () => {
   it('opens the three newest notices and all of them, and the other service pages from the bar', () => {
     const { container } = render(<ArrivalScreen unreadCount={3} notices={four} />);
 
-    const notices = screen.getByRole('region', { name: arrivalCopy.latestNotices });
+    expect(screen.getByRole('heading', { level: 2, name: '공지' })).toBeInTheDocument();
+    const notices = screen.getByRole('main');
     expect(
       within(notices)
         .getAllByRole('link')
@@ -82,7 +83,6 @@ describe('ArrivalScreen', () => {
       arrivalCopy.all,
     );
     expect(within(notices).getByRole('link', { name: /공지 1/ })).toHaveTextContent('12월 1일');
-    expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(4);
     expect(
       [...container.querySelectorAll('header a')].map((link) => link.getAttribute('href')),
     ).toEqual([AUTH_ARRIVAL_PATH, '/notifications', '/support', '/me', '/settings']);

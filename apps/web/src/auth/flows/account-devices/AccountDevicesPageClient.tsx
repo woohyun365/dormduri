@@ -17,6 +17,7 @@ import { loginPathFor, reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth'
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { usePageRead } from '@/hooks/usePageRead';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
+import { devicesKeep } from '@/auth/devicesKeep';
 
 const PATH = accountPaths.devices;
 const AWAY = {
@@ -59,7 +60,7 @@ export default function AccountDevicesPageClient() {
     [leave],
   );
   const { state, retry, readAgain, change } = usePageRead(accountApi.listSessions, {
-    keep: { name: 'devices', dropOnFailure: true },
+    keep: devicesKeep,
     when: page.signedIn,
     onRefused: refused,
   });

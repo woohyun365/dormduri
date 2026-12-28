@@ -19,7 +19,7 @@ const row = 'flex items-center gap-4 py-4 text-body font-medium';
 // they could not be read: the arrival screen is the one way in to the notices (Owner 2026-12-28).
 export function LatestNotices({ notices }: { notices?: readonly LatestNotice[] | null }) {
   return (
-    <section aria-label={arrivalCopy.latestNotices}>
+    <section>
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-title-3 font-bold">{activityCopy.notices}</h2>
         <Link
