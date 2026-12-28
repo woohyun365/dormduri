@@ -1,4 +1,5 @@
 import { BrandLogo, type BrandLogoTone } from '@/screens/ui/brand';
+import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { landingCopy } from '../../model/landingCopy';
 import { footerNotice } from '../../model/landingNotices';
 import { LANDING_SURFACE_SECTION_IDS } from '../../model/landingPolicyCopy';
@@ -25,6 +26,9 @@ export function Footer({ logo }: { logo: BrandLogoTone }) {
           <p className="font-bold">{footer.serviceLabel}</p>
           <a href="/login" className={`self-start ${link}`}>
             {landingCopy.loginLabel}
+          </a>
+          <a href={servicePaths.notices} className={`self-start ${link}`}>
+            {footer.noticesLabel}
           </a>
           <a href="/support" className={`self-start ${link}`}>
             {footer.supportLabel}

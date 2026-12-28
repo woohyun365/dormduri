@@ -1,10 +1,10 @@
 import { seasonExplain } from '../../model/landingCopy';
 import { seasonNotice } from '../../model/landingNotices';
 import { LANDING_SURFACE_SECTION_IDS } from '../../model/landingPolicyCopy';
-import { SeasonLanes } from '../SeasonLanes';
+import { SeasonYear } from '../SeasonYear';
 import { container, revealSection, soft, softDelay, targetSection } from '../sectionStyles';
 
-// What a season is, then a year with 시즌 등록 in the two season windows. No current state: the landing
+// What a season is, then a year with the two seasons under their months. No current state: the landing
 // calls no season API. The policy notice below is the season section's required notice
 // (landingPolicyCopy requiredSurface).
 export function SeasonSection() {
@@ -14,7 +14,7 @@ export function SeasonSection() {
       tabIndex={-1}
       aria-labelledby="tabs-season-title"
       data-reveal-section=""
-      className={`scroll-mt-16 ${targetSection} ${revealSection}`}
+      className={`flex scroll-mt-16 flex-col justify-center living:film-open-sky ${targetSection} ${revealSection}`}
     >
       <div className={`${container} flex flex-col gap-8 py-section md:py-section-desktop`}>
         <div className={`flex max-w-reading flex-col gap-4 ${soft}`}>
@@ -27,7 +27,7 @@ export function SeasonSection() {
           </h2>
         </div>
         <div className={`${soft} ${softDelay[1]}`}>
-          <SeasonLanes />
+          <SeasonYear />
         </div>
         <p className="max-w-reading text-body-sm text-fg-muted break-keep">{seasonNotice.copy}</p>
       </div>

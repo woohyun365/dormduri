@@ -1,8 +1,8 @@
 # Landing
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-21
-**확인 근거**: [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약, [#706](https://github.com/woohyun365/dormduri/issues/706)(서비스 이름이 바뀔 때의 면책 고지), [#898](https://github.com/woohyun365/dormduri/issues/898)(footer 처리방침 링크 명칭), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(법적 문서 개정 예고 띠), [#820](https://github.com/woohyun365/dormduri/issues/820)(로그인한 사람을 서비스로 보냄, Owner 2026-12-18), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(자주 묻는 질문을 고객센터 FAQ에서 읽음, Owner 2026-12-21)
+**확인일**: 2026-12-29
+**확인 근거**: [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약, [#706](https://github.com/woohyun365/dormduri/issues/706)(서비스 이름이 바뀔 때의 면책 고지), [#898](https://github.com/woohyun365/dormduri/issues/898)(footer 처리방침 링크 명칭), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(법적 문서 개정 예고 띠), [#820](https://github.com/woohyun365/dormduri/issues/820)(로그인한 사람을 서비스로 보냄, Owner 2026-12-18), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(자주 묻는 질문을 고객센터 FAQ에서 읽음, Owner 2026-12-21), [#1613](https://github.com/woohyun365/dormduri/issues/1613)(누르는 방, 공지사항 링크, 예시 화면을 읽기 프로그램에만 예시라고 알림, Owner 2026-12-29)
 **근거**: [Service boundary](../policies/service-boundary.md), [Support communication](../policies/support-communication.md), [Season lifecycle](../policies/season-lifecycle.md), [Legal basis](../policies/legal-basis.md), [Landing 화면 README](../../apps/web/src/screens/landing/README.md)
 
 공개 랜딩(`/`)의 기능 영역 문서입니다. 영역의 invariant·품질 기준은 [Intent의 Landing 절](./intent.md#landing), 화면 구성·문구·고지
@@ -22,11 +22,11 @@
 
 각 섹션은 방문자의 질문 셋 가운데 하나에 답합니다.
 
-| 질문                                     | 답하는 곳                                                                  |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| 이게 뭐고, 지금 나는 뭘 하면 되지?       | 첫 화면(제목·본문·가입 행동·첫 화면 고지), 마지막 행동                     |
-| 뭘 기준으로 맞춰 주는 거지? 믿어도 되나? | 무엇이 다른가요, 생활패턴 항목, 찾기·대화·매칭, 알아두세요, 자주 묻는 질문 |
-| 언제 뭘 할 수 있지?                      | 시즌                                                                       |
+| 질문                                     | 답하는 곳                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| 이게 뭐고, 지금 나는 뭘 하면 되지?       | 첫 화면(제목·본문·가입 행동·첫 화면 고지), 마지막 행동                                |
+| 뭘 기준으로 맞춰 주는 거지? 믿어도 되나? | 무엇이 다른가요, 누르는 방, 생활패턴 항목, 찾기·대화·매칭, 알아두세요, 자주 묻는 질문 |
+| 언제 뭘 할 수 있지?                      | 시즌                                                                                  |
 
 흐름: 첫 화면 → (질문 상자로 그 질문에 답하는 섹션으로 이동하거나 아래로 읽기) → 가입(`/signup`) 또는 로그인(`/login`).
 
@@ -35,14 +35,14 @@
 - 정적 화면입니다. 예외는 법적 문서 개정 예고와 자주 묻는 질문 둘이고, 요청마다 읽습니다. 시즌 설명은 학기마다 열리는 등록 기간과 시즌 중에만
   열리는 기능을 문장으로 설명합니다.
 - 정책 고지 일곱 개를 정해진 자리(첫 화면, 시즌, 알아두세요, footer)에 둡니다.
-- 가입·로그인 행동, footer의 이용약관(`/terms`)·개인정보 처리방침(`/privacy`)·고객센터(`/support`) 링크, 서비스 외부 문의 주소(글)를 둡니다.
+- 가입·로그인 행동, footer의 이용약관(`/terms`)·개인정보 처리방침(`/privacy`)·고객센터(`/support`)·공지사항(`/notices`) 링크, 서비스 외부 문의 주소(글)를 둡니다.
 - 개인정보 처리방침·이용약관에 시행 예정 판이 공지되어 있으면 header 위 띠에 문서마다 한 줄(적용일, 문서 이름, 그 판 link)로
   알립니다. 개정 예고를 읽지 못하면 띠 없이 나머지를 그대로 냅니다.
 - 자주 묻는 질문은 운영자가 랜딩에 보이도록 게시한 고객센터 FAQ입니다. 게시한 질문이 없거나 읽지 못하면 그 절 없이 나머지를
   그대로 냅니다.
 - 로그인하지 않은 사람이 봅니다. 로그인한 사람이 `/`를 열면 서비스 안의 도착 화면으로 보냅니다(지금은 `/account`, 메인 화면이 열리면
   `/main`). 로그인 cookie가 있는지만 보므로, cookie를 지웠거나 로그아웃한 사람은 랜딩을 봅니다.
-- 예시 화면과 예시 답은 예시라고 표시합니다.
+- 예시 화면과 예시 답에는 실제 사용자 정보를 쓰지 않고, 화면 읽기 프로그램에는 예시라고 알립니다.
 - 320~1440px 폭에서 같은 URL과 같은 코드로 보입니다. 화면은 어두운 판으로 그리고 OS 색 설정을 따르지 않습니다.
 
 ## 비범위
