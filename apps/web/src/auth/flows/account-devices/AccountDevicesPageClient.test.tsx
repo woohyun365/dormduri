@@ -184,8 +184,7 @@ describe('AccountDevicesPageClient', () => {
     expect(await screen.findByText('Safari · iOS')).toBeInTheDocument();
   });
 
-  // A session check that failed shows the recovery screen, which checks again and never
-  // logs out.
+  // A session not confirmed yet is not a logout: the page stays as it is.
   it('keeps the page and reads no list while the session is not confirmed', () => {
     mockSession.mockReturnValue(sessionOf({ status: 'loading', isLoading: true }));
     render(<AccountDevicesPageClient />);
