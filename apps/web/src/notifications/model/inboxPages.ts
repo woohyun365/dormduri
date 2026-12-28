@@ -40,14 +40,17 @@ function withoutLinesOf(
   return items.filter((item) => !keys.has(lineKey(item)));
 }
 
+const none: ReadonlySet<string> = new Set();
+
 /**
- * A notification that arrived, on top in place of its line's row. Its count goes on from that row alone, so it can
- * differ from the service's until the list is read again. One the list holds already, or that an event sent again brings
- * after a newer one of its line, changes nothing.
+ * A notification that arrived, on top in place of its line's row. Its count goes on from that row, unless the member just
+ * pressed it (`pressed`): the service reads the line up to it. One the list holds already, or that an event sent again
+ * brings after a newer one of its line, changes nothing.
  */
 export function withArrival(
   read: ReceivedNotificationListResponse,
   arrived: ReceivedNotification,
+  pressed = none,
 ): ReceivedNotificationListResponse {
   const row = read.items.find((item) => lineKey(item) === lineKey(arrived));
   if (!row) return { ...read, items: [arrived, ...read.items] };
@@ -55,12 +58,27 @@ export function withArrival(
   if (row.kind === UNKNOWN_NOTIFICATION_KIND || arrived.kind === UNKNOWN_NOTIFICATION_KIND)
     return read;
   if (!isOlder(row, arrived)) return read;
-  const again = row.kind === arrived.kind && row.readAt === null;
+  const again = row.kind === arrived.kind && row.readAt === null && !pressed.has(row.id);
   const line = {
     count: again ? (row.line?.count ?? 1) + 1 : 1,
     report: row.line?.report ?? null,
   };
   return { ...read, items: [{ ...arrived, line }, ...read.items.filter((item) => item !== row)] };
+}
+
+/**
+ * Whether only the service can say the arrival's line in full: which report it is about, or how many answers were already
+ * under a row that tells of something else.
+ */
+export function needsReread(
+  read: ReceivedNotificationListResponse,
+  arrived: ReceivedNotification,
+): boolean {
+  if (arrived.kind === UNKNOWN_NOTIFICATION_KIND) return false;
+  const row = read.items.find((item) => lineKey(item) === lineKey(arrived));
+  const known = row && row.kind !== UNKNOWN_NOTIFICATION_KIND ? row : undefined;
+  if (arrived.target.type === 'REPORT') return !known?.line?.report;
+  return known !== undefined && known.kind !== arrived.kind && known.readAt === null;
 }
 
 /** The next page under the list, left out when the list was read again meanwhile and the page no longer follows it. */

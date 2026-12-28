@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationFeed } from '../feed/notificationFeed';
-import type { SeenTarget } from '../model/seenTargets';
+import type { SeenTarget } from '@/hooks/seenTargets';
 import { useSeenTarget } from './useSeenTarget';
 
 const at = (minute: number) => `2026-12-28T03:${String(minute).padStart(2, '0')}:00.000Z`;

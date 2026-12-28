@@ -4,7 +4,7 @@ import type { ReceivedNotification } from '@repo/notifications-contract';
 import { useEffect, useEffectEvent } from 'react';
 import { useNotificationFeed } from '@/notifications/hooks/useNotificationFeed';
 import { useSeenTarget } from '@/notifications/hooks/useSeenTarget';
-import type { SeenTarget } from '@/notifications/model/seenTargets';
+import type { SeenTarget } from './seenTargets';
 import { useLastCount } from './useUnreadNotifications';
 
 /**

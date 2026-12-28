@@ -5,7 +5,7 @@ import { recall, remember, type Keep } from '@/auth/pageMemory';
 import type { NotificationFeed } from '@/notifications/feed/notificationFeed';
 import { useFeedCount, useNotificationFeed } from '@/notifications/hooks/useNotificationFeed';
 import { useSeenTarget } from '@/notifications/hooks/useSeenTarget';
-import type { SeenTarget } from '@/notifications/model/seenTargets';
+import type { SeenTarget } from './seenTargets';
 import { useMemoryLogin } from './usePageRead';
 
 const countKeep: Keep<number> = { name: 'unread' };

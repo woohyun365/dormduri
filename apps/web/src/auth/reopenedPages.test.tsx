@@ -480,7 +480,7 @@ describe('a press on values not checked yet', () => {
     await visit(<NotificationsPageClient />, '문의 t1');
     const answer = bff.hold(SESSION);
     bff.instead(ALL_READ, () => ({ status: 200, body: { readAt: '2026-12-20T04:00:00.000Z' } }));
-    const press = () => fireEvent.click(screen.getByRole('button', { name: '모두 읽음으로 표시' }));
+    const press = () => fireEvent.click(screen.getByRole('button', { name: '모두 읽음' }));
     render(
       <AtOnce press={press}>
         <NotificationsPageClient />

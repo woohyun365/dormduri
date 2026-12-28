@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { NotificationFeed } from '../feed/notificationFeed';
-import type { SeenTarget } from '../model/seenTargets';
+import type { SeenTarget } from '@/hooks/seenTargets';
 import { useFeedCount } from './useNotificationFeed';
 
 function onVisibility(tell: () => void) {

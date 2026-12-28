@@ -6,7 +6,7 @@ import { GatedPage } from '@/components/GatedPage';
 import { readRecordAs, usePageRead } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
-import { seenReport } from '@/notifications/model/seenTargets';
+import { seenReport } from '@/hooks/seenTargets';
 import { ReportDetailScreen, toReportDetail } from '@/screens/safety';
 import { reportPath } from '@/screens/ui/model/servicePaths';
 import { safetyApi } from './api/safetyApi';

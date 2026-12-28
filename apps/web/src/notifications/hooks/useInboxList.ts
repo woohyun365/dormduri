@@ -1,6 +1,9 @@
 'use client';
 
-import type { ReceivedNotification } from '@repo/notifications-contract';
+import type {
+  ReceivedNotification,
+  ReceivedNotificationListResponse,
+} from '@repo/notifications-contract';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AccountRefusal } from '@/auth/api';
 import type { InboxList } from '@/screens/notifications';
@@ -8,6 +11,7 @@ import { usePageRead } from '@/hooks/usePageRead';
 import { notificationsApi } from '../api/notificationsApi';
 import {
   firstOf,
+  needsReread,
   rereadLimit,
   withAllRead,
   withArrival,
@@ -79,9 +83,11 @@ export function useInboxList(
     if (ask !== asked.current || !answer) return;
     const arrived = arrivedSince.current;
     if (answer.ok) {
-      const top = arrived.reduce(withArrival, answer.data);
+      const withArrived = (read: ReceivedNotificationListResponse) =>
+        arrived.reduce((list, one) => withArrival(list, one), read);
+      const top = withArrived(answer.data);
       change(
-        (read) => arrived.reduce(withArrival, withReread(read, answer.data)),
+        (read) => withArrived(withReread(read, answer.data)),
         (kept) => firstOf(kept, top),
       );
     } else onRefused(answer);
@@ -96,10 +102,12 @@ export function useInboxList(
     if (state.status === 'ready' && !unchecked) readMissed();
   }, [state.status, unchecked]);
 
-  function add(arrived: ReceivedNotification) {
-    arrivedSince.current.push(arrived);
+  /** `pressed` holds the rows the member pressed, whose marks may still be on their way. */
+  function add(arrived: ReceivedNotification, pressed: ReadonlySet<string>) {
     if (state.status !== 'ready') missed.current = when;
-    change((read) => withArrival(read, arrived));
+    else if (needsReread(state.value, arrived)) void refresh();
+    arrivedSince.current.push(arrived);
+    change((read) => withArrival(read, arrived, pressed));
   }
 
   const markRead = (id: string, readAt: string) => change((read) => withRead(read, id, readAt));

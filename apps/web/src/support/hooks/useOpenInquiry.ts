@@ -5,7 +5,7 @@ import type { AccountRefusal } from '@/auth/api';
 import { useNotificationSignals } from '@/hooks/useNotificationSignals';
 import { useWideWindow } from '@/hooks/useWideWindow';
 import { inquiryNews, type InquiryAnnouncement } from '@/screens/support';
-import { seenInquiry } from '@/notifications/model/seenTargets';
+import { seenInquiry } from '@/hooks/seenTargets';
 import { supportApi } from '../api/supportApi';
 import { inquiriesKeep, inquiryKeep } from '../keptReads';
 import { useOpenRead } from './useOpenRead';

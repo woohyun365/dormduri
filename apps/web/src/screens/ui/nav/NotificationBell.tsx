@@ -137,7 +137,7 @@ function BellButton({
           aria-label={activityCopy.notifications}
           tabIndex={-1}
           onClick={onLink}
-          className="absolute top-full right-0 z-50 mt-2 flex max-h-window w-96 flex-col overflow-hidden rounded-panel border border-stroke-subtle bg-layer-floating focus:outline-none"
+          className="absolute top-full right-0 z-50 mt-3.5 flex max-h-bar-window w-96 flex-col overflow-hidden rounded-panel border border-stroke-subtle bg-layer-floating focus:outline-none"
         >
           {content === null || content === 'failed' ? (
             <NotificationWindowFrame onClose={close}>
