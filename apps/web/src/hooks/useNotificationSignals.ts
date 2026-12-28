@@ -3,21 +3,29 @@
 import type { ReceivedNotification } from '@repo/notifications-contract';
 import { useEffect, useEffectEvent } from 'react';
 import { useNotificationFeed } from '@/notifications/hooks/useNotificationFeed';
+import { useSeenTarget } from '@/notifications/hooks/useSeenTarget';
+import type { SeenTarget } from '@/notifications/model/seenTargets';
 import { useLastCount } from './useUnreadNotifications';
 
 /**
  * Tells an open page of a signed-in member when to read again: a notification arrived, or some may have been missed. A
  * suspended or banned member gets none (AU-R164), so coming back to the tab or the network says it for them. Returns the
- * unread count for the bar and the menu; 0 until it is known.
+ * unread count for the bar; 0 until it is known. `seen` is what the page shows now of what it opened: its notifications
+ * are read.
  */
 export function useNotificationSignals(
-  { signedIn, restricted }: { signedIn: boolean; restricted: boolean },
+  {
+    signedIn,
+    restricted,
+    seen,
+  }: { signedIn: boolean; restricted: boolean; seen: SeenTarget | null },
   {
     onArrival,
     onStale,
   }: { onArrival: (arrived: ReceivedNotification) => void; onStale: () => void },
 ): number {
   const feed = useNotificationFeed(signedIn && !restricted);
+  useSeenTarget(feed, seen);
   const hear = useEffectEvent(onArrival);
   const readAgain = useEffectEvent(onStale);
   useEffect(() => {

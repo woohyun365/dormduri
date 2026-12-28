@@ -2,6 +2,7 @@ import {
   NOTIFICATION_REALTIME_EVENT_NAME,
   NOTIFICATION_REALTIME_NAMESPACE,
   receivedNotificationCreatedEventSchema,
+  type MarkNotificationTargetReadRequest,
   type ReceivedNotification,
 } from '@repo/notifications-contract';
 import { createRealtimeConnection } from '@/realtime/realtimeConnection';
@@ -19,6 +20,8 @@ export type NotificationFeed = {
   readonly unreadCount: () => number | null;
   readonly onUnreadCount: (listener: () => void) => () => void;
   readonly refreshCount: () => void;
+  /** Marks read what a page has shown of one inquiry, report or measure; false when that did not reach the service. */
+  readonly markSeen: (seen: MarkNotificationTargetReadRequest) => Promise<boolean>;
   /** A notification the service sent. The same one may come twice. */
   readonly onArrival: (listener: (notification: ReceivedNotification) => void) => () => void;
   /** Something may have been missed (a new connection, a tab shown again, the network back): read the list again. */
@@ -78,6 +81,12 @@ export function createNotificationFeed(): NotificationFeed {
         readAgain = false;
         refreshCount();
       });
+  }
+
+  async function markSeen(seen: MarkNotificationTargetReadRequest) {
+    const answer = await notificationsApi.markTargetRead(seen).catch(() => null);
+    if (answer?.ok && answer.data.updatedCount > 0) refreshCount();
+    return answer?.ok === true;
   }
 
   function readEverything() {
@@ -143,6 +152,7 @@ export function createNotificationFeed(): NotificationFeed {
     unreadCount: () => count,
     onUnreadCount: counts.add,
     refreshCount,
+    markSeen,
     onArrival: arrivals.add,
     onStale: stale.add,
   };

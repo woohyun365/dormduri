@@ -15,6 +15,7 @@ export function fakeFeed(count = 0) {
     unreadCount: () => count,
     onUnreadCount: () => () => undefined,
     refreshCount: vi.fn(),
+    markSeen: vi.fn(() => Promise.resolve(true)),
     onArrival: (listener) => {
       arrivals.add(listener);
       return () => void arrivals.delete(listener);

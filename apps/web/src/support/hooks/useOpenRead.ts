@@ -100,5 +100,5 @@ export function useOpenRead<T>(
   }, [state, unchecked]);
 
   const now: PageRead<T> = gone ? { status: 'unavailable', refusal: gone } : state;
-  return { state: now, retry, change, show, refresh, whileSending };
+  return { state: now, unchecked, retry, change, show, refresh, whileSending };
 }

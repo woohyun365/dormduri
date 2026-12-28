@@ -5,6 +5,7 @@ import type { AccountRefusal } from '@/auth/api';
 import { useNotificationSignals } from '@/hooks/useNotificationSignals';
 import { useWideWindow } from '@/hooks/useWideWindow';
 import { inquiryNews, type InquiryAnnouncement } from '@/screens/support';
+import { seenInquiry } from '@/notifications/model/seenTargets';
 import { supportApi } from '../api/supportApi';
 import { inquiriesKeep, inquiryKeep } from '../keptReads';
 import { useOpenRead } from './useOpenRead';
@@ -49,8 +50,10 @@ export function useOpenInquiry(
     if (restricted) void inquiry.refresh();
     refreshList();
   }
+  const { state, unchecked } = inquiry;
+  const seen = state.status === 'ready' && !unchecked ? seenInquiry(state.value) : null;
   const unreadCount = useNotificationSignals(
-    { signedIn, restricted },
+    { signedIn, restricted, seen },
     {
       onArrival: (arrived) => {
         // A kind of a later version says nothing of what it is about: it may be this inquiry.

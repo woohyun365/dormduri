@@ -12,6 +12,8 @@
 | `NotificationFeedProvider.tsx` | root layout에 서는 자리. 로그인한 page가 처음 따를 때 feed를 내려받음 |
 | `feed/notificationFeed.ts`     | document 하나에 하나인 feed: 안 읽은 수, 새로 온 알림, 다시 읽을 때   |
 | `hooks/useNotificationFeed.ts` | page가 feed를 따르고 그 수를 읽는 hook                                |
+| `hooks/useSeenTarget.ts`       | 상세 page가 보여 준 문의·신고·조치의 알림을 읽음으로 함(`NI-R19`)     |
+| `model/seenTargets.ts`         | 그 page가 어느 때까지의 알림을 보여 준 셈인지 정하는 순수 규칙        |
 | `hooks/useInboxList.ts`        | 목록 하나(전체·안 읽음)의 읽기, 더 보기, 다시 읽기                    |
 | `model/inboxPages.ts`          | 새 알림·다음 쪽·다시 읽은 목록을 화면의 목록에 합치는 순수 규칙       |
 | `api/notificationsApi.ts`      | BFF 호출                                                              |
@@ -32,6 +34,9 @@
 - 로그인이 끝났거나 재동의가 필요하면 알림함은 그 화면으로 보냅니다. 다른 page는 쓰던 글을 잃지 않게 그대로 두고, 그 page의 다음 요청이
   보냅니다. 열어 둔 문의 상세는 새 알림이 오거나 놓친 것이 있을 때 스스로 다시 읽으므로 그 답에 따라 로그인이나 재동의 화면으로 가고, 그때
   쓰던 글은 남지 않습니다.
+- 문의·신고·조치 상세는 자기 읽기의 답이 온 뒤, 화면에 있는 가장 새 소식의 때까지만 읽음으로 합니다(`NI-R19`). 이 기기에 남아 있던 내용을 먼저 그린
+  동안에는 하지 않습니다. 안 읽은 알림이 있고 탭이 보일 때 한 번 보내고, 실패해도 회원에게 알리지 않고 수나 탭이 바뀔 때 다시 보냅니다. 이용이 제한된
+  회원은 알림함을 쓰지 않으므로 보내지 않습니다.
 - 누른 줄은 답을 기다리지 않고 읽음으로 그리고, 표시하지 못하면 되돌리고 그 줄 아래에 알립니다.
 - 안 읽은 수를 아직 모르면 막대에는 수가 없고, 알림함의 '안 읽음' tab도 0 대신 수를 비웁니다. 이때 '모두 읽음'은 목록에 안 읽은 줄이 있으면
   누를 수 있습니다.
@@ -39,5 +44,6 @@
 ## 검사
 
 - feed·목록 규칙: `feed/notificationFeed.test.ts`, `model/inboxPages.test.ts`.
+- 상세를 연 읽음: `model/seenTargets.test.ts`, `hooks/useSeenTarget.test.tsx`.
 - 알림함과 다른 page의 안 읽은 수: `notificationsPage.test.tsx`.
 - route와 내려받는 자리: [`src/app/notifications-routes.test.ts`](../app/notifications-routes.test.ts).
