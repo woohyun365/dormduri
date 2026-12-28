@@ -42,7 +42,7 @@ Owner가 확정한 디자인(2026-12-09, #1198)의 골격을 제품 component로
 | 파일                                   | 책임                                                                                                                  |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `components/AuthSplitFrame.tsx`        | 골격 H(로그인·이메일 찾기·가입·비밀번호 찾기·로그인 상태 확인 실패): 1024 이상 form 열과 그림 면, 768~1023 한 열 카드 |
-| `components/AuthCardFrame.tsx`         | 골격 A(재동의): 모든 폭 한 열 카드                                                                                    |
+| `components/AuthColumnFrame.tsx`       | 골격 A(재동의): 상단 막대 아래 카드 없는 한 열, 흰 바탕                                                               |
 | `components/ArtPanel.tsx`              | 골격 H의 그림 면(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                                         |
 | `components/StepBar.tsx`               | 흐름의 단계 막대                                                                                                      |
 | `components/AuthServiceFooter.tsx`     | 독립 운영 고지와 이용약관·개인정보 처리방침 link(로그인·가입)                                                         |
@@ -136,12 +136,13 @@ props로 넘깁니다.
 `components/reconsent/ReconsentScreen.tsx`는 골격 A의 재동의 화면이고, 상태는 controller
 ([`src/auth/flows/reconsent`](../../auth/flows/reconsent/ReconsentPageClient.tsx))가 props로 넘깁니다.
 
-- 다시 동의할 문서마다 이름과 적용일, '내용 보기'(동의할 판의 전문, `LegalDocumentWindow`), checkbox를 둡니다. 동의 단추는 가입 동의
+- 다시 동의할 문서마다 이름과 적용일, '보기'(동의할 판의 전문, `LegalDocumentWindow`), 둥근 checkbox를 둡니다. 문장은 문서 이름에서 서비스 이름과 끝의 '동의'를
+  빼고 씁니다('개인정보 수집·이용에 동의합니다'). 동의 단추는 가입 동의
   단계처럼 모두 고르기 전에 꺼진 모양이고 이유는 화면 읽기 프로그램에만 말하며, 누르면 남은 첫 항목으로 초점을 옮깁니다.
 - 동의하는 사이 판이 바뀌었으면(`LEGAL_CONSENT_STALE` 또는 동의 뒤에도 남은 문서) 지금 동의할 목록으로 다시 그리고 그 사실을 주의
   상자로 말합니다(LB-R11). 목록을 읽지 못하면 '다시 불러오기'만 두고 아래 두 길은 남깁니다.
-- 동의하지 않는 길은 구분선 아래 로그아웃과 탈퇴입니다. 탈퇴(`/account/delete`)는 재동의를 기다리는 session에 열린 유일한 계정 화면입니다.
-  둘은 같은 크기이고 탈퇴만 빨간 글자·테두리입니다(Owner 2026-12-09, `components/dangerSecondaryButton.ts`).
+- 동의하지 않는 길은 동의 단추 아래 로그아웃과 탈퇴입니다. 탈퇴(`/account/delete`)는 재동의를 기다리는 session에 열린 유일한 계정 화면입니다.
+  둘은 같은 크기의 글자이고 탈퇴만 빨간 글자입니다(Owner 2026-12-29).
 
 ## 문구
 

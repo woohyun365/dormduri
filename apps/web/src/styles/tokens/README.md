@@ -129,11 +129,11 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 | 단계                                  | px / 줄 간격                   | 쓰임                                                 |
 | ------------------------------------- | ------------------------------ | ---------------------------------------------------- |
-| `label`, `body-sm`                    | 13 / 1.5, 14 / 1.5             | 보조 설명, label, 작은 고지·표                       |
-| `body`                                | 16 / 1.6                       | 본문                                                 |
+| `label`, `body-sm`                    | 13 / 1.5, 15 / 1.5             | 안 읽어도 되는 글, 설명·날짜·작은 고지·표            |
+| `body`                                | 17 / 1.5                       | 본문, 줄 이름                                        |
 | `body-lg`                             | 17 / 1.75                      | 끝까지 읽는 긴 문서(법적 문서)의 본문                |
 | `title-3`, `title-2`, `title-1`       | 20 / 1.4, 24 / 1.35, 28 / 1.3  | section·card·page 제목                               |
-| `page`                                | 36 / 1.3                       | 1024px부터의 회원 화면 제목(그보다 좁으면 `title-1`) |
+| `page`                                | 36 / 1.3                       | 768px부터의 회원 화면 제목(그보다 좁으면 `title-1`)  |
 | `display-3`, `display-2`, `display-1` | 32 / 1.25, 40 / 1.2, 48 / 1.15 | 랜딩 같은 큰 제목. weight 700이 단계에 들어 있습니다 |
 
 - 새 단계를 더하기보다 가까운 단계를 먼저 씁니다.
@@ -160,7 +160,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 화면 끝까지 그리는 page(`viewport-fit=cover`, Landing route)는 글·버튼 좌우 여백에 `px-gutter-safe`(gutter와 safe area
   inset 가운데 큰 값), 아래 끝에 `pb-safe-area`(home indicator 자리)를 씁니다. `env()`는 token 값이 될 수 없어 `utilities.css`의
   `@utility`로 둡니다. cover가 아니면 inset이 0이라 `px-gutter`와 같습니다.
-- 폭: `max-w-page`(1152px)는 page 본문, `max-w-content`(1080px)는 랜딩 section 안 내용, `max-w-reading`(720px)은 긴 글 읽기 폭입니다.
+- 폭: `max-w-page`(1152px)는 page 본문, `max-w-content`(1080px)는 랜딩 section 안 내용, `max-w-reading`(640px)은 회원 화면의 한 열과 긴 글 읽기 폭입니다.
 - 화면 위 창의 높이: `max-h-window`는 화면의 90%(md 이상 85%)이고 창이 서는 층의 남은 자리보다 크지 않습니다. 더 긴 내용은 창 안에서
   스크롤합니다. 상단 막대 아래에 매달린 창(종의 최근 알림)은 막대와 아래 여백을 뺀 `max-h-bar-window`입니다. `dvh`와 `min()`은 token 값이 될 수
   없어 둘 다 `utilities.css`의 `@utility`로 둡니다.
@@ -177,7 +177,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 ### 타깃·focus
 
 - 판정은 WCAG 2.2 AA입니다. 터치 타깃은 최소 24×24 CSS px(`target-min`, 2.5.8)이고, 주 행동은 돔두리 목표 44×44(`target-primary`,
-  2.5.5 AAA 값)입니다. 예: `min-h-target-min`, `size-target-primary`.
+  2.5.5 AAA 값)입니다. 예: `min-h-target-min`, `size-target-primary`. 입력 칸과 화면의 주요
+  단추는 54px 하나(`min-h-control`, Owner 2026-12-29)입니다.
 - focus 표시는 `focus-visible:focus-ring`으로 겁니다. `focus-ring`은 `stroke-focus` 색, 두께 2px, offset 2px의 outline입니다
   (돔두리 목표, 2.4.13 AAA 값). offset이 있어 ring은 층 배경 위에 그려지므로 층과의 대비(3:1)로 판정합니다. 반전 면·그림 위에서는
   `focus-on-inverse`·`focus-on-media`가 ring 색을 그 면 위 글자 색으로 바꿉니다. 화면 끝이나 창 테두리에 붙어 바깥 ring이 잘리는 면(창

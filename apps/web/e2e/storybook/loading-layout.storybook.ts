@@ -49,7 +49,7 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     ready: [
       'settings-page-profile--open',
       ['settings-page-profile--registered', 22],
-      ['settings-page-profile--after-registration', 38],
+      ['settings-page-profile--after-registration', 63],
     ],
   },
   {
@@ -92,7 +92,7 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     loading: 'safety-page-restricted--loading',
     ready: [
       ['safety-page-restricted--suspended', 26],
-      ['safety-page-restricted--with-others', 169],
+      ['safety-page-restricted--with-others', 171],
       ['safety-page-restricted--from-appeal', 65],
     ],
   },

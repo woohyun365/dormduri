@@ -37,7 +37,9 @@ describe('token source and generated CSS', () => {
 
     expect(css).not.toContain('--primitive');
     expect(css).toMatch(/@theme \{\n[^}]*--color-layer-basement: #[0-9a-f]{6};/);
-    expect(css).toMatch(/@theme \{\n[^}]*--text-body: 1rem;\n {2}--text-body--line-height: 1\.6;/);
+    expect(css).toMatch(
+      /@theme \{\n[^}]*--text-body: 1\.0625rem;\n {2}--text-body--line-height: 1\.5;/,
+    );
     expect(css).toMatch(/@theme inline \{\n[^}]*--font-body: var\(--font-noto-sans-kr\), /);
     expect(css).toMatch(/:root \{\n[^}]*--focus-ring-width: 2px;/);
   });
@@ -72,6 +74,7 @@ describe('token source and generated CSS', () => {
 
     expect(steady.map(([name]) => name).sort()).toEqual([
       'spacing.$root',
+      'spacing.control',
       'spacing.gutter',
       'spacing.target-min',
       'spacing.target-primary',
