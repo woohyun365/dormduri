@@ -7,9 +7,9 @@ import { quietButton } from '../controls/buttons';
 import type { AuthPalette } from '../form';
 import { ServicePage, type PageBack } from '../frame/ServicePage';
 import { activityCopy } from '../model/activityCopy';
-import { loginThenPath } from '../model/servicePaths';
+import { loginThenPath, type ServicePage as ServicePageName } from '../model/servicePaths';
 import { ActivityBarLinks } from './ActivityBarLinks';
-import { ActivityMenu, type MenuPage } from './ActivityMenu';
+import { ActivityMenu, isMenuPage, type MenuPage } from './ActivityMenu';
 import { LogoutProgress, restrictedFrame, type RestrictedBar } from './RestrictedPage';
 import { serviceRoute } from './serviceRoute';
 
@@ -25,14 +25,23 @@ export type ActivityViewer =
     }
   | { readonly signedIn: false; readonly returnTo: string };
 
-// A page of the activity area. A member gets frame A (Owner OUX-Q10): the bar's notification and help center icons,
-// the activity menu from lg and the way back. Someone not logged in (the notices, the help center home,
-// Owner OUX-Q13) gets one column and a login link in the bar that asks to come back to this page. The login follows
-// that only for a page whose root is in LOGIN_RETURN_PATH_ROOTS (screens/auth) and goes to the arrival screen
-// otherwise, so the PR that opens such a page without a login adds its root there. A suspended or banned member gets
-// the restricted page's frame, whose way back is the restriction (AU-R164): no menu, no list beside it and no action
-// over it. The bands are functions, so the
-// screen that gives one is a client component as well.
+/** The activity area's pages: the help center's, which have its menu, and those that stand alone. */
+type ActivityPageName = MenuPage | Extract<ServicePageName, 'notifications' | 'notices' | 'blocks'>;
+
+/** The icon of the bar that each page is under, if one is. */
+const barIcons: Partial<Record<ActivityPageName, 'notifications' | 'support'>> = {
+  notifications: 'notifications',
+  support: 'support',
+  inquiries: 'support',
+};
+
+// A page of the activity area. A member gets the bar's icons and the way back, and on a page of the help center its menu
+// from lg (frame A, Owner OUX-Q10); the other pages stand alone in one column. Someone not logged in (the notices, the
+// help center home, Owner OUX-Q13) gets one column and a login link in the bar that asks to come back to this page. The
+// login follows that only for a page whose root is in LOGIN_RETURN_PATH_ROOTS (screens/auth) and goes to the arrival
+// screen otherwise, so the PR that opens such a page without a login adds its root there. A suspended or banned member
+// gets the restricted page's frame, whose way back is the restriction (AU-R164): no menu, no list beside it and no action
+// over it. The bands are functions, so the screen that gives one is a client component as well.
 export function ActivityPage({
   current,
   viewer,
@@ -49,7 +58,7 @@ export function ActivityPage({
   palette = 'auto',
   children,
 }: {
-  current: MenuPage;
+  current: ActivityPageName;
   viewer: ActivityViewer;
   back?: PageBack;
   title: string;
@@ -85,14 +94,11 @@ export function ActivityPage({
       ? restrictedFrame(restricted)
       : ({
           ...everyones,
-          layout: 'menu',
+          layout: isMenuPage(current) ? 'menu' : 'reading',
+          menu: isMenuPage(current) ? <ActivityMenu current={current} /> : undefined,
           back,
-          menu: <ActivityMenu current={current} unreadCount={viewer.unreadCount} />,
           barActions: (
-            <ActivityBarLinks
-              unreadCount={viewer.unreadCount}
-              current={current === 'notifications' || current === 'support' ? current : undefined}
-            />
+            <ActivityBarLinks unreadCount={viewer.unreadCount} current={barIcons[current]} />
           ),
         } as const);
   return (

@@ -8,6 +8,8 @@ export const accountMenuCopy = {
   name: '계정 메뉴',
   heading: '계정',
   password: passwordChangeCopy.title,
+  // The recovery address's page is with the settings screens (recoveryEmailCopy.title).
+  recoveryEmail: '복구 이메일',
   devices: devicesCopy.title,
   delete: deleteCopy.title,
 } as const;

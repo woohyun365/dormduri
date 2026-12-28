@@ -104,10 +104,11 @@ export function ArrivalScreen({
 // The bar's column, so each line of the revision band over it fits on one line from lg (Owner 2026-12-14).
 const bandInner = `mx-auto box-content px-gutter lg:px-10 ${serviceBarWidth}`;
 
-// The notices, the one activity page the card holds (Owner 2026-12-16): the others open from the bar and the member's hub.
+// The notices, the one activity page the card holds (Owner 2026-12-16): the others open
+// from the bar, the help center and the member's hub.
 function NoticesLink() {
   return (
-    <nav aria-label={activityCopy.menuName}>
+    <nav aria-label={activityCopy.notices}>
       <ul className="flex flex-col rounded-control border border-stroke-subtle bg-layer-default text-left">
         <li>
           <Link

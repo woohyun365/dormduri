@@ -1,7 +1,17 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useCallback, type ReactNode, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
-import { cardShapeFromMd, DocumentBackground, PageTrail, ServiceBar } from '@/screens/ui/frame';
+import {
+  cardShapeFromMd,
+  DocumentBackground,
+  PageTitleFocus,
+  PageTrail,
+  ServiceBar,
+  serviceBarWidth,
+} from '@/screens/ui/frame';
+import { useStandingNotice } from '@/screens/ui/frame/standingNotice';
 import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 
 // K. The account screens as pages of the signed-in service (Owner 2026-12-09 "K 설정
@@ -14,6 +24,7 @@ export function AccountFrame({
   children,
   menu,
   back = false,
+  titleRef,
   unreadCount,
   palette = 'auto',
 }: {
@@ -23,11 +34,15 @@ export function AccountFrame({
   menu?: ReactNode;
   /** The way up to the settings hub over the card. */
   back?: boolean;
+  /** The screen's title (FormColumn), for the parts of the page that send the keyboard to it. */
+  titleRef?: RefObject<HTMLHeadingElement | null>;
   /** The unread notifications the bar's bell shows. */
   unreadCount?: number;
   palette?: AuthPalette;
 }) {
   const { className, ...root } = authRootProps(palette);
+  const focusTitle = useCallback(() => titleRef?.current?.focus(), [titleRef]);
+  const standing = useStandingNotice();
   const groupWidth = menu ? accountGroupWidth : '';
   return (
     <div {...root} className={`${className} min-h-svh`}>
@@ -35,15 +50,19 @@ export function AccountFrame({
         homeHref={AUTH_ARRIVAL_PATH}
         actions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       />
-      <div className={`px-gutter lg:px-10 ${accountPageMargin}`}>
-        <div className={`mx-auto flex w-full max-w-110 gap-10 ${groupWidth}`}>
-          {menu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}
-          <div className="flex w-full max-w-110 flex-col gap-4">
-            {back ? <PageTrail trail={[crumbs.settings]} /> : null}
-            <main className={`flex flex-col gap-6 ${accountCard}`}>{children}</main>
+      <PageTitleFocus value={focusTitle}>
+        {/* The band of a layout that stands one (the settings pages). */}
+        {standing?.(serviceBarWidth)}
+        <div className={`px-gutter lg:px-10 ${accountPageMargin}`}>
+          <div className={`mx-auto flex w-full max-w-110 gap-10 ${groupWidth}`}>
+            {menu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}
+            <div className="flex w-full max-w-110 flex-col gap-4">
+              {back ? <PageTrail trail={[crumbs.settings]} /> : null}
+              <main className={`flex flex-col gap-6 ${accountCard}`}>{children}</main>
+            </div>
           </div>
         </div>
-      </div>
+      </PageTitleFocus>
       <DocumentBackground />
     </div>
   );

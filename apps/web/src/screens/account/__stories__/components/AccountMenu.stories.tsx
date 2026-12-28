@@ -22,12 +22,18 @@ const meta = {
     },
   ],
   args: { current: 'password' },
-  argTypes: { current: { control: 'radio', options: ['password', 'devices', 'delete'] } },
+  argTypes: {
+    current: { control: 'radio', options: ['password', 'recoveryEmail', 'devices', 'delete'] },
+  },
 } satisfies Meta<typeof AccountMenu>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
 export const Password: Story = { name: '비밀번호 변경에 있음' };
+export const RecoveryEmail: Story = {
+  name: '복구 이메일에 있음',
+  args: { current: 'recoveryEmail' },
+};
 export const Devices: Story = { name: '로그인한 기기에 있음', args: { current: 'devices' } };
 export const Delete: Story = { name: '탈퇴하기에 있음', args: { current: 'delete' } };

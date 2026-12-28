@@ -13,23 +13,26 @@ import { ServiceBar, serviceBarWidth } from './ServiceBar';
 import { useStandingNotice } from './standingNotice';
 
 // The service pages' frames (Owner OUX-Q10: frame A).
-// - menu (frame A, frame K grown for lists): from lg the activity menu stands left of the page column, the two as one
+// - menu (frame A, frame K grown for lists): from lg the help center's menu stands left of the page column, the two as one
 //   centered group; below lg the menu is not drawn.
 // - single: one column as narrow as the account card, no menu, for a page someone not logged in opens
 //   (the help center home, the notices).
+// - reading: one column of the reading width, no menu, for a member's page that stands alone (the notifications).
 // A detail page can give the list it belongs to (Owner OUX-Q16): from 2xl that list stands between the menu and the
 // page, with the open row marked, and the group grows by the list's width; below 2xl it is not drawn.
-export type ServicePageLayout = 'menu' | 'single';
+export type ServicePageLayout = 'menu' | 'single' | 'reading';
 
 const widths: Record<ServicePageLayout, string> = {
   menu: 'max-w-reading lg:max-w-246',
   single: 'max-w-110',
+  reading: 'max-w-reading',
 };
 
 // The menu (w-56) or nothing, the list (w-96) and the page column, with gap-10 between them.
 const withListWidths: Record<ServicePageLayout, string> = {
   menu: '2xl:max-w-352',
   single: '2xl:max-w-216',
+  reading: '2xl:max-w-286',
 };
 
 /** The pages above this one, over the title, or for a page with none an arrow before it, back in history. */
@@ -53,7 +56,7 @@ export function ServicePage({
   children,
 }: {
   layout: ServicePageLayout;
-  /** The activity menu, drawn from lg in the menu layout. */
+  /** The help center's menu, drawn from lg in the menu layout. */
   menu?: ReactNode;
   barActions?: ReactNode;
   /** Where the logo goes; each frame names it, as HomeLink asks (#1294). */

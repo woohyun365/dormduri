@@ -70,7 +70,7 @@ export function settingsSections(
         {
           key: 'recoveryEmail',
           label: rows.recoveryEmail,
-          href: settingsPaths.recoveryEmail,
+          href: accountPaths.recoveryEmail,
           value: recoveryEmailValue(reading ? 'loading' : member?.recoveryEmail),
         },
         { key: 'devices', label: rows.devices, href: accountPaths.devices },

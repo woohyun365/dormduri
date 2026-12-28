@@ -217,6 +217,7 @@ describe('a page opened again', () => {
         follow: () => () => undefined,
         unreadCount: () => count,
         onUnreadCount: () => () => undefined,
+        markSeen: () => Promise.resolve(true),
         onArrival: () => () => undefined,
         onStale: () => () => undefined,
       } as unknown as NotificationFeed;

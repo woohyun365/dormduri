@@ -37,21 +37,17 @@ describe('member pages', () => {
   beforeEach(() => sessionIs('authenticated'));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the profile card and only the rows whose page is there', async () => {
+  it('shows the profile card and the pages with no other way in', async () => {
     stubBff({ [ME]: [ok(makeCurrentUser())] });
     render(<MePageClient />);
 
     const card = await screen.findByRole('link', { name: /곰두리/ });
     expect(card).toHaveAttribute('href', '/me/profile');
     expect(card).toHaveTextContent('춘천 · IT대');
-    const sections = screen.getAllByRole('region').map((section) =>
-      within(section)
-        .getAllByRole('link')
-        .map((row) => row.getAttribute('href')),
-    );
-    expect(sections).toEqual([
-      ['/notifications', '/notices', '/support', '/support/inquiries/new?category=PRIVACY_REQUEST'],
-      ['/account/records', '/account/blocks'],
+    const rows = within(within(screen.getByRole('main')).getByRole('list')).getAllByRole('link');
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+      '/account/blocks',
+      '/support/inquiries/new?category=PRIVACY_REQUEST',
     ]);
   });
 
