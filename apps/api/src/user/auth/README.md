@@ -61,8 +61,8 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `/health`, `/health/ready`는 process liveness와 traffic readiness만 제공한다. Auth 파기 상태는 `/health/auth`로 복제하지 않고 retention sweep의 작업별 metric과 Prometheus rule로 관측한다.
 - `AuthOperationsModule`은 `@Global()` module이 아니다.
 - JWT transport/JWT bridge를 재도입하지 않는다.
-- Renewal rotation은 current hash를 previous hash로 옮기고 DB clock 기준 8초 grace를 둔다. Grace 안의 previous token은 stale이며, grace 밖의 old/unknown token만 reuse로 session family를 revoke한다.
-- Session 행은 기기 목록용 client 종류·기기 이름·마지막 사용 시각만 더 갖고 원문 사용자 에이전트와 IP는 두지 않는다(AU-R155). 마지막 사용 시각은 발급과 renewal rotation이 DB 시각으로 쓴다.
+- Renewal rotation은 current hash를 previous hash로 옮기고 새 token을 만든 `renewalSeed`를 둔다(`sessions/renewed-tokens.ts`). 새 token이 쓰이기 전의 previous token은 같은 새 token을 다시 받고(`recovered`), 새 access token이 protected route에 처음 쓰이면 guard가 `confirmRenewal`로 seed를 지우고 DB clock 기준 8초 grace를 시작한다. `OptionalAuth` route는 쓰임으로 세지 않는다. Grace 안의 previous token은 stale이며, grace 밖의 old/unknown token만 reuse로 session family를 revoke한다.
+- Session 행은 기기 목록용 client 종류·기기 이름·마지막 사용 시각만 더 갖고 원문 사용자 에이전트와 IP는 두지 않는다(AU-R155). 마지막 사용 시각은 발급과 갱신(같은 새 token을 다시 받는 갱신 포함)이 DB 시각으로 쓴다.
 - Session 행의 재동의 표시와 확인 시각(AU-R156)은 발급·갱신, 확인 시각이 지난 요청, 열린 실시간 연결의 판정이 Legal 판정 함수로
   Serializable transaction 안에서 쓴다. 연결 판정은 확인 시각이 지났을 때뿐 아니라 재동의 필요 판이 그 session의 마지막 발급·갱신 뒤에
   시행됐을 때도 쓴다(AU-R163). 전역 guard는 표시된 session의 `@AllowPendingReconsent()` 밖 요청을 403 `AUTH_RECONSENT_REQUIRED`로
@@ -77,7 +77,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - 합성 계정 session(actor context의 계정 종류가 `MEMBER`가 아님)은 같은 전역 guard가 정지·재동의 판정보다 먼저 `@AllowSyntheticAccount()`
   밖 요청을 403 `AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED`로 막는다. 선택 인증 route도 같고, 종류가 없는 actor도 거부한다
   (`docs/policies/account.md` AC-R19). 허용 route 목록은 접근 route matrix test가 단언한다.
-- Renewal metric은 `renewed|required|stale|reused` outcome만 기록하고 session/user/token 식별자를 label로 사용하지 않는다.
+- Renewal metric은 `renewed|recovered|required|stale|reused` outcome만 기록하고 session/user/token 식별자를 label로 사용하지 않는다.
 - Missing/deleted/incomplete account login은 active hash와 같은 Argon2id profile의 canonical dummy hash를 검증한다. Active account lock은 cheap guard로 먼저 반환하는 명시적 예외다.
 - 신규·dummy password hash와 seed/fixture는 Argon2id 19MiB/t=2/p=1 단일 profile을 공유한다. 아직 배포된 사용자 데이터가 없으므로 old-hash migration 분기는 두지 않는다. 4GB/2CPU H1~H7/H9 local constrained evidence와 H8/AWS reference 미수행 risk acceptance를 근거로 최초 배포 baseline을 확정했으며, 운영 지표가 기준을 벗어나면 별도 capacity/credential migration decision으로 재평가한다.
 - Signup/Reset/Change/Login/Account deletion의 Argon 연산은 process-local admission을 공유한다. 기본 상한은 동시 4·대기 32·2초 timeout이고 overload는 native queue를 늘리지 않고 bounded 503으로 종료한다.

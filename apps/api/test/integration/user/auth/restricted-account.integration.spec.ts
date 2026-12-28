@@ -203,9 +203,12 @@ describe('Restricted account HTTP boundaries', () => {
       const signedIn = await sessions.signIn(email);
       const renewed = (await sessions.renew(signedIn.renewalToken).expect(200)).body as {
         success: boolean;
+        accessToken: string;
         renewalToken: string;
       };
       expect(renewed.success).toBe(true);
+      // The token before is an old one once the new tokens are used (AU-R45).
+      await sessions.listSessions(renewed.accessToken).expect(200);
       const account = await restrict(email, restriction.status, restriction.until);
 
       async function setPreviousTokenValidUntil(validUntil: string) {
@@ -399,6 +402,8 @@ describe('Restricted account HTTP boundaries', () => {
           'restriction',
           restrictionBody(restriction.status, account.suspendedUntil),
         );
+        // The token before is an old one once the new tokens are used, also by a call that is refused (AU-R45).
+        await accepting(sessions.listSessions(renewed.accessToken as string)).expect(403);
 
         await setPreviousTokenValidUntil(`now() + interval '1 hour'`);
         expect(await renew(signedIn.renewalToken)).toMatchObject({

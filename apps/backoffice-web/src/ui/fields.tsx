@@ -1,8 +1,14 @@
-import type {
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
+'use client';
+
+import {
+  useRef,
+  type ChangeEvent,
+  type ChangeEventHandler,
+  type CompositionEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 import { Icon } from './icons';
 
@@ -37,16 +43,50 @@ function FieldFrame({
   );
 }
 
+/**
+ * A browser lets a Korean syllable go past `maxLength` while it is composed and throws it away when it is done, so the
+ * field would show a letter that is never saved. What is past it is taken out at once, before the caret. A text that was
+ * already longer stays, and can only get shorter.
+ */
+function useComposedLength<Box extends HTMLInputElement | HTMLTextAreaElement>(
+  onChange: ChangeEventHandler<Box> | undefined,
+) {
+  const before = useRef<number | null>(null);
+  return {
+    // Comes before the letter is in the text.
+    onCompositionUpdate: ({ currentTarget: box }: CompositionEvent<Box>) => {
+      before.current = box.value.length;
+    },
+    onChange: (event: ChangeEvent<Box>) => {
+      const box = event.currentTarget;
+      const { value, maxLength, selectionEnd } = box;
+      const had = before.current;
+      before.current = null;
+      const over = had === null || maxLength < 0 ? 0 : value.length - Math.max(maxLength, had);
+      if (over > 0) {
+        // Null in a field that has no caret to set (`type="email"`).
+        const caret = selectionEnd ?? value.length;
+        const kept = Math.max(0, caret - over);
+        box.value = value.slice(0, kept) + value.slice(caret);
+        if (selectionEnd !== null) box.setSelectionRange(kept, kept);
+      }
+      onChange?.(event);
+    },
+  };
+}
+
 export function TextField({
   id,
   label,
   hint,
+  onChange,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   readonly id: string;
   readonly label: string;
   readonly hint?: string;
 }) {
+  const length = useComposedLength(onChange);
   return (
     <FieldFrame id={id} label={label} hint={hint}>
       <input
@@ -54,6 +94,7 @@ export function TextField({
         aria-describedby={hint ? `${id}-hint` : undefined}
         className={CONTROL}
         {...props}
+        {...length}
       />
     </FieldFrame>
   );
@@ -63,12 +104,14 @@ export function TextAreaField({
   id,
   label,
   hint,
+  onChange,
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
   readonly id: string;
   readonly label: string;
   readonly hint?: string;
 }) {
+  const length = useComposedLength(onChange);
   return (
     <FieldFrame id={id} label={label} hint={hint}>
       <textarea
@@ -77,6 +120,7 @@ export function TextAreaField({
         aria-describedby={hint ? `${id}-hint` : undefined}
         className={CONTROL}
         {...props}
+        {...length}
       />
     </FieldFrame>
   );

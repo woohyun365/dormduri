@@ -3,7 +3,9 @@ import { noticePath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
 
 // What a page shows while it reads (fe.ds.loading-skeleton): the blank box for a quick read, bars that do not flash for a
-// longer one, what was read fading into the place of bars that were seen, and the list before while another kind is read. The session check has no login here.
+// longer one, a ring instead of them for a list that may turn out empty (the notices here), what was read fading into the
+// place of either once seen, and the list before while another kind is read. The session check has no login unless a test
+// gives it one.
 const notice = (id: string) => ({
   id,
   title: `공지 ${id}`,
@@ -53,6 +55,16 @@ async function watchSkeletons(page: Page) {
   });
 }
 
+/** The member's own page, whose card has bars and a spot and is never answered here. */
+async function openMe(page: Page, baseURL: string | undefined) {
+  await page.context().addCookies([{ name: 'auth-token', value: 'e2e', url: baseURL! }]);
+  await page.route('**/api/auth/session/resolve', (route) =>
+    route.fulfill({ json: { status: 'authenticated', user: makeCurrentUser().user } }),
+  );
+  await page.route('**/api/users/me', () => undefined);
+  await page.goto(servicePaths.me);
+}
+
 /** Counts how many times the page is asked to fade. */
 const countMoves = (page: Page) =>
   page.addInitScript(() => {
@@ -89,11 +101,46 @@ test.describe('불러오는 동안', () => {
   });
 
   // The wait is the skeleton's own: its animations are held at a moment around it, so no clock decides.
-  test('빈 상자는 처음부터, 막대와 점은 0.5초가 지나야 보인다', async ({ page }) => {
+  test('빈 상자는 처음부터, 막대와 점은 0.5초가 지나야 보인다', async ({ page, baseURL }) => {
+    await openMe(page, baseURL);
+    await expect(page.locator('main div:has(> [data-skeleton])').first()).toHaveCSS('opacity', '1');
+    await expectWait(page, ['.skeleton-bar', '.skeleton-spot']);
+  });
+
+  // Owner 2026-12-28: rows drawn first and then a dashed box saying there are none read as two different pages.
+  test('비어 있을 수 있는 목록은 상자도 줄도 없이 비어 있다가 0.5초가 지나야 원이 보인다', async ({
+    page,
+  }) => {
     await page.route('**/api/notices?*', () => undefined);
     await page.goto(servicePaths.notices);
-    await expect(page.locator('main ul:has([data-skeleton])')).toHaveCSS('opacity', '1');
-    for (const utility of ['.skeleton-bar', '.skeleton-spot']) {
+    await expectWait(page, ['.skeleton-ring']);
+    await expect(page.locator('main [data-skeleton]')).toHaveCount(1);
+    await expect(page.locator('main ul:not(nav ul)')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: '공지 종류' })).toBeVisible();
+  });
+
+  test('원은 읽는 동안 돌고, 동작 줄이기에서는 가만히 있다', async ({ page }) => {
+    await page.route('**/api/notices?*', () => undefined);
+    for (const [reducedMotion, turned] of [
+      ['no-preference', '90deg'],
+      ['reduce', 'none'],
+    ] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto(servicePaths.notices);
+      const drawn = await page.locator('.skeleton-ring').evaluate((element) => {
+        for (const animation of element.getAnimations()) {
+          animation.pause();
+          animation.currentTime = 60_250;
+        }
+        const { opacity, rotate } = getComputedStyle(element);
+        return { opacity, rotate };
+      });
+      expect(drawn, reducedMotion).toEqual({ opacity: '1', rotate: turned });
+    }
+  });
+
+  async function expectWait(page: Page, utilities: readonly string[]) {
+    for (const utility of utilities) {
       const at = (ms: number) =>
         page
           .locator(utility)
@@ -110,11 +157,13 @@ test.describe('불러오는 동안', () => {
       expect(await at(490), utility).toBe(0);
       expect(await at(530), utility).toBeGreaterThan(0);
     }
-  });
+  }
 
   // The glow comes back to where it rests every two seconds until the read ends; every bar and spot starts it together.
-  test('막대와 점은 함께 밝아졌다 돌아오고, 동작 줄이기에서는 가만히 있다', async ({ page }) => {
-    await page.route('**/api/notices?*', () => undefined);
+  test('막대와 점은 함께 밝아졌다 돌아오고, 동작 줄이기에서는 가만히 있다', async ({
+    page,
+    baseURL,
+  }) => {
     const opacities = (ms: number) =>
       page.locator('[data-skeleton]').evaluateAll((elements, time) => {
         const all = elements.map((element) => {
@@ -131,7 +180,7 @@ test.describe('불러오는 동안', () => {
       ['reduce', 0.5],
     ] as const) {
       await page.emulateMedia({ reducedMotion });
-      await page.goto(servicePaths.notices);
+      await openMe(page, baseURL);
       await expect(page.locator('.skeleton-spot').first()).toBeAttached();
       expect(await opacities(700), reducedMotion).toEqual([0.5]);
       expect(await opacities(1_700), reducedMotion).toEqual([top]);

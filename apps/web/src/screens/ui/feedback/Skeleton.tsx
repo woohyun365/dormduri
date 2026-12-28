@@ -37,15 +37,6 @@ export function ButtonBar({ of }: { of: string }) {
   );
 }
 
-/** The place of a part's name that only the read tells (the day over a group, which list comes first). */
-export function HeadingBar() {
-  return (
-    <div className="text-title-3">
-      <Bar className="w-20" />
-    </div>
-  );
-}
-
 /** A blank box, or several: drawn from the page's own boxes with bars and spots in them. */
 export function Skeleton({ children, className }: { children: ReactNode; className?: string }) {
   return (

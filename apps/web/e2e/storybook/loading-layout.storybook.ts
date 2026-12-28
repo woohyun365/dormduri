@@ -12,6 +12,18 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     ready: ['support-page-home--usual-faqs'],
   },
   {
+    loading: 'support-page-inquiries--loading',
+    ready: ['support-page-inquiries--list', 'support-page-inquiries--empty'],
+  },
+  {
+    loading: 'notifications-page-inbox--loading',
+    ready: ['notifications-page-inbox--list', 'notifications-page-inbox--empty'],
+  },
+  {
+    loading: 'notices-page-list--loading',
+    ready: ['notices-page-list--member', 'notices-page-list--empty'],
+  },
+  {
     loading: 'support-page-faq--loading',
     ready: ['support-page-faq--usual'],
   },

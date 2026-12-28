@@ -12,10 +12,10 @@ import { useLayoutEffect, useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Tabs } from '@/screens/ui/controls';
 import { quietButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadAnnouncement, LoadStatus } from '@/screens/ui/feedback';
+import { EmptyState, LoadAnnouncement, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
+import { ItemList, ItemRow } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
 import { notificationCopy, notificationKindLines, rowMeta } from '../model/notificationCopy';
@@ -62,7 +62,7 @@ export type InboxAnnouncement = { readonly id: string; readonly text: string };
 // for the unread ones, one action that marks them all read, and twenty more at a time (Owner OUX-Q23). The unread tab is
 // a list of its own that the service filters, read when it is opened, and its number is the service's count (the bar's
 // number). A row opens the page of what it is about, or only marks itself read while that page does not exist, and
-// says under itself when the mark failed. The tabs stand from the start, over the rows' places while they are read. A
+// says under itself when the mark failed. The tabs come with the rows: an inbox without a notification has none. A
 // notification that comes while the inbox is open is read out and never takes the focus.
 export function NotificationsScreen({
   all,
@@ -132,10 +132,12 @@ export function NotificationsScreen({
         }}
       />
       {/* A list with rows says it in its tab. */}
-      {(phase === 'unavailable' || phase === 'retrying') && !listed ? (
-        <LoadStatus status={phase} copy={notificationCopy.load} silent onRetry={all.onRetry} />
-      ) : null}
-      {all.read.status === 'unavailable' ? null : all.read.status === 'ready' && !listed ? (
+      {listed ? null : (
+        <LoadStatus status={phase} copy={notificationCopy.load} silent onRetry={all.onRetry}>
+          <WaitingMark />
+        </LoadStatus>
+      )}
+      {all.read.status !== 'ready' ? null : !listed ? (
         <EmptyState
           icon={BellOff}
           title={notificationCopy.empty.title}
@@ -187,7 +189,7 @@ function ListPanel({
         silent={silent}
         onRetry={onRetry}
       >
-        <ListSkeleton icon heading rows={5} meta />
+        <WaitingMark />
       </LoadStatus>
       {read.status !== 'ready' ? null : read.value.rows.length === 0 ? (
         <EmptyState icon={BellOff} title={notificationCopy.emptyUnread.title} />

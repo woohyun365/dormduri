@@ -4,7 +4,7 @@ import { ChevronDown, UserX } from 'lucide-react';
 import { useId, useRef, type Ref } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { dangerButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { Bar, EmptyState, LoadStatus, Skeleton, Spot } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -72,7 +72,7 @@ export function BlocksScreen({
       description={blocksCopy.description}
     >
       <LoadStatus status={phaseOf(blocks)} copy={blocksCopy.load} onRetry={onRetry}>
-        <CardsSkeleton />
+        <WaitingMark />
       </LoadStatus>
       {blocks.status !== 'ready' ? null : (
         <>
@@ -104,28 +104,6 @@ export function BlocksScreen({
         </>
       )}
     </ActivityPage>
-  );
-}
-
-/** The closed cards' places while the list is read. */
-function CardsSkeleton() {
-  return (
-    <Skeleton className="flex flex-col gap-3">
-      {['w-24', 'w-32', 'w-20'].map((name) => (
-        <div key={name} className={`${card} ${cardTop}`}>
-          <Spot className="size-8" />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-body-sm">
-              <Bar className={name} />
-            </span>
-            <span className="text-label">
-              <Bar className="w-28" />
-            </span>
-          </span>
-          <span className="size-4 shrink-0" />
-        </div>
-      ))}
-    </Skeleton>
   );
 }
 

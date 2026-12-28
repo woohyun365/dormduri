@@ -35,8 +35,8 @@
 
 오류 화면은 error boundary라 client component이고, 두 route 파일의 code가 저마다 이 화면을 담아 모든 page의 첫 방문과 함께
 내려받습니다. 그래서 `next/link`와 `next/image`(`getImageProps` 포함)를 import하지 않습니다(route test가 지킴). frame 부품은
-`next/link`가 든 frame 공개 entry 대신 파일 경로로 import하고, 로고의 홈 link는 일반 `<a>`, 로고(`BrandLogoDrawing`)와 카드 그림은
-이미지 파일 주소를 그대로 넘깁니다. 그림 변환 server에 기대지 않으므로 서비스가 흔들릴 때도 그림이 나옵니다. 404는 server에서 그리므로
+`next/link`가 든 frame 공개 entry 대신 파일 경로로 import하고, 로고의 홈 link는 일반 `<a>`이고, 카드 그림은
+이미지 파일 주소를 그대로 넘깁니다. 로고의 곰은 전역 style 안에 있어 따로 받지 않습니다. 그림 변환 server에 기대지 않으므로 서비스가 흔들릴 때도 그림이 나옵니다. 404는 server에서 그리므로
 `getImageProps`를 씁니다.
 
 2026-12-12 측정(gzip, 랜딩 첫 방문 script, 이 화면을 두기 전과 비교): `getImageProps`로 그리면 +12.6KB, 파일 주소로 그리면 +5.0KB. 이
