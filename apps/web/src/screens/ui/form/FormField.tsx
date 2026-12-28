@@ -17,13 +17,13 @@ export const fieldControl =
 // The looks of a one-line field. `tall` is the settings' pages' (Owner 2026-12-29): a faint face with no edge on a white
 // page, under a label that is always there; it has an edge only when it is focused or invalid, and in forced colors.
 // `line` is for a page that asks one thing: large words on a line, which takes the focus color instead of a ring, and
-// room for the control at its end.
+// room for the control at its end. Its invalid line keeps the danger color, so the ring says the focus there.
 export type FieldLook = 'box' | 'tall' | 'line';
 
 export const fieldLooks: Record<FieldLook, string> = {
   box: `${fieldControl} min-h-control`,
   tall: 'min-h-control w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted',
-  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:text-fg-placeholder focus-visible:outline-none disabled:text-fg-muted',
+  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:text-fg-placeholder disabled:text-fg-muted',
 };
 
 export const fieldEdge = {
@@ -31,10 +31,16 @@ export const fieldEdge = {
   invalid: 'border-danger-stroke',
 };
 
-const lookEdge: Record<FieldLook, string> = {
-  box: fieldEdge.normal,
-  tall: 'border-transparent focus-visible:border-stroke-focus',
-  line: fieldEdge.normal,
+// The hidden outline of a line's focus still shows in forced colors, where every edge has one color.
+export const lineEdge = {
+  normal: `${fieldEdge.normal} focus-visible:outline-hidden`,
+  invalid: `${fieldEdge.invalid} focus-visible:focus-ring`,
+};
+
+const lookEdge: Record<FieldLook, { readonly normal: string; readonly invalid: string }> = {
+  box: fieldEdge,
+  tall: { ...fieldEdge, normal: 'border-transparent focus-visible:border-stroke-focus' },
+  line: lineEdge,
 };
 
 export function FormField({
@@ -121,7 +127,7 @@ export function FormField({
             disabled={disabled}
             aria-invalid={error ? true : undefined}
             aria-describedby={description || undefined}
-            className={`${fieldLooks[look]} ${error ? fieldEdge.invalid : lookEdge[look]} ${isPassword || clear ? 'pr-12' : ''}`}
+            className={`${fieldLooks[look]} ${lookEdge[look][error ? 'invalid' : 'normal']} ${isPassword || clear ? 'pr-12' : ''}`}
           />
           {isPassword ? (
             <button

@@ -19,24 +19,25 @@ import { recoveryEmailKeep } from './keptReads';
 import { GatedPage } from '@/components/GatedPage';
 
 // The settings hub's controller (/settings). The one place to log out (Owner 2026-12-28): it cuts a session check
-// still running and the reads that can run one (the notices', the recovery address's, the devices'), whose late answer could set the
-// cookies again, and leaves for the landing page with a full load; a failure stays here and says so. The unread count's read
+// still running and the page's own reads (the member's, the notices', the recovery address's, the devices'), which can run one
+// whose late answer could set the cookies again, and leaves for the landing page with a full load; a failure stays here and says so. The unread count's read
 // can run one as well and is not cut: the service ends the login whatever renews it meanwhile (AU-R106), so cookies from
 // such a late answer open nothing. The recovery address and
 // the devices each have their own read: their rows open their pages while those run and after they failed. The account box
 // waits for them only while their first attempts run: once one got no answer the box shows the rest, and its value when it
 // comes.
 export default function SettingsPageClient() {
-  const { session, page, member, retry } = useMember(settingsPaths.hub);
+  const [logout, setLogout] = useState<LogoutState>('idle');
+  const reads = logout !== 'pending';
+  const { session, page, member, retry } = useMember(settingsPaths.hub, { when: reads });
   const { stopRecord, allowRecord } = useNoticeRecord();
   const unreadCount = useUnreadNotifications(page.signedIn);
-  const [logout, setLogout] = useState<LogoutState>('idle');
-  const when = page.signedIn && logout !== 'pending';
+  const when = page.signedIn && reads;
   const recovery = usePageRead(accountApi.readRecoveryEmail, { keep: recoveryEmailKeep, when });
   const devices = usePageRead(accountApi.listSessions, { keep: devicesKeep, when });
 
   async function handleLogout() {
-    // Now, not after this handler: the reads beside the member's are cut before the logout goes out.
+    // Now, not after this handler: the reads are cut before the logout goes out.
     flushSync(() => setLogout('pending'));
     session.cancel();
     stopRecord();

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { accountMenuCopy } from '@/screens/account/model/accountCopy';
 import { deleteCopy } from '@/screens/account/model/deleteCopy';
+import { nicknameCopy } from '@/screens/settings/model/settingsCopy';
 import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 
 // The account frame's layout across the screens a signed-in member moves between (Owner 2026-12-14 visual
@@ -204,3 +205,25 @@ test('each reason and answer of the question before leaving can be read at 320×
   await page.mouse.wheel(0, -1000);
   await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
 });
+
+// The large words on a line have no box to ring: the line's color says the focus, and a ring does where the line is
+// already in the danger color. In forced colors every edge has one color, so there an outline says it.
+for (const id of ['settings-page-nickname--typed', 'settings-page-nickname--taken']) {
+  test(`the keyboard's place shows on the line of ${id}`, async ({ page }) => {
+    await openStory(page, id);
+    const field = page.getByRole('textbox', { name: nicknameCopy.label });
+    const look = () =>
+      field.evaluate((element) => {
+        const { outlineStyle, outlineWidth, borderBottomColor } = getComputedStyle(element);
+        return { outlineStyle, outlineWidth, borderBottomColor };
+      });
+    const idle = await look();
+    await field.focus();
+    await expect.poll(look).not.toEqual(idle);
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    const { outlineStyle, outlineWidth } = await look();
+    expect(outlineStyle).toBe('solid');
+    expect(parseFloat(outlineWidth)).toBeGreaterThanOrEqual(2);
+  });
+}

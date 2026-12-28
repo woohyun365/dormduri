@@ -113,6 +113,25 @@ describe('NicknamePageClient', () => {
     expect(field()).toHaveValue('감자바우');
   });
 
+  it('shows on the button that the check runs and takes no second press meanwhile', async () => {
+    let answer = (_reply: ReturnType<typeof ok>) => {};
+    const calls = await open({
+      [ME]: [ok(makeCurrentUser())],
+      [CHECK]: [new Promise((resolve) => (answer = resolve))],
+    });
+    const submit = screen.getByRole('button', { name: '바꾸기' });
+
+    type('감자두리');
+    press('바꾸기');
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    press('바꾸기');
+    answer(available);
+
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(submit).not.toHaveAttribute('aria-disabled');
+    expect(calls.filter(({ call }) => call === CHECK)).toHaveLength(1);
+  });
+
   it('checks again the nickname typed after a question was put away', async () => {
     const calls = await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [available, available] });
     await ask();

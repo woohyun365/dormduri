@@ -229,6 +229,7 @@ function DeleteConfirmDialog({
       description={copy.detail}
       onDismiss={cancel}
       initialFocusRef={cancelRef}
+      childrenOff={submitting}
       actions={
         <>
           <button

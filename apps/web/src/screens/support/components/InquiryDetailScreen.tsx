@@ -501,7 +501,7 @@ function Reply({
               <button
                 type="submit"
                 aria-disabled={pending ? 'true' : undefined}
-                className={`${primaryButton} max-sm:w-target-primary max-sm:rounded-panel max-sm:px-0 sm:px-6`}
+                className={`${primaryButton} max-sm:min-h-target-primary max-sm:w-target-primary max-sm:rounded-panel max-sm:px-0 sm:px-6`}
               >
                 <ArrowUp aria-hidden="true" className="size-5 shrink-0 sm:hidden" />
                 <span className="max-sm:sr-only">

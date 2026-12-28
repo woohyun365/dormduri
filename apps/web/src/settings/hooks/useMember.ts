@@ -11,7 +11,8 @@ import { memberKeep } from '../keptReads';
 // gate's session check said signed in (that check renews the login cookie) and again on '다시 불러오기'; what another of
 // these pages read shows until then. A read or a save whose session ended goes to the login and one the reconsent gate
 // refused to the reconsent screen (`sendAway`), both coming back to `path`.
-export function useMember(path: string) {
+// With `when` off the read is cut and waits, as while the settings log out.
+export function useMember(path: string, { when = true }: { when?: boolean } = {}) {
   const session = useAuthSession();
   const page = useSignedInPage(session, { path });
   const sendAway = useSendAway(path);
@@ -21,7 +22,7 @@ export function useMember(path: string) {
     change,
   } = usePageRead(currentUserApi.read, {
     keep: memberKeep,
-    when: page.signedIn,
+    when: page.signedIn && when,
     onRefused: sendAway,
   });
   /** The values a save answered with. */

@@ -19,7 +19,7 @@ import {
 import { ModalLayer, useBackDismiss } from '../overlay';
 import type { Choice } from './ChoiceGroup';
 import { FieldError } from './FieldError';
-import { fieldLooks } from './FormField';
+import { fieldEdge, fieldLooks, lineEdge } from './FormField';
 import { listKeyMove, placeList, type ListPlace } from './selectList';
 
 // The drawn select (Owner 2026-12-09, instead of the device's own picker): a field that opens a list of choices, a
@@ -29,6 +29,10 @@ import { listKeyMove, placeList, type ListPlace } from './selectList';
 const field = {
   box: 'flex min-h-control w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0',
   line: `flex items-center justify-between gap-3 text-left ${fieldLooks.line}`,
+};
+const fieldEdges = {
+  box: { ...fieldEdge, opened: 'border-stroke-focus' },
+  line: { ...lineEdge, opened: 'border-stroke-focus outline-hidden' },
 };
 
 type ListProps<Value extends string> = {
@@ -163,7 +167,7 @@ export function Select<Value extends string>({
           disabled={disabled}
           onClick={() => (opened === null ? open() : close())}
           onKeyDown={onKeyDown}
-          className={`${field[look]} ${error ? 'border-danger-stroke' : opened !== null ? 'border-stroke-focus' : 'border-stroke-neutral focus-visible:border-stroke-focus'} ${picked < 0 && !unlisted ? 'text-fg-placeholder' : 'text-fg-neutral disabled:text-fg-muted'}`}
+          className={`${field[look]} ${fieldEdges[look][error ? 'invalid' : opened !== null ? 'opened' : 'normal']} ${picked < 0 && !unlisted ? 'text-fg-placeholder' : 'text-fg-neutral disabled:text-fg-muted'}`}
         >
           {options[picked]?.label ?? unlisted ?? placeholder}
           <ChevronDown

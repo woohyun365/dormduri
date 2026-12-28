@@ -236,6 +236,24 @@ describe('SettingsPageClient', () => {
     await vi.waitFor(() => expect(leaveForLanding).toHaveBeenCalled());
   });
 
+  it("cuts the member's read that still runs before the logout goes out", async () => {
+    const signal = () =>
+      fetchMock.mock.calls.find(([path]) => path === '/api/users/me')?.[1]?.signal;
+    const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(
+      async (path) => {
+        if (path !== '/api/auth/logout') return new Promise<Response>(() => {});
+        expect(signal()?.aborted).toBe(true);
+        return Response.json({ success: true });
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(<SettingsPageClient />);
+    await vi.waitFor(() => expect(signal()?.aborted).toBe(false));
+
+    fireEvent.click(logoutButton());
+    await vi.waitFor(() => expect(leaveForLanding).toHaveBeenCalled());
+  });
+
   it('cuts the running session check, logs out once and leaves for the landing page', async () => {
     const calls = stubBff({
       ...beside(),

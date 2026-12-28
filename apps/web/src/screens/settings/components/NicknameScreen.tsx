@@ -185,7 +185,11 @@ export function NicknameScreen({
             ) : null}
           </div>
           <BottomAction>
-            <button type="submit" className={tallPrimaryButton}>
+            <button
+              type="submit"
+              aria-disabled={checking ? 'true' : undefined}
+              className={tallPrimaryButton}
+            >
               {copy.submit}
             </button>
           </BottomAction>
