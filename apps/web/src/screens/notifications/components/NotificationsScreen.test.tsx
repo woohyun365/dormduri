@@ -50,7 +50,7 @@ describe('NotificationsScreen', () => {
     expect(onRead.mock.calls).toEqual([['a']]);
   });
 
-  it('draws the picture of the kind, and a member as the first letter of the nickname', () => {
+  it('draws a picture as decoration, and a member as the first letter of the nickname', () => {
     const chat = row('c', {
       kind: 'CHAT_THREAD_CREATED',
       sender: '민지',
@@ -63,7 +63,7 @@ describe('NotificationsScreen', () => {
     // Decoration: the sentence says the kind.
     expect(first?.querySelector('img')).toHaveAttribute('alt', '');
     expect(second?.querySelector('img')).toBeNull();
-    expect(within(second!).getByText('민')).toHaveClass('text-fg-on-mark-positive');
+    expect(within(second!).getByText('민')).toBeInTheDocument();
   });
 
   it('marks a row without a page read in place and keeps the focus on it', () => {

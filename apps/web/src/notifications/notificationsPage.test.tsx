@@ -177,13 +177,13 @@ describe('the notification inbox', () => {
     fireEvent.click(second);
     expect(second).not.toHaveTextContent('안 읽음');
     await waitFor(() => expect(second).toHaveTextContent('안 읽음'));
-    expect(feed.refreshCount).toHaveBeenCalledOnce();
+    expect(feed.refreshCount).toHaveBeenCalledTimes(2);
     expect(await screen.findByRole('alert')).toHaveTextContent('읽음으로 표시하지 못했어요');
     expect(second.closest('li')).toContainElement(screen.getByRole('alert'));
 
     fireEvent.click(second);
     expect(screen.queryByRole('alert')).toBeNull();
-    await waitFor(() => expect(feed.refreshCount).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(feed.refreshCount).toHaveBeenCalledTimes(3));
     expect(calls.filter(({ call }) => call.startsWith('POST'))).toHaveLength(3);
   });
 
@@ -209,6 +209,24 @@ describe('the notification inbox', () => {
     expect(await row(/질문 b/)).not.toHaveTextContent('2개');
     await act(async () => mark.resolve(refused(503, 'X')));
     await waitFor(async () => expect(await row(/질문 b/)).toHaveTextContent('2개'));
+  });
+
+  it('takes the mark as made when only its answer was lost, and reads the count again', async () => {
+    const calls = stubBff({
+      [LIST]: [page([chat('a', 1)])],
+      [REREAD]: [page([{ ...chat('a', 1), readAt: at(5) }])],
+      'POST /api/notifications/a/read': [offline],
+    });
+    const feed = fakeFeed(1);
+    render(<NotificationsPageClient />, { wrapper: feed.wrapper });
+    const pressed = await screen.findByRole('button', { name: /새 대화가 시작됐어요/ });
+    await waitFor(() => expect(feed.listening()).toBe(2));
+
+    fireEvent.click(pressed);
+    await waitFor(() => expect(calls.map(({ call }) => call)).toContain(REREAD));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(pressed).not.toHaveTextContent('안 읽음');
+    expect(feed.refreshCount).toHaveBeenCalledOnce();
   });
 
   it('reads the unread list from the service when its tab is opened, and again each time', async () => {

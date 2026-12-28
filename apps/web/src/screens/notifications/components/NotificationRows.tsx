@@ -7,7 +7,7 @@ import type { NotificationRow } from '../model/notificationRows';
 import { kindMarks } from './kindMarks';
 
 export type RowReading = {
-  /** The row whose read mark failed. */
+  /** The row whose read mark failed. It says so while it is unread. */
   readFailed?: string;
   /** An unread row was opened or pressed. */
   onRead?: (id: string) => void;
@@ -31,7 +31,13 @@ export function NotificationRows({
   return (
     <ul aria-label={label} className={`flex flex-col ${places[place].list}`}>
       {rows.map((row) => (
-        <Row key={row.id} row={row} place={place} failed={row.id === readFailed} onRead={onRead} />
+        <Row
+          key={row.id}
+          row={row}
+          place={place}
+          failed={row.unread && row.id === readFailed}
+          onRead={onRead}
+        />
       ))}
     </ul>
   );
