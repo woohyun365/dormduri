@@ -5,6 +5,7 @@
   --color-layer-basement: #f5f6fb;
   --color-layer-default: #ffffff;
   --color-layer-floating: #ffffff;
+  --color-layer-plain: #ffffff;
   --color-fg-neutral: #10131f;
   --color-fg-muted: #474c5e;
   --color-fg-brand: #4353ff;
@@ -15,6 +16,13 @@
   --color-brand-solid: #4353ff;
   --color-brand-weak: #eaecff;
   --color-brand-stroke: #4353ff;
+  --color-unread-weak: #eef0ff;
+  --color-mark-inquiry: #dbe1ff;
+  --color-mark-report: #ffecd9;
+  --color-mark-measure: #ffe5e3;
+  --color-mark-positive: #dff3e8;
+  --color-mark-profile: #f0e8ff;
+  --color-fg-on-mark-positive: #0a6b48;
   --color-annotation-marker: #fcd34d;
   --color-fg-on-annotation: #0f172a;
   --color-window-close: #b91c1c;
@@ -46,6 +54,8 @@
   --text-body-sm--line-height: 1.5;
   --text-body: 1rem;
   --text-body--line-height: 1.6;
+  --text-body-lg: 1.0625rem;
+  --text-body-lg--line-height: 1.75;
   --text-title-3: 1.25rem;
   --text-title-3--line-height: 1.4;
   --text-title-2: 1.5rem;
@@ -127,6 +137,7 @@
   --color-layer-basement: #0b0d18;
   --color-layer-default: #12152a;
   --color-layer-floating: #191d36;
+  --color-layer-plain: #0b0d18;
   --color-fg-neutral: #eceefa;
   --color-fg-muted: #b0b5c9;
   --color-fg-brand: #a4b0ff;
@@ -135,6 +146,13 @@
   --color-stroke-focus: #a4b0ff;
   --color-brand-weak: #1a1c33;
   --color-brand-stroke: #a4b0ff;
+  --color-unread-weak: #1d2242;
+  --color-mark-inquiry: #252c5e;
+  --color-mark-report: #4a2c12;
+  --color-mark-measure: #4d1f1d;
+  --color-mark-positive: #143d2d;
+  --color-mark-profile: #38235c;
+  --color-fg-on-mark-positive: #7fd9b0;
   --color-window-close: #f2817a;
   --color-window-minimize: #f0b44c;
   --color-window-zoom: #4cc38a;
@@ -161,6 +179,7 @@
     --color-layer-basement: #0b0d18;
     --color-layer-default: #12152a;
     --color-layer-floating: #191d36;
+    --color-layer-plain: #0b0d18;
     --color-fg-neutral: #eceefa;
     --color-fg-muted: #b0b5c9;
     --color-fg-brand: #a4b0ff;
@@ -169,6 +188,13 @@
     --color-stroke-focus: #a4b0ff;
     --color-brand-weak: #1a1c33;
     --color-brand-stroke: #a4b0ff;
+    --color-unread-weak: #1d2242;
+    --color-mark-inquiry: #252c5e;
+    --color-mark-report: #4a2c12;
+    --color-mark-measure: #4d1f1d;
+    --color-mark-positive: #143d2d;
+    --color-mark-profile: #38235c;
+    --color-fg-on-mark-positive: #7fd9b0;
     --color-window-close: #f2817a;
     --color-window-minimize: #f0b44c;
     --color-window-zoom: #4cc38a;
@@ -195,6 +221,7 @@
   --color-layer-basement: #f5f6fb;
   --color-layer-default: #ffffff;
   --color-layer-floating: #ffffff;
+  --color-layer-plain: #ffffff;
   --color-fg-neutral: #10131f;
   --color-fg-muted: #474c5e;
   --color-fg-brand: #4353ff;
@@ -203,6 +230,13 @@
   --color-stroke-focus: #4353ff;
   --color-brand-weak: #eaecff;
   --color-brand-stroke: #4353ff;
+  --color-unread-weak: #eef0ff;
+  --color-mark-inquiry: #dbe1ff;
+  --color-mark-report: #ffecd9;
+  --color-mark-measure: #ffe5e3;
+  --color-mark-positive: #dff3e8;
+  --color-mark-profile: #f0e8ff;
+  --color-fg-on-mark-positive: #0a6b48;
   --color-window-close: #b91c1c;
   --color-window-minimize: #b45309;
   --color-window-zoom: #15803d;

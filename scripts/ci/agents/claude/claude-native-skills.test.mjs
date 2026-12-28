@@ -1107,7 +1107,7 @@ test('qa.md and the Claude review skill carry a documents-only round ahead and c
     'qa.md: older full-rerun sentence',
   );
   for (const phrase of [
-    '결정적 검사는 매 회차 다시 실행합니다',
+    '결정적 검사는 1회차에 모두 돌고, 2회차부터는 이번 고침이 닿는 것만 다시 돕니다',
     '회차 diff가 문서(`.md`)뿐이면',
     '새·지운 `.md` 없음, 그 문서를 글자로 가진 `scripts/` 파일 없음',
     '리뷰 중 다시 돌려 정산 전에 결과 단위로 대조',
@@ -1368,7 +1368,7 @@ test('the review documents carry the evidence summary, the budget check and the 
   const qa = flat('docs/development/agent-workflows/qa.md');
   assert.ok(
     qa.includes(
-      '결정적 검사는 매 회차 다시 실행합니다. 같은 기계에서 무거운 결정적 검사(전체 suite 등)는 한 번에 한 판 돌립니다. 우선순위를 낮춘 실행(macOS `taskpolicy -b`)은 세션 Owner가 고를 때만 쓰고, 그때 시간 상한은 2400초입니다.',
+      '같은 기계에서 무거운 결정적 검사(전체 suite 등)는 한 번에 한 판 돌립니다. 우선순위를 낮춘 실행(macOS `taskpolicy -b`)은 세션 Owner가 고를 때만 쓰고, 그때 시간 상한은 2400초입니다.',
     ),
     'P7 RED 7: qa.md heavy-check sentence',
   );
@@ -1401,8 +1401,9 @@ test('the Claude review documents switch the target suites to the run plan (P7�
     'FORMATTING_SCOPE=changed',
     '무거운 suite끼리 병렬로 돌리지 않습니다',
     '`--out`은 등록 `--out`과 같은 경로 key root 아래 다른 디렉터리',
-    // The safety bounds (review r1 m2-F1·m2-F4): the other runner checks run every round, an empty local list runs nothing.
-    '은 매 회차 돌고 local 상한에 들지 않습니다',
+    // The safety bounds (review r1 m2-F1·m2-F4): the other runner checks stay outside the limit, an empty local list runs
+    // nothing. Which of them a later round runs again is the R15-7 test below.
+    '은 local 상한에 들지 않습니다',
     'local 목록이 비면 그 실행을 건너뜁니다',
   ])
     assert.ok(environment.includes(phrase), `P7② R6: Runner 환경: ${phrase}`);
@@ -1460,6 +1461,73 @@ test('the Claude review documents switch the target suites to the run plan (P7�
     'base부터 HEAD까지 commit된 이름',
   ])
     assert.ok(adapter.includes(phrase), `P7② R6: claude-same-host-review: ${phrase}`);
+});
+
+const LATER_ROUND_PHRASES = [
+  // Off the agent surface the plan holds the changed tests, and the suites are one CI row each.
+  'PR의 run plan은 `reason: no-agent-surface`이고 local 목록이 바뀐 test와 `--add` test뿐입니다',
+  '그 PR의 CI가 도는 suite마다 받는 곳 `ci` 공백 행이 하나 들고',
+  'CI 계획 함수가 답하지 못하면 plan을 쓰지 않고 exit 1입니다',
+  // The base ref the CI list is built from is fetched before every runner.
+  '매 회차 runner 전에 `git fetch origin`을 합니다',
+  // Round 2 and later: what runs again, how it is chosen, how the rest is recorded, and what widens it.
+  '1회차에는 해당하는 것을 모두 돌고, 2회차부터는 이번 고침이 닿는 것만 다시 돕니다',
+  '`node scripts/htyc.mjs common:evidence-selector ci-targets --base <직전 회차 head> --out <새 .json 파일>`',
+  '이유 "직전 회차에 통과, 그 뒤 변경이 닿지 않음"',
+  'Lockfile·공유 계약·`package.json`이 바뀌면 1회차 범위를, 인증·DB migration·배포 설정이 바뀌면 관련 통합 test를 다시 돌고',
+  'CI가 돌지 않는 검사(mutation, evidence 재현 등)는 늘 다시 돕니다',
+  // The narrowed list never enters a runner record: the check would refuse the rows outside it.
+  '이 좁힌 목록은 고르는 데만 쓰고 record `outputPaths`에 넣지 않습니다',
+  '`ci-target-unknown`으로 거부됩니다',
+];
+// A pull request that changes no agent surface leaves the two suites to its own CI, and a later round runs only what the
+// fix reaches. The rules live in the skill, qa.md, the preflight table and the adapter, so each of them is pinned here.
+test('the Claude review documents leave off-surface suites to CI and narrow later rounds (R15-7)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const missing = (text, phrases) => phrases.filter((phrase) => !text.includes(phrase));
+  const environment = dispatchSection(skill('knu-review'))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  assert.deepEqual(missing(environment, LATER_ROUND_PHRASES), [], 'R15-7: Runner 환경');
+  const review = flat('.claude/skills/knu-review/SKILL.md');
+  const qa = flat('docs/development/agent-workflows/qa.md');
+  for (const [name, text, old] of [
+    ['Runner 환경', environment, '은 매 회차 돌고 local 상한에 들지 않습니다'],
+    ['knu-review', review, 'Runner 검사는 매 회차 다시 실행합니다'],
+    ['qa.md', qa, '결정적 검사는 매 회차 다시 실행합니다'],
+  ])
+    assert.ok(!text.includes(old), `R15-7: old ${name} sentence: ${old}`);
+  assert.deepEqual(
+    missing(qa, [
+      '**2회차부터 다시 도는 검사**는 이번 고침이 닿는 것입니다',
+      '`evidence-selector ci-targets --base <직전 회차 head>`',
+      '"직전 회차에 통과, 그 뒤 변경이 닿지 않음"',
+      'lockfile, 공유 계약, `package.json`이 바뀌면 1회차 범위를 다시 돕니다',
+      '인증, DB migration, 배포 설정이 바뀌면',
+      'CI가 돌지 않는 검사(mutation, evidence 재현 등)',
+      'Agent 표면을 바꾸지 않은 PR의 run plan은 local 목록이 바뀐 test와 `--add` test뿐이고',
+    ]),
+    [],
+    'R15-7: qa.md',
+  );
+  assert.deepEqual(
+    missing(flat('docs/development/github/branch-and-pr-strategy.md'), [
+      'Agent 표면을 바꾸지 않은 PR은 바뀐 test와 `--add` test뿐임',
+      'Agent 표면은 `nx.json`의 `agentSurface`와 `scripts/ci/agents/**`입니다',
+    ]),
+    [],
+    'R15-7: branch-and-pr-strategy.md',
+  );
+  assert.deepEqual(
+    missing(flat('docs/development/agent-workflows/adapters/claude-same-host-review.md'), [
+      '`reason: no-agent-surface`',
+      'plan을 쓰지 않고 exit 1입니다',
+      '`--base <직전 회차 head>`',
+      '`ci-target-unknown`',
+    ]),
+    [],
+    'R15-7: claude-same-host-review.md',
+  );
 });
 
 // OSS-RL P8 8b R8b-4 (Q-POSTMERGE): a check only the merged branch can show has the receiver `post-merge`. The documents

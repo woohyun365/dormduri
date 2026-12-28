@@ -12,17 +12,17 @@ import {
   type PublicLegalDocumentKind,
 } from '../../ui/model/legalAddress';
 import { formatLegalDate } from '../../ui/model/legalDates';
+import {
+  toLegalBlocks,
+  toLegalToc,
+  type LegalBlock,
+  type LegalTocItem,
+} from '../../ui/model/legalDocument';
 
 // Input → screen model for a public legal document page. Renderer-neutral: no React, DOM or Next.js.
 // The input is the public reading contract (`/page` and `/comparison`); the screen never works out
-// which version is in force, the periods or the comparison itself (G-LU5). The sections stay in source
-// order with their text untouched (G-LU1); headings only gain an id so the table of contents can link
-// to them (G-LU3).
-
-export type LegalHeadingBlock = Extract<LegalDocumentSection, { type: 'heading' }> & { id: string };
-export type LegalBlock = LegalHeadingBlock | Exclude<LegalDocumentSection, { type: 'heading' }>;
-
-export type LegalTocItem = { id: string; level: 2 | 3 | 4; text: string };
+// which version is in force, the periods or the comparison itself (G-LU5). The document's text and its
+// contents come from ui/model/legalDocument.ts, which the window over signup and reconsent reads too.
 
 // The change summary is free text the backoffice writes. The words before the major-change marker are a
 // short summary line and each sentence after it is one major change; without the marker, or with nothing
@@ -56,24 +56,8 @@ export type LegalDocumentView = {
   toc: LegalTocItem[];
 };
 
-export function headingId(text: string, index: number): string {
-  const slug = text
-    .trim()
-    .toLowerCase()
-    .replace(/[\s/·]+/g, '-')
-    .replace(/[^\p{Letter}\p{Number}-]/gu, '')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  return slug ? `section-${index + 1}-${slug}` : `section-${index + 1}`;
-}
-
 export function toLegalDocumentView(document: LegalDocumentResponse): LegalDocumentView {
-  const blocks: LegalBlock[] = document.sections.map((section, index) =>
-    section.type === 'heading' ? { ...section, id: headingId(section.text, index) } : section,
-  );
-  const toc = blocks
-    .filter((block): block is LegalHeadingBlock => block.type === 'heading')
-    .map(({ id, level, text }) => ({ id, level, text }));
+  const blocks = toLegalBlocks(document.sections);
   return {
     title: document.title,
     summaryItems: document.summaryItems,
@@ -83,7 +67,7 @@ export function toLegalDocumentView(document: LegalDocumentResponse): LegalDocum
     effectiveDate: formatLegalDate(document.effectiveAt),
     lastModifiedDate: formatLegalDate(document.lastModifiedAt),
     blocks,
-    toc,
+    toc: toLegalToc(blocks),
   };
 }
 
@@ -92,40 +76,44 @@ export type LegalVersionPeriod = { from: string; until: string | null };
 
 export const legalComparisonHeadingId = 'legal-comparison';
 
-// One line of the version list, newest first: a version announced and not yet in force, the one in
-// force, and earlier ones. `changesHref` opens what that version changed; null for the first version.
+// One version of the date picker and the version list, newest first: a version announced and not yet in force, the one in
+// force, and earlier ones. The earliest is number 1. `href` is the document as its readers find it; `versionHref` is the
+// address of the version itself, which alone tells what it changed (LB-R10), the one in force too.
 export type LegalVersionRow = {
   versionKey: string;
+  number: number;
   status: LegalVersionStatus;
   period: LegalVersionPeriod;
   href: string;
-  changesHref: string | null;
+  versionHref: string;
+  changes: LegalVersionChanges;
 };
+
+/** What a version changed, for the list: its first major changes and how many more there are, or its summary line. */
+export type LegalVersionChanges = { shown: string[]; more: number };
+
+const LISTED_CHANGES = 2;
+
+function toLegalVersionChanges(text: string): LegalVersionChanges {
+  const { summary, majorChanges } = toLegalChangeSummaryView(text);
+  if (majorChanges.length === 0) return { shown: summary ? [summary] : [], more: 0 };
+  const shown = majorChanges.slice(0, LISTED_CHANGES);
+  return { shown, more: majorChanges.length - shown.length };
+}
 
 export function toLegalVersionRows(
   kind: PublicLegalDocumentKind,
   page: LegalDocumentPageResponse,
 ): LegalVersionRow[] {
-  return page.versions.map((version) => ({
+  return page.versions.map((version, index) => ({
     versionKey: version.versionKey,
+    number: page.versions.length - index,
     status: version.status,
     period: { from: version.appliesFrom, until: version.appliesUntil },
     href: legalVersionHref(kind, version),
-    changesHref: hasEarlierVersion(page, version)
-      ? `${legalDocumentPaths[kind]}?version=${version.versionKey}#${legalComparisonHeadingId}`
-      : null,
+    versionHref: `${legalDocumentPaths[kind]}?version=${version.versionKey}`,
+    changes: toLegalVersionChanges(version.changeSummary),
   }));
-}
-
-// What the document's end says of the versions: the number of the one in force, counted from the earliest, which is 1,
-// and how many came before it. An announced one is not counted; the document tells of it on top. Null while none is in
-// force.
-export function toLegalVersionCounts(
-  versions: LegalDocumentPageResponse['versions'],
-): { current: number; previous: number } | null {
-  if (!versions.some(({ status }) => status === 'current')) return null;
-  const previous = versions.filter(({ status }) => status === 'previous').length;
-  return { current: previous + 1, previous };
 }
 
 function hasEarlierVersion(

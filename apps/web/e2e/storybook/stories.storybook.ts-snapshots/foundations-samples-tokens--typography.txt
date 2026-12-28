@@ -1,6 +1,7 @@
 text-label: 13px / 19.5px / 400
 text-body-sm: 14px / 21px / 400
 text-body: 16px / 25.6px / 400
+text-body-lg: 17px / 29.75px / 400
 text-title-3: 20px / 28px / 700
 text-title-2: 24px / 32.4px / 700
 text-title-1: 28px / 36.4px / 700

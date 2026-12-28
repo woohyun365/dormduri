@@ -117,16 +117,25 @@ acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding
   blocking을 보고합니다. `low`로 낮춘 결함은 결함마다 finding 하나를 한 줄로 쓰고, 그 밖의 `low`는 결과
   `otherLowCount`에 개수만 적습니다. 수정이 직전 subject paths 밖 파일을 고치거나 새 파일을 만들었거나, 변경이
   [Independent review disposition](#independent-review-disposition)의 trigger를 충족하면 전 범위를 다시 읽습니다. Trigger
-  충족은 Parent가 정해 회차 기록에 적고, diff 크기로는 정하지 않습니다. 결정적 검사는 매 회차 다시 실행합니다. 같은 기계에서
-  무거운 결정적 검사(전체 suite 등)는 한 번에 한 판 돌립니다. 우선순위를 낮춘 실행(macOS `taskpolicy -b`)은 세션 Owner가 고를
-  때만 쓰고, 그때 시간 상한은 2400초입니다. Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서
+  충족은 Parent가 정해 회차 기록에 적고, diff 크기로는 정하지 않습니다. 결정적 검사는 1회차에 모두 돌고, 2회차부터는 이번
+  고침이 닿는 것만 다시 돕니다(다음 항목). 같은 기계에서 무거운 결정적 검사(전체 suite 등)는 한 번에 한 판 돌립니다. 우선순위를
+  낮춘 실행(macOS `taskpolicy -b`)은 세션 Owner가 고를 때만 쓰고, 그때 시간 상한은 2400초입니다. Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서
   선택기 대상 suite는 매 회차 run plan의 local 목록만 돌리고, 나머지 대상 test는 증거 공백 행(runner evidence `gaps[]`, 받는 곳
   `ci`·`post-run`·`post-merge`·`none`)으로 남깁니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는 test, run
   plan `closedUnaffected`)는 공백 행이 아닙니다. 두 행이 모두 꺼진 PR은 대상 suite도 run plan도 돌지 않습니다(대상 suite와 run plan은 host
-  knu-review skill "Dispatch 전 단계" Runner 환경, KNU는 policy test 두 suite). 회차 diff가
-  문서(`.md`)뿐이면(새·지운 `.md` 없음, 그 문서를 글자로 가진 `scripts/` 파일 없음) 앞 회차에 오래 걸린 code 검사 record는 앞 결과로 리뷰를 먼저 보내고, 리뷰 중 다시 돌려 정산 전에 결과 단위로
-  대조합니다(Claude `review-run`만, [`/knu-review`](../../../.claude/skills/knu-review/SKILL.md)). 문서 검사·같은 유형 검색·evidence
+  knu-review skill "Dispatch 전 단계" Runner 환경, KNU는 policy test 두 suite). Agent 표면을 바꾸지 않은 PR의 run plan은 local 목록이
+  바뀐 test와 `--add` test뿐이고, 그 PR의 CI가 도는 대상 suite마다 받는 곳 `ci` 공백 행이 하나입니다. 회차 diff가 문서(`.md`)뿐이면(새·지운
+  `.md` 없음, 그 문서를 글자로 가진 `scripts/` 파일 없음) 다시 돌 검사 가운데 앞 회차에 오래 걸린 code 검사 record는 앞 결과로
+  리뷰를 먼저 보내고, 리뷰 중 다시 돌려 정산 전에 결과 단위로 대조합니다(Claude `review-run`만, [`/knu-review`](../../../.claude/skills/knu-review/SKILL.md)). 문서 검사·같은 유형 검색·evidence
   재현은 매 회차 다시 돕니다. 직전 회차 결과는 리뷰 입력으로 함께 줍니다.
+- **2회차부터 다시 도는 검사**는 이번 고침이 닿는 것입니다. 직전 회차 head부터의 변경이 닿는 CI target은
+  `evidence-selector ci-targets --base <직전 회차 head>`로 봅니다(host knu-review skill "Dispatch 전 단계" Runner 환경).
+  - 매 회차 도는 것: 이번 고침의 RED와 회귀 전후, 바뀐 문서의 결정적 검사, 같은 유형 검색, 바뀐 경로의 formatting, 바뀐 project의
+    lint·typecheck와 그 test, run plan의 local 목록, CI가 돌지 않는 검사(mutation, evidence 재현 등).
+  - 돌지 않는 것: 직전 회차에 통과했고 그 뒤 변경이 닿지 않는 검사. 받는 곳 `ci` 공백 행에 "직전 회차에 통과, 그 뒤 변경이 닿지
+    않음"을 적습니다(더 앞 회차에 통과하고 계속 닿지 않았으면 통과한 회차를 적음). 앞 회차 결과를 이번 회차 결과처럼 적지 않습니다.
+  - 넓히는 것: lockfile, 공유 계약, `package.json`이 바뀌면 1회차 범위를 다시 돕니다. 인증, DB migration, 배포 설정이 바뀌면
+    [관련 통합 test](../github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight)를 다시 돕니다.
 - 모든 회차에서 finding 0건은 정상 결과입니다. 채우려고 finding을 만들지 않습니다.
 - 여러 reviewer 중 한 명만 낸 blocking finding은 다수결로 버리지 않습니다. Parent가 재현해 반영하거나, 위 [Gate](#gate)대로
   근거를 기록하고 기각합니다. 한 명만 낸 비차단 finding은 처분 기록에 남깁니다.

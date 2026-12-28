@@ -58,16 +58,23 @@ Pull request에서는 plan과 무관하게 `Lifecycle gate` job(PR 본문 `Lifec
 - 인자가 없으면(로컬 `pnpm test:repo-policy`) 두 suite를 모두 실행합니다. Test가 모든 policy test가 정확히 한 suite에 속하는지
   확인합니다.
 
-Agent 리뷰 runner의 선택기(`scripts/agents/common/evidence-selector.mjs`)는 고르지 않은 policy test를 CI에 맡길지 정하려고
-`scripts/ci/lanes/classify-changes.mjs`의 `classifyChanges(paths)`를 path로 읽습니다. `repoPolicy`·`agentWorkflow`는 바뀐 경로가 그
-suite의 test를 돌리는 CI task를 모두 고를 때만 켜집니다. `repo-policy` suite는 디렉터리마다 다른 task가 돌리므로 그중 하나라도 빠지면
-CI가 그 suite의 test 일부를 돌지 않아 꺼집니다. Nx가 어느 CI task의 input으로도 보지 않는 경로(새 경로)는 task를 고르지 않아 꺼집니다.
-Nx가 답하므로 설치된 workspace가 필요하고, 설치 없는 checkout(agent workflow 행 등)에서는 거부합니다. 선택기는 거부를 읽을 수 없는
-adapter로 받아 고르지 않은 test를 모두 리뷰 중 local로 돌립니다. `classify-changes.test.mjs`가 task마다 대조하고(설치된 `ci-tooling`
-행), `agent-imported-product-modules` test가 이 export를 고정합니다. 선택기의 `ci-targets` 명령은 `scripts/ci/lanes/ci-plan.mjs`의
-`planComparison`을 같은 방식으로 읽어, 리뷰 증거의 `ci` 공백 행이 적은 target이 그 PR의 CI 계획에 있는지 대조할 목록을 만듭니다. Nx가
-답하지 못한 계획(`nx-failed`)이면 목록을 쓰지 않고 거부합니다. 선택기의 실물 대조 test(`evidence-selector` test의 R2b)는 Nx가
-설치된 checkout에서 실제 flag를, 설치 없는 agent workflow 행에서는 거부를 대조합니다(Owner S6PR-Q18).
+Agent 리뷰 runner의 선택기(`scripts/agents/common/evidence-selector.mjs`)는 policy test를 CI에 맡길지 정하려고 CI의 함수 둘을 path로
+읽습니다. 어느 것을 읽는지는 PR이 agent 표면(`nx.json`의 `agentSurface`와 `scripts/ci/agents/**`)을 바꿨는지에 따릅니다.
+
+- 표면을 바꾼 PR과 CI 결과를 받지 않는 실행(`--ci-source none`): `scripts/ci/lanes/classify-changes.mjs`의
+  `classifyChanges(paths)`로, base index가 고르지 않은 test를 CI가 도는지 봅니다. `repoPolicy`·`agentWorkflow`는 바뀐 경로가 그
+  suite의 test를 돌리는 CI task를 모두 고를 때만 켜집니다. `repo-policy` suite는 디렉터리마다 다른 task가 돌리므로 그중 하나라도
+  빠지면 CI가 그 suite의 test 일부를 돌지 않아 꺼집니다. Nx가 어느 CI task의 input으로도 보지 않는 경로(새 경로)는 task를 고르지
+  않아 꺼집니다. Nx가 답하므로 설치된 workspace가 필요하고, 설치 없는 checkout(agent workflow 행 등)에서는 거부합니다. 선택기는
+  거부를 읽을 수 없는 adapter로 받아 고르지 않은 test를 모두 리뷰 중 local로 돌립니다. `classify-changes.test.mjs`가 task마다
+  대조하고(설치된 `ci-tooling` 행), `agent-imported-product-modules` test가 이 export를 고정합니다.
+- 표면을 바꾸지 않은 PR: `scripts/ci/lanes/ci-plan.mjs`의 `planComparison`으로, 그 PR의 CI가 도는 suite와 target을 정합니다. Local에는
+  바뀐 test와 손으로 더한 test만 남습니다. Nx가 답하지 못한 계획(`nx-failed`)이면 run plan을 쓰지 않고 거부하므로, 설치 없는
+  checkout에서는 run plan이 없습니다.
+
+선택기의 `ci-targets` 명령도 표면과 관계없이 `planComparison`을 읽어, 리뷰 증거의 `ci` 공백 행이 적은 target이 그 PR의 CI 계획에
+있는지 대조할 목록을 만듭니다. Nx가 답하지 못한 계획이면 목록을 쓰지 않고 거부합니다. 선택기의 실물 대조 test(`evidence-selector`
+test의 R2b)는 Nx가 설치된 checkout에서 실제 flag를, 설치 없는 agent workflow 행에서는 거부를 대조합니다(Owner S6PR-Q18).
 
 Agent workflow test는 agent 표면과 문서·repository 지원 파일을 읽으므로 `agent-workflow:ci:test`의 inputs는 repository policy
 target이 읽는 경로 전체(`repoPolicySurface`)와 agent 경로(`agentSurface`), agent test가 읽는 product 파일을 담습니다. 그래서

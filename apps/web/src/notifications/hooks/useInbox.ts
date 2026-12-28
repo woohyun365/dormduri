@@ -63,6 +63,13 @@ export function useInbox(
     const stops = [feed.onArrival(arrive), feed.onStale(readAgain), feed.onSeen(readAgain)];
     return () => stops.forEach((stop) => stop());
   }, [feed]);
+  // A mark that failed here may have reached the service, and what came on its line meanwhile may be counted wrong: only the
+  // service knows both.
+  useEffect(() => {
+    if (!readFailed) return;
+    readAgain();
+    feed?.refreshCount();
+  }, [readFailed, feed]);
 
   async function read(id: string) {
     setReadFailed(undefined);

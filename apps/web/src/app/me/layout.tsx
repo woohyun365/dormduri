@@ -3,7 +3,7 @@ import '@/styles/authFont';
 import { ServiceNotices } from '@/notices/ServiceNotices';
 
 // The member's own pages use the auth and account screens' font (styles/authFont.ts); only the layouts of the routes that
-// draw in it load it, so the landing, legal and not-found pages never fetch it.
+// draw in it load it, so the landing and not-found pages never fetch it.
 export default function MeLayout({ children }: { children: ReactNode }) {
   return <ServiceNotices member>{children}</ServiceNotices>;
 }

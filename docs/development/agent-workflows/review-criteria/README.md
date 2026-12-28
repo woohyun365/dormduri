@@ -303,11 +303,13 @@ node scripts/htyc.mjs common:runner-read-trace --header "<logHeader>" --out <tra
 
 Log는 wrapper가 쓰며 첫 줄은 header, 둘째 줄은 `node --version` 값, 그 뒤 명령 출력, 끝 줄은 `exit=<n>`입니다. Trace
 (`runner-read-trace/v1`)에는 header, 감싼 argv, log 경로와 sha256, node process가 읽은 저장소 안 경로(realpath로 풀어 경로마다 한 번,
-종류 `read`·`list`·`exists`·`copy`·`module`), node가 아닌 spawn 수(`nonNodeSpawns`)와 저장소를 읽지 않는다고 보인 node가 아닌 spawn
-수(`closedSpawns`), 보지 못한 호출 목록(`unobserved`: `Worker`, `glob(Sync)`·`watch`의 저장소 안 호출, trace preload 없이 연 자식
+종류 `read`·`list`·`exists`·`copy`·`module`), 그 아래까지 한 번에 나열한 디렉터리 경로(`recursiveLists`. `recursive`로 읽은 나열이고,
+하위 디렉터리의 나열은 Node 안에서 일어나 따로 남지 않음), node가 아닌 spawn 수(`nonNodeSpawns`)와 저장소를 읽지 않는다고 보인
+node가 아닌 spawn 수(`closedSpawns`), 보지 못한 호출 목록(`unobserved`: `Worker`, `glob(Sync)`·`watch`의 저장소 안 호출, trace preload 없이 연 자식
 node, 다른 sink·root env로 연 자식 node)을 둡니다. `copy`는 복사 원본 경로 하나로 남고(디렉터리를 통째 복사하면 그 아래 파일은 Node
-안에서 읽혀 남지 않음), 증거 선택기는 그 아래 경로가 바뀐 것도 그 읽기가 바뀐 것으로 봅니다. 입력 오류는 명령을 실행하지 않고
-exit 2입니다. Trace는 경고 `evidence-source-outside-read-paths`와 증거 선택기 닫힘의 입력입니다. 보지 못한다고 아는 호출은 test를
+안에서 읽혀 남지 않음), 증거 선택기는 그 아래 경로가 바뀐 것도 그 읽기가 바뀐 것으로 봅니다. 나열은 바로 아래 항목이 생기거나 사라질
+때만 바뀐 것으로 보고, `recursiveLists`에 든 나열과 이 field가 없는 trace의 나열은 그 아래 어디든 경로가 더해지거나 빠지면 바뀐 것으로
+봅니다. 입력 오류는 명령을 실행하지 않고 exit 2입니다. Trace는 경고 `evidence-source-outside-read-paths`와 증거 선택기 닫힘의 입력입니다. 보지 못한다고 아는 호출은 test를
 열어 두지만, 닫힌 spawn이 스스로 읽는 곳은 보지 못한 채 그 test가 PR CI에서 빠질 수 있습니다(아래 남은 위험).
 
 node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉니다: shell이 아님(`shell` 옵션, `exec`·`execSync`, 이름이

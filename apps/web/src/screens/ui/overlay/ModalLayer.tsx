@@ -15,6 +15,7 @@ export function ModalLayer({
   onDismiss,
   dismissOnOutside = false,
   initialFocusRef,
+  fillsPhone = false,
   className = '',
   children,
 }: {
@@ -26,6 +27,8 @@ export function ModalLayer({
   dismissOnOutside?: boolean;
   /** What takes the focus on opening instead of the first control. */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Takes the whole screen under md: no room is left above for a press outside. */
+  fillsPhone?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -34,15 +37,21 @@ export function ModalLayer({
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;
-    const { overflow } = document.documentElement.style;
+    const page = document.documentElement.style;
+    const { overflow, scrollbarGutter } = page;
     dialog.showModal();
     initialFocusRef?.current?.focus();
-    document.documentElement.style.overflow = 'hidden';
+    page.overflow = 'hidden';
+    // The page keeps the room of its scrollbar (globals.css), where a scrollbar takes room: a window that is the whole
+    // screen would leave that strip of the page beside it. From md the page stays in view and must not move.
+    if (fillsPhone && !window.matchMedia('(min-width: 48rem)').matches)
+      page.scrollbarGutter = 'auto';
     return () => {
-      document.documentElement.style.overflow = overflow;
+      page.overflow = overflow;
+      page.scrollbarGutter = scrollbarGutter;
       dialog.close();
     };
-  }, [initialFocusRef]);
+  }, [initialFocusRef, fillsPhone]);
 
   return (
     // Keyboard has Esc for the press outside.
@@ -63,7 +72,7 @@ export function ModalLayer({
       onClick={(event) => {
         if (dismissOnOutside && event.target === event.currentTarget) onDismiss();
       }}
-      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 pt-16 text-fg-neutral short:pt-4 ${className}`}
+      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 text-fg-neutral ${fillsPhone ? '' : 'pt-16 short:pt-4'} ${className}`}
     >
       {children}
     </dialog>

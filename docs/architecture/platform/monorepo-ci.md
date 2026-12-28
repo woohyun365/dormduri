@@ -95,7 +95,9 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   맡김). PR은 비교 base(merge-base) commit의 `dev` push run이 올린 index artifact(`evidence-selector-index-<sha>`)를 행의 job
   token(governance job의 `actions: read`, `GH_TOKEN`은 이 행만)으로 받아, 읽기 trace가 닫혔고 base에서 exit 0이며 바뀐 경로가
   R1~R3(바뀐 test, 바뀐 경로 읽기(복사한 디렉터리 아래 경로 포함),
-  경로가 더해지거나 빠진 디렉터리 나열)로 닿지 않는 test만 뺀다. `node_modules/` 아래를 읽은 test는 `pnpm-lock.yaml`·
+  바로 아래 항목이 새로 생기거나 사라진 디렉터리 나열)로 닿지 않는 test만 뺀다. 새로 생긴 항목은 head에서 그 아래 파일이 모두 이번에
+  더해진 것이고, 사라진 항목은 head에서 그 아래 파일이 없는 것이다. 재귀로 나열한 디렉터리와 재귀 표시가 없는 index의 나열은 그 아래
+  어디든 경로가 더해지거나 빠지면 닿은 것으로 본다. `node_modules/` 아래를 읽은 test는 `pnpm-lock.yaml`·
   `pnpm-workspace.yaml`·어느 위치의 `package.json`이 바뀐 PR에서 돈다. Index를 받지 못하거나, 행의 Node.js 판이 index와 다르거나,
   선택 장치 경로(선택기·trace와 그 import, suite 실행기, CI plan·행 실행기와 그 import, agent target, `nx.json`, 이 workflow,
   `.github/actions/**`, root `package.json`)가 바뀌면 suite 전체를 돈다. 뺀 test와 이유는 행 step summary에 적는다. 이 제외는 base
@@ -104,8 +106,8 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   index를 만들어 artifact로 올리고(보존 30일, 같은 run의 재실행은 덮어씀), agent workflow test가 하나라도 실패하면 행 실패다.
   Trace 아래 실패한 repository policy test는 summary에만 적고 이 행을 실패시키지 않는다(그 suite 행이 trace 없이 돌아 판정). 같은 행은 push 범위(`before`..`after`)에 PR 하위 선택을 `before` commit index로 적용해 실패한 agent workflow test
   가운데 그 선택 밖인 것을 놓침으로 summary에 적고, `before` index가 없으면 대조하지 않았다고 적는다. 놓침이 나오면 선택 상수
-  `CI_SELECTION`을 `full`로 바꾸는 한 줄이 되돌림이다. Local 리뷰 runner도 같은 artifact를 `evidence-selector.mjs fetch`로 받아 run
-  plan에 쓴다([Claude same-host review](../../development/agent-workflows/adapters/claude-same-host-review.md)).
+  `CI_SELECTION`을 `full`로 바꾸는 한 줄이 되돌림이다. Agent 표면을 바꾼 PR의 local 리뷰 runner도 같은 artifact를
+  `evidence-selector.mjs fetch`로 받아 run plan에 쓴다([Claude same-host review](../../development/agent-workflows/adapters/claude-same-host-review.md)).
 - `Lifecycle gate`는 `pull_request` event 조건으로만 실행되고 `CI summary`도 같은 조건으로 선택 여부를 정한다. Job은 실행 시점의
   PR 본문을 REST API로 읽고(`pull-requests: read`는 이 job에만), event의 base·head merge-base부터 head까지의 diff에 정책 우선
   검사와 영역 기준 존재 검사, 경고만 내는 리뷰 snapshot 검사를 적용한다. 본문 API·경로 표 JSON·merge-base 오류와, 제품 경로를

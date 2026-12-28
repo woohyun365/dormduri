@@ -2656,7 +2656,9 @@ test('a completion snapshot stalled past the hook preflight deadline ends with g
   assert.deepEqual(handle(f), {});
   const shim = mkdtempSync(join(tmpdir(), 'native-session-slow-git-'));
   t.after(() => rmSync(shim, { recursive: true, force: true }));
-  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const real = process.env.PATH.split(':')
+    .map((directory) => join(directory, 'git'))
+    .find((file) => statSync(file, { throwIfNoEntry: false })?.isFile());
   writeFileSync(
     join(shim, 'git'),
     `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = status ]; then sleep 12 </dev/null >/dev/null 2>&1; break; fi\ndone\nexec "${real}" "$@"\n`,

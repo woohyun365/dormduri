@@ -116,6 +116,11 @@
     0 12px 32px -12px color-mix(in oklab, var(--color-media-scrim) 45%, transparent);
 }
 
+/* A window that hangs over the page under the bar (the newest notifications): wide and faint (Owner 2026-12-29). */
+@utility depth-popover {
+  box-shadow: 0 16px 44px color-mix(in oklab, var(--color-media-scrim) 22%, transparent);
+}
+
 /* A small notice that floats over the page. */
 @utility depth-notice {
   box-shadow: 0 8px 24px color-mix(in oklab, var(--color-media-scrim) 20%, transparent);

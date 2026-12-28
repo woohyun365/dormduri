@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
+import { formatLegalDate } from '@/screens/ui/model/legalDates';
+import { legalDocumentCopy } from '@/screens/ui/model/legalDocumentCopy';
 import { ALL_CONSENT_CHECKS, NO_CONSENT_CHECKS } from '../../model/signupConsent';
 import { legalDocumentWindowCopy, legalLinkCopy } from '../../model/frameCopy';
 import { signupConsentCopy, signupFlowCopy } from '../../model/signupCopy';
@@ -29,34 +31,29 @@ const item = (name: string) => screen.getByRole('checkbox', { name: `${copy.requ
 describe('SignupConsentStep', () => {
   // The privacy policy is told and not agreed to (Personal Information Protection Act 30; docs/policies/legal-basis.md
   // LB-R11 names the documents a consent is taken for), so exactly these three are asked.
-  it('asks for three items, each named as required, and links the privacy policy without a checkbox', () => {
+  it('asks for three items, each named as required, and shows the privacy policy without a checkbox', () => {
     show();
     expect(item(copy.age)).toBeInTheDocument();
     expect(item(copy.terms)).toBeInTheDocument();
     expect(item(copy.collection)).toHaveAccessibleDescription(copy.collectionSummary);
     expect(screen.getAllByRole('checkbox')).toHaveLength(4);
 
-    const policy = screen.getByRole('link', { name: new RegExp(copy.privacyTitle) });
-    expect(policy).toHaveAttribute('href', '/privacy');
-    // Reading it here must not throw away what was typed.
-    expect(policy).toHaveAttribute('target', '_blank');
-    expect(policy).toHaveAccessibleName(new RegExp(legalLinkCopy.newTab));
+    // It opens over the step, as the documents above it do, so what was typed stays (Owner 2026-12-28).
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(copy.privacyTitle) }));
+    const opened = screen.getByRole('dialog', { name: bundle.privacyPolicy.title });
+    expect(within(opened).queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
-  it('shows the consent document itself under the collection item, not the terms or a text of its own', () => {
-    show();
-    const facts = screen.getByRole('group');
-    const { sections } = bundle.personalDataCollectionUseConsent;
-    const headings = sections.flatMap((section) =>
-      section.type === 'heading' ? [section.text] : [],
-    );
-    expect(headings.length).toBeGreaterThan(0);
-    expect(
-      within(facts)
-        .getAllByRole('heading')
-        .map((heading) => heading.textContent),
-    ).toEqual(headings);
-  });
+  it.each(['loading', 'unavailable'] as const)(
+    'links the public privacy policy in a new tab while the documents are %s',
+    (status) => {
+      show({ documents: { status } });
+      const policy = screen.getByRole('link', { name: new RegExp(copy.privacyTitle) });
+      expect(policy).toHaveAttribute('href', '/privacy');
+      expect(policy).toHaveAttribute('target', '_blank');
+      expect(policy).toHaveAccessibleName(new RegExp(legalLinkCopy.newTab));
+    },
+  );
 
   it('checks or clears everything with the first box', () => {
     const { onChecksChange } = show();
@@ -104,32 +101,61 @@ describe('SignupConsentStep', () => {
       });
     };
 
-    it('shows the whole text of the version in effect', () => {
+    it('shows its date, key points and whole text in order, the version the consent is for', () => {
       show();
-      const text = open().textContent;
-      for (const section of bundle.personalDataCollectionUseConsent.sections) {
-        const parts =
-          section.type === 'list'
-            ? section.items
-            : section.type === 'table'
-              ? [...section.headers, ...section.rows.flat()]
-              : [section.text];
-        for (const part of parts) expect(text).toContain(part);
+      const text = open().textContent ?? '';
+      const { effectiveAt, sections, summaryItems, title } =
+        bundle.personalDataCollectionUseConsent;
+      const parts = [
+        title,
+        legalDocumentCopy.effectiveOn(formatLegalDate(effectiveAt)),
+        legalDocumentCopy.summaryLabel,
+        ...summaryItems,
+        legalDocumentCopy.tocLabel,
+        ...sections.flatMap((section) => (section.type === 'heading' ? [section.text] : [])),
+        ...sections.flatMap((section) => {
+          if (section.type === 'list') return section.items;
+          if (section.type === 'table') return [...section.headers, ...section.rows.flat()];
+          return [section.text];
+        }),
+      ];
+      let from = text.indexOf(title, text.indexOf(title) + 1);
+      for (const part of parts) {
+        const at = text.indexOf(part, from);
+        expect(at, part).toBeGreaterThanOrEqual(from);
+        from = at + part.length;
       }
     });
 
-    it('keeps the title and the close button out of the text that scrolls, which takes the keyboard', () => {
+    it('scrolls the title with the text, which takes the keyboard, and keeps the close button out of it', () => {
       show();
       const dialog = open();
       const { title } = bundle.personalDataCollectionUseConsent;
       const text = within(dialog).getByRole('region', { name: title });
 
       expect(text).toHaveAttribute('tabindex', '0');
-      expect(within(text).queryByRole('heading', { name: title })).not.toBeInTheDocument();
-      expect(within(text).queryByRole('button')).not.toBeInTheDocument();
-      expect(
-        within(dialog).getByRole('button', { name: legalDocumentWindowCopy.close }),
-      ).toBeInTheDocument();
+      expect(within(text).getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
+      const close = within(dialog).getByRole('button', { name: legalDocumentWindowCopy.close });
+      expect(text).not.toContainElement(close);
+    });
+
+    it('goes to an article from its folded contents and leaves the address of the signup alone', () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      show();
+      const dialog = open();
+      const contents = within(dialog).getByText(legalDocumentCopy.tocLabel);
+      const folded = contents.closest('details') as HTMLDetailsElement;
+      expect(folded.open).toBe(false);
+      folded.open = true;
+      const address = location.href;
+      const link = within(folded).getAllByRole('link')[1] as HTMLElement;
+      fireEvent.click(link);
+
+      expect(folded.open).toBe(false);
+      expect(location.href).toBe(address);
+      expect(document.activeElement).toHaveTextContent(link.textContent ?? '');
+      expect(scroll).toHaveBeenCalledTimes(1);
     });
 
     it('closes with its button and on going back, with the focus where it was opened', async () => {

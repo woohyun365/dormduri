@@ -159,7 +159,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `--` 앞에 둡니다. Agent를 부르기 전에 cwd를 저장소 root로 돌립니다(하위 디렉터리면 hook이 `foreign session/root`로 거부).
   Runner 식별자(`runner`)는 ASCII 이름(글자·숫자로 시작, `_`·`-`)이라 한글 세션 이름은 ASCII 별칭(예:
   `oss-review-p6-pr4`)을 씁니다. 회차 diff가 바뀐 문서(`.md`)뿐이고 새로 만들거나 지운 `.md`가 없고 바뀐 `.md`의 경로나 파일 이름을
-  가진 tracked `scripts/` 파일이 없는 Parent subject 2회차부터는 앞 회차 실행 시간이 60초 이상인 code 검사 record(test·검사 도구
+  가진 tracked `scripts/` 파일이 없는 Parent subject 2회차부터는 다시 돌 검사 가운데 앞 회차 실행 시간이 60초 이상인 code 검사 record(test·검사 도구
   실행)를 그 회차 log 그대로 `carriedFrom`으로 이어 써 리뷰를 먼저 보내고, runner 시작 때 그 record의 확인 실행을 1~2갈래로 시작합니다. 확인 실행은 같은 `command`로 첫 줄이 이번 회차 `logHeader`인 새 log를 쓰고, 모두 끝나면 그 record들을
   runner evidence 모양으로 다른 이름(예: `<out-dir>/confirm/evidence.json.part`)에 쓰고, `review-run`이 그 `--out`으로 등록을 마친 뒤(exit 0)에
   `<out-dir>/confirm/evidence.json`으로 옮깁니다. 등록보다 먼저 끝나도 그 전에는 옮기지 않습니다. 확인 실행은 새 출력
@@ -180,6 +180,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. 직접 적는 `ci` 행에는 그 검사를 돌리는 CI target 이름을
   `"targets": ["<project>:<target>"]`로 더합니다. `review-runner`가 spec의 `base` step ref로 이 변경의 CI 목록을 만들어 대조하고,
   CI 계획에 없는 검사는 `post-merge`나 `none`으로 적습니다([Runner 기록](../../../docs/development/agent-workflows/review-criteria/README.md#runner-기록)).
+  그 ref(`origin/dev`)가 낡지 않게 매 회차 runner 전에 `git fetch origin`을 합니다.
   Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
   돌려 그 디렉터리를 record `coverageDir`로 적으면 증거 요약이 바뀐 code 줄 coverage를 셉니다. Runner의 선택기 대상 suite 몫(이
   저장소는 `pnpm test:repo-policy`의 두 suite)은
@@ -190,8 +191,20 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   저장소의 test를 모두 찾음), plan의 `gaps`를 runner evidence
   최상위 `gaps[]`에 그대로 옮깁니다(`runner-log-check`는 run plan 파일을 `outputPaths`에 둔 record를 보고 `check`·`reason`·`receiver`가
   같은 evidence 행이 없는 plan 행을 `run-plan-gap-missing`으로 거부합니다). 받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두
-  lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖
-  targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서 결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은
+  lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다. Agent 표면(`nx.json`의 `agentSurface`와
+  `scripts/ci/agents/**`)을 바꾸지 않은 PR의 run plan은 `reason: no-agent-surface`이고 local 목록이 바뀐 test와 `--add` test뿐입니다.
+  그 PR의 CI가 도는 suite마다 받는 곳 `ci` 공백 행이 하나 들고, base index를 읽지 않아 `fetch`가 필요 없습니다. `closedUnaffected`도
+  세지 않은 빈 목록이라, CI가 뺀 test는 agent workflow 행의 step summary에서 봅니다. CI 계획 함수가 답하지 못하면 plan을 쓰지 않고
+  exit 1입니다. 아래 index 규칙은 표면을 바꾼 PR과 `--ci-source none` 실행의 것입니다.
+  그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖
+  targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서 결정적 검사)은 local 상한에 들지 않습니다. 1회차에는 해당하는 것을
+  모두 돌고, 2회차부터는 이번 고침이 닿는 것만 다시 돕니다([리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)).
+  고침을 commit한 뒤 `node scripts/htyc.mjs common:evidence-selector ci-targets --base <직전 회차 head> --out <새 .json 파일>`로
+  닿는 CI target을 봅니다. 직전 회차에 통과했고 그 뒤 변경이 닿지 않는 검사(그 검사의 CI target이 목록에 없음)는 돌지 않고,
+  `gaps[]`에 받는 곳 `ci`와 `targets`, 이유 "직전 회차에 통과, 그 뒤 변경이 닿지 않음"을 적습니다. Lockfile·공유 계약·`package.json`이
+  바뀌면 1회차 범위를, 인증·DB migration·배포 설정이 바뀌면 관련 통합 test를 다시 돌고, CI가 돌지 않는 검사(mutation, evidence
+  재현 등)는 늘 다시 돕니다. 이 좁힌 목록은 고르는 데만 쓰고 record `outputPaths`에 넣지 않습니다. 공백 행을 대조하는 CI 목록은
+  `base` step ref로 만든 하나뿐이고, 좁힌 목록을 함께 두면 `ci-target-unknown`으로 거부됩니다. Run plan은
   `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교 base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의
   index(`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체,
   상한·공백 행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로
@@ -321,8 +334,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   규칙입니다. 직전 회차 입력 manifest의 원본 digest와 지금 원본을 비교해 바뀐 파일은 `delta`에 들고 manifest에 없던 파일은
   `new-file`입니다. Delta 경로는 prompt 회차 줄이 아니라 범위 기록 `<reviewId>.scope.json`에 있고 줄은 경로 수만 적습니다. 그래서 회차마다
   새로 생기는 runner 출력·재현 로그는 subject `paths` 밖에 둡니다. Read path는 줄이지 않고 prompt의 회차 줄이 읽을 범위를
-  지시합니다. `review`를 직접 부른 Parent subject의 2회차 이상은 `delta-scope-required`로 거부됩니다. Runner 검사는 매 회차 다시
-  실행합니다. 회차 diff가 문서(`.md`)뿐이면(새·지운 `.md` 없음, 그 문서를 글자로 가진 `scripts/` 파일 없음) 앞 회차에 오래 걸린 code 검사 record는 앞 결과로 이어 써 리뷰를 먼저 보내고, 리뷰 중
+  지시합니다. `review`를 직접 부른 Parent subject의 2회차 이상은 `delta-scope-required`로 거부됩니다. Runner 검사는 이번 고침이
+  닿는 것만 다시 실행합니다(Runner 환경). 회차 diff가 문서(`.md`)뿐이면(새·지운 `.md` 없음, 그 문서를 글자로 가진 `scripts/` 파일 없음) 다시 돌 검사 가운데 앞 회차에 오래 걸린 code 검사 record는 앞 결과로 이어 써 리뷰를 먼저 보내고, 리뷰 중
   다시 돌려 정산 전에 결과 단위로 대조합니다(Runner 환경, 7단계, [`/knu-settle`](../knu-settle/SKILL.md)).
 - 기준 문서: `review`가 리뷰 대상 경로(Parent subject `paths`, native subject의 관측 변경 경로)로 고르고
   ([자동 선택](../../../docs/development/agent-workflows/review-criteria/README.md#자동-선택)) 출력 `criteriaSelection`에 문서·

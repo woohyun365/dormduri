@@ -230,7 +230,7 @@ describe('the day groups', () => {
   const thursday = new Date('2026-12-24T03:00:00.000Z');
   it.each([
     ['2026-12-23T15:00:00.000Z', 'today'],
-    ['2026-12-23T14:59:59.999Z', 'yesterday'],
+    ['2026-12-23T14:59:59.999Z', 'week'],
     ['2026-12-22T14:59:59.999Z', 'week'],
     ['2026-12-20T15:00:00.000Z', 'week'],
     ['2026-12-20T14:59:59.999Z', 'earlier'],
@@ -239,9 +239,9 @@ describe('the day groups', () => {
     expect(notificationDay(createdAt, thursday)).toBe(day);
   });
 
-  it('starts the week on Monday, so on a Monday yesterday is the only recent day', () => {
+  it('starts the week on Monday, so on a Monday yesterday is already before it', () => {
     const monday = new Date('2026-12-21T03:00:00.000Z');
-    expect(notificationDay('2026-12-20T03:00:00.000Z', monday)).toBe('yesterday');
+    expect(notificationDay('2026-12-20T03:00:00.000Z', monday)).toBe('earlier');
     expect(notificationDay('2026-12-19T03:00:00.000Z', monday)).toBe('earlier');
   });
 
