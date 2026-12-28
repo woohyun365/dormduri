@@ -22,10 +22,12 @@ writeFileSync(
 @utility brand-mark {
   background: url('data:image/webp;base64,${color.toString('base64')}')
     center / contain no-repeat;
+  print-color-adjust: exact;
 }
 
 @utility brand-mark-on-dark {
   background: url('../screens/ui/brand/art/logo-mark-white.png') center / contain no-repeat;
+  print-color-adjust: exact;
 }
 `,
 );

@@ -63,5 +63,6 @@ describe('ErrorScreen', () => {
     ]);
     expect(pictures[0]).not.toHaveAttribute('srcset');
     expect(pictures[0]).toHaveAttribute('decoding', 'sync');
+    expect(pictures[0]).toHaveAttribute('fetchpriority', 'high');
   });
 });

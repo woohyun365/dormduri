@@ -38,6 +38,13 @@ describe('the brand mark of the style sheet', () => {
     expect(await apart(mark, join(art, 'logo-mark.png'))).toBeLessThan(10);
   });
 
+  // A browser leaves backgrounds out of a printed page unless it is told not to, and the logo's words would stand alone.
+  it('is printed with the words', () => {
+    const marks = sheet.split('@utility ').slice(1);
+    expect(marks).toHaveLength(2);
+    for (const mark of marks) expect(mark).toContain('print-color-adjust: exact;');
+  });
+
   it('would not pass for another picture', async () => {
     const mark = Buffer.from(inSheet, 'base64');
     expect(await apart(mark, join(art, 'logo-mark-white.png'))).toBeGreaterThan(30);
