@@ -35,6 +35,7 @@ let member: { readonly id: string; readonly checkedAt: number } | null = null;
 const own = new Map<string, unknown>();
 const everyones = new Map<string, unknown>();
 const listeners = new Set<() => void>();
+const elsewhere = new Set<() => void>();
 let channel: BroadcastChannel | null = null;
 
 const checkedLately = () => member !== null && Date.now() - member.checkedAt < KEPT_MS;
@@ -45,6 +46,21 @@ export const noMemoryLogin = (): MemoryLogin => 0;
 export function onMemoryDropped(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
+}
+
+/** Hears that another tab changed the login, while this one listens (`hearOtherTabs`). */
+export function onLoginChangedElsewhere(listener: () => void): void {
+  elsewhere.add(listener);
+}
+
+/** Begins to hear the other tabs. The page of a visitor needs it too: its check may answer for a login that is over. */
+export function hearOtherTabs(): void {
+  if (channel !== null || typeof BroadcastChannel === 'undefined') return;
+  channel = new BroadcastChannel(CHANNEL);
+  channel.onmessage = () => {
+    startOver();
+    elsewhere.forEach((listener) => listener());
+  };
 }
 
 /** What was read last, or undefined when there is none to show. */
@@ -109,10 +125,7 @@ export function tellSession(session: BrowserSessionResolution): void {
   // What was read before a gap longer than it may be shown does not come back with the check that ends the gap.
   if (!checkedLately()) own.clear();
   member = { id, checkedAt: Date.now() };
-  if (channel === null && typeof BroadcastChannel !== 'undefined') {
-    channel = new BroadcastChannel(CHANNEL);
-    channel.onmessage = startOver;
-  }
+  hearOtherTabs();
 }
 
 /** A new document, for a test. */

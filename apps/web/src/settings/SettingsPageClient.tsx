@@ -22,13 +22,14 @@ import { GatedPage } from '@/components/GatedPage';
 // cookies again, and leaves for the landing page with a full load; a failure stays here and says so. The unread count's read
 // can run one as well and is not cut: the service ends the login whatever renews it meanwhile (AU-R106), so cookies from
 // such a late answer open nothing. The recovery address has its
-// own read: its row opens its page while that runs and after it failed.
+// own read: its row opens its page while that runs and after it failed. The account box waits for it only while its first
+// attempt runs: once that got no answer the box shows the rest, and the address when it comes.
 export default function SettingsPageClient() {
   const { session, page, member, retry } = useMember(settingsPaths.hub);
   const { stopRecord, allowRecord } = useNoticeRecord();
   const unreadCount = useUnreadNotifications(page.signedIn);
   const [logout, setLogout] = useState<LogoutState>('idle');
-  const { state: recovery } = usePageRead(accountApi.readRecoveryEmail, {
+  const { state: recovery, unanswered } = usePageRead(accountApi.readRecoveryEmail, {
     keep: recoveryEmailKeep,
     when: page.signedIn && logout !== 'pending',
   });
@@ -46,8 +47,7 @@ export default function SettingsPageClient() {
     else {
       setLogout('failed');
       allowRecord();
-      // The check it cut never answered, and the page still waits for it.
-      if (session.status === 'loading') session.retry();
+      session.resume();
     }
   }
 
@@ -59,7 +59,7 @@ export default function SettingsPageClient() {
             values,
             recovery.status === 'ready'
               ? recovery.value
-              : recovery.status === 'loading'
+              : recovery.status === 'loading' && !unanswered
                 ? recovery.status
                 : undefined,
           ),

@@ -28,7 +28,7 @@ const sessionIs = (status: Session['status']) =>
   vi.mocked(useAuthSession).mockReturnValue({
     status,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
   } as unknown as Session);
 
 const SESSION = 'POST /api/auth/session/resolve';
@@ -487,7 +487,7 @@ describe('the record an appeal is about', () => {
     expect(await screen.findByRole('link', { name: title })).toHaveAttribute('href', path);
   });
 
-  it.each([refused(404, 'NOT_FOUND'), offline])(
+  it.each([refused(404, 'NOT_FOUND'), refused(500, 'X')])(
     'keeps the inquiry and says only the kind when the record cannot be read (%#)',
     async (reply) => {
       const calls = stubBff({ [TICKET]: [inquiry()], 'GET /api/reports/r1': [reply] });

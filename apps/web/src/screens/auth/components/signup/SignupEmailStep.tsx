@@ -28,7 +28,6 @@ export type SignupEmailStepProps = {
   onNext: () => void;
   /** Why the member is back at the first step. */
   returned: SignupReturnReason | null;
-  sessionUnavailable: boolean;
   redirecting: boolean;
   preparing?: boolean;
   arrived?: boolean;
@@ -45,7 +44,6 @@ export function SignupEmailStep({
   verified,
   onNext,
   returned,
-  sessionUnavailable,
   redirecting,
   preparing = false,
   arrived = false,
@@ -95,7 +93,7 @@ export function SignupEmailStep({
         </p>
       }
     >
-      <SessionNotice unavailable={sessionUnavailable} redirecting={redirecting} />
+      <SessionNotice redirecting={redirecting} />
       {verified ? (
         <div className={formStack}>
           <AuthValue label={copy.verifiedEmail} value={email} badge={copy.verifiedBadge} />

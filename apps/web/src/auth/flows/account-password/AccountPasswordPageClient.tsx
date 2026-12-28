@@ -39,7 +39,6 @@ import {
   RESTRICTED_PATH,
   type SubmitFailure,
 } from '@/screens/auth';
-import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 
 const PATH = accountPaths.password;
 const emptyValues: Record<PasswordChangeField, string> = {
@@ -196,10 +195,12 @@ export default function AccountPasswordPageClient() {
       code.reset();
       setSubmit('changed');
       askFocus('changed');
+      session.resume();
       return;
     }
     setSubmit('idle');
     if (sentAway(failed)) return;
+    session.resume();
     if (failed.kind === 'reauthenticate') {
       setReauthenticate(true);
       askFocus('reauthenticate');
@@ -223,9 +224,6 @@ export default function AccountPasswordPageClient() {
   }
 
   if (page.view === 'none') return null;
-  if (page.view === 'recovery') {
-    return <SessionRecoveryScreen check={page.recovery} onRetry={page.retry} />;
-  }
   return (
     <PasswordChangeScreen
       email={email}

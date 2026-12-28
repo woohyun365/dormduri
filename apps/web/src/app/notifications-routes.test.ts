@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // The notification inbox's route on the new screen layer (fe.comp.route-entry-import-guard), and what the root layout
 // loads for it. The screens lint blocks deep imports only inside src/screens, so this test reads the files outside it.
 const webSrc = path.join(process.cwd(), 'src');
-const publicEntry = /^@\/screens\/(?:notifications|account|auth|auth\/session-recovery|ui\/.+)$/;
+const publicEntry = /^@\/screens\/(?:notifications|account|auth|ui\/.+)$/;
 const source = (file: string) => readFileSync(path.join(webSrc, file), 'utf8');
 
 function productFiles(directory: string): string[] {

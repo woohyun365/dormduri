@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-27",
-    "basis": "#1590"
+    "date": "2026-12-29",
+    "basis": "#1605"
   },
   "productRoots": [
     "apps/**",
@@ -633,6 +633,7 @@
     {
       "globs": [
         "apps/web/src/components/**",
+        "apps/web/src/connection/**",
         "apps/web/src/hooks/**",
         "apps/web/src/screens/ui/**",
         "apps/web/src/screens/error/**",

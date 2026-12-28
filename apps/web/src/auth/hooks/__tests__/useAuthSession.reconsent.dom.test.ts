@@ -1,9 +1,9 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi } from '@/auth/api';
+import { authApi } from '@/auth/api/client';
 import { useAuthSession } from '../useAuthSession';
 
-vi.mock('@/auth/api', () => ({
+vi.mock('@/auth/api/client', () => ({
   authApi: {
     resolveSession: vi.fn(),
   },
@@ -42,10 +42,6 @@ describe('useAuthSession reconsent mark', () => {
   it.each([
     ['a signed-in session without the mark', { status: 'authenticated', user: sessionUser }],
     ['a signed-out session', { status: 'unauthenticated' }],
-    [
-      'a session that could not be checked',
-      { status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' },
-    ],
   ] as const)('owes no reconsent for %s', async (_, resolution) => {
     mockResolveSession.mockResolvedValue(resolution);
 
@@ -53,5 +49,18 @@ describe('useAuthSession reconsent mark', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.reconsentRequired).toBe(false);
+  });
+
+  it('owes no reconsent while the session could not be checked', async () => {
+    mockResolveSession.mockResolvedValue({
+      status: 'unavailable',
+      code: 'AUTH_SESSION_UNAVAILABLE',
+    });
+
+    const { result } = renderHook(() => useAuthSession());
+
+    await act(async () => undefined);
+    expect(mockResolveSession).toHaveBeenCalled();
+    expect(result.current).toMatchObject({ status: 'loading', reconsentRequired: false });
   });
 });

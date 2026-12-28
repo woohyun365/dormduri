@@ -39,9 +39,6 @@ export const loginCopy = {
   restrictedInquiry: `문의는 ${serviceInquiryAddress}로 보내 주세요.`,
   network: requestCopy.network,
   server: '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.',
-  // One caution line, no retry: the form under it works either way (Owner 2026-12-09). It shows in the
-  // caution box at the place the changed-password notice uses (Owner 2026-12-12).
-  sessionUnavailable: '로그인 상태를 확인하지 못했어요.',
   passwordResetComplete: {
     title: '비밀번호가 변경됐어요',
     description: '새 비밀번호로 다시 로그인해 주세요.',

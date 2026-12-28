@@ -92,10 +92,13 @@ describe('LoginPageClient journey watch', () => {
     expect(watched().entered()).toBe('login_entered');
   });
 
-  it('watches the screen when the check cannot tell whether the visitor is signed in', () => {
-    sessionIs('unavailable');
-    render(<LoginPageClient />);
+  it('watches the screen from the answer on, when the check has it only after a wait', () => {
+    sessionIs('loading');
+    const { rerender } = render(<LoginPageClient />);
+    expect(mockWatch).not.toHaveBeenCalled();
 
+    sessionIs('unauthenticated');
+    rerender(<LoginPageClient />);
     expect(watched().entered()).toBe('login_entered');
   });
 

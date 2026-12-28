@@ -46,8 +46,11 @@ export type AppealedRecord = {
   readonly path: string;
 };
 
-/** That record, or how long it is read beside the inquiry; null when it cannot be read, and for any other inquiry. */
-export type AppealedRead = AppealedRecord | 'loading' | null;
+/**
+ * That record, or how its read beside the inquiry goes: `unanswered` once it got no answer and is asked again behind the
+ * page. Null when it cannot be read, and for any other inquiry.
+ */
+export type AppealedRead = AppealedRecord | 'loading' | 'unanswered' | null;
 
 export type InquiryDetail = {
   readonly id: string;

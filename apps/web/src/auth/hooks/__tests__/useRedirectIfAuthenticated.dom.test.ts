@@ -22,9 +22,8 @@ function sessionIs(session: Partial<ReturnType<typeof useAuthSession>>) {
     user: null,
     isLoading: false,
     status: 'unauthenticated',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
     ...session,
   });

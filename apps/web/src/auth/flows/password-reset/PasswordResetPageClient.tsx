@@ -30,7 +30,6 @@ export default function PasswordResetPageClient() {
         <EmailStep
           flow={flow}
           restarted={step.restarted}
-          sessionUnavailable={sessionStatus === 'unavailable'}
           redirecting={sessionStatus === 'authenticated'}
           preparing={!hydrated}
         />

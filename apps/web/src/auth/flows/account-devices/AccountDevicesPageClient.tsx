@@ -14,7 +14,6 @@ import {
 } from '@/screens/account/devices';
 import { isReconsentRefusal, isRestrictedRefusal, isSignedOutRefusal } from '@/screens/account';
 import { loginPathFor, reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth';
-import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { usePageRead } from '@/hooks/usePageRead';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
@@ -123,9 +122,6 @@ export default function AccountDevicesPageClient() {
   }
 
   if (page.view === 'none') return null;
-  if (page.view === 'recovery') {
-    return <SessionRecoveryScreen check={page.recovery} onRetry={page.retry} />;
-  }
   return (
     <DevicesScreen
       list={state.status === 'ready' ? { status: 'ready', devices: state.value } : state}

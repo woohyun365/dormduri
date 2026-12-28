@@ -54,9 +54,8 @@ function sessionIs(
         : null,
     status,
     isLoading: status === 'loading',
-    code: status === 'unavailable' ? 'AUTH_SESSION_UNAVAILABLE' : undefined,
     reconsentRequired,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }

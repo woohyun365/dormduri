@@ -1,3 +1,12 @@
+import type { BrowserSessionResolution } from '@repo/account-contract';
+
+/** A session check's answer; one that could not answer says what the service asked about the next one. */
+export type SessionCheckAnswer =
+  | Exclude<BrowserSessionResolution, { status: 'unavailable' }>
+  | (Extract<BrowserSessionResolution, { status: 'unavailable' }> & {
+      readonly asked?: { readonly seconds?: number; readonly limited?: boolean };
+    });
+
 export type RequestJsonResult<T> = {
   status: number;
   data: T;

@@ -39,5 +39,7 @@ export function signedInRequest<T>(
     const parsed = schema.safeParse(data);
     return parsed.success ? { ok: true, data: parsed.data } : invalidAnswer;
   };
-  return withSessionRenewal(call, signal, { besideCheck });
+  // A read that ends with its page is the page's own; one without a signal was pressed.
+  const waits = method === 'GET' && signal !== undefined;
+  return withSessionRenewal(call, { signal, besideCheck, waits });
 }

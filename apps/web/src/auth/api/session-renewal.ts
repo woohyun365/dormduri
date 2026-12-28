@@ -1,39 +1,43 @@
 import { AUTH_ACCOUNT_RESTRICTED_CODE, AUTH_RECONSENT_REQUIRED_CODE } from '@repo/account-contract';
 import type { AccountResult } from './account-result';
-import { dropMemory, tellSession } from '../pageMemory';
-import { authApi } from './client';
-import { pageChecked } from './page-check';
-import { checkingSession, loginChange, tellRestrictedRefusal } from './restricted-refusal';
+import { dropMemory } from '../pageMemory';
+import { loginChange, tellRestrictedRefusal } from './restricted-refusal';
+import { askSession, sessionChecked, sessionCheckRuns } from './session-check';
 
-/** How long the session check behind a refused call may take, as long as the pages' own check. */
-export const SESSION_RENEWAL_TIMEOUT_MS = 3_000;
-
-/** A signed-in call whose session check could not answer: a server failure for the screen, never a logout (AU-R54). */
+/** A signed-in call whose session check gave no answer: a failure for the screen, never a logout (AU-R54). */
 export const sessionUnconfirmed = {
   ok: false,
   status: 502,
   code: 'AUTH_SESSION_UNAVAILABLE',
 } as const;
 
+type How = {
+  signal?: AbortSignal;
+  /** A call anyone may make, so it does not wait for the page's session check. */
+  besideCheck?: boolean;
+  /** What a page reads by itself: it waits for the session check as long as that takes. */
+  waits?: boolean;
+};
+
 // A signed-in call rides on the 15-minute access cookie, and only the session check renews it (AU-R16, AU-R76): the
 // call's own BFF route answers 401 once that cookie expired, while the login itself still holds. So a 401 asks the
 // session check once, which renews the cookies, and makes the call again when the check says signed in; the 401 stands
-// only when the check says signed out. A check that could not answer, or took too long, leaves `sessionUnconfirmed`.
+// only when the check says signed out. What a page reads by itself (`waits`) waits for that answer behind the page. What
+// the member pressed does not: once an attempt of the check failed it is `sessionUnconfirmed`, told where they pressed.
 // A call refused while this tab changes its login (a password change) is made again with the new cookies instead, each
 // time it happens: a check on the ended login would clear them.
 // A call refused because the account is suspended or banned is told to the page's session check, whichever call it was;
 // any other 403 is the caller's alone.
-// A call waits for the page's own check while it runs (./page-check.ts), unless it is one anyone may make
-// (`besideCheck`). What the tab kept of the member goes with a refusal that says the login is over, suspended or waiting
-// for a reconsent.
+// A call waits for a check that runs (./session-check.ts), unless it is one anyone may make (`besideCheck`). What the tab
+// kept of the member goes with a refusal that says the login is over, suspended or waiting for a reconsent.
 export async function withSessionRenewal<T>(
   call: () => Promise<AccountResult<T>>,
-  signal?: AbortSignal,
-  { besideCheck = false }: { besideCheck?: boolean } = {},
+  { signal, besideCheck = false, waits = false }: How = {},
 ): Promise<AccountResult<T>> {
-  const checked = besideCheck || pageChecked();
+  const how = { signal, once: !waits };
+  const checked = besideCheck || sessionChecked(how);
   if (checked !== true && !(await checked)) return sessionUnconfirmed;
-  const answer = await renewed(call, signal);
+  const answer = await renewed(call, how);
   if (answer.ok) return answer;
   const restricted = answer.status === 403 && answer.code === AUTH_ACCOUNT_RESTRICTED_CODE;
   const reconsent = answer.status === 403 && answer.code === AUTH_RECONSENT_REQUIRED_CODE;
@@ -44,7 +48,7 @@ export async function withSessionRenewal<T>(
 
 async function renewed<T>(
   call: () => Promise<AccountResult<T>>,
-  signal: AbortSignal | undefined,
+  how: { signal?: AbortSignal; once: boolean },
 ): Promise<AccountResult<T>> {
   let answer = await call();
   let checked = false;
@@ -54,30 +58,18 @@ async function renewed<T>(
       await change;
     } else {
       if (checked) return answer;
-      const check = await checkingSession(() => checkSession(signal));
-      if (check === 'unauthenticated') return answer;
-      if (check === 'unavailable') return sessionUnconfirmed;
-      checked = true;
+      // One that ran already may have been asked before the cookie expired, and have renewed nothing.
+      const joined = sessionCheckRuns();
+      const session = await askSession(how);
+      if (session?.status === 'unauthenticated') return answer;
+      if (session === null) {
+        // Cut for a request that changes the login: its new cookies answer this call.
+        if (loginChange()) continue;
+        return sessionUnconfirmed;
+      }
+      checked = !joined;
     }
     answer = await call();
   }
   return answer;
-}
-
-async function checkSession(signal: AbortSignal | undefined) {
-  const controller = new AbortController();
-  const stop = () => controller.abort();
-  const timeoutId = setTimeout(stop, SESSION_RENEWAL_TIMEOUT_MS);
-  if (signal?.aborted) stop();
-  signal?.addEventListener('abort', stop, { once: true });
-  try {
-    const session = await authApi.resolveSession(controller.signal);
-    tellSession(session);
-    return session.status;
-  } catch {
-    return 'unavailable' as const;
-  } finally {
-    clearTimeout(timeoutId);
-    signal?.removeEventListener('abort', stop);
-  }
 }

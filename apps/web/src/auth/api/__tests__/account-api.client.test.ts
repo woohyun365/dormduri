@@ -262,13 +262,28 @@ describe('signed-in calls after a 401', () => {
       status: 502,
       code: 'AUTH_SESSION_UNAVAILABLE',
     });
+  });
 
-    replies({ '/api/legal/consents/pending': [{ status: 401, body: { success: false } }] });
-    await expect(reconsentApi.getPending()).resolves.toEqual({
-      ok: false,
-      status: 502,
-      code: 'AUTH_SESSION_UNAVAILABLE',
-    });
+  it('reads once the session check answers, when it could not at first', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = replies({
+        '/api/legal/consents/pending': [
+          { status: 401, body: { success: false } },
+          { status: 200, body: { pending: [] } },
+        ],
+        '/api/auth/session/resolve': [
+          { status: 200, body: { status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' } },
+          { status: 200, body: signedIn },
+        ],
+      });
+      const pending = reconsentApi.getPending();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(pending).resolves.toEqual({ ok: true, data: [] });
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks the session check for nothing but a 401', async () => {

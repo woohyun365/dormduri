@@ -52,8 +52,8 @@
 `components/ArrivalScreen.tsx`는 아이콘 넷(알림·고객센터·내 정보·설정, `@/screens/ui/nav` `ActivityBarLinks`)가 있는 상단
 막대(`@/screens/ui/frame` `ServiceBar`) 아래에 입주 날 새벽 그림을 카드 없이 크게 둡니다(Owner 2026-12-28). '서비스 준비 중' 안내는
 1024px부터 그림 옆에, 좁으면 그림 아래에 있고, 768px보다 좁으면 그림이 화면의 양 끝까지 갑니다. 화면과 상단 막대는 OS 색 설정을 따르고
-그림만 두 판 모두 어둡습니다. 로그인 상태를 확인하지 못하면 controller가 [Auth](../auth/README.md)의 로그인 상태 확인 실패
-화면을 그립니다.
+그림만 두 판 모두 어둡습니다. 로그인 상태를 아직 확인하지 못했어도 화면은
+그대로입니다([연결이 느리거나 끊길 때](../README.md#연결이-느리거나-끊길-때)).
 
 그 아래 공지(`LatestNotices`)는 최근 공지 세 줄과 '모두 보기'입니다. 줄은 저마다의 공지를 엽니다. 공지가 없거나 읽지 못하면 '모두 보기'만
 남습니다. 공지로 들어가는 길은 이 화면 하나입니다.
@@ -119,5 +119,5 @@
   두 판 모두 dark, 공지 띠·창 자리), `PasswordChangeScreen.test.tsx`·`DevicesScreen.test.tsx`·`DeleteAccountScreen.test.tsx`(칸·초점·실패 안내·다시 로그인 link,
   줄 안 확인과 초점 되돌림, 막힘 상자와 꺼진 단추, 탈퇴 확인 창의 두 단추와 이유, 완료 화면).
 - controller: [`src/auth/flows/account-arrival`](../../auth/flows/account-arrival/AccountArrivalPageClient.tsx)의 test(로그인하지
-  않은 사람은 `next`를 담아 로그인으로, 재동의를 기다리는 사람은 재동의 화면으로, 상태 확인 실패는 회복 화면과 다시 확인의 진행·재실패)와 `account-password`·`account-devices`·`account-delete`의 page test(성공·거절마다 화면과 이동, API 403
+  않은 사람은 `next`를 담아 로그인으로, 재동의를 기다리는 사람은 재동의 화면으로, 확인이 답하기 전에는 화면 그대로)와 `account-password`·`account-devices`·`account-delete`의 page test(성공·거절마다 화면과 이동, API 403
   재동의, 401 로그인, 탈퇴 확인 창을 닫는 세 길과 요청 하나, 고른 이유와 해제).

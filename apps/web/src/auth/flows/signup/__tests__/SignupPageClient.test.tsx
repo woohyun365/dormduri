@@ -771,15 +771,17 @@ describe('SignupPageClient', () => {
   });
 
   describe('session and leaving', () => {
-    it('lets a new member start while the login state is checked, and when it cannot be', () => {
+    it('lets a new member start while the login state is checked, however long that takes', () => {
       sessionIs('loading');
-      const { rerender } = render(<SignupPageClient />);
+      render(<SignupPageClient />);
       expect(field(emailCodeCopy.emailLabel)).toBeEnabled();
-
-      sessionIs('unavailable');
-      rerender(<SignupPageClient />);
-      expect(screen.getByText(sessionNoticeCopy.unavailable)).toBeInTheDocument();
-      expect(field(emailCodeCopy.emailLabel)).toBeEnabled();
+      expect(
+        screen
+          .queryAllByRole('status')
+          .map((line) => line.textContent)
+          .join(''),
+      ).toBe('');
+      expect(screen.queryByText(/로그인 상태를 확인하지 못했/)).toBeNull();
     });
 
     it('holds the form of a signed-in member who is on the way to the arrival screen', () => {

@@ -4,8 +4,7 @@ import { DocumentBackground, HomeLink } from '@/screens/ui/frame';
 import { ArtPanel } from './ArtPanel';
 import { AuthServiceFooter } from './AuthServiceFooter';
 
-// H. The login, signup and password-reset screens and the login state that could not be confirmed (Owner
-// 2026-12-09). From lg (a PC, a tablet on its side) the
+// H. The login, signup, find-email and password-reset screens (Owner 2026-12-09). From lg (a PC, a tablet on its side) the
 // form column on the left and the picture panel on the right; from md (a tablet held upright) one column
 // card with no picture; on a phone held upright the bare column on the page color, the logo on top.
 // Height decides with width:
@@ -35,7 +34,10 @@ export function AuthSplitFrame({
   const { className, ...root } = authRootProps(palette);
   return (
     <div {...root} className={`${className} min-h-svh lg:grid lg:grid-cols-2 lg:bg-layer-default`}>
-      <div className="flex min-h-svh flex-col items-center px-gutter py-8 md:max-lg:[@media(min-height:37.5rem)]:justify-center md:max-lg:[@media(min-height:37.5rem)]:py-section lg:px-10 lg:[@media(max-height:49.99rem)]:py-6">
+      <div
+        data-notice-column=""
+        className="flex min-h-svh flex-col items-center px-gutter py-8 md:max-lg:[@media(min-height:37.5rem)]:justify-center md:max-lg:[@media(min-height:37.5rem)]:py-section lg:px-10 lg:[@media(max-height:49.99rem)]:py-6"
+      >
         <header className="mb-8 flex w-full max-w-110 justify-center lg:[@media(max-height:49.99rem)]:mb-6">
           <HomeLink href="/" onClick={onHomeClick} />
         </header>
@@ -43,7 +45,10 @@ export function AuthSplitFrame({
           {children}
         </main>
         {notice ? (
-          <footer className="mt-auto w-full max-w-110 pt-8 md:max-lg:[@media(min-height:37.5rem)]:mt-0 lg:[@media(max-height:49.99rem)]:pt-6">
+          <footer
+            data-notice-floor=""
+            className="mt-auto w-full max-w-110 pt-8 md:max-lg:[@media(min-height:37.5rem)]:mt-0 lg:[@media(max-height:49.99rem)]:pt-6"
+          >
             <div className="border-t border-stroke-subtle pt-4 md:max-lg:[@media(min-height:37.5rem)]:border-t-0 md:max-lg:[@media(min-height:37.5rem)]:pt-0 lg:border-t-0 lg:pt-0">
               <AuthServiceFooter linksInNewTab={noticeLinksInNewTab} />
             </div>

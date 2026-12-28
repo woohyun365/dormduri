@@ -28,14 +28,7 @@ function screensImports(file: string): string[] {
 }
 
 // The auth screens have one entry per flow beside the shared one, so a page loads the code of its own flow only.
-const authFlowEntries = [
-  'login',
-  'signup',
-  'password-reset',
-  'find-email',
-  'reconsent',
-  'session-recovery',
-] as const;
+const authFlowEntries = ['login', 'signup', 'password-reset', 'find-email', 'reconsent'] as const;
 // The account screens likewise: the arrival screen in the shared entry, each account page in its own.
 const accountPageEntries = ['password', 'devices', 'delete'] as const;
 const publicEntry = new RegExp(
@@ -147,11 +140,11 @@ describe('auth routes on the new screen layer', () => {
       'auth/flows/signup': ['signup'],
       'auth/flows/password-reset': ['password-reset'],
       'auth/flows/find-email': ['find-email'],
-      'auth/flows/account-arrival': ['session-recovery'],
-      'auth/flows/reconsent': ['reconsent', 'session-recovery'],
-      'auth/flows/account-password': ['session-recovery'],
-      'auth/flows/account-devices': ['session-recovery'],
-      'auth/flows/account-delete': ['session-recovery'],
+      'auth/flows/account-arrival': [],
+      'auth/flows/reconsent': ['reconsent'],
+      'auth/flows/account-password': [],
+      'auth/flows/account-devices': [],
+      'auth/flows/account-delete': [],
       'auth/hooks': [],
     };
     const used = Object.keys(flowOf).map((directory) => [

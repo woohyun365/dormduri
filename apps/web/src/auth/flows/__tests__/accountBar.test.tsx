@@ -38,9 +38,8 @@ async function open(page: ReactElement, { reconsentRequired = false } = {}) {
     user: null,
     status: 'authenticated',
     isLoading: false,
-    code: undefined,
     reconsentRequired,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
   });
   render(<NotificationFeedContext value={load}>{page}</NotificationFeedContext>);

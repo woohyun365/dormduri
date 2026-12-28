@@ -157,6 +157,12 @@ type Answer = Reply | Promise<Reply>;
 /** What a path answers unless a test says otherwise. */
 export const usual = (call: string, query = new URLSearchParams()) => answers[call]?.(query);
 
+/** Like the browser's own fetch: a request that is cut ends then. */
+const cutBy = (signal: AbortSignal | null | undefined) =>
+  new Promise<never>((_, reject) => {
+    signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  });
+
 /** Answers every call of a member's pages. `instead` gives a call its own answer from then on; `calls` are those made. */
 export function memberBff() {
   const calls: string[] = [];
@@ -170,7 +176,7 @@ export function memberBff() {
       const usual = answers[call];
       const given = own.get(call);
       const reply: Reply = given
-        ? await given(searchParams)
+        ? await Promise.race([given(searchParams), cutBy(init.signal)])
         : usual
           ? { status: 200, body: usual(searchParams) }
           : { status: 503, body: {} };
