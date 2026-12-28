@@ -59,7 +59,10 @@ describe('a field with a longest length', () => {
     const { box } = open('가나다라마바사');
     compose(box, '가나다라마바사ㅇ');
     expect(box).toHaveValue('가나다라마바사');
-    fireEvent.change(box, { target: { value: '가나다라마바' } });
+    // A syllable composed over a selection leaves less than there was.
+    compose(box, '가나다라마ㅂ');
+    expect(box).toHaveValue('가나다라마ㅂ');
+    compose(box, '가나다라마바');
     expect(box).toHaveValue('가나다라마바');
   });
 
