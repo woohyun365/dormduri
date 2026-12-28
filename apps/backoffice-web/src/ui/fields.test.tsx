@@ -55,6 +55,15 @@ describe('a field with a longest length', () => {
     expect(box.selectionEnd).toBe(2);
   });
 
+  // Some keyboards compose more than one syllable at a time: the last sound of one moves on to the next.
+  it('takes out only what is past it when a sound moves on to the next syllable', () => {
+    const { box } = open('가나다라');
+    compose(box, '가나다라냇');
+    compose(box, '가나다라내사');
+    expect(box).toHaveValue('가나다라내');
+    expect(box.selectionEnd).toBe(5);
+  });
+
   it('keeps the longer text of an older record, which can only get shorter', () => {
     const { box } = open('가나다라마바사');
     compose(box, '가나다라마바사ㅇ');

@@ -45,28 +45,30 @@ function FieldFrame({
 
 /**
  * A browser lets a Korean syllable go past `maxLength` while it is composed and throws it away when it is done, so the
- * field would show a letter that is never saved. Such a letter does not go in: the text and the caret stay as they were
- * before it. A text that was already longer stays, and can only get shorter.
+ * field would show a letter that is never saved. What is past it is taken out at once, before the caret. A text that was
+ * already longer stays, and can only get shorter.
  */
 function useComposedLength<Box extends HTMLInputElement | HTMLTextAreaElement>(
   onChange: ChangeEventHandler<Box> | undefined,
 ) {
-  const before = useRef<{ readonly text: string; readonly caret: number | null } | null>(null);
+  const before = useRef<number | null>(null);
   return {
     // Comes before the letter is in the text.
     onCompositionUpdate: ({ currentTarget: box }: CompositionEvent<Box>) => {
-      before.current = { text: box.value, caret: box.selectionEnd };
+      before.current = box.value.length;
     },
     onChange: (event: ChangeEvent<Box>) => {
       const box = event.currentTarget;
-      const last = before.current;
+      const { value, maxLength, selectionEnd } = box;
+      const had = before.current;
       before.current = null;
-      const { length } = box.value;
-      if (last && box.maxLength >= 0 && length > box.maxLength && length > last.text.length) {
-        box.value = last.text;
+      const over = had === null || maxLength < 0 ? 0 : value.length - Math.max(maxLength, had);
+      if (over > 0) {
         // Null in a field that has no caret to set (`type="email"`).
-        if (last.caret !== null) box.setSelectionRange(last.caret, last.caret);
-        return;
+        const caret = selectionEnd ?? value.length;
+        const kept = Math.max(0, caret - over);
+        box.value = value.slice(0, kept) + value.slice(caret);
+        if (selectionEnd !== null) box.setSelectionRange(kept, kept);
       }
       onChange?.(event);
     },
