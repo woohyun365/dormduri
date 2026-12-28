@@ -1,4 +1,7 @@
-import type { ReceivedNotificationListResponse } from '@repo/notifications-contract';
+import type {
+  ReceivedNotificationListItem,
+  ReceivedNotificationListResponse,
+} from '@repo/notifications-contract';
 import { describe, expect, it } from 'vitest';
 import { rereadLimit, withAllRead, withArrival, withNextPage, withReread } from './inboxPages';
 
@@ -13,6 +16,19 @@ const list = (minutes: number[], nextCursor: string | null): ReceivedNotificatio
   items: minutes.map((minute) => item(minute)),
   pageInfo: { hasNextPage: nextCursor !== null, nextCursor },
 });
+// An answer to the inquiry `ticket`, one line with its other notifications.
+const answer = (minute: number, ticket: string) => ({
+  ...item(minute),
+  kind: 'SUPPORT_TICKET_REPLIED' as const,
+  target: { type: 'SUPPORT_TICKET' as const, id: ticket },
+  payload: { status: 'WAITING_USER' as const, occurredAt: item(minute).createdAt },
+  sender: { type: 'OPERATOR' as const, displayName: '돔두리 운영팀' },
+  subject: '질문',
+});
+const lines = (
+  items: ReceivedNotificationListItem[],
+  nextCursor: string | null = null,
+): ReceivedNotificationListResponse => ({ ...list([], nextCursor), items });
 const ids = ({ items }: ReceivedNotificationListResponse) => items.map(({ id }) => id).join(' ');
 
 describe('the inbox pages', () => {
@@ -20,6 +36,45 @@ describe('the inbox pages', () => {
     const once = withArrival(list([2, 1], null), item(3));
     expect(ids(once)).toBe('n3 n2 n1');
     expect(withArrival(once, item(3))).toBe(once);
+  });
+
+  it('moves the row of an inquiry to the top with its new notification, and counts the unread ones', () => {
+    const line = { count: 2, report: null };
+    const read = lines([answer(3, 'b'), { ...answer(2, 'a'), line }, item(1)]);
+    const once = withArrival(read, answer(4, 'a'));
+    expect(ids(once)).toBe('n4 n3 n1');
+    expect(once.items[0]).toMatchObject({ readAt: null, line: { count: 3 } });
+    // The same event sent again, and an older one of the line.
+    expect(withArrival(once, answer(4, 'a'))).toBe(once);
+    expect(withArrival(once, answer(2, 'a'))).toBe(once);
+  });
+
+  it('counts from one again after the line was read, or when something else happened', () => {
+    const line = { count: 2, report: null };
+    const readRow = { ...answer(2, 'a'), readAt: item(3).createdAt, line };
+    const created = {
+      ...answer(2, 'a'),
+      kind: 'SUPPORT_TICKET_CREATED' as const,
+      payload: { status: 'OPEN' as const, category: 'BUG', occurredAt: item(2).createdAt },
+    };
+    for (const row of [readRow, created])
+      expect(withArrival(lines([row]), answer(4, 'a')).items).toEqual([
+        { ...answer(4, 'a'), line: { count: 1, report: null } },
+      ]);
+  });
+
+  it('lists an inquiry once when its row moved up between two reads', () => {
+    const next = withNextPage(
+      lines([answer(5, 'a'), item(4)], 'c1'),
+      'c1',
+      lines([answer(3, 'a'), item(2)]),
+    );
+    expect(ids(next)).toBe('n5 n4 n2');
+    const again = withReread(
+      lines([item(4), answer(3, 'b'), answer(2, 'a'), item(1)], 'end'),
+      lines([answer(5, 'a'), item(4)], 'c4'),
+    );
+    expect(ids(again)).toBe('n5 n4 n3 n1');
   });
 
   it('adds the next page without the rows it already lists', () => {
