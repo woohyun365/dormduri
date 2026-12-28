@@ -57,7 +57,10 @@ test('the help center and the public address are reached before and after a logi
   // A member's help center offers the inquiry form instead of the address, which the policies in the settings show. From lg
   // the settings' menu leads to them.
   await page.goto(servicePaths.settings);
-  await page.getByRole('main').getByRole('link', { name: accountMenuCopy.about }).click();
+  await page
+    .getByRole('navigation', { name: accountMenuCopy.name })
+    .getByRole('link', { name: accountMenuCopy.about })
+    .click();
   await page.getByRole('main').getByRole('link', { name: settingsCopy.rows.privacy }).click();
   await expect(page).toHaveURL(/\/privacy$/u);
   await expect(page.getByRole('contentinfo')).toContainText(serviceInquiryAddress);
