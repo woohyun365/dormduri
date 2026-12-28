@@ -127,7 +127,7 @@
   `apps/web/src/app/legal-version-list-routes.test.tsx`: `/privacy/versions`·`/terms/versions`도 같음,
   `apps/web/src/app/auth-routes.test.ts`: `/login`·`/find-email`·`/signup`·`/password-reset`·`/reconsent`·`/account`·`/account/{password,devices,delete}`는
   `src/auth` controller에 page를 넘기고 그 route 파일과 auth controller는 공개 entry(`@/screens/auth`와 흐름마다 하나인
-  `@/screens/auth/{login,find-email,signup,password-reset,reconsent,session-recovery}`, `@/screens/account`와 화면마다 하나인
+  `@/screens/auth/{login,find-email,signup,password-reset,reconsent}`, `@/screens/account`와 화면마다 하나인
   `@/screens/account/{password,devices,delete}`)와 `@/screens/ui/**`만 import하고 한 흐름·화면은 다른 흐름·화면의 entry를 import하지 않음,
   `apps/web/src/app/settings-routes.test.ts`: `/settings`·`/settings/recovery-email`·`/settings/about`·`/settings/about/licenses`·`/me`·`/me/nickname`·
   `/me/profile`·`/me/profile/{college,birth-year}`는 `src/settings` controller로 로그인을 확인하고 그 route 파일과 controller는
