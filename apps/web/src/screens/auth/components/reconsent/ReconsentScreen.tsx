@@ -97,7 +97,7 @@ export function ReconsentScreen({
           words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
         />
         {/* The ways out stand under the documents, and how many are owed only the read tells: the room of both
-            is kept from the start, so neither they nor the card move when the list comes. */}
+            is kept from the start, so they do not move when the list comes. */}
         <div className="grid">
           <div aria-hidden="true" className="invisible col-start-1 row-start-1">
             <OwedPlaces line={() => <>&nbsp;</>} />

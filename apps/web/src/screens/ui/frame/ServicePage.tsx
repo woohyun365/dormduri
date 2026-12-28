@@ -17,7 +17,7 @@ import { useStandingNotice } from './standingNotice';
 // - menu: the help center's menu over the title, and from lg on its line at the right end (Owner 2026-12-28). From lg the
 //   page is as wide as the bar and its parts stand in the second column, right of the room the help center keeps for the
 //   topics of its questions.
-// - single: one column as narrow as the account card, no menu, for a page someone not logged in opens
+// - single: one narrow column, no menu, for a page someone not logged in opens
 //   (the help center home, the notices).
 // - reading: one column of the reading width, no menu, for a member's page that stands alone (the notifications) or under
 //   another (an inquiry).

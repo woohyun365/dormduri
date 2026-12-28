@@ -1,6 +1,6 @@
 // Public entry of the frame pieces the auth and account frames share: the screen's column, the logo link home, the
-// one-column page and card, the picture card of the arrival and exception screens (not found, a screen or the service
-// that could not load), the revision line of the landing and arrival screens, and the document background of a page
+// one-column page, the wide picture of the not-found screen and the screen after leaving, the picture card of the
+// screens that could not load, the revision line of the landing and arrival screens, and the document background of a page
 // root.
 export { BottomAction } from './BottomAction';
 export {

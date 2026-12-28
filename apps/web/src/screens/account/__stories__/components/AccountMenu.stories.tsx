@@ -3,8 +3,8 @@ import '@/styles/authFont';
 import { authRootProps } from '@/screens/ui/form';
 import { AccountMenu } from '../../components/AccountMenu';
 
-// The account menu beside the card from lg (frame K): the page the member is on marked, leaving the service apart in
-// danger words (Owner 2026-12-09).
+// The settings' menu left of the page from lg (Owner 2026-12-28): the page the member is on in heavy ink, leaving the
+// service apart in danger words.
 const meta = {
   title: 'Account/Components/Account Menu',
   component: AccountMenu,
@@ -23,7 +23,10 @@ const meta = {
   ],
   args: { current: 'password' },
   argTypes: {
-    current: { control: 'radio', options: ['password', 'recoveryEmail', 'devices', 'delete'] },
+    current: {
+      control: 'radio',
+      options: ['account', 'password', 'recoveryEmail', 'devices', 'about', 'delete'],
+    },
   },
 } satisfies Meta<typeof AccountMenu>;
 export default meta;

@@ -89,8 +89,7 @@ export function toSentAppeal(appeal: AppealLink | null): SentAppeal | null {
   };
 }
 
-// The appeal part of a report's, a measure's and the restricted member's page: one row, which leads to the way to write
-// one or opens the inquiry of the one written, with what was decided on it. A measure that came from such a decision
+// The appeal part of a report's and a measure's page: one row, which leads to the way to write one or opens the inquiry of the one written, with what was decided on it. A measure that came from such a decision
 // says that it takes none.
 export function AppealPart({
   appeal,
