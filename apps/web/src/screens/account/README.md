@@ -50,10 +50,13 @@
 ## 도착 화면
 
 `components/ArrivalScreen.tsx`는 아이콘 넷(알림·고객센터·내 정보·설정, `@/screens/ui/nav` `ActivityBarLinks`)가 있는 상단
-막대(`@/screens/ui/frame` `ServiceBar`) 아래 가운데에 그림 카드(같은 폴더의 `PictureCard`)를 둡니다. 카드 위 액자에 입주 날 새벽
-그림을, 그 아래 카드 면에 '서비스 준비 중' 안내와 공지 한 행을 둡니다(Owner 2026-12-12 "C 액자로 하고"). 카드와 상단 막대는 OS 색 설정을 따르고 그림 액자만 두 판 모두 어둡습니다. 오류 화면도
-같은 카드를 씁니다. 로그인 상태를 확인하지 못하면 controller가 [Auth](../auth/README.md)의 로그인 상태 확인 실패
+막대(`@/screens/ui/frame` `ServiceBar`) 아래에 입주 날 새벽 그림을 카드 없이 크게 둡니다(Owner 2026-12-28). '서비스 준비 중' 안내는
+1024px부터 그림 옆에, 좁으면 그림 아래에 있고, 768px보다 좁으면 그림이 화면의 양 끝까지 갑니다. 화면과 상단 막대는 OS 색 설정을 따르고
+그림만 두 판 모두 어둡습니다. 로그인 상태를 확인하지 못하면 controller가 [Auth](../auth/README.md)의 로그인 상태 확인 실패
 화면을 그립니다.
+
+그 아래 공지(`LatestNotices`)는 최근 공지 세 줄과 '모두 보기'입니다. 줄은 저마다의 공지를 엽니다. 공지가 없거나 읽지 못하면 '모두 보기'만
+남습니다. 공지로 들어가는 길은 이 화면 하나입니다.
 
 안 읽은 수(`unreadCount`)는 controller가 로그인 확인 뒤 [notifications](../../notifications/README.md)에서 읽어 넘기고, 모르면 종에
 수가 없습니다. 서비스 공지는 상단 막대 아래 띠(`topNotice`, 막대 열의 폭 class를 받음)와 화면 위
@@ -112,7 +115,7 @@
 
 - model unit: `model/*.test.ts`(거절 변환, 기기 순서와 날짜 표기, 모든 문구에 내부 낱말 없음, 시즌 참여 막힘 상자가 철회할 수 없는 경우와
   시즌 끝을 말함).
-- component: `components/ArrivalScreen.test.tsx`(안내, 공지 행과 막대 link, 로그아웃이 없음, 개정 예고 띠, 액자 그림은
+- component: `components/ArrivalScreen.test.tsx`(안내, 최근 공지 셋과 '모두 보기'와 막대 link, 공지가 없거나 못 읽은 때, 로그아웃이 없음, 개정 예고 띠, 그림은
   두 판 모두 dark, 공지 띠·창 자리), `PasswordChangeScreen.test.tsx`·`DevicesScreen.test.tsx`·`DeleteAccountScreen.test.tsx`(칸·초점·실패 안내·다시 로그인 link,
   줄 안 확인과 초점 되돌림, 막힘 상자와 꺼진 단추, 탈퇴 확인 창의 두 단추와 이유, 완료 화면).
 - controller: [`src/auth/flows/account-arrival`](../../auth/flows/account-arrival/AccountArrivalPageClient.tsx)의 test(로그인하지
