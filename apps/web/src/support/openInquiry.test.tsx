@@ -487,6 +487,21 @@ describe('writing in an inquiry left open', () => {
     expect(box()).toHaveValue('이어 쓰는 글');
   });
 
+  it('keeps what is written instead of the words on their way', async () => {
+    const answers = Promise.withResolvers<ReturnType<typeof ok>>();
+    const sent = message('m2', '보낸 글');
+    stubBff({ [DETAIL]: [inquiry('OPEN')], [REPLY]: [answers.promise] });
+    await open();
+    write('보낸 글');
+    send();
+    write('다시 쓴 글');
+    await act(async () =>
+      answers.resolve(ok({ ticket: ticket('WAITING_OPERATOR'), message: sent })),
+    );
+    expect(await screen.findByText('보낸 글')).toBeVisible();
+    expect(box()).toHaveValue('다시 쓴 글');
+  });
+
   it('keeps what was just sent when an older read answers after it', async () => {
     const slow = Promise.withResolvers<ReturnType<typeof inquiry>>();
     const sent = message('m2', '더');
