@@ -1,5 +1,5 @@
 // Public entry of the activity area's navigation pieces: the page frame of the activity pages, the help center's menu
-// from lg and the bar's icon links with the window under the bell.
+// and the bar's icon links with the window under the bell.
 export { ActivityBarLinks } from './ActivityBarLinks';
 export { ActivityMenu, type MenuPage } from './ActivityMenu';
 export { ActivityPage, type ActivityViewer } from './ActivityPage';

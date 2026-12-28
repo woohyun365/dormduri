@@ -223,11 +223,31 @@ describe('SettingsPageClient', () => {
     expect(record.allowRecord).toHaveBeenCalledOnce();
   });
 
-  it('says so when logging out failed and takes another try', async () => {
+  it('takes no second press while logging out and says so', async () => {
+    const calls = stubBff({
+      [RECOVERY]: [noRecovery()],
+      [ME]: [ok(makeCurrentUser())],
+      [LOGOUT]: [new Promise<never>(() => undefined)],
+    });
+    render(<SettingsPageClient />);
+    await screen.findByText('member@example.com');
+
+    fireEvent.click(logoutButton());
+    expect(logoutButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('로그아웃하고 있어요.')).toHaveAttribute('role', 'status');
+    fireEvent.click(logoutButton());
+    expect(calls.filter(({ call }) => call === LOGOUT)).toHaveLength(1);
+    expect(leaveForLanding).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['could not reach the service', offline],
+    ['was refused by the service', ok({ success: false })],
+  ])('says so when the logout %s and takes another try', async (_what, answer) => {
     stubBff({
       [RECOVERY]: [noRecovery()],
       [ME]: [ok(makeCurrentUser())],
-      [LOGOUT]: [offline, ok({ success: true })],
+      [LOGOUT]: [answer, ok({ success: true })],
     });
     render(<SettingsPageClient />);
     await screen.findByText('member@example.com');

@@ -354,6 +354,11 @@
   }
 }
 
+/* The tallest a window under the service bar gets: it hangs from the bar's end and leaves a little room below. */
+@utility max-h-bar-window {
+  max-height: calc(100dvh - --spacing(22));
+}
+
 /* A box to write in with the one button of its form (screens/ui/form/TextAreaField.tsx). On a phone the row gives the
    button its own width and the box the rest, and the box starts at one line, grows to about seven and scrolls then.
    From sm, and in a browser that cannot size a box by its words, it is the large box. */

@@ -3,7 +3,7 @@
 // (./password, ./devices, ./delete). e2e imports the model file whose words it checks, as for the legal screens.
 export { AccountFrame } from './components/AccountFrame';
 export { AccountMenu } from './components/AccountMenu';
-export { ArrivalScreen, type LogoutState } from './components/ArrivalScreen';
+export { ArrivalScreen } from './components/ArrivalScreen';
 export { arrivalCopy } from './model/arrivalCopy';
 export { accountMenuCopy } from './model/accountCopy';
 export {

@@ -8,14 +8,19 @@ export function EmptyState({
   title,
   description,
   action,
+  plain = false,
 }: {
   icon: LucideIcon;
   title: string;
   description?: ReactNode;
   action?: ReactNode;
+  /** Without its box, where the rows have none either. */
+  plain?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-panel border border-dashed border-stroke-neutral px-6 py-12 text-center">
+    <div
+      className={`flex flex-col items-center gap-3 px-6 py-12 text-center ${plain ? '' : 'rounded-panel border border-dashed border-stroke-neutral'}`}
+    >
       <span className="flex size-12 items-center justify-center rounded-full bg-layer-default">
         <Icon aria-hidden="true" className="size-6 text-fg-muted" />
       </span>

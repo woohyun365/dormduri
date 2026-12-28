@@ -25,23 +25,26 @@ export type ActivityViewer =
     }
   | { readonly signedIn: false; readonly returnTo: string };
 
-/** The activity area's pages: the help center's, which have its menu, and those that stand alone. */
+/** The activity area's pages: the help center's, which its menu opens, and those that stand alone. */
 type ActivityPageName = MenuPage | Extract<ServicePageName, 'notifications' | 'notices' | 'blocks'>;
 
 /** The icon of the bar that each page is under, if one is. */
-const barIcons: Partial<Record<ActivityPageName, 'notifications' | 'support'>> = {
+const barIcons: Partial<Record<ActivityPageName, 'notifications' | 'support' | 'me'>> = {
   notifications: 'notifications',
   support: 'support',
   inquiries: 'support',
+  records: 'support',
+  blocks: 'me',
 };
 
-// A page of the activity area. A member gets the bar's icons and the way back, and on a page of the help center its menu
-// from lg (frame A, Owner OUX-Q10); the other pages stand alone in one column. Someone not logged in (the notices, the
-// help center home, Owner OUX-Q13) gets one column and a login link in the bar that asks to come back to this page. The
-// login follows that only for a page whose root is in LOGIN_RETURN_PATH_ROOTS (screens/auth) and goes to the arrival
-// screen otherwise, so the PR that opens such a page without a login adds its root there. A suspended or banned member
-// gets the restricted page's frame, whose way back is the restriction (AU-R164): no menu, no list beside it and no action
-// over it. The bands are functions, so the screen that gives one is a client component as well.
+// A page of the activity area. A member gets the bar's icons and the way back. The three pages of the help center's menu
+// have the menu instead of a way back (Owner 2026-12-28); a page under one of them (it names the pages above it) and the
+// other pages stand alone in one column. Someone not logged in (the notices, the help center home, Owner OUX-Q13) gets one
+// column and a login link in the bar that asks to come back to this page. The login follows that only for a page whose
+// root is in LOGIN_RETURN_PATH_ROOTS (screens/auth) and goes to the arrival screen otherwise, so the PR that opens such a
+// page without a login adds its root there. A suspended or banned member gets the restricted page's frame, whose way back
+// is the restriction (AU-R164): no menu, no list beside it and no action over it. The bands are functions, so the screen
+// that gives one is a client component as well.
 export function ActivityPage({
   current,
   viewer,
@@ -77,6 +80,7 @@ export function ActivityPage({
   children: ReactNode;
 }) {
   const restricted = viewer.signedIn ? viewer.restricted : undefined;
+  const menu = isMenuPage(current) && typeof back !== 'object' ? current : undefined;
   const everyones = { homeHref, aboveBar, headerAction, listPane };
   // One element for every viewer, so what is written on the page stays when the session check changes who opened it.
   const frame = !viewer.signedIn
@@ -94,9 +98,9 @@ export function ActivityPage({
       ? restrictedFrame(restricted)
       : ({
           ...everyones,
-          layout: isMenuPage(current) ? 'menu' : 'reading',
-          menu: isMenuPage(current) ? <ActivityMenu current={current} /> : undefined,
-          back,
+          layout: menu ? 'menu' : 'reading',
+          menu: menu ? <ActivityMenu current={menu} /> : undefined,
+          back: menu ? false : back,
           barActions: (
             <ActivityBarLinks unreadCount={viewer.unreadCount} current={barIcons[current]} />
           ),

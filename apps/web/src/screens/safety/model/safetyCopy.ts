@@ -3,7 +3,6 @@ import type {
   EnforcementReasonCategory,
   ReportMemberStatus,
   ReportReason,
-  ReportTargetType,
 } from '@repo/safety-contract';
 import { loadCopy } from '../../ui/model/loadCopy';
 import type { MeasureClosure } from './safetyRows';
@@ -124,14 +123,6 @@ export const appealCopy = {
   follow: '답변과 진행 상황은 문의에서 볼 수 있어요.',
 } as const;
 
-export const reportTargetLabels: Record<ReportTargetType, string> = {
-  PROFILE: '프로필',
-  MATCH_REQUEST: '매칭 요청',
-  CHAT_THREAD: '대화',
-  CHAT_MESSAGE: '대화 메시지',
-  SUPPORT_TICKET: '문의',
-};
-
 export const reportReasonLabels: Record<ReportReason, string> = {
   SEXUAL_HARASSMENT: '성희롱·성적 불쾌감',
   THREAT: '협박·위협',
@@ -201,6 +192,3 @@ export const blocksCopy = {
     detail: '네트워크를 확인한 뒤 다시 시도해 주세요.',
   },
 } as const;
-/** What a report is called where it stands alone: its page's title and the line of an appeal about it. */
-export const reportTitle = (targetType: ReportTargetType, targetLabel: string) =>
-  `${reportTargetLabels[targetType]} · ${targetLabel} 신고`;

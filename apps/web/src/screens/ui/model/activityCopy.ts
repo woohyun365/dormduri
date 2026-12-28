@@ -1,7 +1,7 @@
 import { loadCopy } from './loadCopy';
 
-// Words of the activity area's shared pieces: the help center's menu from lg, the bar's icon links with the bell's window
-// and the page's way back.
+// Words of the activity area's shared pieces: the help center's menu, the bar's icon links with the bell's window and the
+// page's way back.
 export const activityCopy = {
   menuName: '고객센터 메뉴',
   notifications: '알림',

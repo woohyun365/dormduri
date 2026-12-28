@@ -46,7 +46,7 @@ export function MeasureDetailScreen({
       current="records"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={[crumbs.me, { href: serviceRoute(servicePaths.records), label: copy.back }]}
+      back={[crumbs.support, { href: serviceRoute(servicePaths.records), label: copy.back }]}
       palette={palette}
       title={
         detail
