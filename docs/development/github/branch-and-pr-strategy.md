@@ -174,9 +174,9 @@ Agent orchestration은 Git mutation authority를 자동으로 만들지 않습�
 Local iteration은 빠른 feedback 경계이고 remote push는 GitHub Actions 사용량을 발생시키는 검증 이벤트입니다. Bounded PR
 원칙은 유지하되, 같은 결과를 얻기 위한 불필요한 remote synchronization을 줄입니다.
 
-1. 첫 push 전에 작업 범위의 targeted test, repository policy(선택기 run plan의 local 목록. 나머지 대상 test는 증거 공백 행으로
-   같은 sha CI나 merge 전 background local 실행이 받고, 닫힌 미영향 test는 공백 행이 아님, [PR과 merge](#pr과-merge) 7),
-   lint/format과 diff check를 가능한 범위까지 local-green으로 만듭니다.
+1. 첫 push 전에 작업 범위의 targeted test, repository policy(선택기 run plan의 local 목록. Agent 표면을 바꾸지 않은 PR은 바뀐
+   test와 `--add` test뿐임. 나머지 대상 test는 증거 공백 행으로 같은 sha CI나 merge 전 background local 실행이 받고, 닫힌 미영향
+   test는 공백 행이 아님, [PR과 merge](#pr과-merge) 7), lint/format과 diff check를 가능한 범위까지 local-green으로 만듭니다.
 2. 기본 remote budget은 독립 검토 회차마다 push 한 번입니다. 1회차는 local-green인 HEAD를 push하고, 다음 회차부터는 앞 회차의 지적과
    CI 실패를 함께 고친 corrective push 한 번입니다. 검토 중에는 push하지 않습니다. PASS 뒤 기계적 수정이나 `dev`를 받은 commit도 모아서
    한 번에 push합니다. 독립 검토가 필요 없는 변경은 최초 push 1회와 corrective push 1회입니다. 이보다 더 push하면 한 번에 고치지 못한
@@ -258,11 +258,15 @@ NODE
 
 | 선택된 영역(`selectedLanes`)                 | Pre-PR local gate                                                                                                                                                                                                                |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repoPolicy`, `agentWorkflow`                | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행이고 닫힌 미영향 test는 공백 행이 아님, base index가 없으면 두 suite 전체)                                  |
+| `repoPolicy`, `agentWorkflow`                | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행이고 닫힌 미영향 test는 공백 행이 아님. 표 아래 agent 표면 문단을 따름)                                     |
 | `shared`, `api`, `web`, `backoffice`, `e2e`  | 바뀐 project마다 `ci:lint`·`ci:typecheck`(그 project에 있는 것)와 바뀐 code를 다루는 test 파일. Library build나 Prisma client가 없거나 만든 뒤 library·DB schema가 바뀌었으면(`dev`를 받은 때도) 그 app의 `ci:prepare`를 먼저 돎 |
 | `web`·`backoffice`에서 화면이나 story가 바뀜 | 그 app의 `ci:storybook:build` 뒤 그 화면의 story 검사(사용자 Web `ci:storybook:visual`, 백오피스 Web `ci:storybook:check`에 `--grep`으로 story 제목을 줌)                                                                        |
 | `infra`                                      | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                                                                                               |
 | 여러 product 영역 또는 fail-open             | 바뀐 project가 있는 영역마다 위 gate를 합치되 같은 build·prepare는 한 번만 돎                                                                                                                                                    |
+
+Agent 표면은 `nx.json`의 `agentSurface`와 `scripts/ci/agents/**`입니다. 이것을 바꾸지 않은 PR의 run plan은 local 목록이 바뀐 test와
+`--add` test뿐이고, CI가 도는 suite마다 증거 공백 행이 하나이며, base index가 필요 없습니다(`.github/workflows`나 그 밖의
+`scripts/**`만 바꾼 PR도 같음). 바꾼 PR의 local 목록은 base index로 고르고, 그 index가 없으면 두 suite 전체입니다.
 
 인증, DB migration, 배포 설정을 바꾸면 관련 통합 test를 push 전에 꼭 돕니다. 경로는 여기에 복사하지 않고 원본에서 봅니다.
 

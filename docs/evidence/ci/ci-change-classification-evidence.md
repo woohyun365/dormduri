@@ -452,6 +452,45 @@ agent-only 표본에 넣지 않습니다.
   commit·빈 tree)에서의 범위 축소, 규칙 밖 경로와 `.gitattributes` 변경에서의 범위 축소입니다. 지금 동작은 표면 문서의
   "Formatting 검사 범위" 절이 소유합니다.
 
+### Agent test 선택과 로컬 run plan(#1604) 계산한 전후
+
+2026-12-20 14:30(KST)부터 `a6693ade`까지 `dev`에 merge된 PR 185개의 바뀐 경로를 옛 규칙과 새 규칙에 넣어, 고르는 test와 그 시간을
+견준 결과입니다. Test를 다시 돌려 잰 시간이 아니라 계산입니다. Test마다의 시간은 두 쪽 모두 `a6693ade`의 `dev` push run
+`52163349652`가 읽기 trace 아래 잰 값이고, 고른 test를 4개씩 돌린다고 보고 합칩니다. 읽기 기록은 옛 규칙에 그 run의 index를, 새
+규칙에 `105bbed4`에서 만든 index를 씁니다.
+
+| PR 종류(수)                      | 값                             |   전 |   후 |
+| -------------------------------- | ------------------------------ | ---: | ---: |
+| 제품 PR(93)                      | CI agent 행의 test 수 중앙값   |   24 |   16 |
+|                                  | CI agent 행의 시간 중앙값      | 295s |  58s |
+|                                  | CI agent 행의 시간 p95         | 295s | 295s |
+|                                  | session test가 도는 PR         |   93 |   21 |
+|                                  | task-helper test가 도는 PR     |   74 |   21 |
+| 제품 PR 가운데 정책 행이 켜진 81 | 로컬 run plan의 test 수 중앙값 |   23 |    0 |
+|                                  | 로컬 run plan의 시간 중앙값    | 295s |   0s |
+|                                  | 로컬 run plan의 시간 p95       | 295s |  20s |
+| Agent 표면을 바꾼 PR(47)         | CI agent 행의 시간 중앙값      | 295s | 295s |
+|                                  | 로컬 run plan의 test 수 중앙값 |   54 |   53 |
+| 그 밖의 PR(45)                   | CI agent 행의 시간 중앙값      | 295s | 295s |
+|                                  | 로컬 run plan의 test 수 중앙값 |   23 |    0 |
+
+- PR 종류는 agent 표면(`nx.json`의 `agentSurface`와 `scripts/ci/agents/**`)을 바꿨는지를 먼저 보고, 바꾸지 않은 PR 가운데
+  `apps`·`packages`·`e2e`·`infra` 아래를 바꾼 것을 제품 PR로 셉니다.
+- 시간이 295s에 몰린 것은 긴 test 둘 때문입니다. `claude-native-task-helper.test.mjs`(task-helper test, 294.46s)와
+  `claude-native-session.test.mjs`(session test, 292.86s)이고, 합친 시간은 고른 test 가운데 가장 긴 것보다 짧아지지 않습니다.
+  Task-helper test는 넓은 목록 규칙 때문에 제품 PR 74개에서 돌았습니다. Session test는 git 경로를 shell로 찾는 호출 하나 때문에
+  읽기 기록이 닫히지 않아 93개 모두에서 돌았고, shell 없이 찾게 고친 뒤에는 기록이 닫힙니다.
+- 시간은 두 고침이 모두 있어야 줄어듭니다. 제품 PR의 중앙값은 목록 규칙만 좁히면 17개·293초, session test의 읽기 기록만 닫으면
+  24개·295초이고, 둘 다 하면 16개·58초입니다. Test 수는 목록 규칙에서 줄어듭니다.
+- 제품 PR 21개에서는 두 test가 여전히 돕니다. 8개는 선택 장치 경로를 바꿔 suite 전체를 돌고, 13개는 바뀐 경로가 두 test의 읽기에
+  닿습니다. 그래서 p95는 줄지 않습니다.
+- 대가는 둘입니다. 첫째, 로컬에서 빠진 test 가운데 PR의 CI가 고르는 것은 실패를 push 뒤에야 볼 수 있습니다. 둘째, PR의 CI도
+  고르지 않는 test는 merge 뒤 `dev` push에서 처음 돕니다. 정책 행이 켜진 제품 PR 81개를 보면, 전에 로컬에서 돌던 agent test(중앙값
+  14개) 가운데 이런 것이 중앙값 8개, p95 9개이고 59개 PR에 하나 이상 있습니다. 나머지 정책 test(중앙값 9개)에서는 5개 PR에만
+  있습니다. 바뀐 경로가 닿지 않는다고 본 test들이고, 그 판정이 틀리면 `dev` push의 전체 실행에서 드러납니다.
+- Hosted 행의 시간은 아직 재지 않았습니다. 이 변경은 선택 장치를 고쳐 자기 PR에서는 suite 전체를 돌므로, merge 뒤 제품 PR의 run에서
+  다시 재야 합니다.
+
 ## 7. 한계와 재측정 조건
 
 - Baseline은 agent PR 9개입니다. 분류별 p50·p95를 주장하지 않습니다.

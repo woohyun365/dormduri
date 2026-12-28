@@ -750,3 +750,51 @@ test('the preload stays off without both trace variables', () => {
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(readdirSync(sink), []);
 });
+
+test('the trace names the listings that read everything below a directory (R15-4)', () => {
+  const trace = traced(
+    run(
+      fixture(
+        `
+import { execFileSync } from 'node:child_process';
+import { opendirSync, readdir, readdirSync } from 'node:fs';
+import { opendir, readdir as list } from 'node:fs/promises';
+readdirSync('data');
+readdirSync('one', { recursive: false });
+readdirSync('two', { recursive: true, withFileTypes: true });
+await list('three', { recursive: true });
+opendirSync('four', { recursive: true }).closeSync();
+await (await opendir('five', { recursive: true })).close();
+await new Promise((done) => readdir('six', { recursive: true }, done));
+await new Promise((done) => readdir('seven', done));
+readdirSync('two');
+readdirSync(process.env.OUTSIDE, { recursive: true });
+execFileSync(process.execPath, ['child.mjs'], { stdio: 'inherit' });
+`,
+        {
+          'child.mjs': `import { readdirSync } from 'node:fs';\nreaddirSync('eight', { recursive: true });\nreaddirSync('two', { recursive: true });\n`,
+          ...Object.fromEntries(
+            ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((name) => [
+              `${name}/x/y.txt`,
+              'y\n',
+            ]),
+          ),
+        },
+      ),
+    ),
+  );
+  assert.deepEqual(
+    trace.recursiveLists,
+    ['eight', 'five', 'four', 'six', 'three', 'two'],
+    'R15-4: the recursive listings',
+  );
+  for (const name of ['data', 'one', 'two', 'three', 'seven', 'eight'])
+    assert.deepEqual(kindsOf(trace, name), ['list'], name);
+});
+
+test('a trace without a recursive listing says so with an empty list (R15-4)', () => {
+  const trace = traced(
+    run(fixture(`import { readdirSync } from 'node:fs';\nreaddirSync('data');\n`)),
+  );
+  assert.deepEqual(trace.recursiveLists, [], 'R15-4: the empty list');
+});

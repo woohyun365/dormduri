@@ -1,18 +1,23 @@
 // Evidence selector (OSS-RL P7, KNU adapter): which policy test files a change needs, from a read index of the base
 // commit. Each test file was run alone under runner-read-trace in an independent clone of the base commit (`index`); a
-// test is selected when it is a changed test (R1), its index reads a changed path (R2), it lists a directory that gained
-// or lost a path (R3), or its trace is not closed (or the test did not exit 0 at the base) and a changed path shares the
-// first two path segments of one of its reads, or it has no trace at all and any path changed (R4). The trace does not
-// record the repository root, so a listing of the root selects nothing; a path added at the top level stays a gap
-// candidate. Changed paths no indexed test reads are gap candidates. Without an index of the round's base commit the
-// selection is every test (low confidence).
+// test is selected when it is a changed test (R1), its index reads a changed path (R2), it lists a directory in which a
+// name comes or goes (R3), or its trace is not closed (or the test did not exit 0 at the base) and a changed path shares
+// the first two path segments of one of its reads, or it has no trace at all and any path changed (R4). A name comes when
+// every head file at or under it was added and goes when none is left; a listing of everything below a directory, or one
+// of an index without that mark, is reached by any path added or deleted below. The trace does not record the repository
+// root, so a listing of the root selects nothing; a path added at the top level stays a gap candidate. Changed paths no
+// indexed test reads are gap candidates. Without an index of the round's base commit the selection is every test (low
+// confidence).
 // The run plan (`plan`) is what the review runner runs of the selector's target tests: the forced tests (changed tests
 // and --add) first, then the selection by (risk × relevance) / max(recorded time, 1s), as many as the four-lane estimate
 // keeps within the local limit; every selected test past the limit and every unselected list becomes an evidence gap row
 // of the runner evidence (`gaps[]`) with the receiver that checks it before merge (`ci` when the PR's CI runs that test's
 // lane, else `post-run`). Without the base index, or with the default `full`, the plan is every target test with no limit
-// and no gap. Choosing tests is an optimization over an open observation space (advisory-policy): the receivers' check
-// before merge, not the choice, keeps the result right. review-run still records the selection beside each round
+// and no gap. A change off the agent surface (KNU: the `agentSurface` input of nx.json and the agent tests) needs neither
+// index nor limit: its plan is the changed tests and --add, and each suite the CI of the change runs is one `ci` gap row
+// that names the CI targets. With --ci-source none no CI checks a row, so the rules above hold for every change.
+// Choosing tests is an optimization over an open observation space (advisory-policy): the receivers' check before merge,
+// not the choice, keeps the result right. review-run still records the selection beside each round
 // (`shadow/<reviewId>.json`), which is no reviewer input and decides nothing. Index, shadow records and plans of the
 // checkout live under `.artifacts/tools/evidence-selector/` (plans at the runner's --out).
 // CI sub-selection (OSS-RL P7 ③a): the agent harness's own CI suite (KNU: agent workflow) runs every test but the closed
@@ -39,8 +44,10 @@
 //        node scripts/agents/common/evidence-selector.mjs plan --base <commit-ish> --out <file> [--limit <seconds>]
 //          [--ci-source after-push|draft-before-review|none] [--add <test>]... [--root <repo>]
 // Writes the run plan to --out, each unselected list beside it (`<out stem>.unselected-<receiver>.txt`) and the closed
-// unaffected list (`<out stem>.closed.txt`). The summary line of a full plan names its reason, with `estimate=unknown`
-// without the base index. Exit 0 = plan written, 1 = the plan could not be made, 2 = input error.
+// unaffected list (`<out stem>.closed.txt`). The summary line of a full plan and of one off the agent surface names its
+// reason, with `estimate=unknown` when it read no base index. Exit 0 = plan written, 1 = the plan could not be made (off
+// the agent surface: the CI plan did not answer, so no plan is written; a file that was at --out stays and is named), 2 =
+// input error.
 //        node scripts/agents/common/evidence-selector.mjs ci-targets --base <commit-ish> --out <new .json file>
 //          [--root <repo>]
 // Writes the targets the CI plan runs for the committed change, from the merge-base of --base and HEAD to HEAD: the names
@@ -107,6 +114,21 @@ const KNU_CI_CLASSIFIER = 'scripts/ci/lanes/classify-changes.mjs';
 // The KNU binding's CI plan: ci-targets reads which targets a pull request's CI runs for a change.
 const KNU_CI_PLAN = 'scripts/ci/lanes/ci-plan.mjs';
 const KNU_SUITE_LANES = { 'repo-policy': 'repoPolicy', 'agent-workflow': 'agentWorkflow' };
+// The KNU binding's CI targets of each policy suite: the targets whose command runs that suite (run-repo-policy.mjs).
+export const KNU_SUITE_TARGETS = {
+  'repo-policy': [
+    'ci-tooling:ci:test',
+    'ops-tooling:ci:test',
+    'repo-artifacts:ci:test',
+    'repo-contracts:ci:test',
+    'repo-git:ci:test',
+  ],
+  'agent-workflow': ['agent-workflow:ci:test'],
+};
+// The KNU binding's agent surface: the named input of nx.json and the agent tests.
+const KNU_SURFACE_FILE = 'nx.json';
+const KNU_SURFACE_INPUT = 'agentSurface';
+const KNU_AGENT_TESTS = 'scripts/ci/agents/';
 // The suite the CI sub-selects (KNU: the agent workflow suite, the agent harness's own CI row).
 export const KNU_CI_SUITE = 'agent-workflow';
 
@@ -166,21 +188,16 @@ export const shadowPath = (root, reviewId, environment = process.env) =>
   resolveArtifactPath(root, ['evidence-selector', 'shadow', `${reviewId}.json`], environment);
 
 // The paths changed from the base commit to the working tree: modified (M), added (A, untracked included) and deleted
-// (D); a rename is a deletion and an addition.
+// (D); a rename is a deletion and an addition. Every list of changed paths is read with `-z`: without it Git puts a name
+// outside ASCII in quotes, and the name would match no directory.
 export function changesSince(root, base) {
-  const diff = readGit(root, ['diff', '--name-status', '-M', base, '--'], GIT_OPTIONS);
+  const diff = readGit(
+    root,
+    ['diff', '--name-status', '--no-renames', '-z', base, '--'],
+    GIT_OPTIONS,
+  );
   if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
-  const changes = [];
-  for (const line of diff.stdout.split('\n').filter(Boolean)) {
-    const [status, ...paths] = line.split('\t');
-    if (status.startsWith('R'))
-      changes.push({ status: 'D', path: paths[0] }, { status: 'A', path: paths[1] });
-    else
-      changes.push({
-        status: status[0] === 'A' || status[0] === 'D' ? status[0] : 'M',
-        path: paths[0],
-      });
-  }
+  const changes = nameStatus(diff.stdout);
   const untracked = git(root, ['ls-files', '-z', '--others', '--exclude-standard']);
   if (untracked.status !== 0)
     throw new TypeError(`git ls-files failed: ${untracked.stderr.trim()}`);
@@ -198,12 +215,13 @@ export function committedPaths(root, base) {
     '--name-only',
     '--no-renames',
     '--diff-filter=ACDMRTUXB',
+    '-z',
     base,
     'HEAD',
     '--',
   ]);
   if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
-  return diff.stdout.split('\n').filter(Boolean);
+  return diff.stdout.split('\0').filter(Boolean);
 }
 
 // The committed changes from the base to HEAD with their status, as the CI plan hands them to the CI row: a rename is a
@@ -297,7 +315,8 @@ export const deviceChange = (device, changes) =>
 // The CI sub-selection of a suite: which of its tests the CI runs for the changes from the base index's commit. `full`
 // runs every test with the reason; `select` runs every test the base index does not show closed and unaffected and
 // names the excluded ones with their reason. Pure: the caller reads the index entries, the changes and the device
-// paths. `runtime` is the Node.js version of the run when the caller checks it against the index's (the CI row).
+// paths. `runtime` is the Node.js version of the run when the caller checks it against the index's (the CI row), and
+// `headPaths` the files of the head for the listing rule (selectTests).
 export function ciSelection({
   entries,
   indexState = entries ? 'index-current' : 'index-missing',
@@ -309,6 +328,7 @@ export function ciSelection({
   mode = 'pr',
   defaultMode = CI_SELECTION,
   runtime = null,
+  headPaths = null,
 }) {
   const all = (reason) => ({ mode: 'full', reason, run: [...suiteTests], excluded: [] });
   if (defaultMode === 'full') return all('default-full');
@@ -320,7 +340,7 @@ export function ciSelection({
   if (runtime !== null && runtime !== indexRuntime) return all('runtime-changed');
   const dependencyChange = changes.some((change) => isDependencyFile(change.path));
   const reached = new Set(
-    selectTests(entries, changes, suiteTests)
+    selectTests(entries, changes, suiteTests, { headPaths })
       .tests.filter(({ rules }) => rules.some((rule) => rule !== 'R4'))
       .map(({ test }) => test),
   );
@@ -526,22 +546,55 @@ const ancestors = (path) => {
   const parts = path.split('/');
   return ['', ...parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/'))];
 };
+const directoriesOf = (paths) => new Set(paths.flatMap(ancestors));
+
+// The files of a commit with the changes since it applied, sorted: the files of the head a change leads to. Null when
+// Git does not list the commit.
+export function pathsAfter(root, commit, changes) {
+  const listed = git(root, ['ls-tree', '-r', '--name-only', '-z', commit]);
+  if (listed.status !== 0) return null;
+  const paths = new Set(listed.stdout.split('\0').filter(Boolean));
+  for (const { status, path } of changes) if (status === 'D') paths.delete(path);
+  for (const { status, path } of changes) if (status === 'A') paths.add(path);
+  return [...paths].sort();
+}
+
+// The directories in which a name comes or goes with the changes, from the files of the head: a name comes when every
+// head file at or under it was added, and goes when no head file is at or under it.
+function changedListings(changes, headPaths) {
+  const added = new Set(changes.filter(({ status }) => status === 'A').map(({ path }) => path));
+  const held = directoriesOf(headPaths);
+  const stood = directoriesOf(headPaths.filter((path) => !added.has(path)));
+  const listings = new Set();
+  for (const { status, path } of changes) {
+    const parents = ancestors(path);
+    parents.forEach((parent, index) => {
+      const name = parents[index + 1] ?? path;
+      const comes = status === 'A' && !stood.has(name);
+      const goes = status === 'D' && !held.has(name);
+      if (comes || goes) listings.add(parent);
+    });
+  }
+  return listings;
+}
 const prefix = (path) => path.split('/').slice(0, 2).join('/');
 
 // The selection: each selected test file with its rules, and the changed paths no indexed test reads (test files
-// aside). The index entry of a test is { reads: { <path>: [kinds] }, closed }.
-export function selectTests(index, changes, headTests) {
+// aside). The index entry of a test is { reads: { <path>: [kinds] }, recursiveLists, closed }. `headPaths` are the files of
+// the head (pathsAfter): with them a listing is reached only when a name right under the directory comes or goes. A
+// listing of everything below the directory (`recursiveLists`), an entry from before that mark and a caller without the
+// head files keep the wide rule: a path added or deleted anywhere below.
+export function selectTests(index, changes, headTests, { headPaths = null } = {}) {
   const selected = new Map();
   const add = (test, rule) => {
     if (!selected.has(test)) selected.set(test, new Set());
     selected.get(test).add(rule);
   };
   const changed = new Set(changes.map((change) => change.path));
-  const shape = new Set(
-    changes
-      .filter((change) => change.status === 'A' || change.status === 'D')
-      .flatMap((change) => ancestors(change.path)),
+  const below = directoriesOf(
+    changes.filter(({ status }) => status === 'A' || status === 'D').map(({ path }) => path),
   );
+  const listings = headPaths ? changedListings(changes, headPaths) : below;
   const heads = new Set(headTests);
   for (const path of changed) if (heads.has(path)) add(path, 'R1');
   const read = new Set();
@@ -562,7 +615,10 @@ export function selectTests(index, changes, headTests) {
         add(test, 'R2');
         for (const one of hits) read.add(one);
       }
-      if (kinds.includes('list') && shape.has(path)) add(test, 'R3');
+      if (kinds.includes('list')) {
+        const wide = !entry.recursiveLists || entry.recursiveLists.includes(path);
+        if ((wide ? below : listings).has(path)) add(test, 'R3');
+      }
     }
     // A test that failed or stopped at the base may have stopped before some of its reads: its trace is open too.
     if (!entry.closed || (entry.exit ?? 0) !== 0) {
@@ -714,7 +770,8 @@ export async function shadowRecord(root, { basis, reviewIds, round, evidence }) 
     };
   }
   const changes = changesSince(root, base);
-  const selection = selectTests(known.index, changes, headTests);
+  const headPaths = pathsAfter(root, base, changes);
+  const selection = selectTests(known.index, changes, headTests, { headPaths });
   const chosen = selection.tests.map((entry) => entry.test);
   const time = estimate(known.index, chosen);
   const full = chosen.length >= headTests.length;
@@ -874,7 +931,98 @@ export async function knuCiSelection(root, { entries, indexCommit, changes, head
       changes,
       suiteTests,
       device: selectionDevicePaths(root),
+      headPaths: pathsAfter(root, indexCommit, changes),
     }),
+  };
+}
+
+// Whether one of the paths is on the agent surface (KNU binding): the `agentSurface` input of nx.json, whose entries are a
+// file or everything under a directory, and the agent tests. It throws when it cannot read the input or one of its
+// entries. Always answering true gives every change the rules of the read index again.
+export function knuAgentSurface(root, paths) {
+  const input = JSON.parse(readFileSync(join(root, KNU_SURFACE_FILE), 'utf8')).namedInputs?.[
+    KNU_SURFACE_INPUT
+  ];
+  if (!Array.isArray(input) || !input.length)
+    throw new TypeError(
+      `${KNU_SURFACE_FILE}: namedInputs.${KNU_SURFACE_INPUT} is no list of paths`,
+    );
+  const files = new Set();
+  const directories = [KNU_AGENT_TESTS];
+  for (const entry of input) {
+    const [, path, below] =
+      /^\{workspaceRoot\}\/([^*?[\]{}!]+?)(\/\*\*\/\*)?$/u.exec(String(entry)) ?? [];
+    if (!path)
+      throw new TypeError(
+        `${KNU_SURFACE_FILE}: ${KNU_SURFACE_INPUT} entry ${JSON.stringify(entry)} is neither a file nor a directory`,
+      );
+    if (below) directories.push(`${path}/`);
+    else files.add(path);
+  }
+  return paths.some(
+    (path) => files.has(path) || directories.some((directory) => path.startsWith(directory)),
+  );
+}
+
+// What the surface function says of a change: the paths of the working tree and the committed ones. One that cannot
+// answer counts as touched, so the plan keeps the rules of the read index.
+async function surfaceState(root, base, surface) {
+  try {
+    const paths = new Set([
+      ...changesSince(root, base).map(({ path }) => path),
+      ...committedPaths(root, base),
+    ]);
+    return { state: 'read', touched: (await surface(root, [...paths])) !== false };
+  } catch (error) {
+    return { state: 'unreadable', error: String(error?.message ?? error).slice(0, 240) };
+  }
+}
+
+// The run plan of a change off the agent surface: the changed tests and --add run locally, and each suite whose targets
+// the CI runs for the change is one gap row the CI checks. It reads no index. A suite the CI does not run has no row: the
+// change does not reach its inputs. When the CI plan does not answer there is no plan (ciTargets throws).
+async function offSurfacePlan(root, { plan, add, headTests, ciPlan, suiteTargets }) {
+  const { targets, notices } = await ciTargets(root, { base: plan.requestedBase, plan: ciPlan });
+  const changes = changesSince(root, plan.base);
+  const { tests: selected } = selectTests({}, changes, headTests);
+  const { local } = scheduleTests({ index: {}, selected, forced: add });
+  const gaps = Object.entries(suiteTargets).flatMap(([suite, names]) => {
+    const runs = names.filter((name) => targets.includes(name));
+    if (!runs.length) return [];
+    return [
+      {
+        check: `${suite} suite: ${runs.join(', ')}`,
+        reason:
+          'no agent surface path changed: the CI of this change runs these targets, and they may run part of the suite only',
+        receiver: 'ci',
+      },
+    ];
+  });
+  return {
+    plan: {
+      ...plan,
+      mode: 'select',
+      reason: 'no-agent-surface',
+      changes: changes.length,
+      changedPaths: committedPaths(root, plan.base),
+      lanes: { state: 'not-used' },
+      ci: { state: 'read', targets, notices },
+      local,
+      estimate: {
+        ...estimate(
+          {},
+          local.map(({ test }) => test),
+        ),
+        known: false,
+      },
+      withinLimit: null,
+      gaps,
+      unselected: {},
+      // Not counted without the index: the agent row of the CI names the tests it leaves out.
+      closedUnaffected: { list: null, tests: [] },
+      unread: [],
+    },
+    lists: {},
   };
 }
 
@@ -889,9 +1037,11 @@ function planPath(roots, out) {
   return inside ?? target;
 }
 
-// The run plan of a review round: the base index's selection split into the local list and gap rows, or every target
-// test (`mode: full`) without the base index or with the default full. Returns the plan and the unselected lists
-// ({ <path>: [tests] }) the gap rows name; writeRunPlan writes them.
+// The run plan of a review round. A change off the agent surface (`surface`) leaves the suites to its CI
+// (offSurfacePlan), unless there is no CI result (`ciSource: 'none'`) or the default is full. Any other change: the base
+// index's selection split into the local list and gap rows, or every target test (`mode: full`) without the base index or
+// with the default full. Returns the plan and the unselected lists ({ <path>: [tests] }) the gap rows name; writeRunPlan
+// writes them.
 export async function runPlan(
   root,
   {
@@ -903,6 +1053,9 @@ export async function runPlan(
     defaultMode = SELECTION_DEFAULT,
     lanes = knuCiLanes,
     ciSelect = knuCiSelection,
+    surface = knuAgentSurface,
+    ciPlan = knuCiPlan,
+    suiteTargets = KNU_SUITE_TARGETS,
   },
 ) {
   const roots = [resolve(root), realpathSync(root)];
@@ -922,6 +1075,27 @@ export async function runPlan(
   for (const test of add)
     if (!heads.has(test))
       throw new InputError(`--add ${test} is not a target test of the selector`);
+  const start = {
+    schema: RUN_PLAN_SCHEMA,
+    base: sha,
+    requestedBase: requested,
+    head: git(root, ['rev-parse', 'HEAD']).stdout.trim() || null,
+    defaultMode,
+  };
+  const where = relative(root, indexPath(root, sha));
+  const touches =
+    defaultMode === 'full' || ciSource === 'none'
+      ? { state: 'not-used' }
+      : await surfaceState(root, sha, surface);
+  const rest = { universe: headTests.length, limitSeconds, ciSource, surface: touches };
+  if (touches.touched === false)
+    return offSurfacePlan(root, {
+      plan: { ...start, index: { path: where, state: 'not-read', matchesBase: false }, ...rest },
+      add,
+      headTests,
+      ciPlan,
+      suiteTargets,
+    });
   // The base index is the one the dev push CI run of the base built (`fetch` writes it with `source.kind: 'ci'`): the CI
   // sub-selection of the agent workflow suite and its recorded times come from that index, so the plan reads no other. An
   // index `index` built here reads as none (`index-not-from-ci`) and the round runs every target test.
@@ -932,20 +1106,14 @@ export async function runPlan(
       : read;
   const stem = planPath(roots, out).replace(/\.json$/u, '');
   const plan = {
-    schema: RUN_PLAN_SCHEMA,
-    base: sha,
-    requestedBase: requested,
-    head: git(root, ['rev-parse', 'HEAD']).stdout.trim() || null,
-    defaultMode,
+    ...start,
     index: {
-      path: relative(root, known.path),
+      path: where,
       state: known.state,
       ...(known.commit ? { commit: known.commit } : {}),
       matchesBase: known.state === 'index-current',
     },
-    universe: headTests.length,
-    limitSeconds,
-    ciSource,
+    ...rest,
   };
   if (defaultMode === 'full' || known.state !== 'index-current') {
     const index = known.index ?? {};
@@ -970,7 +1138,8 @@ export async function runPlan(
     };
   }
   const changes = changesSince(root, sha);
-  const selection = selectTests(known.index, changes, headTests);
+  const headPaths = pathsAfter(root, sha, changes);
+  const selection = selectTests(known.index, changes, headTests, { headPaths });
   const scheduled = scheduleTests({
     index: known.index,
     selected: selection.tests,
@@ -1098,6 +1267,7 @@ export function indexEntry({ wall, exit, trace, log }) {
   const entry = { wall: Math.round(wall * 100) / 100, exit };
   if (trace && Array.isArray(trace.reads)) {
     entry.reads = Object.fromEntries(trace.reads.map((read) => [read.path, read.kinds]));
+    if (Array.isArray(trace.recursiveLists)) entry.recursiveLists = trace.recursiveLists;
     entry.unobserved = trace.unobserved ?? [];
     entry.nonNodeSpawns = trace.nonNodeSpawns ?? 0;
     entry.closedSpawns = trace.closedSpawns ?? 0;
@@ -1307,6 +1477,7 @@ export function missReport({
   device,
   fetched,
   runtime = null,
+  headPaths = null,
 }) {
   if (!before || !Array.isArray(changes))
     return { state: 'not-checked', reason: 'no-pushed-range', missed: [] };
@@ -1320,6 +1491,7 @@ export function missReport({
     suiteTests,
     device,
     runtime,
+    headPaths,
   });
   const run = new Set(selection.run);
   return {
@@ -1348,6 +1520,9 @@ export async function ciRun({
   const context = readCiContext(text);
   const head = git(root, ['rev-parse', 'HEAD']).stdout.trim();
   const device = selectionDevicePaths(root);
+  // The files of the checkout. A pull request run checks out the merge with the base branch, so a directory the change
+  // and the base branch both added since the merge-base is no new name here; the dev push run after the merge sees it.
+  const headPaths = pathsAfter(root, 'HEAD', []);
   const lines = ['### Agent workflow test selection'];
   const summary = () => {
     out(lines.join('\n'));
@@ -1393,6 +1568,7 @@ export async function ciRun({
         device,
         fetched: before && Array.isArray(context.changes) ? fetchFor(before) : null,
         runtime: process.version,
+        headPaths,
       });
       lines.push(
         `- mode: full (dev push): every target test ran alone under the read trace for the index of ${head.slice(0, 12)}`,
@@ -1423,6 +1599,7 @@ export async function ciRun({
     suiteTests: tests,
     device,
     runtime: process.version,
+    headPaths,
   });
   lines.push(
     `- mode: ${selection.mode === 'full' ? `full (${selection.reason})` : 'select'}`,
@@ -1516,7 +1693,7 @@ async function ciTargetsCommand(argv, { cwd, out, error, ciPlan }) {
   }
 }
 
-async function planCommand(argv, { cwd, out, error }) {
+async function planCommand(argv, { cwd, out, error, ciPlan }) {
   let values;
   try {
     ({ values } = parseArgs({
@@ -1539,23 +1716,28 @@ async function planCommand(argv, { cwd, out, error }) {
     return 2;
   }
   const root = resolve(cwd, values.root ?? '.');
+  const path = resolve(cwd, values.out);
+  const earlier = existsSync(path);
   try {
     const written = await writeRunPlan(root, {
       base: values.base,
-      out: resolve(cwd, values.out),
+      out: path,
       ...(values.limit === undefined ? {} : { limitSeconds: Number(values.limit) }),
       ...(values['ci-source'] === undefined ? {} : { ciSource: values['ci-source'] }),
       add: values.add ?? [],
+      ciPlan,
     });
     const { plan } = written;
-    const why = plan.mode === 'full' ? ` reason=${plan.reason}` : '';
+    const why = plan.reason ? ` reason=${plan.reason}` : '';
     const time = plan.estimate.known ? `${plan.estimate.parallelSeconds}s` : 'unknown';
+    for (const notice of plan.ci?.notices ?? []) out(`notice ${notice}`);
     out(
       `evidence-selector plan mode=${plan.mode}${why} local=${plan.local.length} gaps=${plan.gaps.length} estimate=${time} limit=${plan.limitSeconds}s out=${written.path}`,
     );
     return 0;
   } catch (caught) {
     error(caught.message);
+    if (earlier) error(`${values.out} was there before: it is not the plan of this run`);
     return caught instanceof InputError ? 2 : 1;
   }
 }
@@ -1571,7 +1753,7 @@ export async function main(
   } = {},
 ) {
   if (argv[0] === 'ci-targets') return ciTargetsCommand(argv.slice(1), { cwd, out, error, ciPlan });
-  if (argv[0] === 'plan') return planCommand(argv.slice(1), { cwd, out, error });
+  if (argv[0] === 'plan') return planCommand(argv.slice(1), { cwd, out, error, ciPlan });
   if (argv[0] === 'fetch') return fetchCommand(argv.slice(1), { cwd, out, error, fetch });
   let values;
   try {
