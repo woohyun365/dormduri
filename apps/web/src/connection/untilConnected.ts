@@ -4,7 +4,7 @@
 // spread, so members whose connections broke together do not come back together. Only for what may be asked twice: a request
 // that changes something is never made again by itself.
 //
-// While such a wait goes on, the one notice of the page (./ConnectionNotice.tsx) says so.
+// While such a wait goes on, the one notice of the page (./ConnectionWatch.tsx) says so.
 
 const WAITS_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
 /** A `Retry-After` that is no limit of ours is meant for crawlers too (an hour while the service is closed). */
@@ -13,14 +13,16 @@ const LONGEST_ASKED_WAIT_MS = 60_000;
 /** An attempt that did not reach the service. */
 export class NotConnected extends Error {
   /** `limited`: the service refused it as one too many, so not even a press asks before `seconds` are over. */
-  constructor(readonly asked: { readonly seconds?: number; readonly limited?: boolean } = {}) {
+  constructor(
+    readonly asked: { readonly seconds?: number | undefined; readonly limited?: boolean } = {},
+  ) {
     super('not connected');
   }
 }
 
 type Loop = {
-  /** Since when the member waits for what it asks; null while it has not failed. */
-  since: number | null;
+  /** Since when the member waits for what it asks: from the first attempt on, as one that gets no answer fails only late. */
+  since: number;
   /** Asks at once, or right after the attempt on its way failed. */
   wake: () => void;
   /** The end of the attempt that runs or was just woken; at once while the service's own limit holds it back. */
@@ -39,10 +41,7 @@ export function onTrouble(listener: () => void): () => void {
 }
 
 function tell(): void {
-  const next = [...loops].reduce<number | null>(
-    (first, { since }) => (since === null || (first !== null && first <= since) ? first : since),
-    null,
-  );
+  const next = loops.size === 0 ? null : Math.min(...[...loops].map(({ since }) => since));
   if (next === earliest) return;
   earliest = next;
   listeners.forEach((listener) => listener());
@@ -59,9 +58,7 @@ export async function askNow(): Promise<void> {
 // A tab nobody looks at rests, and what it waited meanwhile was no wait of the member's.
 function comeBack(): void {
   if (isHidden()) return;
-  loops.forEach((loop) => {
-    if (loop.since !== null) loop.since = Date.now();
-  });
+  loops.forEach((loop) => (loop.since = Date.now()));
   tell();
   wakeAll();
 }
@@ -93,28 +90,20 @@ function leave(loop: Loop): void {
  */
 export async function untilConnected<T>(
   attempt: () => Promise<T>,
-  {
-    signal,
-    waitsFromStart = false,
-    onFailure,
-  }: {
-    signal: AbortSignal;
-    /** The member waits from the first attempt on (the session check), not only once one failed. */
-    waitsFromStart?: boolean;
-    onFailure?: (error: unknown) => void;
-  },
+  { signal, onFailure }: { signal: AbortSignal; onFailure?: (error: unknown) => void },
 ): Promise<T> {
   signal.throwIfAborted();
   let woken = false;
   let rouse = () => {};
   let held = false;
+  let failed = false;
   const waiting = new Set<() => void>();
   const attemptEnded = () => {
     waiting.forEach((go) => go());
     waiting.clear();
   };
   const loop: Loop = {
-    since: waitsFromStart ? Date.now() : null,
+    since: Date.now(),
     wake: () => {
       woken = true;
       rouse();
@@ -135,8 +124,7 @@ export async function untilConnected<T>(
         return await Promise.race([attempt(), aborted]);
       } catch (error) {
         signal.throwIfAborted();
-        loop.since ??= Date.now();
-        tell();
+        failed = true;
         attemptEnded();
         onFailure?.(error);
         // What failed may have been the last anyone waited for.
@@ -151,7 +139,7 @@ export async function untilConnected<T>(
     attemptEnded();
     leave(loop);
     // The connection is there again for the others too.
-    if (loop.since !== null && !signal.aborted) wakeAll();
+    if (failed && !signal.aborted) wakeAll();
   }
 
   async function rest(error: unknown, failures: number): Promise<void> {

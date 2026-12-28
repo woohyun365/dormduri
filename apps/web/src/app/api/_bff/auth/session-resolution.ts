@@ -73,10 +73,14 @@ function buildAuthenticatedResponse(
 
 function buildUnavailableResponse(result?: AuthForwardResult): NextResponse {
   const status = result && result.response.status >= 500 ? result.response.status : 503;
-  return buildSessionResolutionResponse(
+  const response = buildSessionResolutionResponse(
     { status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' },
     status,
   );
+  // Only the service's own limit carries a time here, so the browser asks again no sooner (auth/api/client.ts).
+  const limit = result?.response.status === 429 && result.response.headers.get('Retry-After');
+  if (limit) response.headers.set('Retry-After', limit);
+  return response;
 }
 
 function buildUnauthenticatedResponse(clearCookies = true): NextResponse {

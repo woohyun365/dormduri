@@ -1,6 +1,6 @@
 import type { BrowserSessionResolution } from '@repo/account-contract';
 import { askNow, NotConnected, untilConnected } from '@/connection/untilConnected';
-import { memoryLogin, tellSession } from '../pageMemory';
+import { hearOtherTabs, memoryLogin, onLoginChangedElsewhere, tellSession } from '../pageMemory';
 import { authApi } from './client';
 import { checkingSession, loginChange } from './restricted-refusal';
 
@@ -10,7 +10,8 @@ export type SessionAnswer = Exclude<BrowserSessionResolution, { status: 'unavail
 // (./session-renewal.ts) ask here, and whoever asks while a check runs hears its answer. A check that got none is asked
 // again behind the page until it is answered (@/connection/untilConnected.ts): it never says that it failed, and only its
 // answer sends a member anywhere. It ends when nobody waits for it any more, but the request on its way is not cut then: its
-// answer may carry the renewed login cookies.
+// answer may carry the renewed login cookies. A login another tab changed meanwhile does cut it: it was asked with the one
+// before, and its cookies could undo the change, so it is asked anew at once.
 type Check = {
   answer: Promise<SessionAnswer | null>;
   /** Told of every attempt that failed. */
@@ -20,7 +21,10 @@ type Check = {
   /** The service refused the last attempt as one too many: nothing asks again before its time. */
   limited: boolean;
   readonly loop: AbortController;
-  readonly request: AbortController;
+  /** The request on its way. */
+  request: AbortController;
+  /** This tab's login changes: its answer counts for nothing and nothing is asked again. */
+  cut: boolean;
 };
 
 let running: Check | null = null;
@@ -36,25 +40,35 @@ function begin(): Check {
     limited: false,
     loop: new AbortController(),
     request: new AbortController(),
+    cut: false,
   };
-  const { signal } = check.request;
+  hearOtherTabs();
   const ask = async () => {
     check.asking = true;
     try {
-      // A check asked with the login a request is about to end would clear the cookies that request sets.
-      for (let change = loginChange(); change && !signal.aborted; change = loginChange())
-        await change;
-      const session = await checkingSession(() => authApi.resolveSession(signal));
-      if (session.status === 'unavailable') throw new NotConnected(session.asked);
-      if (!signal.aborted) tellSession(session);
-      return session;
+      for (;;) {
+        // A check asked with the login a request is about to end would clear the cookies that request sets.
+        for (let change = loginChange(); change && !check.cut; change = loginChange()) await change;
+        if (check.cut) throw new NotConnected();
+        const { signal } = (check.request = new AbortController());
+        const changedElsewhere = () => signal.aborted && !check.cut;
+        const session = await checkingSession(() => authApi.resolveSession(signal)).catch(
+          (error: unknown) => {
+            if (changedElsewhere()) return null;
+            throw error;
+          },
+        );
+        if (session === null || changedElsewhere()) continue;
+        if (session.status === 'unavailable') throw new NotConnected(session.asked);
+        if (!check.cut) tellSession(session);
+        return session;
+      }
     } finally {
       check.asking = false;
     }
   };
   check.answer = untilConnected(ask, {
     signal: check.loop.signal,
-    waitsFromStart: true,
     onFailure: (error) => {
       check.limited = error instanceof NotConnected && error.asked.limited === true;
       check.failed.forEach((fail) => fail());
@@ -82,9 +96,12 @@ function stopUnasked(check: Check): void {
 /** Ends the check and the request on its way, before this tab's login changes: its answer could undo that. */
 export function cutSessionCheck(): void {
   if (!running) return;
+  running.cut = true;
   running.request.abort();
   stop(running);
 }
+
+onLoginChangedElsewhere(() => running?.request.abort());
 
 /**
  * Asks who the session is; null when no answer will come: `signal` was aborted, the check was cut or, with `once` (what a

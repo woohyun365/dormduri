@@ -133,6 +133,13 @@ describe('LoginPageClient', () => {
     sessionIs('loading');
     render(<LoginPageClient />);
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen
+        .queryAllByRole('status')
+        .map((line) => line.textContent)
+        .join(''),
+    ).toBe('');
+    expect(screen.queryByText(/로그인 상태를 확인하지 못했/)).toBeNull();
 
     await submitWith('student@kangwon.ac.kr', 'password123');
 

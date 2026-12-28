@@ -365,6 +365,17 @@ describe('usePageRead on a poor connection', () => {
     expect(recall(keep)).toBeUndefined();
   });
 
+  it('says that a read goes unanswered until one is answered', async () => {
+    const { result } = open(
+      vi.fn<Read>().mockImplementationOnce(unreached[0]!).mockImplementation(answered('a')),
+    );
+    expect(result.current.unanswered).toBe(false);
+    await pass(0);
+    expect(result.current).toMatchObject({ state: { status: 'loading' }, unanswered: true });
+    await pass(1_000);
+    expect(result.current).toMatchObject({ state: { status: 'ready' }, unanswered: false });
+  });
+
   it('stops asking once the page is left', async () => {
     const read = vi.fn<Read>(unreached[0]!);
     const { unmount } = open(read);

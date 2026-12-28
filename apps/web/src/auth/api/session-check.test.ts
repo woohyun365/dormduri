@@ -115,6 +115,22 @@ describe('the one session check of a tab', () => {
     await expect(fresh).resolves.toEqual({ status: 'unauthenticated' });
   });
 
+  it('is asked anew when another tab changed the login meanwhile, and its old answer counts for nothing', async () => {
+    const late = held();
+    const answer = held();
+    const asked = askSession();
+    await pass(0);
+    const other = new BroadcastChannel('dormduri-login');
+    other.postMessage('changed');
+    await vi.waitFor(() => expect(resolve.mock.calls[0]![0]?.aborted).toBe(true));
+    other.close();
+    late(authenticated);
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledTimes(2));
+    expect(resolve.mock.calls[1]![0]?.aborted).toBe(false);
+    answer({ status: 'unauthenticated' });
+    await expect(asked).resolves.toEqual({ status: 'unauthenticated' });
+  });
+
   // Next's browsers start at Safari 16.4 and Chrome 111, and Promise.withResolvers came later (17.4 and 119).
   it('runs in a browser without Promise.withResolvers, and lets a call go out once it answered', async () => {
     vi.spyOn(Promise, 'withResolvers').mockImplementation(() => {

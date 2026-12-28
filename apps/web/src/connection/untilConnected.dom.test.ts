@@ -4,8 +4,8 @@ import { askNow, NotConnected, onTrouble, troubleSince, untilConnected } from '.
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const cut = () => Promise.reject(new TypeError('offline'));
 let page = new AbortController();
-const run = (attempt: () => Promise<unknown>, waitsFromStart = false) => {
-  const asked = untilConnected(attempt, { signal: page.signal, waitsFromStart });
+const run = (attempt: () => Promise<unknown>) => {
+  const asked = untilConnected(attempt, { signal: page.signal });
   asked.catch(() => undefined);
   return asked;
 };
@@ -104,19 +104,17 @@ describe('untilConnected', () => {
     expect(attempt).toHaveBeenCalledTimes(2);
   });
 
-  it('tells since when the member waits: from the first failure, or from the start', async () => {
+  it('tells since when the member waits: from the first attempt on, answered or not', async () => {
     const told = vi.fn();
     const off = onTrouble(told);
+    const first = Date.now();
     let fail = () => {};
     void run(() => new Promise((_, reject) => (fail = () => reject(new Error('cut')))));
-    await pass(5_000);
-    expect(troubleSince()).toBeNull();
-    fail();
-    await pass(0);
-    const first = Date.now();
     expect(troubleSince()).toBe(first);
+    await pass(5_000);
+    fail();
     await pass(2_000);
-    void run(() => new Promise(() => undefined), true);
+    void run(() => new Promise(() => undefined));
     expect(troubleSince()).toBe(first);
     page.abort();
     await pass(0);
@@ -137,6 +135,16 @@ describe('untilConnected', () => {
     await pass(1_000);
     await expect(first).resolves.toBe('a');
     expect(other).toHaveBeenCalledTimes(6);
+  });
+
+  it('wakes nobody for an answer that came at the first attempt', async () => {
+    const other = vi.fn(cut);
+    void run(other);
+    await pass(15_000);
+    expect(other).toHaveBeenCalledTimes(5);
+    await run(() => Promise.resolve('a'));
+    await pass(1_000);
+    expect(other).toHaveBeenCalledTimes(5);
   });
 
   it('ends at once when the page is left, and leaves no listener', async () => {

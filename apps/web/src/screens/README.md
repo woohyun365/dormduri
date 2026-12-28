@@ -188,6 +188,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 
 - 화면이 할 일은 없습니다. 읽기는 `usePageRead`로 하고, 회원이 누구인지는 `useAuthSession`으로 묻습니다. 그 둘이 아닌 자리의 읽기는 `connection/readUntilReached.ts`를 씁니다.
   다시 하는 loop나 안내를 화면이 따로 만들지 않습니다.
+- 두 읽기로 상자 하나를 채우는 화면은, 덧붙는 값의 읽기가 답을 받지 못하면(`usePageRead`의 `unanswered`) 그 값만 빼고 먼저 보이고 답이 오면 채웁니다. 읽지 못한 값
+  하나가 이미 읽은 값을 가리지 않습니다.
 - 안내는 root layout의 `connection/ConnectionWatch.tsx` 하나입니다. 5초를 넘기면 화면 아래에 뜨고, 30초를 넘기면 '다시 시도' 단추가 생기고, 연결되면 사라집니다. 문구는
   `@/screens/ui/model/connectionCopy`, 모양은 `@/screens/ui/connection`에 있습니다.
 - 안내는 화면을 밀지 않고 위에 뜹니다. 아래에 꼭 보여야 하는 줄(독립 운영 고지와 약관 link)이 있는 화면은 그 줄에 `data-notice-floor`를 걸면, 자리가 있을 때 안내가 그 위에 섭니다.

@@ -277,7 +277,9 @@ function parseBrowserSessionResolution({
 }: RequestJsonResult<BrowserSessionResolution>): SessionCheckAnswer {
   const parsed = browserSessionResolutionSchema.safeParse(data);
   if (parsed.success && parsed.data.status !== 'unavailable') return parsed.data;
-  const limited = status === 429;
+  // The check's own answer names a time only when the service refused it as one too many; a server before the BFF names one
+  // while it is closed.
+  const limited = status === 429 || (parsed.success && seconds !== undefined);
   return {
     status: 'unavailable',
     code: 'AUTH_SESSION_UNAVAILABLE',

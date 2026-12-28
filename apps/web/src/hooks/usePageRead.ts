@@ -69,7 +69,8 @@ function open<T>(from: Read<T>, keep: Keep<T>): Held<T> {
 //
 // A read that did not reach the service is no failure of the page: what it shows stays and it is read again
 // behind it until the service answers (`readUntilReached`). Only a last value that must not be shown after a failure
-// leaves at once, and whoever waits for the value of now (`latest`) is told that there is none.
+// leaves at once, and whoever waits for the value of now (`latest`) is told that there is none. A page that holds other
+// values back until this one is there lets them go once this one is `unanswered`.
 //
 // Another `read` reads another thing in the same place (another kind of a list). What the tab kept of it shows at once;
 // without that, what the last one gave stays, marked `stale`, until the new read is answered or fails. Anything but a value
@@ -84,6 +85,7 @@ export function usePageRead<T>(
 ) {
   const login = useMemoryLogin();
   const [ask, setAsk] = useState({ attempt: 0, quiet: false });
+  const [unanswered, setUnanswered] = useState(false);
   const [last, setHeld] = useState<Held<T>>(() => open(read, keep));
   let held = last;
   if (held.from !== read) {
@@ -141,6 +143,7 @@ export function usePageRead<T>(
       });
     };
     const onFailure = () => {
+      setUnanswered(true);
       waiting.current.splice(0).forEach((give) => give(null));
       const kept = keeping.current;
       if (kept === 'never' || !kept.dropOnFailure) return;
@@ -159,6 +162,7 @@ export function usePageRead<T>(
         if (answer.ok) remember(keeping.current, answer.data, asked);
         afterSkeleton(() => {
           if (signal.aborted) return;
+          setUnanswered(false);
           if (answer.ok) drawAroundBox(() => settle({ status: 'ready', value: answer.data }));
           else if (!onRefused?.(answer)) fail(answer);
         });
@@ -242,7 +246,7 @@ export function usePageRead<T>(
     return new Promise((give) => void waiting.current.push(give));
   }, [state, unchecked, failed, retrying, retry]);
 
-  return { state, stale, unchecked, retry, readAgain, change, extend: put, latest };
+  return { state, stale, unchecked, unanswered, retry, readAgain, change, extend: put, latest };
 }
 
 /** The same phase of a read with the value a screen draws. */

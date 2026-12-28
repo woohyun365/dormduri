@@ -159,6 +159,18 @@ describe('SettingsPageClient', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('shows the account while the recovery address goes unanswered, and its value once it is answered', async () => {
+    stubBff({
+      [ME]: [ok(makeCurrentUser())],
+      [RECOVERY]: [offline, noRecovery()],
+    });
+    render(<SettingsPageClient />);
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    const row = screen.getByRole('link', { name: /복구 이메일/ });
+    expect(row).not.toHaveTextContent('등록하지 않음');
+    await vi.waitFor(() => expect(row).toHaveTextContent('등록하지 않음'), { timeout: 3_000 });
+  });
+
   // A late answer of the read can run a session check that sets the login cookie the logout just cleared.
   it('cuts the recovery address read before the logout goes out', async () => {
     const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(

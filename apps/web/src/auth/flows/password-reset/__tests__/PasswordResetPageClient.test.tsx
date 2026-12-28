@@ -340,6 +340,13 @@ describe('PasswordResetPageClient', () => {
       sessionIs('loading');
       render(<PasswordResetPageClient />);
       expect(field(emailCodeCopy.emailLabel)).toBeEnabled();
+      expect(
+        screen
+          .queryAllByRole('status')
+          .map((line) => line.textContent)
+          .join(''),
+      ).toBe('');
+      expect(screen.queryByText(/로그인 상태를 확인하지 못했/)).toBeNull();
     });
 
     it('holds the form of a signed-in member who is on the way to the arrival screen', () => {
