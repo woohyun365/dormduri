@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import {
   primaryButton,
-  secondaryButton,
+  secondaryAnswer,
   tallPrimaryButton,
   tallQuietButton,
   UpLink,
@@ -174,7 +174,7 @@ export function CorrectionScreen({
                 type="button"
                 onClick={saving ? undefined : onCancel}
                 aria-disabled={saving ? 'true' : undefined}
-                className={`${secondaryButton} md:flex-1`}
+                className={`${secondaryAnswer} md:flex-1`}
               >
                 {shared.cancel}
               </button>

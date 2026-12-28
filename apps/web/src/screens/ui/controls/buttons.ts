@@ -12,9 +12,12 @@ export const quietButton =
 export const primaryButton =
   'inline-flex min-h-control w-full items-center justify-center gap-2 rounded-control bg-brand-solid px-4 text-body font-medium text-fg-on-brand focus-visible:focus-ring disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
 
+const secondary =
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-control border border-stroke-neutral bg-layer-default px-4 font-medium text-fg-neutral focus-visible:focus-ring disabled:text-fg-muted aria-disabled:text-fg-muted';
 // Another way on beside the primary action (sign up from login, log out).
-export const secondaryButton =
-  'inline-flex min-h-target-primary shrink-0 items-center justify-center gap-2 rounded-control border border-stroke-neutral bg-layer-default px-4 text-body-sm font-medium text-fg-neutral focus-visible:focus-ring disabled:text-fg-muted aria-disabled:text-fg-muted';
+export const secondaryButton = `${secondary} min-h-target-primary text-body-sm`;
+// The other answer of a question ('취소'), as tall as the primary or danger button it stands with.
+export const secondaryAnswer = `${secondary} min-h-control text-body`;
 
 // An action that cannot be undone (leaving the service, ending another device's login).
 export const dangerButton =

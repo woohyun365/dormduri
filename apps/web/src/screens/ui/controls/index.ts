@@ -7,6 +7,7 @@ export {
   inlineLink,
   primaryButton,
   quietButton,
+  secondaryAnswer,
   secondaryButton,
   tallDangerButton,
   tallPrimaryButton,

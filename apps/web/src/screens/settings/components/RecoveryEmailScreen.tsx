@@ -5,7 +5,7 @@ import { AccountFrame, accountForm } from '@/screens/account';
 import {
   dangerButton,
   quietButton,
-  secondaryButton,
+  secondaryAnswer,
   tallPrimaryButton,
   tallQuietButton,
 } from '@/screens/ui/controls';
@@ -188,7 +188,7 @@ export function RecoveryEmailScreen({
                     type="button"
                     onClick={view.deleting ? undefined : onCancelDelete}
                     aria-disabled={view.deleting ? 'true' : undefined}
-                    className={`${secondaryButton} md:flex-1`}
+                    className={`${secondaryAnswer} md:flex-1`}
                   >
                     {copy.deleteConfirm.cancel}
                   </button>

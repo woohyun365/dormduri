@@ -99,7 +99,10 @@ export function ServicePage({
   /** A short state over the title (a restriction's). */
   eyebrow?: ReactNode;
   title: ReactNode;
-  /** `record` is one step smaller, for a title someone wrote (an inquiry's subject) and not the page's own name. */
+  /**
+   * `record` is one step smaller, with the line under it, for a title someone wrote (an inquiry's subject) and not the
+   * page's own name.
+   */
   titleSize?: 'page' | 'record';
   /**
    * The title is still being read: a screen reader hears `title`, the name of the page's kind, and a bar stands for
@@ -175,11 +178,15 @@ export function ServicePage({
                       </h1>
                     </div>
                     {reading ? (
-                      <div className="text-body">
+                      <div className={titleSize === 'record' ? 'text-body-sm' : 'text-body'}>
                         <Bar className="w-40" />
                       </div>
                     ) : description ? (
-                      <p className="text-body text-fg-muted">{description}</p>
+                      <p
+                        className={`${titleSize === 'record' ? 'text-body-sm' : 'text-body'} text-fg-muted`}
+                      >
+                        {description}
+                      </p>
                     ) : null}
                   </div>
                   {withMenu ? null : headerAction}

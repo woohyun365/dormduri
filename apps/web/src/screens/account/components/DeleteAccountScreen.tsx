@@ -2,7 +2,7 @@
 
 import { accountDeletionReasonSchema, type AccountDeletionReason } from '@repo/account-contract';
 import { useEffect, useId, useRef } from 'react';
-import { dangerButton, secondaryButton, tallDangerButton } from '@/screens/ui/controls';
+import { dangerButton, secondaryAnswer, tallDangerButton } from '@/screens/ui/controls';
 import {
   authRootProps,
   Callout,
@@ -236,7 +236,7 @@ function DeleteConfirmDialog({
             type="button"
             onClick={cancel}
             aria-disabled={submitting ? 'true' : undefined}
-            className={`${secondaryButton} on-side:flex-1 md:flex-1`}
+            className={`${secondaryAnswer} on-side:min-h-target-primary on-side:flex-1 md:flex-1`}
           >
             {copy.cancel}
           </button>
@@ -244,7 +244,7 @@ function DeleteConfirmDialog({
             type="button"
             onClick={submitting ? undefined : onConfirm}
             aria-disabled={submitting ? 'true' : undefined}
-            className={`${dangerButton} on-side:flex-1 md:flex-1`}
+            className={`${dangerButton} on-side:min-h-target-primary on-side:flex-1 md:flex-1`}
           >
             {copy.submit}
           </button>

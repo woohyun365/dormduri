@@ -6,7 +6,7 @@ import { useEffect, useRef, type Ref } from 'react';
 import {
   dangerButton,
   quietButton,
-  secondaryButton,
+  secondaryAnswer,
   tallPrimaryButton,
   tallQuietButton,
 } from '@/screens/ui/controls';
@@ -369,7 +369,7 @@ function Question({
           ref={cancelRef}
           onClick={locked ? undefined : onCancel}
           aria-disabled={locked ? 'true' : undefined}
-          className={`${secondaryButton} flex-1`}
+          className={`${secondaryAnswer} flex-1`}
         >
           {devicesCopy.cancel}
         </button>
