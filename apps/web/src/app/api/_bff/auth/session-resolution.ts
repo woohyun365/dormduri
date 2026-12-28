@@ -17,6 +17,7 @@ import {
   setAuthTransportCookies,
   setRestrictedMark,
 } from './auth-cookies';
+import { BFF_DEFAULT_TIMEOUT_MS } from '../forward';
 import { forwardAuthRequest, getForwardHeaders, type AuthForwardResult } from './auth-forward';
 import { buildJsonResponse } from './auth-response';
 
@@ -72,10 +73,14 @@ function buildAuthenticatedResponse(
 
 function buildUnavailableResponse(result?: AuthForwardResult): NextResponse {
   const status = result && result.response.status >= 500 ? result.response.status : 503;
-  return buildSessionResolutionResponse(
+  const response = buildSessionResolutionResponse(
     { status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' },
     status,
   );
+  // Only the service's own limit carries a time here, so the browser asks again no sooner (auth/api/client.ts).
+  const limit = result?.response.status === 429 && result.response.headers.get('Retry-After');
+  if (limit) response.headers.set('Retry-After', limit);
+  return response;
 }
 
 function buildUnauthenticatedResponse(clearCookies = true): NextResponse {
@@ -92,9 +97,17 @@ function buildStaleRetryResponse(retryAfterMilliseconds: number): NextResponse {
   return response;
 }
 
+// One check may ask the service three times. All of them share the time one call has, so the browser, which waits a little
+// longer (BROWSER_CALL_LIMIT_MS), hears this answer with the cookies it carries.
+function startClock(): () => number {
+  const end = Date.now() + BFF_DEFAULT_TIMEOUT_MS;
+  return () => Math.max(1, end - Date.now());
+}
+
 async function fetchApiSession(
   request: NextRequest,
   accessToken: string,
+  timeLeft: () => number,
 ): Promise<
   | { success: true; result: AuthForwardResult; session: ApiSessionResponse }
   | { success: false; result: AuthForwardResult }
@@ -107,7 +120,11 @@ async function fetchApiSession(
       headers: getForwardHeaders(request, { Authorization: `Bearer ${accessToken}` }),
       signal: request.signal,
     },
-    { requestHeaders: request.headers, responseSchema: apiSessionResponseSchema },
+    {
+      requestHeaders: request.headers,
+      responseSchema: apiSessionResponseSchema,
+      timeoutMs: timeLeft(),
+    },
   );
   const parsed = apiSessionResponseSchema.safeParse(result.json);
   if (result.failureKind || !parsed.success || !result.response.ok) {
@@ -119,6 +136,7 @@ async function fetchApiSession(
 async function renewApiSession(
   request: NextRequest,
   renewalToken: string,
+  timeLeft: () => number,
 ): Promise<
   | { success: true; result: AuthForwardResult; renewal: RenewSessionResponse }
   | { success: false; result: AuthForwardResult }
@@ -131,7 +149,11 @@ async function renewApiSession(
       headers: getForwardHeaders(request),
       signal: request.signal,
     },
-    { requestHeaders: request.headers, responseSchema: renewSessionResponseSchema },
+    {
+      requestHeaders: request.headers,
+      responseSchema: renewSessionResponseSchema,
+      timeoutMs: timeLeft(),
+    },
   );
   const parsed = renewSessionResponseSchema.safeParse(result.json);
   if (result.failureKind || !parsed.success || !result.response.ok) {
@@ -158,6 +180,7 @@ function setRenewedCookies(
 export async function resolveBrowserSession(request: NextRequest): Promise<NextResponse> {
   const accessToken = getAuthTokenCookie(request);
   const renewalToken = getAuthRenewalTokenCookie(request);
+  const timeLeft = startClock();
 
   // There is no login cookie to clear, so the answer clears none and undoes no login made elsewhere. A mark left by a
   // login that ran out goes.
@@ -168,7 +191,7 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
   }
 
   if (accessToken) {
-    const accessResolution = await fetchApiSession(request, accessToken);
+    const accessResolution = await fetchApiSession(request, accessToken, timeLeft);
     if (!accessResolution.success) {
       return buildUnavailableResponse(accessResolution.result);
     }
@@ -184,7 +207,7 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
     return buildUnauthenticatedResponse();
   }
 
-  const renewalResolution = await renewApiSession(request, renewalToken);
+  const renewalResolution = await renewApiSession(request, renewalToken, timeLeft);
   if (!renewalResolution.success) {
     return buildUnavailableResponse(renewalResolution.result);
   }
@@ -204,7 +227,7 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
     return buildUnavailableResponse();
   }
 
-  const renewedAccessResolution = await fetchApiSession(request, renewal.accessToken);
+  const renewedAccessResolution = await fetchApiSession(request, renewal.accessToken, timeLeft);
   if (!renewedAccessResolution.success) {
     const response = buildUnavailableResponse(renewedAccessResolution.result);
     setRenewedCookies(response, {

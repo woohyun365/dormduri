@@ -43,7 +43,6 @@ describe('SignupEmailStep', () => {
         verified={false}
         onNext={ignore}
         returned={null}
-        sessionUnavailable={false}
         redirecting={false}
         onRequestCode={ignore}
         onVerifyCode={ignore}

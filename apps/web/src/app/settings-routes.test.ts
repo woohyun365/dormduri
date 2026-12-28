@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // screens lint blocks deep imports only inside src/screens, so this test reads the files outside it.
 const webSrc = path.join(process.cwd(), 'src');
 const nonProduct = /\.(?:test|spec|stories)\.tsx?$/;
-const publicEntry = /^@\/screens\/(?:settings|account|auth|auth\/session-recovery|ui\/.+)$/;
+const publicEntry = /^@\/screens\/(?:settings|account|auth|ui\/.+)$/;
 
 function productFiles(directory: string): string[] {
   return readdirSync(path.join(webSrc, directory), { withFileTypes: true, recursive: true })

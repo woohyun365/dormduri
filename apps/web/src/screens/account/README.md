@@ -53,8 +53,7 @@ page 여백과 카드 안 여백을 40px에서 24px로 줄여, 가장 긴 탈퇴
 `components/ArrivalScreen.tsx`는 아이콘 넷(알림·고객센터·내 정보·설정, `@/screens/ui/nav` `ActivityBarLinks`)가 있는 상단
 막대(`@/screens/ui/frame` `ServiceBar`) 아래 가운데에 그림 카드(같은 폴더의 `PictureCard`)를 둡니다. 카드 위 액자에 입주 날 새벽
 그림을, 그 아래 카드 면에 '서비스 준비 중' 안내와 공지 한 행을 둡니다(Owner 2026-12-12 "C 액자로 하고"). 카드와 상단 막대는 OS 색 설정을 따르고 그림 액자만 두 판 모두 어둡습니다. 404·오류 화면도
-같은 카드를 씁니다. 로그인 상태를 확인하지 못하면 controller가 [Auth](../auth/README.md)의 로그인 상태 확인 실패
-화면을 그립니다.
+같은 카드를 씁니다. 로그인 상태를 아직 확인하지 못했어도 화면은 그대로입니다([연결이 느리거나 끊길 때](../README.md#연결이-느리거나-끊길-때)).
 
 안 읽은 수(`unreadCount`)는 controller가 로그인 확인 뒤 [notifications](../../notifications/README.md)에서 읽어 넘기고, 모르면 종에
 수가 없습니다. 서비스 공지는 상단 막대 아래 띠(`topNotice`, 막대 열의 폭 class를 받음)와 화면 위
@@ -117,5 +116,5 @@ page 여백과 카드 안 여백을 40px에서 24px로 줄여, 가장 긴 탈퇴
   두 판 모두 dark, 공지 띠·창 자리), `PasswordChangeScreen.test.tsx`·`DevicesScreen.test.tsx`·`DeleteAccountScreen.test.tsx`(칸·초점·실패 안내·다시 로그인 link,
   줄 안 확인과 초점 되돌림, 막힘 상자와 꺼진 단추, 탈퇴 확인 창의 두 단추와 이유, 완료 화면).
 - controller: [`src/auth/flows/account-arrival`](../../auth/flows/account-arrival/AccountArrivalPageClient.tsx)의 test(로그인하지
-  않은 사람은 `next`를 담아 로그인으로, 재동의를 기다리는 사람은 재동의 화면으로, 상태 확인 실패는 회복 화면과 다시 확인의 진행·재실패)와 `account-password`·`account-devices`·`account-delete`의 page test(성공·거절마다 화면과 이동, API 403
+  않은 사람은 `next`를 담아 로그인으로, 재동의를 기다리는 사람은 재동의 화면으로, 확인이 답하기 전에는 화면 그대로)와 `account-password`·`account-devices`·`account-delete`의 page test(성공·거절마다 화면과 이동, API 403
   재동의, 401 로그인, 탈퇴 확인 창을 닫는 세 길과 요청 하나, 고른 이유와 해제).

@@ -14,8 +14,8 @@ import { EmailStep } from './steps/EmailStep';
 // The signup page's controller: which step shows, what it holds from step to step and the question on leaving. The
 // first step shows while the session is checked, so a new member can start at once; a signed-in member goes to the
 // arrival screen. Sending the signup cuts a check still running, as its late answer could clear the cookies the signup
-// just set. The journey watches the page only once the check finds a visitor who is not signed in (or cannot tell), so a
-// member passing through to the arrival screen is not counted as entering and leaving the first step.
+// just set. The journey watches the page only once the check finds a visitor who is not signed in, so a member
+// passing through to the arrival screen is not counted as entering and leaving the first step.
 export default function SignupPageClient() {
   const hydrated = useHydrated();
   const { sessionStatus, cancelSessionCheck } = useRedirectIfAuthenticated();
@@ -28,7 +28,7 @@ export default function SignupPageClient() {
   );
   const flow = useSignupFlow({
     signup,
-    watchJourney: sessionStatus === 'unauthenticated' || sessionStatus === 'unavailable',
+    watchJourney: sessionStatus === 'unauthenticated',
   });
   const exit = useSignupExitGuard({
     shouldWarn: flow.hasProgress,
@@ -40,7 +40,6 @@ export default function SignupPageClient() {
       {flow.state.currentStepId === 'EMAIL_VERIFICATION' ? (
         <EmailStep
           flow={flow}
-          sessionUnavailable={sessionStatus === 'unavailable'}
           redirecting={sessionStatus === 'authenticated'}
           preparing={!hydrated}
         />

@@ -17,7 +17,6 @@ function CalloutTones() {
         title="로그인이 잠시 지연되고 있어요."
         detail="잠시 후 다시 시도해 주세요."
       />
-      <Callout tone="caution" title="로그인 상태를 확인하지 못했어요." />
       <Callout
         tone="positive"
         title="비밀번호가 변경됐어요"

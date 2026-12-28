@@ -28,7 +28,7 @@ const sessionIs = (status: Session['status']) =>
   vi.mocked(useAuthSession).mockReturnValue({
     status,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
   } as unknown as Session);
 
 const SESSION = 'POST /api/auth/session/resolve';
@@ -149,6 +149,54 @@ describe('the record of reports and measures', () => {
     render(<RecordsPageClient />);
     fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
     expect(await screen.findByRole('link', { name: /프로필 r1/ })).toBeVisible();
+  });
+
+  it('goes on reading a season the service did not answer for, and says no failure', async () => {
+    const calls = stubBff({
+      [OPEN_MEASURES]: [page([])],
+      [OPEN_REPORTS]: [page([])],
+      [SUMMARY]: [summary(1, 0)],
+      [endedReports('seasonId=s2')]: [offline, page([report('r1', 1)])],
+      [endedMeasures('seasonId=s2')]: [page([]), page([])],
+    });
+    render(<RecordsPageClient />);
+    const asked = () => calls.filter(({ call }) => call === endedReports('seasonId=s2')).length;
+    await waitFor(() => expect(asked()).toBe(1));
+    await act(async () => undefined);
+    expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
+
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect(await screen.findByRole('link', { name: /프로필 r1/ })).toBeVisible();
+    expect(asked()).toBe(2);
+  });
+
+  it('answers a press for more while the season itself is not reached, and goes on by itself', async () => {
+    act(() => tellSession(signedIn() as Parameters<typeof tellSession>[0]));
+    const reports = Array.from({ length: 20 }, (_, index) => report(`r${index}`, 1));
+    const first = () => page(reports, 'c1');
+    const calls = stubBff({
+      [OPEN_MEASURES]: [page([]), page([])],
+      [OPEN_REPORTS]: [page([]), page([])],
+      [SUMMARY]: [summary(25, 0), summary(25, 0)],
+      [endedReports('seasonId=s2')]: [first(), offline, offline, first()],
+      [endedMeasures('seasonId=s2')]: Array.from({ length: 4 }, () => page([])),
+    });
+    const { unmount } = render(<RecordsPageClient />);
+    await screen.findByRole('link', { name: /프로필 r19/ });
+    unmount();
+
+    render(<RecordsPageClient />);
+    const asked = () => calls.filter(({ call }) => call === endedReports('seasonId=s2')).length;
+    await waitFor(() => expect(asked()).toBe(2));
+    fireEvent.click(button('더 보기'));
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect(await screen.findByRole('alert')).toHaveTextContent('다음 기록을 불러오지 못했어요');
+    expect(screen.getByRole('link', { name: /프로필 r19/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
+
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(asked()).toBe(4);
   });
 
   it('says the whole page could not be read when one part failed', async () => {
@@ -487,7 +535,7 @@ describe('the record an appeal is about', () => {
     expect(await screen.findByRole('link', { name: title })).toHaveAttribute('href', path);
   });
 
-  it.each([refused(404, 'NOT_FOUND'), offline])(
+  it.each([refused(404, 'NOT_FOUND'), refused(500, 'X')])(
     'keeps the inquiry and says only the kind when the record cannot be read (%#)',
     async (reply) => {
       const calls = stubBff({ [TICKET]: [inquiry()], 'GET /api/reports/r1': [reply] });

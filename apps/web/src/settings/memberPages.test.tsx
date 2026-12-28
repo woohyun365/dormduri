@@ -1,12 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
-import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import { makeCurrentUser } from '@/test/current-user';
 import MePageClient from './MePageClient';
 import ProfilePageClient from './ProfilePageClient';
 import SignedInGate from './SignedInGate';
-import { offline, ok, stubBff } from './test-support/memberPage';
+import { ok, refused, stubBff } from './test-support/memberPage';
 
 const mockReplace = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -23,9 +22,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }
@@ -71,7 +69,7 @@ describe('member pages', () => {
   });
 
   it('says a failed read in the card place', async () => {
-    stubBff({ [ME]: [offline] });
+    stubBff({ [ME]: [refused(500, 'X')] });
     render(<MePageClient />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('프로필을 불러오지 못했어요');
@@ -84,10 +82,10 @@ describe('member pages', () => {
     expect(screen.getByText('서비스 정보')).toBeInTheDocument();
     expect(calls).toEqual([]);
 
-    sessionIs('unavailable');
+    sessionIs('loading');
     rerender(<SignedInGate path="/settings/about">서비스 정보</SignedInGate>);
-    expect(screen.queryByText('서비스 정보')).toBeNull();
-    expect(screen.getByRole('heading', { name: sessionRecoveryCopy.title })).toBeInTheDocument();
+    expect(screen.getByText('서비스 정보')).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
 
     sessionIs('unauthenticated');
     rerender(<SignedInGate path="/settings/about">서비스 정보</SignedInGate>);

@@ -34,7 +34,7 @@ async function readRecord(
 }
 
 // The report or the measure an appeal is about, read beside the inquiry; null for any other inquiry and when it cannot
-// be read (the inquiry's page then says only the appeal's kind).
+// be read. The inquiry's page then says only the appeal's kind, as it does while the read goes unanswered.
 export function useAppealedRecord(ticket: SupportTicketResponse | null): AppealedRead {
   const id = ticket?.appealCategory ? ticket.relatedEntityId : null;
   const isReport = ticket?.appealCategory === 'REPORT_RESULT';
@@ -42,7 +42,8 @@ export function useAppealedRecord(ticket: SupportTicketResponse | null): Appeale
     (signal: AbortSignal) => readRecord(id ?? '', isReport, signal),
     [id, isReport],
   );
-  const { state } = usePageRead(read, { keep: 'never', when: id !== null });
+  const { state, unanswered } = usePageRead(read, { keep: 'never', when: id !== null });
   if (id === null || state.status === 'unavailable') return null;
-  return state.status === 'ready' ? state.value : state.status;
+  if (state.status === 'ready') return state.value;
+  return unanswered ? 'unanswered' : state.status;
 }

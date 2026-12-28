@@ -20,7 +20,6 @@ export type PasswordResetEmailStepProps = {
   code: EmailCodeState;
   /** The member is back because the code check no longer counts. */
   restarted: boolean;
-  sessionUnavailable: boolean;
   redirecting: boolean;
   preparing?: boolean;
   arrived?: boolean;
@@ -35,7 +34,6 @@ export function PasswordResetEmailStep({
   onEmailChange,
   code,
   restarted,
-  sessionUnavailable,
   redirecting,
   preparing = false,
   arrived = false,
@@ -80,7 +78,7 @@ export function PasswordResetEmailStep({
         </p>
       }
     >
-      <SessionNotice unavailable={sessionUnavailable} redirecting={redirecting} />
+      <SessionNotice redirecting={redirecting} />
       {entering ? (
         <EmailCodeForm
           code={code}

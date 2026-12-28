@@ -21,9 +21,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }
@@ -78,7 +77,7 @@ describe('SettingsPageClient', () => {
   });
 
   it('keeps every row when the read failed and reads again on 다시 불러오기', async () => {
-    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [offline, ok(makeCurrentUser())] });
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [refused(500, 'X'), ok(makeCurrentUser())] });
     render(<SettingsPageClient />);
 
     const alert = await screen.findByRole('alert');
@@ -158,6 +157,18 @@ describe('SettingsPageClient', () => {
     expect(row).toHaveAttribute('href', '/settings/recovery-email');
     expect(row).not.toHaveTextContent('등록하지 않음');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the account while the recovery address goes unanswered, and its value once it is answered', async () => {
+    stubBff({
+      [ME]: [ok(makeCurrentUser())],
+      [RECOVERY]: [offline, noRecovery()],
+    });
+    render(<SettingsPageClient />);
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    const row = screen.getByRole('link', { name: /복구 이메일/ });
+    expect(row).not.toHaveTextContent('등록하지 않음');
+    await vi.waitFor(() => expect(row).toHaveTextContent('등록하지 않음'), { timeout: 3_000 });
   });
 
   // A late answer of the read can run a session check that sets the login cookie the logout just cleared.

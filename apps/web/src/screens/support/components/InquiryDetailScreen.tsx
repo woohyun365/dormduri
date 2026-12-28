@@ -240,7 +240,8 @@ export function InquiryDetailScreen({
 }
 
 // What an appeal is about: the record with the way to its page, or only the appeal's kind when the record cannot be read.
-// The box is blank as a whole while the record is read, the kind it already knows included (fe.ds.loading-skeleton).
+// The box is blank as a whole while the record is read, the kind it already knows included (fe.ds.loading-skeleton), but no
+// longer than the read's first attempt: once that got no answer the kind shows, and the record when it comes.
 function AppealOfPart({
   inquiry: { appealOf, appealCategory },
   record,
@@ -251,27 +252,34 @@ function AppealOfPart({
   if (!appealOf || !appealCategory) return null;
   const label = inquiryDetailCopy.appealOf[appealOf];
   const kind = appealCategoryLabels[appealCategory];
-  const reading = typeof record === 'string';
+  const blank = record === 'loading';
+  const known = typeof record === 'string' ? null : record;
   return (
     <PageSection title={label}>
       <LoadStatus
         side
-        status={reading ? record : record ? 'ready' : 'unavailable'}
+        status={typeof record === 'string' ? 'loading' : record ? 'ready' : 'unavailable'}
         copy={inquiryDetailCopy.appealLoad[appealOf]}
       >
-        <Skeleton>
-          <ItemList>
-            <BlankRow icon title={<Bar className="w-40" />} description={<WordsBar of={kind} />} />
-          </ItemList>
-        </Skeleton>
+        {blank ? (
+          <Skeleton>
+            <ItemList>
+              <BlankRow
+                icon
+                title={<Bar className="w-40" />}
+                description={<WordsBar of={kind} />}
+              />
+            </ItemList>
+          </Skeleton>
+        ) : null}
       </LoadStatus>
-      {reading ? null : (
+      {blank ? null : (
         <ItemList label={label}>
-          {record ? (
+          {known ? (
             <ItemRow
-              href={serviceRoute(record.path)}
+              href={serviceRoute(known.path)}
               icon={ShieldAlert}
-              title={record.title}
+              title={known.title}
               description={kind}
             />
           ) : (

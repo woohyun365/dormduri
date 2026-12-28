@@ -191,10 +191,16 @@ describe('FindEmailPageClient', () => {
     expect(field(copy.label)).toBeDisabled();
   });
 
-  it('works while the login state cannot be confirmed, and says so', async () => {
-    sessionIs('unavailable');
+  it('works while the login state is not confirmed', async () => {
+    sessionIs('loading');
     render(<FindEmailPageClient />);
-    expect(screen.getByText(sessionNoticeCopy.unavailable)).toBeInTheDocument();
+    expect(
+      screen
+        .queryAllByRole('status')
+        .map((line) => line.textContent)
+        .join(''),
+    ).toBe('');
+    expect(screen.queryByText(/로그인 상태를 확인하지 못했/)).toBeNull();
     await askForCode();
     expect(title()).toHaveTextContent(copy.codeTitle);
   });

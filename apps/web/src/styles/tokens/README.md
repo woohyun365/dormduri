@@ -65,6 +65,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                        | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                  |
 | 알림         | `unread-weak`, `mark-<뜻>`, `fg-on-mark-positive`                  | 안 읽은 알림의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자                |
 | 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                     |
+| 떠 있는 안내 | `layer-notice`                                                     | 어느 화면 위에나 뜨는 연결 안내의 면                                        |
 | 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                        |
 | 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`, `fg-placeholder` | 그림 위 scrim과 글자, 캡처가 들어갈 자리                                    |
 | 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다 |
@@ -73,6 +74,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
 - `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
+- `layer-notice`는 어두운 화면에서 아래 층보다 밝습니다. 그 위 글자는 `fg-on-inverse`와 `fg-on-inverse-muted`입니다.
 - `mark-<뜻>`은 알림 종류의 원 바탕이고 그림을 받치는 장식입니다. 문의 `inquiry`, 신고 `report`, 조치 `measure`, 풀림과 대화 `positive`, 닉네임·프로필
   `profile`입니다. 상태 역할의 옅은 면보다 진해 흰 바탕 위에서 원이 보입니다. 라이트의 안 읽은 줄 위에서는
   `mark-profile`과 그 면의 밝기가 비슷해 원의 가장자리가 거의 보이지 않습니다. 뜻은 문장이 전하므로 대비 짝으로 재지 않습니다.
@@ -84,8 +86,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   (`caution-stroke`·`positive-stroke`)로, 한눈에 주의·완료로 읽히도록 선명한 색입니다(Owner 2026-12-12). `danger-solid`·`fg-on-danger`는
   두 문맥에서 같습니다.
 - OS 색 설정 따름: 인증·계정·설정·내 정보·고객센터·공지 화면 root는 `data-palette="auto"`와 `scheme-light-dark`(`color-scheme: light dark`)를 겁니다. CSS
-  media 조건이라 script 없이 첫 그림부터 설정을 따르고, native control(select·scrollbar)도 같은 판입니다. auto는 page root에만
-  겁니다. 다른 palette 문맥 안에 두면 라이트 설정에서 바깥 문맥 값이 남습니다. 그 안의 그림 면처럼 한 판으로 고정할 곳은 nestable
+  media 조건이라 script 없이 첫 그림부터 설정을 따르고, native control(select·scrollbar)도 같은 판입니다. auto는 page root와, page 밖 root layout에
+  뜨는 연결 안내(`@/screens/ui/connection`)에만 겁니다. 다른 palette 문맥 안에 두면 라이트 설정에서 바깥 문맥 값이 남습니다. 그 안의 그림 면처럼 한 판으로 고정할 곳은 nestable
   `dark`·`light`와 `scheme-dark`·`scheme-light`를 함께 겁니다.
 
 대비 짝은 `__tests__/build-tokens.test.ts`가 두 문맥 모두에서 token 값으로 WCAG 2.2 공식에 따라 판정합니다(1.4.3 글자 4.5:1,
@@ -98,7 +100,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-neutral`, `fg-muted`, `fg-brand`   | `brand-weak`, `unread-weak`       | 4.5:1 |
 | `fg-on-mark-positive`                  | `mark-positive`                   | 4.5:1 |
 | `fg-on-annotation`                     | `annotation-marker`               | 4.5:1 |
-| `fg-on-inverse`, `fg-on-inverse-muted` | `layer-inverse`                   | 4.5:1 |
+| `fg-on-inverse`, `fg-on-inverse-muted` | `layer-inverse`, `layer-notice`   | 4.5:1 |
 | `fg-on-media`                          | `media-scrim`                     | 4.5:1 |
 | `fg-placeholder`                       | `placeholder-fill`                | 4.5:1 |
 | `stroke-focus`                         | 네 층                             | 3:1   |
@@ -163,7 +165,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-sheet`(16px). 둥근
   pill은 `rounded-full`입니다.
-- 그림자는 창 틀·카드·떠 있는 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-glow`·
+- 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus

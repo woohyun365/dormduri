@@ -20,6 +20,7 @@ import {
   type Keep,
   type MemoryLogin,
 } from '@/auth/pageMemory';
+import { readUntilReached } from '@/connection/readUntilReached';
 import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { afterSkeleton } from './skeletonRest';
@@ -66,6 +67,11 @@ function open<T>(from: Read<T>, keep: Keep<T>): Held<T> {
 // it fails the last value stays, marked `failed`, until a read succeeds; a record that is gone leaves, and so does a value
 // that must not be shown after a failure. Dropping the tab's values takes away one that is still `unchecked`.
 //
+// A read that did not reach the service is no failure of the page: what it shows stays and it is read again
+// behind it until the service answers (`readUntilReached`). Only a last value that must not be shown after a failure
+// leaves at once, and whoever waits for the value of now (`latest`) is told that there is none. A page that holds other
+// values back until this one is there lets them go once this one is `unanswered`.
+//
 // Another `read` reads another thing in the same place (another kind of a list). What the tab kept of it shows at once;
 // without that, what the last one gave stays, marked `stale`, until the new read is answered or fails. Anything but a value
 // makes way for the new read at once.
@@ -79,6 +85,7 @@ export function usePageRead<T>(
 ) {
   const login = useMemoryLogin();
   const [ask, setAsk] = useState({ attempt: 0, quiet: false });
+  const [unanswered, setUnanswered] = useState(false);
   const [last, setHeld] = useState<Held<T>>(() => open(read, keep));
   let held = last;
   if (held.from !== read) {
@@ -119,22 +126,33 @@ export function usePageRead<T>(
     const asked = memoryLogin();
     const before = changes.current;
     const settle = (next: PageRead<T>) => setHeld({ from: read, state: next });
-    const fail = (refusal?: AccountRefusal) => {
+    /** What this page read itself stays when a read behind it fails. */
+    const staysQuiet = ({ state: shows, kept }: Held<T>) =>
+      ask.quiet && kept === undefined && shows.status === 'ready' && !shows.failed;
+    const fail = (refusal: AccountRefusal) => {
       const kept = keeping.current;
-      const leaves =
-        (refusal && gone.has(refusal.status)) || (kept !== 'never' && kept.dropOnFailure);
+      const leaves = gone.has(refusal.status) || (kept !== 'never' && kept.dropOnFailure);
       if (leaves) forget(kept);
       setHeld((current) => {
         const mine = current.from === read && current.state.status === 'ready' ? current : null;
-        const told = current.state.status === 'ready' && current.state.failed;
-        if (mine && ask.quiet && mine.kept === undefined && !told) return mine;
+        if (mine && staysQuiet(mine)) return mine;
         if (!mine || leaves || (typeof mine.kept === 'number' && mine.kept !== memoryLogin())) {
           return { from: read, state: { status: 'unavailable', refusal } };
         }
         return { ...mine, state: { ...mine.state, failed: true, retrying: undefined } };
       });
     };
-    read(signal).then(
+    const onFailure = () => {
+      setUnanswered(true);
+      waiting.current.splice(0).forEach((give) => give(null));
+      const kept = keeping.current;
+      if (kept === 'never' || !kept.dropOnFailure) return;
+      forget(kept);
+      setHeld((current) =>
+        current.from === read && staysQuiet(current) ? current : { from: read, state: loading },
+      );
+    };
+    readUntilReached(read, { signal, onFailure }).then(
       (answer) => {
         if (signal.aborted) return;
         if (answer.ok && changes.current !== before) {
@@ -144,14 +162,13 @@ export function usePageRead<T>(
         if (answer.ok) remember(keeping.current, answer.data, asked);
         afterSkeleton(() => {
           if (signal.aborted) return;
+          setUnanswered(false);
           if (answer.ok) drawAroundBox(() => settle({ status: 'ready', value: answer.data }));
           else if (!onRefused?.(answer)) fail(answer);
         });
       },
-      () =>
-        afterSkeleton(() => {
-          if (!signal.aborted) fail();
-        }),
+      // Only leaving the page ends it without an answer.
+      () => undefined,
     );
     return () => controller.abort();
   }, [ask, onRefused, read, when]);
@@ -229,7 +246,7 @@ export function usePageRead<T>(
     return new Promise((give) => void waiting.current.push(give));
   }, [state, unchecked, failed, retrying, retry]);
 
-  return { state, stale, unchecked, retry, readAgain, change, extend: put, latest };
+  return { state, stale, unchecked, unanswered, retry, readAgain, change, extend: put, latest };
 }
 
 /** The same phase of a read with the value a screen draws. */

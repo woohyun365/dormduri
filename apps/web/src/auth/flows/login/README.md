@@ -46,7 +46,7 @@ Login 화면은 fail-closed 결과를 일반 사용자 문구로만 표시한다
 | `app/api/auth/login/route.ts`              | login body schema parse, upstream `/auth/login` forward, token response allowlist, auth cookie set                       |
 | `app/api/auth/session/resolve/route.ts`    | 명시적 POST bootstrap에서 access 검증, 필요 시 renewal, browser tri-state 응답을 조합                                    |
 | `apps/web/src/app/api/_bff/auth/*`         | auth cookie serialize/delete, upstream token body redaction boundary                                                     |
-| `auth/hooks/useRedirectIfAuthenticated.ts` | browser session tri-state로 authenticated redirect와 unavailable nonblocking flow를 분리                                 |
+| `auth/hooks/useRedirectIfAuthenticated.ts` | 로그인한 사람만 도착 화면으로 보내고, 확인이 답하기 전에는 흐름을 막지 않음                                              |
 | `hooks/useLoginRedirectTarget.ts`          | `next` query를 `@/screens/auth`의 보호 화면 허용 목록으로 normalize                                                      |
 
 Web login은 upstream access/renewal token을 React state, URL, log, response body에 노출하지 않는다.

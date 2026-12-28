@@ -137,7 +137,8 @@ function BellButton({
           aria-label={activityCopy.notifications}
           tabIndex={-1}
           onClick={onLink}
-          className="absolute top-full right-0 z-50 mt-3.5 flex max-h-bar-window w-120 flex-col overflow-hidden rounded-sheet border border-stroke-subtle bg-layer-floating depth-popover focus:outline-none"
+          // Over the notice of a poor connection (ConnectionNotice, z-50), which would cover the last line of a low window.
+          className="absolute top-full right-0 z-60 mt-3.5 flex max-h-bar-window w-120 flex-col overflow-hidden rounded-sheet border border-stroke-subtle bg-layer-floating depth-popover focus:outline-none"
         >
           {content === null || content === 'failed' ? (
             <NotificationWindowFrame onClose={close}>

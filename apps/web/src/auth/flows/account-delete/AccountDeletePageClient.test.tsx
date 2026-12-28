@@ -42,9 +42,8 @@ function sessionIs({ reconsentRequired = false } = {}) {
     user: null,
     status: 'authenticated',
     isLoading: false,
-    code: undefined,
     reconsentRequired,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }
@@ -344,9 +343,8 @@ describe('AccountDeletePageClient', () => {
       user: null,
       status: 'unauthenticated',
       isLoading: false,
-      code: undefined,
       reconsentRequired: false,
-      retry: vi.fn(),
+      resume: vi.fn(),
       cancel,
     });
     rerender(<AccountDeletePageClient />);

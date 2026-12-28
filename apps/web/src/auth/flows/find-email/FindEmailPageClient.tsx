@@ -33,7 +33,6 @@ export default function FindEmailPageClient() {
       }}
       code={code.state}
       found={found}
-      sessionUnavailable={sessionStatus === 'unavailable'}
       redirecting={sessionStatus === 'authenticated'}
       preparing={!hydrated}
       onRequestCode={code.requestCode}

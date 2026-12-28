@@ -1,5 +1,5 @@
 // Public entry of what the auth screens share: values, no screen. The screens come from one entry per flow (./login,
-// ./signup, ./password-reset, ./reconsent, ./session-recovery), so a page loads the code of its own flow only. The auth
+// ./signup, ./password-reset, ./reconsent), so a page loads the code of its own flow only. The auth
 // routes and the auth controller (src/auth: hooks, page clients) import only these files. e2e imports the model file
 // whose words it checks, as for the legal screens.
 export { AUTH_ARRIVAL_PATH } from './model/arrival';

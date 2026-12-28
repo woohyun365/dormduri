@@ -457,6 +457,8 @@ describe('contrast pairs', () => {
     ['fg-on-mark-positive', 'mark-positive', 4.5],
     ['fg-on-inverse', 'layer-inverse', 4.5],
     ['fg-on-inverse-muted', 'layer-inverse', 4.5],
+    ['fg-on-inverse', 'layer-notice', 4.5],
+    ['fg-on-inverse-muted', 'layer-notice', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
     ['fg-placeholder', 'placeholder-fill', 4.5],
     // Status roles: their text on every layer and on their own faint surface, body text on that surface,
@@ -491,7 +493,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(59);
+    expect(pairs).toHaveLength(61);
   });
 
   it('computes the WCAG contrast ratio', () => {

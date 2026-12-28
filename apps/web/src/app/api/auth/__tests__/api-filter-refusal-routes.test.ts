@@ -272,6 +272,17 @@ describe('auth BFF routes with the API error filter refusals', () => {
     },
   );
 
+  it.each([
+    ['/auth/session', `auth-token=${ACCESS_TOKEN}`],
+    ['/auth/renew-session', `auth-renewal-token=${RENEWAL_TOKEN}`],
+  ])('the session check says how long the IP limit on %s lasts', async (apiPath, cookie) => {
+    stubApiFilterRefusal(apiPath, IP_LIMIT);
+
+    const response = await resolveSession(post('/api/auth/session/resolve', {}, cookie));
+
+    expect(response.headers.get('retry-after')).toBe(String(IP_LIMIT.wait));
+  });
+
   it.each(['change-password', 'change-password/email-code', 'login', 'signup'])(
     '%s keeps the wait of the password hash delay',
     async (routeName) => {

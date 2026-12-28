@@ -20,7 +20,6 @@ export type FindEmailScreenProps = {
   code: EmailCodeState;
   /** The login address the right code showed. */
   found: string | null;
-  sessionUnavailable?: boolean;
   redirecting?: boolean;
   /** The server's first HTML, before the page's script listens. */
   preparing?: boolean;
@@ -46,7 +45,6 @@ function CodeSteps({
   email,
   onEmailChange,
   code,
-  sessionUnavailable = false,
   redirecting = false,
   preparing = false,
   helpOpen,
@@ -82,7 +80,7 @@ function CodeSteps({
         </div>
       }
     >
-      <SessionNotice unavailable={sessionUnavailable} redirecting={redirecting} />
+      <SessionNotice redirecting={redirecting} />
       {entering ? (
         <EmailCodeForm
           code={code}
