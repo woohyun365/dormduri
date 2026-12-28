@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -74,6 +74,26 @@ function follows(first: Node, second: Node): boolean {
   return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
+// A table read down the page: a row's name, then every other column's name and value; two columns keep their names on top.
+function tableText({
+  caption,
+  headers,
+  rows,
+}: Extract<LegalDocumentSection, { type: 'table' }>): string[] {
+  const [nameHeader = '', ...columns] = headers;
+  const cells =
+    columns.length === 1
+      ? [...headers, ...rows.flat()]
+      : [
+          nameHeader,
+          ...rows.flatMap(([name = '', ...values]) => [
+            name,
+            ...columns.flatMap((column, at) => [column, values[at] ?? '']),
+          ]),
+        ];
+  return [caption ?? '', ...cells].filter(Boolean);
+}
+
 function sectionText(section: LegalDocumentSection): string[] {
   switch (section.type) {
     case 'heading':
@@ -83,7 +103,7 @@ function sectionText(section: LegalDocumentSection): string[] {
     case 'list':
       return section.items;
     case 'table':
-      return [section.caption ?? '', ...section.headers, ...section.rows.flat()].filter(Boolean);
+      return tableText(section);
   }
 }
 
@@ -176,17 +196,8 @@ describe('legal document screen', () => {
           return list as HTMLElement;
         }
         case 'table': {
-          const table = screen.getByRole('table', { name: section.caption });
-          expect(
-            within(table)
-              .getAllByRole('columnheader')
-              .map((cell) => cell.textContent),
-          ).toEqual(section.headers);
-          expect(
-            within(table)
-              .getAllByRole('cell')
-              .map((cell) => cell.textContent),
-          ).toEqual(section.rows.flat());
+          const table = screen.getByRole('group', { name: section.caption });
+          expectInOrder(table.textContent ?? '', tableText(section));
           return table;
         }
         case 'callout': {
@@ -253,24 +264,45 @@ describe('legal document screen', () => {
     expect(follows(contents as Node, firstHeading as Node)).toBe(true);
   });
 
-  it('links every contents entry to its body heading (G-LU3)', () => {
-    renderScreen();
-    const navs = screen.getAllByRole('navigation', { name: legalScreenCopy.tocLabel });
-    expect(navs).toHaveLength(2);
-    const headings = privacyPage.viewing.sections.filter((section) => section.type === 'heading');
+  it('links every article from one open list of contents to its heading (G-LU3, Owner 2026-12-28)', () => {
+    renderScreen({ page: sectionKindPage(PRIVACY) });
+    const shown = screen.getByRole('navigation', { name: legalScreenCopy.tocLabel });
+    expect(shown.closest('details')).toBeNull();
+    expect(within(shown).getAllByRole('link')).toHaveLength(1);
+    cleanup();
 
-    for (const nav of navs) {
-      const links = within(nav).getAllByRole('link');
-      expect(links.map((link) => link.textContent)).toEqual(
-        headings.map((heading) => heading.text),
+    renderScreen();
+    const articles = privacyPage.viewing.sections.filter(
+      (section) => section.type === 'heading' && section.level === 2,
+    );
+    const nav = screen.getByRole('navigation', { name: legalScreenCopy.tocLabel });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(
+      articles.map((heading) => 'text' in heading && heading.text),
+    );
+    for (const link of links) {
+      const target = document.getElementById(
+        decodeURIComponent((link.getAttribute('href') ?? '').slice(1)),
       );
-      links.forEach((link, index) => {
-        const id = decodeURIComponent((link.getAttribute('href') ?? '').slice(1));
-        const target = document.getElementById(id);
-        expect(target?.tagName).toBe(`H${headings[index]?.level}`);
-        expect(target).toHaveTextContent(headings[index]?.text ?? '');
-      });
+      expect(target?.tagName).toBe('H2');
+      expect(target).toHaveTextContent(link.textContent ?? '');
     }
+  });
+
+  it('moves to an article without a history entry, with its place in the address (Owner 2026-11-16)', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderScreen();
+    const nav = screen.getByRole('navigation', { name: legalScreenCopy.tocLabel });
+    const link = within(nav).getAllByRole('link')[2] as HTMLElement;
+    const before = history.length;
+    fireEvent.click(link);
+
+    expect(history.length).toBe(before);
+    expect(decodeURIComponent(location.hash)).toBe(link.getAttribute('href'));
+    expect(document.activeElement).toHaveTextContent(link.textContent ?? '');
+    expect(scroll).toHaveBeenCalledTimes(1);
+    history.replaceState(null, '', '/');
   });
 
   it('keeps comparison headings out of the contents and under the comparison heading (G-LU3)', () => {
@@ -293,7 +325,9 @@ describe('legal document screen', () => {
       expect(tocTargets.has(heading.id)).toBe(false);
     }
     expect(tocTargets.size).toBe(
-      privacyScheduledPage.viewing.sections.filter((section) => section.type === 'heading').length,
+      privacyScheduledPage.viewing.sections.filter(
+        (section) => section.type === 'heading' && section.level === 2,
+      ).length,
     );
   });
 
@@ -319,7 +353,7 @@ describe('legal document screen', () => {
     expect(status?.textContent?.startsWith(legalScreenCopy.noticeLabel.INFO)).toBe(true);
   });
 
-  it('reads each date after its own label when the two dates differ (G-LU5)', () => {
+  it('says when the version on screen takes effect and when it was last modified, each in its place (G-LU5)', () => {
     const { viewing } = privacyScheduledPage;
     expect(viewing.effectiveAt).not.toBe(viewing.lastModifiedAt);
     const { container } = renderScreen({
@@ -327,8 +361,10 @@ describe('legal document screen', () => {
       comparison: privacyScheduledComparison,
     });
     expect(
-      readsAs(container, legalScreenCopy.effectiveLabel, formatLegalDate(viewing.effectiveAt)),
-    ).toBe(true);
+      screen.getByText(legalScreenCopy.effectiveOn(formatLegalDate(viewing.effectiveAt)), {
+        selector: 'summary *',
+      }),
+    ).toBeInTheDocument();
     expect(
       readsAs(
         container,
@@ -343,8 +379,10 @@ describe('legal document screen', () => {
     const { viewing } = privacyPage;
 
     expect(
-      readsAs(container, legalScreenCopy.effectiveLabel, formatLegalDate(viewing.effectiveAt)),
-    ).toBe(true);
+      screen.getByText(legalScreenCopy.effectiveOn(formatLegalDate(viewing.effectiveAt)), {
+        selector: 'summary *',
+      }),
+    ).toBeInTheDocument();
     expect(
       readsAs(
         container,
@@ -436,19 +474,15 @@ describe('legal document screen', () => {
     }
   });
 
-  // The periods and the other versions are on the page of all versions (LegalVersionsScreen.test.tsx).
-  it('ends with one way to all versions, which says how many there are (LB-R6)', () => {
+  it('ends with when it was last modified: the way to all versions is the date on top (LB-R6)', () => {
     renderScreen({ page: privacyWithScheduledPage });
-    const versions = screen.getByRole('link', {
-      name: new RegExp(`^${legalScreenCopy.versionListTitle}`, 'u'),
-    });
+    const versions = screen.getByRole('link', { name: legalScreenCopy.versionListTitle });
     expect(versions).toHaveAttribute('href', '/privacy/versions');
-    // The announced version is not counted: the notice on top tells of it.
-    expect(versions).toHaveTextContent(legalScreenCopy.versionCounts(2, 1));
-    const links = within(screen.getByRole('main')).getAllByRole('link');
-    expect(links.at(-1)).toBe(versions);
-    expect(links.map((link) => link.getAttribute('href'))).not.toContain(
-      '/privacy?version=2026-06-22',
+    expect(versions.closest('details')).toContainElement(
+      screen.getByText(legalScreenCopy.versionPickerLabel),
+    );
+    expect(screen.getByRole('main').querySelector('article')?.lastElementChild).toHaveTextContent(
+      `${legalScreenCopy.lastModifiedLabel} ${formatLegalDate(privacyWithScheduledPage.viewing.lastModifiedAt)}`,
     );
   });
 
@@ -466,9 +500,10 @@ describe('legal document screen', () => {
     expect(
       screen.queryByRole('link', { name: new RegExp(legalScreenCopy.comparisonLinkLabel, 'u') }),
     ).toBeNull();
-    expect(
-      screen.getByRole('link', { name: new RegExp(`^${legalScreenCopy.versionListTitle}`, 'u') }),
-    ).toHaveAttribute('href', '/privacy/versions');
+    expect(screen.getByRole('link', { name: legalScreenCopy.versionListTitle })).toHaveAttribute(
+      'href',
+      '/privacy/versions',
+    );
   });
 
   it('announces a scheduled version only on the version in force and says which version is in force on another one (G-LU5)', () => {

@@ -135,7 +135,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '회원가입 화면(골격 H)의 다섯 단계: 이메일 인증, 약관 동의, 계정 정보, 학교 정보, 가입 완료. 단계마다 주 상태 다음에 실패 갈래와 펼친 창(메일 도움말, 수집 내용, 문서 내용 보기, 나가기 확인, 단과대·출생연도 선택 창)이 있습니다. 상태마다 dark(기본)이고 주요 상태는 light 판이 있습니다. 제품은 OS 색 설정(auto)을 따릅니다.',
+          '회원가입 화면(골격 H)의 다섯 단계: 이메일 인증, 약관 동의, 계정 정보, 학교 정보, 가입 완료. 단계마다 주 상태 다음에 실패 갈래와 펼친 창(메일 도움말, 문서 보기, 나가기 확인, 단과대·출생연도 선택 창)이 있습니다. 상태마다 dark(기본)이고 주요 상태는 light 판이 있습니다. 제품은 OS 색 설정(auto)을 따릅니다.',
       },
     },
   },
@@ -264,17 +264,16 @@ export const ConsentLight: Story = {
   args: { ...Consent.args, palette: 'light' },
 };
 
-export const ConsentFacts: Story = {
-  name: '2 필수 동의 · 수집 내용 펼침',
-  args: {
-    children: consentStep({ checks: { age: true, terms: true, collection: false } }),
-  },
+// The privacy policy, which has no checkbox: the longest document, with every kind of table.
+export const ConsentPrivacy: Story = {
+  name: '2 필수 동의 · 처리방침 보기',
+  args: { children: consentStep() },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByText(signupConsentCopy.collectionToggle));
-    const { sections } = bundle.personalDataCollectionUseConsent;
-    const heading = sections.find((section) => section.type === 'heading');
-    await expect(canvas.getByRole('heading', { name: heading?.text })).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: new RegExp(signupConsentCopy.privacyTitle, 'u') }),
+    );
+    await expect(screen.getByRole('dialog', { name: bundle.privacyPolicy.title })).toBeVisible();
   },
 };
 export const ConsentDocument: Story = {

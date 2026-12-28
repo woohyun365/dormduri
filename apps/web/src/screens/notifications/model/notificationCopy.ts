@@ -27,7 +27,7 @@ export const notificationCopy = {
   tabsName: '알림 보기',
   all: '전체',
   unread: '안 읽음',
-  days: { today: '오늘', yesterday: '어제', week: '이번 주', earlier: '이전' },
+  days: { today: '오늘', week: '이번 주', earlier: '이전' },
   more: '더 보기',
   loadingMore: '불러오는 중',
   moreFailed: {

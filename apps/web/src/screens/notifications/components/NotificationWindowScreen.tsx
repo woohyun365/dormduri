@@ -51,7 +51,7 @@ export function NotificationWindowScreen({
       <p role="status" className="sr-only">
         {announcement ? <span key={announcement.id}>{announcement.text}</span> : null}
       </p>
-      <div className="px-4 empty:hidden">
+      <div className="px-5 empty:hidden">
         <LoadStatus status={phaseOf(read)} copy={notificationCopy.load} onRetry={onRetry}>
           <WaitingMark />
         </LoadStatus>

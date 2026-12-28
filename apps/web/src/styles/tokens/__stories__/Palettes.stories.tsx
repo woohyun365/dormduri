@@ -24,7 +24,7 @@ const autoPalette = {
 };
 
 const roleGroups: Array<{ title: string; roles: string[] }> = [
-  { title: '층', roles: ['layer-basement', 'layer-default', 'layer-floating'] },
+  { title: '층', roles: ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'] },
   { title: '글자', roles: ['fg-neutral', 'fg-muted', 'fg-brand'] },
   { title: '선', roles: ['stroke-neutral', 'stroke-subtle', 'stroke-focus'] },
   { title: '주 행동', roles: ['brand-solid', 'brand-weak', 'brand-stroke', 'fg-on-brand'] },
@@ -36,6 +36,18 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
   },
   { title: '옅은 control', roles: ['control-fill'] },
   { title: '창 단추', roles: ['window-close', 'window-minimize', 'window-zoom'] },
+  {
+    title: '알림',
+    roles: [
+      'unread-weak',
+      'mark-inquiry',
+      'mark-report',
+      'mark-measure',
+      'mark-positive',
+      'mark-profile',
+      'fg-on-mark-positive',
+    ],
+  },
   {
     title: '상태',
     roles: [
@@ -59,6 +71,14 @@ const swatchClassName: Record<string, string> = {
   'layer-basement': 'bg-layer-basement',
   'layer-default': 'bg-layer-default',
   'layer-floating': 'bg-layer-floating',
+  'layer-plain': 'bg-layer-plain',
+  'unread-weak': 'bg-unread-weak',
+  'mark-inquiry': 'bg-mark-inquiry',
+  'mark-report': 'bg-mark-report',
+  'mark-measure': 'bg-mark-measure',
+  'mark-positive': 'bg-mark-positive',
+  'mark-profile': 'bg-mark-profile',
+  'fg-on-mark-positive': 'bg-fg-on-mark-positive',
   'fg-neutral': 'bg-fg-neutral',
   'fg-muted': 'bg-fg-muted',
   'fg-brand': 'bg-fg-brand',
@@ -95,7 +115,7 @@ const swatchClassName: Record<string, string> = {
   'positive-stroke': 'bg-positive-stroke',
 };
 
-const layers = ['layer-basement', 'layer-default', 'layer-floating'];
+const layers = ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'];
 const contrastPairs: Array<[string, string, number]> = [
   ...['fg-neutral', 'fg-muted', 'fg-brand'].flatMap((fg) =>
     layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
@@ -113,6 +133,13 @@ const contrastPairs: Array<[string, string, number]> = [
   ),
   ['fg-muted', 'brand-weak', 4.5],
   ['fg-brand', 'brand-weak', 4.5],
+  ...['fg-neutral', 'fg-muted', 'fg-brand'].map((fg): [string, string, number] => [
+    fg,
+    'unread-weak',
+    4.5,
+  ]),
+  ['brand-stroke', 'unread-weak', 3],
+  ['fg-on-mark-positive', 'mark-positive', 4.5],
   ['fg-on-inverse', 'layer-inverse', 4.5],
   ['fg-on-inverse-muted', 'layer-inverse', 4.5],
   ['fg-on-media', 'media-scrim', 4.5],

@@ -195,7 +195,7 @@ function Pages({
       <div ref={listRef} className="flex flex-col gap-6">
         {byDay(rows).map((group) => (
           <section key={group.day} className="flex flex-col gap-2">
-            <h2 className="text-label font-medium text-fg-muted">
+            <h2 className="text-body-sm font-medium text-fg-muted">
               {notificationCopy.days[group.day]}
             </h2>
             <NotificationRows

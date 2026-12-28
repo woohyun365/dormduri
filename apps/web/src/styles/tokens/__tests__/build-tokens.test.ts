@@ -427,7 +427,7 @@ describe('token format validation', () => {
 describe('contrast pairs', () => {
   // Both palette contexts must pass the same pairs; light is the default set.
   const palettes = ['light', 'dark'] as const;
-  const layers = ['layer-basement', 'layer-default', 'layer-floating'];
+  const layers = ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'];
   const pairs: Array<[string, string, number]> = [
     ...['fg-neutral', 'fg-muted', 'fg-brand'].flatMap((fg) =>
       layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
@@ -447,6 +447,14 @@ describe('contrast pairs', () => {
     // Inverse bands, the scrim over pictures and the capture placeholders.
     ['fg-muted', 'brand-weak', 4.5],
     ['fg-brand', 'brand-weak', 4.5],
+    // An unread notification: its words, its time and its dot; and the letter in a member's circle.
+    ...['fg-neutral', 'fg-muted', 'fg-brand'].map((fg): [string, string, number] => [
+      fg,
+      'unread-weak',
+      4.5,
+    ]),
+    ['brand-stroke', 'unread-weak', 3],
+    ['fg-on-mark-positive', 'mark-positive', 4.5],
     ['fg-on-inverse', 'layer-inverse', 4.5],
     ['fg-on-inverse-muted', 'layer-inverse', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
@@ -494,7 +502,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(52);
+    expect(pairs).toHaveLength(64);
   });
 
   it('computes the WCAG contrast ratio', () => {

@@ -43,26 +43,26 @@ test.describe('Public legal documents from the API', () => {
     await expect(page.getByRole('link', { name: legalScreenCopy.comparisonLinkLabel })).toHaveCount(
       0,
     );
-    await page
-      .getByRole('link', {
-        name: `${legalScreenCopy.versionListTitle} ${legalScreenCopy.versionCounts(2, 1)}`,
-      })
-      .click();
+    const dates = page.locator('summary').filter({ hasText: legalScreenCopy.versionPickerLabel });
+    await dates.click();
+    await page.getByRole('link', { name: legalScreenCopy.versionListTitle, exact: true }).click();
     await expect(page).toHaveURL(/\/privacy\/versions$/u);
 
-    const rows = page.getByRole('rowgroup').last().getByRole('row');
+    const rows = page.getByRole('main').getByRole('listitem');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText(labels.current);
-    await expect(rows.last()).toContainText('2026년 6월 22일 ~ 2026년 11월 19일');
-    await expect(
-      rows.last().getByRole('link', { name: legalScreenCopy.versionNumber(1), exact: true }),
-    ).toHaveAttribute('href', '/privacy?version=2026-06-22');
+    await expect(rows.last()).toContainText('2026년 6월 22일 시행');
+    await expect(rows.last()).toContainText('2026년 11월 19일까지');
+    await expect(rows.last().getByRole('link')).toHaveAttribute(
+      'href',
+      '/privacy?version=2026-06-22',
+    );
 
-    await rows
-      .first()
-      .getByRole('link', { name: new RegExp(`${legalScreenCopy.comparisonLinkLabel}$`, 'u') })
+    await rows.first().getByRole('link').click();
+    await expect(page).toHaveURL(/\/privacy\?version=2026-11-20$/u);
+    await page
+      .getByRole('link', { name: legalScreenCopy.comparisonLinkLabel, exact: true })
       .click();
-    await expect(page).toHaveURL(/\/privacy\?version=2026-11-20#/u);
     const articles = comparison.getByRole('heading', { level: 3 });
     await expect(articles.first()).toBeVisible();
     const changeLabels = Object.values(legalScreenCopy.articleChangeLabel);

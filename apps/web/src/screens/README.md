@@ -212,6 +212,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 큰 그림: `<img>`에 `decoding="sync"`와 `fetchPriority="high"`를 줍니다. `next/image`의 `Image`는 기본이 `async`라 저장된 그림도 한 장면 늦으므로,
   `getImageProps`로 주소를 얻어 직접 그립니다. 카드 그림은 `ui/frame/PictureCard`가 합니다.
 - 어떤 폭에서만 보이는 그림: `<picture>`의 `<source media>`에만 주소를 두고 `<img>`에는 빈 그림을 둡니다. 보이지 않는 폭에서 받지 않습니다(`auth/components/ArtPanel`).
+- 글 옆의 작은 그림(알림 줄의 종류 그림): 보이는 크기의 세 배를 넘는 webp 파일을 `<img>`에 바로 주고 `decoding="sync"`를 줍니다. 몇 KB라 크기를 고르는 `next/image`가
+  줄일 것이 없습니다. 자리와 바탕색을 그림 없이도 그려, 늦게 와도 글이 움직이지 않습니다.
 - 스크롤해야 보이는 그림은 `next/image` 기본대로 둡니다.
 - 로고: 곰은 전역 style의 `brand-mark`(어두운 면은 `brand-mark-on-dark`)이고 `BrandLogo`가 씁니다. 화면이 로고 파일을 따로 읽지 않습니다. `ui/brand/art`의 원본을
   바꾸면 `apps/web`에서 `node scripts/build-brand-mark.mjs`로 style을 다시 만듭니다. `src/styles/brandMark.test.ts`가 원본과 견줍니다.

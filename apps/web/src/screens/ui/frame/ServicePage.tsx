@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import { useCallback, useRef, type ReactNode } from 'react';
 import { BackButton } from '../controls';
 import { Bar } from '../feedback/Skeleton';
-import { authRootProps, type AuthPalette } from '../form';
+import { authRootProps, type AuthPalette, type PageGround } from '../form';
 import { activityCopy } from '../model/activityCopy';
 import { DocumentBackground } from './DocumentBackground';
 import { PageTitleFocus } from './pageTitle';
@@ -68,6 +68,7 @@ export function ServicePage({
   headerAction,
   listPane,
   palette = 'auto',
+  ground,
   children,
 }: {
   layout: ServicePageLayout;
@@ -104,9 +105,10 @@ export function ServicePage({
   /** The list a detail page belongs to, drawn from 2xl left of the page column (a ListPane). */
   listPane?: ReactNode;
   palette?: AuthPalette;
+  ground?: PageGround;
   children: ReactNode;
 }) {
-  const { className, ...root } = authRootProps(palette);
+  const { className, ...root } = authRootProps(palette, ground);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const focusTitle = useCallback(() => titleRef.current?.focus(), []);
   const standing = useStandingNotice();

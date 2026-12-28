@@ -108,7 +108,8 @@ export const privacyComparison = required(
   'privacy policy comparison',
 );
 
-// Six versions, the dates a sample: the document's end says how many there are, and the page of all versions lists them.
+// Six versions, the dates a sample: the date picker and the page of all versions list them. The first changed nothing
+// before it, so it has a summary line only.
 const manyVersionKeys = [
   '2026-12-26',
   '2026-12-24',
@@ -123,7 +124,9 @@ export function privacyManyVersionsPage(
   const versions = manyVersionKeys.map((versionKey, index) => {
     const next = manyVersionKeys[index - 1];
     return {
-      ...summaryOf(privacyCurrent.viewing),
+      ...summaryOf(
+        index === manyVersionKeys.length - 1 ? privacyPrevious.viewing : privacyCurrent.viewing,
+      ),
       versionKey,
       status: next ? ('previous' as const) : ('current' as const),
       appliesFrom: versionKey,

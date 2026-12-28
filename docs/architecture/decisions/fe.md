@@ -233,7 +233,7 @@
 - 고른 선택지: semantic token 파일. DTCG JSON(`apps/web/src/styles/tokens/*.tokens.json`과 resolver `knu.resolver.json`)이 원본이고
   생성기가 Tailwind `@theme`·`:root` CSS(`tokens.generated.css`)를 만든다. 색 기본 문맥은 라이트이고 `palette: dark`는 nestable
   선택자 `[data-palette='dark']`와 `prefers-color-scheme: dark` 안 `[data-palette='auto']`(인증·계정·설정·내 정보·고객센터·공지 화면 root가 OS
-  색 설정을 따름) 문맥 하나, `motion: reduced`는 `prefers-reduced-motion` 문맥이다. 글꼴 역할은 `font-body`와 인증·계정·설정·내 정보·고객센터·공지
+  색 설정을 따름) 문맥 하나, `motion: reduced`는 `prefers-reduced-motion` 문맥이다. 글꼴 역할은 `font-body`와 인증·계정·설정·내 정보·고객센터·공지·법적 문서
   화면의 `font-auth`(Pretendard Variable self-host, 그 화면들의 route layout만 load)다. 새 화면 계층만 쓰고 기존 화면
   theme(`globals.css`·`knu.css`)은 바꾸지 않는다. 지금 화면이 쓰는 역할만 둔다
 - 근거: 영향은 새 화면 계층 style 전체이고 되돌림은 `costly`(모든 style 참조)다. 값이 한 곳에 있고 원본과 생성 CSS의 차이는 drift
@@ -332,14 +332,13 @@
   넘김)에는 멈춤 버튼을 둔다(WCAG 2.2.2). 예외는 일이 끝날 때까지만 도는 진행 표시(오류 화면의 새로고침 아이콘, 읽는 동안의
   스켈레톤)이고, 이유는 Foundations/Motion에 적는다
 - 근거: 섹션이 바뀌는 것을 보이되 읽을 때는 글자가 최종 상태로 있다. 동작 원본이 token 문맥 하나라 설정 하나로 모든 움직임이
-  멈춘다. 두 번째 화면인 Legal은 등장 효과가 없고, 상태 전환은 목차 rail의 표시 색(150ms, token 밖 시간이라 Foundations/Motion에
-  이유를 적음) 하나라 같은 결정 안에 든다. 세 번째인 Auth(로그인·도착·로그인 상태 확인 실패)는 탐색 확정 화면처럼 움직임 utility가
+  멈춘다. 두 번째 화면인 Legal은 등장 효과도 상태 전환도 없어 같은 결정 안에 든다. 세 번째인 Auth(로그인·도착·로그인 상태 확인 실패)는 탐색 확정 화면처럼 움직임 utility가
   없어 같은 결정 안에 든다. 예외 화면(404·오류)도 등장 효과가 없고 움직임은 새로고침 아이콘의 회전 하나다. 비가역이 아니고 utility revert로 되돌린다
 - 기각한 대안: 상태 변화에만 짧게(120ms·200ms), 등장·scroll motion 없음(2026-10-22 고른 것. 탐색에서 Owner가 등장 효과를 골랐다),
   섹션 띠가 펼쳐지는 등장(Owner가 고르지 않음)
 - 재검토 조건: 등장 효과가 LCP·CLS 측정을 나쁘게 할 때, 다른 화면이 새 계층으로 올 때
 - 출처: #671, Owner 확인 2026-10-23·2026-10-26·2026-10-27(글자가 흐림에서 들어오는 지금 화면을 기록에 맞춤). Legal 사례는 #1012, Owner
-  확인 2026-11-17. Auth·예외 화면 사례는 #1198, Owner 확인 2026-12-12
+  확인 2026-11-17(목차 rail과 그 색 전환은 #1614, Owner 확인 2026-12-28에 없앰). Auth·예외 화면 사례는 #1198, Owner 확인 2026-12-12
 - pack 결정: 없음
 
 #### fe.ds.loading-skeleton

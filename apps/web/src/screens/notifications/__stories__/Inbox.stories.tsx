@@ -79,7 +79,7 @@ const safetyRows: NotificationRow[] = [
     subject: '대화 메시지 · 푸른고래님 신고',
     sender: '돔두리 운영팀',
     at: '12월 23일',
-    day: 'yesterday',
+    day: 'week',
     unread: false,
     path: '/account/records/reports/r-1',
   },
@@ -107,6 +107,23 @@ const restoredNicknameRows = (
 }));
 const nicknameRows = [...restoredNicknameRows, nicknameRow];
 
+const appealRow: NotificationRow = {
+  ...resolvedRow,
+  id: 'n18',
+  kind: 'SUPPORT_APPEAL_RESOLVED',
+  subject: undefined,
+};
+
+/** One row of every kind. */
+const kindRows: NotificationRow[] = [
+  ...rows.slice(0, 5),
+  resolvedRow,
+  appealRow,
+  ...safetyRows,
+  nicknameRow,
+  ...restoredNicknameRows.slice(0, 1),
+].map((row, index) => ({ ...row, at: '12월 14일', day: 'earlier', unread: index % 2 === 0 }));
+
 const list = (value: readonly NotificationRow[], changes: Partial<InboxList> = {}): InboxList => ({
   read: { status: 'ready', value: { rows: value, hasMore: false } },
   more: 'idle',
@@ -128,7 +145,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림함(`/notifications`). 같은 문의·신고의 알림은 한 줄. 왼쪽 동그라미는 보낸 쪽, 모서리 표시는 종류, 문장은 활동 이름으로 시작. 날짜 묶음(오늘·어제·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를, 신고 알림은 그 신고를, 조치·프로필 안내 알림은 그 조치 기록을 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
+          '알림함(`/notifications`). 같은 문의·신고의 알림은 한 줄. 왼쪽 원의 그림은 종류(대화는 상대 닉네임 첫 글자), 문장은 활동 이름으로 시작. 날짜 묶음(오늘·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를, 신고 알림은 그 신고를, 조치·프로필 안내 알림은 그 조치 기록을 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
       },
     },
   },
@@ -155,6 +172,10 @@ export const Safety: Story = {
 export const Nickname: Story = {
   name: '닉네임 변경과 취소',
   args: { all: list(nicknameRows), unread: list(unreadOf(nicknameRows)), unreadCount: 3 },
+};
+export const Kinds: Story = {
+  name: '모든 종류',
+  args: { all: list(kindRows), unread: list(unreadOf(kindRows)), unreadCount: 7 },
 };
 export const AllRead: Story = {
   name: '모두 읽음',
