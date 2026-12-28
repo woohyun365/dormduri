@@ -11,7 +11,10 @@
 // keeps within the local limit; every selected test past the limit and every unselected list becomes an evidence gap row
 // of the runner evidence (`gaps[]`) with the receiver that checks it before merge (`ci` when the PR's CI runs that test's
 // lane, else `post-run`). Without the base index, or with the default `full`, the plan is every target test with no limit
-// and no gap. Choosing tests is an optimization over an open observation space (advisory-policy): the receivers' check
+// and no gap. A change off the agent surface (KNU: the `agentSurface` input of nx.json and the agent tests) needs neither
+// index nor limit: its plan is the changed tests and --add, and each suite the CI of the change runs is one `ci` gap row
+// that names the CI targets. With --ci-source none no CI checks a row, so the rules above hold for every change. Choosing
+// tests is an optimization over an open observation space (advisory-policy): the receivers' check
 // before merge, not the choice, keeps the result right. review-run still records the selection beside each round
 // (`shadow/<reviewId>.json`), which is no reviewer input and decides nothing. Index, shadow records and plans of the
 // checkout live under `.artifacts/tools/evidence-selector/` (plans at the runner's --out).
@@ -39,8 +42,9 @@
 //        node scripts/agents/common/evidence-selector.mjs plan --base <commit-ish> --out <file> [--limit <seconds>]
 //          [--ci-source after-push|draft-before-review|none] [--add <test>]... [--root <repo>]
 // Writes the run plan to --out, each unselected list beside it (`<out stem>.unselected-<receiver>.txt`) and the closed
-// unaffected list (`<out stem>.closed.txt`). The summary line of a full plan names its reason, with `estimate=unknown`
-// without the base index. Exit 0 = plan written, 1 = the plan could not be made, 2 = input error.
+// unaffected list (`<out stem>.closed.txt`). The summary line of a full plan and of one off the agent surface names its
+// reason, with `estimate=unknown` when it read no base index. Exit 0 = plan written, 1 = the plan could not be made (off
+// the agent surface: the CI plan did not answer, so no plan is written), 2 = input error.
 //        node scripts/agents/common/evidence-selector.mjs ci-targets --base <commit-ish> --out <new .json file>
 //          [--root <repo>]
 // Writes the targets the CI plan runs for the committed change, from the merge-base of --base and HEAD to HEAD: the names
@@ -107,6 +111,21 @@ const KNU_CI_CLASSIFIER = 'scripts/ci/lanes/classify-changes.mjs';
 // The KNU binding's CI plan: ci-targets reads which targets a pull request's CI runs for a change.
 const KNU_CI_PLAN = 'scripts/ci/lanes/ci-plan.mjs';
 const KNU_SUITE_LANES = { 'repo-policy': 'repoPolicy', 'agent-workflow': 'agentWorkflow' };
+// The KNU binding's CI targets of each policy suite: the targets whose command runs that suite (run-repo-policy.mjs).
+export const KNU_SUITE_TARGETS = {
+  'repo-policy': [
+    'ci-tooling:ci:test',
+    'ops-tooling:ci:test',
+    'repo-artifacts:ci:test',
+    'repo-contracts:ci:test',
+    'repo-git:ci:test',
+  ],
+  'agent-workflow': ['agent-workflow:ci:test'],
+};
+// The KNU binding's agent surface: the named input of nx.json and the agent tests.
+const KNU_SURFACE_FILE = 'nx.json';
+const KNU_SURFACE_INPUT = 'agentSurface';
+const KNU_AGENT_TESTS = 'scripts/ci/agents/';
 // The suite the CI sub-selects (KNU: the agent workflow suite, the agent harness's own CI row).
 export const KNU_CI_SUITE = 'agent-workflow';
 
@@ -878,6 +897,94 @@ export async function knuCiSelection(root, { entries, indexCommit, changes, head
   };
 }
 
+// Whether one of the paths is on the agent surface (KNU binding): the `agentSurface` input of nx.json, whose entries are a
+// file or everything under a directory, and the agent tests. It throws when it cannot read the input or one of its
+// entries. Always answering true gives every change the rules of the read index again.
+export function knuAgentSurface(root, paths) {
+  const input = JSON.parse(readFileSync(join(root, KNU_SURFACE_FILE), 'utf8')).namedInputs?.[
+    KNU_SURFACE_INPUT
+  ];
+  if (!Array.isArray(input) || !input.length)
+    throw new TypeError(
+      `${KNU_SURFACE_FILE}: namedInputs.${KNU_SURFACE_INPUT} is no list of paths`,
+    );
+  const files = new Set();
+  const directories = [KNU_AGENT_TESTS];
+  for (const entry of input) {
+    const [, path, below] =
+      /^\{workspaceRoot\}\/([^*?[\]{}!]+?)(\/\*\*\/\*)?$/u.exec(String(entry)) ?? [];
+    if (!path)
+      throw new TypeError(
+        `${KNU_SURFACE_FILE}: ${KNU_SURFACE_INPUT} entry ${JSON.stringify(entry)} is neither a file nor a directory`,
+      );
+    if (below) directories.push(`${path}/`);
+    else files.add(path);
+  }
+  return paths.some(
+    (path) => files.has(path) || directories.some((directory) => path.startsWith(directory)),
+  );
+}
+
+// What the surface function says of a change: the paths of the working tree and the committed ones. One that cannot
+// answer counts as touched, so the plan keeps the rules of the read index.
+async function surfaceState(root, base, surface) {
+  try {
+    const paths = new Set([
+      ...changesSince(root, base).map(({ path }) => path),
+      ...committedPaths(root, base),
+    ]);
+    return { state: 'read', touched: (await surface(root, [...paths])) !== false };
+  } catch (error) {
+    return { state: 'unreadable', error: String(error?.message ?? error).slice(0, 240) };
+  }
+}
+
+// The run plan of a change off the agent surface: the changed tests and --add run locally, and each suite whose targets
+// the CI runs for the change is one gap row the CI checks. It reads no index. A suite the CI does not run has no row: the
+// change does not reach its inputs. When the CI plan does not answer there is no plan (ciTargets throws).
+async function offSurfacePlan(root, { plan, add, headTests, ciPlan, suiteTargets }) {
+  const { targets, notices } = await ciTargets(root, { base: plan.requestedBase, plan: ciPlan });
+  const changes = changesSince(root, plan.base);
+  const { tests: selected } = selectTests({}, changes, headTests);
+  const { local } = scheduleTests({ index: {}, selected, forced: add });
+  const gaps = Object.entries(suiteTargets).flatMap(([suite, names]) => {
+    const runs = names.filter((name) => targets.includes(name));
+    if (!runs.length) return [];
+    return [
+      {
+        check: `${suite} suite: ${runs.join(', ')}`,
+        reason: 'no agent surface path changed, so the CI of this change runs the suite',
+        receiver: 'ci',
+      },
+    ];
+  });
+  return {
+    plan: {
+      ...plan,
+      mode: 'select',
+      reason: 'no-agent-surface',
+      changes: changes.length,
+      changedPaths: committedPaths(root, plan.base),
+      lanes: { state: 'not-used' },
+      ci: { state: 'read', targets, notices },
+      local,
+      estimate: {
+        ...estimate(
+          {},
+          local.map(({ test }) => test),
+        ),
+        known: false,
+      },
+      withinLimit: null,
+      gaps,
+      unselected: {},
+      closedUnaffected: { list: null, tests: [] },
+      unread: [],
+    },
+    lists: {},
+  };
+}
+
 const RECEIVER_ORDER = ['ci', 'post-run'];
 
 // The repository path of a file the plan writes, or the absolute path when it is outside the repository.
@@ -889,9 +996,11 @@ function planPath(roots, out) {
   return inside ?? target;
 }
 
-// The run plan of a review round: the base index's selection split into the local list and gap rows, or every target
-// test (`mode: full`) without the base index or with the default full. Returns the plan and the unselected lists
-// ({ <path>: [tests] }) the gap rows name; writeRunPlan writes them.
+// The run plan of a review round. A change off the agent surface (`surface`) leaves the suites to its CI
+// (offSurfacePlan), unless there is no CI result (`ciSource: 'none'`) or the default is full. Any other change: the base
+// index's selection split into the local list and gap rows, or every target test (`mode: full`) without the base index or
+// with the default full. Returns the plan and the unselected lists ({ <path>: [tests] }) the gap rows name; writeRunPlan
+// writes them.
 export async function runPlan(
   root,
   {
@@ -903,6 +1012,9 @@ export async function runPlan(
     defaultMode = SELECTION_DEFAULT,
     lanes = knuCiLanes,
     ciSelect = knuCiSelection,
+    surface = knuAgentSurface,
+    ciPlan = knuCiPlan,
+    suiteTargets = KNU_SUITE_TARGETS,
   },
 ) {
   const roots = [resolve(root), realpathSync(root)];
@@ -922,6 +1034,27 @@ export async function runPlan(
   for (const test of add)
     if (!heads.has(test))
       throw new InputError(`--add ${test} is not a target test of the selector`);
+  const start = {
+    schema: RUN_PLAN_SCHEMA,
+    base: sha,
+    requestedBase: requested,
+    head: git(root, ['rev-parse', 'HEAD']).stdout.trim() || null,
+    defaultMode,
+  };
+  const where = relative(root, indexPath(root, sha));
+  const touches =
+    defaultMode === 'full' || ciSource === 'none'
+      ? { state: 'not-used' }
+      : await surfaceState(root, sha, surface);
+  const rest = { universe: headTests.length, limitSeconds, ciSource, surface: touches };
+  if (touches.touched === false)
+    return offSurfacePlan(root, {
+      plan: { ...start, index: { path: where, state: 'not-read', matchesBase: false }, ...rest },
+      add,
+      headTests,
+      ciPlan,
+      suiteTargets,
+    });
   // The base index is the one the dev push CI run of the base built (`fetch` writes it with `source.kind: 'ci'`): the CI
   // sub-selection of the agent workflow suite and its recorded times come from that index, so the plan reads no other. An
   // index `index` built here reads as none (`index-not-from-ci`) and the round runs every target test.
@@ -932,20 +1065,14 @@ export async function runPlan(
       : read;
   const stem = planPath(roots, out).replace(/\.json$/u, '');
   const plan = {
-    schema: RUN_PLAN_SCHEMA,
-    base: sha,
-    requestedBase: requested,
-    head: git(root, ['rev-parse', 'HEAD']).stdout.trim() || null,
-    defaultMode,
+    ...start,
     index: {
-      path: relative(root, known.path),
+      path: where,
       state: known.state,
       ...(known.commit ? { commit: known.commit } : {}),
       matchesBase: known.state === 'index-current',
     },
-    universe: headTests.length,
-    limitSeconds,
-    ciSource,
+    ...rest,
   };
   if (defaultMode === 'full' || known.state !== 'index-current') {
     const index = known.index ?? {};
@@ -1516,7 +1643,7 @@ async function ciTargetsCommand(argv, { cwd, out, error, ciPlan }) {
   }
 }
 
-async function planCommand(argv, { cwd, out, error }) {
+async function planCommand(argv, { cwd, out, error, ciPlan }) {
   let values;
   try {
     ({ values } = parseArgs({
@@ -1546,10 +1673,12 @@ async function planCommand(argv, { cwd, out, error }) {
       ...(values.limit === undefined ? {} : { limitSeconds: Number(values.limit) }),
       ...(values['ci-source'] === undefined ? {} : { ciSource: values['ci-source'] }),
       add: values.add ?? [],
+      ciPlan,
     });
     const { plan } = written;
-    const why = plan.mode === 'full' ? ` reason=${plan.reason}` : '';
+    const why = plan.reason ? ` reason=${plan.reason}` : '';
     const time = plan.estimate.known ? `${plan.estimate.parallelSeconds}s` : 'unknown';
+    for (const notice of plan.ci?.notices ?? []) out(`notice ${notice}`);
     out(
       `evidence-selector plan mode=${plan.mode}${why} local=${plan.local.length} gaps=${plan.gaps.length} estimate=${time} limit=${plan.limitSeconds}s out=${written.path}`,
     );
@@ -1571,7 +1700,7 @@ export async function main(
   } = {},
 ) {
   if (argv[0] === 'ci-targets') return ciTargetsCommand(argv.slice(1), { cwd, out, error, ciPlan });
-  if (argv[0] === 'plan') return planCommand(argv.slice(1), { cwd, out, error });
+  if (argv[0] === 'plan') return planCommand(argv.slice(1), { cwd, out, error, ciPlan });
   if (argv[0] === 'fetch') return fetchCommand(argv.slice(1), { cwd, out, error, fetch });
   let values;
   try {

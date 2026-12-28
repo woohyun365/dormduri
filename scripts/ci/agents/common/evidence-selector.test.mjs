@@ -2633,3 +2633,246 @@ test('the summary line of a plan without the base index says why it is full and 
     'R12-1: a full plan says why',
   );
 });
+
+// The run plan of a change off the agent surface (R15-3): the policy and agent suites are left to the CI of the change.
+// The fixture's nx.json names the surface: everything under tool/ and one file. scripts/ci/agents/ is on it by the
+// selector's own value.
+const SURFACE_PATTERNS = ['{workspaceRoot}/tool/**/*', '{workspaceRoot}/AGENTS.md'];
+const SUITE_ROWS = [
+  { id: 'governance', tasks: ['ci-tooling:ci:test', 'ci-tooling:ci:format', 'repo-git:ci:test'] },
+  { id: 'agent', tasks: ['agent-workflow:ci:test'] },
+  { id: 'web', tasks: ['web:ci:test'] },
+];
+function surfaceRepo(t, { patterns = SURFACE_PATTERNS } = {}) {
+  const r = planRepo(t);
+  write(r.root, 'nx.json', JSON.stringify({ namedInputs: { agentSurface: patterns } }));
+  write(r.root, 'tool/x.mjs', 'export const x = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'surface');
+  return { root: r.root, base: git(r.root, 'rev-parse', 'HEAD') };
+}
+function change(r, path, text = '// change\n') {
+  write(r.root, path, text);
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', path);
+}
+async function planOf(
+  r,
+  { rows = SUITE_ROWS, answer = {}, argv = [], out = '.artifacts/p.json' } = {},
+) {
+  const { main } = await load();
+  const lines = [];
+  const print = (line) => lines.push(line);
+  let asked = 0;
+  const exit = await main(['plan', '--base', r.base, '--out', out, ...argv], {
+    cwd: r.root,
+    out: print,
+    error: print,
+    ciPlan: async () => {
+      asked += 1;
+      if (answer instanceof Error) throw answer;
+      return { mode: 'pr', rows, failOpen: null, uncovered: [], ...answer };
+    },
+  });
+  const path = join(r.root, out);
+  const plan = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+  return { exit, text: lines.join('\n'), plan, asked };
+}
+
+test('a change off the agent surface leaves the policy and agent suites to its CI, without the base index (R15-3)', async (t) => {
+  const r = surfaceRepo(t);
+  change(r, 'apps/web/page.mjs');
+  const { exit, text, plan } = await planOf(r);
+  assert.equal(exit, 0, text);
+  assert.deepEqual([plan.mode, plan.reason], ['select', 'no-agent-surface'], 'R15-3: the plan');
+  assert.deepEqual(plan.local, [], 'R15-3: nothing runs locally');
+  assert.deepEqual(
+    plan.gaps.map(({ check, receiver }) => [check, receiver]),
+    [
+      ['repo-policy suite: ci-tooling:ci:test, repo-git:ci:test', 'ci'],
+      ['agent-workflow suite: agent-workflow:ci:test', 'ci'],
+    ],
+    'R15-3: one ci row per suite, with its CI targets',
+  );
+  for (const gap of plan.gaps) {
+    assert.deepEqual(Object.keys(gap), ['check', 'reason', 'receiver']);
+    assert.ok(gap.reason.trim(), gap.check);
+  }
+  assert.equal(plan.index.state, 'not-read');
+  assert.equal(plan.index.matchesBase, false);
+  assert.deepEqual(plan.surface, { state: 'read', touched: false });
+  assert.deepEqual(plan.unselected, {});
+  assert.deepEqual(plan.closedUnaffected, { list: null, tests: [] });
+  assert.match(
+    text,
+    /^evidence-selector plan mode=select reason=no-agent-surface local=0 gaps=2 estimate=unknown limit=480s out=\.artifacts\/p\.json$/u,
+  );
+  // A suite the CI does not run has no row, and formatting is no suite test.
+  const one = await planOf(r, { rows: [SUITE_ROWS[1], SUITE_ROWS[2]] });
+  assert.deepEqual(
+    one.plan.gaps.map(({ check }) => check),
+    ['agent-workflow suite: agent-workflow:ci:test'],
+  );
+  const none = await planOf(r, { rows: [{ id: 'g', tasks: ['ci-tooling:ci:format'] }] });
+  assert.equal(none.exit, 0, none.text);
+  assert.deepEqual(none.plan.gaps, []);
+});
+
+test('the CI setup and the CI scripts are off the agent surface (R15-3)', async (t) => {
+  for (const path of ['.github/workflows/ci.yml', 'scripts/ci/lanes/extra.mjs', 'nx-extra.json']) {
+    const r = surfaceRepo(t);
+    change(r, path);
+    const { exit, text, plan } = await planOf(r);
+    assert.equal(exit, 0, text);
+    assert.equal(plan.reason, 'no-agent-surface', `R15-3: ${path}`);
+  }
+});
+
+test('the changed tests and --add stay in the local list off the agent surface (R15-3)', async (t) => {
+  const r = surfaceRepo(t);
+  change(r, 't/b.test.mjs');
+  change(r, 't/new.test.mjs');
+  const { exit, text, plan } = await planOf(r, { argv: ['--add', 't/u.test.mjs'] });
+  assert.equal(exit, 0, text);
+  assert.equal(plan.reason, 'no-agent-surface', 'R15-3: the plan');
+  assert.deepEqual(
+    plan.local.map(({ test, rules, forced }) => [test, rules, forced]),
+    [
+      ['t/b.test.mjs', ['R1'], true],
+      ['t/new.test.mjs', ['R1'], true],
+      ['t/u.test.mjs', [], true],
+    ],
+  );
+  assert.equal(plan.estimate.known, false);
+  assert.equal(plan.withinLimit, null);
+});
+
+test('off the agent surface a CI plan that does not answer writes no run plan (R15-3)', async (t) => {
+  const r = surfaceRepo(t);
+  change(r, 'apps/web/page.mjs');
+  for (const answer of [{ failOpen: 'nx-failed: spawnSync nx ENOENT' }, new Error('no plan')]) {
+    const { exit, text, plan } = await planOf(r, { answer });
+    assert.equal(exit, 1, `R15-3: ${text}`);
+    assert.equal(plan, null, 'R15-3: no plan is written');
+    assert.match(text, /nx-failed|no plan/u);
+  }
+  // A CI that cannot place a path runs every target, and the plan says so; so does an uncommitted change.
+  write(r.root, 'lib/a.mjs', 'export const a = 3;\n');
+  const open = await planOf(r, {
+    answer: { failOpen: 'uncovered-paths', uncovered: ['apps/web/page.mjs'] },
+  });
+  assert.equal(open.exit, 0, open.text);
+  assert.equal(open.plan.gaps.length, 2);
+  assert.deepEqual(
+    open.plan.ci.notices.map((notice) => notice.split(':')[0]),
+    ['uncovered-paths', 'uncommitted-changes'],
+  );
+  assert.match(open.text, /^notice uncovered-paths: .*\nnotice uncommitted-changes: 1 /u);
+});
+
+test('a change on the agent surface, no CI result and the default full keep the rules of the index (R15-3)', async (t) => {
+  const { indexPath, runPlan } = await need('runPlan', 'R15-3');
+  // Each entry of the surface alone, committed or not, and a file moved off it.
+  for (const [name, edit] of [
+    ['a directory pattern', (r) => change(r, 'tool/deep/.hidden')],
+    ['a file pattern', (r) => change(r, 'AGENTS.md')],
+    ['the agent tests', (r) => change(r, 'scripts/ci/agents/common/x.mjs')],
+    ['an uncommitted change', (r) => write(r.root, 'tool/x.mjs', '// change\n')],
+    ['an untracked file', (r) => write(r.root, 'tool/y.mjs', '// new\n')],
+    [
+      'a file moved off the surface',
+      (r) => {
+        git(r.root, 'mv', 'tool/x.mjs', 'lib/x.mjs');
+        git(r.root, 'commit', '-qm', 'move');
+      },
+    ],
+    [
+      'a commit the working tree takes back',
+      (r) => {
+        change(r, 'tool/x.mjs');
+        write(r.root, 'tool/x.mjs', 'export const x = 1;\n');
+      },
+    ],
+  ]) {
+    const r = surfaceRepo(t);
+    change(r, 'apps/web/page.mjs');
+    edit(r);
+    const { exit, text, plan, asked } = await planOf(r);
+    assert.equal(exit, 0, `${name}: ${text}`);
+    assert.deepEqual([plan.mode, plan.reason], ['full', 'index-missing'], name);
+    assert.equal(asked, 0, `${name}: the CI plan is not asked`);
+  }
+  // With the index: the selection of the read index, as with a surface function that always says yes.
+  const r = surfaceRepo(t);
+  writeCiIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  change(r, 'lib/a.mjs');
+  const out = join(r.root, '.artifacts/q.json');
+  const { plan: always } = await runPlan(r.root, { base: r.base, out, surface: () => true });
+  assert.deepEqual([always.mode, always.reason], ['select', undefined]);
+  assert.deepEqual(
+    always.local.map(({ test }) => test),
+    ['t/a.test.mjs', 't/b.test.mjs'],
+  );
+  const { plan: without } = await runPlan(r.root, { base: r.base, out, ciSource: 'none' });
+  assert.deepEqual(without.local, always.local);
+  assert.deepEqual(
+    without.gaps.map(({ receiver }) => receiver),
+    ['post-run'],
+  );
+  const { plan: full } = await runPlan(r.root, { base: r.base, out, defaultMode: 'full' });
+  assert.deepEqual([full.mode, full.reason], ['full', 'default-full']);
+});
+
+test('a surface that cannot be read keeps the rules of the index and says so (R15-3)', async (t) => {
+  for (const [name, patterns, says] of [
+    ['no list', undefined, /agentSurface/u],
+    ['an empty list', [], /agentSurface/u],
+    ['a pattern of another shape', ['{workspaceRoot}/tool/*.mjs'], /tool\/\*\.mjs/u],
+    ['a named input', ['ciPipeline'], /ciPipeline/u],
+  ]) {
+    const r = surfaceRepo(t);
+    write(r.root, 'nx.json', JSON.stringify({ namedInputs: { agentSurface: patterns } }));
+    change(r, 'apps/web/page.mjs');
+    const { exit, text, plan } = await planOf(r);
+    assert.equal(exit, 0, `${name}: ${text}`);
+    assert.equal(plan.reason, 'index-missing', name);
+    assert.equal(plan.surface?.state, 'unreadable', `R15-3: ${name}`);
+    assert.match(plan.surface.error, says, name);
+  }
+});
+
+test('the KNU surface and suite targets are those of nx.json and the policy projects (R15-3)', async () => {
+  const { knuAgentSurface } = await need('knuAgentSurface', 'R15-3');
+  const { KNU_SUITE_TARGETS } = await load();
+  const { agentSurface } = JSON.parse(readFileSync(join(REPO_ROOT, 'nx.json'), 'utf8')).namedInputs;
+  for (const pattern of agentSurface) {
+    const path = pattern.replace('{workspaceRoot}/', '').replace('/**/*', '/deep/.x');
+    assert.equal(knuAgentSurface(REPO_ROOT, ['apps/web/x.ts', path]), true, pattern);
+  }
+  assert.equal(knuAgentSurface(REPO_ROOT, ['scripts/ci/agents/project.json']), true);
+  for (const path of [
+    '.github/workflows/ci.yml',
+    'scripts/ci/lanes/ci-plan.mjs',
+    'scripts/ci/agents-extra.mjs',
+    'docs/development/github/collaboration.md',
+    'apps/web/AGENTS.md',
+    'nx.json',
+  ])
+    assert.equal(knuAgentSurface(REPO_ROOT, [path]), false, path);
+  assert.equal(knuAgentSurface(REPO_ROOT, []), false);
+  // Each CI target that runs a policy suite, by the suite its command names.
+  const targets = {};
+  const { stdout } = spawnSync('git', ['-C', REPO_ROOT, 'ls-files', '-z', '*project.json'], {
+    encoding: 'utf8',
+  });
+  for (const path of stdout.split('\0').filter(Boolean)) {
+    const project = JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
+    for (const [name, { options }] of Object.entries(project.targets ?? {})) {
+      const suite = /run-repo-policy\.mjs --suite (\S+)/u.exec(options?.command ?? '')?.[1];
+      if (suite) (targets[suite] ??= []).push(`${project.name}:${name}`);
+    }
+  }
+  const sorted = (map) =>
+    Object.fromEntries(Object.entries(map).map(([suite, names]) => [suite, [...names].sort()]));
+  assert.deepEqual(sorted(KNU_SUITE_TARGETS), sorted(targets));
+});
