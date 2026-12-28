@@ -76,6 +76,25 @@ test.describe('Landing public experience', () => {
     expect(heroBox.y + heroBox.height).toBeGreaterThanOrEqual(844 + 96);
   });
 
+  for (const viewport of [
+    { width: 360, height: 640 },
+    { width: 390, height: 664 },
+  ]) {
+    test(`${viewport.width}×${viewport.height} 작은 첫 화면에도 고지 두 문장과 가입 행동이 있다`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      const hero = page.locator('#hero');
+      for (const words of [
+        '돔두리는 학교 공식 서비스가 아닙니다.',
+        '기숙사 배정·호실 선택을 보장하지 않습니다.',
+      ])
+        await expect(hero.getByText(words)).toBeInViewport({ ratio: 1 });
+      await expect(hero.locator('a[href="/signup"]')).toBeInViewport({ ratio: 1 });
+    });
+  }
+
   test('가입·로그인 행동은 44×44px 이상이고 keyboard focus에 2px 테두리가 생긴다', async ({
     page,
   }) => {
