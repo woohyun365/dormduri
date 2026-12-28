@@ -6,11 +6,16 @@ import { settingsPaths } from './settingsPaths';
 export type RecoveryEmailState =
   { readonly kind: 'none' } | { readonly kind: 'registered'; readonly address: string };
 
-/** What the hub reads about the member: the login address of GET /api/users/me and the recovery address. */
+/** The devices the account is logged in on (GET /api/auth/sessions): how many, and the name of the one in use. */
+export type SignedInDevices = { readonly count: number; readonly current?: string };
+
+/** What the hub reads about the member: the login address of GET /api/users/me, the recovery address and the devices. */
 export type SettingsAccount = {
   readonly email: string;
   /** Its own read: its phase while it runs, left out after it failed. */
   readonly recoveryEmail?: RecoveryEmailState | 'loading';
+  /** The logins of the account, its own read as well. */
+  readonly devices?: SignedInDevices | 'loading';
 };
 
 export type SettingsRow = {
@@ -44,6 +49,25 @@ function recoveryEmailValue(state: SettingsAccount['recoveryEmail']): string | n
   return state.kind === 'registered' ? state.address : settingsCopy.values.recoveryNone;
 }
 
+function devicesValue(
+  devices: SettingsAccount['devices'],
+  value: (devices: SignedInDevices) => string | undefined,
+): string | null | undefined {
+  if (!devices) return undefined;
+  return devices === 'loading' ? null : value(devices);
+}
+
+/** The device in use, beside the menu from lg; none when the list was not read or does not hold it. */
+export function thisDeviceRows(account: SettingsAccount | 'reading' | null): SettingsRow[] {
+  const value = devicesValue(
+    account === 'reading' ? 'loading' : account?.devices,
+    ({ current }) => current,
+  );
+  return value === undefined
+    ? []
+    : [{ key: 'thisDevice', label: settingsCopy.rows.thisDevice, value }];
+}
+
 // The hub's rows in order (Owner 2026-12-28): what the member signs in with, the pages of the account, then the legal
 // documents and the service's own information, and leaving the service last. `account` is null after the read failed:
 // every row still opens its page.
@@ -62,7 +86,14 @@ export function settingsRows(account: SettingsAccount | 'reading' | null) {
         href: accountPaths.recoveryEmail,
         value: recoveryEmailValue(reading ? 'loading' : member?.recoveryEmail),
       },
-      { key: 'devices', label: rows.devices, href: accountPaths.devices },
+      {
+        key: 'devices',
+        label: rows.devices,
+        href: accountPaths.devices,
+        value: devicesValue(reading ? 'loading' : member?.devices, ({ count }) =>
+          settingsCopy.values.devices(count),
+        ),
+      },
     ],
     info: [
       { key: 'terms', label: rows.terms, href: '/terms' },

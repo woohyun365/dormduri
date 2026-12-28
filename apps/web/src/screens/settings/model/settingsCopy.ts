@@ -17,6 +17,7 @@ export const settingsCopy = {
     password: '비밀번호 변경',
     recoveryEmail: '복구 이메일',
     devices: '로그인한 기기',
+    thisDevice: '이 기기',
     delete: '탈퇴하기',
     terms: '이용약관',
     privacy: '개인정보 처리방침',
@@ -24,6 +25,7 @@ export const settingsCopy = {
   },
   values: {
     recoveryNone: '등록하지 않음',
+    devices: (count: number) => `${count}대`,
   },
   logout: '로그아웃',
   loggingOut: '로그아웃하고 있어요.',

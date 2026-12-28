@@ -12,6 +12,7 @@ import type { SettingsAccount } from '../model/settingsRows';
 const account: SettingsAccount = {
   email: 'student@kangwon.ac.kr',
   recoveryEmail: { kind: 'registered', address: 'roommate@gmail.com' },
+  devices: { count: 3, current: 'Chrome · macOS' },
 };
 
 const meta = {
@@ -53,7 +54,7 @@ export const NoRecoveryEmail: Story = {
   },
 };
 export const RecoveryEmailUnread: Story = {
-  name: '복구 이메일을 읽지 못함',
+  name: '복구 이메일과 기기를 읽지 못함',
   args: { account: { status: 'ready', value: { email: account.email } } },
 };
 export const Loading: Story = { name: '불러오는 중', args: { account: { status: 'loading' } } };
