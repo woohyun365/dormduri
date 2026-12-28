@@ -23,8 +23,8 @@ import { GatedPage } from '@/components/GatedPage';
 // whose late answer could set the cookies again, and leaves for the landing page with a full load; a failure stays here and says so. The unread count's read
 // can run one as well and is not cut: the service ends the login whatever renews it meanwhile (AU-R106), so cookies from
 // such a late answer open nothing. The recovery address and
-// the devices each have their own read: their rows open their pages while those run and after they failed. The account box
-// waits for them only while their first attempts run: once one got no answer the box shows the rest, and its value when it
+// the devices each have their own read: their rows open their pages while those run and after they failed. The account rows
+// wait for them only while their first attempts run: once one got no answer the rows show the rest, and its value when it
 // comes.
 export default function SettingsPageClient() {
   const [logout, setLogout] = useState<LogoutState>('idle');

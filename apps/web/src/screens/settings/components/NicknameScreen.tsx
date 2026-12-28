@@ -56,8 +56,8 @@ export type NicknameFocusTarget = 'nickname' | 'result';
 
 // The nickname change (/me/nickname, PM-R14~R21, Owner 2026-12-28): the nickname now, large in its own field and changed
 // there, what it may be and the 30-day rule under it, and '바꾸기', which checks the nickname and then asks once more with
-// the 30 days before anything changes: the change cannot be undone for 30 days. '바꾸기' is never off (Owner 2026-12-09),
-// and what the check refuses shows at the field. A nickname that cannot change now (30 days not passed, a season
+// the 30 days before anything changes: the change cannot be undone for 30 days. '바꾸기' is off only while the
+// check runs (Owner 2026-12-29), and what the check refuses shows at the field. A nickname that cannot change now (30 days not passed, a season
 // registration holding it) shows why and when under it instead. A banned word is never repeated back (PM-R19).
 export function NicknameScreen({
   member,

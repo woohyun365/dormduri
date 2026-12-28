@@ -45,7 +45,7 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 | `components/BlocksScreen.tsx`            | 차단 목록: 펼치는 카드, 해제 확인, 결과                                   |
 | `components/RestrictedScreen.tsx`        | 정지 안내: 조치 내용, 이의 신청, 지금 할 수 있는 일                       |
 | `components/WithdrawalRequestScreen.tsx` | 정지된 회원의 탈퇴 요청: 확인할 내용, 동의, 보내기                        |
-| `components/RecordParts.tsx`             | 두 상세와 정지 안내가 함께 쓰는 이의 줄, '찾을 수 없음'                   |
+| `components/RecordParts.tsx`             | 두 상세가 함께 쓰는 이의 줄, '찾을 수 없음'                               |
 | `components/MoreRows.tsx`                | 더 보기: 실패 문구, 눌러서 온 첫 줄로 초점                                |
 | `model/safetyAnswers.ts`                 | API 답을 화면 값으로 바꿈, 조치마다의 이의 종류                           |
 | `model/restriction.ts`                   | 정지 안내의 값: 계정을 막은 조치 고르기, 이의의 상태, 함께 진행 중인 조치 |
