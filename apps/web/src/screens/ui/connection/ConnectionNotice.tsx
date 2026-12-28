@@ -1,9 +1,16 @@
-import type { Ref } from 'react';
+import type { CSSProperties, Ref } from 'react';
 import type { AuthPalette } from '../form';
 import { connectionCopy } from '../model/connectionCopy';
 
 /** `retrying`: it is asked again behind the page; `offered`: that has gone on for long, so the member may ask; `asking`: they did. */
 export type ConnectionPhase = 'retrying' | 'offered' | 'asking';
+
+/** `lifted`: `over` px above the bottom of the window; `tight`: in the middle of the window, over what is there. */
+type NoticePlace = {
+  readonly lifted: boolean;
+  readonly tight: boolean;
+  readonly over?: number;
+};
 
 const words = {
   retrying: connectionCopy.retrying,
@@ -28,7 +35,7 @@ export function ConnectionNotice({
   phase: ConnectionPhase;
   shown: boolean;
   onRetry: () => void;
-  place?: { readonly lifted: boolean; readonly tight: boolean };
+  place?: NoticePlace;
   ref?: Ref<HTMLDivElement>;
   palette?: AuthPalette;
 }) {
@@ -44,6 +51,11 @@ export function ConnectionNotice({
         data-lifted={place.lifted ? '' : undefined}
         data-tight={place.tight ? '' : undefined}
         data-shown={shown ? '' : undefined}
+        style={
+          place.over === undefined
+            ? undefined
+            : ({ '--notice-over': `${place.over}px` } as CSSProperties)
+        }
         className="notice font-auth pointer-events-none fixed inset-x-0 z-50 flex justify-center px-gutter-safe pb-safe-area print:hidden"
       >
         <div className="mb-6 flex min-h-target-primary max-w-full items-center gap-2.5 rounded-full bg-layer-notice focus-on-inverse px-4.5 py-2 text-body-sm font-medium text-fg-on-inverse depth-notice">
