@@ -63,6 +63,11 @@ it.each([
   expect(marked()).toBe(icon);
 });
 
+it('stands the notifications on the plain ground (Owner 2026-12-28)', () => {
+  openPage({ current: 'notifications' });
+  expect(screen.getByRole('main').closest('[data-palette]')).toHaveClass('bg-layer-plain');
+});
+
 it('gives the menu to no one who is not signed in, nor to a suspended member', () => {
   const { unmount } = openPage({
     current: 'support',

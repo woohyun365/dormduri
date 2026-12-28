@@ -11,10 +11,18 @@ const colorScheme: Record<AuthPalette, string> = {
   light: 'scheme-light',
 };
 
-export function authRootProps(palette: AuthPalette = 'auto') {
+/** What a page stands on: the grey under cards and panels, or white for a page whose parts have no boxes. */
+export type PageGround = 'basement' | 'plain';
+
+const grounds: Record<PageGround, string> = {
+  basement: 'bg-layer-basement',
+  plain: 'bg-layer-plain',
+};
+
+export function authRootProps(palette: AuthPalette = 'auto', ground: PageGround = 'basement') {
   return {
     'data-palette': palette,
-    className: `${colorScheme[palette]} bg-layer-basement font-auth break-keep text-fg-neutral text-pretty`,
+    className: `${colorScheme[palette]} ${grounds[ground]} font-auth break-keep text-fg-neutral text-pretty`,
   } as const;
 }
 

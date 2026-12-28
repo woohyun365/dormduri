@@ -11,6 +11,10 @@
     "layer-floating": {
       "$value": "{primitive.color.ink.0}"
     },
+    "layer-plain": {
+      "$value": "{primitive.color.ink.0}",
+      "$description": "The page of a screen whose parts stand without boxes (the notifications): white, and in the dark palette the same as layer-basement."
+    },
     "fg-neutral": {
       "$value": "{primitive.color.ink.950}"
     },
@@ -40,6 +44,34 @@
     },
     "brand-stroke": {
       "$value": "{primitive.color.ultramarine.500}"
+    },
+    "unread-weak": {
+      "$value": "{primitive.color.ultramarine.25}",
+      "$description": "The face of an unread notification. In the dark palette brand-weak is as dark as the window it would lie on."
+    },
+    "mark-inquiry": {
+      "$value": "{primitive.color.ultramarine.100}",
+      "$description": "The circle behind the picture of a notification about an inquiry, and of a kind this build does not know."
+    },
+    "mark-report": {
+      "$value": "{primitive.color.orange.100}",
+      "$description": "The same circle for a report."
+    },
+    "mark-measure": {
+      "$value": "{primitive.color.red.100}",
+      "$description": "The same circle for a measure and the result of an appeal."
+    },
+    "mark-positive": {
+      "$value": "{primitive.color.green.100}",
+      "$description": "The same circle for a measure taken back and for a chat, where the letter of the other member stands in it."
+    },
+    "mark-profile": {
+      "$value": "{primitive.color.violet.100}",
+      "$description": "The same circle for a nickname or a profile."
+    },
+    "fg-on-mark-positive": {
+      "$value": "{primitive.color.green.800}",
+      "$description": "The letter on mark-positive."
     },
     "annotation-marker": {
       "$description": "Highlighter ink in a depicted screenshot (a hand-marked checklist). Same in every palette.",

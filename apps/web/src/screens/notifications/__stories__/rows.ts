@@ -28,7 +28,7 @@ export const rows: NotificationRow[] = [
     subject: '프로필 · 바쁜수달님 신고',
     sender: '돔두리',
     at: '12월 23일',
-    day: 'yesterday',
+    day: 'week',
     unread: true,
   },
   {
