@@ -52,7 +52,8 @@ export function nightLook(at: NightProgress): SceneLook {
     ...room,
     // The room is lit while it stands; as it leaves, its words cross the window and need their shade.
     scrim: room ? room.scrim + (1 - room.scrim) * at.passing : 1 + before * 0.2,
-    dim: before * 0.62 + items * 0.4,
+    // The line under the cards crosses the lit bears on a narrow phone: any lighter and it falls under 4.5:1.
+    dim: before * 0.62 + items * 0.48,
     cloud: at.stepsSeen ? 0 : at.passing,
     zoom: steps === null ? 0 : smooth(0, 0.13, steps),
     sky: steps === null ? smooth(0, 0.12, at.stepsEnter) : smooth(0.06, 0.13, steps),
