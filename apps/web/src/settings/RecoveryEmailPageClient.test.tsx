@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { recall, tellSession } from '@/auth/pageMemory';
+import { accountMenuCopy } from '@/screens/account';
 import { recoveryEmailCopy as copy } from '@/screens/settings/model/settingsCopy';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { signedIn } from '@/test/member-bff';
@@ -115,6 +116,18 @@ describe('RecoveryEmailPageClient', () => {
       { call: ASK, body: { email: NEW, consent: true } },
       { call: SAVE, body: { email: NEW, code: CODE } },
     ]);
+  });
+
+  it('stands in the account menu under its own title, also while no address is kept', async () => {
+    await open({ [READ]: [none] });
+    const menu = within(screen.getByRole('navigation', { name: accountMenuCopy.name }));
+    expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      accountMenuCopy.password,
+      copy.title,
+      accountMenuCopy.devices,
+      accountMenuCopy.delete,
+    ]);
+    expect(menu.getByRole('link', { current: 'page' })).toHaveAccessibleName(copy.title);
   });
 
   it('asks for the consent before a first address is sent anywhere', async () => {

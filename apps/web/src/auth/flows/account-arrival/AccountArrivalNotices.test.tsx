@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { forgetPageMemory } from '@/notices/shown/shownNotices';
-import { bundle, closedRecord, later, notice, stubNotices } from '@/notices/test-support/noticeBff';
+import { bundle, notice, stubNotices } from '@/notices/test-support/noticeBff';
 import { arrivalCopy } from '@/screens/account';
 import AccountArrivalPageClient from './AccountArrivalPageClient';
 
@@ -13,7 +13,6 @@ vi.mock('next/image', () => ({
 vi.mock('@/auth/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/auth/hooks')>()),
   useAuthSession: vi.fn(),
-  leaveForLanding: vi.fn(),
 }));
 
 type Session = ReturnType<typeof useAuthSession>;
@@ -95,24 +94,5 @@ describe('the notices of the arrival page', () => {
     rerender(<AccountArrivalPageClient />);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(bff.records()).toBe(1);
-  });
-
-  it('cuts the record read before the logout, and reads it again when the logout failed', async () => {
-    const logout = later<{ body: unknown }>();
-    const never = new Promise<never>(() => undefined);
-    const bff = stubNotices({
-      banner: [bundle([notice('a')])],
-      closed: [never, closedRecord()],
-      others: { 'POST /api/auth/logout': [logout.promise] },
-    });
-    render(<AccountArrivalPageClient />);
-    await vi.waitFor(() => expect(bff.records()).toBe(1));
-    press(arrivalCopy.logout);
-    expect(bff.signalOf('closed')?.aborted).toBe(true);
-    expect(bff.calls.at(-1)?.call).toBe('POST /api/auth/logout');
-
-    logout.answer({ body: { success: false } });
-    expect(await screen.findByText('공지 a')).toBeInTheDocument();
-    expect(bff.records()).toBe(2);
   });
 });

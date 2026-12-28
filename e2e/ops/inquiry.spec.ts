@@ -26,13 +26,16 @@ const DRAFT = '쓰던 글';
 
 const row = (page: Page, line: string) =>
   page.getByRole('main').getByRole('link', { name: new RegExp(line, 'u') });
+/** The bell: a link on the inbox, a button that opens a window on the other pages of a wide window. */
+const bell = (page: Page, name: string) => {
+  const bar = page.getByRole('banner');
+  return bar
+    .getByRole('link', { name, exact: true })
+    .or(bar.getByRole('button', { name, exact: true }));
+};
 const unread = (page: Page, count: number) =>
-  page
-    .getByRole('banner')
-    .getByRole('link', { name: `${activityCopy.notifications}, ${activityCopy.unread(count)}` });
-
-const noneUnread = (page: Page) =>
-  page.getByRole('banner').getByRole('link', { name: activityCopy.notifications, exact: true });
+  bell(page, `${activityCopy.notifications}, ${activityCopy.unread(count)}`);
+const noneUnread = (page: Page) => bell(page, activityCopy.notifications);
 
 /** Answers the inquiry the operator has open. */
 async function answer(operator: Page, body: string, next: string, done: string) {
@@ -61,16 +64,23 @@ test('an answered inquiry reaches the member in the open inbox, and after a lost
   await page.getByRole('option', { name: supportCategoryLabels.BUG }).click();
   await page.getByLabel(inquiryFormCopy.subject, { exact: true }).fill(INQUIRY.subject);
   await page.getByLabel(inquiryFormCopy.body, { exact: true }).fill(INQUIRY.body);
+  // The inquiry's page opens after the send, and with it the receipt is read (notification-inbox.md NI-R19).
+  const seen = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/notifications/read-target',
+  );
   await page.getByRole('button', { name: inquiryFormCopy.submit, exact: true }).click();
   await expect(page.getByText(inquiryDetailCopy.sent)).toBeVisible();
+  expect((await seen).ok()).toBe(true);
   const inquiryId = new URL(page.url()).pathname.split('/').at(-1)!;
   await page.goto(servicePaths.inquiries);
   await expect(page.getByRole('heading', { level: 1, name: inquiriesCopy.title })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: INQUIRY.subject })).toBeVisible();
 
   const connection = await openConnectedScreen(page, servicePaths.notifications);
-  await expect(row(page, notificationKindLines.SUPPORT_TICKET_CREATED)).toBeVisible();
-  await expect(unread(page, 1)).toBeVisible();
+  const received = row(page, notificationKindLines.SUPPORT_TICKET_CREATED);
+  await expect(received).toBeVisible();
+  await expect(received).not.toContainText(notificationCopy.unread);
+  await expect(noneUnread(page)).toBeVisible();
 
   const operatorContext = await openRecordedContext('operator', { baseURL: BACKOFFICE_WEB_URL });
   const operator = await loginOperator(operatorContext, 'operator-support');

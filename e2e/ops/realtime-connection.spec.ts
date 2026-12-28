@@ -3,7 +3,8 @@ import {
   realtimeDisconnectEventSchema,
   realtimeDisconnectReasonSchema,
 } from '@repo/shared/realtime';
-import { arrivalCopy } from '@web/screens/account/model/arrivalCopy';
+import { settingsCopy } from '@web/screens/settings/model/settingsCopy';
+import { servicePaths } from '@web/screens/ui/model/servicePaths';
 import { loginOnScreen } from '../support/auth-accounts';
 import { createOpsMember } from '../support/ops-members';
 import {
@@ -41,7 +42,8 @@ test('the server ends a member connection when the member logs out in another ta
   expect(sockets).toEqual([`${new URL(socketOrigin).host}/socket.io/`]);
   await waitForTicketsUsed(member.email);
 
-  await account.getByRole('button', { name: arrivalCopy.logout, exact: true }).click();
+  await account.goto(servicePaths.settings);
+  await account.getByRole('button', { name: settingsCopy.logout, exact: true }).click();
   await expect.poll(async () => (await realtimeEvents(connected)).length).toBe(3);
   const [, told, closed] = await realtimeEvents(connected);
   expect(told!.event).toBe(REALTIME_DISCONNECT_EVENT);

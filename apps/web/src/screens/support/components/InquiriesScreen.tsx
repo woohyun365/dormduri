@@ -9,7 +9,7 @@ import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useNextRowFocus } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
+import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiriesCopy, supportCopy } from '../model/supportCopy';
 import type { InquiryPage } from '../model/supportRows';
 import { InquiryRows } from './InquiryRows';
@@ -40,10 +40,9 @@ export function InquiriesScreen({
 }) {
   return (
     <ActivityPage
-      current="support"
+      current="inquiries"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={[crumbs.support]}
       palette={palette}
       title={inquiriesCopy.title}
       headerAction={

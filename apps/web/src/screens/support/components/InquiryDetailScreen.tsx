@@ -136,7 +136,7 @@ export function InquiryDetailScreen({
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
     <ActivityPage
-      current="support"
+      current="inquiries"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
       back={[crumbs.support, { href: serviceRoute(servicePaths.inquiries), label: copy.back }]}

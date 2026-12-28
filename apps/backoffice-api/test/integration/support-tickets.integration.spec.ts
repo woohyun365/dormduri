@@ -527,6 +527,24 @@ describe('backoffice support tickets', () => {
       ]);
     });
 
+    // The member's page marks its notifications read up to these times (notification-inbox.md NI-R19).
+    it('stamps the notifications with the times the inquiry shows', async () => {
+      const ticketId = await ticket();
+      await reply(ticketId).expect(200);
+      await resolve(ticketId).expect(200);
+      const times = async (table: string, where: string) => {
+        const { rows } = await sandbox.admin.query<{ createdAt: Date }>(
+          `SELECT "createdAt" FROM ${sandbox.table(table)} WHERE ${where} ORDER BY "createdAt", "id"`,
+          [ticketId],
+        );
+        return rows.map(({ createdAt }) => createdAt);
+      };
+      expect(await times('UserNotification', '"targetId" = $1')).toEqual([
+        ...(await times('SupportTicketMessage', `"ticketId" = $1 AND "senderType" = 'OPERATOR'`)),
+        (await row(ticketId)).closedAt,
+      ]);
+    });
+
     it.each([
       ['the member wrote again', 'member'],
       ['another operator answered', 'operator'],

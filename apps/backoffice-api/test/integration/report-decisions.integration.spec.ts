@@ -191,6 +191,29 @@ describe('backoffice report decisions', () => {
     },
   );
 
+  // The member's page marks its notifications read up to these times (notification-inbox.md NI-R19).
+  it('stamps the notifications with the times the report and the measure show', async () => {
+    const target = await participant();
+    const { reportId, reporterUserId } = await reportOn(target);
+    const body = await act(reportId, action(step('WARNING', 'MINOR')));
+
+    const [resolved] = await notificationsOf(reporterUserId);
+    expect(resolved).toMatchObject({
+      kind: 'REPORT_RESOLVED',
+      createdAt: new Date(body.closedAt!),
+    });
+    const sanction = await data.db.sanction.findFirstOrThrow({
+      where: { targetUserId: target.userId },
+    });
+    expect(await notificationsOf(target.userId)).toMatchObject([
+      {
+        kind: 'ENFORCEMENT_APPLIED',
+        targetId: `sanction.${sanction.id}`,
+        createdAt: sanction.createdAt,
+      },
+    ]);
+  });
+
   it('suspends the reported member and records every part of it together', async () => {
     const target = await participant();
     const session = await data.db.authSession.create({

@@ -11,7 +11,7 @@ export {
 } from './components/WithdrawalRequestScreen';
 export { withdrawalCopy } from './model/restrictedCopy';
 export { leadingRestriction, toRestriction, toRestrictionSummary } from './model/restriction';
-export { blocksCopy, measureLabels, reportTitle } from './model/safetyCopy';
+export { blocksCopy, measureLabels } from './model/safetyCopy';
 export {
   toBlockRow,
   toMeasureDetail,

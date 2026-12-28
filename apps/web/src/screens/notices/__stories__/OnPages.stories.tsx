@@ -74,8 +74,6 @@ function Arrival({
   const endWindow = () => setWindowRows([]);
   return (
     <ArrivalScreen
-      logout="idle"
-      onLogout={fn()}
       palette={palette}
       revisionNotices={revisionNotices}
       topNotice={(inner) => (

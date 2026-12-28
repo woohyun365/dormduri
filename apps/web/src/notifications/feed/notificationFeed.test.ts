@@ -13,9 +13,12 @@ vi.mock('@/realtime/realtimeConnection', () => ({
     return connection;
   },
 }));
-vi.mock('../api/notificationsApi', () => ({ notificationsApi: { unreadCount: vi.fn() } }));
+vi.mock('../api/notificationsApi', () => ({
+  notificationsApi: { unreadCount: vi.fn(), markTargetRead: vi.fn() },
+}));
 
 const readCount = vi.mocked(notificationsApi.unreadCount);
+const markTarget = vi.mocked(notificationsApi.markTargetRead);
 const counted = (unreadCount: number) => ({ ok: true as const, data: { unreadCount } });
 const occurredAt = '2026-12-22T01:00:00.000Z';
 const notification = {
@@ -149,6 +152,36 @@ describe('createNotificationFeed', () => {
     feed.refreshCount();
     await settle();
     expect(feed.unreadCount()).toBe(0);
+  });
+
+  it('reads the count again and tells the lists once a page marked what it shows', async () => {
+    const seen = { target: { type: 'REPORT', id: 'r1' }, through: occurredAt } as const;
+    const marked = (updatedCount: number) => ({
+      ok: true as const,
+      data: { updatedCount, readAt: occurredAt },
+    });
+    const feed = followed();
+    const told = vi.fn();
+    feed.onSeen(told);
+    await settle();
+    readCount.mockClear();
+
+    markTarget.mockResolvedValueOnce(marked(1));
+    await expect(feed.markSeen(seen)).resolves.toBe(true);
+    expect(markTarget).toHaveBeenCalledExactlyOnceWith(seen);
+    expect(readCount).toHaveBeenCalledOnce();
+    expect(told).toHaveBeenCalledOnce();
+    await settle();
+
+    // Nothing was unread there.
+    markTarget.mockResolvedValueOnce(marked(0));
+    await expect(feed.markSeen(seen)).resolves.toBe(true);
+    markTarget.mockRejectedValueOnce(new TypeError('offline'));
+    await expect(feed.markSeen(seen)).resolves.toBe(false);
+    markTarget.mockResolvedValueOnce({ ok: false, status: 503 });
+    await expect(feed.markSeen(seen)).resolves.toBe(false);
+    expect(readCount).toHaveBeenCalledOnce();
+    expect(told).toHaveBeenCalledOnce();
   });
 
   it('gives the connection back a minute after the tab is hidden and reads again on return', async () => {

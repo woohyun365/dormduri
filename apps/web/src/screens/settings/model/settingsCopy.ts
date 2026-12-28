@@ -115,13 +115,11 @@ export const nicknameCopy = {
   },
 } as const;
 
-// The member's own hub the bar's person icon opens (Owner 2026-12-16): the profile, the activity pages with the data
-// request beside the help center, and the safety pages.
+// The member's own hub the bar's person icon opens (Owner 2026-12-16): the profile, the blocks and the data request.
 export const meCopy = {
   title: '내 정보',
   load: loadCopy('프로필을'),
   profileLink: '내 프로필',
-  sections: { activity: '내 활동', safety: '안전' },
   request: '내 정보 열람·정정 요청',
   requestNote: '고객센터 문의로 접수해요.',
 } as const;

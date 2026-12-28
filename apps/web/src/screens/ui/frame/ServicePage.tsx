@@ -12,24 +12,29 @@ import { PageTrail, type Crumb } from './PageTrail';
 import { ServiceBar, serviceBarWidth } from './ServiceBar';
 import { useStandingNotice } from './standingNotice';
 
-// The service pages' frames (Owner OUX-Q10: frame A).
-// - menu (frame A, frame K grown for lists): from lg the activity menu stands left of the page column, the two as one
-//   centered group; below lg the menu is not drawn.
+// The service pages' frames.
+// - menu: the help center's menu over the title, and from lg on its line at the right end (Owner 2026-12-28). From lg the
+//   page is as wide as the bar and its parts stand in the second column, right of the room the help center keeps for the
+//   topics of its questions.
 // - single: one column as narrow as the account card, no menu, for a page someone not logged in opens
 //   (the help center home, the notices).
-// A detail page can give the list it belongs to (Owner OUX-Q16): from 2xl that list stands between the menu and the
-// page, with the open row marked, and the group grows by the list's width; below 2xl it is not drawn.
-export type ServicePageLayout = 'menu' | 'single';
+// - reading: one column of the reading width, no menu, for a member's page that stands alone (the notifications) or under
+//   another (an inquiry).
+// A detail page can give the list it belongs to (Owner OUX-Q16): from 2xl that list stands left of the page, with the open
+// row marked, and the group grows by the list's width; below 2xl it is not drawn.
+export type ServicePageLayout = 'menu' | 'single' | 'reading';
 
 const widths: Record<ServicePageLayout, string> = {
   menu: 'max-w-reading lg:max-w-246',
   single: 'max-w-110',
+  reading: 'max-w-reading',
 };
 
-// The menu (w-56) or nothing, the list (w-96) and the page column, with gap-10 between them.
+// The list (w-96) and the page column, with gap-10 between them. A page of the menu is no detail page.
 const withListWidths: Record<ServicePageLayout, string> = {
-  menu: '2xl:max-w-352',
+  menu: '',
   single: '2xl:max-w-216',
+  reading: '2xl:max-w-286',
 };
 
 /** The pages above this one, over the title, or for a page with none an arrow before it, back in history. */
@@ -53,7 +58,7 @@ export function ServicePage({
   children,
 }: {
   layout: ServicePageLayout;
-  /** The activity menu, drawn from lg in the menu layout. */
+  /** The help center's menu, drawn in the menu layout. */
   menu?: ReactNode;
   barActions?: ReactNode;
   /** Where the logo goes; each frame names it, as HomeLink asks (#1294). */
@@ -102,13 +107,17 @@ export function ServicePage({
       </PageTitleFocus>
       <div className="flex-1 px-gutter py-8 lg:px-10 lg:py-12">
         <div className={`mx-auto flex w-full gap-10 ${width}`}>
-          {withMenu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}
           {listPane ? <div className="hidden w-96 shrink-0 2xl:block">{listPane}</div> : null}
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="relative flex min-w-0 flex-1 flex-col gap-4">
+            {withMenu ? (
+              <div className="-mt-3 lg:absolute lg:-top-1 lg:right-0 lg:mt-0">{menu}</div>
+            ) : null}
             {typeof back === 'object' ? <PageTrail trail={back} /> : null}
             <PageTitleFocus value={focusTitle}>
               <main className="flex flex-col gap-6">
-                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+                <div
+                  className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-3 ${withMenu ? 'lg:pr-80' : ''}`}
+                >
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="relative flex items-start">
                       {back === true ? (
@@ -139,9 +148,15 @@ export function ServicePage({
                       <p className="text-body text-fg-muted">{description}</p>
                     ) : null}
                   </div>
-                  {headerAction}
+                  {withMenu ? null : headerAction}
                 </div>
-                {children}
+                {/* One element with or without the menu, so the page's own parts stay when the menu comes or goes. */}
+                <div className={withMenu ? 'flex flex-col gap-6 lg:pl-66' : 'contents'}>
+                  {withMenu && headerAction ? (
+                    <div className="flex justify-end">{headerAction}</div>
+                  ) : null}
+                  {children}
+                </div>
               </main>
             </PageTitleFocus>
           </div>
