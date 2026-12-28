@@ -129,8 +129,14 @@ describe('인증 화면의 살아 있는 그림', () => {
     render(
       <>
         <ArtPanel band />
-        <FormField label="이메일" autoComplete="username" />
-        <FormField label="비밀번호" type="password" autoComplete="current-password" />
+        <FormField label="이메일" value="" onChange={() => {}} autoComplete="username" />
+        <FormField
+          label="비밀번호"
+          value=""
+          onChange={() => {}}
+          type="password"
+          autoComplete="current-password"
+        />
       </>,
     );
     await settle();
