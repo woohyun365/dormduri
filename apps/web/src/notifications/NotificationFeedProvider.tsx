@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useState, type ReactNode } from 'react';
+import { NotificationWindowContext } from '@/screens/ui/nav/notificationWindow';
 import type { NotificationFeed } from './feed/notificationFeed';
 
 type LoadFeed = () => Promise<NotificationFeed>;
@@ -20,8 +21,11 @@ function loadOnce(): LoadFeed {
     ));
 }
 
+const loadWindow = () => import('./NotificationWindow').then((module) => module.NotificationWindow);
+
 // Stands in the root layout so one connection serves every page of the document. The feed and the websocket client load
-// with the first signed-in page that follows it, so the landing, legal and login pages never fetch them.
+// with the first signed-in page that follows it, so the landing, legal and login pages never fetch them. The window under
+// the bell loads with the first press of the bell.
 export function NotificationFeedProvider({
   load,
   children,
@@ -31,5 +35,9 @@ export function NotificationFeedProvider({
   children: ReactNode;
 }) {
   const [loadFeed] = useState<LoadFeed>(() => load ?? loadOnce());
-  return <NotificationFeedContext value={loadFeed}>{children}</NotificationFeedContext>;
+  return (
+    <NotificationFeedContext value={loadFeed}>
+      <NotificationWindowContext value={loadWindow}>{children}</NotificationWindowContext>
+    </NotificationFeedContext>
+  );
 }

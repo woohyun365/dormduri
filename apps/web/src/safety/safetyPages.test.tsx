@@ -2,10 +2,14 @@ import type { EnforcementNotice, ReportDetail, ReportListItem } from '@repo/safe
 import type { SupportTicketResponse } from '@repo/shared/support';
 import type { BlockListItem } from '@repo/shared/social-safety/block';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
+import { tellSession } from '@/auth/pageMemory';
+import { fakeFeed } from '@/notifications/test-support/fakeFeed';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import InquiryDetailPageClient from '@/support/InquiryDetailPageClient';
+import { signedIn } from '@/test/member-bff';
 import BlocksPageClient from './BlocksPageClient';
 import MeasureDetailPageClient from './MeasureDetailPageClient';
 import RecordsPageClient from './RecordsPageClient';
@@ -205,6 +209,59 @@ describe('one record', () => {
       'href',
       '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=sanction.e1',
     );
+  });
+
+  // Whichever way the member came to it (notification-inbox.md NI-R19).
+  it('marks the notifications of the record read, up to what the page shows', async () => {
+    const ended = {
+      ...measure('sanction.e2', 1),
+      closure: 'REVOKED' as const,
+      appeal: null,
+    };
+    stubBff({
+      'GET /api/reports/r1': [ok({ report: reportDetail })],
+      'GET /api/enforcements/sanction.e1': [
+        ok({ notice: { ...measure('sanction.e1', 1), appeal: null } }),
+      ],
+      'GET /api/enforcements/sanction.e2': [ok({ notice: ended })],
+    });
+    const feed = fakeFeed(1);
+    const marks = async (record: ReactElement) => {
+      feed.markSeen.mockClear();
+      const { unmount } = render(record, { wrapper: feed.wrapper });
+      await waitFor(() => expect(feed.markSeen).toHaveBeenCalledOnce());
+      unmount();
+      return feed.markSeen.mock.calls;
+    };
+    expect(await marks(<ReportDetailPageClient id="r1" />)).toEqual([
+      [{ target: { type: 'REPORT', id: 'r1' }, through: at(3) }],
+    ]);
+    expect(await marks(<MeasureDetailPageClient id="sanction.e1" />)).toEqual([
+      [{ target: { type: 'ENFORCEMENT', id: 'sanction.e1' }, through: at(1) }],
+    ]);
+    expect(await marks(<MeasureDetailPageClient id="sanction.e2" />)).toEqual([
+      [{ target: { type: 'ENFORCEMENT', id: 'sanction.e2' }, through: '9999-12-31T23:59:59.999Z' }],
+    ]);
+  });
+
+  it('marks nothing with what the tab kept until the service has answered', async () => {
+    act(() => tellSession(signedIn() as Parameters<typeof tellSession>[0]));
+    const slow = Promise.withResolvers<ReturnType<typeof ok>>();
+    stubBff({ 'GET /api/reports/r1': [ok({ report: reportDetail }), slow.promise] });
+    const feed = fakeFeed(1);
+    const title = { level: 1, name: '프로필 · 프로필 r1 신고' };
+    const first = render(<ReportDetailPageClient id="r1" />, { wrapper: feed.wrapper });
+    await screen.findByRole('heading', title);
+    await waitFor(() => expect(feed.markSeen).toHaveBeenCalledOnce());
+    first.unmount();
+
+    feed.markSeen.mockClear();
+    render(<ReportDetailPageClient id="r1" />, { wrapper: feed.wrapper });
+    expect(await screen.findByRole('heading', title)).toBeVisible();
+    await act(async () => undefined);
+    expect(feed.markSeen).not.toHaveBeenCalled();
+    await act(async () => slow.resolve(ok({ report: reportDetail })));
+    await waitFor(() => expect(feed.markSeen).toHaveBeenCalledOnce());
   });
 
   it("reads a record that is gone or another member's as not found, and any other failure as one to try again", async () => {

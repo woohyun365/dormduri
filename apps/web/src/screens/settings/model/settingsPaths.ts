@@ -1,10 +1,9 @@
 import { servicePaths } from '../../ui/model/servicePaths';
 
-// The settings hub and the pages it opens that are new with it. The account pages it links keep their addresses (Owner
-// 2026-12-16: /account/password, /account/devices, /account/delete stay as they are).
+// The settings hub and the pages it opens that are new with it. The account pages it links are
+// in accountPaths.
 export const settingsPaths = {
   hub: servicePaths.settings,
-  recoveryEmail: '/settings/recovery-email',
   about: '/settings/about',
   licenses: '/settings/about/licenses',
 } as const;

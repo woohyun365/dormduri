@@ -9,6 +9,8 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 - 고객센터 홈(`/support`)과 FAQ(`/support/faq`·`/support/faq/[id]`)는 로그인 없이 엽니다. 내 문의(`/support/inquiries`), 작성
   (`/support/inquiries/new`), 상세(`/support/inquiries/[id]`)는 로그인한 회원만 엽니다.
+- 회원이 여는 홈과 내 문의에는 신고·제재 기록과 함께 고객센터 메뉴가 있습니다. 문의 하나의 위 경로는 '고객센터 › 내 문의 ›'입니다
+  ([회원 머리](../README.md#회원-머리)).
 - 홈은 FAQ를 먼저, 문의하는 길을 다음에 둡니다. 회원에게는 작성 단추와 최근 문의 셋을, 로그인하지 않은 사람에게는 FAQ 뒤에
   '찾는 답이 없나요?' 목록으로 로그인하고 문의하는 길과 메일로 문의하는 길(로그인할 수 없는 사람)을 보입니다. 재동의를
   기다리는 회원은 문의 목록 대신 메일로 문의하는 길을 봅니다. FAQ 화면도 끝에 같은 목록을 두고, 회원에게는 작성 화면만 보입니다.
@@ -84,7 +86,8 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 - 다시 읽기(`hooks/useOpenRead.ts`)는 한 번에 하나이고, 그 사이의 신호는 모아서 끝난 뒤 한 번만 더 읽습니다. 보내는 일과 겹친 읽기의 답은
   버리고 다시 읽어, 방금 보낸 글이 사라지지 않습니다. 쓰던 칸은 위에 글이 붙어도 화면의 같은 자리에 둡니다
   ([`drawAroundBox`](../ui/form/drawAroundBox.ts)).
-- 열어 둔 상세에 온 알림도 알림함에서는 안 읽음으로 남습니다. 읽음은 알림함에서 누를 때 바뀝니다.
+- 상세가 보여 준 소식까지의 알림은 읽음이 됩니다(`NI-R19`, [notifications](../../notifications/README.md#규칙)). 열어 둔 상세에 새로 온 소식도 화면에
+  나타나면 읽음입니다.
 - 홈과 FAQ는 누구도 다른 화면으로 보내지 않습니다. session 확인이 끝날 때까지는 server가 본 로그인 cookie가 어느 모양을 그릴지
   정하고(`server/mayBeSignedIn.ts`), 회원의 문의는 확인이 끝난 뒤에만 읽습니다([`useOpenPageVisitor`](../../hooks/useOpenPageVisitor.ts)).
 - BFF 호출은 [Web auth](../../auth/README.md)의 `signedInRequest`입니다. BFF가 `Retry-After` header를 넘기지 않아 한도 거절의 시각은

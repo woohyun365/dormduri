@@ -4,34 +4,26 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { activityCopy } from '../model/activityCopy';
 import { servicePaths } from '../model/servicePaths';
-import { ActivityMenu, type MenuPage } from './ActivityMenu';
+import { ActivityMenu } from './ActivityMenu';
 
-const every = {
-  notifications: true,
-  notices: true,
-  support: true,
-  records: true,
-  blocks: true,
-} satisfies Record<MenuPage, true>;
 const hasPage = (path: string) => existsSync(join(process.cwd(), 'src', 'app', path, 'page.tsx'));
 
 describe('ActivityMenu', () => {
-  it('opens each activity page the app has, and none it does not have', () => {
-    render(<ActivityMenu current="notices" />);
+  it('opens the help center, the inquiries and the records, whose pages the app has', () => {
+    render(<ActivityMenu current="inquiries" />);
     const links = within(
       screen.getByRole('navigation', { name: activityCopy.menuName }),
     ).getAllByRole('link');
+    const paths = links.map((link) => link.getAttribute('href') ?? '');
 
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(
-      (Object.keys(every) as MenuPage[]).map((page) => servicePaths[page]).filter(hasPage),
-    );
+    expect(paths).toEqual([servicePaths.support, servicePaths.inquiries, servicePaths.records]);
+    expect(paths.filter((path) => !hasPage(path))).toEqual([]);
   });
 
-  it('draws the heading of a group only with a page in it', () => {
-    render(<ActivityMenu current="notices" />);
-    const safety = [servicePaths.records, servicePaths.blocks].some(hasPage);
-
-    expect(screen.getByText(activityCopy.heading)).toBeInTheDocument();
-    expect(screen.queryAllByText(activityCopy.safetyHeading)).toHaveLength(safety ? 1 : 0);
+  it('marks the page the member is on, and no other', () => {
+    render(<ActivityMenu current="inquiries" />);
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName(
+      activityCopy.inquiries,
+    );
   });
 });

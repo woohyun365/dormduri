@@ -17,9 +17,11 @@ import { useMember } from './hooks/useMember';
 import { recoveryEmailKeep } from './keptReads';
 import { GatedPage } from '@/components/GatedPage';
 
-// The settings hub's controller (/settings). Logging out is the arrival screen's: it cuts a session check still
-// running and the reads that can run one (the notices', the recovery address's), whose late answer could set the cookies
-// again, and leaves for the landing page with a full load; a failure stays here and says so. The recovery address has its
+// The settings hub's controller (/settings). The one place to log out (Owner 2026-12-28): it cuts a session check
+// still running and the reads that can run one (the notices', the recovery address's), whose late answer could set the
+// cookies again, and leaves for the landing page with a full load; a failure stays here and says so. The unread count's read
+// can run one as well and is not cut: the service ends the login whatever renews it meanwhile (AU-R106), so cookies from
+// such a late answer open nothing. The recovery address has its
 // own read: its row opens its page while that runs and after it failed.
 export default function SettingsPageClient() {
   const { session, page, member, retry } = useMember(settingsPaths.hub);

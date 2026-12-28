@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { recall, remember, type Keep } from '@/auth/pageMemory';
 import type { NotificationFeed } from '@/notifications/feed/notificationFeed';
 import { useFeedCount, useNotificationFeed } from '@/notifications/hooks/useNotificationFeed';
+import { useSeenTarget } from '@/notifications/hooks/useSeenTarget';
+import type { SeenTarget } from './seenTargets';
 import { useMemoryLogin } from './usePageRead';
 
 const countKeep: Keep<number> = { name: 'unread' };
@@ -19,7 +21,12 @@ export function useLastCount(feed: NotificationFeed | null): number | null {
   return count ?? (last.login === login ? last.count : null);
 }
 
-/** The unread count for the bar and the menu of a signed-in page; 0 until it is known. */
-export function useUnreadNotifications(signedIn: boolean): number {
-  return useLastCount(useNotificationFeed(signedIn)) ?? 0;
+/**
+ * The unread count for the bar of a signed-in page; 0 until it is known. A page of one thing that has notifications gives
+ * what it shows of it, and those notifications are read.
+ */
+export function useUnreadNotifications(signedIn: boolean, seen: SeenTarget | null = null): number {
+  const feed = useNotificationFeed(signedIn);
+  useSeenTarget(feed, seen);
+  return useLastCount(feed) ?? 0;
 }

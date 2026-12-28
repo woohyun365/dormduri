@@ -3,7 +3,14 @@ import type {
   ReceivedNotificationListResponse,
 } from '@repo/notifications-contract';
 import { describe, expect, it } from 'vitest';
-import { rereadLimit, withAllRead, withArrival, withNextPage, withReread } from './inboxPages';
+import {
+  needsReread,
+  rereadLimit,
+  withAllRead,
+  withArrival,
+  withNextPage,
+  withReread,
+} from './inboxPages';
 
 // Item n was made at minute n, so a list goes from a high number to a low one.
 const item = (minute: number, id = `n${minute}`) => ({
@@ -61,6 +68,57 @@ describe('the inbox pages', () => {
       expect(withArrival(lines([row]), answer(4, 'a')).items).toEqual([
         { ...answer(4, 'a'), line: { count: 1, report: null } },
       ]);
+  });
+
+  it('counts from one again over a row the member just pressed', () => {
+    const line = { count: 2, report: null };
+    const read = lines([{ ...answer(2, 'a'), line }]);
+    const [top] = withArrival(read, answer(4, 'a'), new Set(['n2'])).items;
+    expect(top).toMatchObject({ id: 'n4', readAt: null, line: { count: 1 } });
+  });
+
+  it('asks the service again for what an arrival does not tell', () => {
+    const received = {
+      ...item(3),
+      kind: 'REPORT_RECEIVED' as const,
+      target: { type: 'REPORT' as const, id: 'r' },
+      payload: { status: 'RECEIVED' as const, occurredAt: item(3).createdAt },
+      sender: { type: 'SYSTEM' as const, displayName: '돔두리' },
+      subject: null,
+    };
+    const resolved = {
+      ...received,
+      ...item(5),
+      kind: 'REPORT_RESOLVED' as const,
+      payload: {
+        status: 'RESOLVED' as const,
+        outcome: 'NO_ACTION' as const,
+        occurredAt: item(5).createdAt,
+      },
+    };
+    const report = { targetType: 'PROFILE', targetLabel: '바쁜 수달님' };
+    const readRow = { readAt: item(4).createdAt };
+    // A report whose name no row has.
+    expect(needsReread(lines([]), received)).toBe(true);
+    expect(needsReread(lines([received]), resolved)).toBe(true);
+    const named = { ...received, ...readRow, line: { count: 1, report } };
+    expect(needsReread(lines([named]), resolved)).toBe(false);
+    // Answers may be under a row that tells of something else.
+    const closed = { ...answer(4, 'a'), kind: 'SUPPORT_TICKET_RESOLVED' as const };
+    const other = lines([
+      { ...closed, payload: { status: 'RESOLVED', occurredAt: closed.createdAt } },
+    ]);
+    expect(needsReread(other, answer(5, 'a'))).toBe(true);
+    expect(needsReread(lines([{ ...other.items[0]!, ...readRow }]), answer(5, 'a'))).toBe(false);
+    // Another tab or device may have read the row since.
+    expect(needsReread(lines([answer(4, 'a')]), answer(5, 'a'))).toBe(true);
+    expect(needsReread(lines([answer(4, 'a')]), answer(5, 'a'), new Set(['n4']))).toBe(false);
+    // The line may be on a page the list does not show yet.
+    expect(needsReread(lines([item(4)], 'c1'), answer(5, 'a'))).toBe(true);
+    expect(needsReread(lines([]), answer(5, 'a'))).toBe(false);
+    // The same event again.
+    expect(needsReread(lines([answer(5, 'a')]), answer(5, 'a'))).toBe(false);
+    expect(needsReread(lines([]), item(5))).toBe(false);
   });
 
   it('lists an inquiry once when its row moved up between two reads', () => {

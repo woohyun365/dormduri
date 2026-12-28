@@ -16,9 +16,9 @@ import {
   recoveryEmailAddressError,
   recoveryEmailAddressRefusal,
   RecoveryEmailScreen,
-  settingsPaths,
   type RecoveryEmailView,
 } from '@/screens/settings';
+import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { recoveryEmailKeep } from './keptReads';
 
 type Saved = { email: string; replaced: boolean };
@@ -33,8 +33,8 @@ type Saved = { email: string; replaced: boolean };
 // and a delete that failed to the result.
 export default function RecoveryEmailPageClient() {
   const session = useAuthSession();
-  const page = useSignedInPage(session, { path: settingsPaths.recoveryEmail });
-  const sendAway = useSendAway(settingsPaths.recoveryEmail);
+  const page = useSignedInPage(session, { path: accountPaths.recoveryEmail });
+  const sendAway = useSendAway(accountPaths.recoveryEmail);
   const {
     state: kept,
     retry,

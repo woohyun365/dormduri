@@ -45,13 +45,14 @@ SELECT
   page.id,
   page."createdAt",
   CASE WHEN page.unread THEN NULL ELSE page."lastReadAt" END AS "readAt",
+  -- An unread line counts what is unread, also where only its newest notification was read before the lines were.
   (
-    SELECT COUNT(*)::int
+    SELECT GREATEST(COUNT(*), 1)::int
     FROM mine
     WHERE mine."targetType" = page."targetType"
       AND mine.line = page.line
       AND mine.kind = page.kind
-      AND mine."readAt" IS NOT DISTINCT FROM page."readAt"
+      AND mine."readAt" IS NOT DISTINCT FROM CASE WHEN page.unread THEN NULL ELSE page."readAt" END
   ) AS count
 FROM page
 ORDER BY page."createdAt" DESC, page.id DESC;

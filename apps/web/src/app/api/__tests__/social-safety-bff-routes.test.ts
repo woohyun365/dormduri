@@ -28,6 +28,7 @@ import { POST as appendSupportTicketMessage } from '../support/tickets/[ticketId
 import { PATCH as changeSupportTicketMail } from '../support/tickets/[ticketId]/email-reply-consent/route';
 import { GET as listNotifications } from '../notifications/route';
 import { GET as getNotificationUnreadCount } from '../notifications/unread-count/route';
+import { POST as markNotificationTargetRead } from '../notifications/read-target/route';
 import { POST as markAllNotificationsRead } from '../notifications/read-all/route';
 import { POST as markNotificationRead } from '../notifications/[notificationId]/read/route';
 
@@ -527,6 +528,30 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
       }
     },
   );
+
+  it('대상을 열어 본 읽음은 본문 그대로 회원 session으로 넘긴다', async () => {
+    const fetchMock = stubJsonFetch({ updatedCount: 1, readAt: '2026-12-28T00:00:00.000Z' });
+    const body = JSON.stringify({
+      target: { type: 'REPORT', id: 'report-1' },
+      through: '2026-12-28T00:00:00.000Z',
+    });
+    await markNotificationTargetRead(
+      createRequest('/api/notifications/read-target', {
+        method: 'POST',
+        headers: { Cookie: `auth-token=${AUTH_TOKEN}`, 'Content-Type': 'application/json' },
+        body,
+      }),
+    );
+
+    expect(firstFetchInput(fetchMock)).toBe('http://localhost:4000/api/notifications/read-target');
+    expect(firstFetchInit(fetchMock)).toEqual(
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: `Bearer ${AUTH_TOKEN}` }),
+        body,
+      }),
+    );
+  });
 
   it('notification routes는 protected forwarding으로 list/unread/read-all/single-read를 전달한다', async () => {
     const listFetchMock = stubJsonFetch({ items: [] });
