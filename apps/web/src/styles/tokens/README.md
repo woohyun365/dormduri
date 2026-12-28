@@ -65,7 +65,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                        | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                  |
 | 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                     |
 | 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                        |
-| 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`, `fg-placeholder` | 그림 위 scrim과 글자, 캡처가 들어갈 자리                                    |
+| 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`, `fg-placeholder` | 그림 위 scrim과 글자, 빈 자리의 면과 그 위 글자(입력 안내, 막대의 바탕)     |
 | 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다 |
 | 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자       |
 

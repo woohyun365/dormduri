@@ -35,14 +35,15 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 1. `Header`: 로고(홈 `/` 링크. 이 페이지에서 누르면 새로고침 없이 맨 위로 가고 주소의 #섹션을 지움), 로그인, 시작하기(가입의 헤더 줄임말)
 2. `HeroSection`(`#hero`): 제목, 본문, 질문 상자, 가입 행동, 첫 화면 고지 두 줄
 3. `BeforeSection`(`#before`): 무엇이 다른가요. 커뮤니티 게시판 글과 서비스 화면을 겹친 두 창
-4. `ItemsSection`(`#items`): 생활패턴 항목과 나·상대 카드 겹쳐 보기
-5. `StepSection`(`#search`·`#chat`·`#match`): 01 찾기 · 02 대화 · 03 매칭과 휴대폰 캡처 자리. 단계 표시는 순서와 현재 단계만
+4. `RoomSection`: 누르는 방. 생활 습관 다섯을 고르면 두 곰의 방과 머리 위 답이 바뀝니다
+5. `ItemsSection`(`#items`): 생활패턴 항목과 나·상대 카드 겹쳐 보기
+6. `StepsSection`(`#search`·`#chat`·`#match`): 01 찾기 · 02 대화 · 03 매칭과 단계마다 휴대폰 예시 화면 둘. 단계 표시는 순서와 현재 단계만
    보이고 링크가 아닙니다
-6. `SeasonSection`(`#season`): 시즌 설명, 한 해 위 시즌 등록 기간, 시즌 기능 고지
-7. `NoticesSection`(`#notices`): 알아두세요 다섯 줄
-8. `FaqSection`(`#faq`): 자주 묻는 질문과 고객센터(`/support`) link. 질문이 없으면 절이 없습니다
-9. `ClosingSection`: 마지막 제목과 가입 행동
-10. `Footer`(`#landing-footer`): 서비스·약관과 정책·서비스 외부 문의, 독립 운영 고지
+7. `SeasonSection`(`#season`): 시즌 설명, 한 해의 달 아래 시즌 이름, 시즌 기능 고지
+8. `NoticesSection`(`#notices`): 알아두세요 다섯 줄
+9. `FaqSection`(`#faq`): 자주 묻는 질문과 고객센터(`/support`) link. 질문이 없으면 절이 없습니다
+10. `ClosingSection`: 마지막 제목과 가입 행동
+11. `Footer`(`#landing-footer`): 서비스(로그인·공지사항·고객센터)·약관과 정책·서비스 외부 문의, 독립 운영 고지
 
 ## Source of truth
 
@@ -65,6 +66,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 | `LandingScreen.tsx`    | 페이지 조합(어두운 판 하나, OS 색 설정을 따르지 않음)                              |
 | `components/sections/` | 섹션 하나씩                                                                        |
 | `components/`          | 섹션이 쓰는 부품, 페이지 frame(`LandingFrame`), hook, 그림(`art/`)                 |
+| `components/film/`     | 하룻밤으로 이어지는 그림: 스크롤 재기, 장면 계산, shader, 멈춤(아래 하룻밤)        |
 | `model/`               | 문구(`landingCopy`), 고지 원본(`landingPolicyCopy`)과 배치, 예시 답. 순수 data     |
 | `__stories__/`         | Storybook `Landing/Page` · `Sections` · `Components`                               |
 | `*.test.tsx`           | 그 source 옆 test. `LandingScreen.test.tsx`가 페이지 조합·고지 위치·행동 링크 검사 |
@@ -88,8 +90,12 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 - 화면 문구와 접근성 이름은 `model/landingCopy.ts`에 둡니다. 첫 화면 제목과 본문의 글자는 인증 화면의 그림 면과 함께 쓰는 원본
   `src/screens/ui/model/serviceIntro.ts`입니다. component에 글자를 직접 쓰지 않습니다. 같은 행동은 화면 어디서나 한
   이름입니다(가입: "학교 이메일로 시작하기"). 헤더만 320·360px 폭 때문에 "시작하기"를 씁니다(Owner 예외).
-- 예시 화면과 예시 답(`model/demoData.ts`, 게시판 글 `examplePost`)은 예시라고 표시하고 실제 사용자 정보·점수·결과를 쓰지
-  않습니다.
+- 예시 화면과 예시 답(`model/demoData.ts`, 게시판 글 `examplePost`)에는 실제 사용자 정보·점수·결과를 쓰지
+  않습니다. 예시라는 말은 화면에 적지 않고 화면 읽기 프로그램용 글에만 둡니다(Owner 2026-12-29: 랜딩의 화면은 당연히 예시로 보임). '나'의 답은 `exampleViewer` 하나이고 게시판 글의 체크리스트와 예시 화면이 함께 읽습니다.
+- 서비스 화면의 예시(`components/ExampleScreen.tsx`, 자료는 `model/exampleScreens.ts`): 후보의 순서, 막대 길이, 항목의 맞음 표시는 지어내지 않고
+  서비스의 궁합 계산(`@repo/profile-util`)이 냅니다. 점수를 숫자로 적지 않습니다. 화면 하나는 그림 하나(`role="img"`)라 화면 읽기 프로그램에는 한
+  문장으로 읽히고 누를 것이 없습니다. 그 문장은 '예시 화면'으로 시작합니다. 로그인 뒤 화면이 만들어지면 이 파일의 `phones`와 `MainScreen`만 실제 그림으로 바꿉니다. 비어 있는 자리를
+  두지 않습니다.
 - FAQ의 질문과 답은 고객센터 FAQ의 게시본이 원본입니다(`apps/api/src/engagement/support`, 노출 자리 `LANDING`). 이 화면은 절 제목과 고객센터
   link 이름만 소유합니다.
 - 서비스 외부 문의 주소는 링크가 아닌 글로 둡니다. 문의 이름·주소의 글자는 법적 문서 화면과 함께 쓰는 원본
@@ -140,7 +146,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 ## 렌더링·상호작용·접근성
 
 - 기본은 server render입니다. client 부분은 상호작용이나 browser API가 필요한 가장 작은 단위입니다: `LandingFrame`(스크롤 등장),
-  `HeroAsk`(질문 넘김과 이동), `BeforeStack`(겹친 창 앞뒤 전환), `StatementFields`(카드 끌어 겹치기), `HomeLink`(header 로고를
+  `HeroAsk`(질문 넘김과 이동), `BeforeStack`(겹친 창 앞뒤 전환), `RoomSection`(습관 고르기), `StatementFields`(카드 끌어 겹치기), `HomeLink`(header 로고를
   누르면 맨 위로), `@/screens/ui/frame`의 `DocumentBackground`(Landing을 보는 동안 `html`·`body` 배경을 frame 배경으로
   두고 떠나면 되돌림. 규칙은 [화면 root](../README.md#화면-root와-큰-창)).
 - `/` route는 화면 끝까지 그립니다(`src/app/page.tsx`의 `viewport` export, `viewport-fit=cover`). iPhone 가로 화면의 센서 자리
@@ -148,11 +154,34 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   safe area 안에 둡니다. 다른 route의 viewport와 배경은 바꾸지 않습니다.
 - 세로 휴대폰에서 hero는 첫 화면보다 6rem 길어 그림이 첫 화면 아래 끝을 넘습니다. iPhone Safari는 떠 있는 도구막대·home indicator
   아래도 페이지를 보여 주지만 그 자리는 어떤 viewport 단위에도 들지 않습니다.
-- 움직임은 motion 줄이기에서 멈추거나 바로 끝납니다. 첫 화면 질문 넘김은 멈춤 버튼이 있습니다(WCAG 2.2.2).
+- 움직임은 motion 줄이기에서 멈추거나 바로 끝납니다. 저절로 움직이는 것(질문 넘김, 그림, 방의 답)은 멈춤 버튼 하나로 모두 멈춥니다(WCAG 2.2.2).
+  버튼은 첫 화면과 방에 있습니다.
 - 글자 대비 4.5:1(큰 글자 3:1), 터치 타깃, `focus-visible:focus-ring`은 [Foundations](../../styles/tokens/README.md) token을 씁니다.
   임의 값(`-[…]`)과 raw 색은 lint error입니다.
 - 질문 상자는 섹션 id로 갑니다(단계 표시는 이동하지 않습니다). 이동 대상 섹션은 id를 `landingSectionIds` 하나에서 받고, 질문 상자는 그 섹션으로
   focus도 옮깁니다(WCAG 2.4.3). `LandingScreen.test.tsx`가 질문마다 대상 섹션이 있는지와 focus 이동을 확인합니다.
+
+## 하룻밤
+
+그림 하나가 페이지 뒤에 서서 스크롤을 따라 밤에서 아침으로 이어집니다. 판정과 버린 안은
+[`fe.ds.living-picture`](../../../../../docs/architecture/decisions/fe.md#fedsliving-picture)가 소유합니다.
+
+- 첫 화면은 서버가 그린 `<img>`입니다. 문서를 다 읽은 뒤 browser가 한가할 때 `film/livingScene.ts`를 따로 받고, 그 그림을 WebGL texture로 써서
+  화면 뒤에 고정한 canvas에 등불·눈·달·김을 그립니다. 첫 장면이 그려지면 root에 `data-living`이 붙고(`living:`) 섹션의 배경과 그림이
+  물러납니다. 그전까지, 그리고 WebGL이 없거나 소프트웨어로만 그리거나 context를 잃으면 모든 섹션이 자기 그림과 배경으로 섭니다. 새 섹션도 이
+  대비책 위에서 읽혀야 합니다.
+- 스크롤을 재는 곳은 `film/landingFilm.ts` 하나입니다. 부품은 `data-film`으로 이름을 달고, 잰 값은 `--film-*` 변수(style은
+  `styles/tokens/utilities.css`의 `film-*`), `useFilmWatch`, 장면으로 갑니다. 새 섹션이 스크롤을 쓰면 listener를 더하지 않고 여기에 이름을 더합니다.
+- 고정 화면(`film-track-*`)은 script가 있고 화면 높이가 35rem 이상일 때만 섭니다(`pinned:`). 단계와 카드의 스크롤 움직임은 motion 줄이기가 아닐
+  때만입니다(`film:`·`film-cards:`). 그 밖에는 보통 흐름으로 위아래에 섭니다.
+- 스크롤이 바꾸는 것은 만지는 순간 사람의 것이 됩니다. 두 창과 카드는 누르거나 끈 뒤로 스크롤이 손대지 않고, 방은 고르면 저절로 넘어가지 않습니다.
+- 방의 '나'는 `exampleViewer`의 답이고 상대의 답은 `model/roomHabits.ts`에 있습니다. 말하는 문장은 설문의 답 값마다 짝지어,
+  '나'의 답이 바뀌었는데 그 답의 문장이 없으면 typecheck가 막습니다. 고른 답은 화면 읽기
+  프로그램에 읽히고(`aria-live`), 저절로 넘어간 답은 읽히지 않습니다. 답의 자리는 그림의 머리 좌표(`film/sceneLayouts.ts`)에서 나오므로 그림을
+  바꾸면 이 좌표도 다시 잽니다.
+- 그리는 양: 가만히 있을 때 초당 30장쯤, 스크롤과 전환 때만 화면 주사율, 멈춤·화면 밖·가린 탭에서는 0장입니다. canvas는 220만 픽셀까지이고, 기기가
+  따라오지 못하면 해상도를 낮추다가 멈춘 그림으로 둡니다. 원본 그림(약 150KB)은 스크롤을 시작한 사람만 받고, 데이터 절약을 켠 기기는 받지 않습니다.
+- 세로로 세운 태블릿은 넓은 그림의 가운데만 보여 곰이 보이지 않습니다. 답과 단추는 그대로 읽힙니다.
 
 ## SEO
 
@@ -169,6 +198,11 @@ test가 깨지지 않아야 합니다.
 | 검사                                                                                             | 위치                                                                                                          |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | 조합·고지 위치·링크·예시 표식, 화면 문구에 내부 이름 없음                                        | `LandingScreen.test.tsx`, `model/landingPolicyCopy.test.ts`                                                   |
+| 예시 화면: 후보 순서·막대·맞음 표시가 궁합 계산과 같음, 숫자 점수 없음, 예시라고 읽는 한 문장    | `model/exampleScreens.test.ts`, `LandingScreen.test.tsx`                                                      |
+| 하룻밤: 스크롤에 따른 장면·방·단계 계산                                                          | `components/film/filmLook.test.ts`                                                                            |
+| 하룻밤: WebGL 없음, 그리는 양, 멈춤, 화면 밖, motion 줄이기, context 잃음, 원본 받기             | `components/film/livingScene.test.tsx`                                                                        |
+| 방의 답 바뀜, 멈춤 버튼 하나로 모두 멈춤                                                         | `LandingScreen.test.tsx`                                                                                      |
+| 실제 `/`: WebGL이 없으면 그림과 배경이 남음, 방을 keyboard로 고름                                | `apps/web/e2e/landing.spec.ts`                                                                                |
 | 예시 답과 공유 schema                                                                            | `model/comparePairs.test.ts`                                                                                  |
 | 방문 통계 script: token 없음·있음(`spa:false`)·잘못된 형식                                       | `components/LandingVisitAnalytics.test.tsx`(형식), `src/config/env.schema.test.ts`(공개 build 입력)           |
 | Storybook 렌더·axe                                                                               | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                           |

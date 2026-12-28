@@ -176,56 +176,6 @@
   }
 }
 
-/* A framed screen that grows into place while it scrolls into view; reduced motion and browsers
-   without view timelines show it at full size. */
-@keyframes scroll-zoom {
-  from {
-    scale: 0.92;
-    translate: 0 2rem;
-  }
-}
-
-@utility scroll-zoom {
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      animation: scroll-zoom linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 35%;
-    }
-  }
-}
-
-/* Struck-through backdrop words that flicker like a bulb on a voltage dip when their section
-   enters, together, and settle half gone (two quick dips, a pause, one more: "-- -").
-   It runs only while the section is not pending, so the run a visitor sees is the one when they
-   scroll to it. Once, 1.4 s: three flashes inside one second at most (WCAG 2.3.1) and done well
-   within 5 s (2.2.2 needs no pause control then). Reduced motion: still. */
-@keyframes ghost-blink {
-  0%,
-  9%,
-  19%,
-  52% {
-    opacity: 1;
-  }
-  4%,
-  14%,
-  57% {
-    opacity: 0.2;
-  }
-  64%,
-  100% {
-    opacity: 0.5;
-  }
-}
-
-@utility ghost-blink {
-  @media (prefers-reduced-motion: no-preference) {
-    [data-reveal-section]:not([data-pending]) & > * {
-      animation: ghost-blink 1.4s linear var(--duration-band) both;
-    }
-  }
-}
-
 /* Field bubbles under a statement: a short bob when the section enters (two 2 s
    rounds, staggered by inline delays, so the motion is over within 5 s: WCAG 2.2.2). Reduced
    motion: still. */
@@ -292,12 +242,32 @@
   opacity: clamp(0, var(--overlap) * 2 - 1, 1);
 }
 
-/* Purely decorative words (a struck-through backdrop behind a statement) drawn as generated content
-   from data-word, so they stay out of the text a reader or a contrast check reads. Keep the element
-   aria-hidden as well. */
-@utility ghost-word {
-  &::before {
-    content: attr(data-word);
+/* A drawn screen of the service that shrinks with its box: screen-scale-390 lays everything inside out for a screen 390px
+   wide and scales sizes, spacing and corners to the width of the nearest @container. Token utilities read these variables,
+   so the drawing uses the same classes as a real screen. For drawings only (role="img"): text that must be read keeps
+   its size. */
+@utility screen-scale-* {
+  --screen-px: calc(100cqw / --value(integer));
+  --spacing: calc(var(--screen-px) * 4);
+  --text-body-sm: calc(var(--screen-px) * 14);
+  --text-body: calc(var(--screen-px) * 16);
+  --text-title-3: calc(var(--screen-px) * 18);
+  --text-title-2: calc(var(--screen-px) * 23);
+  --text-title-1: calc(var(--screen-px) * 28);
+  --radius-sheet: calc(var(--screen-px) * 18);
+}
+
+/* The body of a drawn phone around its screen. */
+@utility phone-frame {
+  overflow: hidden;
+  padding: 0.4rem;
+  border: 1px solid var(--color-stroke-neutral);
+  border-radius: 2.1rem;
+  background-color: var(--color-layer-inverse);
+
+  & > * {
+    overflow: hidden;
+    border-radius: 1.7rem;
   }
 }
 
@@ -537,4 +507,157 @@
   @supports (interpolate-size: allow-keywords) {
     transition: rotate var(--duration-fold) var(--ease-standard);
   }
+}
+
+/* The landing's film (screens/landing/components/film). pinned: a stage may hold the screen while its section scrolls
+   under it, which takes a script and a screen tall enough for the stage. film: what is on the stage may also move with
+   the scroll. film-cards: the two sheets fit side by side. living: the living picture is on the page's canvas, so what
+   lies on it gives up its own background. at-top: the header lies on the first screen's picture. */
+@custom-variant pinned (@media (scripting: enabled) and (min-height: 35rem));
+@custom-variant film (@media (scripting: enabled) and (min-height: 35rem) and (prefers-reduced-motion: no-preference));
+@custom-variant film-cards (@media (scripting: enabled) and (min-width: 64rem) and (min-height: 42rem) and (prefers-reduced-motion: no-preference));
+@custom-variant living (&:is([data-living] *));
+@custom-variant at-top {
+  @media (scripting: enabled) {
+    &:is([data-at-top] *) {
+      @slot;
+    }
+  }
+}
+
+/* How long a pinned stage holds, in hundredths of the screen: film-track-170 is the stage and 70 more. */
+@utility film-track-* {
+  height: calc(--value(integer) * 1svh);
+}
+
+/* The canvas behind the page. Upright phones get the 6rem the first screen's picture has below the screen, for what
+   iPhone Safari shows under its toolbar. */
+@utility film-sky {
+  height: 100lvh;
+
+  @media (max-aspect-ratio: 3/5) {
+    height: calc(100lvh + 6rem);
+  }
+}
+
+/* The season under the open sky: most of a screen, so the notices are only seen coming. */
+@utility film-open-sky {
+  min-height: 86svh;
+}
+
+/* The page's own pictures and backgrounds giving way to the canvas. */
+@utility film-give-way {
+  transition-property: opacity, background-color, border-color;
+  transition-duration: var(--duration-band);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* The numbers below come from the scroll (landingFilm.ts); without them everything stands as it ends up. */
+@utility film-room-words {
+  @variant pinned {
+    opacity: var(--film-room, 1);
+  }
+}
+
+@utility film-sheets {
+  @variant film-cards {
+    opacity: var(--film-cards-seen, 1);
+    scale: var(--film-fit, 1);
+  }
+}
+
+@utility film-sheet-mine {
+  @variant film-cards {
+    transform: translateX(calc((1 - var(--film-cards, 1)) * -46vw))
+      rotate(calc((1 - var(--film-cards, 1)) * -7deg));
+  }
+}
+
+@utility film-sheet-theirs {
+  @variant film-cards {
+    transform: translateX(calc((1 - var(--film-cards, 1)) * 46vw))
+      rotate(calc((1 - var(--film-cards, 1)) * 7deg));
+  }
+}
+
+/* A step's words and its two phones on the pinned stage: the words rise in, the phones come up from below tilted, turn
+   to the reader while the step lasts, and leave upward. */
+@utility film-words {
+  @variant film {
+    opacity: var(--film-say, 1);
+    translate: 0 calc((1 - var(--film-say, 1)) * 1.875rem);
+  }
+}
+
+@utility film-phones {
+  @variant film {
+    opacity: calc(var(--film-in, 1) * (1 - var(--film-out, 0)));
+
+    /* On the row itself: perspective reaches an element's own children only. */
+    & > * {
+      perspective: 100rem;
+    }
+  }
+}
+
+@utility film-phone {
+  @variant film {
+    --film-side: 1;
+    --film-late: 0;
+    width: min(43vw, 13.75rem, (100svh - 22rem) * 0.45);
+    transform: translate3d(
+        0,
+        calc(
+          (1 - var(--film-in, 1)) * (7.5rem + var(--film-late) * 5.6rem) - var(--film-out, 0) *
+            5.6rem
+        ),
+        calc((1 - var(--film-late)) * 1.875rem)
+      )
+      rotateY(calc(var(--film-side) * (16deg - var(--film-turn, 1) * 8deg)))
+      rotateX(calc((1 - var(--film-in, 1)) * 18deg));
+    will-change: transform;
+
+    &:nth-child(2) {
+      --film-side: -1;
+      --film-late: 1;
+    }
+
+    @variant lg {
+      width: min(15.625rem, (100svh - 11rem) * 0.45);
+    }
+  }
+}
+
+/* An answer in the room coming in when another habit is picked. */
+@keyframes film-answer {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility film-answer {
+  animation: film-answer var(--duration-slow) var(--ease-standard) both;
+}
+
+/* Its tail, toward the bear's head also when the answer had to move in from the side. */
+@utility film-answer-tail {
+  left: calc(50% + var(--film-tail, 0px));
+}
+
+/* A month's moon over the season's year: lit in the months a season is open. */
+@utility season-moon {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 32%,
+    color-mix(in oklab, var(--color-annotation-marker) 18%, var(--color-fg-on-media)),
+    color-mix(in oklab, var(--color-annotation-marker) 45%, var(--color-fg-on-media)) 58%,
+    color-mix(in oklab, var(--color-annotation-marker) 55%, var(--color-fg-muted))
+  );
+  opacity: 0.1;
+}
+
+@utility season-moon-lit {
+  opacity: 1;
+  box-shadow: 0 0 2.1rem color-mix(in oklab, var(--color-annotation-marker) 35%, transparent);
 }

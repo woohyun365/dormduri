@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { roomHabits } from '../../model/roomHabits';
+import {
+  nightLook,
+  restingLook,
+  roomLooks,
+  stepLook,
+  stepRest,
+  type NightProgress,
+} from './filmLook';
+
+const top: NightProgress = {
+  before: 0,
+  items: 0,
+  itemsPinned: false,
+  room: null,
+  stepsSeen: false,
+  steps: null,
+  stepsEnter: 0,
+};
+
+describe('nightLook', () => {
+  it('is the first screen as it stands before the visitor scrolls', () => {
+    expect(nightLook(top)).toEqual(restingLook);
+  });
+
+  it('dims the room behind the windows and gives it back for the room', () => {
+    expect(nightLook({ ...top, before: 0.5 }).dim).toBeGreaterThan(0.5);
+    expect(nightLook({ ...top, before: 1, room: 'bedtime' }).dim).toBe(0);
+  });
+
+  it('changes the room for every habit, each in its own way', () => {
+    const looks = roomHabits.map(({ id }) => nightLook({ ...top, before: 1, room: id }));
+    for (const look of looks) expect(look).not.toEqual({ ...restingLook, scrim: look.scrim });
+    expect(new Set(looks.map((look) => JSON.stringify(look))).size).toBe(roomHabits.length);
+    expect(Object.keys(roomLooks)).toEqual(roomHabits.map(({ id }) => id));
+  });
+
+  it('goes out through the window into the sky and stays there', () => {
+    const steps = (value: number) => nightLook({ ...top, stepsSeen: true, steps: value });
+    expect(steps(0)).toMatchObject({ zoom: 0, sky: 0 });
+    expect(steps(0.05).zoom).toBeGreaterThan(0);
+    expect(steps(0.05).sky).toBe(0);
+    for (const value of [0.13, 0.5, 1]) expect(steps(value)).toMatchObject({ zoom: 1, sky: 1 });
+  });
+
+  it('shows the sky without going into the window where the steps do not pin', () => {
+    const look = nightLook({ ...top, stepsSeen: true, steps: null, stepsEnter: 0.5 });
+    expect(look).toMatchObject({ zoom: 0, sky: 1 });
+  });
+});
+
+describe('stepLook', () => {
+  it('stands one step alone where a link stops', () => {
+    for (const at of [0, 1, 2]) {
+      const looks = [0, 1, 2].map((index) => stepLook(stepRest(at), index));
+      looks.forEach(({ say, in: entered, out }, index) => {
+        const seen = entered * (1 - out);
+        expect(say, `step ${index} at ${at}`).toBeCloseTo(index === at ? 1 : 0);
+        expect(seen, `step ${index} at ${at}`).toBeCloseTo(index === at ? 1 : 0);
+      });
+    }
+  });
+
+  it('keeps the last step to the end of the stage', () => {
+    expect(stepLook(1, 2)).toMatchObject({ say: 1, in: 1, out: 0 });
+  });
+});

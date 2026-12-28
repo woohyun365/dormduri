@@ -11,14 +11,21 @@ const wideClosingMedia = '(min-width: 48rem)';
 // The section takes the picture's ratio (4:5 on a phone, 21:9 from md) and grows if the copy needs
 // more. The title grows only from xl: below that its larger size ran into the bears at the edges. With
 // the title kept to the middle, the ellipse alone keeps it at 3:1 in the contrast sweep, so no base
-// scrim.
+// scrim. The canvas draws the picture alive over the image, and the morning light grows from the left as
+// the section comes up.
 export function ClosingSection() {
   return (
     <section
+      data-film="closing"
       aria-labelledby="tabs-closing-title"
       className="relative isolate flex aspect-4/5 items-center overflow-hidden bg-layer-basement text-fg-neutral focus-on-media md:aspect-21/9"
     >
-      <ScenePicture art={closingDawn} media={wideClosingMedia} />
+      <ScenePicture art={closingDawn} media={wideClosingMedia} scene="dawn" />
+      <canvas
+        aria-hidden="true"
+        data-scene="dawn"
+        className="absolute inset-0 -z-10 size-full opacity-0 film-give-way data-drawn:opacity-100"
+      />
       <div className={`${container} flex flex-col items-center gap-6 py-16 text-center`}>
         <h2
           id="tabs-closing-title"

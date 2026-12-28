@@ -3,15 +3,9 @@ import { LANDING_SURFACE_SECTION_IDS } from '../../model/landingPolicyCopy';
 import { SignupLink } from '../actions';
 import { HeroAsk } from '../HeroAsk';
 import { NoticeLines } from '../NoticeLines';
-import { heroNight } from '../sceneArt';
+import { heroNight, wideNightMedia } from '../sceneArt';
 import { ScenePicture } from '../ScenePicture';
 import { container } from '../sectionStyles';
-
-// The wide cut fills every screen 3:5 and wider; upright phones get the tall cut, bottom-aligned so the
-// bears stay low. Wider than a phone, the tall cut grows to the full width and puts the desk lamps and
-// the moon right behind the copy, so tablets take the middle of the wide cut. The aspect-ratio
-// condition is not a breakpoint token (screens/README.md, lint 한계).
-const wideHeroMedia = '(min-aspect-ratio: 3/5)';
 
 // The night picture sits in the page's dark palette with a white focus ring. No season badge: the
 // landing shows no season D-day (the main page owns it).
@@ -22,16 +16,18 @@ const wideHeroMedia = '(min-aspect-ratio: 3/5)';
 // screen, so the picture runs past the first screen's bottom edge: iPhone Safari shows the page under its
 // floating toolbar and home indicator, below every viewport unit, where the next section showed as a
 // band (Owner 2026-11-04). The copy keeps its place; the picture grows a little.
+// The header lies on the picture (Header), so the copy starts below it.
 export function HeroSection() {
   return (
     <section
       id={LANDING_SURFACE_SECTION_IDS.hero}
+      data-film="hero"
       aria-labelledby="tabs-hero-title"
-      className="relative isolate overflow-hidden bg-layer-basement text-fg-neutral focus-on-media [@media(max-aspect-ratio:3/5)]:pb-24"
+      className="relative isolate overflow-hidden bg-layer-basement film-give-way living:bg-transparent text-fg-neutral focus-on-media [@media(max-aspect-ratio:3/5)]:pb-24"
     >
-      <ScenePicture art={heroNight} media={wideHeroMedia} hero />
+      <ScenePicture art={heroNight} media={wideNightMedia} scene="night" hero />
       <div
-        className={`${container} flex min-h-svh flex-col items-center justify-center gap-6 py-16 text-center [@media(max-aspect-ratio:3/5)]:pb-48`}
+        className={`${container} flex min-h-svh flex-col items-center justify-center gap-6 pt-24 pb-16 text-center [@media(max-aspect-ratio:3/5)]:pb-48`}
       >
         <h1
           id="tabs-hero-title"

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { prefersReducedMotion, usePrefersReducedMotion } from './useReducedMotion';
 import { heroAsk, landingSectionIds, type LandingSectionId } from '../model/landingCopy';
+import { scrollToRun } from './film/landingFilm';
+import { PauseToggle, useLandingMotion } from './film/LandingMotion';
 
 // Hero question box, in place of a search bar, which could pass for a real main-page feature. It does
 // not search. The box looks like an input in Glide's hero and cycles the questions; pressing it (or its
@@ -42,11 +44,17 @@ function useTypedCycle(texts: readonly string[], running: boolean) {
 const questions = heroAsk.items.map((item) => item.question);
 
 // Goes to the section that answers a question and moves focus there too, so keyboard and screen reader
-// users go on from that section (WCAG 2.4.3). Reduced motion jumps instead of scrolling.
+// users go on from that section (WCAG 2.4.3). Reduced motion jumps instead of scrolling. A section on a pinned
+// stage says where on its run it stands still (data-film-at).
 function goToSection(target: LandingSectionId) {
   const section = document.getElementById(landingSectionIds[target]);
   if (!section) return;
-  section.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+  const part = section.closest('[data-film]');
+  const run = Number(section.dataset.filmAt);
+  if (!part || !run || !scrollToRun(part, run, behavior)) {
+    section.scrollIntoView({ behavior, block: 'start' });
+  }
   section.focus({ preventScroll: true });
 }
 
@@ -58,16 +66,14 @@ export function HeroAsk({
   onGo?: (target: LandingSectionId) => void;
 }) {
   const [resting, setResting] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const { paused } = useLandingMotion();
   const typed = useTypedCycle(questions, !resting && !paused);
   const shown = heroAsk.items[typed.index] ?? heroAsk.items[0];
   // A prompt box that is one button. The typed question is decoration; the name says what pressing
   // does: go to the section of the question on screen. Under the pointer or focus its enter key and, under
   // the pointer, the pause toggle turn to the brand fill; color only, no lift. Below it in the middle,
-  // the pause toggle, an icon only (WCAG 2.2.2: the moving text must be possible to keep still, also on
-  // touch); paused, the box shows the whole question it was on. Under reduced motion nothing moves, so
-  // the toggle is invisible but keeps its room, and the hero lays out the same in both settings (the
-  // contrast sweep runs reduced).
+  // the page's pause (WCAG 2.2.2: the moving text must be possible to keep still, also on touch); paused, the
+  // box shows the whole question it was on.
   return (
     <div className="flex w-full max-w-reading flex-col items-center gap-2 pb-2">
       <button
@@ -100,16 +106,7 @@ export function HeroAsk({
           </svg>
         </span>
       </button>
-      <button
-        type="button"
-        onClick={() => setPaused((value) => !value)}
-        className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-stroke-subtle bg-layer-floating depth-card transition-colors hover:border-brand-solid hover:bg-brand-solid hover:text-fg-on-brand focus-visible:focus-ring motion-reduce:invisible"
-      >
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 fill-current">
-          {paused ? <path d="M4 2.5v11l9.5-5.5z" /> : <path d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z" />}
-        </svg>
-        <span className="sr-only">{paused ? heroAsk.playLabel : heroAsk.pauseLabel}</span>
-      </button>
+      <PauseToggle />
     </div>
   );
 }

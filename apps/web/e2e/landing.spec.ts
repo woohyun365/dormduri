@@ -1,7 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { beforeStack, landingCopy, pairSheets } from '@/screens/landing/model/landingCopy';
+import {
+  beforeStack,
+  landingCopy,
+  pairSheets,
+  roomCopy,
+} from '@/screens/landing/model/landingCopy';
 import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy';
+import { roomHabits } from '@/screens/landing/model/roomHabits';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
+import { noticesCopy } from '@/screens/notices/model/noticeCopy';
 import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
 
 // A route other than the landing keeps the app document: the default viewport (no viewport-fit=cover)
@@ -251,6 +258,64 @@ test.describe('Landing public experience', () => {
     await expect(
       page.getByRole('contentinfo').getByRole('link', { name: landingCopy.footer.supportLabel }),
     ).toHaveAttribute('href', '/support');
+  });
+
+  test('WebGL이 없으면 첫 화면 그림과 섹션 배경이 그대로 남는다', async ({ page }) => {
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    const asked = page.waitForRequest(/livingScene|_next\/static\/chunks/);
+    await page.goto('/');
+    await asked;
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.locator('[data-living]')).toHaveCount(0);
+    const picture = page.locator('[data-scene-picture="night"]');
+    await expect(picture).toHaveCSS('opacity', '1');
+    expect(
+      await picture.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth),
+    ).toBeGreaterThan(0);
+    for (const selector of ['#hero', '#before']) {
+      expect(
+        await page.locator(selector).evaluate((area) => getComputedStyle(area).backgroundColor),
+        selector,
+      ).toMatch(/^rgb\(/);
+    }
+  });
+
+  test('누르는 방은 keyboard로 고르고 두 사람의 답이 함께 바뀐다', async ({ page }) => {
+    await page.goto('/');
+
+    const habits = page.getByRole('group', { name: roomCopy.pickLabel });
+    const first = habits.getByRole('button', { name: roomHabits[0]!.label });
+    await first.focus();
+    await waitForScrollToSettle(page);
+    const room = page.locator('[data-film="room"]');
+    for (const habit of roomHabits.slice(1)) {
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      const button = habits.getByRole('button', { name: habit.label });
+      await expect(button).toBeFocused();
+      await expect(button).toHaveCSS('outline-style', 'solid');
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44 - 0.01);
+      await expect(room.getByText(habit.mine, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(room.getByText(habit.theirs, { exact: true })).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test('footer의 공지사항은 로그인 없이 공지 화면을 연다', async ({ page }) => {
+    await page.goto('/');
+
+    await page
+      .getByRole('contentinfo')
+      .getByRole('link', { name: landingCopy.footer.noticesLabel })
+      .click();
+    await expect(page).toHaveURL(/\/notices$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: noticesCopy.title, exact: true }),
+    ).toBeVisible();
   });
 
   test('CTA links route to signup and login', async ({ page }) => {
