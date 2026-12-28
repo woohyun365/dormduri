@@ -461,6 +461,32 @@ describe('writing in an inquiry left open', () => {
     expect(await screen.findByText('닫힌 문의라 더 쓸 수 없어요.')).toBeVisible();
   });
 
+  // Seen once in use (2026-12-28): a locked box without the words that were being written.
+  it('keeps what is written while the one before it is sent, also when the inquiry closes then', async () => {
+    const answers = Promise.withResolvers<ReturnType<typeof ok>>();
+    const sent = message('m2', '보낸 글');
+    const calls = stubBff({
+      [DETAIL]: [inquiry('OPEN'), inquiry('CLOSED', sent)],
+      [REPLY]: [answers.promise],
+    });
+    const feed = await open();
+    write('보낸 글\n');
+    send();
+    write('보낸 글\n이어 쓰는 글');
+    await act(async () =>
+      answers.resolve(ok({ ticket: ticket('WAITING_OPERATOR'), message: sent })),
+    );
+    expect(await screen.findByText('보낸 글')).toBeVisible();
+    expect(calls.find(({ call }) => call === REPLY)?.body).toEqual({ body: '보낸 글' });
+    expect(box()).toHaveValue('이어 쓰는 글');
+    expect(box()).toHaveFocus();
+
+    act(() => box().blur());
+    await arrive(feed);
+    expect(await screen.findByText('닫힘')).toBeVisible();
+    expect(box()).toHaveValue('이어 쓰는 글');
+  });
+
   it('keeps what was just sent when an older read answers after it', async () => {
     const slow = Promise.withResolvers<ReturnType<typeof inquiry>>();
     const sent = message('m2', '더');
