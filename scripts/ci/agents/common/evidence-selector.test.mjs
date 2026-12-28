@@ -2839,6 +2839,16 @@ test('a surface that cannot be read keeps the rules of the index and says so (R1
     assert.equal(plan.surface?.state, 'unreadable', `R15-3: ${name}`);
     assert.match(plan.surface.error, says, name);
   }
+  // A surface function that gives no answer counts as touched.
+  const { runPlan } = await need('runPlan', 'R15-3');
+  const r = surfaceRepo(t);
+  change(r, 'apps/web/page.mjs');
+  const out = join(r.root, '.artifacts/p.json');
+  const { plan } = await runPlan(r.root, { base: r.base, out, surface: () => undefined });
+  assert.deepEqual(
+    [plan.reason, plan.surface],
+    ['index-missing', { state: 'read', touched: true }],
+  );
 });
 
 test('the KNU surface and suite targets are those of nx.json and the policy projects (R15-3)', async () => {
@@ -3012,6 +3022,39 @@ test('the files after a change are those of the commit without the deleted and w
     [...before.filter((path) => path !== 'apps/web/page.mjs'), 'lib/한글.mjs'].sort(),
   );
   assert.equal(pathsAfter(r.root, 'e'.repeat(40), []), null, 'a commit that is not there');
+});
+
+test('the dev push row reports a miss by the listing rule of the pushed range (R15-4)', async (t) => {
+  const { ciRun } = await need('pathsAfter', 'R15-4');
+  const r = ciRowRepo(t, { failing: true });
+  write(r.root, 'lib/deep/new.mjs', 'export const n = 1;\n');
+  write(r.root, 'lib/deep/x.mjs', 'export const x = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'deep');
+  const head = git(r.root, 'rev-parse', 'HEAD');
+  const entry = { wall: 1, exit: 0, reads: { lib: ['list'] }, recursiveLists: [], closed: true };
+  const environment = ciEnvironment(t);
+  await ciRun({
+    root: r.root,
+    tests: SUITE_FIXTURE,
+    context: fullContext(r.before, head, [{ status: 'A', path: 'lib/deep/new.mjs' }]),
+    environment,
+    fetch: () => ({
+      state: 'fetched',
+      runId: 1,
+      value: {
+        index: { 't/ag-v.test.mjs': entry, 't/ag-x.test.mjs': entry },
+        runtime: { node: process.version },
+      },
+    }),
+    out: () => {},
+    concurrency: 2,
+  });
+  assert.match(
+    readFileSync(environment.GITHUB_STEP_SUMMARY, 'utf8'),
+    /^- missed by the pull request selection of .* \(select\): `t\/ag-x\.test\.mjs`$/mu,
+    'R15-4: lib keeps its names, so the selection leaves t/ag-x out',
+  );
 });
 
 test('the run plan, the shadow record and the CI row pass the head files to the listing rule (R15-4)', async (t) => {

@@ -570,7 +570,6 @@ function changedListings(changes, headPaths) {
   const stood = directoriesOf(headPaths.filter((path) => !added.has(path)));
   const listings = new Set();
   for (const { status, path } of changes) {
-    if (status !== 'A' && status !== 'D') continue;
     const parents = ancestors(path);
     parents.forEach((parent, index) => {
       const name = parents[index + 1] ?? path;
