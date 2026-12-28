@@ -6,7 +6,7 @@ import { container } from '../sectionStyles';
 
 // Logo (a link home, back to the top of this page), 로그인 and 시작하기 at every width: no section
 // menu (the hero question box leads to the sections). It takes no room of its own: on the first screen the
-// picture runs up behind it (at-top), and it gets its background once that screen has gone.
+// picture runs up behind it (at-top), and it gets its background as the first words come up to it.
 export function Header({ logo }: { logo: BrandLogoTone }) {
   return (
     <header className="sticky top-0 z-20 -mb-16 flex min-h-16 items-center border-b border-stroke-subtle bg-layer-basement film-give-way at-top:border-transparent at-top:bg-transparent">

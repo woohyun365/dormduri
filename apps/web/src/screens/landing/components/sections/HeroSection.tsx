@@ -12,7 +12,7 @@ import { container } from '../sectionStyles';
 // Where the tall cut shows (upright phones), a 12rem bottom padding sets the copy 4rem above the
 // middle: centered, the body ran over the moon. The pause toggle under the question box makes the copy
 // 3.25rem taller, and on short phones the sign-up note then lands on the bears; the picture's base
-// scrim (ScenePicture) holds the contrast there. Upright phones also get 6rem under the copy's full
+// scrim (ScenePicture), and on the living canvas the scene's own shade, holds the contrast there. Upright phones also get 6rem under the copy's full
 // screen, so the picture runs past the first screen's bottom edge: iPhone Safari shows the page under its
 // floating toolbar and home indicator, below every viewport unit, where the next section showed as a
 // band (Owner 2026-11-04). The copy keeps its place; the picture grows a little.

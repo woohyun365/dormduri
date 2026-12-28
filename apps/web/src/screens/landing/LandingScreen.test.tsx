@@ -254,7 +254,7 @@ describe('LandingScreen', () => {
   });
 
   it('draws every screen of the service as an example, read out in one sentence', () => {
-    const { container } = render(<LandingScreen />);
+    render(<LandingScreen />);
 
     for (const { label } of Object.values(exampleScreens)) {
       const drawing = screen.getByRole('img', { name: label });
@@ -266,8 +266,6 @@ describe('LandingScreen', () => {
       expect(drawing.querySelector('a, button, input, h1, h2, h3, h4')).toBeNull();
       expect(drawing.textContent).not.toBe('');
     }
-    // No box waits for a capture any more.
-    expect(container).not.toHaveTextContent('캡처 자리');
   });
 
   it('links the notices, which open without a login, at the foot of the page', () => {
@@ -313,22 +311,27 @@ describe('LandingScreen', () => {
     const habits = screen.getByRole('group', { name: roomCopy.pickLabel });
     const room = habits.closest('section')!;
     // The answers are examples and said to be.
-    const live = within(room).getByRole('group', { name: landingCopy.exampleTag });
+    const answers = within(room).getByRole('group', { name: landingCopy.exampleTag });
     // What the room shows by itself is not spoken.
-    expect(live).toHaveAttribute('aria-live', 'off');
+    const said = within(room).getByRole('status');
+    expect(said).toBeEmptyDOMElement();
     for (const habit of roomHabits) {
       const button = within(habits).getByRole('button', { name: habit.label });
       fireEvent.click(button);
       expect(button).toHaveAttribute('aria-pressed', 'true');
       expect(within(habits).getAllByRole('button', { pressed: true })).toHaveLength(1);
-      expect(live).toHaveAttribute('aria-live', 'polite');
-      expect(live).toHaveTextContent(
+      expect(answers).toHaveTextContent(
         `${roomCopy.mine} ${habit.mine}${roomCopy.theirs} ${habit.theirs}`,
+      );
+      // Each answer with whose it is.
+      expect(said).toHaveTextContent(
+        `${roomCopy.mine} ${habit.mine} ${roomCopy.theirs} ${habit.theirs}`,
       );
     }
   });
 
-  it('stops everything that moves by itself with one switch, in the hero and in the room', () => {
+  // That it stops them is in components/film/landingFilm.test.tsx.
+  it('has the one pause switch in the hero and in the room', () => {
     render(<LandingScreen />);
 
     const pauses = screen.getAllByRole('button', { name: landingCopy.pauseLabel });

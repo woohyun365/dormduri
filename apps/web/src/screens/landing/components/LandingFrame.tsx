@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createLandingFilm } from './film/landingFilm';
 import { LandingMotionProvider } from './film/LandingMotion';
+import { usePrefersReducedMotion } from './useReducedMotion';
 import { useSectionReveal } from './useSectionReveal';
 
 // The landing's root: the dark palette context (the landing is drawn dark only and does not follow the
@@ -20,8 +21,13 @@ export function LandingFrame({
   const rootRef = useRef<HTMLDivElement>(null);
   const [film] = useState(createLandingFilm);
   const [paused, setPaused] = useState(false);
+  const reduced = usePrefersReducedMotion();
   useSectionReveal(rootRef);
-  useEffect(() => (rootRef.current ? film.attach(rootRef.current) : undefined), [film]);
+  // Attached again when the visitor changes the setting with the page open: the picture stops at once.
+  useEffect(
+    () => (rootRef.current ? film.attach(rootRef.current, reduced) : undefined),
+    [film, reduced],
+  );
   useEffect(() => film.setPaused(paused), [film, paused]);
   return (
     <LandingMotionProvider value={{ film, paused, setPaused }}>

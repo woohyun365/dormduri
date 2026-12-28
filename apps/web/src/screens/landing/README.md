@@ -145,7 +145,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 
 ## 렌더링·상호작용·접근성
 
-- 기본은 server render입니다. client 부분은 상호작용이나 browser API가 필요한 가장 작은 단위입니다: `LandingFrame`(스크롤 등장),
+- 기본은 server render입니다. client 부분은 상호작용이나 browser API가 필요한 가장 작은 단위입니다: `LandingFrame`(스크롤 등장, 스크롤 재기와 그림 시작, 멈춤 상태),
   `HeroAsk`(질문 넘김과 이동), `BeforeStack`(겹친 창 앞뒤 전환), `RoomSection`(습관 고르기), `StatementFields`(카드 끌어 겹치기), `HomeLink`(header 로고를
   누르면 맨 위로), `@/screens/ui/frame`의 `DocumentBackground`(Landing을 보는 동안 `html`·`body` 배경을 frame 배경으로
   두고 떠나면 되돌림. 규칙은 [화면 root](../README.md#화면-root와-큰-창)).
@@ -172,12 +172,14 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   대비책 위에서 읽혀야 합니다.
 - 스크롤을 재는 곳은 `film/landingFilm.ts` 하나입니다. 부품은 `data-film`으로 이름을 달고, 잰 값은 `--film-*` 변수(style은
   `styles/tokens/utilities.css`의 `film-*`), `useFilmWatch`, 장면으로 갑니다. 새 섹션이 스크롤을 쓰면 listener를 더하지 않고 여기에 이름을 더합니다.
+- 스크롤로 흐려지거나 비켜난 자리에 keyboard focus가 들어오면 그 자리를 펴서 보입니다(카드와 방). header는 첫 화면 글이 닿기 전까지만 투명합니다.
+- 페이지를 연 채 motion 줄이기를 켜거나 끄면 그림을 그 설정으로 다시 시작합니다.
 - 고정 화면(`film-track-*`)은 script가 있고 화면 높이가 35rem 이상일 때만 섭니다(`pinned:`). 단계와 카드의 스크롤 움직임은 motion 줄이기가 아닐
   때만입니다(`film:`·`film-cards:`). 그 밖에는 보통 흐름으로 위아래에 섭니다.
 - 스크롤이 바꾸는 것은 만지는 순간 사람의 것이 됩니다. 두 창과 카드는 누르거나 끈 뒤로 스크롤이 손대지 않고, 방은 고르면 저절로 넘어가지 않습니다.
 - 방의 '나'는 `exampleViewer`의 답이고 상대의 답은 `model/roomHabits.ts`에 있습니다. 말하는 문장은 설문의 답 값마다 짝지어,
-  '나'의 답이 바뀌었는데 그 답의 문장이 없으면 typecheck가 막습니다. 고른 답은 화면 읽기
-  프로그램에 읽히고(`aria-live`), 저절로 넘어간 답은 읽히지 않습니다. 답의 자리는 그림의 머리 좌표(`film/sceneLayouts.ts`)에서 나오므로 그림을
+  '나'의 답이 바뀌었는데 그 답의 문장이 없으면 typecheck가 막습니다. 고른 답은 누구의 답인지와 함께 화면 읽기
+  프로그램에 읽히고(`role="status"`), 저절로 넘어간 답은 읽히지 않습니다. 답의 자리는 그림의 머리 좌표(`film/sceneLayouts.ts`)에서 나오므로 그림을
   바꾸면 이 좌표도 다시 잽니다.
 - 그리는 양: 가만히 있을 때 초당 30장쯤, 스크롤과 전환 때만 화면 주사율, 멈춤·화면 밖·가린 탭에서는 0장입니다. canvas는 220만 픽셀까지이고, 기기가
   따라오지 못하면 해상도를 낮추다가 멈춘 그림으로 둡니다. 원본 그림(약 150KB)은 스크롤을 시작한 사람만 받고, 데이터 절약을 켠 기기는 받지 않습니다.
@@ -201,8 +203,9 @@ test가 깨지지 않아야 합니다.
 | 예시 화면: 후보 순서·막대·맞음 표시가 궁합 계산과 같음, 숫자 점수 없음, 예시라고 읽는 한 문장    | `model/exampleScreens.test.ts`, `LandingScreen.test.tsx`                                                      |
 | 하룻밤: 스크롤에 따른 장면·방·단계 계산                                                          | `components/film/filmLook.test.ts`                                                                            |
 | 하룻밤: WebGL 없음, 그리는 양, 멈춤, 화면 밖, motion 줄이기, context 잃음, 원본 받기             | `components/film/livingScene.test.tsx`                                                                        |
-| 방의 답 바뀜, 멈춤 버튼 하나로 모두 멈춤                                                         | `LandingScreen.test.tsx`                                                                                      |
-| 실제 `/`: WebGL이 없으면 그림과 배경이 남음, 방을 keyboard로 고름                                | `apps/web/e2e/landing.spec.ts`                                                                                |
+| 방의 답 바뀜과 읽히는 글, 멈춤 버튼이 두 자리에 있음                                             | `LandingScreen.test.tsx`                                                                                      |
+| 하룻밤: 멈춤 버튼 하나로 그림·질문·방이 모두 멈춤, 설정 바뀜, focus가 간 자리를 폄, header 배경  | `components/film/landingFilm.test.tsx`                                                                        |
+| 실제 `/`: WebGL이 없으면 그림과 배경이 남음, 방을 keyboard로 고르고 되돌아감, header 배경        | `apps/web/e2e/landing.spec.ts`                                                                                |
 | 예시 답과 공유 schema                                                                            | `model/comparePairs.test.ts`                                                                                  |
 | 방문 통계 script: token 없음·있음(`spa:false`)·잘못된 형식                                       | `components/LandingVisitAnalytics.test.tsx`(형식), `src/config/env.schema.test.ts`(공개 build 입력)           |
 | Storybook 렌더·axe                                                                               | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                           |

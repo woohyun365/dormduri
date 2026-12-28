@@ -305,6 +305,46 @@ test.describe('Landing public experience', () => {
     }
   });
 
+  test('방을 지난 뒤 keyboard로 되돌아가도 focus가 있는 버튼이 보인다', async ({ page }) => {
+    await page.goto('/');
+    const room = page.locator('[data-film="room"]');
+    // From the first control after the room, back into it.
+    await page.locator('[data-film="items"]').getByRole('button').first().focus();
+    await waitForScrollToSettle(page);
+    for (let step = 0; step <= roomHabits.length; step += 1) {
+      await page.keyboard.press('Shift+Tab');
+      const focused = room.locator('button:focus');
+      await expect(focused).toBeInViewport({ ratio: 1 });
+      // Nothing around it fades it out.
+      await expect
+        .poll(() =>
+          focused.evaluate((button) => {
+            let opacity = 1;
+            for (let at: Element | null = button; at; at = at.parentElement) {
+              opacity *= Number(getComputedStyle(at).opacity);
+            }
+            return opacity;
+          }),
+        )
+        .toBe(1);
+    }
+  });
+
+  test('첫 화면 글이 header에 닿기 전에 header가 배경을 갖는다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const header = page.getByRole('banner');
+    const background = () => header.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const clear = await background();
+    await page.evaluate(() => {
+      const title = document.querySelector('h1')!.getBoundingClientRect().top;
+      const bar = document.querySelector('header')!.getBoundingClientRect().bottom;
+      window.scrollTo({ top: title - bar, behavior: 'instant' });
+    });
+    await expect.poll(background).not.toBe(clear);
+    expect(await background()).not.toMatch(/, 0\)$|\/ 0\)$|transparent/);
+  });
+
   test('footer의 공지사항은 로그인 없이 공지 화면을 연다', async ({ page }) => {
     await page.goto('/');
 

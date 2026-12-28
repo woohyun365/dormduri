@@ -1,5 +1,4 @@
 import type { RoomHabitId } from '../../model/roomHabits';
-import { prefersReducedMotion } from '../useReducedMotion';
 import { heroNight } from '../sceneArt';
 import { clamp, nightLook, restingLook, smooth, stepLook } from './filmLook';
 import type { LivingScene } from './livingScene';
@@ -27,7 +26,8 @@ export interface FilmView {
 }
 
 export interface LandingFilm {
-  attach(root: HTMLElement): () => void;
+  /** `still` is the visitor's reduced motion setting; a change of it takes a new attach. */
+  attach(root: HTMLElement, still: boolean): () => void;
   /** Called on every scrolled frame, never before the visitor scrolls. */
   watch(watcher: (view: FilmView) => void): () => void;
   setRoom(habit: RoomHabitId): void;
@@ -78,14 +78,15 @@ export function createLandingFilm(): LandingFilm {
   let dawn: LivingScene | null = null;
   let refresh = () => {};
 
-  function attach(root: HTMLElement) {
-    const still = prefersReducedMotion();
+  function attach(root: HTMLElement, still: boolean) {
     const parts = new Map<FilmPart, HTMLElement>();
     for (const element of root.querySelectorAll<HTMLElement>('[data-film]')) {
       parts.set(element.dataset.film as FilmPart, element);
     }
     const steps = [...root.querySelectorAll<HTMLElement>('[data-film-step]')];
     const cards = parts.get('items')?.querySelector<HTMLElement>('[data-film-fit]') ?? null;
+    const header = root.querySelector('header');
+    const heroTitle = parts.get('hero')?.querySelector('h1');
     let request = 0;
     let scrolled = false;
     let ended = false;
@@ -104,6 +105,13 @@ export function createLandingFilm(): LandingFilm {
       return length > 0 ? clamp(-element.getBoundingClientRect().top / length) : null;
     };
 
+    // The words of the room come as it fills the screen and go as it leaves.
+    const roomShown = () => {
+      const box = parts.get('room')?.getBoundingClientRect();
+      if (!box) return 0;
+      return smooth(0.45, 0.1, box.top / height()) * smooth(0.55, 0.95, box.bottom / height());
+    };
+
     function measure() {
       request = 0;
       const screen = height();
@@ -112,15 +120,11 @@ export function createLandingFilm(): LandingFilm {
       const view: FilmView = { still, enter, run, inRoom };
       const itemsRun = run('items');
       const stepsRun = run('steps');
-      const heroBottom = parts.get('hero')?.getBoundingClientRect().bottom ?? 0;
-      root.toggleAttribute('data-at-top', heroBottom > screen * 0.28);
+      // Until the first words come up to the header: from there on it needs its own background.
+      const titleTop = heroTitle?.getBoundingClientRect().top ?? 0;
+      root.toggleAttribute('data-at-top', titleTop > (header?.offsetHeight ?? 0) + 16);
 
-      if (room) {
-        // The words of the room come as it fills the screen and go as it leaves.
-        const shown =
-          smooth(0.45, 0.1, room.top / screen) * smooth(0.55, 0.95, room.bottom / screen);
-        root.style.setProperty('--film-room', shown.toFixed(3));
-      }
+      if (room) root.style.setProperty('--film-room', roomShown().toFixed(3));
       if (itemsRun !== null) {
         root.style.setProperty('--film-cards', smooth(0, 0.32, itemsRun).toFixed(3));
         root.style.setProperty('--film-cards-seen', smooth(0, 0.12, itemsRun).toFixed(3));
@@ -196,11 +200,19 @@ export function createLandingFilm(): LandingFilm {
       fit();
       refresh();
     };
-    // A control on a stage that the scroll has not opened yet: open it, so the focus is seen.
+    // A control on a stage that the scroll has not opened yet, or has closed again: open it, so the focus
+    // is seen. Focus on the section itself comes from a link that goes to its own place on the stage.
     const onFocus = (event: FocusEvent) => {
-      const part = (event.target as Element).closest('[data-film="items"]');
-      const at = run('items');
-      if (part && at !== null && (at < 0.36 || at > 0.94)) scrollToRun(part, 0.6, 'instant');
+      const target = event.target as Element;
+      const part = target.closest<HTMLElement>('[data-film]');
+      if (!part || target === part) return;
+      if (part.dataset.film === 'items') {
+        const at = run('items');
+        if (at !== null && (at < 0.35 || at > 0.94)) scrollToRun(part, 0.6, 'instant');
+      } else if (part.dataset.film === 'room') {
+        // Not for a press: what the pointer reaches is already seen.
+        if (target.matches(':focus-visible') && roomShown() < 1) scrollToRun(part, 0.4, 'instant');
+      }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });

@@ -1,8 +1,8 @@
 # Landing
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-21
-**확인 근거**: [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약, [#706](https://github.com/woohyun365/dormduri/issues/706)(서비스 이름이 바뀔 때의 면책 고지), [#898](https://github.com/woohyun365/dormduri/issues/898)(footer 처리방침 링크 명칭), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(법적 문서 개정 예고 띠), [#820](https://github.com/woohyun365/dormduri/issues/820)(로그인한 사람을 서비스로 보냄, Owner 2026-12-18), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(자주 묻는 질문을 고객센터 FAQ에서 읽음, Owner 2026-12-21)
+**확인일**: 2026-12-29
+**확인 근거**: [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약, [#706](https://github.com/woohyun365/dormduri/issues/706)(서비스 이름이 바뀔 때의 면책 고지), [#898](https://github.com/woohyun365/dormduri/issues/898)(footer 처리방침 링크 명칭), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(법적 문서 개정 예고 띠), [#820](https://github.com/woohyun365/dormduri/issues/820)(로그인한 사람을 서비스로 보냄, Owner 2026-12-18), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(자주 묻는 질문을 고객센터 FAQ에서 읽음, Owner 2026-12-21), [#1613](https://github.com/woohyun365/dormduri/issues/1613)(누르는 방, 공지사항 링크, 예시 화면을 읽기 프로그램에만 예시라고 알림, Owner 2026-12-29)
 **근거**: [Service boundary](../policies/service-boundary.md), [Support communication](../policies/support-communication.md), [Season lifecycle](../policies/season-lifecycle.md), [Legal basis](../policies/legal-basis.md), [Landing 화면 README](../../apps/web/src/screens/landing/README.md)
 
 공개 랜딩(`/`)의 기능 영역 문서입니다. 영역의 invariant·품질 기준은 [Intent의 Landing 절](./intent.md#landing), 화면 구성·문구·고지
@@ -22,11 +22,11 @@
 
 각 섹션은 방문자의 질문 셋 가운데 하나에 답합니다.
 
-| 질문                                     | 답하는 곳                                                                  |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| 이게 뭐고, 지금 나는 뭘 하면 되지?       | 첫 화면(제목·본문·가입 행동·첫 화면 고지), 마지막 행동                     |
-| 뭘 기준으로 맞춰 주는 거지? 믿어도 되나? | 무엇이 다른가요, 생활패턴 항목, 찾기·대화·매칭, 알아두세요, 자주 묻는 질문 |
-| 언제 뭘 할 수 있지?                      | 시즌                                                                       |
+| 질문                                     | 답하는 곳                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| 이게 뭐고, 지금 나는 뭘 하면 되지?       | 첫 화면(제목·본문·가입 행동·첫 화면 고지), 마지막 행동                                |
+| 뭘 기준으로 맞춰 주는 거지? 믿어도 되나? | 무엇이 다른가요, 누르는 방, 생활패턴 항목, 찾기·대화·매칭, 알아두세요, 자주 묻는 질문 |
+| 언제 뭘 할 수 있지?                      | 시즌                                                                                  |
 
 흐름: 첫 화면 → (질문 상자로 그 질문에 답하는 섹션으로 이동하거나 아래로 읽기) → 가입(`/signup`) 또는 로그인(`/login`).
 

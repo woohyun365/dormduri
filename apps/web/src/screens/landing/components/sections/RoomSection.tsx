@@ -125,7 +125,6 @@ export function RoomSection() {
           <div
             role="group"
             aria-label={landingCopy.exampleTag}
-            aria-live={picked ? 'polite' : 'off'}
             className="flex justify-center gap-3 pinned:contents"
           >
             {(['mine', 'theirs'] as const).map((side) => (
@@ -151,6 +150,10 @@ export function RoomSection() {
               </p>
             ))}
           </div>
+          {/* Said whole, with whose answer it is; there from the start, so that the first pick is said too. */}
+          <p role="status" className="sr-only">
+            {picked ? `${roomCopy.mine} ${habit.mine} ${roomCopy.theirs} ${habit.theirs}` : ''}
+          </p>
           <div className="mt-auto flex max-w-full flex-wrap items-center justify-center gap-2">
             <div
               role="group"
