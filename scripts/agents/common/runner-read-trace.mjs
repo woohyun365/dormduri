@@ -1,9 +1,10 @@
 // Runner read trace: runs one runner record command, writes the record log itself and keeps beside it the repository
 // paths the command's node processes read. A preload (this module under its own URL, loaded with `--import` through
-// NODE_OPTIONS so every node child inherits it) wraps the read, list, exists and copy-source functions of `fs` and `fs/promises` and a module
-// load hook. Spawns that are not node and calls it cannot observe (worker threads, `glob`, `watch`) are counted and
-// listed, not followed. A spawn that is not node but whose reads its place and arguments fix outside the repository (the
-// spawn location rule below) is counted apart as closed. The trace is input of an advisory warning
+// NODE_OPTIONS so every node child inherits it) wraps the read, list, exists and copy-source functions of `fs` and
+// `fs/promises` and a module load hook. The directories listed with everything below them are named apart
+// (`recursiveLists`). Spawns that are not node and calls it cannot observe (worker threads, `glob`, `watch`) are counted
+// and listed, not followed. A spawn that is not node but whose reads its place and arguments fix outside the repository
+// (the spawn location rule below) is counted apart as closed. The trace is input of an advisory warning
 // (evidence-source-outside-read-paths) and of the evidence selector's closed tests. A call it knows it cannot see keeps a
 // test open, but what a closed spawn reads by itself is not seen, and such a test can leave a pull request's CI run (the
 // risk the spawn location rule below names).
@@ -233,6 +234,14 @@ function installPreload(rootDir) {
     if (path === null || path === self || path === `${self}${PRELOAD_QUERY}`) return;
     if (!reads.has(path)) reads.set(path, new Set());
     reads.get(path).add(kind);
+    return path;
+  };
+  // The directories listed with everything below them (`recursive`): Node reads those below inside itself, so no listing
+  // of theirs is in the trace.
+  const recursiveLists = new Set();
+  const listed = (value, options) => {
+    const path = record('list', value);
+    if (path !== undefined && options?.recursive) recursiveLists.add(path);
   };
   const unobservedCall = (call, value, base) => {
     const path = value === undefined ? undefined : repositoryPath(value, base);
@@ -263,7 +272,7 @@ function installPreload(rootDir) {
         if (readFlags(flags)) record('read', path);
       });
     for (const name of ['readdir', 'readdirSync', 'opendir', 'opendirSync'])
-      wrap(target, name, (path) => record('list', path));
+      wrap(target, name, listed);
     for (const name of [
       'exists',
       'existsSync',
@@ -291,6 +300,7 @@ function installPreload(rootDir) {
     loadingModule,
     unobservedCall,
     reads,
+    recursiveLists,
     unobserved,
     original,
     count: () => (nonNodeSpawns += 1),
@@ -388,6 +398,7 @@ async function preload() {
   process.on('exit', () => {
     const value = {
       reads: Object.fromEntries([...trace.reads].map(([path, kinds]) => [path, [...kinds]])),
+      recursiveLists: [...trace.recursiveLists],
       unobserved: [...trace.unobserved.values()],
       nonNodeSpawns: trace.state(),
       closedSpawns: trace.closedState(),
@@ -446,6 +457,7 @@ function parseOptions(argv) {
 
 function merge(sinkDir) {
   const reads = new Map();
+  const recursiveLists = new Set();
   const unobserved = new Map();
   let nonNodeSpawns = 0;
   let closedSpawns = 0;
@@ -461,6 +473,7 @@ function merge(sinkDir) {
       if (!reads.has(path)) reads.set(path, new Set());
       for (const kind of kinds) reads.get(path).add(kind);
     }
+    for (const path of part.recursiveLists ?? []) recursiveLists.add(path);
     for (const entry of part.unobserved ?? [])
       unobserved.set(`${entry.call}\0${entry.path ?? ''}`, entry);
     nonNodeSpawns += Number.isInteger(part.nonNodeSpawns) ? part.nonNodeSpawns : 0;
@@ -468,6 +481,7 @@ function merge(sinkDir) {
   }
   return {
     reads: [...reads.keys()].sort().map((path) => ({ path, kinds: [...reads.get(path)].sort() })),
+    recursiveLists: [...recursiveLists].sort(),
     unobserved: [...unobserved.keys()].sort().map((key) => unobserved.get(key)),
     nonNodeSpawns,
     closedSpawns,
@@ -532,6 +546,7 @@ export function main(argv, { cwd = process.cwd(), error = console.error } = {}) 
       sha256: `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
     },
     reads: merged.reads,
+    recursiveLists: merged.recursiveLists,
     nonNodeSpawns: merged.nonNodeSpawns + topNonNode,
     closedSpawns: merged.closedSpawns,
     unobserved: merged.unobserved,

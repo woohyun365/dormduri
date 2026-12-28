@@ -2876,3 +2876,233 @@ test('the KNU surface and suite targets are those of nx.json and the policy proj
     Object.fromEntries(Object.entries(map).map(([suite, names]) => [suite, [...names].sort()]));
   assert.deepEqual(sorted(KNU_SUITE_TARGETS), sorted(targets));
 });
+
+// The rule for a listing (R15-4): a test that listed a directory saw the names right under it, so only a name that comes
+// or goes changes what it read. top lists lib, deep lists lib/deep, tree listed lib with everything below it, and old has
+// no mark (an index from before the mark), so tree and old keep the rule of every directory above the path.
+const LIST_INDEX = {
+  't/deep.test.mjs': { reads: { 'lib/deep': ['list'] }, recursiveLists: [], closed: true },
+  't/old.test.mjs': { reads: { lib: ['list'] }, closed: true },
+  't/top.test.mjs': { reads: { lib: ['list'], other: ['list'] }, recursiveLists: [], closed: true },
+  't/tree.test.mjs': {
+    reads: { lib: ['list'], other: ['list'] },
+    recursiveLists: ['lib'],
+    closed: true,
+  },
+};
+const WIDE = ['t/old.test.mjs', 't/tree.test.mjs'];
+// Each case: its name, the added (A), deleted (D) and modified (M) paths, the files the change leaves as they were and
+// the tests the rule takes.
+const LIST_CASES = [
+  ['a file added deep down', { A: ['lib/deep/sub/new.mjs'] }, ['lib/deep/sub/x.mjs'], WIDE],
+  [
+    'a file added right under a listed directory',
+    { A: ['lib/deep/new.mjs'] },
+    ['lib/deep/x.mjs'],
+    ['t/deep.test.mjs', ...WIDE],
+  ],
+  [
+    'a new directory with the file two levels down',
+    { A: ['lib/fresh/deep/new.mjs'] },
+    ['lib/deep/x.mjs'],
+    ['t/old.test.mjs', 't/top.test.mjs', 't/tree.test.mjs'],
+  ],
+  [
+    'a directory that loses its last file',
+    { D: ['lib/gone/deep/x.mjs'] },
+    ['lib/deep/x.mjs'],
+    ['t/old.test.mjs', 't/top.test.mjs', 't/tree.test.mjs'],
+  ],
+  [
+    'a directory that keeps another file',
+    { D: ['lib/deep/sub/x.mjs'] },
+    ['lib/deep/sub/y.mjs'],
+    WIDE,
+  ],
+  [
+    'a file deleted right under a listed directory',
+    { D: ['lib/x.mjs'] },
+    ['lib/y.mjs'],
+    ['t/old.test.mjs', 't/top.test.mjs', 't/tree.test.mjs'],
+  ],
+  [
+    'a directory whose files are all new',
+    { D: ['lib/swap/old.mjs'], A: ['lib/swap/new.mjs'] },
+    ['lib/deep/x.mjs'],
+    ['t/old.test.mjs', 't/top.test.mjs', 't/tree.test.mjs'],
+  ],
+  [
+    'a file that becomes a directory',
+    { D: ['lib/deep/x'], A: ['lib/deep/x/y.mjs'] },
+    ['lib/deep/z.mjs'],
+    ['t/deep.test.mjs', ...WIDE],
+  ],
+  [
+    'a directory beside one whose name starts the same',
+    { A: ['lib/deep/new/x.mjs'] },
+    ['lib/deep/newer/x.mjs'],
+    ['t/deep.test.mjs', ...WIDE],
+  ],
+  ['a modified file', { M: ['lib/x.mjs', 'lib/deep/x.mjs'] }, ['lib/y.mjs'], []],
+];
+
+test('a listing is reached when a name right under it comes or goes, a recursive or unmarked one by any path below (R15-4)', async () => {
+  const { ciSelection, selectTests } = await load();
+  const heads = Object.keys(LIST_INDEX);
+  for (const [name, by, kept, expected] of LIST_CASES) {
+    const changes = Object.entries(by).flatMap(([status, paths]) =>
+      paths.map((path) => ({ status, path })),
+    );
+    const headPaths = [...kept, ...(by.A ?? []), ...(by.M ?? [])];
+    const { tests } = selectTests(LIST_INDEX, changes, heads, { headPaths });
+    assert.deepEqual(
+      tests.map(({ test }) => test),
+      [...expected].sort(),
+      `R15-4: ${name}`,
+    );
+    for (const { test, rules } of tests) assert.deepEqual(rules, ['R3'], `${name}: ${test}`);
+    // The CI selection follows the same rule.
+    const entries = Object.fromEntries(
+      Object.entries(LIST_INDEX).map(([test, entry]) => [test, { ...entry, exit: 0 }]),
+    );
+    const device = { files: [], prefixes: [] };
+    const selection = ciSelection({ entries, changes, suiteTests: heads, device, headPaths });
+    assert.deepEqual(selection.run, [...expected].sort(), `R15-4: ${name}: CI`);
+  }
+  // Without the head's files a new name cannot be told from an old one: every directory above the path, as before.
+  const added = [{ status: 'A', path: 'lib/deep/sub/new.mjs' }];
+  for (const options of [undefined, {}, { headPaths: null }])
+    assert.deepEqual(
+      selectTests(LIST_INDEX, added, heads, options).tests.map(({ test }) => test),
+      heads,
+    );
+});
+
+test('the index keeps which listings were recursive when the trace says so (R15-4)', async () => {
+  const { indexEntry } = await load();
+  const trace = {
+    reads: [{ path: 'lib', kinds: ['list'] }],
+    recursiveLists: ['lib'],
+    unobserved: [],
+    nonNodeSpawns: 0,
+    closedSpawns: 0,
+  };
+  const entry = (value) => indexEntry({ wall: 1, exit: 0, trace: value, log: null });
+  assert.deepEqual(entry(trace).recursiveLists, ['lib'], 'R15-4: the mark of the trace');
+  assert.deepEqual(entry({ ...trace, recursiveLists: [] }).recursiveLists, []);
+  const { recursiveLists, ...unmarked } = trace;
+  assert.ok(recursiveLists);
+  assert.equal('recursiveLists' in entry(unmarked), false, 'a trace without the mark');
+});
+
+test('the files after a change are those of the commit without the deleted and with the added (R15-4)', async (t) => {
+  const { pathsAfter } = await need('pathsAfter', 'R15-4');
+  const r = planRepo(t);
+  const before = pathsAfter(r.root, r.base, []);
+  assert.deepEqual(before, git(r.root, 'ls-files').split('\n').sort());
+  const after = pathsAfter(r.root, r.base, [
+    { status: 'A', path: 'lib/한글.mjs' },
+    { status: 'A', path: 'lib/a.mjs' },
+    { status: 'D', path: 'lib/a.mjs' },
+    { status: 'D', path: 'apps/web/page.mjs' },
+    { status: 'M', path: 't/a.test.mjs' },
+  ]);
+  assert.deepEqual(
+    after,
+    [...before.filter((path) => path !== 'apps/web/page.mjs'), 'lib/한글.mjs'].sort(),
+  );
+  assert.equal(pathsAfter(r.root, 'e'.repeat(40), []), null, 'a commit that is not there');
+});
+
+test('the run plan, the shadow record and the CI row pass the head files to the listing rule (R15-4)', async (t) => {
+  const { ciRun, indexPath, missReport, runPlan, shadowRecord } = await need('pathsAfter', 'R15-4');
+  const r = planRepo(t);
+  write(r.root, 'lib/deep/x.mjs', 'export const x = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'deep');
+  const base = git(r.root, 'rev-parse', 'HEAD');
+  const entry = { wall: 1, exit: 0, reads: { lib: ['list'] }, recursiveLists: [], closed: true };
+  const index = { 't/a.test.mjs': entry, 't/ag-v.test.mjs': entry };
+  writeCiIndex(r.root, indexPath(r.root, base), base, index);
+  const chosen = async () => {
+    const out = join(r.root, '.artifacts/p.json');
+    const { plan } = await runPlan(r.root, { base, out, surface: () => true });
+    const shadow = await shadowRecord(r.root, {
+      basis: base,
+      reviewIds: ['r'],
+      round: 1,
+      evidence: EVIDENCE,
+    });
+    return {
+      local: plan.local.map(({ test }) => test),
+      closed: plan.closedUnaffected.tests,
+      shadow: shadow.selection.selected.map(({ test }) => test),
+    };
+  };
+  const row = async (changes) => {
+    const ran = [];
+    const context = JSON.stringify({
+      schema: 'knu-agent-ci/v1',
+      mode: 'pr',
+      base,
+      head: git(r.root, 'rev-parse', 'HEAD'),
+      strategy: 'merge-base',
+      changes,
+    });
+    const fetched = {
+      state: 'fetched',
+      runId: 1,
+      value: { index, runtime: { node: process.version } },
+    };
+    await ciRun({
+      root: r.root,
+      tests: ['t/ag-v.test.mjs'],
+      context,
+      environment: ciEnvironment(t),
+      fetch: () => fetched,
+      run: (command, args) => {
+        ran.push(...args.slice(1));
+        return { status: 0 };
+      },
+      out: () => {},
+    });
+    const { missed } = missReport({
+      failed: ['t/ag-v.test.mjs'],
+      before: base,
+      changes,
+      suiteTests: ['t/ag-v.test.mjs'],
+      device: { files: [], prefixes: [] },
+      fetched,
+      runtime: process.version,
+      headPaths: git(r.root, 'ls-files').split('\n'),
+    });
+    return { ran, missed };
+  };
+  const without = { local: [], closed: ['t/ag-v.test.mjs'], shadow: [] };
+  // An untracked file and then its commit deep under the listing reach neither test.
+  write(r.root, 'lib/deep/new.mjs', 'export const n = 1;\n');
+  assert.deepEqual(await chosen(), without, 'R15-4: untracked');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'new');
+  assert.deepEqual(await chosen(), without, 'R15-4: committed');
+  assert.deepEqual(await row([{ status: 'A', path: 'lib/deep/new.mjs' }]), {
+    ran: [],
+    missed: ['t/ag-v.test.mjs'],
+  });
+  // A new directory right under it reaches both.
+  write(r.root, 'lib/fresh/y.mjs', 'export const y = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'fresh');
+  assert.deepEqual(await chosen(), {
+    local: ['t/a.test.mjs', 't/ag-v.test.mjs'],
+    closed: [],
+    shadow: ['t/a.test.mjs', 't/ag-v.test.mjs'],
+  });
+  assert.deepEqual(
+    await row([
+      { status: 'A', path: 'lib/deep/new.mjs' },
+      { status: 'A', path: 'lib/fresh/y.mjs' },
+    ]),
+    { ran: ['t/ag-v.test.mjs'], missed: [] },
+  );
+});

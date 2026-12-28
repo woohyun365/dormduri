@@ -1,11 +1,13 @@
 // Evidence selector (OSS-RL P7, KNU adapter): which policy test files a change needs, from a read index of the base
 // commit. Each test file was run alone under runner-read-trace in an independent clone of the base commit (`index`); a
-// test is selected when it is a changed test (R1), its index reads a changed path (R2), it lists a directory that gained
-// or lost a path (R3), or its trace is not closed (or the test did not exit 0 at the base) and a changed path shares the
-// first two path segments of one of its reads, or it has no trace at all and any path changed (R4). The trace does not
-// record the repository root, so a listing of the root selects nothing; a path added at the top level stays a gap
-// candidate. Changed paths no indexed test reads are gap candidates. Without an index of the round's base commit the
-// selection is every test (low confidence).
+// test is selected when it is a changed test (R1), its index reads a changed path (R2), it lists a directory in which a
+// name comes or goes (R3), or its trace is not closed (or the test did not exit 0 at the base) and a changed path shares
+// the first two path segments of one of its reads, or it has no trace at all and any path changed (R4). A name comes when
+// every head file at or under it was added and goes when none is left; a listing of everything below a directory, or one
+// of an index without that mark, is reached by any path added or deleted below. The trace does not record the repository
+// root, so a listing of the root selects nothing; a path added at the top level stays a gap candidate. Changed paths no
+// indexed test reads are gap candidates. Without an index of the round's base commit the selection is every test (low
+// confidence).
 // The run plan (`plan`) is what the review runner runs of the selector's target tests: the forced tests (changed tests
 // and --add) first, then the selection by (risk × relevance) / max(recorded time, 1s), as many as the four-lane estimate
 // keeps within the local limit; every selected test past the limit and every unselected list becomes an evidence gap row
@@ -13,9 +15,9 @@
 // lane, else `post-run`). Without the base index, or with the default `full`, the plan is every target test with no limit
 // and no gap. A change off the agent surface (KNU: the `agentSurface` input of nx.json and the agent tests) needs neither
 // index nor limit: its plan is the changed tests and --add, and each suite the CI of the change runs is one `ci` gap row
-// that names the CI targets. With --ci-source none no CI checks a row, so the rules above hold for every change. Choosing
-// tests is an optimization over an open observation space (advisory-policy): the receivers' check
-// before merge, not the choice, keeps the result right. review-run still records the selection beside each round
+// that names the CI targets. With --ci-source none no CI checks a row, so the rules above hold for every change.
+// Choosing tests is an optimization over an open observation space (advisory-policy): the receivers' check before merge,
+// not the choice, keeps the result right. review-run still records the selection beside each round
 // (`shadow/<reviewId>.json`), which is no reviewer input and decides nothing. Index, shadow records and plans of the
 // checkout live under `.artifacts/tools/evidence-selector/` (plans at the runner's --out).
 // CI sub-selection (OSS-RL P7 ③a): the agent harness's own CI suite (KNU: agent workflow) runs every test but the closed
@@ -316,7 +318,8 @@ export const deviceChange = (device, changes) =>
 // The CI sub-selection of a suite: which of its tests the CI runs for the changes from the base index's commit. `full`
 // runs every test with the reason; `select` runs every test the base index does not show closed and unaffected and
 // names the excluded ones with their reason. Pure: the caller reads the index entries, the changes and the device
-// paths. `runtime` is the Node.js version of the run when the caller checks it against the index's (the CI row).
+// paths. `runtime` is the Node.js version of the run when the caller checks it against the index's (the CI row), and
+// `headPaths` the files of the head for the listing rule (selectTests).
 export function ciSelection({
   entries,
   indexState = entries ? 'index-current' : 'index-missing',
@@ -328,6 +331,7 @@ export function ciSelection({
   mode = 'pr',
   defaultMode = CI_SELECTION,
   runtime = null,
+  headPaths = null,
 }) {
   const all = (reason) => ({ mode: 'full', reason, run: [...suiteTests], excluded: [] });
   if (defaultMode === 'full') return all('default-full');
@@ -339,7 +343,7 @@ export function ciSelection({
   if (runtime !== null && runtime !== indexRuntime) return all('runtime-changed');
   const dependencyChange = changes.some((change) => isDependencyFile(change.path));
   const reached = new Set(
-    selectTests(entries, changes, suiteTests)
+    selectTests(entries, changes, suiteTests, { headPaths })
       .tests.filter(({ rules }) => rules.some((rule) => rule !== 'R4'))
       .map(({ test }) => test),
   );
@@ -545,22 +549,56 @@ const ancestors = (path) => {
   const parts = path.split('/');
   return ['', ...parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/'))];
 };
+const directoriesOf = (paths) => new Set(paths.flatMap(ancestors));
+
+// The files of a commit with the changes since it applied, sorted: the files of the head a change leads to. Null when
+// Git does not list the commit.
+export function pathsAfter(root, commit, changes) {
+  const listed = git(root, ['ls-tree', '-r', '--name-only', '-z', commit]);
+  if (listed.status !== 0) return null;
+  const paths = new Set(listed.stdout.split('\0').filter(Boolean));
+  for (const { status, path } of changes) if (status === 'D') paths.delete(path);
+  for (const { status, path } of changes) if (status === 'A') paths.add(path);
+  return [...paths].sort();
+}
+
+// The directories in which a name comes or goes with the changes, from the files of the head: a name comes when every
+// head file at or under it was added, and goes when no head file is at or under it.
+function changedListings(changes, headPaths) {
+  const added = new Set(changes.filter(({ status }) => status === 'A').map(({ path }) => path));
+  const held = directoriesOf(headPaths);
+  const stood = directoriesOf(headPaths.filter((path) => !added.has(path)));
+  const listings = new Set();
+  for (const { status, path } of changes) {
+    if (status !== 'A' && status !== 'D') continue;
+    const parents = ancestors(path);
+    parents.forEach((parent, index) => {
+      const name = parents[index + 1] ?? path;
+      const comes = status === 'A' && !stood.has(name);
+      const goes = status === 'D' && !held.has(name);
+      if (comes || goes) listings.add(parent);
+    });
+  }
+  return listings;
+}
 const prefix = (path) => path.split('/').slice(0, 2).join('/');
 
 // The selection: each selected test file with its rules, and the changed paths no indexed test reads (test files
-// aside). The index entry of a test is { reads: { <path>: [kinds] }, closed }.
-export function selectTests(index, changes, headTests) {
+// aside). The index entry of a test is { reads: { <path>: [kinds] }, recursiveLists, closed }. `headPaths` are the files of
+// the head (pathsAfter): with them a listing is reached only when a name right under the directory comes or goes. A
+// listing of everything below the directory (`recursiveLists`), an entry from before that mark and a caller without the
+// head files keep the wide rule: a path added or deleted anywhere below.
+export function selectTests(index, changes, headTests, { headPaths = null } = {}) {
   const selected = new Map();
   const add = (test, rule) => {
     if (!selected.has(test)) selected.set(test, new Set());
     selected.get(test).add(rule);
   };
   const changed = new Set(changes.map((change) => change.path));
-  const shape = new Set(
-    changes
-      .filter((change) => change.status === 'A' || change.status === 'D')
-      .flatMap((change) => ancestors(change.path)),
+  const below = directoriesOf(
+    changes.filter(({ status }) => status === 'A' || status === 'D').map(({ path }) => path),
   );
+  const listings = headPaths ? changedListings(changes, headPaths) : below;
   const heads = new Set(headTests);
   for (const path of changed) if (heads.has(path)) add(path, 'R1');
   const read = new Set();
@@ -581,7 +619,10 @@ export function selectTests(index, changes, headTests) {
         add(test, 'R2');
         for (const one of hits) read.add(one);
       }
-      if (kinds.includes('list') && shape.has(path)) add(test, 'R3');
+      if (kinds.includes('list')) {
+        const wide = !entry.recursiveLists || entry.recursiveLists.includes(path);
+        if ((wide ? below : listings).has(path)) add(test, 'R3');
+      }
     }
     // A test that failed or stopped at the base may have stopped before some of its reads: its trace is open too.
     if (!entry.closed || (entry.exit ?? 0) !== 0) {
@@ -733,7 +774,8 @@ export async function shadowRecord(root, { basis, reviewIds, round, evidence }) 
     };
   }
   const changes = changesSince(root, base);
-  const selection = selectTests(known.index, changes, headTests);
+  const headPaths = pathsAfter(root, base, changes);
+  const selection = selectTests(known.index, changes, headTests, { headPaths });
   const chosen = selection.tests.map((entry) => entry.test);
   const time = estimate(known.index, chosen);
   const full = chosen.length >= headTests.length;
@@ -893,6 +935,7 @@ export async function knuCiSelection(root, { entries, indexCommit, changes, head
       changes,
       suiteTests,
       device: selectionDevicePaths(root),
+      headPaths: pathsAfter(root, indexCommit, changes),
     }),
   };
 }
@@ -1097,7 +1140,8 @@ export async function runPlan(
     };
   }
   const changes = changesSince(root, sha);
-  const selection = selectTests(known.index, changes, headTests);
+  const headPaths = pathsAfter(root, sha, changes);
+  const selection = selectTests(known.index, changes, headTests, { headPaths });
   const scheduled = scheduleTests({
     index: known.index,
     selected: selection.tests,
@@ -1225,6 +1269,7 @@ export function indexEntry({ wall, exit, trace, log }) {
   const entry = { wall: Math.round(wall * 100) / 100, exit };
   if (trace && Array.isArray(trace.reads)) {
     entry.reads = Object.fromEntries(trace.reads.map((read) => [read.path, read.kinds]));
+    if (Array.isArray(trace.recursiveLists)) entry.recursiveLists = trace.recursiveLists;
     entry.unobserved = trace.unobserved ?? [];
     entry.nonNodeSpawns = trace.nonNodeSpawns ?? 0;
     entry.closedSpawns = trace.closedSpawns ?? 0;
@@ -1434,6 +1479,7 @@ export function missReport({
   device,
   fetched,
   runtime = null,
+  headPaths = null,
 }) {
   if (!before || !Array.isArray(changes))
     return { state: 'not-checked', reason: 'no-pushed-range', missed: [] };
@@ -1447,6 +1493,7 @@ export function missReport({
     suiteTests,
     device,
     runtime,
+    headPaths,
   });
   const run = new Set(selection.run);
   return {
@@ -1475,6 +1522,9 @@ export async function ciRun({
   const context = readCiContext(text);
   const head = git(root, ['rev-parse', 'HEAD']).stdout.trim();
   const device = selectionDevicePaths(root);
+  // The files of the checkout. A pull request run checks out the merge with the base branch, so a directory the change
+  // and the base branch both added since the merge-base is no new name here; the dev push run after the merge sees it.
+  const headPaths = pathsAfter(root, 'HEAD', []);
   const lines = ['### Agent workflow test selection'];
   const summary = () => {
     out(lines.join('\n'));
@@ -1520,6 +1570,7 @@ export async function ciRun({
         device,
         fetched: before && Array.isArray(context.changes) ? fetchFor(before) : null,
         runtime: process.version,
+        headPaths,
       });
       lines.push(
         `- mode: full (dev push): every target test ran alone under the read trace for the index of ${head.slice(0, 12)}`,
@@ -1550,6 +1601,7 @@ export async function ciRun({
     suiteTests: tests,
     device,
     runtime: process.version,
+    headPaths,
   });
   lines.push(
     `- mode: ${selection.mode === 'full' ? `full (${selection.reason})` : 'select'}`,
