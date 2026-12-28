@@ -8,10 +8,9 @@ import { serviceInquiryAddress } from '../../ui/model/serviceNotices';
 export const loginCopy = {
   title: '로그인',
   description: '가입한 학교 이메일로 접속해요.',
-  emailLabel: '이메일',
-  emailPlaceholder: 'example@kangwon.ac.kr',
+  // The fields' names, which stand in them as their placeholders. An address that is not a school one is not refused.
+  emailLabel: '학교 이메일',
   passwordLabel: '비밀번호',
-  passwordPlaceholder: '비밀번호를 입력해 주세요',
   keepSignedIn: '로그인 유지(최대 7일)',
   keepSignedInHint: '개인 기기에서만 권장해요',
   submit: '로그인',

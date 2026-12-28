@@ -2,16 +2,19 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, type Ref } from 'react';
-import { inlineLink, primaryButton } from '@/screens/ui/controls';
+import { inlineLink, tallPrimaryButton } from '@/screens/ui/controls';
 import { Callout } from '@/screens/ui/form';
-import { FormColumn, formStack } from '@/screens/ui/frame';
+import { useArrivalTitle } from '@/screens/ui/form/focus';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { signupEmailCopy, signupFlowCopy } from '../../model/signupCopy';
-import { AuthValue } from '@/screens/ui/form/AuthValue';
-import { EmailCodeForm } from '@/screens/ui/form/EmailCodeForm';
-import { DeliveryHelp, EmailRequestForm, type EmailCodeHandlers } from '../EmailCodeForms';
-import { useArrivalTitle } from '@/screens/ui/form/focus';
+import { AuthQuestion, questionAction, questionStack } from '../AuthQuestion';
+import {
+  CodeQuestion,
+  EmailRequestForm,
+  useCodeQuestionSide,
+  type EmailCodeHandlers,
+} from '../EmailCodeForms';
 import { SessionNotice } from '../SessionNotice';
 import { textLink } from '../textLink';
 import { SignupStepBar } from './SignupFrame';
@@ -35,8 +38,8 @@ export type SignupEmailStepProps = {
   helpOpen?: boolean;
 } & EmailCodeHandlers;
 
-// Step 1: the school email. A right code goes straight to the next step; the verified address is stated, with the
-// way to another one, only to a member who comes back.
+// Step 1: the school email, then the code asked for it. A right code goes straight to the next step; the verified address
+// is stated, with the way to another one, only to a member who comes back.
 export function SignupEmailStep({
   email,
   onEmailChange,
@@ -48,10 +51,7 @@ export function SignupEmailStep({
   preparing = false,
   arrived = false,
   helpOpen,
-  onRequestCode,
-  onVerifyCode,
-  onCodeChange,
-  onReenterEmail,
+  ...handlers
 }: SignupEmailStepProps) {
   const titleRef = useArrivalTitle(arrived);
   const schoolId = useId();
@@ -61,77 +61,81 @@ export function SignupEmailStep({
     if (returned) returnedRef.current?.focus({ preventScroll: true });
   }, [returned]);
   const copy = signupEmailCopy;
-  return (
-    <FormColumn
-      titleRef={titleRef}
-      title={copy.title}
-      step={<SignupStepBar step="EMAIL_VERIFICATION" />}
-      secondary={
-        verified ? (
-          <button type="button" onClick={onReenterEmail} className={`${textLink} self-center`}>
+  const entering = !verified && code.phase === 'code';
+  const from = useCodeQuestionSide(entering, arrived);
+  const step = <SignupStepBar step="EMAIL_VERIFICATION" />;
+  if (verified) {
+    return (
+      <AuthQuestion titleRef={titleRef} title={copy.verifiedTitle} from={from} step={step}>
+        <SessionNotice redirecting={redirecting} />
+        <div className={questionStack}>
+          <p className="text-title-2 font-bold wrap-anywhere">
+            <span className="sr-only">{copy.verifiedEmail}</span> <span>{email}</span>
+          </p>
+          <button
+            type="button"
+            onClick={handlers.onReenterEmail}
+            className={`${textLink} self-start text-body-sm`}
+          >
             {copy.reenter}
           </button>
-        ) : code.phase === 'code' ? (
-          <DeliveryHelp
-            accountLine={copy.helpRegistered}
-            onReenterEmail={onReenterEmail}
-            open={helpOpen}
-          />
-        ) : null
-      }
-      invite={
-        <p className="text-fg-muted">
-          {copy.existingAccount.before}
-          <Link href="/login" className={inlineLink}>
-            {copy.existingAccount.login}
-          </Link>
-          {copy.existingAccount.middle}
-          <Link href="/password-reset" className={inlineLink}>
-            {copy.existingAccount.reset}
-          </Link>
-          {copy.existingAccount.after}
-        </p>
-      }
-    >
-      <SessionNotice redirecting={redirecting} />
-      {verified ? (
-        <div className={formStack}>
-          <AuthValue label={copy.verifiedEmail} value={email} badge={copy.verifiedBadge} />
-          <button type="button" onClick={onNext} className={primaryButton}>
-            {signupFlowCopy.next}
-          </button>
+          <div {...questionAction}>
+            <button type="button" onClick={onNext} className={tallPrimaryButton}>
+              {signupFlowCopy.next}
+            </button>
+          </div>
         </div>
-      ) : code.phase === 'code' ? (
-        <EmailCodeForm
-          code={code}
-          addressLabel={emailCodeCopy.emailLabel}
-          locked={redirecting}
-          onRequestCode={onRequestCode}
-          onVerifyCode={onVerifyCode}
-          onCodeChange={onCodeChange}
-        />
-      ) : (
-        <>
-          <p id={schoolId} className="sr-only">
-            {copy.description}
-          </p>
-          <EmailRequestForm
-            field={{
-              label: emailCodeCopy.emailLabel,
-              placeholder: emailCodeCopy.emailPlaceholder,
-              describedBy: schoolId,
-            }}
-            code={code}
-            email={email}
-            onEmailChange={onEmailChange}
-            onRequestCode={onRequestCode}
-            preparing={preparing}
-            locked={redirecting}
-            notice={returned ? <ReturnedNotice reason={returned} focusRef={returnedRef} /> : null}
-          />
-        </>
-      )}
-    </FormColumn>
+      </AuthQuestion>
+    );
+  }
+  if (entering) {
+    return (
+      <CodeQuestion
+        {...handlers}
+        code={code}
+        from={from}
+        step={step}
+        locked={redirecting}
+        help={{
+          accountLine: copy.helpRegistered,
+          links: [
+            { href: '/login', label: copy.existingAccount.login },
+            { href: '/password-reset', label: copy.existingAccount.reset },
+          ],
+        }}
+        helpOpen={helpOpen}
+      />
+    );
+  }
+  return (
+    <AuthQuestion titleRef={titleRef} title={copy.title} from={from} step={step}>
+      <SessionNotice redirecting={redirecting} />
+      <p id={schoolId} className="sr-only">
+        {copy.description}
+      </p>
+      <EmailRequestForm
+        field={{
+          label: emailCodeCopy.emailLabel,
+          placeholder: emailCodeCopy.emailPlaceholder,
+          describedBy: schoolId,
+        }}
+        code={code}
+        email={email}
+        onEmailChange={onEmailChange}
+        onRequestCode={handlers.onRequestCode}
+        preparing={preparing}
+        locked={redirecting}
+        notice={returned ? <ReturnedNotice reason={returned} focusRef={returnedRef} /> : null}
+        hint={
+          <>
+            {copy.existingAccount.before}
+            <Link href="/login" className={inlineLink}>
+              {copy.existingAccount.login}
+            </Link>
+          </>
+        }
+      />
+    </AuthQuestion>
   );
 }
 

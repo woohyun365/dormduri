@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arrivalCopy } from '@web/screens/account/model/arrivalCopy';
 import { emailCodeCopy } from '@web/screens/ui/model/emailCodeCopy';
+import { codeStepCopy } from '@web/screens/auth/model/codeStepCopy';
+import { questionName } from '@web/screens/auth/model/question';
 import {
   signupAcademicCopy,
   signupCompleteCopy,
   signupConsentCopy,
   signupCredentialsCopy,
-  signupEmailCopy,
   signupFlowCopy,
 } from '@web/screens/auth/model/signupCopy';
 import { runAuthE2eSql, uniqueAuthE2eEmail, uniqueAuthE2eNickname } from './support/auth-accounts';
@@ -26,10 +27,13 @@ async function requestCode(page: Page, email: string) {
 }
 
 async function verifyCode(page: Page, code: string) {
-  const field = page.getByRole('textbox', { name: emailCodeCopy.codeLabel, exact: true });
-  await field.fill(code);
   await waitForCodeCheckRoom('signup');
-  await page.getByRole('button', { name: emailCodeCopy.verify }).click();
+  // The last digit sends the code.
+  await page.getByRole('textbox', { name: emailCodeCopy.codeLabel, exact: true }).fill(code);
+}
+
+function question(page: Page, title: Parameters<typeof questionName>[0]) {
+  return page.getByRole('heading', { level: 1, name: questionName(title), exact: true });
 }
 
 async function pick(page: Page, label: string, nth: number) {
@@ -53,41 +57,35 @@ test.describe('Auth signup journeys', () => {
 
     // A right code goes straight on to the consent step.
     await verifyCode(page, await requestCode(page, email));
-    await expect(page.getByRole('heading', { name: signupConsentCopy.title })).toBeVisible();
+    await expect(question(page, signupConsentCopy.title)).toBeVisible();
 
     await page.getByRole('checkbox', { name: signupConsentCopy.all }).check();
     await page.getByRole('button', { name: signupFlowCopy.next, exact: true }).click();
 
-    const nicknameField = page.getByRole('textbox', {
-      name: signupCredentialsCopy.nicknameLabel,
-      exact: true,
-    });
-    await nicknameField.fill(nickname);
-    await page.getByRole('button', { name: signupCredentialsCopy.nicknameCheck }).click();
-    // The result is drawn under the field and also announced; the field's description is the one drawn.
-    await expect(nicknameField).toHaveAccessibleDescription(
-      new RegExp(
-        signupCredentialsCopy.nicknameAvailable.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'),
-        'u',
-      ),
-    );
+    // '다음' asks whether the nickname is free and goes on with that answer.
+    await page
+      .getByRole('textbox', { name: signupCredentialsCopy.nicknameLabel, exact: true })
+      .fill(nickname);
+    await page.getByRole('button', { name: signupFlowCopy.next, exact: true }).click();
+    await expect(question(page, signupCredentialsCopy.passwordTitle)).toBeVisible();
+
     await page
       .getByRole('textbox', { name: signupCredentialsCopy.password.label, exact: true })
       .fill(NEW_PASSWORD);
     await page
       .getByRole('textbox', { name: signupCredentialsCopy.password.confirmLabel, exact: true })
       .fill(NEW_PASSWORD);
-    await page.getByRole('button', { name: signupCredentialsCopy.submit, exact: true }).click();
+    await page.getByRole('button', { name: signupFlowCopy.next, exact: true }).click();
 
-    await page
-      .getByRole('radiogroup', { name: signupAcademicCopy.campusLabel })
-      .getByRole('radio', { name: '춘천캠퍼스' })
-      .check();
-    await page
-      .getByRole('radiogroup', { name: signupAcademicCopy.genderLabel })
-      .getByRole('radio')
-      .first()
-      .check();
+    // A pressed campus goes on by itself; a gender picked with the keyboard waits for the button.
+    await page.getByRole('radio', { name: '춘천캠퍼스' }).click();
+    await expect(question(page, signupAcademicCopy.genderTitle)).toBeVisible();
+    await page.getByRole('radio').first().focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('radio').first()).toBeChecked();
+    await page.waitForTimeout(500);
+    await expect(question(page, signupAcademicCopy.genderTitle)).toBeVisible();
+    await page.getByRole('button', { name: signupFlowCopy.next, exact: true }).click();
     await pick(page, signupAcademicCopy.collegeLabel, 0);
     await pick(page, signupAcademicCopy.birthYearLabel, 2);
     await page.getByRole('button', { name: signupAcademicCopy.submit, exact: true }).click();
@@ -137,7 +135,7 @@ test.describe('Auth signup journeys', () => {
     await page.waitForTimeout(5_500);
     await page.clock.fastForward('00:31');
     const mark = markStubMail();
-    await page.getByRole('button', { name: emailCodeCopy.resend }).click();
+    await page.getByRole('button', { name: codeStepCopy.resend }).click();
     // The answer to the resend clears the code field, so the code is typed once the screen says it asked again.
     await expect(page.getByText(emailCodeCopy.notice['requested-again'].title)).toBeVisible();
     const second = await stubMailCode('signup', mark);
@@ -145,9 +143,9 @@ test.describe('Auth signup journeys', () => {
 
     await verifyCode(page, first);
     await expect(page.getByText(emailCodeCopy.codeInvalid)).toBeVisible();
-    await expect(page.getByRole('heading', { name: signupEmailCopy.title })).toBeVisible();
+    await expect(question(page, codeStepCopy.title)).toBeVisible();
 
     await verifyCode(page, second);
-    await expect(page.getByRole('heading', { name: signupConsentCopy.title })).toBeVisible();
+    await expect(question(page, signupConsentCopy.title)).toBeVisible();
   });
 });

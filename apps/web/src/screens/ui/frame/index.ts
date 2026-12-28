@@ -10,7 +10,7 @@ export {
   stagePictureSizes,
 } from './PictureStage';
 export { DocumentBackground } from './DocumentBackground';
-export { FormColumn, formStack } from './FormColumn';
+export { formStack } from './formStack';
 export { HomeLink } from './HomeLink';
 export { moveInPicture } from './moveInPicture';
 export { PictureCard, pictureCardPage } from './PictureCard';

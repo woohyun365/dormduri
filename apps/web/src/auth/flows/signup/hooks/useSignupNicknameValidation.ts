@@ -9,7 +9,6 @@ import type {
 import { requestCopy } from '@/screens/auth';
 import {
   INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
-  signupCredentialsCopy,
   signupEmailCopy,
   type SignupNicknameValidationState,
 } from '@/screens/auth/signup';
@@ -23,6 +22,8 @@ interface UseSignupNicknameValidationInput {
   nickname: string;
   /** The signup was refused for this nickname, so the step opens with it rejected. */
   refused?: string;
+  /** The nickname the service already said is free, which is not asked about again. */
+  checked: string | null;
   validateAction: ValidateSignupNicknameAction;
   onCanonicalNickname: (nickname: string) => void;
 }
@@ -35,14 +36,17 @@ function toNicknameKey(nickname: string): string | null {
 export function useSignupNicknameValidation({
   nickname,
   refused,
+  checked,
   validateAction,
   onCanonicalNickname,
 }: UseSignupNicknameValidationInput) {
-  const [state, setState] = useState<SignupNicknameValidationState>(() =>
-    refused
-      ? { status: 'rejected', nicknameKey: toNicknameKey(nickname), message: refused }
-      : INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
-  );
+  const [state, setState] = useState<SignupNicknameValidationState>(() => {
+    const nicknameKey = toNicknameKey(nickname);
+    if (refused) return { status: 'rejected', nicknameKey, message: refused };
+    return nicknameKey !== null && checked === nickname
+      ? { status: 'available', nicknameKey }
+      : INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE;
+  });
   const requestSequenceRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
   const cancelPendingRequest = useCallback(() => {
@@ -65,37 +69,11 @@ export function useSignupNicknameValidation({
         ) {
           return previous;
         }
-        if (previous.status === 'available') {
-          return {
-            status: 'stale',
-            message: signupCredentialsCopy.nicknameEdited,
-          };
-        }
         return INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE;
       });
     },
     [cancelPendingRequest],
   );
-
-  const requireCurrentValidation = useCallback(() => {
-    const parsed = parseDisplayIdentityNickname(nickname);
-    if (!parsed.ok) {
-      setState({
-        status: 'rejected',
-        nicknameKey: null,
-        message: parsed.message,
-      });
-      return false;
-    }
-    if (state.status === 'available' && state.nicknameKey === parsed.normalized) {
-      return true;
-    }
-    setState({
-      status: 'stale',
-      message: signupCredentialsCopy.nicknameUnchecked,
-    });
-    return false;
-  }, [nickname, state]);
 
   const validate = useCallback(async () => {
     const parsed = parseDisplayIdentityNickname(nickname);
@@ -131,7 +109,6 @@ export function useSignupNicknameValidation({
         setState({
           status: 'available',
           nicknameKey: validated.normalized,
-          message: signupCredentialsCopy.nicknameAvailable,
         });
         return 'available' as const;
       }
@@ -185,7 +162,6 @@ export function useSignupNicknameValidation({
   return {
     state,
     invalidate,
-    requireCurrentValidation,
     validate,
   };
 }

@@ -4,9 +4,10 @@ import {
   PASSWORD_MIN_LENGTH,
 } from '@repo/account-contract';
 import { requestCopy } from '../../ui/model/requestCopy';
+import type { QuestionTitle } from './question';
 import { MAX_SIGNUP_AGE_YEARS, MIN_SIGNUP_AGE_YEARS } from './signupAccount';
 
-// The words of the five signup steps (src/screens/auth/README.md). Sentences the old signup flow showed keep their
+// The words of the nine signup questions, over five steps (src/screens/auth/README.md). Sentences the old signup flow showed keep their
 // words; tests and stories import these instead of repeating them. The school-email code's own words are
 // emailCodeCopy's, the password rules' are the shared form's (src/screens/ui/model/formCopy.ts).
 
@@ -15,11 +16,11 @@ const NICKNAME_LENGTH = `${DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH}~${DISPLAY_IDENT
 export const signupFlowCopy = {
   steps: '회원가입 진행 단계',
   previous: '이전',
-  next: '다음 단계',
+  next: '다음',
 } as const;
 
 export const signupEmailCopy = {
-  title: '이메일 인증',
+  title: ['학교 이메일을', '알려 주세요'] satisfies QuestionTitle,
   description: '강원대학교 이메일로 인증해 주세요',
   // In the mail help: why a code may not come, said of any address and not of the typed one (AU-R39).
   helpRegistered:
@@ -27,10 +28,10 @@ export const signupEmailCopy = {
   existingAccount: {
     before: '이미 계정이 있다면 ',
     login: '로그인',
-    middle: '이나 ',
     reset: '비밀번호 찾기',
-    after: '를 이용해요.',
   },
+  // The member came back to an address that is verified.
+  verifiedTitle: ['학교 이메일을', '인증했어요'] satisfies QuestionTitle,
   // The service answered at the last step that the address already has an account (another tab finished signup).
   registered: {
     title: '이미 가입된 이메일이에요',
@@ -41,7 +42,6 @@ export const signupEmailCopy = {
     detail: '학교 이메일을 다시 인증해 주세요.',
   },
   verifiedEmail: '인증된 학교 이메일',
-  verifiedBadge: '인증 완료',
   reenter: '다른 이메일로 인증하기',
 } as const;
 
@@ -49,8 +49,8 @@ export const signupEmailCopy = {
 // and what refusing costs: Personal Information Protection Act 15(2)) in one sentence; the whole
 // consent document opens beside it. signupConsentDocument.test.ts holds the sentence to the seed document.
 export const signupConsentCopy = {
-  title: '필수 항목 확인',
-  all: '필수 항목 모두 동의',
+  title: ['필수 항목에', '동의해 주세요'] satisfies QuestionTitle,
+  all: '모두 동의',
   required: '[필수]',
   age: '만 14세 이상입니다',
   terms: '이용약관 동의',
@@ -76,35 +76,33 @@ export const signupConsentCopy = {
 } as const;
 
 export const signupCredentialsCopy = {
-  title: '로그인 정보 만들기',
+  nicknameTitle: ['닉네임을', '정해 주세요'] satisfies QuestionTitle,
   nicknameLabel: '닉네임',
   nicknamePlaceholder: `한글 또는 영문 ${NICKNAME_LENGTH}`,
-  nicknameHint: `한글·영문 ${NICKNAME_LENGTH}, 숫자 조합 가능`,
-  nicknameCheck: '중복 확인',
-  nicknameChecked: '확인 완료',
+  nicknameHint: '다음을 누르면 쓸 수 있는지 확인해요.',
+  // For a screen reader; a nickname that breaks a rule is told at the field.
+  nicknameRule: `한글·영문 ${NICKNAME_LENGTH}, 숫자 조합 가능`,
   nicknameChecking: '닉네임을 확인하고 있어요.',
-  nicknameAvailable: '사용할 수 있는 닉네임이에요.',
-  nicknameEdited: '닉네임을 수정했어요. 다시 확인해 주세요.',
-  nicknameUnchecked: '닉네임 중복 확인을 완료해 주세요.',
   nicknameTaken: '이미 사용 중인 닉네임이에요.',
   nicknameUnavailable: '닉네임을 확인하지 못했어요',
+  passwordTitle: ['비밀번호를', '만들어 주세요'] satisfies QuestionTitle,
   password: {
     label: '비밀번호',
-    placeholder: `${PASSWORD_MIN_LENGTH}자 이상 입력`,
+    placeholder: `${PASSWORD_MIN_LENGTH}자 이상`,
     confirmLabel: '비밀번호 확인',
-    confirmPlaceholder: '비밀번호 다시 입력',
+    confirmPlaceholder: '한 번 더',
   },
-  submit: '계속하기',
 } as const;
 
 export const signupAcademicCopy = {
-  title: '학적 정보를 확인해요',
-  fixed: '캠퍼스·성별은 가입 후 변경할 수 없어요.',
-  campusLabel: '캠퍼스',
+  campusTitle: ['어느 캠퍼스에', '다녀요?'] satisfies QuestionTitle,
+  genderTitle: ['성별을', '골라 주세요'] satisfies QuestionTitle,
+  schoolTitle: ['단과대와 출생연도를', '골라 주세요'] satisfies QuestionTitle,
+  // Under the campus and the gender.
+  fixed: '가입 후 변경할 수 없어요.',
   // Matching is Chuncheon only for now, signup is not (profile-matching PM-R31).
   outsideChuncheon: (campus: string) =>
     `${campus}는 지금 매칭 서비스를 제공하지 않아요. 가입은 할 수 있어요.`,
-  genderLabel: '성별',
   collegeLabel: '단과대',
   collegePlaceholder: '단과대를 선택해요',
   collegeNeedsCampus: '캠퍼스를 먼저 선택해요',
@@ -142,10 +140,5 @@ export const signupExitCopy = {
 export const signupCompleteCopy = {
   title: '가입을 마쳤어요',
   greeting: (nickname: string) => `${nickname}님, 이제 시작해볼까요?`,
-  nextTitle: '이어서 이렇게 준비해요',
-  next: [
-    { title: '현재 시즌 확인', body: '일정을 확인하고, 시즌에 맞춰 준비해요.' },
-    { title: '시즌에 맞춰 시작', body: '일정에 맞춰 시즌 프로필을 등록하고, 룸메를 탐색해요.' },
-  ],
   submit: '시작하기',
 } as const;

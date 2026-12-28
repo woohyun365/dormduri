@@ -22,6 +22,7 @@ export function EmailStep({ flow, redirecting, preparing }: EmailStepProps) {
     lifetimeSeconds: SIGNUP_VERIFICATION_CODE_TTL_SECONDS,
     request: authApi.sendSignupCode,
     verify: authApi.verifyEmailCode,
+    verifyWhenFull: true,
     onVerified: flow.verifyEmail,
   });
 

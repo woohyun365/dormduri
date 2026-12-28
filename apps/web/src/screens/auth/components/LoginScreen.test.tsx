@@ -330,7 +330,10 @@ describe('LoginScreen', () => {
       '/password-reset',
     );
     expect(screen.getByRole('link', { name: loginCopy.signup })).toHaveAttribute('href', '/signup');
-    expect(screen.getByRole('link', { name: frameCopy.home })).toHaveAttribute('href', '/');
+    // One logo on the picture's band, one over the form where the picture stands beside it; a screen shows one of them.
+    const home = screen.getAllByRole('link', { name: frameCopy.home });
+    expect(home).toHaveLength(2);
+    for (const link of home) expect(link).toHaveAttribute('href', '/');
     expect(screen.getByRole('navigation', { name: legalLinkCopy.name })).toBeInTheDocument();
     expect(container.firstElementChild).toHaveAttribute('data-palette', 'light');
     expect(container.querySelector('aside')).toHaveAttribute('data-palette', 'dark');

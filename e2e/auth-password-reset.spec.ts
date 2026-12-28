@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arrivalCopy } from '@web/screens/account/model/arrivalCopy';
 import { emailCodeCopy } from '@web/screens/ui/model/emailCodeCopy';
+import { questionName } from '@web/screens/auth/model/question';
 import { loginCopy } from '@web/screens/auth/model/loginCopy';
 import {
   newPasswordCopy,
@@ -23,11 +24,13 @@ async function resetPassword(page: Page, account: AuthE2eAccount) {
   const mark = markStubMail();
   await page.getByRole('button', { name: emailCodeCopy.request }).click();
   const code = await stubMailCode('reset', mark);
-  await page.getByRole('textbox', { name: emailCodeCopy.codeLabel, exact: true }).fill(code);
   await waitForCodeCheckRoom('reset');
-  await page.getByRole('button', { name: emailCodeCopy.verify }).click();
+  // The last digit sends the code.
+  await page.getByRole('textbox', { name: emailCodeCopy.codeLabel, exact: true }).fill(code);
 
-  await expect(page.getByRole('heading', { level: 1, name: newPasswordCopy.title })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: questionName(newPasswordCopy.title) }),
+  ).toBeVisible();
   await page.getByRole('textbox', { name: newPasswordCopy.label, exact: true }).fill(NEW_PASSWORD);
   await page
     .getByRole('textbox', { name: newPasswordCopy.confirmLabel, exact: true })

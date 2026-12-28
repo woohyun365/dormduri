@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_VERIFICATION_CODE_INVALID_CODE } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
-import { sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
+import { codeStepCopy } from '@/screens/auth/model/codeStepCopy';
+import { flowMoveCopy, sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
 import { findEmailCopy as copy } from '@/screens/auth/model/findEmailCopy';
+import { questionName } from '@/screens/auth/model/question';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import FindEmailPageClient from '../FindEmailPageClient';
 
@@ -63,9 +65,9 @@ async function askForCode(address = RECOVERY) {
   await press(emailCodeCopy.request);
 }
 
+// The last digit sends the code.
 async function enterCode(code = CODE) {
-  type(emailCodeCopy.codeLabel, code);
-  await press(emailCodeCopy.verify);
+  await act(async () => type(emailCodeCopy.codeLabel, code));
 }
 
 /** Nothing typed or found is in the page's address, a cookie or the browser's storage. */
@@ -100,11 +102,11 @@ describe('FindEmailPageClient', () => {
 
   it('shows the login address for the right code and leads to the login and the password reset', async () => {
     render(<FindEmailPageClient />);
-    expect(title()).toHaveTextContent(copy.title);
+    expect(title()).toHaveTextContent(questionName(copy.title));
 
     await askForCode();
     expect(sendCode).toHaveBeenCalledExactlyOnceWith(RECOVERY);
-    expect(title()).toHaveTextContent(copy.codeTitle);
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
     expect(screen.getByText(RECOVERY)).toBeInTheDocument();
     expect(field(emailCodeCopy.codeLabel)).toHaveFocus();
 
@@ -114,7 +116,7 @@ describe('FindEmailPageClient', () => {
     expect(title()).toHaveFocus();
     expect(screen.getByText(LOGIN)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: copy.found.login })).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('link', { name: copy.found.resetLink })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: copy.found.reset })).toHaveAttribute(
       'href',
       '/password-reset',
     );
@@ -130,7 +132,7 @@ describe('FindEmailPageClient', () => {
     expect(field(emailCodeCopy.codeLabel)).toHaveAccessibleDescription(
       expect.stringContaining(emailCodeCopy.codeInvalid),
     );
-    expect(title()).toHaveTextContent(copy.codeTitle);
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
     expect(screen.queryByText(LOGIN)).toBeNull();
   });
 
@@ -166,7 +168,7 @@ describe('FindEmailPageClient', () => {
     );
     expect(field(copy.label)).toHaveValue(RECOVERY);
     await press(emailCodeCopy.request);
-    expect(title()).toHaveTextContent(copy.codeTitle);
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
   });
 
   it('goes back to another address from the mail help', async () => {
@@ -174,14 +176,20 @@ describe('FindEmailPageClient', () => {
     await askForCode();
     await press(emailCodeCopy.help.reenter);
 
-    expect(title()).toHaveTextContent(copy.title);
+    expect(title()).toHaveTextContent(questionName(copy.title));
     expect(field(copy.label)).toHaveFocus();
   });
 
   it('leads someone without a recovery address to the FAQ and back to the login', () => {
     render(<FindEmailPageClient />);
-    expect(screen.getByRole('link', { name: copy.faq })).toHaveAttribute('href', '/support/faq');
-    expect(screen.getByRole('link', { name: copy.backToLogin })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: copy.noRecovery.faq })).toHaveAttribute(
+      'href',
+      '/support/faq',
+    );
+    expect(screen.getByRole('link', { name: flowMoveCopy.toLogin })).toHaveAttribute(
+      'href',
+      '/login',
+    );
   });
 
   it('locks the form of a signed-in member on the way out', () => {
@@ -202,6 +210,6 @@ describe('FindEmailPageClient', () => {
     ).toBe('');
     expect(screen.queryByText(/로그인 상태를 확인하지 못했/)).toBeNull();
     await askForCode();
-    expect(title()).toHaveTextContent(copy.codeTitle);
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
   });
 });

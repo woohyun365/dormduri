@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_ARRIVAL_PATH } from '../../model/arrival';
 import { CAMPUS_OPTIONS } from '../../model/campusOptions';
+import { codeStepCopy } from '../../model/codeStepCopy';
+import { questionName } from '../../model/question';
 import { initialEmailCodeState, type EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
@@ -11,14 +13,17 @@ import {
   signupCompleteCopy,
   signupCredentialsCopy,
   signupEmailCopy,
+  signupFlowCopy,
   signupResultCopy,
 } from '../../model/signupCopy';
 import { INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE } from '../../model/signupNicknameValidation';
 import { SIGNUP_STEPS } from '../../model/signupSteps';
-import { SignupAcademicStep, type SignupAcademicStepProps } from './SignupAcademicStep';
+import { SignupCampusStep, SignupGenderStep, type SignupChoiceStepProps } from './SignupChoiceStep';
 import { SignupCompleteStep } from './SignupCompleteStep';
-import { SignupCredentialsStep, type SignupCredentialsStepProps } from './SignupCredentialsStep';
 import { SignupEmailStep, type SignupEmailStepProps } from './SignupEmailStep';
+import { SignupNicknameStep, type SignupNicknameStepProps } from './SignupNicknameStep';
+import { SignupPasswordStep } from './SignupPasswordStep';
+import { SignupSchoolStep, type SignupSchoolStepProps } from './SignupSchoolStep';
 
 const ignore = () => {};
 const EMAIL = 'student@kangwon.ac.kr';
@@ -76,7 +81,7 @@ describe('SignupEmailStep', () => {
     fireEvent.click(button(emailCodeCopy.request));
     cleanup();
     show({ ...props, code: { ...codeState, code: '123456' } });
-    fireEvent.click(button(emailCodeCopy.verify));
+    fireEvent.click(button(codeStepCopy.verify));
 
     expect(onRequestCode).not.toHaveBeenCalled();
     expect(onVerifyCode).not.toHaveBeenCalled();
@@ -85,7 +90,7 @@ describe('SignupEmailStep', () => {
   it('shows the wait for another code in seconds on its button, and the reason to a screen reader', () => {
     const onRequestCode = vi.fn();
     show({ code: { ...codeState, requestWaitSeconds: 24 }, onRequestCode });
-    const resend = button(new RegExp(`^${emailCodeCopy.resend}.*24초`));
+    const resend = button(new RegExp(`^${codeStepCopy.resend}.*24초`));
     expect(resend).toHaveAccessibleDescription(emailCodeCopy.resendWait('24초'));
     fireEvent.click(resend);
     expect(onRequestCode).not.toHaveBeenCalled();
@@ -108,56 +113,61 @@ describe('SignupEmailStep', () => {
   });
 });
 
-describe('SignupCredentialsStep', () => {
-  function show(props: Partial<SignupCredentialsStepProps> = {}) {
-    const onNicknameCheck = vi.fn();
+describe('SignupNicknameStep', () => {
+  function show(props: Partial<SignupNicknameStepProps> = {}) {
     const onNext = vi.fn();
     render(
-      <SignupCredentialsStep
-        email={EMAIL}
-        values={EMPTY_SIGNUP_ACCOUNT}
-        nickname={INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE}
-        errors={{}}
+      <SignupNicknameStep
+        nickname="감자"
+        check={INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE}
         focus={null}
         onChange={ignore}
-        onNicknameCheck={onNicknameCheck}
         onNext={onNext}
         onBack={ignore}
         {...props}
       />,
     );
-    return { onNicknameCheck, onNext };
+    return { onNext };
   }
 
   it('checks the nickname on Enter in its field, but not while a syllable is being composed', () => {
-    const { onNicknameCheck, onNext } = show();
+    const { onNext } = show();
     const nickname = field(signupCredentialsCopy.nicknameLabel);
-    fireEvent.keyDown(nickname, { key: 'Enter', isComposing: true });
-    expect(onNicknameCheck).not.toHaveBeenCalled();
+    // The browser sends the form on an Enter nobody stopped.
+    expect(fireEvent.keyDown(nickname, { key: 'Enter', isComposing: true })).toBe(false);
+    expect(fireEvent.keyDown(nickname, { key: 'Enter' })).toBe(true);
+    fireEvent.submit(nickname.closest('form')!);
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
 
-    expect(fireEvent.keyDown(nickname, { key: 'Enter' })).toBe(false);
-    expect(onNicknameCheck).toHaveBeenCalledTimes(1);
+  it('holds the button while a check runs and says so', () => {
+    const { onNext } = show({ check: { status: 'checking', nicknameKey: '감자' } });
+    fireEvent.click(button(signupFlowCopy.next));
+    fireEvent.submit(field(signupCredentialsCopy.nicknameLabel).closest('form')!);
     expect(onNext).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(signupCredentialsCopy.nicknameChecking);
   });
+});
 
-  it('holds the check button while a check runs and once it passed, and says both', () => {
-    const { onNicknameCheck } = show({
-      nickname: { status: 'available', nicknameKey: '감자', message: '' },
-    });
-    fireEvent.click(button(signupCredentialsCopy.nicknameChecked));
-    expect(onNicknameCheck).not.toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent(signupCredentialsCopy.nicknameAvailable);
-    expect(field(signupCredentialsCopy.nicknameLabel)).toHaveAccessibleDescription(
-      new RegExp(signupCredentialsCopy.nicknameAvailable),
+describe('SignupPasswordStep', () => {
+  function show() {
+    render(
+      <SignupPasswordStep
+        email={EMAIL}
+        values={{ password: 'onlyletters', passwordConfirm: 'onlyletters' }}
+        errors={{}}
+        focus={null}
+        onChange={ignore}
+        onNext={ignore}
+        onBack={ignore}
+      />,
     );
-  });
+  }
 
   // No mix of character kinds is asked for (docs/policies/authentication.md AU-R139): the rules under the field are the
   // whole list, so a rule added here has to come from the policy first.
   it('lists the rules of a new password with their state, and no required mix of characters', () => {
-    show({
-      values: { nickname: '', password: 'onlyletters', passwordConfirm: 'onlyletters' },
-    });
+    show();
     const rules = screen.getAllByRole('listitem').map((rule) => rule.textContent);
     expect(rules.filter((rule) => rule?.endsWith('충족'))).toHaveLength(5);
     expect(field(signupCredentialsCopy.password.label)).toHaveAttribute(
@@ -165,21 +175,122 @@ describe('SignupCredentialsStep', () => {
       'new-password',
     );
   });
+
+  // The address was typed two questions ago, so a password manager finds the account's name here.
+  it('names the account to a password manager and to nobody else', () => {
+    show();
+    const name = document.querySelector('input[autocomplete="username"]');
+    expect(name).toHaveValue(EMAIL);
+    expect(name?.closest('form')).toBe(field(signupCredentialsCopy.password.label).closest('form'));
+    expect(name).toHaveAttribute('tabindex', '-1');
+    expect(name).toHaveAttribute('aria-hidden', 'true');
+  });
 });
 
-describe('SignupAcademicStep', () => {
-  function show(props: Partial<SignupAcademicStepProps> = {}) {
+describe('SignupCampusStep and SignupGenderStep', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  function show(
+    props: Partial<SignupChoiceStepProps<(typeof CAMPUS_OPTIONS)[number]['value']>> = {},
+  ) {
+    const onChange = vi.fn();
+    const onNext = vi.fn();
+    render(
+      <SignupCampusStep
+        value={null}
+        focus={null}
+        onChange={onChange}
+        onNext={onNext}
+        onBack={ignore}
+        {...props}
+      />,
+    );
+    return { onChange, onNext };
+  }
+  const campus = (value: string) =>
+    screen.getByRole('radio', {
+      name: CAMPUS_OPTIONS.find((option) => option.value === value)!.label,
+    });
+
+  it('names the choices by the question and tells what cannot be changed later', () => {
+    show();
+    const name = questionName(signupAcademicCopy.campusTitle);
+    expect(screen.getByRole('radiogroup', { name })).toHaveAccessibleDescription(
+      signupAcademicCopy.fixed,
+    );
+    cleanup();
+    render(
+      <SignupGenderStep
+        value={null}
+        focus={null}
+        onChange={ignore}
+        onNext={ignore}
+        onBack={ignore}
+      />,
+    );
+    expect(
+      screen.getByRole('radiogroup', { name: questionName(signupAcademicCopy.genderTitle) }),
+    ).toHaveAccessibleDescription(signupAcademicCopy.fixed);
+  });
+
+  it.each(CAMPUS_OPTIONS)('says of $label only what its service is today', ({ value, label }) => {
+    show({ value });
+    if (value === 'CHUNCHEON') expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    else {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        signupAcademicCopy.outsideChuncheon(label),
+      );
+    }
+  });
+
+  it('goes on by itself with a pressed choice, once', () => {
+    vi.useFakeTimers();
+    const { onChange, onNext } = show();
+    fireEvent.click(campus('CHUNCHEON'), { detail: 1 });
+    fireEvent.click(campus('CHUNCHEON'), { detail: 2 });
+    expect(onChange).toHaveBeenCalledWith('CHUNCHEON');
+    expect(onNext).not.toHaveBeenCalled();
+    act(() => void vi.runAllTimers());
+    expect(onNext).toHaveBeenCalledExactlyOnceWith('CHUNCHEON');
+  });
+
+  it('waits for the button after a choice made by the keyboard or a screen reader', () => {
+    vi.useFakeTimers();
+    const { onChange, onNext } = show({ value: 'SAMCHEOK' });
+    fireEvent.click(campus('CHUNCHEON'), { detail: 0 });
+    act(() => void vi.runAllTimers());
+    expect(onChange).toHaveBeenCalledWith('CHUNCHEON');
+    expect(onNext).not.toHaveBeenCalled();
+    fireEvent.click(button(signupFlowCopy.next));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  // Matching is not served there yet, and the line that says so would leave with the question (Owner 2026-12-29).
+  it.each(CAMPUS_OPTIONS.filter((option) => option.value !== 'CHUNCHEON'))(
+    'stays at a pressed $label until the button',
+    ({ value }) => {
+      vi.useFakeTimers();
+      const { onChange, onNext } = show();
+      fireEvent.click(campus(value), { detail: 1 });
+      act(() => void vi.runAllTimers());
+      expect(onChange).toHaveBeenCalledWith(value);
+      expect(onNext).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('SignupSchoolStep', () => {
+  function show(props: Partial<SignupSchoolStepProps> = {}) {
     const onSubmit = vi.fn();
     render(
-      <SignupAcademicStep
+      <SignupSchoolStep
         values={EMPTY_SIGNUP_ACCOUNT}
         errors={{}}
         currentYear={2026}
         result={null}
         submitting={false}
         focus={null}
-        onCampusChange={ignore}
-        onGenderChange={ignore}
         onCollegeChange={ignore}
         onBirthYearChange={ignore}
         onSubmit={onSubmit}
@@ -190,26 +301,23 @@ describe('SignupAcademicStep', () => {
     return { onSubmit };
   }
 
-  it('tells what cannot be changed later, and opens the colleges after a campus', () => {
+  it('opens the colleges after a campus', () => {
     show();
-    expect(screen.getByText(signupAcademicCopy.fixed)).toBeInTheDocument();
-    const college = screen.getByRole('combobox', { name: signupAcademicCopy.collegeLabel });
-    expect(college).toBeDisabled();
-    expect(college).toHaveTextContent(signupAcademicCopy.collegeNeedsCampus);
-  });
-
-  it.each(CAMPUS_OPTIONS)('says of $label only what its service is today', ({ value, label }) => {
-    show({ values: { ...EMPTY_SIGNUP_ACCOUNT, campus: value } });
-    const group = screen.getByRole('radiogroup', { name: signupAcademicCopy.campusLabel });
-    if (value === 'CHUNCHEON') expect(group).not.toHaveAccessibleDescription();
-    else {
-      expect(group).toHaveAccessibleDescription(signupAcademicCopy.outsideChuncheon(label));
-    }
+    const college = () => screen.getByRole('combobox', { name: signupAcademicCopy.collegeLabel });
+    expect(college()).toBeDisabled();
+    expect(college()).toHaveTextContent(signupAcademicCopy.collegeNeedsCampus);
+    cleanup();
+    show({ values: { ...EMPTY_SIGNUP_ACCOUNT, campus: 'CHUNCHEON' } });
+    expect(college()).toBeEnabled();
   });
 
   it('holds the fields and both ways on while the signup is sent', () => {
-    const { onSubmit } = show({ submitting: true });
-    expect(screen.getByRole('radio', { name: CAMPUS_OPTIONS[0]!.label })).toBeDisabled();
+    const { onSubmit } = show({
+      values: { ...EMPTY_SIGNUP_ACCOUNT, campus: 'CHUNCHEON' },
+      submitting: true,
+    });
+    for (const picker of screen.getAllByRole('combobox')) expect(picker).toBeDisabled();
+    expect(button(signupFlowCopy.previous)).toBeDisabled();
     fireEvent.click(button(signupAcademicCopy.submit));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent(signupAcademicCopy.submitting);

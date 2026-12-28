@@ -23,6 +23,8 @@ import {
   initialSignupFlowState,
   mapSignupFailure,
   signupFlowReducer,
+  signupStepNumber,
+  type QuestionSide,
   type SignupAccountData,
   type SignupConsent,
   type SignupConsentChecks,
@@ -93,6 +95,17 @@ export function useSignupFlow({
   const [consent, setConsent] = useState<SignupConsent>(EMPTY_SIGNUP_CONSENT);
   const [account, setAccount] = useState<SignupAccountData>(EMPTY_SIGNUP_ACCOUNT);
   const submitWait = useSubmitWait();
+  // The nickname the service said is free, so a member who comes back to it unchanged is not made to ask again.
+  const [checkedNickname, setCheckedNickname] = useState<string | null>(null);
+  // The side the shown step was reached from: back from a later one, or on from the one before; null at the start.
+  const [place, setPlace] = useState<{ step: SignupStepId; from: QuestionSide }>({
+    step: state.currentStepId,
+    from: null,
+  });
+  if (place.step !== state.currentStepId) {
+    const back = signupStepNumber(state.currentStepId) < signupStepNumber(place.step);
+    setPlace({ step: state.currentStepId, from: back ? 'back' : 'next' });
+  }
 
   const expireEmailProof = useCallback(() => {
     setConsent(EMPTY_SIGNUP_CONSENT);
@@ -203,6 +216,9 @@ export function useSignupFlow({
     account,
     submitResult,
     isSubmitting,
+    arrivedFrom: place.from,
+    checkedNickname,
+    keepCheckedNickname: setCheckedNickname,
     /** Something is typed, picked or agreed to that leaving would throw away. */
     hasProgress:
       state.currentStepId !== 'COMPLETE' &&

@@ -23,6 +23,7 @@ export function EmailStep({
     lifetimeSeconds: RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
     request: authApi.sendResetCode,
     verify: authApi.verifyResetCode,
+    verifyWhenFull: true,
     onVerified: flow.verifyEmail,
   });
 

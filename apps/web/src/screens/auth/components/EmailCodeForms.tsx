@@ -1,8 +1,10 @@
 'use client';
 
+import type { Route } from 'next';
 import { ChevronDown } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
-import { primaryButton } from '@/screens/ui/controls';
+import Link from 'next/link';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { tallPrimaryButton } from '@/screens/ui/controls';
 import { FormField } from '@/screens/ui/form';
 import {
   CodeNotice,
@@ -11,9 +13,15 @@ import {
 } from '@/screens/ui/form/EmailCodeForm';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
-import { formStack } from '@/screens/ui/frame';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
+import { codeStepCopy } from '../model/codeStepCopy';
+import { flowMoveCopy } from '../model/frameCopy';
+import type { QuestionSide } from '../model/question';
+import { AuthQuestion, questionAction, questionStack } from './AuthQuestion';
+import { CodeBoxes } from './CodeBoxes';
+import { SessionNotice } from './SessionNotice';
 import { textLink } from './textLink';
 
 export type EmailCodeHandlers = EmailCodeFormHandlers & {
@@ -21,10 +29,20 @@ export type EmailCodeHandlers = EmailCodeFormHandlers & {
   onReenterEmail: () => void;
 };
 
-// The address form and the mail help that signup, password reset (a school address) and the email finding (a recovery
-// address) share. First the address; once a code was asked for, the address is a value and the code is the field (Owner
-// 2026-12-09), with the time the code has left under it and the resend button beside it. Only `이메일 다시 입력` in the
-// mail help changes the address then.
+/**
+ * The side a question of the address and its code comes in from: the code from the next side, the address again from the
+ * one before. What a page opens on stands still.
+ */
+export function useCodeQuestionSide(entering: boolean, arrived: boolean): QuestionSide {
+  const [first] = useState(entering);
+  const [moved, setMoved] = useState(false);
+  if (entering !== first && !moved) setMoved(true);
+  if (entering) return moved || !first ? 'next' : null;
+  return moved || first || arrived ? 'back' : null;
+}
+
+// What answers the question of the address, at signup, password reset (a school address) and the email finding (a
+// recovery address): one large field whose name is the question's.
 export function EmailRequestForm({
   code,
   email,
@@ -33,6 +51,7 @@ export function EmailRequestForm({
   preparing = false,
   locked = false,
   notice,
+  hint,
   field = { label: emailCodeCopy.emailLabel, placeholder: emailCodeCopy.emailPlaceholder },
 }: {
   code: EmailCodeState;
@@ -45,6 +64,8 @@ export function EmailRequestForm({
   locked?: boolean;
   /** A notice above the field that the step brings (the proof expired, the address has an account). */
   notice?: ReactNode;
+  /** Another way for a member this question is not for, under the field. */
+  hint?: ReactNode;
   /** The field's words when the address is not the school one (the email finding's recovery address). */
   field?: { label: string; placeholder: string; describedBy?: string };
 }) {
@@ -62,10 +83,12 @@ export function EmailRequestForm({
       inert={preparing}
       onSubmit={submitUnlessLocked(onRequestCode, locked)}
       aria-busy={pending ? 'true' : undefined}
-      className={formStack}
+      className={questionStack}
     >
       {notice}
       <FormField
+        look="line"
+        labelHidden
         label={field.label}
         describedBy={field.describedBy}
         type="email"
@@ -79,10 +102,17 @@ export function EmailRequestForm({
         disabled={pending}
         inputRef={emailRef}
       />
-      <CodeNotice notice={code.notice} focusRef={noticeRef} />
-      <button type="submit" aria-disabled={holding ? 'true' : undefined} className={primaryButton}>
-        <WaitLabel label={emailCodeCopy.request} seconds={code.requestWaitSeconds} />
-      </button>
+      {hint ? <p className="text-body-sm text-fg-muted">{hint}</p> : null}
+      <div {...questionAction}>
+        <CodeNotice notice={code.notice} focusRef={noticeRef} />
+        <button
+          type="submit"
+          aria-disabled={holding ? 'true' : undefined}
+          className={tallPrimaryButton}
+        >
+          <WaitLabel label={emailCodeCopy.request} seconds={code.requestWaitSeconds} />
+        </button>
+      </div>
       <p role="status" className="sr-only">
         {code.requesting ? emailCodeCopy.requesting : ''}
       </p>
@@ -90,40 +120,164 @@ export function EmailRequestForm({
   );
 }
 
+/** What the mail help says beyond the shared words: why any address may get no mail, and where to go then. */
+export type DeliveryHelpContent = {
+  readonly accountLine: string;
+  readonly links: readonly { readonly href: Route; readonly label: string }[];
+};
+
+// The question of the code (D-AS2, one question to a screen): the address it was asked for under the title, six large
+// boxes, the time the code has left with another code beside it, and the mail help. The sixth digit checks the code
+// (Owner 2026-12-29), and the button is there for another try after a failure that was not the code's. The arrow goes
+// back to the address, as the help's own way does.
+export function CodeQuestion({
+  code,
+  step,
+  from,
+  locked = false,
+  help,
+  helpOpen,
+  onRequestCode,
+  onVerifyCode,
+  onCodeChange,
+  onReenterEmail,
+}: {
+  code: EmailCodeState;
+  step?: ReactNode;
+  from: QuestionSide;
+  /** Signed in and on the way to the arrival screen. */
+  locked?: boolean;
+  help: DeliveryHelpContent;
+  /** The mail help drawn open (stories). */
+  helpOpen?: boolean;
+} & EmailCodeHandlers) {
+  const copy = codeStepCopy;
+  const id = useId();
+  const codeRef = useRef<HTMLInputElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useFocusRequest(code.focus, { email: codeRef, code: codeRef, notice: noticeRef });
+  const pending = code.requesting || code.verifying || locked;
+  const resendHolds = pending || code.requestWaitSeconds > 0;
+  const verifyHolds = pending || code.exhausted || code.verifyWaitSeconds > 0;
+  const waits = code.requestWaitSeconds > 0;
+
+  return (
+    <AuthQuestion
+      title={copy.title}
+      titleId={`${id}-title`}
+      from={from}
+      step={step}
+      back={{ label: flowMoveCopy.previous, onClick: onReenterEmail, disabled: locked }}
+      sub={
+        <p id={`${id}-address`} className="wrap-anywhere">
+          <span className="sr-only">{copy.requestedAddress}</span>{' '}
+          <span>{code.requestedEmail}</span>
+        </p>
+      }
+    >
+      <SessionNotice redirecting={locked} />
+      <form
+        method="post"
+        noValidate
+        onSubmit={submitUnlessLocked(onVerifyCode, locked)}
+        aria-busy={pending ? 'true' : undefined}
+        className={questionStack}
+      >
+        <CodeBoxes
+          id={id}
+          label={emailCodeCopy.codeLabel}
+          value={code.code}
+          onChange={onCodeChange}
+          error={code.codeError || (code.expired ? emailCodeCopy.codeExpired : undefined)}
+          describedBy={`${id}-title ${id}-address`}
+          readOnly={code.verifying}
+          disabled={code.exhausted || locked}
+          inputRef={codeRef}
+        />
+        <div className="flex flex-col items-start text-body-sm">
+          <div className="flex flex-wrap items-center gap-x-1.5 text-fg-muted">
+            {code.codeSecondsLeft > 0 ? (
+              <>
+                <span role="timer" aria-live="off" className="tabular-nums">
+                  {copy.left(formatRemainingTime(code.codeSecondsLeft).spoken)}
+                </span>
+                <span aria-hidden="true">·</span>
+              </>
+            ) : null}
+            <button
+              type="button"
+              onClick={resendHolds ? undefined : onRequestCode}
+              aria-disabled={resendHolds ? 'true' : undefined}
+              aria-describedby={waits ? `${id}-wait` : undefined}
+              className="min-h-target-primary font-medium text-fg-brand focus-visible:focus-ring aria-disabled:text-fg-muted"
+            >
+              <WaitLabel label={copy.resend} seconds={code.requestWaitSeconds} />
+            </button>
+          </div>
+          {waits ? (
+            <p id={`${id}-wait`} className="sr-only">
+              {emailCodeCopy.resendWait(formatRemainingTime(code.requestWaitSeconds).spoken)}
+            </p>
+          ) : null}
+          <DeliveryHelp {...help} onReenterEmail={onReenterEmail} open={helpOpen} />
+        </div>
+        <div {...questionAction}>
+          <CodeNotice notice={code.notice} focusRef={noticeRef} />
+          <button
+            type="submit"
+            aria-disabled={verifyHolds ? 'true' : undefined}
+            className={tallPrimaryButton}
+          >
+            <WaitLabel label={copy.verify} seconds={code.verifyWaitSeconds} />
+          </button>
+        </div>
+        <p role="status" className="sr-only">
+          {code.verifying
+            ? emailCodeCopy.verifying
+            : code.requesting
+              ? emailCodeCopy.requesting
+              : ''}
+        </p>
+      </form>
+    </AuthQuestion>
+  );
+}
+
 // What to do when the mail does not come: the spam folder and the address, another code after the wait, and
-// why an address may get none. It says the last one of any address, as the screen does not know (AU-R39, AU-R64,
-// AU-R160).
-export function DeliveryHelp({
+// why an address may get none with the ways on from there. It says the last one of any address, as the screen does not
+// know (AU-R39, AU-R64, AU-R160).
+function DeliveryHelp({
   accountLine,
+  links,
   onReenterEmail,
   open = false,
-}: {
-  accountLine: string;
-  onReenterEmail: () => void;
-  open?: boolean;
-}) {
+}: DeliveryHelpContent & { onReenterEmail: () => void; open?: boolean }) {
   const copy = emailCodeCopy.help;
   return (
-    <details
-      open={open}
-      className="group/help rounded-control border border-stroke-subtle px-4 text-body-sm"
-    >
-      <summary className="flex min-h-target-primary cursor-pointer list-none items-center justify-between gap-4 font-medium focus-visible:focus-ring">
+    <details open={open} className="group/help w-full">
+      <summary className="inline-flex min-h-target-primary cursor-pointer list-none items-center gap-1 font-medium focus-visible:focus-ring">
         {copy.title}
         <ChevronDown
           aria-hidden="true"
           className="size-4 shrink-0 text-fg-muted group-open/help:rotate-180"
         />
       </summary>
-      <div className="flex flex-col items-start gap-1 pb-3">
+      <div className="flex flex-col items-start gap-2">
         <ul className="flex list-disc flex-col gap-1 pl-5 text-fg-muted">
           <li>{copy.spam}</li>
           <li>{copy.resend}</li>
           <li>{accountLine}</li>
         </ul>
-        <button type="button" onClick={onReenterEmail} className={textLink}>
-          {copy.reenter}
-        </button>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <button type="button" onClick={onReenterEmail} className={textLink}>
+            {copy.reenter}
+          </button>
+          {links.map((link) => (
+            <Link key={link.href} href={link.href} className={textLink}>
+              {link.label}
+            </Link>
+          ))}
+        </div>
       </div>
     </details>
   );

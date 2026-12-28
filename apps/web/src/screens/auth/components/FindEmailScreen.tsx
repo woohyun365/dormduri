@@ -1,16 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { inlineLink, tallPrimaryButton } from '@/screens/ui/controls';
 import { type AuthPalette } from '@/screens/ui/form';
-import { AuthValue } from '@/screens/ui/form/AuthValue';
-import { EmailCodeForm } from '@/screens/ui/form/EmailCodeForm';
 import { useArrivalTitle } from '@/screens/ui/form/focus';
-import { FormColumn, formStack } from '@/screens/ui/frame';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { findEmailCopy } from '../model/findEmailCopy';
+import { flowMoveCopy } from '../model/frameCopy';
+import { AuthQuestion, plainStack } from './AuthQuestion';
 import { AuthSplitFrame } from './AuthSplitFrame';
-import { DeliveryHelp, EmailRequestForm, type EmailCodeHandlers } from './EmailCodeForms';
+import {
+  CodeQuestion,
+  EmailRequestForm,
+  useCodeQuestionSide,
+  type EmailCodeHandlers,
+} from './EmailCodeForms';
 import { SessionNotice } from './SessionNotice';
 import { textLink } from './textLink';
 
@@ -28,14 +32,14 @@ export type FindEmailScreenProps = {
   palette?: AuthPalette;
 } & EmailCodeHandlers;
 
-// The email finding (/find-email, signed out, frame H as the login), the same steps as the password reset (Owner
-// 2026-12-21): the recovery address and '인증 코드 받기', the code asked for it, then the login address on the screen
-// with the way to log in. Asking for a code answers the same for any address (AU-R160): an address that is no member's
-// recovery address gets no mail, and the mail help says so of any address. No line says the login address is the
-// school webmail. A member without a recovery address goes to the FAQ.
+// The email finding (/find-email, signed out, frame H as the login), the same questions as the password reset (Owner
+// 2026-12-21): the recovery address, the code asked for it, then the login address on the screen with the way to log
+// in. Asking for a code answers the same for any address (AU-R160): an address that is no member's recovery address gets
+// no mail, and the mail help says so of any address. No line says the login address is the school webmail. A member
+// without a recovery address goes to the FAQ.
 export function FindEmailScreen({ found, palette = 'auto', ...steps }: FindEmailScreenProps) {
   return (
-    <AuthSplitFrame notice palette={palette}>
+    <AuthSplitFrame picture={found !== null} palette={palette}>
       {found === null ? <CodeSteps {...steps} /> : <FoundStep loginEmail={found} />}
     </AuthSplitFrame>
   );
@@ -48,60 +52,52 @@ function CodeSteps({
   redirecting = false,
   preparing = false,
   helpOpen,
-  onRequestCode,
-  onVerifyCode,
-  onCodeChange,
-  onReenterEmail,
+  ...handlers
 }: Omit<FindEmailScreenProps, 'found' | 'palette'>) {
   const copy = findEmailCopy;
   const entering = code.phase === 'code';
+  const from = useCodeQuestionSide(entering, false);
+  if (entering) {
+    return (
+      <CodeQuestion
+        {...handlers}
+        code={code}
+        from={from}
+        locked={redirecting}
+        help={{
+          accountLine: copy.helpUnregistered,
+          links: [{ href: '/support/faq', label: copy.noRecovery.faq }],
+        }}
+        helpOpen={helpOpen}
+      />
+    );
+  }
   return (
-    <FormColumn
-      title={entering ? copy.codeTitle : copy.title}
-      secondary={
-        entering ? (
-          <DeliveryHelp
-            accountLine={copy.helpUnregistered}
-            onReenterEmail={onReenterEmail}
-            open={helpOpen}
-          />
-        ) : (
-          <Link href="/login" className={`${textLink} self-center`}>
-            {copy.backToLogin}
-          </Link>
-        )
-      }
-      invite={
-        <div className="flex flex-col items-center gap-2">
-          <p className="text-fg-muted">{copy.noRecovery}</p>
-          <Link href="/support/faq" className={`${secondaryButton} w-full`}>
-            {copy.faq}
-          </Link>
-        </div>
-      }
+    <AuthQuestion
+      title={copy.title}
+      from={from}
+      back={{ label: flowMoveCopy.toLogin, href: '/login' }}
     >
       <SessionNotice redirecting={redirecting} />
-      {entering ? (
-        <EmailCodeForm
-          code={code}
-          addressLabel={copy.requestedAddress}
-          locked={redirecting}
-          onRequestCode={onRequestCode}
-          onVerifyCode={onVerifyCode}
-          onCodeChange={onCodeChange}
-        />
-      ) : (
-        <EmailRequestForm
-          code={code}
-          email={email}
-          onEmailChange={onEmailChange}
-          onRequestCode={onRequestCode}
-          preparing={preparing}
-          locked={redirecting}
-          field={{ label: copy.label, placeholder: copy.placeholder }}
-        />
-      )}
-    </FormColumn>
+      <EmailRequestForm
+        code={code}
+        email={email}
+        onEmailChange={onEmailChange}
+        onRequestCode={handlers.onRequestCode}
+        preparing={preparing}
+        locked={redirecting}
+        field={{ label: copy.label, placeholder: copy.placeholder }}
+        hint={
+          <>
+            {copy.noRecovery.before}
+            <Link href="/support/faq" className={inlineLink}>
+              {copy.noRecovery.faq}
+            </Link>
+            {copy.noRecovery.after}
+          </>
+        }
+      />
+    </AuthQuestion>
   );
 }
 
@@ -110,24 +106,18 @@ function FoundStep({ loginEmail }: { loginEmail: string }) {
   const copy = findEmailCopy.found;
   const titleRef = useArrivalTitle(true);
   return (
-    <FormColumn
-      titleRef={titleRef}
-      title={copy.title}
-      invite={
-        <div className="flex flex-col items-center gap-2">
-          <p className="text-fg-muted">{copy.reset}</p>
-          <Link href="/password-reset" className={`${secondaryButton} w-full`}>
-            {copy.resetLink}
-          </Link>
-        </div>
-      }
-    >
-      <div className={formStack}>
-        <AuthValue label={copy.label} value={loginEmail} />
-        <Link href="/login" className={`${primaryButton} w-full`}>
+    <AuthQuestion titleRef={titleRef} title={copy.title} from="next">
+      <div className={plainStack}>
+        <p className="text-title-2 font-bold wrap-anywhere">
+          <span className="sr-only">{copy.label}</span> <span>{loginEmail}</span>
+        </p>
+        <Link href="/login" className={tallPrimaryButton}>
           {copy.login}
         </Link>
+        <Link href="/password-reset" className={`${textLink} self-center text-body-sm`}>
+          {copy.reset}
+        </Link>
       </div>
-    </FormColumn>
+    </AuthQuestion>
   );
 }

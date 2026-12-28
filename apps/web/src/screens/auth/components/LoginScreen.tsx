@@ -2,9 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, type FormEvent, type Ref } from 'react';
-import { primaryButton } from '@/screens/ui/controls';
-import { Callout, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
-import { FormColumn, formStack } from '@/screens/ui/frame';
+import { tallPrimaryButton } from '@/screens/ui/controls';
+import { Callout, Checkbox, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { loginCopy } from '../model/loginCopy';
 import type {
   LoginFieldErrors,
@@ -14,7 +13,7 @@ import type {
 } from '../model/loginForm';
 import type { LoginRouteStatus } from '../model/loginRouteStatus';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
-import { Checkbox } from '@/screens/ui/form';
+import { AuthQuestion, plainStack } from './AuthQuestion';
 import { AuthSplitFrame } from './AuthSplitFrame';
 import { quietTextLink, textLink } from './textLink';
 
@@ -46,7 +45,7 @@ export type LoginScreenProps = {
   palette?: AuthPalette;
 };
 
-// The login screen (frame H). The form is never disabled before a try:
+// The login screen (frame H), with both fields on one screen (Owner 2026-12-28). The form is never disabled before a try:
 // an empty field is checked on submit and focus moves to it. A failed login is one sentence that does not tell
 // whether the account exists. The lock puts its time left on the disabled button (Owner 2026-12-09); a
 // disabled button is out of the Tab order, so the time is also in the lock message, in words for a screen reader
@@ -113,33 +112,8 @@ export function LoginScreen({
       : null;
 
   return (
-    <AuthSplitFrame notice palette={palette}>
-      <FormColumn
-        title={loginCopy.title}
-        secondary={
-          <div className="flex flex-col items-center gap-3 text-body-sm">
-            <div className="flex items-center gap-3">
-              <Link href="/find-email" className={quietTextLink}>
-                {loginCopy.findEmail}
-              </Link>
-              <span aria-hidden="true" className="h-3 w-px bg-stroke-subtle" />
-              <Link href="/password-reset" className={quietTextLink}>
-                {loginCopy.findPassword}
-              </Link>
-              <span aria-hidden="true" className="h-3 w-px bg-stroke-subtle" />
-              <Link href="/support" className={quietTextLink}>
-                {loginCopy.helpCenter}
-              </Link>
-            </div>
-            <p className="text-fg-muted">
-              {loginCopy.noAccount}{' '}
-              <Link href="/signup" className={textLink}>
-                {loginCopy.signup}
-              </Link>
-            </p>
-          </div>
-        }
-      >
+    <AuthSplitFrame picture palette={palette}>
+      <AuthQuestion title={loginCopy.title}>
         {/* POST, so that a submit no script handles never puts the password in the address. */}
         <form
           method="post"
@@ -147,7 +121,7 @@ export function LoginScreen({
           inert={preparing}
           onSubmit={onSubmit}
           aria-busy={pending ? 'true' : undefined}
-          className={formStack}
+          className={plainStack}
         >
           {routeStatus && !uiError ? (
             <Callout
@@ -161,12 +135,14 @@ export function LoginScreen({
             {loginCopy.description}
           </p>
           <FormField
+            look="line"
+            labelHidden
             label={loginCopy.emailLabel}
             type="email"
             name="email"
             inputMode="email"
             autoComplete="username"
-            placeholder={loginCopy.emailPlaceholder}
+            placeholder={loginCopy.emailLabel}
             value={values.email}
             onChange={onEmailChange}
             error={fieldErrors.email}
@@ -175,11 +151,13 @@ export function LoginScreen({
             describedBy={schoolEmailId}
           />
           <FormField
+            look="line"
+            labelHidden
             label={loginCopy.passwordLabel}
             type="password"
             name="password"
             autoComplete="current-password"
-            placeholder={loginCopy.passwordPlaceholder}
+            placeholder={loginCopy.passwordLabel}
             value={values.password}
             onChange={onPasswordChange}
             error={fieldErrors.password}
@@ -187,6 +165,8 @@ export function LoginScreen({
             inputRef={passwordRef}
           />
           <Checkbox
+            look="round"
+            dense
             label={loginCopy.keepSignedIn}
             hint={loginCopy.keepSignedInHint}
             checked={values.rememberMe}
@@ -207,7 +187,7 @@ export function LoginScreen({
             type="submit"
             disabled={pending || holding}
             aria-describedby={holding && uiError ? messageId : undefined}
-            className={primaryButton}
+            className={tallPrimaryButton}
           >
             {heldLabel ? (
               <>
@@ -225,7 +205,26 @@ export function LoginScreen({
             {redirecting ? loginCopy.redirecting : submitting ? loginCopy.submitting : ''}
           </p>
         </form>
-      </FormColumn>
+        <div className="flex flex-col items-center gap-2 text-body-sm airy:gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+            <Link href="/find-email" className={quietTextLink}>
+              {loginCopy.findEmail}
+            </Link>
+            <Link href="/password-reset" className={quietTextLink}>
+              {loginCopy.findPassword}
+            </Link>
+            <Link href="/support" className={quietTextLink}>
+              {loginCopy.helpCenter}
+            </Link>
+          </div>
+          <p className="text-fg-muted">
+            {loginCopy.noAccount}{' '}
+            <Link href="/signup" className={textLink}>
+              {loginCopy.signup}
+            </Link>
+          </p>
+        </div>
+      </AuthQuestion>
     </AuthSplitFrame>
   );
 }

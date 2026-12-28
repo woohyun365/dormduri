@@ -1,17 +1,19 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { inlineLink } from '@/screens/ui/controls';
 import { Callout } from '@/screens/ui/form';
-import { FormColumn } from '@/screens/ui/frame';
-import type { EmailCodeState } from '@/screens/ui/model/emailCode';
-import { passwordResetEmailCopy } from '../../model/passwordResetCopy';
-import { EmailCodeForm } from '@/screens/ui/form/EmailCodeForm';
-import { DeliveryHelp, EmailRequestForm, type EmailCodeHandlers } from '../EmailCodeForms';
 import { useArrivalTitle } from '@/screens/ui/form/focus';
+import type { EmailCodeState } from '@/screens/ui/model/emailCode';
+import { flowMoveCopy } from '../../model/frameCopy';
+import { passwordResetEmailCopy } from '../../model/passwordResetCopy';
+import { AuthQuestion } from '../AuthQuestion';
+import {
+  CodeQuestion,
+  EmailRequestForm,
+  useCodeQuestionSide,
+  type EmailCodeHandlers,
+} from '../EmailCodeForms';
 import { SessionNotice } from '../SessionNotice';
-import { textLink } from '../textLink';
 import { PasswordResetStepBar } from './PasswordResetFrame';
 
 export type PasswordResetEmailStepProps = {
@@ -38,10 +40,7 @@ export function PasswordResetEmailStep({
   preparing = false,
   arrived = false,
   helpOpen,
-  onRequestCode,
-  onVerifyCode,
-  onCodeChange,
-  onReenterEmail,
+  ...handlers
 }: PasswordResetEmailStepProps) {
   const copy = passwordResetEmailCopy;
   const titleRef = useArrivalTitle(arrived);
@@ -51,64 +50,51 @@ export function PasswordResetEmailStep({
     if (restarted) restartRef.current?.focus({ preventScroll: true });
   }, [restarted]);
   const entering = code.phase === 'code';
+  const from = useCodeQuestionSide(entering, arrived);
+  if (entering) {
+    return (
+      <CodeQuestion
+        {...handlers}
+        code={code}
+        from={from}
+        step={<PasswordResetStepBar index={1} />}
+        locked={redirecting}
+        help={{
+          accountLine: copy.helpUnregistered,
+          links: [{ href: '/signup', label: copy.signup }],
+        }}
+        helpOpen={helpOpen}
+      />
+    );
+  }
   return (
-    <FormColumn
+    <AuthQuestion
       titleRef={titleRef}
-      title={entering ? copy.codeTitle : copy.title}
+      title={copy.title}
+      from={from}
       step={<PasswordResetStepBar index={1} />}
-      secondary={
-        entering ? (
-          <DeliveryHelp
-            accountLine={copy.helpUnregistered}
-            onReenterEmail={onReenterEmail}
-            open={helpOpen}
-          />
-        ) : (
-          <Link href="/login" className={`${textLink} self-center`}>
-            {copy.backToLogin}
-          </Link>
-        )
-      }
-      invite={
-        <p className="text-fg-muted">
-          {copy.noAccount}{' '}
-          <Link href="/signup" className={inlineLink}>
-            {copy.signup}
-          </Link>
-        </p>
-      }
+      back={{ label: flowMoveCopy.toLogin, href: '/login' }}
     >
       <SessionNotice redirecting={redirecting} />
-      {entering ? (
-        <EmailCodeForm
-          code={code}
-          addressLabel={copy.requestedAddress}
-          locked={redirecting}
-          onRequestCode={onRequestCode}
-          onVerifyCode={onVerifyCode}
-          onCodeChange={onCodeChange}
-        />
-      ) : (
-        <EmailRequestForm
-          code={code}
-          email={email}
-          onEmailChange={onEmailChange}
-          onRequestCode={onRequestCode}
-          preparing={preparing}
-          locked={redirecting}
-          notice={
-            restarted ? (
-              <Callout
-                tone="caution"
-                role="alert"
-                focusRef={restartRef}
-                title={copy.restart.title}
-                detail={copy.restart.detail}
-              />
-            ) : null
-          }
-        />
-      )}
-    </FormColumn>
+      <EmailRequestForm
+        code={code}
+        email={email}
+        onEmailChange={onEmailChange}
+        onRequestCode={handlers.onRequestCode}
+        preparing={preparing}
+        locked={redirecting}
+        notice={
+          restarted ? (
+            <Callout
+              tone="caution"
+              role="alert"
+              focusRef={restartRef}
+              title={copy.restart.title}
+              detail={copy.restart.detail}
+            />
+          ) : null
+        }
+      />
+    </AuthQuestion>
   );
 }

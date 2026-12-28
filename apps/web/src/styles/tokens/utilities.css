@@ -329,6 +329,46 @@
    this narrow at 100% (17.5rem is 280px). */
 @custom-variant large-text (@media (max-width: 17.5rem));
 
+/* A screen with room to spare for a page that asks one thing (sign-up, login, finding an account). Below it the page keeps
+   its smaller gaps, so that its button and the legal links stay in the first screen of a phone with the browser's bars
+   shown (390x664, Owner 2026-12-29). */
+@custom-variant airy (@media (min-height: 45rem));
+
+/* A screen so low that the picture over a page is a narrow strip: the logo stands beside what it shows, not on it. */
+@custom-variant low (@media (max-height: 37.5rem));
+
+/* The rug picture as a band over a page: where it is held so that the bears' heads stay clear of the logo and the notebook
+   stays whole; in the narrow strip of a low screen, the faces. */
+@utility band-picture {
+  object-position: 50% 92%;
+
+  @media (max-height: 37.5rem) {
+    object-position: 50% 76%;
+  }
+
+  /* A phone in full height: its bottom, where the bears stand in the middle of the band. */
+  @media (width <= 27.5rem) and (height >= 45rem) {
+    object-position: 50% 100%;
+  }
+}
+
+/* The next question of a flow comes in from the side it lies on. Only the place moves: the words are never faint. */
+@keyframes question-in {
+  from {
+    translate: var(--question-from) 0;
+  }
+}
+
+@utility question-next {
+  --question-from: 1.125rem;
+  animation: question-in var(--duration-fold) var(--ease-emphasized);
+}
+
+@utility question-back {
+  --question-from: -1.125rem;
+  animation: question-in var(--duration-fold) var(--ease-emphasized);
+}
+
 /* The tallest a window over the screen gets: a sheet from the bottom leaves a tenth of the screen above it, a window
    in the middle (md) a little more around it. On a short screen the room its layer leaves is less than that (100%).
    What is longer scrolls inside the window. */
@@ -485,9 +525,9 @@
     transition-delay: 0s;
   }
 
-  /* Over the independent-service notice and the legal links: the height of that foot, two lines and the page's margin. */
+  /* Over the independent-service notice and the legal links, or the button on them: as far up as was measured there. */
   &[data-lifted] {
-    bottom: 5.25rem;
+    bottom: var(--notice-over, 5.25rem);
   }
 
   /* Over the action that stands at the bottom of a phone (screens/ui/frame/BottomAction.tsx), where it is held there. */

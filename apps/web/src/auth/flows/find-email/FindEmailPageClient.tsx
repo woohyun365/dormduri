@@ -21,6 +21,7 @@ export default function FindEmailPageClient() {
     lifetimeSeconds: RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
     request: authApi.sendFindEmailCode,
     verify: authApi.verifyFindEmailCode,
+    verifyWhenFull: true,
     onVerified: (_address, loginEmail) => setFound(loginEmail ?? null),
   });
 

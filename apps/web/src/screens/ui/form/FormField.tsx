@@ -135,12 +135,12 @@ export function FormField({
               aria-label={shown ? passwordVisibilityCopy.hide : passwordVisibilityCopy.show}
               onClick={() => setShown((current) => !current)}
               disabled={disabled}
-              className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+              className={`absolute top-1/2 ${look === 'line' ? '-right-2.5' : 'right-1'} flex size-10 -translate-y-1/2 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring`}
             >
               {shown ? (
-                <EyeOff aria-hidden="true" className={look === 'tall' ? 'size-5' : 'size-4'} />
+                <EyeOff aria-hidden="true" className={look === 'box' ? 'size-4' : 'size-5'} />
               ) : (
-                <Eye aria-hidden="true" className={look === 'tall' ? 'size-5' : 'size-4'} />
+                <Eye aria-hidden="true" className={look === 'box' ? 'size-4' : 'size-5'} />
               )}
             </button>
           ) : clear && value !== '' && !disabled ? (

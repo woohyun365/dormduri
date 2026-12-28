@@ -117,8 +117,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 제목: 회원 화면의 제목은 `ui/frame/pageTitleText` 하나입니다(휴대전화 28px, 768px부터 36px, 굵기 800). 회원이 쓴 제목은 `titleSize="record"`로 작게 둡니다.
 - 이름과 값의 줄: `@/screens/ui/list`의 `PlainSection`·`PlainList`·`PlainRow`입니다. 다른 화면을 여는 줄은 link 하나이고, 읽는 동안은
   `BlankPlainRow`입니다. 값이 그 화면을 연 이유면 진하게(`strong`), 이름에 딸린 것이면 옅게(`quiet`) 둡니다.
-- 입력 칸: 회원 화면의 form은 `FormField`의 `look="tall"`(선 없는 회색 칸)입니다. 선은 초점과 오류에만 있습니다([token](../styles/tokens/README.md)). 값 하나를 바꾸는
-  화면(`field`)의 칸은 큰 글자와 밑줄 하나로 된 `look="line"`이고, 인증 화면은 기본 모양을 씁니다.
+- 입력 칸: 회원 화면의 form은 `FormField`의 `look="tall"`(선 없는 회색 칸)입니다. 선은 초점과 오류에만 있습니다([token](../styles/tokens/README.md)). 한 화면에 한 가지를 묻는
+  화면(로그인·가입·찾기, 닉네임)은 밑줄만 있는 `look="line"`입니다.
 - 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
   `BottomAction`이 화면 아래에 둡니다.
 - 큰 그림 하나로 끝나는 화면(없는 주소, 탈퇴를 마친 화면)은 `ui/frame/PictureStage`입니다.
@@ -217,6 +217,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 안내는 root layout의 `connection/ConnectionWatch.tsx` 하나입니다. 5초를 넘기면 화면 아래에 뜨고, 30초를 넘기면 '다시 시도' 단추가 생기고, 연결되면 사라집니다. 문구는
   `@/screens/ui/model/connectionCopy`, 모양은 `@/screens/ui/connection`에 있습니다.
 - 안내는 화면을 밀지 않고 위에 뜹니다. 아래에 꼭 보여야 하는 줄(독립 운영 고지와 약관 link)이 있는 화면은 그 줄에 `data-notice-floor`를 걸면, 자리가 있을 때 안내가 그 위에 섭니다.
+  그 줄 바로 위에 단추가 붙어 있는 화면은 단추를 싼 상자에 `data-notice-over`를 걸면 단추 위의 빈자리에 섭니다.
   그 밖에는 page 끝에 여백이 생겨 마지막 줄을 안내 위로 올려 볼 수 있습니다. 그림 면과 나란한 열은 `data-notice-column`을 걸어 그 열 가운데에 둡니다.
   휴대전화에서 화면 아래에 선 단추(`ui/frame`의 `BottomAction`)가 있으면 안내는 그 단추 위에 섭니다.
   종이 여는 알림 창처럼 화면 아래 끝까지 닿을 수 있는 떠 있는 창은 안내(`z-50`)보다 위(`z-60`)에 둡니다.
@@ -234,6 +235,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 큰 그림: `<img>`에 `decoding="sync"`와 `fetchPriority="high"`를 줍니다. `next/image`의 `Image`는 기본이 `async`라 저장된 그림도 한 장면 늦으므로,
   `getImageProps`로 주소를 얻어 직접 그립니다. 카드 그림은 `ui/frame/PictureCard`가 합니다.
 - 어떤 폭에서만 보이는 그림: `<picture>`의 `<source media>`에만 주소를 두고 `<img>`에는 빈 그림을 둡니다. 보이지 않는 폭에서 받지 않습니다(`auth/components/ArtPanel`).
+  같은 그림이 화면마다 다른 폭으로 서면 `sizes`에 그 폭을 적어 맞는 크기를 받습니다.
 - 글 옆의 작은 그림(알림 줄의 종류 그림): 보이는 크기의 세 배를 넘는 webp 파일을 `<img>`에 바로 주고 `decoding="sync"`를 줍니다. 몇 KB라 크기를 고르는 `next/image`가
   줄일 것이 없습니다. 자리와 바탕색을 그림 없이도 그려, 늦게 와도 글이 움직이지 않습니다.
 - 스크롤해야 보이는 그림은 `next/image` 기본대로 둡니다.

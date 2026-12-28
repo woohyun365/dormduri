@@ -66,11 +66,17 @@ const typed = { password, passwordConfirm: password };
 function PasswordResetPreview({
   children,
   palette,
+  complete,
 }: {
   children: ReactNode;
   palette: AuthPalette;
+  complete?: boolean;
 }) {
-  return <PasswordResetFrame palette={palette}>{children}</PasswordResetFrame>;
+  return (
+    <PasswordResetFrame palette={palette} complete={complete}>
+      {children}
+    </PasswordResetFrame>
+  );
 }
 
 const meta = {
@@ -204,7 +210,7 @@ export const NewPasswordSubmitting: Story = {
 
 export const Complete: Story = {
   name: '3 변경 완료',
-  args: { children: <PasswordResetCompleteStep /> },
+  args: { children: <PasswordResetCompleteStep />, complete: true },
 };
 export const CompleteLight: Story = {
   ...Complete,

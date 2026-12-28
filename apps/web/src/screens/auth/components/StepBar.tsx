@@ -1,8 +1,8 @@
 import { stepBarCopy } from '../model/frameCopy';
 
-// The progress of a flow above its title (signup): "2/4" and the step's name, then one bar per step, the
-// steps done and the current one in the brand fill. Screen readers hear the list of steps by name, the
-// current one marked.
+// The progress of a flow over its questions: one bar per step, the steps done and the current one in the brand fill. The
+// eye sees the bars alone (Owner 2026-12-28); a screen reader hears where the member is ('5단계 중 2단계') and the list of
+// steps by name, the current one marked. A step may hold more than one question.
 export function StepBar({
   index,
   labels,
@@ -15,19 +15,14 @@ export function StepBar({
   name: string;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-body-sm text-fg-muted">
-        <span className="font-medium text-fg-brand">
-          {index}/{labels.length}
-        </span>{' '}
-        {labels[index - 1]}
-      </p>
-      <ol aria-label={name} className="grid auto-cols-fr grid-flow-col gap-1">
+    <>
+      <p className="sr-only">{stepBarCopy.place(index, labels.length)}</p>
+      <ol aria-label={name} className="grid auto-cols-fr grid-flow-col gap-1.5">
         {labels.map((label, at) => (
           <li
             key={label}
             aria-current={at === index - 1 ? 'step' : undefined}
-            className={`h-1 rounded-full ${at < index ? 'bg-brand-solid' : 'bg-stroke-subtle'}`}
+            className={`h-0.75 rounded-full ${at < index ? 'bg-brand-solid' : 'bg-stroke-subtle'}`}
           >
             <span className="sr-only">
               {label}
@@ -36,6 +31,6 @@ export function StepBar({
           </li>
         ))}
       </ol>
-    </div>
+    </>
   );
 }

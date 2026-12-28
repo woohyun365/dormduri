@@ -35,34 +35,44 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 
 ## 골격
 
-Owner가 확정한 디자인(2026-12-09, #1198)의 골격을 제품 component로 둡니다. 모든 골격은 `@/screens/ui/form`의
-`authRootProps`로 OS 색 설정(`data-palette='auto'`)과 인증 글꼴을 쓰고, 화면 열은 `@/screens/ui/frame`의 `FormColumn`(단계,
-제목, form, 보조 link, 다른 흐름 안내 순서)입니다.
+골격은 둘입니다. 골격 H는 로그인·이메일 찾기·가입·비밀번호 찾기의 것으로 한 화면에 한 가지만 묻고(Owner 2026-12-28), 골격 A는 재동의의
+것입니다. 두 골격 모두 `@/screens/ui/form`의 `authRootProps`로 OS 색 설정(`data-palette='auto'`)과 인증 글꼴을 씁니다.
 
-| 파일                               | 책임                                                                                            |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `components/AuthSplitFrame.tsx`    | 골격 H(로그인·이메일 찾기·가입·비밀번호 찾기): 1024 이상 form 열과 그림 면, 768~1023 한 열 카드 |
-| `components/AuthColumnFrame.tsx`   | 골격 A(재동의): 상단 막대 아래 카드 없는 한 열, 흰 바탕                                         |
-| `components/ArtPanel.tsx`          | 골격 H의 그림 면(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                   |
-| `components/StepBar.tsx`           | 흐름의 단계 막대                                                                                |
-| `components/AuthServiceFooter.tsx` | 독립 운영 고지와 이용약관·개인정보 처리방침 link(로그인·가입)                                   |
+| 파일                               | 책임                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `components/AuthSplitFrame.tsx`    | 골격 H: 1024 이상 질문 열과 그림 면, 그보다 좁으면 카드 없는 한 열. `picture`를 준 화면은 그 위에 그림 띠           |
+| `components/AuthQuestion.tsx`      | 골격 H 안의 화면 하나: 돌아가는 화살표, 단계 막대, 큰 제목인 질문, 답할 자리. 단추 자리 class(`questionStack` 등)도 |
+| `components/AuthColumnFrame.tsx`   | 골격 A(재동의): 상단 막대 아래 카드 없는 한 열, 흰 바탕                                                             |
+| `components/ArtPanel.tsx`          | 골격 H의 그림 면과 그림 띠(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                             |
+| `components/StepBar.tsx`           | 흐름의 단계 막대. 눈에는 막대만 보이고 몇 단계인지와 단계 이름은 화면 읽기 프로그램이 읽음                          |
+| `components/ChoiceRows.tsx`        | 누르면 다음으로 가는 선택 줄(캠퍼스, 성별)                                                                          |
+| `components/CodeBoxes.tsx`         | 인증 코드의 큰 칸 여섯. 실제 입력 칸은 그 위에 놓인 투명한 칸 하나                                                  |
+| `components/AccountNameField.tsx`  | 비밀번호만 묻는 화면에서 비밀번호 관리자에게 계정 이름을 알리는 보이지 않는 칸                                      |
+| `components/AuthServiceFooter.tsx` | 독립 운영 고지와 이용약관·개인정보 처리방침 link. 모든 화면의 맨 아래                                               |
 
-- 높이도 폭과 함께 정합니다. 카드는 md 이상이면서 화면 높이 600px 이상일 때만 그리고(휴대폰 가로는 카드 없는 한 열), 골격 H는
-  1024 이상에서 높이 800px 미만이면 위아래 여백을 한 단계 줄여 로그인 실패·잠금의 약관 줄이 첫 화면에 듭니다. 높이 기준점 token이
-  없어 at-rule variant로 씁니다([새 화면 계층 README](../README.md) lint 한계).
-- 카드 없는 한 열에서는 고지와 약관 link를 화면 맨 아래에 두고 위에 선을 긋습니다. form 끝의 가운데 link와 한 덩어리로 보이지 않게
-  합니다(Owner 2026-12-21).
-- 그림은 글자와 같은 장면에 나오게 그립니다([그림](../README.md#그림)). 주소를 1024 이상 조건의 `<source>`에만 두어, 그림 면을 그리지 않는
-  1024 미만에서는 받지 않습니다. 그림을 바꾸면 그림 면 위 글자의 화소 대비를 다시 잽니다.
+인증 흐름에 화면을 더할 때는 이 모양을 따릅니다.
+
+- 질문이 제목입니다. `model`의 `QuestionTitle`(줄을 나눌 두 조각)로 적고, 화면 읽기 프로그램과 test는 `questionName()`이 준 한 줄로 읽습니다.
+  칸은 밑줄만 있는 `FormField look="line"`이고, 이름은 읽는 프로그램에만 둡니다(`labelHidden`). 여러 칸이 함께 있는 회원 화면의 회색 칸은 쓰지 않습니다.
+- 보이는 글은 답하는 데 필요한 것만 둡니다. 조건을 미리 다 적지 않고, 어긴 것은 그 칸에서 말합니다.
+- 휴대전화에서 질문의 단추는 고지 바로 위, 화면 흐름의 끝에 섭니다. 화면에 고정하지 않습니다(Owner 2026-12-29). 그림 띠가 있는 화면과 md부터는
+  답 바로 아래입니다.
+- 390×664와 360×640에서 고지와 두 link까지 스크롤 없이 보입니다(Owner 2026-12-29). 높이 720px 미만에서는 간격이 줄고(`airy:`), 그림 띠는 남는
+  높이만 가져 그림이 먼저 줄어듭니다. 더 낮은 화면에서는 동의 화면처럼 긴 질문만 스크롤합니다.
+- 그림 띠는 로그인과 세 흐름의 마침 화면에만 있습니다(Owner 2026-12-29). 그 밖의 화면은 1024 미만에서 그림을 그리지도 받지도 않습니다. 띠에서 그림을
+  잡는 자리는 `band-picture`이고, 높이 600px 이하에서는 얼굴이 보이게 올리고 로고를 왼쪽에 둡니다.
+- 앞 질문과 뒤 질문은 그 방향에서 들어옵니다(`question-next`·`question-back`). 자리만 움직이고 글자는 늘 또렷하며, 처음 연 화면은 움직이지 않습니다.
+  도착한 화면의 초점은 제목에 두고, 마우스가 있는 기기에서는 적을 칸에 바로 둡니다.
+- 그림은 글자와 같은 장면에 나오게 그립니다([그림](../README.md#그림)). 그림을 바꾸면 그 위 글자의 화소 대비를 다시 잽니다.
 - 골격 H·A는 문서 배경·화면 높이·줄바꿈을, 골격 H는 1536px부터 큰 그림 면 문구도 [화면 root와 큰 창](../README.md#화면-root와-큰-창)대로
-  둡니다.
-  큰 문구가 곰에 닿지 않게 그 폭부터 글을 면의 가운데보다 위에 둡니다.
+  둡니다. 문구는 곰에 닿지 않게 면의 가운데보다 위에 둡니다.
 
 ## 로그인 화면
 
 `components/LoginScreen.tsx`는 골격 H의 로그인 화면이고, 상태는 controller([`src/auth/flows/login`](../../auth/flows/login/README.md))가
 props로 넘깁니다.
 
+- 이메일과 비밀번호는 한 화면의 두 칸입니다. 두 화면으로 나누지 않아 비밀번호 관리자가 둘을 함께 채웁니다(Owner 2026-12-28).
 - form은 시도 전에 막지 않습니다. 빈 칸은 제출 때 검사하고 그 칸으로 focus를 옮깁니다. 이메일 칸은 `autocomplete="username"`, 비밀번호
   칸은 `current-password`이고 붙여넣기를 막지 않습니다.
 - 서버가 보낸 첫 HTML의 form은 script가 붙을 때까지 입력을 받지 않고(`preparing`, `inert`) `method="post"`입니다. 그 전의 제출은
@@ -86,21 +96,34 @@ props로 넘깁니다.
 
 ## 가입과 비밀번호 찾기 화면
 
-두 흐름은 골격 H의 열 하나를 단계마다 바꿔 그립니다. 상태는 controller
-([가입](../../auth/flows/signup/README.md)·[비밀번호 찾기](../../auth/flows/password-reset/README.md))가 props로 넘기고, 단계가 바뀌면
-제목이 초점을 받습니다(`@/screens/ui/form`의 `focus.ts` `useArrivalTitle`).
+두 흐름은 골격 H에서 질문 하나씩을 바꿔 그립니다. 상태는 controller
+([가입](../../auth/flows/signup/README.md)·[비밀번호 찾기](../../auth/flows/password-reset/README.md))가 props로 넘기고, 질문이 바뀌면
+초점을 옮깁니다(`@/screens/ui/form`의 `focus.ts` `useArrivalTitle`).
 
-| 파일                                 | 책임                                                                                                                                         |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `components/signup/*.tsx`            | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 나가기 확인 창                                           |
-| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창. 본문은 공개 문서 화면과 같은 부품(`@/screens/ui/legal`)이 그림                             |
-| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                                                               |
-| `components/EmailCodeForms.tsx`      | 두 흐름과 이메일 찾기가 함께 쓰는 이메일 form과 메일 도움말. 인증 코드 form·결과 상자는 계정 화면도 써서 `@/screens/ui/form/EmailCodeForm`   |
-| `components/SessionNotice.tsx`       | 로그인한 사람을 도착 화면으로 보내는 동안의 한 줄. 칸이 아닌 값(요청한 주소, 인증한 이메일)은 계정 화면도 써서 `@/screens/ui/form/AuthValue` |
+| 가입의 단계(막대) | 화면                                                                    |
+| ----------------- | ----------------------------------------------------------------------- |
+| 1 학교 이메일     | `SignupEmailStep`: 이메일, 6자리 코드                                   |
+| 2 필수 동의       | `SignupConsentStep`                                                     |
+| 3 로그인 정보     | `SignupNicknameStep`, `SignupPasswordStep`                              |
+| 4 학교·기본 정보  | `SignupCampusStep`, `SignupGenderStep`, `SignupSchoolStep`(여기서 가입) |
+| 5 가입 완료       | `SignupCompleteStep`                                                    |
 
+| 파일                                 | 책임                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `components/signup/*.tsx`            | 가입의 골격과 위 화면 아홉, 나가기 확인 창                                                                                          |
+| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창. 본문은 공개 문서 화면과 같은 부품(`@/screens/ui/legal`)이 그림                    |
+| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 이메일·코드, 새 비밀번호, 완료                                                                               |
+| `components/EmailCodeForms.tsx`      | 가입과 두 찾기가 함께 쓰는 이메일 form, 코드 질문, 메일 도움말. 계정 화면의 코드 form·결과 상자는 `@/screens/ui/form/EmailCodeForm` |
+| `components/SessionNotice.tsx`       | 로그인한 사람을 도착 화면으로 보내는 동안의 한 줄                                                                                   |
+
+- 코드는 여섯째 숫자를 적으면 바로 확인합니다. 틀리면 칸을 비우고 이유를 말하며, 확인하는 동안에는 칸이 바뀌지 않습니다(Owner 2026-12-29). 연결이
+  끊겨 확인하지 못했으면 코드를 남기고 단추로 다시 합니다.
+- 캠퍼스와 성별은 누르면 넘어갑니다. 키보드나 화면 읽기 프로그램으로 고르는 동안에는 넘어가지 않고 '다음'으로 갑니다. 춘천 밖의 캠퍼스는 매칭을 제공하지
+  않는다는 안내를 보이고 '다음'을 기다립니다(Owner 2026-12-29).
+- 닉네임은 '다음'이 쓸 수 있는지 확인하고, 쓸 수 있다는 답이 온 뒤에만 넘어갑니다.
 - 코드를 요청하면 이메일은 고칠 수 없는 값이 되고, 바꾸려면 메일 도움말의 '이메일 다시 입력'을 씁니다. 코드를 요청했다는 말만 하고 메일이
   갔다거나 그 이메일로 가입한 계정이 있는지는 말하지 않습니다(AU-R39·AU-R64). 재전송은 30초와 서비스가 준 시간을 단추에 둡니다.
-- 다음·제출 단추는 꺼 두지 않습니다(Owner 2026-12-09). 누르면 빠진 칸에 이유를 두고 그 칸으로 초점을 옮깁니다. 동의 단계만 세 항목을
+- 다음·제출 단추는 꺼 두지 않습니다(Owner 2026-12-09). 누르면 빠진 칸에 이유를 두고 그 칸으로 초점을 옮깁니다. 닉네임을 확인하는 동안과 가입을 보내는 동안에는 쉽니다. 동의 단계만 세 항목을
   모두 고르기 전에 꺼진 모양이고 이유는 화면 읽기 프로그램에만 말하며, 누르면 남은 첫 항목으로 갑니다.
 - 동의 문구와 문서 내용은 controller가 읽어 넘긴 문서 묶음에서 옵니다. 묶음을 읽지 못하면 이 단계에서 멈추고 '다시 불러오기'만 둡니다.
   이용약관은 '보기', 개인정보 수집·이용은 한 문장 요약과 '보기'를 두고, 개인정보 처리방침은 checkbox 없이 '보기'만 둡니다. 셋 다 같은 문서 창으로
@@ -128,7 +151,8 @@ props로 넘깁니다.
   뒤에만 보입니다.
 - 어느 단계도 그 주소가 등록된 복구 이메일인지 말하지 않습니다(AU-R160). 메일 도움말은 등록하지 않은 주소면 코드가 오지 않는다는
   일반 안내만 합니다.
-- 복구 이메일이 없는 사람에게는 로그인 없이 여는 '자주 묻는 질문 보기'(`/support/faq`)를 둡니다.
+- 복구 이메일이 없는 사람에게는 로그인 없이 여는 '자주 묻는 질문'(`/support/faq`)을 둡니다.
+- 이메일 찾기와 비밀번호 찾기의 첫 화면에서 왼쪽 위 화살표는 로그인으로 갑니다.
 
 ## 재동의 화면
 
@@ -158,7 +182,8 @@ props로 넘깁니다.
 | 파일                                                   | 책임                                                                               |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | `model/arrival.ts`                                     | 로그인한 사람의 도착 경로                                                          |
-| `model/frameCopy.ts`                                   | 법적 안내 link, 단계 막대, 로그인한 사람에게 알리는 이동 안내                      |
+| `model/frameCopy.ts`                                   | 법적 안내 link, 단계 막대, 돌아가는 화살표, 로그인한 사람에게 알리는 이동 안내     |
+| `model/question.ts`·`codeStepCopy.ts`                  | 질문의 제목과 들어오는 방향, 세 흐름이 함께 쓰는 코드 화면의 문구                  |
 | `model/loginCopy.ts`                                   | 로그인 화면 문구                                                                   |
 | `model/loginForm.ts`                                   | 로그인 form 값·칸 오류·결과 상태 type, 칸 검사(`@repo/account-contract` 메일 형식) |
 | `model/loginResult.ts`                                 | BFF 응답·요청 실패의 결과 상태(실패·잠금·요청 제한·처리 용량·이용 제한·서버·연결)  |
@@ -179,11 +204,13 @@ props로 넘깁니다.
 - model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 처리 용량, 가입·비밀번호 찾기 단계 전환, 동의 문구와 seed 문서 대조, 재동의 확인
   상태와 돌아갈 경로, 모든 문구에 내부 낱말 없음). 남은 시간은 `@/screens/ui/model/remainingTime.test.ts`.
 - component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·요청 반복 제한
-  단추 시간·처리 용량의 잠시 후·입력 유지·정지된 계정의 문의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 단계 막대, 가입 단계와 동의, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
+  단추 시간·처리 용량의 잠시 후·입력 유지·정지된 계정의 문의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 단계 막대, 그림을 받는 화면, 가입 질문과 동의, 눌러 넘어가기와 키보드로 고르기, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
   확인·바뀐 판·로그아웃과 탈퇴 link).
   가입·비밀번호 찾기·이메일 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
 - browser: [`e2e/storybook/auth-reading-window.storybook.ts`](../../../e2e/storybook/auth-reading-window.storybook.ts)(가입 동의와 재동의의
-  문서 창 높이, 남는 제목과 닫기, 키보드로 본문 끝까지 내리기).
+  문서 창 높이, 남는 제목과 닫기, 키보드로 본문 끝까지 내리기),
+  [`e2e/storybook/auth-first-screen.storybook.ts`](../../../e2e/storybook/auth-first-screen.storybook.ts)(390×664와 360×640에서 고지까지 첫 화면에
+  들어옴, 폭 320에서 옆으로 넘치지 않음). 인증 화면을 더하면 그 목록에 story를 더합니다.
 - Storybook: `Auth/Page/<화면>`(재동의는 `Auth/Page/Reconsent`), `Auth/Components/Frames`(골격 H·A, dark·light).
