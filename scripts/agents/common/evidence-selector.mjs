@@ -46,7 +46,8 @@
 // Writes the run plan to --out, each unselected list beside it (`<out stem>.unselected-<receiver>.txt`) and the closed
 // unaffected list (`<out stem>.closed.txt`). The summary line of a full plan and of one off the agent surface names its
 // reason, with `estimate=unknown` when it read no base index. Exit 0 = plan written, 1 = the plan could not be made (off
-// the agent surface: the CI plan did not answer, so no plan is written), 2 = input error.
+// the agent surface: the CI plan did not answer, so no plan is written; a file that was at --out stays and is named), 2 =
+// input error.
 //        node scripts/agents/common/evidence-selector.mjs ci-targets --base <commit-ish> --out <new .json file>
 //          [--root <repo>]
 // Writes the targets the CI plan runs for the committed change, from the merge-base of --base and HEAD to HEAD: the names
@@ -187,21 +188,16 @@ export const shadowPath = (root, reviewId, environment = process.env) =>
   resolveArtifactPath(root, ['evidence-selector', 'shadow', `${reviewId}.json`], environment);
 
 // The paths changed from the base commit to the working tree: modified (M), added (A, untracked included) and deleted
-// (D); a rename is a deletion and an addition.
+// (D); a rename is a deletion and an addition. Every list of changed paths is read with `-z`: without it Git puts a name
+// outside ASCII in quotes, and the name would match no directory.
 export function changesSince(root, base) {
-  const diff = readGit(root, ['diff', '--name-status', '-M', base, '--'], GIT_OPTIONS);
+  const diff = readGit(
+    root,
+    ['diff', '--name-status', '--no-renames', '-z', base, '--'],
+    GIT_OPTIONS,
+  );
   if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
-  const changes = [];
-  for (const line of diff.stdout.split('\n').filter(Boolean)) {
-    const [status, ...paths] = line.split('\t');
-    if (status.startsWith('R'))
-      changes.push({ status: 'D', path: paths[0] }, { status: 'A', path: paths[1] });
-    else
-      changes.push({
-        status: status[0] === 'A' || status[0] === 'D' ? status[0] : 'M',
-        path: paths[0],
-      });
-  }
+  const changes = nameStatus(diff.stdout);
   const untracked = git(root, ['ls-files', '-z', '--others', '--exclude-standard']);
   if (untracked.status !== 0)
     throw new TypeError(`git ls-files failed: ${untracked.stderr.trim()}`);
@@ -219,12 +215,13 @@ export function committedPaths(root, base) {
     '--name-only',
     '--no-renames',
     '--diff-filter=ACDMRTUXB',
+    '-z',
     base,
     'HEAD',
     '--',
   ]);
   if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
-  return diff.stdout.split('\n').filter(Boolean);
+  return diff.stdout.split('\0').filter(Boolean);
 }
 
 // The committed changes from the base to HEAD with their status, as the CI plan hands them to the CI row: a rename is a
@@ -995,7 +992,8 @@ async function offSurfacePlan(root, { plan, add, headTests, ciPlan, suiteTargets
     return [
       {
         check: `${suite} suite: ${runs.join(', ')}`,
-        reason: 'no agent surface path changed, so the CI of this change runs the suite',
+        reason:
+          'no agent surface path changed: the CI of this change runs these targets, and they may run part of the suite only',
         receiver: 'ci',
       },
     ];
@@ -1020,6 +1018,7 @@ async function offSurfacePlan(root, { plan, add, headTests, ciPlan, suiteTargets
       withinLimit: null,
       gaps,
       unselected: {},
+      // Not counted without the index: the agent row of the CI names the tests it leaves out.
       closedUnaffected: { list: null, tests: [] },
       unread: [],
     },
@@ -1717,10 +1716,12 @@ async function planCommand(argv, { cwd, out, error, ciPlan }) {
     return 2;
   }
   const root = resolve(cwd, values.root ?? '.');
+  const path = resolve(cwd, values.out);
+  const earlier = existsSync(path);
   try {
     const written = await writeRunPlan(root, {
       base: values.base,
-      out: resolve(cwd, values.out),
+      out: path,
       ...(values.limit === undefined ? {} : { limitSeconds: Number(values.limit) }),
       ...(values['ci-source'] === undefined ? {} : { ciSource: values['ci-source'] }),
       add: values.add ?? [],
@@ -1736,6 +1737,7 @@ async function planCommand(argv, { cwd, out, error, ciPlan }) {
     return 0;
   } catch (caught) {
     error(caught.message);
+    if (earlier) error(`${values.out} was there before: it is not the plan of this run`);
     return caught instanceof InputError ? 2 : 1;
   }
 }

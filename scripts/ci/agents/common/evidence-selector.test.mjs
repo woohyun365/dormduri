@@ -2697,7 +2697,8 @@ test('a change off the agent surface leaves the policy and agent suites to its C
   );
   for (const gap of plan.gaps) {
     assert.deepEqual(Object.keys(gap), ['check', 'reason', 'receiver']);
-    assert.ok(gap.reason.trim(), gap.check);
+    // The agent row leaves tests out by its own selection, so the row does not say the whole suite runs.
+    assert.match(gap.reason, /runs these targets, and they may run part of the suite only$/u);
   }
   assert.equal(plan.index.state, 'not-read');
   assert.equal(plan.index.matchesBase, false);
@@ -2769,6 +2770,41 @@ test('off the agent surface a CI plan that does not answer writes no run plan (R
     ['uncovered-paths', 'uncommitted-changes'],
   );
   assert.match(open.text, /^notice uncovered-paths: .*\nnotice uncommitted-changes: 1 /u);
+});
+
+test('a refused run plan says that the file at --out is an earlier one (R15-3)', async (t) => {
+  const r = surfaceRepo(t);
+  change(r, 'apps/web/page.mjs');
+  const refused = { answer: { failOpen: 'nx-failed: spawnSync nx ENOENT' } };
+  const earlier = /^\.artifacts\/p\.json was there before: it is not the plan of this run$/mu;
+  assert.doesNotMatch((await planOf(r, refused)).text, earlier, 'R15-3: no file, no line');
+  const written = await planOf(r);
+  assert.equal(written.exit, 0, written.text);
+  assert.doesNotMatch(written.text, earlier);
+  const after = await planOf(r, refused);
+  assert.equal(after.exit, 1, after.text);
+  assert.match(after.text, /nx-failed/u);
+  assert.match(after.text, earlier, 'R15-3: the file of the earlier run is named');
+  assert.deepEqual(after.plan, written.plan, 'R15-3: the file is left as it was');
+});
+
+test('a surface path with a name Git quotes is on the surface, committed or not (R15-3)', async (t) => {
+  const { changesSince, committedPaths } = await load();
+  for (const name of ['tool/한글.mjs', 'tool/a"b.mjs']) {
+    const committed = surfaceRepo(t);
+    change(committed, name);
+    const { exit, text, plan } = await planOf(committed);
+    assert.equal(exit, 0, text);
+    assert.deepEqual(plan.surface, { state: 'read', touched: true }, `R15-3: ${name}`);
+    assert.deepEqual(committedPaths(committed.root, committed.base), [name], 'R15-3: committed');
+    assert.deepEqual(changesSince(committed.root, committed.base), [{ status: 'A', path: name }]);
+
+    // Tracked at the base and changed in the working tree only.
+    const working = { root: committed.root, base: git(committed.root, 'rev-parse', 'HEAD') };
+    write(working.root, name, '// again\n');
+    assert.deepEqual(changesSince(working.root, working.base), [{ status: 'M', path: name }]);
+    assert.deepEqual((await planOf(working)).plan.surface, { state: 'read', touched: true });
+  }
 });
 
 test('a change on the agent surface, no CI result and the default full keep the rules of the index (R15-3)', async (t) => {

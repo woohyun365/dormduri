@@ -127,8 +127,9 @@ Claude knu-review의 같은 절과 같습니다.
   받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
   않습니다. Agent 표면(`nx.json`의 `agentSurface`와 `scripts/ci/agents/**`)을 바꾸지 않은 PR의 run plan은
   `reason: no-agent-surface`이고 local 목록이 바뀐 test와 `--add` test뿐입니다. 그 PR의 CI가 도는 suite마다 받는 곳 `ci` 공백 행이
-  하나 들고, base index를 읽지 않아 `fetch`가 필요 없습니다. CI 계획 함수가 답하지 못하면 plan을 쓰지 않고 exit 1입니다. 아래 index
-  규칙은 표면을 바꾼 PR과 `--ci-source none` 실행의 것입니다.
+  하나 들고, base index를 읽지 않아 `fetch`가 필요 없습니다. `closedUnaffected`도 세지 않은 빈 목록이라, CI가 뺀 test는
+  agent workflow 행의 step summary에서 봅니다. CI 계획 함수가 답하지 못하면 plan을 쓰지 않고 exit 1입니다. 아래 index 규칙은 표면을
+  바꾼 PR과 `--ci-source none` 실행의 것입니다.
   그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
   결정적 검사)은 local 상한에 들지 않습니다. 1회차에는 해당하는 것을 모두 돌고, 2회차부터는 이번 고침이 닿는 것만 다시
   돕니다([리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)). 고침을 commit한 뒤

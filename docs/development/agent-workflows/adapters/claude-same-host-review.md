@@ -151,8 +151,11 @@ Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR�
 
 Agent 표면을 바꾸지 않은 PR의 run plan은 base index를 읽지 않습니다(`mode: select`, `reason: no-agent-surface`, index `not-read`). Local
 목록은 바뀐 test와 `--add` test뿐이고 상한이 없습니다. 그 PR의 CI가 도는 대상 suite마다 받는 곳 `ci` 공백 행이 하나이고, 행의 `check`에 그
-suite를 도는 CI target이 듭니다. CI가 돌지 않는 suite는 이 변경이 그 입력에 닿지 않은 것이라 행이 없습니다. 어느 suite를 도는지는 아래
-`ci-targets`와 같은 목록으로 정하고, CI의 계획 함수가 답하지 못하면 plan을 쓰지 않고 exit 1입니다. Agent 표면은 KNU 값이며 `nx.json`의
+suite를 도는 CI target이 듭니다. 행이 있다고 그 suite 전체가 도는 것은 아닙니다. 행에 없는 target의 test는 돌지 않고, agent workflow
+행은 이 변경이 닿지 않는 닫힌 test를 빼고 그 이름을 행의 step summary에 적습니다. 이렇게 빠진 test는 merge 뒤 `dev` push에서 돕니다.
+Plan의 `closedUnaffected`는 index를 읽지 않아 세지 않은 빈 목록입니다. CI가 돌지 않는 suite는 이 변경이 그 입력에 닿지 않은 것이라
+행이 없습니다. 어느 suite를 도는지는 아래 `ci-targets`와 같은 목록으로 정하고, CI의 계획 함수가 답하지 못하면 plan을 쓰지 않고 exit
+1입니다. 그때 `--out`에 앞 실행의 파일이 있으면 그대로 두고 이번 plan이 아니라고 알립니다. Agent 표면은 KNU 값이며 `nx.json`의
 `agentSurface`와 `scripts/ci/agents/**`입니다. `.github/workflows`나 그 밖의 `scripts/**`만 바꾼 PR은 표면을 바꾸지 않은 것입니다. 작업
 트리와 untracked 변경도 보고, `agentSurface`를 읽지 못하면 바꾼 것으로 봅니다(plan `surface`). 아래 index 규칙은 표면을 바꾼 PR과, 공백
 행을 받을 CI 결과가 없는 `--ci-source none` 실행의 것입니다.
