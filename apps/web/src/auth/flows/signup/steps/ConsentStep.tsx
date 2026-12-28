@@ -13,23 +13,24 @@ export function ConsentStep({ flow }: { flow: SignupFlow }) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let closed = false;
-    void getSignupLegalDocumentsBundle().then((result) =>
-      afterSkeleton(() => {
-        if (closed) return;
-        if (result.status === 'unavailable') {
-          // The checks were given for versions that cannot be told any more, so none of them is kept.
-          dropConsent();
-          setDocuments({ status: 'unavailable' });
-          return;
-        }
-        readDocuments(result.bundle);
-        setDocuments({ status: 'ready', bundle: result.bundle });
-      }),
+    const controller = new AbortController();
+    getSignupLegalDocumentsBundle(controller.signal).then(
+      (result) =>
+        afterSkeleton(() => {
+          if (controller.signal.aborted) return;
+          if (result.status === 'unavailable') {
+            // The checks were given for versions that cannot be told any more, so none of them is kept.
+            dropConsent();
+            setDocuments({ status: 'unavailable' });
+            return;
+          }
+          readDocuments(result.bundle);
+          setDocuments({ status: 'ready', bundle: result.bundle });
+        }),
+      // Only leaving the step ends it without an answer.
+      () => undefined,
     );
-    return () => {
-      closed = true;
-    };
+    return () => controller.abort();
   }, [attempt, dropConsent, readDocuments]);
 
   return (

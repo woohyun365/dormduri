@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
 import { memoryLogin, recall, remember, type Keep, type MemoryLogin } from '@/auth/pageMemory';
+import { readUntilReached } from '@/connection/readUntilReached';
 import { afterSkeleton } from '@/hooks/skeletonRest';
 import { useMemoryLogin } from '@/hooks/usePageRead';
 import { nextToRead, SEASON_PAGE, type MoreRead, type SeasonPages } from '@/screens/safety';
@@ -72,7 +73,8 @@ async function readUntil(
 }
 
 // The ended records of each season, read when its line opens and twenty more at a time. Leaving the page stops them. What the
-// tab kept of a season shows until that read is answered, and under its failure when it fails.
+// tab kept of a season shows until that read is answered, and under its failure when it fails. A season's first records are
+// read by the page itself, so they are asked again behind it until the service answers; the next ones are pressed for.
 export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean) {
   const login = useMemoryLogin();
   const [all, setSeasons] = useState(lastSeasons);
@@ -85,7 +87,8 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     }),
   );
   const leaving = useRef<AbortController | null>(null);
-  const reading = useRef(new Map<string, Promise<SeasonPages | null>>());
+  /** What each season being read gives; null once it failed, or as soon as the service was not reached. */
+  const reading = useRef(new Map<string, () => Promise<SeasonPages | null>>());
   // With the drawing itself: a press made as soon as the page is drawn reads too.
   useLayoutEffect(() => {
     const controller = new AbortController();
@@ -106,18 +109,23 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     if (!kept) put(season, () => ({ status: 'loading' }));
     else if (current.failed) put(season, () => ({ ...current, retrying: true }));
     const asked = memoryLogin();
-    const read = readUntil(season, null, SEASON_PAGE, signal).catch(() => null);
-    reading.current.set(
-      season,
-      read.then((answer) => (answer?.ok ? answer.data : null)),
+    const waiting: (() => void)[] = [];
+    const read = readUntilReached((until) => readUntil(season, null, SEASON_PAGE, until), {
+      signal,
+      onFailure: () => waiting.splice(0).forEach((letGo) => letGo()),
+    }).catch(() => null);
+    const own = read.then((answer) => (answer?.ok ? answer.data : null));
+    reading.current.set(season, () =>
+      Promise.race([own, new Promise<null>((give) => void waiting.push(() => give(null)))]),
     );
     const answer = await read;
-    if (signal.aborted) return;
-    if (answer?.ok) remember(seasonsKeep, new Map(keptSeasons()).set(season, answer.data), asked);
+    // Only leaving the page ends it without an answer.
+    if (!answer || signal.aborted) return;
+    if (answer.ok) remember(seasonsKeep, new Map(keptSeasons()).set(season, answer.data), asked);
     afterSkeleton(() => {
       reading.current.delete(season);
       if (signal.aborted) return;
-      if (answer?.ok) {
+      if (answer.ok) {
         const pages = answer.data;
         put(season, (shown) => ({
           status: 'ready',
@@ -125,7 +133,7 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
           shown: SEASON_PAGE,
           more: shown?.status === 'ready' && shown.more === 'pending' ? 'pending' : 'idle',
         }));
-      } else if (!answer || !onRefused(answer)) {
+      } else if (!onRefused(answer)) {
         put(season, (shown) =>
           shown?.status === 'ready' && shown.kept === memoryLogin()
             ? { ...shown, failed: true, retrying: undefined }
@@ -147,8 +155,8 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     const kept = current.kept !== undefined;
     if (kept) void open(season);
     // Onto the season's first records as this page read them. What the tab kept is not read on from: when they cannot be
-    // read, it stays under that failure.
-    const own = await reading.current.get(season);
+    // read, it stays under that failure, and a service that is not reached is said to who pressed.
+    const own = await reading.current.get(season)?.();
     const first = own ?? (kept ? null : current.pages);
     const answer = first && (await readUntil(season, first, shown, signal).catch(() => null));
     if (signal.aborted) return;

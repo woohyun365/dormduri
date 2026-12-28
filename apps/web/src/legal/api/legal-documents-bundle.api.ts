@@ -2,6 +2,9 @@ import {
   activeLegalDocumentsBundleResponseSchema,
   type ActiveLegalDocumentsBundleResponse,
 } from '@repo/legal-contract';
+import { invalidAnswer, refusalOf, type AccountResult } from '@/auth/api/account-result';
+import { requestJson } from '@/auth/api/request-json';
+import { readUntilReached } from '@/connection/readUntilReached';
 
 export class LegalDocumentsBundleFetchError extends Error {
   constructor(
@@ -74,24 +77,32 @@ export async function fetchActiveLegalDocumentsBundleFromUrl(
 }
 
 /**
- * The signup documents in effect, or `unavailable`: without the bundle there are no version ids to agree to,
- * so the signup step stops instead of showing a Web copy. The API checks the ids again at signup (fail-closed).
+ * The signup documents in effect, or `unavailable` when the service gives none: without the bundle there are no version ids
+ * to agree to, so the signup step stops instead of showing a Web copy. The API checks the ids again at signup (fail-closed).
  */
 export type SignupLegalDocumentsBundleResult =
   | { readonly status: 'ready'; readonly bundle: ActiveLegalDocumentsBundleResponse }
   | { readonly status: 'unavailable' };
 
+/**
+ * Asked again behind the step while it does not reach the BFF; rejects only once `signal` is aborted. The BFF's own 503 has
+ * one code for a service it did not reach and for one that failed, so it counts as a failure here.
+ */
 export async function getSignupLegalDocumentsBundle(
-  options: { fetcher?: typeof fetch } = {},
+  signal: AbortSignal,
 ): Promise<SignupLegalDocumentsBundleResult> {
-  try {
-    return {
-      status: 'ready',
-      bundle: await fetchActiveLegalDocumentsBundleFromUrl('/api/legal/documents/active-bundle', {
-        fetcher: options.fetcher,
-      }),
-    };
-  } catch {
-    return { status: 'unavailable' };
-  }
+  const answer = await readUntilReached(readActiveBundle, { signal });
+  return answer.ok ? { status: 'ready', bundle: answer.data } : { status: 'unavailable' };
+}
+
+async function readActiveBundle(
+  signal: AbortSignal,
+): Promise<AccountResult<ActiveLegalDocumentsBundleResponse>> {
+  const { status, data, retryAfterSeconds } = await requestJson<Record<string, unknown>>(
+    '/api/legal/documents/active-bundle',
+    { method: 'GET', cache: 'no-store', signal },
+  );
+  if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
+  const parsed = activeLegalDocumentsBundleResponseSchema.safeParse(data);
+  return parsed.success ? { ok: true, data: parsed.data } : invalidAnswer;
 }
