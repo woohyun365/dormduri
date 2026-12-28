@@ -9,7 +9,7 @@
 - 새 신고는 회원당 24시간에 10건까지다([신고 정책](../../../../../docs/policies/incident-enforcement.md) 신고 한도). 넘으면 429 `REPORT_RATE_LIMITED`에 `retryAt`과 `Retry-After`를 준다. 합쳐진 재전송은 세지 않는다.
 - `GET /api/reports`: 본인 신고 목록. `progress`(열림·처리 완료), `seasonId` 또는 `seasonScope=OUTSIDE_SEASON`으로 거른다. 시즌 밖은 시즌이 없거나 시즌 행이 없어진 신고다.
 - `GET /api/reports/:reportId`: 본인 신고 하나의 단계·단계 시각·큰 범위 결과, 본인이 보낸 내용, 이 신고를 가리키는 가장 늦은 본인 이의 문의. 남의 신고와 없는 신고는 같은 404다.
-- 목록과 상세의 `targetLabel`은 신고 당시 닉네임이다. 탈퇴한 상대는 `탈퇴한 사용자`이고, 접수 때 저장한 닉네임이 없는 신고는 지금 시즌 프로필의 닉네임, 그것도 없으면 종류별 대체 문구다. 알림에는 닉네임을 싣지 않는다.
+- 목록과 상세의 `targetLabel`은 신고 당시 닉네임이다. 탈퇴한 상대는 `탈퇴한 사용자`이고, 접수 때 저장한 닉네임이 없는 신고는 지금 시즌 프로필의 닉네임, 그것도 없으면 종류별 대체 문구다. 저장하는 알림에는 닉네임을 싣지 않고, 알림함을 읽을 때 같은 이름을 붙인다(`notifications/report-notification-name.registration.ts`).
 - 신고에는 파일을 첨부하지 않는다. 첨부 칸이 든 요청은 400이다.
 
 ## Target matrix

@@ -455,24 +455,24 @@ describe('Notifications integration', () => {
 
     const body = await listNotifications(userAToken);
     const byKind = new Map(body.items.map((item) => [item.kind, item]));
-    expect(body.items).toHaveLength(3);
-    expect(byKind.get('SUPPORT_TICKET_CREATED')).toMatchObject({
-      target: { type: 'SUPPORT_TICKET', id: ticketId },
-      sender: { type: 'SYSTEM', displayName: '돔두리' },
-      payload: { status: 'OPEN', category: 'BUG' },
-      subject: '알림 제목 확인 문의',
-    });
+    // The answer stands for its inquiry: the receipt is on the same line (NI-R18).
+    expect(body.items.map((item) => item.kind)).toEqual([
+      'REPORT_RECEIVED',
+      'SUPPORT_TICKET_REPLIED',
+    ]);
     expect(byKind.get('SUPPORT_TICKET_REPLIED')).toMatchObject({
       target: { type: 'SUPPORT_TICKET', id: ticketId },
       sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },
       payload: { status: 'WAITING_USER' },
       subject: '알림 제목 확인 문의',
+      line: { count: 1, report: null },
     });
     expect(byKind.get('REPORT_RECEIVED')).toMatchObject({
       target: { type: 'REPORT', id: reportId },
       sender: { type: 'SYSTEM', displayName: '돔두리' },
       payload: { status: 'RECEIVED' },
       subject: null,
+      line: { count: 1, report: { targetType: 'PROFILE', targetLabel: '유저나님' } },
     });
     expect(JSON.stringify(body)).not.toContain('user-a');
     expect(JSON.stringify(body)).not.toContain('user-b');

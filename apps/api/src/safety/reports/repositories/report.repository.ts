@@ -109,6 +109,21 @@ export class ReportRepository {
     });
   }
 
+  /** Who made each report and what names its target. */
+  findTargetsByIds(reportCaseIds: readonly string[]) {
+    return this.prisma.reportCase.findMany({
+      where: { id: { in: [...reportCaseIds] } },
+      select: {
+        id: true,
+        reporterUserId: true,
+        targetType: true,
+        targetUserId: true,
+        targetParticipantId: true,
+        targetSnapshot: true,
+      },
+    });
+  }
+
   /** Ended reports of one member per season id; null is a report without a season. */
   async countEndedBySeason(
     reporterUserId: string,
