@@ -23,9 +23,12 @@ describe('a published table on screen', () => {
     ['names with their fields', recordsTable],
     ['a table as published', plainTable],
   ])('says every column name and cell as %s', (_look, table: Table) => {
-    const text = show(table).textContent ?? '';
-    for (const word of [table.caption ?? '', ...table.headers, ...table.rows.flat()]) {
+    let text = show(table).textContent ?? '';
+    const all = [table.caption ?? '', ...table.headers, ...table.rows.flat()];
+    // Each word is taken out where it was found, the longest first, so that none is found inside another.
+    for (const word of all.sort((a, b) => b.length - a.length)) {
       expect(text).toContain(word);
+      text = text.replace(word, () => '\n');
     }
   });
 

@@ -5,9 +5,9 @@ import { ModalLayer } from './ModalLayer';
 const onDismiss = vi.fn();
 const page = document.documentElement;
 
-function open() {
+function open(props: { fillsPhone?: boolean } = {}) {
   return render(
-    <ModalLayer labelledBy="title" onDismiss={onDismiss}>
+    <ModalLayer labelledBy="title" onDismiss={onDismiss} {...props}>
       <h2 id="title">안내</h2>
       <button type="button">확인</button>
     </ModalLayer>,
@@ -21,6 +21,8 @@ describe('ModalLayer', () => {
   afterEach(() => {
     onDismiss.mockReset();
     page.style.overflow = '';
+    page.style.scrollbarGutter = '';
+    vi.unstubAllGlobals();
   });
 
   it('opens as a modal dialog', () => {
@@ -55,5 +57,19 @@ describe('ModalLayer', () => {
 
     unmount();
     expect(page.style.overflow).toBe('clip');
+  });
+
+  it.each([
+    ['a window that is the whole phone screen', { fillsPhone: true }, false, 'auto'],
+    ['the same window from md', { fillsPhone: true }, true, 'stable'],
+    ['any other window', {}, false, 'stable'],
+  ])('keeps the room of the page scrollbar but for %s', (_which, props, wide, gutter) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: wide }));
+    page.style.scrollbarGutter = 'stable';
+    const { unmount } = open(props);
+    expect(page.style.scrollbarGutter).toBe(gutter);
+
+    unmount();
+    expect(page.style.scrollbarGutter).toBe('stable');
   });
 });

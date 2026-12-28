@@ -37,15 +37,21 @@ export function ModalLayer({
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;
-    const { overflow } = document.documentElement.style;
+    const page = document.documentElement.style;
+    const { overflow, scrollbarGutter } = page;
     dialog.showModal();
     initialFocusRef?.current?.focus();
-    document.documentElement.style.overflow = 'hidden';
+    page.overflow = 'hidden';
+    // The page keeps the room of its scrollbar (globals.css), where a scrollbar takes room: a window that is the whole
+    // screen would leave that strip of the page beside it. From md the page stays in view and must not move.
+    if (fillsPhone && !window.matchMedia('(min-width: 48rem)').matches)
+      page.scrollbarGutter = 'auto';
     return () => {
-      document.documentElement.style.overflow = overflow;
+      page.overflow = overflow;
+      page.scrollbarGutter = scrollbarGutter;
       dialog.close();
     };
-  }, [initialFocusRef]);
+  }, [initialFocusRef, fillsPhone]);
 
   return (
     // Keyboard has Esc for the press outside.
