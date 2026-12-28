@@ -21,7 +21,7 @@ import { notFoundCopy } from './model/notFoundCopy';
 // next/image component would add their code to every page (measured 2026-11-17, #913). For the same reason the frame pieces are
 // imported by file, not through the frame entry that holds next/link.
 export function NotFoundScreen({ palette = 'auto' }: { palette?: AuthPalette } = {}) {
-  const { className, ...root } = paletteRootProps(palette);
+  const { className, ...root } = paletteRootProps(palette, 'plain');
   return (
     <div {...root} className={`${className} ${pageBackdrop} flex min-h-svh flex-col`}>
       <LogoBar logo={<BrandLogo />} />

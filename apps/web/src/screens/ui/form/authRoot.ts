@@ -29,9 +29,9 @@ export function authRootProps(palette: AuthPalette = 'auto', ground: PageGround 
 // The same palette context for a page root that keeps the body font: the exception screens (not found, a
 // screen or the service that could not load) follow the OS setting like the auth screens (Owner 2026-12-12) but
 // do not take the auth font (Owner 2026-12-09 keeps the not-found screen's font).
-export function paletteRootProps(palette: AuthPalette = 'auto') {
+export function paletteRootProps(palette: AuthPalette = 'auto', ground: PageGround = 'basement') {
   return {
     'data-palette': palette,
-    className: `${colorScheme[palette]} bg-layer-basement font-body break-keep text-fg-neutral text-pretty`,
+    className: `${colorScheme[palette]} ${grounds[ground]} font-body break-keep text-fg-neutral text-pretty`,
   } as const;
 }

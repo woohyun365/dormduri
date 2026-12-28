@@ -11,7 +11,6 @@ export {
 } from './PictureStage';
 export { DocumentBackground } from './DocumentBackground';
 export { FormColumn, formStack } from './FormColumn';
-export { cardFromMd, cardPageCenter, cardPageMargin, cardShapeFromMd } from './frameLayout';
 export { HomeLink } from './HomeLink';
 export { moveInPicture } from './moveInPicture';
 export { PictureCard, pictureCardPage } from './PictureCard';
@@ -19,6 +18,6 @@ export { RevisionNoticeBand } from './RevisionNoticeBand';
 export { ServiceBar, serviceBarWidth } from './ServiceBar';
 export { PageTrail, type Crumb } from './PageTrail';
 export { PageTitleFocus, useFocusPageTitle } from './pageTitle';
-export { pageTitleText } from './pageTitleText';
+export { pageTitleText, recordTitleText } from './pageTitleText';
 export { PageSection, ServicePage, type PageBack, type ServicePageLayout } from './ServicePage';
 export { StandingNotice } from './standingNotice';

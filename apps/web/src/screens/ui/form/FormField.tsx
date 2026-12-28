@@ -21,8 +21,8 @@ export const fieldControl =
 export type FieldLook = 'box' | 'tall' | 'line';
 
 export const fieldLooks: Record<FieldLook, string> = {
-  box: `${fieldControl} min-h-target-primary`,
-  tall: 'min-h-13.5 w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted',
+  box: `${fieldControl} min-h-control`,
+  tall: 'min-h-control w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted',
   line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:text-fg-placeholder focus-visible:outline-none disabled:text-fg-muted',
 };
 

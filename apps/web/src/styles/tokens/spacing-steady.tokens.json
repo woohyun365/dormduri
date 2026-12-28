@@ -25,6 +25,12 @@
         "value": 44,
         "unit": "px"
       }
+    },
+    "control": {
+      "$value": {
+        "value": 54,
+        "unit": "px"
+      }
     }
   }
 }

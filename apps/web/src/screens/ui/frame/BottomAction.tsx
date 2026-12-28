@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export function BottomAction({ children }: { children: ReactNode }) {
   return (
     <div className="max-md:[@media(min-height:37.5rem)]:h-section-desktop">
-      <div className="flex flex-col max-md:[@media(min-height:37.5rem)]:fixed max-md:[@media(min-height:37.5rem)]:inset-x-0 max-md:[@media(min-height:37.5rem)]:bottom-0 max-md:[@media(min-height:37.5rem)]:z-10 max-md:[@media(min-height:37.5rem)]:bg-layer-basement max-md:[@media(min-height:37.5rem)]:px-gutter max-md:[@media(min-height:37.5rem)]:py-4">
+      <div className="flex flex-col max-md:[@media(min-height:37.5rem)]:fixed max-md:[@media(min-height:37.5rem)]:inset-x-0 max-md:[@media(min-height:37.5rem)]:bottom-0 max-md:[@media(min-height:37.5rem)]:z-10 max-md:[@media(min-height:37.5rem)]:bg-layer-plain max-md:[@media(min-height:37.5rem)]:px-gutter max-md:[@media(min-height:37.5rem)]:py-4">
         {children}
       </div>
     </div>

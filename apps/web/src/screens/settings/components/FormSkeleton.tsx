@@ -42,7 +42,7 @@ export function FormSkeleton({ rules, submit }: { rules: readonly string[]; subm
         </div>
       </div>
       <BottomAction>
-        <div className="flex min-h-13.5 items-center justify-center rounded-panel border border-stroke-subtle text-body font-bold">
+        <div className="flex min-h-control items-center justify-center rounded-panel border border-stroke-subtle text-body font-bold">
           <WordsBar of={submit} />
         </div>
       </BottomAction>

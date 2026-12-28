@@ -283,7 +283,7 @@ export function DeleteAccountDoneScreen({
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
-  const { className, ...root } = authRootProps(palette);
+  const { className, ...root } = authRootProps(palette, 'plain');
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col`}>
       <ServiceBar

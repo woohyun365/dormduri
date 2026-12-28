@@ -34,7 +34,7 @@
   --color-media-scrim: #0a0c16;
   --color-fg-on-media: #ffffff;
   --color-placeholder-fill: #e4e7f0;
-  --color-fg-placeholder: #4f5568;
+  --color-fg-placeholder: #5f6579;
   --color-control-fill: #f5f6fb;
   --color-fg-danger: #b3261e;
   --color-danger-weak: #fdeeed;
@@ -50,10 +50,10 @@
 
   --text-label: 0.8125rem;
   --text-label--line-height: 1.5;
-  --text-body-sm: 0.875rem;
+  --text-body-sm: 0.9375rem;
   --text-body-sm--line-height: 1.5;
-  --text-body: 1rem;
-  --text-body--line-height: 1.6;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.5;
   --text-body-lg: 1.0625rem;
   --text-body-lg--line-height: 1.75;
   --text-title-3: 1.25rem;
@@ -82,7 +82,7 @@
   --spacing-section-desktop: 4rem;
 
   --container-page: 72rem;
-  --container-reading: 45rem;
+  --container-reading: 40rem;
   --container-content: 67.5rem;
 
   --radius-input: 0.25rem;
@@ -95,6 +95,7 @@
 
   --spacing-target-min: 1.5rem;
   --spacing-target-primary: 2.75rem;
+  --spacing-control: 3.375rem;
 }
 
 @theme inline {
@@ -132,6 +133,7 @@
     --spacing-gutter: 20px;
     --spacing-target-min: 24px;
     --spacing-target-primary: 44px;
+    --spacing-control: 54px;
   }
 }
 
@@ -163,7 +165,7 @@
   --color-fg-on-inverse-muted: #a3a8bd;
   --color-media-scrim: #05060c;
   --color-placeholder-fill: #1b1f33;
-  --color-fg-placeholder: #a0a6bc;
+  --color-fg-placeholder: #8289a1;
   --color-control-fill: #12152a;
   --color-fg-danger: #ff9a92;
   --color-danger-weak: #2b1619;
@@ -205,7 +207,7 @@
     --color-fg-on-inverse-muted: #a3a8bd;
     --color-media-scrim: #05060c;
     --color-placeholder-fill: #1b1f33;
-    --color-fg-placeholder: #a0a6bc;
+    --color-fg-placeholder: #8289a1;
     --color-control-fill: #12152a;
     --color-fg-danger: #ff9a92;
     --color-danger-weak: #2b1619;
@@ -247,7 +249,7 @@
   --color-fg-on-inverse-muted: #b4b9cc;
   --color-media-scrim: #0a0c16;
   --color-placeholder-fill: #e4e7f0;
-  --color-fg-placeholder: #4f5568;
+  --color-fg-placeholder: #5f6579;
   --color-control-fill: #f5f6fb;
   --color-fg-danger: #b3261e;
   --color-danger-weak: #fdeeed;

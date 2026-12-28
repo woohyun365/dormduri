@@ -112,7 +112,7 @@
       "$value": "{primitive.color.ink.150}"
     },
     "fg-placeholder": {
-      "$value": "{primitive.color.ink.650}"
+      "$value": "{primitive.color.ink.600}"
     },
     "control-fill": {
       "$value": "{primitive.color.ink.25}",
@@ -181,7 +181,7 @@
       "$root": {
         "$type": "dimension",
         "$value": {
-          "value": 0.875,
+          "value": 0.9375,
           "unit": "rem"
         }
       },
@@ -194,13 +194,13 @@
       "$root": {
         "$type": "dimension",
         "$value": {
-          "value": 1,
+          "value": 1.0625,
           "unit": "rem"
         }
       },
       "line-height": {
         "$type": "number",
-        "$value": 1.6
+        "$value": 1.5
       }
     },
     "body-lg": {
@@ -256,7 +256,7 @@
       }
     },
     "page": {
-      "$description": "The name of a member's page from lg (Owner 2026-12-28); below lg it is title-1. Both take the 800 weight.",
+      "$description": "The name of a member's page from md (Owner 2026-12-29); below md it is title-1. Both take the 800 weight.",
       "$root": {
         "$type": "dimension",
         "$value": {
@@ -375,7 +375,7 @@
     },
     "reading": {
       "$value": {
-        "value": 45,
+        "value": 40,
         "unit": "rem"
       }
     },

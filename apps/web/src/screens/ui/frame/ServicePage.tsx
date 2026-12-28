@@ -8,7 +8,7 @@ import { authRootProps, type AuthPalette, type PageGround } from '../form';
 import { activityCopy } from '../model/activityCopy';
 import { DocumentBackground } from './DocumentBackground';
 import { PageTitleFocus } from './pageTitle';
-import { pageTitleText } from './pageTitleText';
+import { pageTitleText, recordTitleText } from './pageTitleText';
 import { PageTrail, type Crumb } from './PageTrail';
 import { ServiceBar, serviceBarWidth } from './ServiceBar';
 import { useStandingNotice } from './standingNotice';
@@ -35,7 +35,7 @@ const widths: Record<ServicePageLayout, string> = {
   single: 'max-w-110',
   reading: 'max-w-reading',
   side: 'max-w-reading lg:max-w-246 lg:gap-18',
-  column: 'max-w-160',
+  column: 'max-w-reading',
   field: 'max-w-120',
 };
 
@@ -46,7 +46,14 @@ const withListWidths: Record<ServicePageLayout, string> = {
   column: '',
   field: '',
   single: '2xl:max-w-216',
-  reading: '2xl:max-w-286',
+  reading: '2xl:max-w-266',
+};
+
+// A page of these layouts has no boxes, so it stands on white (Owner 2026-12-28); the others keep the grey under their cards.
+const grounds: Partial<Record<ServicePageLayout, PageGround>> = {
+  side: 'plain',
+  column: 'plain',
+  field: 'plain',
 };
 
 /** The pages above this one, over the title, or for a page with none an arrow before it, back in history. */
@@ -68,7 +75,7 @@ export function ServicePage({
   headerAction,
   listPane,
   palette = 'auto',
-  ground,
+  ground = grounds[layout],
   children,
 }: {
   layout: ServicePageLayout;
@@ -105,6 +112,7 @@ export function ServicePage({
   /** The list a detail page belongs to, drawn from 2xl left of the page column (a ListPane). */
   listPane?: ReactNode;
   palette?: AuthPalette;
+  /** Only for a page whose parts have no boxes in a layout whose other pages have them (the notifications). */
   ground?: PageGround;
   children: ReactNode;
 }) {
@@ -128,7 +136,7 @@ export function ServicePage({
           {listPane ? <div className="hidden w-96 shrink-0 2xl:block">{listPane}</div> : null}
           {beside ? <div className="hidden w-50 shrink-0 lg:block">{menu}</div> : null}
           <div
-            className={`relative flex min-w-0 flex-1 flex-col gap-4 ${beside ? 'lg:max-w-160' : ''}`}
+            className={`relative flex min-w-0 flex-1 flex-col gap-4 ${beside ? 'lg:max-w-reading' : ''}`}
           >
             {withMenu ? (
               <div className="-mt-3 lg:absolute lg:-top-1 lg:right-0 lg:mt-0">{menu}</div>
@@ -153,7 +161,7 @@ export function ServicePage({
                         ref={titleRef}
                         tabIndex={-1}
                         className={`min-w-0 text-balance break-words focus:outline-none ${
-                          titleSize === 'record' ? 'text-title-2 font-bold' : pageTitleText
+                          titleSize === 'record' ? recordTitleText : pageTitleText
                         }`}
                       >
                         {reading ? (
