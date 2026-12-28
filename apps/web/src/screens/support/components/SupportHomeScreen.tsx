@@ -5,10 +5,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { inlineLink, primaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { ListSkeleton } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
@@ -126,7 +125,7 @@ function Mine({
       }
     >
       <LoadStatus status={phaseOf(inquiries)} copy={supportCopy.mineLoad} onRetry={onRetry}>
-        <ListSkeleton rows={3} meta trailing />
+        <WaitingMark />
       </LoadStatus>
       {inquiries.status !== 'ready' ? null : rows.length === 0 ? (
         <EmptyState

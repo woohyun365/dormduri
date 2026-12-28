@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Inbox } from 'lucide-react';
 import { secondaryButton } from '../controls';
-import { EmptyState, LoadStatus, StatusBadge } from '../feedback';
+import { EmptyState, LoadStatus, StatusBadge, WaitingMark } from '../feedback';
 import { ListSkeleton } from '../list';
 import { loadCopy } from '../model/loadCopy';
 import { inAuthRoot } from './authRootDecorator';
@@ -32,6 +32,9 @@ function FeedbackStates() {
       <LoadStatus status="loading" copy={copy}>
         <ListSkeleton rows={2} meta trailing />
       </LoadStatus>
+      <LoadStatus status="loading" copy={copy}>
+        <WaitingMark />
+      </LoadStatus>
       <LoadStatus status="unavailable" copy={copy} onRetry={() => {}} />
     </div>
   );
@@ -45,7 +48,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '운영 화면이 함께 쓰는 상태 조각: 줄 끝 상태 낱말(색은 낱말에 더할 뿐 대신하지 않음), 빈 목록(아이콘·한 줄·다음 행동), 읽기의 두 상태(읽는 중의 자리, 실패와 다시 불러오기). 읽는 중의 막대는 0.5초 뒤에 보이고 함께 천천히 밝아졌다 돌아옵니다.',
+          '운영 화면이 함께 쓰는 상태 조각: 줄 끝 상태 낱말(색은 낱말에 더할 뿐 대신하지 않음), 빈 목록(아이콘·한 줄·다음 행동), 읽기의 두 상태(읽는 중의 자리, 실패와 다시 불러오기). 읽는 중의 막대는 0.5초 뒤에 보이고 함께 천천히 밝아졌다 돌아옵니다. 비어 있을 수 있는 목록은 막대 대신 비워 두었다가 0.5초 뒤에 작은 원이 돕니다.',
       },
     },
   },

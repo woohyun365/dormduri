@@ -5,10 +5,10 @@ import type { NoticeSeverity } from '@repo/shared/notices';
 import { Megaphone } from 'lucide-react';
 import Link from 'next/link';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { RevisionNoticeBand } from '@/screens/ui/frame';
-import { ListSkeleton, useNextRowFocus } from '@/screens/ui/list';
+import { useNextRowFocus } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { toRevisionLines } from '@/screens/ui/model/revisionNotices';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
@@ -73,7 +73,7 @@ export function NoticesScreen({
         copy={noticesCopy.load}
         onRetry={onRetry}
       >
-        <ListSkeleton rows={6} icon description meta />
+        <WaitingMark />
       </LoadStatus>
       {notices.status !== 'ready' ? null : (
         <div aria-busy={changing} className={changing ? 'dim-late' : undefined}>

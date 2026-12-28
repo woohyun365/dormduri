@@ -3,7 +3,13 @@
 import { ChevronDown, FileSearch, Flag, ShieldAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { EmptyState, LoadStatus, StatusBadge, type BadgeTone } from '@/screens/ui/feedback';
+import {
+  EmptyState,
+  LoadStatus,
+  StatusBadge,
+  WaitingMark,
+  type BadgeTone,
+} from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
@@ -66,7 +72,7 @@ export function RecordsScreen({
       description={recordsCopy.description}
     >
       <LoadStatus status={phaseOf(records)} copy={recordsCopy.load} onRetry={onRetry}>
-        <ListSkeleton heading rows={3} icon description meta trailing />
+        <WaitingMark />
       </LoadStatus>
       {records.status === 'ready' ? (
         <Parts records={records.value} onOpenSeason={onOpenSeason} onMoreSeason={onMoreSeason} />

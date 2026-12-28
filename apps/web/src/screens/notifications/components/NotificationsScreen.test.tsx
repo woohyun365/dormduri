@@ -151,11 +151,14 @@ describe('NotificationsScreen', () => {
     expect(first).toHaveTextContent('질문 new');
   });
 
-  it('keeps the tabs over the loading read', async () => {
-    render(inbox({ all: list([], { read: { status: 'loading' } }) }));
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
+  // Owner 2026-12-28: an inbox that turns out empty has no tabs, so they come with the list and never go away again.
+  it('draws the tabs with the list and not over the loading read', async () => {
+    const { rerender } = render(inbox({ all: list([], { read: { status: 'loading' } }) }));
+    expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByRole('link', { name: /질문/ })).toBeNull();
     expect((await screen.findAllByText(/알림을 불러오/))[0]).toBeInTheDocument();
+    rerender(inbox());
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
   });
 
   it('shows the unavailable read alone', () => {

@@ -89,6 +89,8 @@ describe('ArrivalScreen', () => {
     const card = container.querySelector('main > section');
     const frame = card?.querySelector('[data-palette="dark"]');
     expect(frame?.querySelector('img')).toHaveAttribute('alt', '');
+    // Drawn with the words, not a frame after them (fe.ds.picture-with-words).
+    expect(frame?.querySelector('img')).toHaveAttribute('decoding', 'sync');
     expect(frame).not.toHaveTextContent(arrivalCopy.title);
     expect(card).not.toHaveAttribute('data-palette');
     expect(card).toHaveTextContent(arrivalCopy.title);

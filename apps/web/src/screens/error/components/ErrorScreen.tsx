@@ -2,8 +2,7 @@
 
 import { RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import logoMark from '@/screens/ui/brand/art/logo-mark.png';
-import { BrandLogoDrawing } from '@/screens/ui/brand/BrandLogo';
+import { BrandLogo } from '@/screens/ui/brand/BrandLogo';
 import { paletteRootProps, type AuthPalette } from '@/screens/ui/form/authRoot';
 import moveInDawn from '@/screens/ui/frame/art/move-in-dawn-tall.webp';
 import { LogoBar } from '@/screens/ui/frame/LogoBar';
@@ -26,8 +25,8 @@ const reloadButton =
 // setting. It names no error detail. Focus moves to the title so a screen reader starts there. The route files
 // record the error and the reload (src/observability) and reload the page; this view only draws and calls
 // back. The code of this screen loads with every page, for each of the two route files, so the frame pieces are
-// imported by file, the logo link home is a plain anchor and the two pictures are the files themselves: no next/link,
-// next/image or getImageProps code, and no image server to ask while the service is failing.
+// imported by file, the logo link home is a plain anchor, the style sheet holds the logo's mark and the picture is the file itself: no
+// next/link, next/image or getImageProps code, and no image server to ask while the service is failing.
 export function ErrorScreen({
   scope,
   onReload,
@@ -53,7 +52,7 @@ export function ErrorScreen({
 
   return (
     <div {...root} className={`${className} ${pageBackdrop} flex min-h-svh flex-col`}>
-      <LogoBar logo={<BrandLogoDrawing mark={{ src: logoMark.src }} />} />
+      <LogoBar logo={<BrandLogo />} />
       <main className={pictureCardPage}>
         <PictureCard picture={{ src: moveInDawn.src }}>
           <div role="alert" aria-labelledby={titleId} className="flex flex-col items-center gap-3">
