@@ -29,9 +29,7 @@ test('the help center and the public address are reached before and after a logi
   await expect(footer).toContainText(serviceInquiryAddress);
   await footer.getByRole('link', { name: landingCopy.footer.supportLabel, exact: true }).click();
   await expectHelpCenter(page);
-  await expect(page.getByRole('list', { name: supportCopy.waysToWrite.name })).toContainText(
-    serviceInquiryAddress,
-  );
+  await expect(page.getByRole('main')).toContainText(serviceInquiryAddress);
 
   await page.goto('/login');
   await page.getByRole('link', { name: loginCopy.helpCenter, exact: true }).click();

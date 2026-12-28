@@ -12,11 +12,10 @@ const BOTH: Record<string, string> = {
   'safety/components/RecordParts.tsx': 'one record: the empty state is a record that is gone',
   'safety/components/RecordsScreen.tsx':
     'the rows of a season are never none and their number is known; the list of seasons waits blank',
-  'support/components/FaqScreen.tsx': 'the questions are the same for everyone and never none',
   'support/components/InquiryDetailScreen.tsx':
     'one inquiry: the empty state is an inquiry that is gone',
   'support/components/SupportHomeScreen.tsx':
-    'the questions are never none; the inquiries under them wait blank',
+    'the questions are the same for everyone and never none',
 };
 
 const sources = readdirSync(screens, { recursive: true, withFileTypes: true })
@@ -36,7 +35,6 @@ describe('a list that may turn out empty', () => {
     'safety/components/BlocksScreen.tsx',
     'safety/components/RecordsScreen.tsx',
     'support/components/InquiriesScreen.tsx',
-    'support/components/SupportHomeScreen.tsx',
   ])('%s shows the waiting mark there', (path) => {
     expect(sources.find((source) => source.path === path)?.code).toContain('<WaitingMark />');
   });

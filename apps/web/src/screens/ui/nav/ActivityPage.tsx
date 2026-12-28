@@ -54,6 +54,7 @@ export function ActivityPage({
   reading,
   description,
   headerAction,
+  wide = false,
   homeHref,
   aboveBar,
   topNotice,
@@ -71,6 +72,8 @@ export function ActivityPage({
   reading?: boolean;
   description?: ReactNode;
   headerAction?: ReactNode;
+  /** The page's parts take the menu pages' whole width, whoever opens it (ServicePage). */
+  wide?: boolean;
   homeHref: Route;
   aboveBar?: (width: string) => ReactNode;
   topNotice?: (width: string) => ReactNode;
@@ -86,7 +89,7 @@ export function ActivityPage({
   const frame = !viewer.signedIn
     ? ({
         ...everyones,
-        layout: 'reading',
+        layout: wide ? 'menu' : 'reading',
         back: typeof back === 'object' ? back : false,
         barActions: (
           <Link href={serviceRoute(loginThenPath(viewer.returnTo))} className={quietButton}>
@@ -95,7 +98,7 @@ export function ActivityPage({
         ),
       } as const)
     : restricted
-      ? ({ ...restrictedFrame(restricted), layout: 'reading' } as const)
+      ? ({ ...restrictedFrame(restricted), layout: wide ? 'menu' : 'reading' } as const)
       : ({
           ...everyones,
           layout: menu ? 'menu' : 'reading',
@@ -115,6 +118,7 @@ export function ActivityPage({
       titleSize={titleSize}
       reading={reading}
       description={description}
+      wide={wide}
     >
       {restricted ? <LogoutProgress logout={restricted.logout} /> : null}
       {children}

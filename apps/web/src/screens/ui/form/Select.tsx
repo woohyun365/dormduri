@@ -29,13 +29,21 @@ import { listKeyMove, placeList, type ListPlace } from './selectList';
 const field = {
   box: 'flex min-h-control w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0',
   line: `flex items-center justify-between gap-3 text-left ${fieldLooks.line}`,
+  // The words of what the page shows, as large as a title, with the arrow after them (the topics of the help center).
+  title:
+    'flex min-h-target-primary max-w-full items-center gap-1.5 rounded-control text-left text-title-2 font-bold focus-visible:focus-ring',
 };
 const fieldEdges = {
   box: { ...fieldEdge, opened: 'border-stroke-focus' },
   line: { ...lineEdge, opened: 'border-stroke-focus outline-hidden' },
+  title: { normal: '', opened: '', invalid: '' },
 };
 // The words while nothing is picked, as faint as the hint inside a field of the same letter size.
-const unpickedWords = { box: 'text-fg-subtle', line: 'font-medium text-fg-subtle-large' };
+const unpickedWords = {
+  box: 'text-fg-subtle',
+  line: 'font-medium text-fg-subtle-large',
+  title: 'font-medium text-fg-subtle-large',
+};
 
 type ListProps<Value extends string> = {
   id: string;
@@ -77,7 +85,7 @@ export function Select<Value extends string>({
   onChange: (value: Value) => void;
   disabled?: boolean;
   fieldRef?: Ref<HTMLButtonElement>;
-  look?: 'box' | 'line';
+  look?: keyof typeof field;
   /** The page's title names the field to the eye; a screen reader still hears the label. */
   labelHidden?: boolean;
   /** The words of a value that is no longer among the options (a college closed to new picks). */
@@ -176,7 +184,7 @@ export function Select<Value extends string>({
           )}
           <ChevronDown
             aria-hidden="true"
-            className={`${look === 'line' ? 'size-6' : 'size-4'} shrink-0 text-fg-muted ${opened !== null ? 'rotate-180' : ''}`}
+            className={`${look === 'box' ? 'size-4' : 'size-6'} shrink-0 text-fg-muted ${opened !== null ? 'rotate-180' : ''}`}
           />
         </button>
         {opened === 'list' ? (

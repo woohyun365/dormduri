@@ -29,7 +29,7 @@ export function InquiryRows({
             title={<Subject row={row} />}
             note={
               <>
-                {about(row)} · <State row={row} />
+                <About row={row} /> · <State row={row} />
               </>
             }
           />
@@ -44,7 +44,7 @@ export function InquiryRows({
           href={serviceRoute(inquiryPath(row.id))}
           arrow="from-md"
           label={<Subject row={row} />}
-          note={about(row)}
+          note={<About row={row} />}
           value={<State row={row} />}
         />
       ))}
@@ -52,8 +52,16 @@ export function InquiryRows({
   );
 }
 
-const about = (row: InquiryRow) =>
-  `${supportCategoryLabels[row.category]} · ${supportCopy.lastMessage(row.lastAt)}`;
+// Whose time it is, the last message's, is for a screen reader.
+function About({ row }: { row: InquiryRow }) {
+  return (
+    <>
+      {supportCategoryLabels[row.category]} ·{' '}
+      <span className="sr-only">{supportCopy.lastMessage} </span>
+      {row.lastAt}
+    </>
+  );
+}
 
 function Subject({ row }: { row: InquiryRow }) {
   return <span className="line-clamp-2 break-words">{row.subject}</span>;

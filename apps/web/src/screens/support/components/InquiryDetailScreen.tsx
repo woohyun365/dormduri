@@ -1,8 +1,15 @@
 'use client';
 
-import { ArrowUp, Lock, SearchX, ShieldAlert } from 'lucide-react';
+import { ArrowUp, Lock, SearchX } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
@@ -11,14 +18,13 @@ import {
   EmptyState,
   LoadStatus,
   Skeleton,
-  StatusBadge,
+  StatusWord,
   useFirstReading,
   WordsBar,
 } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
-import { PageSection } from '@/screens/ui/frame';
-import { BlankRow, ItemList, ItemRow, ListPane } from '@/screens/ui/list';
+import { BlankPlainRow, ListPane, PlainList, PlainRow } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
@@ -59,7 +65,7 @@ export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its subject, state, kind and time on
-// top, its text in a box of its own, the operators' answers and the member's follow-ups under it like a chat in the
+// top, its text under them with no box, and past a line the operators' answers and the member's follow-ups like a chat in the
 // order they were written, and the way to write more while it is open (Owner 2026-12-26). An appeal names what it is
 // about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked
 // about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
@@ -159,16 +165,14 @@ export function InquiryDetailScreen({
       reading={first}
       description={
         detail ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone={inquiryTone(detail.status)}>
+          <>
+            <StatusWord tone={inquiryTone(detail.status)}>
               {supportStatusLabels[detail.status]}
-            </StatusBadge>
-            <span>
-              {supportCategoryLabels[detail.category]}
-              {detail.appealCategory ? ` · ${appealCategoryLabels[detail.appealCategory]}` : ''}
-              {` · ${detail.createdAt}`}
-            </span>
-          </span>
+            </StatusWord>
+            {` · ${supportCategoryLabels[detail.category]}`}
+            {detail.appealCategory ? ` · ${appealCategoryLabels[detail.appealCategory]}` : ''}
+            {` · ${detail.createdAt}`}
+          </>
         ) : undefined
       }
     >
@@ -185,6 +189,7 @@ export function InquiryDetailScreen({
       </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
+          plain
           icon={SearchX}
           title={copy.missing.title}
           description={copy.missing.detail}
@@ -213,11 +218,17 @@ export function InquiryDetailScreen({
             <AppealDecisionNotice outcome={inquiry.value.decision} inThread />
           ) : null}
           <AppealOfPart inquiry={inquiry.value} record={appealed} />
-          <Messages messages={inquiry.value.messages} lastRef={lastMessage} items={items} />
+          <Messages
+            messages={inquiry.value.messages}
+            afterRecord={inquiry.value.appealOf !== null}
+            lastRef={lastMessage}
+            items={items}
+          />
           {announcement && announcement.answerIds.length > 0 ? (
             <NewAnswerButton answerIds={announcement.answerIds} items={items} />
           ) : null}
           <Reply
+            line={inquiry.value.messages.length < 2}
             sentCount={sentCount}
             status={inquiry.value.status}
             draft={draft}
@@ -240,7 +251,7 @@ export function InquiryDetailScreen({
 }
 
 // What an appeal is about: the record with the way to its page, or only the appeal's kind when the record cannot be read.
-// The box is blank as a whole while the record is read, the kind it already knows included (fe.ds.loading-skeleton), but no
+// The row is blank as a whole while the record is read, the kind it already knows included (fe.ds.loading-skeleton), but no
 // longer than the read's first attempt: once that got no answer the kind shows, and the record when it comes.
 function AppealOfPart({
   inquiry: { appealOf, appealCategory },
@@ -255,7 +266,7 @@ function AppealOfPart({
   const blank = record === 'loading';
   const known = typeof record === 'string' ? null : record;
   return (
-    <PageSection title={label}>
+    <Part title={label} titleShown>
       <LoadStatus
         side
         status={typeof record === 'string' ? 'loading' : record ? 'ready' : 'unavailable'}
@@ -263,56 +274,78 @@ function AppealOfPart({
       >
         {blank ? (
           <Skeleton>
-            <ItemList>
-              <BlankRow
-                icon
-                title={<Bar className="w-40" />}
-                description={<WordsBar of={kind} />}
-              />
-            </ItemList>
+            <PlainList>
+              <BlankPlainRow opens label={<Bar className="w-40" />} note={<WordsBar of={kind} />} />
+            </PlainList>
           </Skeleton>
         ) : null}
       </LoadStatus>
       {blank ? null : (
-        <ItemList label={label}>
+        <PlainList label={label}>
           {known ? (
-            <ItemRow
-              href={serviceRoute(known.path)}
-              icon={ShieldAlert}
-              title={known.title}
-              description={kind}
-            />
+            <PlainRow href={serviceRoute(known.path)} label={known.title} note={kind} />
           ) : (
-            <ItemRow icon={ShieldAlert} title={kind} />
+            <PlainRow label={kind} />
           )}
-        </ItemList>
+        </PlainList>
       )}
-    </PageSection>
+    </Part>
   );
 }
 
-const box = 'rounded-panel border border-stroke-subtle bg-layer-default';
+// A part of the page, which has no boxes (Owner 2026-12-28). Its name is for a screen reader where the page's order says it
+// to the eye, and a line parts it from the one before unless the two are one talk.
+function Part({
+  title,
+  count,
+  titleShown = false,
+  line = false,
+  children,
+}: {
+  title: string;
+  /** How many the part holds, after its name. */
+  count?: number;
+  titleShown?: boolean;
+  line?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className={`flex flex-col ${titleShown ? '' : 'gap-3'} ${line ? 'border-t border-stroke-subtle pt-6' : ''}`}
+    >
+      <h2 className={titleShown ? 'text-body-sm font-medium text-fg-muted' : 'sr-only'}>
+        {count === undefined ? title : `${title} ${count}`}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
-// The name of the inquiry's text over its box while it is read. Whether anything came after it is not known yet.
+const text = 'text-body-lg break-words whitespace-pre-line';
+
+// The inquiry's text while it is read. Whether anything came after it is not known yet.
 function TextSkeleton() {
   return (
-    <PageSection title={inquiryDetailCopy.text}>
-      <Skeleton className={`${box} p-4 text-body`}>
+    <Part title={inquiryDetailCopy.text}>
+      <Skeleton className={text}>
         <Bar className="w-full" />
         <Bar className="w-48" />
       </Skeleton>
-    </PageSection>
+    </Part>
   );
 }
 
 // The inquiry's text and, once there are any, the answers and follow-ups after it. The number counts the operators'
 // answers only (support-communication.md SC-R8).
 function Messages({
-  messages: [text, ...later],
+  messages: [first, ...later],
+  afterRecord,
   lastRef,
   items,
 }: {
   messages: readonly InquiryMessage[];
+  /** The record an appeal is about stands over the text. */
+  afterRecord: boolean;
   /** The last of them takes the focus after the member's follow-up joined it. */
   lastRef: RefObject<HTMLLIElement | null>;
   /** Each of them by its id, for the way to a new answer. */
@@ -321,17 +354,18 @@ function Messages({
   const copy = inquiryDetailCopy;
   return (
     <>
-      {text ? (
-        <PageSection title={copy.text}>
-          <p className={`${box} p-4 text-body break-words whitespace-pre-line`}>{text.body}</p>
-        </PageSection>
+      {first ? (
+        <Part title={copy.text} line={afterRecord}>
+          <p className={text}>{first.body}</p>
+        </Part>
       ) : null}
       {later.length > 0 ? (
-        <PageSection
+        <Part
+          line
           title={copy.answers}
           count={later.filter(({ sender }) => sender === 'OPERATOR').length}
         >
-          <ol className="flex flex-col gap-4">
+          <ol className="flex flex-col gap-5.5">
             {later.map((message, index) => (
               <Message
                 key={message.id}
@@ -344,15 +378,15 @@ function Messages({
               />
             ))}
           </ol>
-        </PageSection>
+        </Part>
       ) : null}
     </>
   );
 }
 
-// One of them, as in a chat: the operators' on the left on the page's own box, the member's on the right on gray, at most
-// as wide as leaves the side clear (Owner 2026-12-26 PC9-Q49). The gray has a border no one sees until forced colors take
-// the fill away. Each can hold the focus: the member's own keeps it when an answer comes after it.
+// One of them, as in a chat: the operators' on the left on a faint face, the member's on the right on a stronger gray, at
+// most as wide as leaves the side clear (Owner 2026-12-26 PC9-Q49, 2026-12-28). Each has a border no one sees until forced
+// colors take the fill away. Each can hold the focus: the member's own keeps it when an answer comes after it.
 function Message({
   message,
   itemRef,
@@ -367,19 +401,17 @@ function Message({
       tabIndex={-1}
       className={`flex flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
-      <p className="flex flex-wrap gap-x-2 px-1 text-label text-fg-muted">
+      <p className="flex flex-wrap gap-x-1.5 text-body-sm text-fg-muted">
         <span
-          className={`font-medium ${message.sender === 'OPERATOR' ? 'text-fg-brand' : 'text-fg-neutral'}`}
+          className={`font-bold ${message.sender === 'OPERATOR' ? 'text-fg-brand' : 'text-fg-neutral'}`}
         >
           {inquiryDetailCopy.sender[message.sender]}
         </span>
         <span>{message.at}</span>
       </p>
       <p
-        className={`max-w-17/20 rounded-sheet border px-4 py-3 text-body-sm break-words whitespace-pre-line lg:max-w-18/25 ${
-          own
-            ? 'rounded-tr-input border-transparent bg-stroke-subtle'
-            : 'rounded-tl-input border-stroke-subtle bg-layer-default'
+        className={`max-w-41/50 rounded-sheet border border-transparent px-4 py-2.5 text-body break-words whitespace-pre-line ${
+          own ? 'rounded-tr-input bg-stroke-subtle' : 'rounded-tl-input bg-control-fill'
         }`}
       >
         {message.body}
@@ -388,8 +420,8 @@ function Message({
   );
 }
 
-// The box for a follow-up, under the answers: on a phone one line at first with an arrow beside it to send it, on a wider
-// screen a large box with the button under it (Owner 2026-12-26 PC9-Q50, PC9-Q51). Enter is a new line everywhere. A
+// The box for a follow-up, under the answers: on a phone one line at first with a round arrow inside it to send it, on a
+// wider screen a large box with the button under it (Owner 2026-12-26 PC9-Q50, PC9-Q51). Enter is a new line everywhere. A
 // missing one says so under the box and keeps the focus there.
 //
 // When the inquiry closes under what the member is writing, the same box stays with their words, the focus and the place
@@ -398,6 +430,7 @@ function Message({
 // no words of the member's, so the reason says that they stay behind. An empty box makes way for the lock, unless it holds
 // the focus: the member is about to write, and the focus and their place on the page would go with it.
 function Reply({
+  line,
   sentCount,
   status,
   draft,
@@ -410,6 +443,8 @@ function Reply({
   onReply,
   onCarryOn,
 }: {
+  /** Nothing came after the inquiry's text, so a line parts the box from it. */
+  line: boolean;
   sentCount: number;
   status: InquiryDetail['status'];
   draft: string;
@@ -442,7 +477,7 @@ function Reply({
   useEffect(() => {
     if (missing) boxRef.current?.focus();
   }, [missing, boxRef]);
-  if (closed && !keepsBox) return <LockedReply canWriteNew={canWriteNew} />;
+  if (closed && !keepsBox) return <LockedReply line={line} canWriteNew={canWriteNew} />;
 
   const pending = reply === 'pending';
   const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
@@ -459,7 +494,7 @@ function Reply({
     boxRef.current?.focus();
   }
   return (
-    <PageSection title={copy.reply}>
+    <Part title={copy.reply} line={line}>
       {status === 'WAITING_USER' ? (
         <Callout tone="caution" title={copy.waitingUser.title} detail={copy.waitingUser.detail} />
       ) : null}
@@ -501,7 +536,7 @@ function Reply({
               <button
                 type="submit"
                 aria-disabled={pending ? 'true' : undefined}
-                className={`${primaryButton} max-sm:min-h-target-primary max-sm:w-target-primary max-sm:rounded-panel max-sm:px-0 sm:px-6`}
+                className={`${primaryButton} max-sm:size-target-primary max-sm:min-h-0 max-sm:rounded-full max-sm:border-2 max-sm:border-transparent max-sm:bg-clip-padding max-sm:px-0 sm:px-6`}
               >
                 <ArrowUp aria-hidden="true" className="size-5 shrink-0 sm:hidden" />
                 <span className="max-sm:sr-only">
@@ -526,17 +561,17 @@ function Reply({
           </div>
         ) : null}
       </form>
-    </PageSection>
+    </Part>
   );
 }
 
 // The answer box's place in a closed inquiry: a gray box, on a phone as low as the box it stands for, with a lock that says why nothing can be written, and the
 // way to a new inquiry under it, which a suspended or banned member takes from the restriction's page instead.
-function LockedReply({ canWriteNew }: { canWriteNew: boolean }) {
+function LockedReply({ line, canWriteNew }: { line: boolean; canWriteNew: boolean }) {
   const copy = inquiryDetailCopy;
   return (
-    <PageSection title={copy.reply}>
-      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted max-sm:min-h-target-primary max-sm:rounded-panel">
+    <Part title={copy.reply} line={line}>
+      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted max-sm:min-h-control max-sm:rounded-composer">
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
       </p>
@@ -548,7 +583,7 @@ function LockedReply({ canWriteNew }: { canWriteNew: boolean }) {
           {copy.closed.action}
         </Link>
       ) : null}
-    </PageSection>
+    </Part>
   );
 }
 

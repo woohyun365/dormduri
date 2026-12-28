@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import '@/styles/authFont';
 import { InquiryDetailScreen } from '../components/InquiryDetailScreen';
 import { InquiryFormScreen, type FilledInquiry } from '../components/InquiryFormScreen';
 import { appealAbout, type InquiryAddress } from '../model/inquiryAddress';
 import type { InquiryValues } from '../model/inquiryForm';
+import { appealCategoryLabels, inquiryFormCopy, supportCategoryLabels } from '../model/supportCopy';
 import { olderInquiry, openInquiry } from './fixtures';
 
 const plain: InquiryAddress = { category: null, appeal: null, related: null, faq: null };
@@ -18,7 +19,7 @@ const reportAppeal: InquiryAddress = {
 };
 
 // Writing an inquiry and an appeal (the same form opened with the record in its address), its checks before sending,
-// the ways a send fails, and the flow from the form to the sent inquiry. Both kinds open a list from the field.
+// the ways a send fails, and the flow from the form to the sent inquiry. Both pick their kind from words side by side.
 const meta = {
   title: 'Support/Page/InquiryForm',
   component: InquiryFormScreen,
@@ -51,15 +52,18 @@ const filled: Partial<InquiryValues> = {
   body: '신청서를 낸 뒤에 생활 습관 답을 잘못 고른 걸 알았어요. 다시 고칠 수 있나요?',
 };
 
-async function openPicker(canvasElement: HTMLElement, label: string) {
-  await userEvent.click(within(canvasElement).getByRole('combobox', { name: label }));
-  await expect(screen.getByRole('listbox')).toBeVisible();
+/** Presses the word of a kind, as a member does, and sees it picked. */
+async function pick(canvasElement: HTMLElement, group: string, kind: string) {
+  const kinds = within(within(canvasElement).getByRole('radiogroup', { name: group }));
+  await userEvent.click(kinds.getByText(kind));
+  await expect(kinds.getByRole('radio', { name: kind })).toBeChecked();
 }
 
 export const Blank: Story = { name: '빈 form' };
-export const Picking: Story = {
-  name: '분류 고르는 중',
-  play: async ({ canvasElement }) => openPicker(canvasElement, '문의 분류'),
+export const Picked: Story = {
+  name: '분류를 고름',
+  play: async ({ canvasElement }) =>
+    pick(canvasElement, inquiryFormCopy.category, supportCategoryLabels.MATCHING),
 };
 export const FromKind: Story = {
   name: 'FAQ 분류에서 옴',
@@ -102,10 +106,11 @@ export const ReportAppeal: Story = {
   name: '이의 신청 · 신고 처리 결과',
   args: { address: reportAppeal },
 };
-export const AppealPicking: Story = {
-  name: '이의 신청 · 종류 고르는 중',
+export const AppealPicked: Story = {
+  name: '이의 신청 · 종류를 고름',
   args: { address: measureAppeal },
-  play: async ({ canvasElement }) => openPicker(canvasElement, '이의 신청 종류'),
+  play: async ({ canvasElement }) =>
+    pick(canvasElement, inquiryFormCopy.appealCategory, appealCategoryLabels.SANCTION),
 };
 export const AppealMissing: Story = {
   name: '이의 신청 · 빠진 칸',

@@ -35,13 +35,15 @@ export function RecordPart({ children }: { children: ReactNode }) {
 /** One line of a record's facts; a muted line says what is not there. */
 export type Fact = { readonly label: string; readonly value: ReactNode; readonly muted?: boolean };
 
-const line = 'flex gap-5 py-3 text-body large-text:flex-col large-text:gap-0.5';
-const nameWidth = 'w-30 shrink-0 text-fg-muted large-text:w-auto';
+const line =
+  'flex gap-5 py-3 text-body max-md:flex-col max-md:gap-0.5 large-text:flex-col large-text:gap-0.5';
+const nameWidth = 'w-30 shrink-0 text-fg-muted max-md:w-auto max-md:text-body-sm large-text:w-auto';
 
-// A record's facts in two columns, the names and their values, which fold into one where large text leaves no room.
+// A record's facts in two columns, the names and their values; on a phone, and where large text leaves no room, each
+// value stands under its name.
 export function Facts({ facts }: { facts: readonly Fact[] }) {
   return (
-    <dl className="flex flex-col">
+    <dl className="flex flex-col first:-mt-3 last:-mb-3">
       {facts.map((fact) => (
         <div key={fact.label} className={line}>
           <dt className={nameWidth}>{fact.label}</dt>
@@ -59,7 +61,7 @@ export function Facts({ facts }: { facts: readonly Fact[] }) {
 /** The facts while they are read, blank as a whole: a bar for each name (`labels`) and each value. */
 export function FactsSkeleton({ labels }: { labels: readonly string[] }) {
   return (
-    <Skeleton className="flex flex-col">
+    <Skeleton className="flex flex-col first:-mt-3 last:-mb-3">
       {labels.map((label, at) => (
         <div key={label} className={line}>
           <span className={nameWidth}>
@@ -120,7 +122,7 @@ export function AppealPart({
 }) {
   if (!appeal && !takesNone)
     return (
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-3">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-3 first:pt-0">
         <Heading className="sr-only">{appealCopy.title}</Heading>
         <Link href={serviceRoute(href)} className={tallQuietButton}>
           {appealCopy.write}
@@ -129,7 +131,7 @@ export function AppealPart({
       </div>
     );
   return (
-    <div className="flex flex-col gap-1 pt-3">
+    <div className="flex flex-col gap-1 pt-3 first:pt-0">
       <Heading className="text-body-sm font-medium text-fg-muted">{appealCopy.title}</Heading>
       {appeal ? (
         <>

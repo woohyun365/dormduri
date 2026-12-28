@@ -5,7 +5,7 @@ import { makeCurrentUser } from '@/test/current-user';
 import MePageClient from './MePageClient';
 import ProfilePageClient from './ProfilePageClient';
 import SignedInGate from './SignedInGate';
-import { ok, refused, stubBff } from './test-support/memberPage';
+import { offline, ok, refused, stubBff } from './test-support/memberPage';
 
 const mockReplace = vi.fn();
 vi.mock('next/navigation', () => ({

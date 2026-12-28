@@ -122,7 +122,7 @@ const config: StorybookConfig = {
           ],
         ],
         'Support',
-        ['Page', ['Home', 'Faq', 'Inquiries', 'InquiryForm', 'InquiryDetail']],
+        ['Page', ['Home', 'Inquiries', 'InquiryForm', 'InquiryDetail']],
         'Notices',
         ['Page', ['List', 'Detail', 'OnPages']],
         '*',

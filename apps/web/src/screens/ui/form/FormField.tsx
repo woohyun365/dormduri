@@ -20,9 +20,14 @@ export const fieldControl =
 // room for the control at its end. Its invalid line keeps the danger color, so a second line under it says the focus there.
 export type FieldLook = 'box' | 'tall' | 'line';
 
+/** The `tall` look without its height, for the box of several lines too. */
+export const tallFace =
+  'w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-subtle focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted';
+export const tallEdge = 'border-transparent focus-visible:border-stroke-focus';
+
 export const fieldLooks: Record<FieldLook, string> = {
   box: `${fieldControl} min-h-control`,
-  tall: 'min-h-control w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-subtle focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted',
+  tall: `${tallFace} min-h-control`,
   line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted',
 };
 
@@ -39,7 +44,7 @@ export const lineEdge = {
 
 const lookEdge: Record<FieldLook, { readonly normal: string; readonly invalid: string }> = {
   box: fieldEdge,
-  tall: { ...fieldEdge, normal: 'border-transparent focus-visible:border-stroke-focus' },
+  tall: { ...fieldEdge, normal: tallEdge },
   line: lineEdge,
 };
 
@@ -54,6 +59,7 @@ export function FormField({
   maxLength,
   placeholder,
   hint,
+  count,
   error,
   done,
   disabled,
@@ -75,6 +81,8 @@ export function FormField({
   maxLength?: number;
   placeholder?: string;
   hint?: ReactNode;
+  /** How much is written of what fits, at the end of the label's line. */
+  count?: string;
   /** The field's error: the field is marked invalid and the words show under it. */
   error?: string;
   /** A passed check (a nickname that is free): a check and words in the positive color. */
@@ -96,17 +104,25 @@ export function FormField({
   const id = useId();
   const resultId = `${id}-result`;
   const hintId = `${id}-hint`;
+  const countId = `${id}-count`;
   const [shown, setShown] = useState(false);
   const isPassword = type === 'password';
-  const description = [error || done ? resultId : null, hint ? hintId : null, describedBy ?? null]
+  const description = [
+    error || done ? resultId : null,
+    hint ? hintId : null,
+    count ? countId : null,
+    describedBy ?? null,
+  ]
     .filter(Boolean)
     .join(' ');
 
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}>
-        {label}
-      </label>
+      <LabelLine count={count} countId={countId}>
+        <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}>
+          {label}
+        </label>
+      </LabelLine>
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <input
@@ -170,6 +186,27 @@ export function FormField({
           {hint}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** A field's label with, at the end of its line, how much is written of what fits. */
+export function LabelLine({
+  count,
+  countId,
+  children,
+}: {
+  count?: string;
+  countId: string;
+  children: ReactNode;
+}) {
+  if (!count) return children;
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      {children}
+      <span id={countId} className="text-body-sm text-fg-muted tabular-nums">
+        {count}
+      </span>
     </div>
   );
 }

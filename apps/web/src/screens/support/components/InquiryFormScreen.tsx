@@ -2,17 +2,18 @@
 
 import { useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { primaryButton } from '@/screens/ui/controls/buttons';
+import { tallPrimaryButton } from '@/screens/ui/controls/buttons';
 import {
   Callout,
   Checkbox,
+  ChoiceGroup,
   FormField,
   FormMessage,
-  Select,
   TextAreaField,
   type AuthPalette,
 } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
+import { BottomAction } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { ActivityPage, crumbs, type RestrictedBar } from '@/screens/ui/nav';
 import { appealAbout, type InquiryAddress } from '../model/inquiryAddress';
@@ -45,8 +46,8 @@ export type FilledInquiry = InquiryValues & {
 // Writing an inquiry (/support/inquiries/new), for a member only. The kind first (the FAQ's kinds),
 // an appeal not among them, then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
 // the same form opened with that record in the address (OUX-Q3, OUX-Q24): the description says what it is about, the kind is
-// fixed and the appeal's own kind is the one the address names, or is asked when it names none. Both kinds are picked from a list that
-// opens from the field (OUX-Q18). A subject carried over from an older inquiry may be longer than the limit: it stays
+// fixed and the appeal's own kind is the one the address names, or is asked when it names none. Both kinds are words
+// side by side, all in view (Owner 2026-12-28, instead of the list of OUX-Q18). A subject carried over from an older inquiry may be longer than the limit: it stays
 // whole and says why it must be shorter. Sending is never held: a missing field says why under itself and takes the focus. A
 // failed send keeps what was written and its reason takes the focus.
 export function InquiryFormScreen({
@@ -75,8 +76,8 @@ export function InquiryFormScreen({
   // The session check may say that the member is restricted while they write, so only their kind follows it.
   const values = restricted ? asRestricted(written, address) : written;
   const [errors, setErrors] = useState<ReadonlySet<InquiryField>>(new Set());
-  const categoryRef = useRef<HTMLButtonElement>(null);
-  const appealRef = useRef<HTMLButtonElement>(null);
+  const categoryRef = useRef<HTMLInputElement>(null);
+  const appealRef = useRef<HTMLInputElement>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -129,15 +130,13 @@ export function InquiryFormScreen({
           event.preventDefault();
           send();
         }}
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-7"
       >
         <SubmitMessage submit={submit} resultRef={resultRef} />
         {about ? null : (
-          <Select
+          <ChoiceGroup
+            look="chips"
             label={copy.category}
-            placeholder={copy.categoryPlaceholder}
-            sheetTitle={copy.pickerTitle(copy.category)}
-            closeLabel={copy.pickerClose}
             options={inquiryKinds(restricted !== undefined).map((value) => ({
               value,
               label: supportCategoryLabels[value],
@@ -147,15 +146,13 @@ export function InquiryFormScreen({
             error={
               errors.has('category') && values.category === null ? copy.categoryMissing : undefined
             }
-            fieldRef={categoryRef}
+            firstRef={categoryRef}
           />
         )}
         {values.category === 'APPEAL' ? (
-          <Select
+          <ChoiceGroup
+            look="chips"
             label={copy.appealCategory}
-            placeholder={copy.appealCategoryPlaceholder}
-            sheetTitle={copy.pickerTitle(copy.appealCategory)}
-            closeLabel={copy.pickerClose}
             options={appealChoices(address).map((value) => ({
               value,
               label: appealCategoryLabels[value],
@@ -163,7 +160,7 @@ export function InquiryFormScreen({
             value={values.appealCategory}
             onChange={(value) => change({ appealCategory: value })}
             error={errors.has('appealCategory') ? copy.appealCategoryMissing : undefined}
-            fieldRef={appealRef}
+            firstRef={appealRef}
           />
         ) : null}
         <FormField
@@ -171,11 +168,8 @@ export function InquiryFormScreen({
           value={values.subject}
           onChange={(value) => change({ subject: value })}
           maxLength={inquiryLimits.subject}
-          hint={
-            <span className="block text-right text-label tabular-nums">
-              {copy.subjectHint(values.subject.length)}
-            </span>
-          }
+          look="tall"
+          count={copy.subjectHint(values.subject.length)}
           error={
             isSubjectTooLong(values.subject)
               ? copy.subjectTooLong
@@ -191,7 +185,8 @@ export function InquiryFormScreen({
           onChange={(value) => change({ body: value })}
           maxLength={inquiryLimits.body}
           placeholder={copy.bodyPlaceholder}
-          hint={copy.bodyHint(values.body.length)}
+          look="tall"
+          count={copy.bodyHint(values.body.length)}
           error={errors.has('body') ? copy.bodyMissing : undefined}
           areaRef={bodyRef}
         />
@@ -200,15 +195,15 @@ export function InquiryFormScreen({
           checked={values.emailReplyConsent}
           onChange={(checked) => change({ emailReplyConsent: checked })}
         />
-        <div className="w-full sm:w-auto sm:self-end">
+        <BottomAction>
           <button
             type="submit"
             aria-disabled={pending ? 'true' : undefined}
-            className={`${primaryButton} px-8`}
+            className={tallPrimaryButton}
           >
             {pending ? copy.submitting : about ? copy.appealSubmit : copy.submit}
           </button>
-        </div>
+        </BottomAction>
       </form>
     </ActivityPage>
   );

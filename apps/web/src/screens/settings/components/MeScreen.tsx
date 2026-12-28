@@ -52,7 +52,8 @@ export function MeScreen({
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
-      title={<span className="max-md:sr-only">{meCopy.title}</span>}
+      title={meCopy.title}
+      titleOnPhone={false}
     >
       <LoadStatus status={phaseOf(me)} copy={meCopy.load} onRetry={onRetry} />
       {me.status === 'ready' ? (
@@ -104,20 +105,20 @@ function ProfileLink() {
 function MemberSkeleton() {
   return (
     <Skeleton className={member}>
-      <span className="flex items-center gap-5">
+      <div className="flex items-center gap-5">
         <Spot className={face} />
-        <span className="flex flex-col gap-0.5">
-          <span className="text-title-2">
+        <div className="flex flex-col gap-0.5">
+          <div className="text-title-2">
             <Bar className="w-32" />
-          </span>
-          <span className="text-body-sm">
+          </div>
+          <div className="text-body-sm">
             <Bar className="w-24" />
-          </span>
-        </span>
-      </span>
-      <span className={tallQuietButton}>
+          </div>
+        </div>
+      </div>
+      <div className={tallQuietButton}>
         <WordsBar of={meCopy.profileLink} />
-      </span>
+      </div>
     </Skeleton>
   );
 }

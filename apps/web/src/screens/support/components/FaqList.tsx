@@ -2,14 +2,14 @@
 
 import { useEffect, useRef } from 'react';
 import { Bar, Skeleton } from '@/screens/ui/feedback';
-import { supportCategoryLabels } from '../model/supportCopy';
 import type { FaqEntry } from '../model/supportRows';
 
-const panel = 'flex flex-col rounded-panel border border-stroke-subtle bg-layer-default px-4';
+const row = 'flex items-baseline gap-3.5 py-4 text-body lg:gap-5 lg:py-5.5';
+const mark = 'w-4 shrink-0 font-bold';
 
-// Questions that open in place (details/summary, as the Landing FAQ), each with its kind above the question. The
-// question of an address (Owner OUX-Q28) starts open and is brought into view once. `onOpen` hears each question the
-// reader opens, so the way to write can name the last one.
+// Questions that open in place (details/summary, as the Landing FAQ), without lines or boxes: the mark before a question
+// takes the brand color while it is open. The question of an address (Owner OUX-Q28) starts open and is brought into view
+// once. `onOpen` hears each question the reader opens, so the way to write can name the last one.
 export function FaqList({
   items,
   openId = null,
@@ -24,7 +24,7 @@ export function FaqList({
     openRef.current?.scrollIntoView({ block: 'start' });
   }, [openId]);
   return (
-    <div className={panel}>
+    <div className="flex flex-col">
       {items.map((item) => (
         <details
           key={item.id}
@@ -34,20 +34,22 @@ export function FaqList({
           onToggle={(event) => {
             if (event.currentTarget.open) onOpen?.(item);
           }}
-          className="group/faq fold scroll-mt-4 border-b border-stroke-subtle last:border-b-0"
+          className="group/faq fold scroll-mt-4"
         >
-          <summary className="flex min-h-target-primary cursor-pointer list-none items-center justify-between gap-4 py-3 focus-visible:focus-ring">
-            <span className="flex flex-col gap-0.5">
-              <span className="text-label text-fg-muted">
-                {supportCategoryLabels[item.category]}
-              </span>
-              <span className="text-body-sm font-medium">{item.question}</span>
+          <summary className={`${row} cursor-pointer list-none focus-visible:focus-ring`}>
+            <span
+              aria-hidden="true"
+              className={`${mark} text-fg-subtle group-open/faq:text-fg-brand`}
+            >
+              Q
             </span>
-            <span aria-hidden="true" className="fold-mark text-title-3 group-open/faq:rotate-45">
-              +
+            <span className="min-w-0 font-medium break-keep wrap-anywhere group-open/faq:font-bold">
+              {item.question}
             </span>
           </summary>
-          <p className="pb-4 text-body-sm whitespace-pre-line text-fg-muted">{item.answer}</p>
+          <p className="-mt-1.5 pb-5 pl-7.5 text-body-lg break-keep wrap-anywhere whitespace-pre-line lg:pl-9">
+            {item.answer}
+          </p>
         </details>
       ))}
     </div>
@@ -57,18 +59,13 @@ export function FaqList({
 /** The questions' places while they are read. */
 export function FaqSkeleton({ rows }: { rows: number }) {
   return (
-    <Skeleton className={panel}>
+    <Skeleton className="flex flex-col">
       {Array.from({ length: rows }, (_, at) => (
-        <div
-          key={at}
-          className="flex flex-col gap-0.5 border-b border-stroke-subtle py-3 last:border-b-0"
-        >
-          <span className="text-label">
-            <Bar className="w-12" />
+        <div key={at} className={row}>
+          <span className={mark}>
+            <Bar className="w-4" />
           </span>
-          <span className="text-body-sm">
-            <Bar className={at % 2 ? 'w-44' : 'w-60'} />
-          </span>
+          <Bar className={at % 2 ? 'w-44' : 'w-60'} />
         </div>
       ))}
     </Skeleton>

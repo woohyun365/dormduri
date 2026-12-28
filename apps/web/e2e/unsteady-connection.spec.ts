@@ -42,6 +42,10 @@ test.beforeEach(async ({ context, baseURL }) => {
     route.fulfill({ json: { unreadCount: 3 } }),
   );
   await context.route('**/api/users/me', (route) => route.fulfill({ json: current }));
+  // The member's own page counts them.
+  await context.route('**/api/blocks*', (route) =>
+    route.fulfill({ json: { items: [], pageInfo: { hasNextPage: false, nextCursor: null } } }),
+  );
 });
 
 const lostScreen = (page: Page) =>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { InquiryAddress } from '../model/inquiryAddress';
 import { inquiryFormCopy } from '../model/supportCopy';
@@ -12,6 +12,7 @@ const reportAppeal: InquiryAddress = {
   related: 'r3',
 };
 const copy = inquiryFormCopy;
+const kinds = (name: string) => screen.getByRole('radiogroup', { name });
 const send = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 // An appeal is the same form opened with its record in the address (Owner OUX-Q3): the kind is fixed, and an appeal
@@ -22,19 +23,19 @@ describe('InquiryFormScreen', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: copy.appealTitle })).toBeInTheDocument();
     expect(screen.getByText(copy.appealDescription.report)).toBeVisible();
-    expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
-      '신고 처리 결과',
+    expect(within(kinds(copy.appealCategory)).getByRole('radio', { checked: true })).toBe(
+      screen.getByRole('radio', { name: '신고 처리 결과' }),
     );
-    expect(screen.queryByRole('combobox', { name: copy.category })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: copy.category })).toBeNull();
   });
 
   it('leaves the kind of an appeal against a measure to the member', () => {
     render(<InquiryFormScreen unreadCount={0} address={{ ...reportAppeal, appeal: null }} />);
 
     expect(screen.getByText(copy.appealDescription.measure, { exact: false })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
-      copy.appealCategoryPlaceholder,
-    );
+    const choices = within(kinds(copy.appealCategory)).getAllByRole('radio');
+    expect(choices.length).toBeGreaterThan(1);
+    for (const choice of choices) expect(choice).not.toBeChecked();
   });
 
   it('tells a restricted member neither when the answer comes nor of the notices, which do not open for them', () => {
@@ -60,7 +61,8 @@ describe('InquiryFormScreen', () => {
     for (const words of [copy.categoryMissing, copy.subjectMissing, copy.bodyMissing]) {
       expect(screen.getByText(words)).toBeVisible();
     }
-    expect(screen.getByRole('combobox', { name: copy.category })).toHaveFocus();
+    expect(kinds(copy.category)).toHaveAccessibleDescription(copy.categoryMissing);
+    expect(within(kinds(copy.category)).getAllByRole('radio')[0]).toHaveFocus();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

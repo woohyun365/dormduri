@@ -34,7 +34,6 @@ import {
 } from '@/screens/settings';
 import { LOADING_QUIET_MS } from '@/screens/ui/model/loadState';
 import {
-  FaqScreen,
   InquiriesScreen,
   InquiryDetailScreen,
   SupportHomeScreen,
@@ -88,14 +87,10 @@ const inboxPage = (read: InboxList['read']) => (
   />
 );
 
-type HomeReads = Parameters<typeof SupportHomeScreen>[0]['reads'];
-const helpPage = (reads: HomeReads) => (
-  <SupportHomeScreen
-    viewer={reads.inquiries ? { signedIn: true, unreadCount: 0 } : visitor}
-    reads={reads}
-  />
+type HomeProps = Parameters<typeof SupportHomeScreen>[0];
+const helpPage = (read: HomeProps['faqs'], props: Partial<HomeProps> = {}) => (
+  <SupportHomeScreen viewer={{ signedIn: true, unreadCount: 0 }} {...props} faqs={read} />
 );
-const faqPage = (read: HomeReads['faqs']) => <FaqScreen viewer={visitor} faqs={read} />;
 const account: ProfileAccount = {
   nickname: '새벽의룸메',
   nicknameLock: { kind: 'open' },
@@ -256,8 +251,6 @@ const blocksPage = (state: Parameters<typeof BlocksScreen>[0]['blocks']) => (
 );
 const bundle = seedActiveLegalDocumentsBundle();
 const owed = { kind: 'TERMS_OF_SERVICE', document: bundle.termsOfService } as const;
-const members = (state: HomeReads['faqs'], own: HomeReads['inquiries']) =>
-  helpPage({ faqs: state, inquiries: own });
 
 const besideInquiry = (list: Parameters<typeof InquiryDetailScreen>[0]['list']) => (
   <InquiryDetailScreen {...chrome} inquiry={ready(openInquiry)} list={list} />
@@ -318,24 +311,19 @@ const pages: Record<string, Phases> = {
     ready: [reconsentPage({ status: 'ready', pending: [owed] })],
   },
   'the help center': {
-    loading: members(loading, loading),
-    failed: members(failed, failed),
-    ready: [members(ready(faqs), ready(inquiries)), members(ready([]), ready([]))],
-  },
-  'the help center whose inquiries were read': {
-    loading: members(loading, ready(inquiries)),
-    failed: members(failed, ready(inquiries)),
-    ready: [members(ready(faqs), ready(inquiries))],
+    loading: helpPage(loading),
+    failed: helpPage(failed),
+    ready: [helpPage(ready(faqs)), helpPage(ready([]))],
   },
   'the help center of a visitor': {
-    loading: helpPage({ faqs: loading }),
-    failed: helpPage({ faqs: failed }),
-    ready: [helpPage({ faqs: ready(faqs) })],
+    loading: helpPage(loading, { viewer: visitor }),
+    failed: helpPage(failed, { viewer: visitor }),
+    ready: [helpPage(ready(faqs), { viewer: visitor })],
   },
-  'the questions': {
-    loading: faqPage(loading),
-    failed: faqPage(failed),
-    ready: [faqPage(ready(faqs)), faqPage(ready([]))],
+  'the questions of a topic': {
+    loading: helpPage(loading, { category: 'SEASON' }),
+    failed: helpPage(failed, { category: 'SEASON' }),
+    ready: [helpPage(ready(faqs), { category: 'SEASON' })],
   },
   'the inquiries': {
     loading: inquiriesPage(loading),
@@ -536,13 +524,4 @@ describe('a page while it is read', () => {
       expect(screen.getByRole('textbox', { name: '추가 문의' })).toBeVisible();
     },
   );
-
-  it('tells of the inquiries of the help center on their own', () => {
-    const { rerender } = render(helpPage({ faqs: loading, inquiries: loading }));
-    act(() => vi.advanceTimersByTime(LOADING_QUIET_MS));
-    const line = screen.getByText('내 문의를 불러오고 있어요.');
-    rerender(helpPage({ faqs: ready(faqs), inquiries: ready(inquiries) }));
-    expect(line).toBeInTheDocument();
-    expect(line).toHaveTextContent('내 문의를 불러왔어요.');
-  });
 });

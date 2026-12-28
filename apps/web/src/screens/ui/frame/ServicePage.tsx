@@ -70,9 +70,11 @@ export function ServicePage({
   eyebrow,
   title,
   titleSize = 'page',
+  titleOnPhone = true,
   reading = false,
   description,
   headerAction,
+  wide = false,
   listPane,
   palette = 'auto',
   ground = grounds[layout],
@@ -104,6 +106,8 @@ export function ServicePage({
    * page's own name.
    */
   titleSize?: 'page' | 'record';
+  /** Off where the page's first part names it on a phone (the member's own hub); a screen reader still hears it. */
+  titleOnPhone?: boolean;
   /**
    * The title is still being read: a screen reader hears `title`, the name of the page's kind, and a bar stands for
    * the title and for the line under it.
@@ -112,6 +116,11 @@ export function ServicePage({
   description?: ReactNode;
   /** One action beside the title (mark all read, write an inquiry). */
   headerAction?: ReactNode;
+  /**
+   * In the menu layout: the page's parts take its whole width and hold their own left column (the help center's home).
+   * Below lg the menu, which has the page's name marked over its parts, stands for the title.
+   */
+  wide?: boolean;
   /** The list a detail page belongs to, drawn from 2xl left of the page column (a ListPane). */
   listPane?: ReactNode;
   palette?: AuthPalette;
@@ -142,7 +151,7 @@ export function ServicePage({
             className={`relative flex min-w-0 flex-1 flex-col gap-4 ${beside ? 'lg:max-w-reading' : ''}`}
           >
             {withMenu ? (
-              <div className="-mt-3 lg:absolute lg:-top-1 lg:right-0 lg:mt-0">{menu}</div>
+              <div className="-mt-3 lg:absolute lg:top-px lg:right-0 lg:mt-0">{menu}</div>
             ) : null}
             {typeof back === 'object' ? (
               <div className={beside ? 'contents lg:hidden' : 'contents'}>
@@ -152,7 +161,7 @@ export function ServicePage({
             <PageTitleFocus value={focusTitle}>
               <main className="flex flex-col gap-6">
                 <div
-                  className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-3 ${withMenu ? 'lg:pr-80' : ''}`}
+                  className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-3 ${withMenu ? 'lg:pr-80' : ''} ${withMenu && wide ? 'max-lg:sr-only' : ''} ${titleOnPhone ? '' : 'max-md:sr-only'}`}
                 >
                   <div className="flex min-w-0 flex-col gap-1">
                     {eyebrow}
@@ -192,7 +201,11 @@ export function ServicePage({
                   {withMenu ? null : headerAction}
                 </div>
                 {/* One element with or without the menu, so the page's own parts stay when the menu comes or goes. */}
-                <div className={withMenu ? 'flex flex-col gap-6 lg:pl-66' : 'contents'}>
+                <div
+                  className={
+                    withMenu ? `flex flex-col gap-6 ${wide ? '' : 'lg:pl-66'}` : 'contents'
+                  }
+                >
                   {withMenu && headerAction ? (
                     <div className="flex justify-end">{headerAction}</div>
                   ) : null}

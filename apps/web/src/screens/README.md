@@ -107,18 +107,22 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 
 | `layout`  | 쓰는 화면                                                                                      |
 | --------- | ---------------------------------------------------------------------------------------------- |
-| `menu`    | 고객센터처럼 제목 위에 글자 메뉴가 있는 화면                                                   |
+| `menu`    | 고객센터처럼 제목 위에 글자 메뉴가 있는 화면. 자기 왼쪽 열을 둔 화면은 `wide`                  |
 | `side`    | 설정에서 여는 화면. 1024px부터 왼쪽 메뉴가 길이고, 그보다 좁으면 메뉴 대신 경로('설정 ›')를 둠 |
-| `column`  | 이름과 값의 줄로 된 화면(내 프로필, 이용 제한)                                                 |
+| `column`  | 이름과 값의 줄로 된 화면(내 정보, 내 프로필, 이용 제한)                                        |
 | `field`   | 값 하나를 바꾸는 화면(닉네임, 단과대와 출생연도)                                               |
 | `single`  | 메뉴 없이 좁은 한 열                                                                           |
 | `reading` | 메뉴 없이 글을 읽는 폭의 한 열                                                                 |
 
-- 제목: 회원 화면의 제목은 `ui/frame/pageTitleText` 하나입니다(휴대전화 28px, 768px부터 36px, 굵기 800). 회원이 쓴 제목은 `titleSize="record"`로 작게 둡니다.
+- 제목: 회원 화면의 제목은 `ui/frame/pageTitleText` 하나입니다(휴대전화 28px, 768px부터 36px, 굵기 800). 회원이 쓴 제목은 `titleSize="record"`로 작게 둡니다. 휴대전화에서
+  첫 부분이 제목을 대신하는 화면(내 정보)은 `titleOnPhone={false}`입니다.
 - 이름과 값의 줄: `@/screens/ui/list`의 `PlainSection`·`PlainList`·`PlainRow`입니다. 다른 화면을 여는 줄은 link 하나이고, 읽는 동안은
-  `BlankPlainRow`입니다. 값이 그 화면을 연 이유면 진하게(`strong`), 이름에 딸린 것이면 옅게(`quiet`) 둡니다.
+  `BlankPlainRow`입니다. 값이 그 화면을 연 이유면 진하게(`strong`), 이름에 딸린 것이면 옅게(`quiet`) 둡니다. 기록의 상태는
+  상자 없이 색 글자 하나(`@/screens/ui/feedback`의 `StatusWord`)이고, 상세 옆 목록은 `PaneList`·`PaneRow`입니다.
 - 입력 칸: 회원 화면의 form은 `FormField`의 `look="tall"`(선 없는 회색 칸)입니다. 선은 초점과 오류에만 있습니다([token](../styles/tokens/README.md)). 값 하나를 바꾸는
   화면(`field`)의 칸은 큰 글자와 밑줄 하나로 된 `look="line"`이고, 인증 화면은 기본 모양을 씁니다.
+  여러 줄 칸은 `TextAreaField`의 `tall`이고, 쓴 글자 수는 이름 줄 끝의 `count`입니다. 몇 가지 가운데 하나를 고르는 칸은 `ChoiceGroup`의 `look="chips"`입니다. 고른 것만 브랜드 색이고
+  검은 바탕을 쓰지 않습니다(Owner 2026-12-28).
 - 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
   `BottomAction`이 화면 아래에 둡니다.
 - 큰 그림 하나로 끝나는 화면(없는 주소, 탈퇴를 마친 화면)은 `ui/frame/PictureStage`입니다.
