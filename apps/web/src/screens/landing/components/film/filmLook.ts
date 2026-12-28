@@ -1,59 +1,15 @@
+import { clamp, restingLook, type SceneLook } from '@/screens/ui/livingPicture';
 import type { RoomHabitId } from '../../model/roomHabits';
 
 // What the scroll makes of the page: pure numbers, so they can be checked without a browser.
 
-export const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+export { clamp, restingLook, type SceneLook };
 
 /** 0 before `from`, 1 after `to`, eased in between. */
 export function smooth(from: number, to: number, value: number) {
   const x = clamp((value - from) / (to - from));
   return x * x * (3 - 2 * x);
 }
-
-/** The state of a living picture. Every value is 0 to 1; the scene eases from one state to the next. */
-export interface SceneLook {
-  /** How far the view has gone into the window. */
-  zoom: number;
-  /** The open night sky in place of the room. */
-  sky: number;
-  lampLeft: number;
-  lampRight: number;
-  /** Sound rings around the headphones. */
-  sound: number;
-  /** The shade behind centered copy; 1 is the first screen's. */
-  scrim: number;
-  /** The whole picture darker, behind windows and cards. */
-  dim: number;
-  /** A cloud over the moon, which would else shine through words that pass it. */
-  cloud: number;
-  /** Morning outside the window. */
-  dawn: number;
-  /** Light of a screen on the right bear. */
-  screen: number;
-  /** Snow outside, and the right bear shivers. */
-  snow: number;
-  /** Morning light growing from the left (the closing picture). */
-  rise: number;
-  eyesLeft: number;
-  eyesRight: number;
-}
-
-export const restingLook: SceneLook = {
-  zoom: 0,
-  sky: 0,
-  lampLeft: 1,
-  lampRight: 1,
-  sound: 0,
-  scrim: 1,
-  dim: 0,
-  cloud: 0,
-  dawn: 0,
-  screen: 0,
-  snow: 0,
-  rise: 0,
-  eyesLeft: 0,
-  eyesRight: 0,
-};
 
 /** What each habit does to the room: 나 on the left, 상대 on the right (eyes 1 is asleep). */
 export const roomLooks: Record<RoomHabitId, Partial<SceneLook>> = {

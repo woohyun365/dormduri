@@ -44,6 +44,7 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 | `components/AuthQuestion.tsx`      | 골격 H 안의 화면 하나: 돌아가는 화살표, 단계 막대, 큰 제목인 질문, 답할 자리. 단추 자리 class(`questionStack` 등)도 |
 | `components/AuthColumnFrame.tsx`   | 골격 A(재동의): 상단 막대 아래 카드 없는 한 열, 흰 바탕                                                             |
 | `components/ArtPanel.tsx`          | 골격 H의 그림 면과 그림 띠(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                             |
+| `components/useLivingRug.ts`       | 그 그림을 움직임([살아 있는 그림](../README.md#살아-있는-그림)). 자리와 눈·빛은 `livingRug.ts`                      |
 | `components/StepBar.tsx`           | 흐름의 단계 막대. 눈에는 막대만 보이고 몇 단계인지와 단계 이름은 화면 읽기 프로그램이 읽음                          |
 | `components/ChoiceRows.tsx`        | 누르면 다음으로 가는 선택 줄(캠퍼스, 성별)                                                                          |
 | `components/CodeBoxes.tsx`         | 인증 코드의 큰 칸 여섯. 실제 입력 칸은 그 위에 놓인 투명한 칸 하나                                                  |
@@ -63,6 +64,8 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
   잡는 자리는 `band-picture`이고, 높이 600px 이하에서는 얼굴이 보이게 올리고 로고를 왼쪽에 둡니다.
 - 앞 질문과 뒤 질문은 그 방향에서 들어옵니다(`question-next`·`question-back`). 자리만 움직이고 글자는 늘 또렷하며, 처음 연 화면은 움직이지 않습니다.
   도착한 화면의 초점은 제목에 두고, 마우스가 있는 기기에서는 적을 칸에 바로 둡니다.
+- 그림의 곰은 비밀번호를 적는 동안 눈을 감습니다. 글자를 보이면 오른쪽 곰만 뜨고, 마침 화면에서는 아침 빛이 듭니다. 비밀번호 칸은
+  `autoComplete`가 `current-password`나 `new-password`여야 그림이 알아봅니다. 멈춤 버튼은 그림이 움직이는 동안에만 그 모서리에 있습니다(Owner 2026-12-29).
 - 그림은 글자와 같은 장면에 나오게 그립니다([그림](../README.md#그림)). 그림을 바꾸면 그 위 글자의 화소 대비를 다시 잽니다.
 - 골격 H·A는 문서 배경·화면 높이·줄바꿈을, 골격 H는 1536px부터 큰 그림 면 문구도 [화면 root와 큰 창](../README.md#화면-root와-큰-창)대로
   둡니다. 문구는 곰에 닿지 않게 면의 가운데보다 위에 둡니다.
@@ -206,7 +209,7 @@ props로 넘깁니다.
 - model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 처리 용량, 가입·비밀번호 찾기 단계 전환, 동의 문구와 seed 문서 대조, 재동의 확인
   상태와 돌아갈 경로, 모든 문구에 내부 낱말 없음). 남은 시간은 `@/screens/ui/model/remainingTime.test.ts`.
 - component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·요청 반복 제한
-  단추 시간·처리 용량의 잠시 후·입력 유지·정지된 계정의 문의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 단계 막대, 그림을 받는 화면, 가입 질문과 동의, 눌러 넘어가기와 키보드로 고르기, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
+  단추 시간·처리 용량의 잠시 후·입력 유지·정지된 계정의 문의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 단계 막대, 그림을 받는 화면, 그림이 움직이지 않는 경우와 눈 감기, 가입 질문과 동의, 눌러 넘어가기와 키보드로 고르기, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
   확인·바뀐 판·로그아웃과 탈퇴 link).
   가입·비밀번호 찾기·이메일 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,

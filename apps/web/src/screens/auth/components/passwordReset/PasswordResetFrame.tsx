@@ -19,7 +19,7 @@ export function PasswordResetFrame({
   children: ReactNode;
 }) {
   return (
-    <AuthSplitFrame picture={complete} palette={palette}>
+    <AuthSplitFrame picture={complete} finished={complete} palette={palette}>
       {children}
     </AuthSplitFrame>
   );

@@ -29,6 +29,7 @@ export function SignupFrame({
   return (
     <AuthSplitFrame
       picture={complete}
+      finished={complete}
       noticeLinksInNewTab
       onHomeClick={onHomeClick}
       palette={palette}

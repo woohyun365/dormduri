@@ -243,6 +243,17 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   바꾸면 `apps/web`에서 `node scripts/build-brand-mark.mjs`로 style을 다시 만듭니다. `src/styles/brandMark.test.ts`가 원본과 견줍니다.
 - 확인: 화면 배율 2로 봅니다. 배율 1에서는 거의 드러나지 않습니다.
 
+### 살아 있는 그림
+
+랜딩과 인증 화면의 그림은 `@/screens/ui/livingPicture` 하나로 움직입니다([fe.ds.living-picture](../../../../docs/architecture/decisions/fe.md#fedsliving-picture)). 화면은
+어느 그림이고 언제 무엇이 달라지는지만 정합니다.
+
+- 멈춘 `<img>`가 먼저 서고, 그 위에 겹친 canvas가 첫 장면을 그린 뒤 나타납니다. 그리는 code(`livingScene`)는 공개 entry에 없습니다. `whenQuiet` 안에서
+  `loadLivingScene`으로 받아 화면의 script를 늘리지 않습니다.
+- 멈춘 그림만으로도 화면이 온전해야 합니다. WebGL이 없는 기기와 motion 줄이기에서 보이는 것이 그 화면입니다.
+- 등불·눈·김의 자리는 원본 그림의 화소 좌표(`SceneLayout`)입니다. 그림을 바꾸면 다시 잽니다. 그림에 없는 것은 `nowhere`입니다.
+- 움직이는 그림이 있는 화면에는 멈춤 버튼(`PauseButton`)을 하나 둡니다. 보이지 않는 그림은 `setVisible(false)`로 쉬게 합니다.
+
 ## 뒤로 가기
 
 - 윗 화면이 있으면 제목 위 한 줄 경로(`ServicePage`의 `back={[…]}`, `ui/nav`의 `crumbs`)입니다('내 정보 › 내 프로필 ›', 모든 폭. `side`는 메뉴가 있는 1024px부터 두지 않음). 화면 이름만 넣고 회원이

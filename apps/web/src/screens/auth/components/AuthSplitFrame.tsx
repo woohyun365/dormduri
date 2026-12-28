@@ -14,6 +14,7 @@ import { AuthServiceFooter } from './AuthServiceFooter';
 export function AuthSplitFrame({
   children,
   picture = false,
+  finished = false,
   noticeLinksInNewTab = false,
   onHomeClick,
   palette = 'auto',
@@ -22,6 +23,8 @@ export function AuthSplitFrame({
   children: ReactNode;
   /** Below lg the picture stands over this screen; from lg it is always there. */
   picture?: boolean;
+  /** The last screen of a flow: morning in the picture. */
+  finished?: boolean;
   /** The legal links open a new tab, so what was typed here stays (signup). */
   noticeLinksInNewTab?: boolean;
   /** Runs before the logo is followed home (signup asks before leaving). */
@@ -31,7 +34,7 @@ export function AuthSplitFrame({
   const { className, ...root } = authRootProps(palette, 'plain');
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col lg:grid lg:grid-cols-2`}>
-      <ArtPanel band={picture} onHomeClick={onHomeClick} />
+      <ArtPanel band={picture} finished={finished} onHomeClick={onHomeClick} />
       <div
         data-notice-column=""
         className={`relative flex shrink-0 grow basis-auto overflow-x-clip flex-col items-center px-gutter pb-3 airy:pb-6 max-lg:airy:pt-3.5 lg:min-h-svh lg:px-10 lg:pt-8 ${picture ? 'pt-1' : 'pt-3.5'}`}

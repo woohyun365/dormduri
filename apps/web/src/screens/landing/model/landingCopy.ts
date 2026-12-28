@@ -1,3 +1,4 @@
+import { motionCopy } from '../../ui/model/motionCopy';
 import { serviceIntro } from '../../ui/model/serviceIntro';
 import { serviceInquiryAddress, serviceInquiryLabel } from '../../ui/model/serviceNotices';
 import type { ExamplePhoneId } from './exampleScreens';
@@ -20,8 +21,8 @@ export const landingCopy = {
   // For screen readers only: a picture of an invented person looks like an example by itself (Owner 2026-12-29).
   exampleTag: '예시',
   // The one stop for everything that moves by itself.
-  pauseLabel: '움직임 멈춤',
-  playLabel: '움직임 재생',
+  pauseLabel: motionCopy.pause,
+  playLabel: motionCopy.play,
   noticesTitle: '알아두세요',
   noticesLead: '가입 전에 꼭 확인해 주세요.',
   faqTitle: '자주 묻는 질문',

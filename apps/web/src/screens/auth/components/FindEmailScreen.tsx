@@ -39,7 +39,7 @@ export type FindEmailScreenProps = {
 // without a recovery address goes to the FAQ.
 export function FindEmailScreen({ found, palette = 'auto', ...steps }: FindEmailScreenProps) {
   return (
-    <AuthSplitFrame picture={found !== null} palette={palette}>
+    <AuthSplitFrame picture={found !== null} finished={found !== null} palette={palette}>
       {found === null ? <CodeSteps {...steps} /> : <FoundStep loginEmail={found} />}
     </AuthSplitFrame>
   );

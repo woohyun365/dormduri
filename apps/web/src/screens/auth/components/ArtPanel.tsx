@@ -1,8 +1,12 @@
+'use client';
+
 import { getImageProps } from 'next/image';
 import type { MouseEventHandler } from 'react';
 import { HomeLink } from '@/screens/ui/frame';
+import { PauseButton } from '@/screens/ui/livingPicture';
 import { serviceIntro } from '@/screens/ui/model/serviceIntro';
 import rugNotebookTall from './art/rug-notebook-tall.webp';
+import { useLivingRug } from './useLivingRug';
 
 /** What the picture's place holds where it is not drawn: nothing is fetched. */
 const NO_PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -20,13 +24,19 @@ const NO_PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALA
 // Below lg it is a band over the screens that have it (`band`, Owner 2026-12-29), with the logo and without the lines; on
 // the others it is not drawn and not fetched: only the source for lg and wider names it. Where it is drawn it is fetched
 // at once and drawn with the words, not a frame after them (fe.ds.picture-with-words).
+// Once the page stands a canvas over the image draws it alive (useLivingRug): the lamp, the steam, the eyes, closed while
+// a password is typed. The button that stops it stands in the picture's corner, only while there is something to stop.
 export function ArtPanel({
   band = false,
+  finished = false,
   onHomeClick,
 }: {
   band?: boolean;
+  /** The last screen of a flow: morning light in the picture. */
+  finished?: boolean;
   onHomeClick?: MouseEventHandler<HTMLAnchorElement>;
 }) {
+  const { pictureRef, canvasRef, living, paused, togglePaused } = useLivingRug(finished);
   const { srcSet, sizes } = getImageProps({
     src: rugNotebookTall,
     alt: '',
@@ -41,6 +51,7 @@ export function ArtPanel({
       <picture>
         <source media={band ? undefined : '(min-width: 64rem)'} srcSet={srcSet} sizes={sizes} />
         <img
+          ref={pictureRef}
           src={NO_PICTURE}
           alt=""
           decoding="sync"
@@ -48,6 +59,12 @@ export function ArtPanel({
           className="absolute inset-0 size-full object-cover band-picture lg:object-bottom"
         />
       </picture>
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        data-drawn={living ? '' : undefined}
+        className="absolute inset-0 size-full opacity-0 film-give-way data-drawn:opacity-100"
+      />
       {band ? (
         <div className="relative flex justify-center px-gutter pt-4 low:justify-start lg:hidden">
           <HomeLink href="/" onClick={onHomeClick} />
@@ -62,6 +79,13 @@ export function ArtPanel({
         </p>
         <p className="text-body text-fg-muted 2xl:text-title-3">{serviceIntro.body}</p>
       </div>
+      {living ? (
+        <PauseButton
+          paused={paused}
+          onToggle={togglePaused}
+          className="absolute right-4 bottom-4 lg:right-6 lg:bottom-6"
+        />
+      ) : null}
     </aside>
   );
 }

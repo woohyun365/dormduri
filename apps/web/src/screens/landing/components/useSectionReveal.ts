@@ -1,5 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react';
-import { prefersReducedMotion } from './useReducedMotion';
+import { prefersReducedMotion } from '@/screens/ui/livingPicture';
 
 // Each section below the visible area enters on its own: on the first scroll, sections still below the
 // enter line become pending (data-pending) and settle when they reach it. Nothing is pending before
