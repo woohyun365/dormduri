@@ -75,7 +75,7 @@ export function HeroAsk({
   // the page's pause (WCAG 2.2.2: the moving text must be possible to keep still, also on touch); paused, the
   // box shows the whole question it was on.
   return (
-    <div className="flex w-full max-w-reading flex-col items-center gap-2 pb-2">
+    <div className="flex w-full max-w-180 flex-col items-center gap-2 pb-2">
       <button
         type="button"
         onClick={() => onGo(shown.target)}

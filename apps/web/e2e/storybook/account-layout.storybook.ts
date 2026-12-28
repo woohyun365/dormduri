@@ -206,16 +206,17 @@ test('each reason and answer of the question before leaving can be read at 320×
   await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
 });
 
-// The large words on a line have no box to ring: the line's color says the focus, and a ring does where the line is
-// already in the danger color. In forced colors every edge has one color, so there an outline says it.
+// The large words on a line have no box to ring: the line's color says the focus, and a second line under it does where
+// the line is already in the danger color. In forced colors every edge has one color, so there an outline says it.
 for (const id of ['settings-page-nickname--typed', 'settings-page-nickname--taken']) {
   test(`the keyboard's place shows on the line of ${id}`, async ({ page }) => {
     await openStory(page, id);
     const field = page.getByRole('textbox', { name: nicknameCopy.label });
     const look = () =>
       field.evaluate((element) => {
-        const { outlineStyle, outlineWidth, borderBottomColor } = getComputedStyle(element);
-        return { outlineStyle, outlineWidth, borderBottomColor };
+        const { outlineStyle, outlineWidth, borderBottomColor, boxShadow } =
+          getComputedStyle(element);
+        return { outlineStyle, outlineWidth, borderBottomColor, boxShadow };
       });
     const idle = await look();
     await field.focus();

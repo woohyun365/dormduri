@@ -15,6 +15,12 @@
   outline-offset: calc(var(--focus-ring-width) * -1);
 }
 
+/* The focus of a field drawn as one line whose line already has another color (danger): a second line right under it. A
+   forced color drops the shadow, so the field keeps an outline there (outline-hidden). */
+@utility focus-line {
+  box-shadow: 0 var(--focus-ring-width) 0 0 var(--band-focus-color, var(--color-stroke-focus));
+}
+
 /* A band whose surface can match stroke-focus (inverse, photo) sets the ring color for everything
    inside it. */
 @utility focus-on-inverse {

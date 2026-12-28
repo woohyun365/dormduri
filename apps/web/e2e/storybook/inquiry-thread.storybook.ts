@@ -76,7 +76,7 @@ test('a long subject takes two lines in the list and stands whole, one step smal
       cut: element.scrollHeight > element.clientHeight,
     }));
   expect(await lines(olderInquiry.subject)).toEqual({ shown: 2, cut: true });
-  expect(await lines(inquiries[0]!.subject)).toEqual({ shown: 1, cut: false });
+  expect(await lines(inquiries[1]!.subject)).toEqual({ shown: 1, cut: false });
 
   await openStory(page, 'support-page-inquirydetail--older-subject');
   await expect(heading).toHaveText(olderInquiry.subject);

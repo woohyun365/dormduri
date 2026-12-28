@@ -48,7 +48,7 @@ export function BeforeStack({ post, service }: { post: ReactNode; service: React
       <div
         role="group"
         aria-label={beforeStack.switchLabel}
-        className="grid w-full max-w-reading grid-cols-2 border-b border-stroke-subtle"
+        className="grid w-full max-w-180 grid-cols-2 border-b border-stroke-subtle"
       >
         {(['post', 'service'] as const).map((which) => (
           <button
