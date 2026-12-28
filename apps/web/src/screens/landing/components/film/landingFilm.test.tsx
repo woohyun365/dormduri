@@ -253,6 +253,14 @@ describe('the landing film', () => {
       behavior: 'instant',
     });
 
+    // A scroll under way that carries the page past the room is taken back; a later one is the visitor's.
+    scrollTo.mockClear();
+    await scroll();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    await wait(600);
+    await scroll();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+
     // In the open room the focus moves nothing.
     places = { room: { top: -300, height: 2 * screenHeight } };
     scrollTo.mockClear();

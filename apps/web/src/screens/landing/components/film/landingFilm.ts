@@ -70,6 +70,9 @@ function whenQuiet(run: () => void) {
   };
 }
 
+/** How long, in ms, a stage stays open against a scroll that was under way when the focus came. */
+const focusSettles = 500;
+
 export function createLandingFilm(): LandingFilm {
   const watchers = new Set<(view: FilmView) => void>();
   let habit: RoomHabitId = 'bedtime';
@@ -200,6 +203,7 @@ export function createLandingFilm(): LandingFilm {
     const onScroll = () => {
       scrolled = true;
       refresh();
+      if (reached && performance.now() - reached.at < focusSettles) open(reached.control);
     };
     const onResize = () => {
       fit();
@@ -207,10 +211,9 @@ export function createLandingFilm(): LandingFilm {
     };
     // A control on a stage that the scroll has not opened yet, or has closed again: open it, so the focus
     // is seen. Focus on the section itself comes from a link that goes to its own place on the stage.
-    const onFocus = (event: FocusEvent) => {
-      const target = event.target as Element;
+    const open = (target: Element) => {
       const part = target.closest<HTMLElement>('[data-film]');
-      if (!part || target === part) return;
+      if (!part || target === part || target !== document.activeElement) return;
       if (part.dataset.film === 'items') {
         const at = run('items');
         if (at !== null && (at < 0.35 || at > 0.94)) scrollToRun(part, 0.6, 'instant');
@@ -218,6 +221,13 @@ export function createLandingFilm(): LandingFilm {
         // Not for a press: what the pointer reaches is already seen.
         if (target.matches(':focus-visible') && roomShown() < 1) scrollToRun(part, 0.4, 'instant');
       }
+    };
+    // The page scrolls smoothly, and Chromium adds what is left of a scroll under way to the place set
+    // here: a quick Tab would end past the stage, so for a moment the place is kept.
+    let reached: { control: Element; at: number } | null = null;
+    const onFocus = (event: FocusEvent) => {
+      reached = { control: event.target as Element, at: performance.now() };
+      open(reached.control);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
