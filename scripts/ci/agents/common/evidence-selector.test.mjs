@@ -2864,6 +2864,8 @@ test('the KNU surface and suite targets are those of nx.json and the policy proj
     '.github/workflows/ci.yml',
     'scripts/ci/lanes/ci-plan.mjs',
     'scripts/ci/agents-extra.mjs',
+    'scripts/agents-extra.mjs',
+    'docs/development/agent-workflows-extra.md',
     'docs/development/github/collaboration.md',
     'apps/web/AGENTS.md',
     'nx.json',
@@ -2952,6 +2954,12 @@ const LIST_CASES = [
     { A: ['lib/deep/new/x.mjs'] },
     ['lib/deep/newer/x.mjs'],
     ['t/deep.test.mjs', ...WIDE],
+  ],
+  [
+    'a file added deep down beside a modified one',
+    { A: ['lib/deep/sub/new.mjs'], M: ['lib/deep/sub/x.mjs'] },
+    ['lib/deep/x.mjs'],
+    WIDE,
   ],
   ['a modified file', { M: ['lib/x.mjs', 'lib/deep/x.mjs'] }, ['lib/y.mjs'], []],
 ];
