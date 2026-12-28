@@ -52,8 +52,9 @@ const memberName = (page: Page) => page.getByText(nickname).filter({ visible: tr
 
 test('연결이 잠시 끊겨도 화면이 그대로 있고 스스로 이어진다', async ({ page }) => {
   await connectionGoneFor(page, 2_000);
+  const asked = page.waitForRequest(RESOLVE);
   await page.goto(mePaths.hub);
-  await page.waitForRequest(RESOLVE);
+  await asked;
   await setTimeout(1_000);
   await expect(lostScreen(page)).toHaveCount(0);
   await expect(memberName(page)).toBeVisible();
@@ -61,8 +62,9 @@ test('연결이 잠시 끊겨도 화면이 그대로 있고 스스로 이어진�
 
 test('확인이 오래 걸려도 화면이 그대로 있다', async ({ page }) => {
   await checksTake(page, 4_500);
+  const asked = page.waitForRequest(RESOLVE);
   await page.goto(mePaths.hub);
-  await page.waitForRequest(RESOLVE);
+  await asked;
   await setTimeout(3_500);
   await expect(lostScreen(page)).toHaveCount(0);
   await expect(memberName(page)).toBeVisible();
@@ -129,8 +131,9 @@ test('휴대전화에서 화면 아래에 선 단추를 안내가 가리지 않�
 
 test('기다림이 길어지면 안내가 뜨고, 연결되면 화면을 바꾸지 않고 사라진다', async ({ page }) => {
   await connectionGoneFor(page, 7_000);
+  const asked = page.waitForRequest(RESOLVE);
   await page.goto(mePaths.hub);
-  await page.waitForRequest(RESOLVE);
+  await asked;
   await expect(notice(page)).toBeVisible();
   await expect(memberName(page)).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
