@@ -41,8 +41,9 @@ function withoutLinesOf(
 }
 
 /**
- * A notification that arrived, on top in place of its line's row, as the service would list it. One the list holds
- * already, or that an event sent again brings after a newer one of its line, changes nothing.
+ * A notification that arrived, on top in place of its line's row. Its count goes on from that row alone, so it can
+ * differ from the service's until the list is read again. One the list holds already, or that an event sent again brings
+ * after a newer one of its line, changes nothing.
  */
 export function withArrival(
   read: ReceivedNotificationListResponse,

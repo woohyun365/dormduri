@@ -54,6 +54,35 @@ describe('NotificationQueryService', () => {
     );
   });
 
+  it.each([
+    ['읽은 때보다 뒤면 그 알림', '2026-06-02T00:00:02.000Z', '2026-06-02T00:00:02.000Z'],
+    ['읽은 때보다 앞이면 읽은 때', '2026-06-01T23:59:59.000Z', now.toISOString()],
+  ])(
+    '첫 쪽의 가장 새 알림이 %s까지의 알림으로 다음 쪽의 줄을 센다',
+    async (_what, newestAt, asOf) => {
+      const prisma = createPrismaMock();
+      const newest = notificationRecord('notification-2', new Date(newestAt));
+      const older = notificationRecord('notification-1', new Date('2026-06-01T00:00:00.000Z'));
+      prisma.$queryRawTyped.mockResolvedValueOnce(
+        [newest, older].map(({ id, createdAt, readAt }) => ({ id, createdAt, readAt, count: 1 })),
+      );
+      prisma.userNotification.findMany.mockResolvedValueOnce([newest]);
+      const service = new NotificationQueryService(
+        prisma as never,
+        new NotificationSubjectReaders(),
+      );
+
+      const { pageInfo } = await service.listNotifications('user-b', { limit: 1, filter: 'ALL' });
+      const boundary = createNotificationListCursorOwner().verifyCursor({
+        cursor: pageInfo.nextCursor ?? '',
+        viewerUserId: 'user-b',
+        filter: 'ALL',
+        now,
+      });
+      expect(boundary.asOf.toISOString()).toBe(asOf);
+    },
+  );
+
   it('cursor viewer mismatch는 invalid cursor error로 거절한다', async () => {
     const prisma = createPrismaMock();
     const cursor = createNotificationListCursorOwner().signCursor({

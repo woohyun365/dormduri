@@ -758,7 +758,13 @@ describe('more of a list whose last rows are under a failure', () => {
       const rows =
         cursor === null
           ? body.items
-          : body.items.map((row) => ({ ...row, id: 'p2', [key]: '둘째 쪽' }));
+          : body.items.map((row) => ({
+              ...row,
+              // Of another inquiry: the inbox has one row for all that is about the same one.
+              ...('target' in row && { target: { type: 'SUPPORT_TICKET', id: 't2' } }),
+              id: 'p2',
+              [key]: '둘째 쪽',
+            }));
       return {
         status: 200,
         body: { ...body, items: rows, pageInfo: cursor === null ? next : list([]).pageInfo },
