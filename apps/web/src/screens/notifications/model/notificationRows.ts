@@ -8,8 +8,8 @@ import { reportTitle } from '../../ui/model/reportNames';
 import { formatSince } from '../../ui/model/seoulTime';
 import { inquiryPath, measurePath, reportPath } from '../../ui/model/servicePaths';
 
-/** The inbox's day groups, newest first (Owner OUX-Q21): today, yesterday, earlier this week, and before. */
-export const notificationDays = ['today', 'yesterday', 'week', 'earlier'] as const;
+/** The inbox's day groups, newest first (Owner 2026-12-28): today, earlier this week, and before. */
+export const notificationDays = ['today', 'week', 'earlier'] as const;
 export type NotificationDay = (typeof notificationDays)[number];
 
 /** A kind of the contract, or the one a build gives a kind it does not know. */
@@ -59,14 +59,13 @@ function seoulDayNumber(at: Date): number {
 
 /**
  * The day group of a notification made at `createdAt` when the inbox is drawn at `now`, in Korean calendar days: the
- * same day, the day before, earlier in the same week (weeks start on Monday, as KS X ISO 8601 counts them), or before
- * that. A time ahead of the device's clock counts as today.
+ * same day, earlier in the same week (weeks start on Monday, as KS X ISO 8601 counts them), or before that. A time ahead
+ * of the device's clock counts as today.
  */
 export function notificationDay(createdAt: string, now: Date): NotificationDay {
   const today = seoulDayNumber(now);
   const since = today - seoulDayNumber(new Date(createdAt));
   if (since <= 0) return 'today';
-  if (since === 1) return 'yesterday';
   const sinceMonday = (new Date(today * DAY_MS).getUTCDay() + 6) % 7;
   return since <= sinceMonday ? 'week' : 'earlier';
 }

@@ -109,6 +109,7 @@ export function ActivityPage({
     <ServicePage
       {...frame}
       palette={palette}
+      ground={current === 'notifications' ? 'plain' : undefined}
       topNotice={topNotice}
       title={title}
       titleSize={titleSize}

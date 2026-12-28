@@ -137,11 +137,11 @@ function BellButton({
           aria-label={activityCopy.notifications}
           tabIndex={-1}
           onClick={onLink}
-          className="absolute top-full right-0 z-50 mt-3.5 flex max-h-bar-window w-96 flex-col overflow-hidden rounded-panel border border-stroke-subtle bg-layer-floating focus:outline-none"
+          className="absolute top-full right-0 z-50 mt-3.5 flex max-h-bar-window w-120 flex-col overflow-hidden rounded-sheet border border-stroke-subtle bg-layer-floating depth-popover focus:outline-none"
         >
           {content === null || content === 'failed' ? (
             <NotificationWindowFrame onClose={close}>
-              <div className="px-4 pb-4">
+              <div className="px-5 pb-4">
                 <LoadStatus
                   status={content === null ? 'loading' : 'unavailable'}
                   copy={activityCopy.window.load}
@@ -174,8 +174,8 @@ export function NotificationWindowFrame({
 }) {
   return (
     <>
-      <div className="flex shrink-0 items-center gap-1 py-2 pr-2 pl-4">
-        <h2 className="flex-1 text-body font-bold">{activityCopy.notifications}</h2>
+      <div className="flex shrink-0 items-center gap-1 py-2 pr-2 pl-5">
+        <h2 className="flex-1 text-title-3 font-bold">{activityCopy.notifications}</h2>
         {action}
         <button
           type="button"

@@ -1,35 +1,10 @@
-import { Bell, Info, LifeBuoy, MessagesSquare, ShieldAlert, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { quietButton } from '@/screens/ui/controls/buttons';
 import { FormMessage } from '@/screens/ui/form';
 import { serviceRoute } from '@/screens/ui/nav';
 import { notificationCopy, notificationSentence } from '../model/notificationCopy';
-import type { NotificationRow, NotificationRowKind } from '../model/notificationRows';
-
-type Mark = { readonly icon: LucideIcon; readonly color: string };
-
-// The small mark on the sender's circle: an inquiry blue, a report or a measure orange, a chat green, a guide grey. The
-// sentence says the same, so the mark is not read out.
-const inquiry: Mark = { icon: LifeBuoy, color: 'bg-brand-solid text-fg-on-brand' };
-const safety: Mark = { icon: ShieldAlert, color: 'bg-caution-stroke text-layer-default' };
-const chat: Mark = { icon: MessagesSquare, color: 'bg-positive-stroke text-layer-default' };
-const guide: Mark = { icon: Info, color: 'bg-fg-muted text-layer-default' };
-
-const kindMarks: Record<NotificationRowKind, Mark> = {
-  SUPPORT_TICKET_CREATED: inquiry,
-  SUPPORT_TICKET_REPLIED: inquiry,
-  SUPPORT_TICKET_RESOLVED: inquiry,
-  SUPPORT_APPEAL_RESOLVED: inquiry,
-  REPORT_RECEIVED: safety,
-  REPORT_RESOLVED: safety,
-  ENFORCEMENT_APPLIED: safety,
-  ENFORCEMENT_LIFTED: safety,
-  NICKNAME_ENFORCED: safety,
-  NICKNAME_RESTORED: safety,
-  PROFILE_FEEDBACK: guide,
-  CHAT_THREAD_CREATED: chat,
-  UNKNOWN: { ...guide, icon: Bell },
-};
+import type { NotificationRow } from '../model/notificationRows';
+import { kindMarks } from './kindMarks';
 
 export type RowReading = {
   /** The row whose read mark failed. */
@@ -38,9 +13,9 @@ export type RowReading = {
   onRead?: (id: string) => void;
 };
 
-// The rows of the inbox and of the window under the bell (Owner 2026-12-28): who it is from in a circle, the sentence, and
-// when. An unread row has a weak brand face, a dot and a brand-colored time. No boxes and no lines between the rows. A row
-// that opens a page is one link; one that opens nothing yet is a button that marks it read.
+// The rows of the inbox and of the window under the bell (Owner 2026-12-28): what it is about in a circle, the sentence,
+// and when. An unread row has a pale brand face, a dot and a brand-colored time. No boxes and no lines between the rows. A
+// row that opens a page is one link; one that opens nothing yet is a button that marks it read.
 export function NotificationRows({
   rows,
   label,
@@ -62,10 +37,10 @@ export function NotificationRows({
   );
 }
 
-// brand-weak is as dark as the window's own surface in the dark palette, so the window mixes its own.
+// From md the page's column no longer reaches the screen's sides, so an unread face there is a round band of its own.
 const places = {
-  page: { list: '-mx-gutter', row: 'px-gutter', unread: 'bg-brand-weak' },
-  window: { list: '', row: 'px-4', unread: 'bg-brand-stroke/10' },
+  page: { list: '-mx-gutter md:gap-1', item: 'md:rounded-sheet', row: 'px-gutter' },
+  window: { list: '', item: '', row: 'px-5' },
 } as const;
 
 function Row({
@@ -81,31 +56,32 @@ function Row({
 }) {
   const { unread, path, sender, fromMember, at } = row;
   const { name, rest } = notificationSentence(row);
-  const className = `flex w-full items-start gap-3 py-3 text-left focus-visible:focus-ring-inset ${places[place].row}`;
+  const { item, row: sides } = places[place];
+  const className = `flex w-full items-start gap-3.5 py-3 text-left focus-visible:focus-ring-inset ${item} ${sides}`;
   const press = unread ? () => onRead?.(row.id) : undefined;
   const body = (
     <>
-      <SenderMark row={row} />
+      <KindMark row={row} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body-sm break-words text-fg-neutral">
+        <span className="text-body break-words text-fg-neutral">
           {unread ? <span className="sr-only">{notificationCopy.unread} </span> : null}
           {name ? <strong className="font-bold">{name}</strong> : null}
           {rest}
         </span>
-        <span className={`text-label ${unread ? 'font-bold text-fg-brand' : 'text-fg-muted'}`}>
-          {/* The circle draws who it is from; a member is in the sentence. */}
+        <span className={`text-body-sm ${unread ? 'font-bold text-fg-brand' : 'text-fg-muted'}`}>
+          {/* Who it is from is only read out; a member is in the sentence. */}
           {sender && !fromMember ? <span className="sr-only">{sender} · </span> : null}
           {at}
         </span>
       </span>
       <span
         aria-hidden="true"
-        className={`size-2 shrink-0 self-center rounded-full ${unread ? 'bg-brand-stroke' : ''}`}
+        className={`size-2.5 shrink-0 self-center rounded-full ${unread ? 'bg-brand-stroke' : ''}`}
       />
     </>
   );
   return (
-    <li className={unread ? places[place].unread : ''}>
+    <li className={`${item} ${unread ? 'bg-unread-weak' : ''}`}>
       {path ? (
         <Link href={serviceRoute(path)} onClick={press} className={className}>
           {body}
@@ -123,7 +99,7 @@ function Row({
         </button>
       )}
       {failed ? (
-        <div className={`pb-3 ${places[place].row}`}>
+        <div className={`pb-3 ${sides}`}>
           <FormMessage detail={notificationCopy.readFailed.detail}>
             {notificationCopy.readFailed.title}
           </FormMessage>
@@ -133,26 +109,21 @@ function Row({
   );
 }
 
-/** Who sent it: the service and its operators are the bear house, a member the first letter of their nickname. */
-function SenderMark({ row: { kind, sender, fromMember } }: { row: NotificationRow }) {
-  const { icon: Icon, color } = kindMarks[kind];
+/** The picture of the row's kind, or the first letter of the other member's nickname. The sentence says the same. */
+function KindMark({ row: { kind, sender, fromMember } }: { row: NotificationRow }) {
+  const { picture, face } = kindMarks[kind];
   const letter = fromMember && sender ? [...sender][0] : undefined;
   return (
-    <span aria-hidden="true" className="relative mt-0.5 shrink-0">
-      <span
-        className={`flex size-10 items-center justify-center rounded-full ${
-          letter
-            ? 'bg-positive-weak text-body font-bold text-fg-positive'
-            : 'border border-stroke-subtle bg-layer-default'
-        }`}
-      >
-        {letter ?? <span className="brand-mark size-7" />}
-      </span>
-      <span
-        className={`absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full border-2 border-layer-default ${color}`}
-      >
-        <Icon className="size-3" />
-      </span>
+    <span
+      aria-hidden="true"
+      className={`flex size-12 shrink-0 items-center justify-center rounded-full ${face}`}
+    >
+      {letter ? (
+        <span className="text-title-3 font-bold text-fg-on-mark-positive">{letter}</span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- a few KB at its final size; decoded with the words (fe.ds.picture-with-words).
+        <img src={picture.src} alt="" decoding="sync" className="size-8.5" />
+      )}
     </span>
   );
 }

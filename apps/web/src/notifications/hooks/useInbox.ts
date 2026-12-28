@@ -63,6 +63,10 @@ export function useInbox(
     const stops = [feed.onArrival(arrive), feed.onStale(readAgain), feed.onSeen(readAgain)];
     return () => stops.forEach((stop) => stop());
   }, [feed]);
+  // While a mark is on its way the lists take the row as read, so what came on its line then may be counted wrong.
+  useEffect(() => {
+    if (readFailed) readAgain();
+  }, [readFailed]);
 
   async function read(id: string) {
     setReadFailed(undefined);

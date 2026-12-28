@@ -59,10 +59,11 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 | 묶음         | 역할                                                               | 쓰는 곳                                                                     |
 | ------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| 층           | `layer-basement`, `layer-default`, `layer-floating`                | page 바탕 → 그 위 panel·card → 떠 있는 면                                   |
+| 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain` | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕            |
 | 글자         | `fg-neutral`, `fg-muted`, `fg-brand`, `fg-on-brand`                | 본문 → 보조 글자, 강조 글자·링크, 주 행동 위 글자                           |
 | 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                       |
 | 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                        | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                  |
+| 알림         | `unread-weak`, `mark-<뜻>`, `fg-on-mark-positive`                  | 안 읽은 알림의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자                |
 | 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                     |
 | 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                        |
 | 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`, `fg-placeholder` | 그림 위 scrim과 글자, 캡처가 들어갈 자리                                    |
@@ -71,6 +72,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
+- `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
+- `mark-<뜻>`은 알림 종류의 원 바탕이고 그림을 받치는 장식입니다. 문의 `inquiry`, 신고 `report`, 조치 `measure`, 풀림과 대화 `positive`, 닉네임·프로필
+  `profile`입니다. 상태 역할의 옅은 면보다 진해 흰 바탕과 안 읽은 줄 위에서 원이 보입니다.
 - 그림 속 묘사 색(형광펜 표시, 창 단추)은 UI 의미 역할과 이름을 나눕니다. 한 값을 두 쓰임이 나눠 쓰면 한쪽을 고칠 때 다른 화면이
   함께 바뀝니다.
 - 상태 역할은 인증 화면이 처음 보이며 더했습니다. `<상태>`는 막는 상태 `danger`(칸 오류·요청 실패), 막지 않는 주의 `caution`, 통과한
@@ -88,16 +92,18 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 | 앞                                     | 뒤                                | 기준  |
 | -------------------------------------- | --------------------------------- | ----- |
-| `fg-neutral`, `fg-muted`, `fg-brand`   | 세 층                             | 4.5:1 |
+| `fg-neutral`, `fg-muted`, `fg-brand`   | 네 층                             | 4.5:1 |
 | `fg-on-brand`                          | `brand-solid`                     | 4.5:1 |
-| `fg-neutral`, `fg-muted`, `fg-brand`   | `brand-weak`                      | 4.5:1 |
+| `fg-neutral`, `fg-muted`, `fg-brand`   | `brand-weak`, `unread-weak`       | 4.5:1 |
+| `fg-on-mark-positive`                  | `mark-positive`                   | 4.5:1 |
 | `fg-on-annotation`                     | `annotation-marker`               | 4.5:1 |
 | `fg-on-inverse`, `fg-on-inverse-muted` | `layer-inverse`                   | 4.5:1 |
 | `fg-on-media`                          | `media-scrim`                     | 4.5:1 |
 | `fg-placeholder`                       | `placeholder-fill`                | 4.5:1 |
-| `stroke-focus`                         | 세 층                             | 3:1   |
+| `stroke-focus`                         | 네 층                             | 3:1   |
+| `brand-stroke`                         | `unread-weak`                     | 3:1   |
 | `stroke-neutral`, `brand-stroke`       | `layer-default`, `layer-basement` | 3:1   |
-| `fg-<상태>`                            | 세 층, 자기 `<상태>-weak`         | 4.5:1 |
+| `fg-<상태>`                            | 네 층, 자기 `<상태>-weak`         | 4.5:1 |
 | `fg-neutral`                           | 세 `<상태>-weak`                  | 4.5:1 |
 | `fg-on-danger`                         | `danger-solid`                    | 4.5:1 |
 | `<상태>-stroke`                        | `layer-default`, `layer-basement` | 3:1   |
@@ -155,7 +161,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-sheet`(16px). 둥근
   pill은 `rounded-full`입니다.
-- 그림자는 창 틀·카드·떠 있는 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-glow`·
+- 그림자는 창 틀·카드·떠 있는 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-glow`·
   `text-lift`·`text-glow`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus
