@@ -93,6 +93,8 @@ props로 넘깁니다.
 - `components/textLink.ts`(글자 link 모양)는 인증 화면만 씁니다. 네모 checkbox(`Checkbox`), 선택지 묶음(`ChoiceGroup`)과 직접
   그린 선택 창(`Select`)은 운영 화면 form도 쓰므로 `@/screens/ui/form`에 있습니다. 알림 상자에는 문장 속 link 말고 단추나
   link를 두지 않고, 누를 것은 상자 밖에 둡니다(Owner 2026-12-22).
+- 문서에 동의하는 목록(가입의 동의, 재동의)은 둥근 checkbox(`look="round"`)이고, 하나만 켜고 끄는 선택(로그인 유지)은 네모입니다
+  (Owner 2026-12-29).
 
 ## 가입과 비밀번호 찾기 화면
 

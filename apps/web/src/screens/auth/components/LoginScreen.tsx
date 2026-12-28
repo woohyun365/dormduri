@@ -165,7 +165,6 @@ export function LoginScreen({
             inputRef={passwordRef}
           />
           <Checkbox
-            look="round"
             dense
             label={loginCopy.keepSignedIn}
             hint={loginCopy.keepSignedInHint}

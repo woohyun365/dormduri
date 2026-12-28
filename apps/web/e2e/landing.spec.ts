@@ -9,6 +9,7 @@ import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy'
 import { roomHabits } from '@/screens/landing/model/roomHabits';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
 import { noticesCopy } from '@/screens/notices/model/noticeCopy';
+import { questionName } from '@/screens/auth/model/question';
 import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
 
 // A route other than the landing keeps the app document: the default viewport (no viewport-fit=cover)
@@ -383,7 +384,11 @@ test.describe('Landing public experience', () => {
     await page.locator('#hero a[href="/signup"]').click();
     await expect(page).toHaveURL(/\/signup$/);
     await expect(
-      page.getByRole('heading', { level: 1, name: signupEmailCopy.title, exact: true }),
+      page.getByRole('heading', {
+        level: 1,
+        name: questionName(signupEmailCopy.title),
+        exact: true,
+      }),
     ).toBeVisible();
 
     await page.goto('/');
