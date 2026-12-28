@@ -17,8 +17,12 @@ export type NotificationSubjectReader = (
 /** A report line whose name is read for the inbox: its recipient and the report it points at. */
 export type NotificationReportRef = { recipientUserId: string; reportId: string };
 
-/** What the member reported and whom, in the words of their own report list. */
-export type NotificationReportName = { targetType: string; targetLabel: string };
+/** What the member reported and whom, as their own report list has it: no nickname when there is none or they have left. */
+export type NotificationReportName = {
+  targetType: string;
+  targetNickname: string | null;
+  targetWithdrawn: boolean;
+};
 
 /**
  * Reads the names of the recipients' own reports, by report id. A report of another member and a report that is gone are

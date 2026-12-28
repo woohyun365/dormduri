@@ -472,7 +472,10 @@ describe('Notifications integration', () => {
       sender: { type: 'SYSTEM', displayName: '돔두리' },
       payload: { status: 'RECEIVED' },
       subject: null,
-      line: { count: 1, report: { targetType: 'PROFILE', targetLabel: '유저나님' } },
+      line: {
+        count: 1,
+        report: { targetType: 'PROFILE', targetNickname: '유저나', targetWithdrawn: false },
+      },
     });
     expect(JSON.stringify(body)).not.toContain('user-a');
     expect(JSON.stringify(body)).not.toContain('user-b');
