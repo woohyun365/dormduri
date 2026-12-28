@@ -10,7 +10,7 @@ export const reconsentCopy = {
   title: '바뀐 약관을 확인해 주세요',
   description: '계속 이용하려면 다시 동의해 주세요.',
   appliesFrom: (date: string) => `${date}부터 적용`,
-  view: '내용 보기',
+  view: '보기',
   agree: (name: string) => `${name}에 동의합니다`,
   submit: '동의하고 계속',
   submitting: '처리하고 있어요.',

@@ -2,10 +2,11 @@
 
 import { type LegalDocumentResponse, type LegalPendingConsent } from '@repo/legal-contract';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { tallPrimaryButton } from '@/screens/ui/controls';
 import { Bar, LoadAnnouncement, Skeleton } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
-import { FormColumn, formStack } from '@/screens/ui/frame';
+import { formStack } from '@/screens/ui/frame';
+import { pageTitleText } from '@/screens/ui/frame/pageTitleText';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -16,16 +17,12 @@ import {
 } from '../../model/reconsent';
 import { reconsentCopy, reconsentResultCopy } from '../../model/reconsentCopy';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
-import { AuthCardFrame } from '../AuthCardFrame';
+import { AuthColumnFrame } from '../AuthColumnFrame';
 import { Checkbox } from '@/screens/ui/form';
-import { dangerSecondaryButton } from '../dangerSecondaryButton';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { LegalDocumentWindow } from '../LegalDocumentWindow';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
-import { textLink } from '../textLink';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
-
-const item = 'flex flex-col gap-3 rounded-control border border-stroke-subtle bg-layer-default p-4';
 
 /** The consent request: `pending` while it is recorded, `leaving` once it is and the page moves on. */
 export type ReconsentSubmitState = 'idle' | 'pending' | 'leaving';
@@ -49,10 +46,10 @@ export type ReconsentScreenProps = {
   palette?: AuthPalette;
 };
 
-// The reconsent gate (frame A): the documents the member owes, each with its effective date, its whole
-// text and a box to agree; '동의하고 계속' looks off with its reason under it until every box is checked (as the
-// signup's consent step), and pressed then moves the focus to the first box left. Under a rule the only other ways:
-// logging out, and leaving the service in danger words and edge at the same size (Owner 2026-12-09). Without the list
+// The reconsent gate (frame A): the documents the member owes, each one row with a box to agree, its effective date and
+// its whole text to read; '동의하고 계속' looks off with its reason under it until every box is checked (as the
+// signup's consent step), and pressed then moves the focus to the first box left. Under it the only other ways, both in
+// words alone (Owner 2026-12-28): logging out, and leaving the service in danger words. Without the list
 // there is nothing to agree to, so the screen stops at a way to read it again; the ways out stay.
 export function ReconsentScreen({
   documents,
@@ -83,13 +80,18 @@ export function ReconsentScreen({
   const holding = busy || (result !== null && result.waitSeconds > 0);
 
   return (
-    <AuthCardFrame palette={palette}>
-      <FormColumn
-        titleRef={titleRef}
-        title={copy.title}
-        description={copy.description}
-        invite={<OtherWays logout={logout} onLogout={onLogout} />}
-      >
+    <AuthColumnFrame palette={palette}>
+      <div className="flex flex-col gap-1">
+        <h1
+          ref={titleRef}
+          tabIndex={-1}
+          className={`${pageTitleText} max-w-60 text-balance focus:outline-none`}
+        >
+          {copy.title}
+        </h1>
+        <p className="text-body text-fg-muted">{copy.description}</p>
+      </div>
+      <div className="flex flex-col gap-4">
         <LoadAnnouncement
           status={documents.status}
           words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
@@ -122,7 +124,7 @@ export function ReconsentScreen({
                     detail={copy.stale.detail}
                   />
                 ) : null}
-                <ul className="flex flex-col gap-3">
+                <ul className="flex flex-col">
                   {pending.map((consent) => (
                     <ConsentItem
                       key={consent.document.id}
@@ -151,7 +153,7 @@ export function ReconsentScreen({
                     type="submit"
                     aria-disabled={left || holding ? 'true' : undefined}
                     aria-describedby={left ? reasonId : result ? resultId : undefined}
-                    className={primaryButton}
+                    className={tallPrimaryButton}
                   >
                     {result?.kind === 'throttled' ? (
                       <WaitLabel label={copy.submit} seconds={result.waitSeconds} />
@@ -187,7 +189,7 @@ export function ReconsentScreen({
                     titleRef.current?.focus();
                     onRetry();
                   }}
-                  className={primaryButton}
+                  className={tallPrimaryButton}
                 >
                   {copy.loadFailed.retry}
                 </button>
@@ -195,9 +197,10 @@ export function ReconsentScreen({
             )}
           </div>
         </div>
-      </FormColumn>
+        <OtherWays logout={logout} onLogout={onLogout} />
+      </div>
       {reading ? <LegalDocumentWindow document={reading} onClose={() => setReading(null)} /> : null}
-    </AuthCardFrame>
+    </AuthColumnFrame>
   );
 }
 
@@ -208,27 +211,22 @@ const OWED_ROOM = ['terms', 'collection'];
 function OwedPlaces({ line }: { line: (width: string) => ReactNode }) {
   return (
     <div className={formStack}>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col">
         {OWED_ROOM.map((document) => (
-          <div key={document} className={item}>
-            <div className="flex flex-col gap-1">
-              <p className="text-body">{line('w-32')}</p>
-              <p className="text-label">{line('w-24')}</p>
-            </div>
-            <div className="flex min-h-target-min flex-col justify-center text-body-sm">
-              {line('w-44')}
-            </div>
+          <div key={document} className="flex min-h-16 flex-col justify-center gap-0.5 py-2 pl-10">
+            <p className="text-body">{line('w-44')}</p>
+            <p className="text-body-sm">{line('w-32')}</p>
           </div>
         ))}
       </div>
-      <div className="flex min-h-target-primary flex-col items-center justify-center rounded-control border border-stroke-subtle text-body">
+      <div className="flex min-h-control flex-col items-center justify-center rounded-panel text-body">
         {line('w-24')}
       </div>
     </div>
   );
 }
 
-// One owed document: its name and effective date with '내용 보기' (the whole text of the version agreed to), and the box.
+// One owed document: the box with the agreement and the effective date, and '보기' (the whole text of the version agreed to).
 function ConsentItem({
   consent,
   checked,
@@ -246,34 +244,33 @@ function ConsentItem({
 }) {
   const copy = reconsentCopy;
   const { document } = consent;
-  const dateId = useId();
   return (
-    <li className={item}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <p className="text-body font-medium">{document.title}</p>
-          <p id={dateId} className="text-label text-fg-muted">
-            {copy.appliesFrom(formatLegalDate(document.effectiveAt))}
-          </p>
-        </div>
-        <button type="button" onClick={onView} className={`${textLink} shrink-0 text-body-sm`}>
-          {copy.view}
-          <span className="sr-only"> ({document.title})</span>
-        </button>
-      </div>
+    <li className="flex items-center justify-between gap-3">
       <Checkbox
+        look="round"
         label={copy.agree(document.title)}
+        hint={copy.appliesFrom(formatLegalDate(document.effectiveAt))}
         checked={checked}
         disabled={disabled}
         onChange={onCheck}
-        describedBy={dateId}
         inputRef={inputRef}
       />
+      <button
+        type="button"
+        onClick={onView}
+        className={`${wordButton} -mr-3 shrink-0 text-fg-muted`}
+      >
+        {copy.view}
+        <span className="sr-only"> ({document.title})</span>
+      </button>
     </li>
   );
 }
 
-// Under the rule: the ways not to agree. Logging out takes no second press while it runs but keeps the focus; a logout
+const wordButton =
+  'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-bold focus-visible:focus-ring';
+
+// The ways not to agree. Logging out takes no second press while it runs but keeps the focus; a logout
 // that failed says so over the two and keeps the button for another try. Leaving goes to the account deletion screen,
 // which the gate lets a member who owes reconsent open (AU-R156).
 function OtherWays({ logout, onLogout }: { logout: ReconsentLogoutState; onLogout: () => void }) {
@@ -282,16 +279,16 @@ function OtherWays({ logout, onLogout }: { logout: ReconsentLogoutState; onLogou
   return (
     <div className="flex flex-col gap-2">
       {logout === 'failed' ? <FormMessage>{copy.logoutFailed}</FormMessage> : null}
-      <div className="flex gap-2">
+      <div className="flex justify-center gap-1">
         <button
           type="button"
           onClick={pending ? undefined : onLogout}
           aria-disabled={pending ? 'true' : undefined}
-          className={`${secondaryButton} flex-1`}
+          className={`${wordButton} text-fg-muted`}
         >
           {copy.logout}
         </button>
-        <a href={accountPaths.delete} className={`${dangerSecondaryButton} flex-1`}>
+        <a href={accountPaths.delete} className={`${wordButton} text-fg-danger`}>
           {copy.withdraw}
         </a>
       </div>

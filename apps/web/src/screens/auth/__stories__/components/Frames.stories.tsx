@@ -4,13 +4,13 @@ import '@/styles/authFont';
 import { inlineLink, primaryButton } from '@/screens/ui/controls';
 import { FormField, type AuthPalette } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
-import { AuthCardFrame } from '../../components/AuthCardFrame';
+import { AuthColumnFrame } from '../../components/AuthColumnFrame';
 import { AuthSplitFrame } from '../../components/AuthSplitFrame';
 import { StepBar } from '../../components/StepBar';
 
 // The auth frames with a sample column built from the product parts: H (split from lg, one column card
 // from md on a screen at least 600px tall, the bare column below) with the step bar and the service notice,
-// and A (one column card). The screens' own stories (Auth/Page) show their real columns.
+// and A (one column with no card under the service's bar). The screens' own stories (Auth/Page) show their real columns.
 function SampleColumn({ step }: { step?: boolean }) {
   const [email, setEmail] = useState('');
   return (
@@ -50,15 +50,15 @@ function SampleColumn({ step }: { step?: boolean }) {
   );
 }
 
-function FramePreview({ frame, palette }: { frame: 'split' | 'card'; palette: AuthPalette }) {
+function FramePreview({ frame, palette }: { frame: 'split' | 'column'; palette: AuthPalette }) {
   return frame === 'split' ? (
     <AuthSplitFrame notice palette={palette}>
       <SampleColumn step />
     </AuthSplitFrame>
   ) : (
-    <AuthCardFrame palette={palette}>
+    <AuthColumnFrame palette={palette}>
       <SampleColumn />
-    </AuthCardFrame>
+    </AuthColumnFrame>
   );
 }
 
@@ -71,13 +71,13 @@ const meta = {
     docs: {
       description: {
         component:
-          '인증 골격. 글자 H·A는 디자인 탐색 후보의 이름표로 확정 기록·계획과 같습니다. 화면 분할(H): 1024 이상은 왼쪽 form 열과 오른쪽 그림 면, 768~1023은 그림 없는 한 열 카드, 휴대폰 세로는 카드 없는 한 열(높이 600 미만이면 카드 없음, 1024 이상에서 높이 800 미만이면 여백 한 단계 줄임). 한 열 카드(A): 모든 폭 한 열 카드. 열 안은 제품 부품으로 만든 견본입니다.',
+          '인증 골격. 글자 H·A는 디자인 탐색 후보의 이름표로 확정 기록·계획과 같습니다. 화면 분할(H): 1024 이상은 왼쪽 form 열과 오른쪽 그림 면, 768~1023은 그림 없는 한 열 카드, 휴대폰 세로는 카드 없는 한 열(높이 600 미만이면 카드 없음, 1024 이상에서 높이 800 미만이면 여백 한 단계 줄임). 한 열(A): 서비스 상단 막대 아래 카드 없는 한 열. 열 안은 제품 부품으로 만든 견본입니다.',
       },
     },
   },
   args: { frame: 'split', palette: 'dark' },
   argTypes: {
-    frame: { control: 'radio', options: ['split', 'card'] },
+    frame: { control: 'radio', options: ['split', 'column'] },
     palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
   },
 } satisfies Meta<typeof FramePreview>;
@@ -87,8 +87,8 @@ type Story = StoryObj<typeof meta>;
 
 export const SplitDark: Story = { name: '화면 분할(H) · dark' };
 export const SplitLight: Story = { name: '화면 분할(H) · light', args: { palette: 'light' } };
-export const CardDark: Story = { name: '한 열 카드(A) · dark', args: { frame: 'card' } };
-export const CardLight: Story = {
-  name: '한 열 카드(A) · light',
-  args: { frame: 'card', palette: 'light' },
+export const ColumnDark: Story = { name: '한 열(A) · dark', args: { frame: 'column' } };
+export const ColumnLight: Story = {
+  name: '한 열(A) · light',
+  args: { frame: 'column', palette: 'light' },
 };
