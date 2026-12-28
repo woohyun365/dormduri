@@ -1,5 +1,3 @@
-import type { ComponentProps } from 'react';
-
 // The one name the logo reads as. Tests import it instead of pinning the letters.
 export const brandName = '돔두리';
 
@@ -11,23 +9,29 @@ const sizes = {
   lg: { markClass: 'size-10', letteringClass: 'h-12' },
 } satisfies Record<BrandLogoSize, { markClass: string; letteringClass: string }>;
 
+// The bear-house mark: made by the Owner with ChatGPT image generation (GPT-6 High) on 2026-10-23 and 24, an original bear
+// with no school mascot, name or colors. The files in art/ are smaller copies of the Owner's originals, the white cut for
+// dark surfaces. The style sheet draws them (styles/brandMark.generated.css): the color cut stands in the sheet itself, so
+// it is there with the first word of the page and no screen, the error screens included, asks for a file.
+const marks = { color: 'brand-mark', white: 'brand-mark-on-dark' } as const;
+
+export type BrandLogoTone = keyof typeof marks;
+
 // The service logo: the mark, then the hand-drawn 돔두리 over dormduri. The mark is decorative and the
 // lettering carries the one name, 돔두리 (the Latin line spells the same name). 돔 and the Latin line take
-// the brand color, 두리 the surrounding text color, so the logo follows the palette it sits in. The caller gives
-// the mark's picture: `OptimizedBrandLogo` its optimized sizes, the error screens the file itself (no next/image code).
+// the brand color, 두리 the surrounding text color, so the logo follows the palette it sits in.
 // The user host's static pages copy this file's SVG (infra/user-host/scripts/static-page-sources.json).
-export function BrandLogoDrawing({
-  mark,
+export function BrandLogo({
+  tone = 'color',
   size = 'md',
 }: {
-  mark: ComponentProps<'img'>;
+  tone?: BrandLogoTone;
   size?: BrandLogoSize;
 }) {
   const { markClass, letteringClass } = sizes[size];
   return (
     <span className="flex shrink-0 items-center gap-2">
-      {/* eslint-disable-next-line @next/next/no-img-element -- the caller passes the optimized src and srcset of getImageProps, or a file on purpose. */}
-      <img {...mark} alt="" className={markClass} />
+      <span aria-hidden="true" className={`${marks[tone]} ${markClass}`} />
       <BrandLettering className={`${letteringClass} w-auto`} />
     </span>
   );

@@ -1,24 +1,8 @@
 import { render, screen } from '@testing-library/react';
-import type { ImgHTMLAttributes } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { BrandLogo, brandName } from './index';
 
-type ImageSource = string | { src: string };
-const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
-
-vi.mock('next/image', () => ({
-  default: ({
-    src,
-    alt,
-    className,
-  }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { src: ImageSource }) => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={srcOf(src)} alt={alt} className={className} />
-  ),
-  getImageProps: ({ src, alt }: { src: ImageSource; alt: string }) => ({
-    props: { src: srcOf(src), alt },
-  }),
-}));
+const markOf = (container: HTMLElement) => container.querySelector('svg')?.previousElementSibling;
 
 describe('BrandLogo', () => {
   it('reads as one name, the brand name, with the mark left out of the accessibility tree', () => {
@@ -26,26 +10,28 @@ describe('BrandLogo', () => {
 
     expect(screen.getAllByRole('img')).toHaveLength(1);
     expect(screen.getByRole('img', { name: brandName }).tagName.toLowerCase()).toBe('svg');
-    const mark = container.querySelector('img');
-    expect(mark).toHaveAttribute('alt', '');
+    expect(markOf(container)).toHaveAttribute('aria-hidden', 'true');
+    // The style sheet draws the mark, so the logo asks for no picture that could come after the words.
+    expect(container.querySelector('img')).toBeNull();
     expect(container).not.toHaveTextContent(/\S/);
   });
 
   it('picks the mark cut by tone: the color cut by default, the white cut for dark surfaces', () => {
     const { container, rerender } = render(<BrandLogo />);
-    expect(container.querySelector('img')?.getAttribute('src')).toMatch(/logo-mark\.png/);
+    expect(markOf(container)).toHaveClass('brand-mark');
 
     rerender(<BrandLogo tone="white" />);
-    expect(container.querySelector('img')?.getAttribute('src')).toMatch(/logo-mark-white\.png/);
+    expect(markOf(container)).toHaveClass('brand-mark-on-dark');
+    expect(markOf(container)).not.toHaveClass('brand-mark');
   });
 
   it('draws the header size by default and the footer size with size lg', () => {
     const { container, rerender } = render(<BrandLogo />);
-    expect(container.querySelector('img')).toHaveClass('size-7');
+    expect(markOf(container)).toHaveClass('size-7');
     expect(container.querySelector('svg')).toHaveClass('h-8');
 
     rerender(<BrandLogo size="lg" />);
-    expect(container.querySelector('img')).toHaveClass('size-10');
+    expect(markOf(container)).toHaveClass('size-10');
     expect(container.querySelector('svg')).toHaveClass('h-12');
   });
 

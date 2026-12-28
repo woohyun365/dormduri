@@ -96,7 +96,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 
 ## 불러오는 동안
 
-자료를 읽는 화면은 스켈레톤을 씁니다([fe.ds.loading-skeleton](../../../../docs/architecture/decisions/fe.md#fedsloading-skeleton)). 단추를
+자료를 읽는 화면은 스켈레톤을 쓰고, 비어 있을 수 있는 목록은 비워 두었다가 작은 원을 보입니다([fe.ds.loading-skeleton](../../../../docs/architecture/decisions/fe.md#fedsloading-skeleton)). 단추를
 누른 뒤의 처리 중 표시는 그 단추가 하고, 여기에 들지 않습니다.
 
 - 상자 단위로 비움: 카드나 목록 묶음 안에 읽어 와야 할 값이 하나라도 있으면 그 상자의 글·아이콘·화살표를 줄 이름과 단추 글까지 모두
@@ -107,6 +107,10 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 부품: `@/screens/ui/feedback`의 `Skeleton`(화면 읽기 프로그램에서 숨긴 빈 상자) 안에 `WordsBar`(아는 글의 자리. 그 글과 같은 폭과 줄
   수), `Bar`(모르는 값 한 줄), `Spot`(둥근 아이콘·아바타), `ButtonBar`(단추)를 둡니다. 목록은 `@/screens/ui/list`의 `ListSkeleton`과
   `BlankRow`입니다. 막대가 올 글과 같은 줄·간격에 서야 내용이 와도 화면이 밀리지 않습니다.
+- 비어 있을 수 있는 목록: 답이 없으면 `EmptyState`를 보이는 목록(알림함, 내 문의, 공지, 신고·조치 기록, 차단 목록)은 막대도 상자도 그리지 않고 `WaitingMark`를
+  둡니다. 0.5초까지는 비어 있고, 넘기면 빈 안내의 아이콘 자리에 원이 돕니다. 답이 와야 있을지 아는 것(알림함의 탭)도 목록과 함께 놓습니다. 늘 내용이 있는 목록(자주
+  묻는 질문)과 줄 수를 아는 목록(시즌 안의 기록), 기록 하나를 여는 화면은 막대입니다. `ui/feedback/WaitingMark.test.ts`가 `EmptyState`와 막대를 함께 쓰는 파일을
+  막고, 둘 다 맞는 화면은 까닭과 함께 그 목록에 적습니다.
 - 줄 수: 알면(기록 수) 그만큼, 모르면 흔한 만큼 둡니다. 길이를 읽기만 아는 상자(회원이 쓴 글, 끝난 신고의 결과) 아래의 칸 이름은 내용이 올 때
   밀릴 수 있습니다. `e2e/storybook/loading-layout.storybook.ts`가 읽기 전후의 같은 글이 같은 높이에 있는지 보고, 밀릴 수 있는 화면은
   얼마까지인지 그 목록에 적습니다. 새 화면은 그 목록에 더합니다.
@@ -170,6 +174,19 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   적혔는지 봅니다. 새 화면은 그 표에 더합니다. 새로 읽지 못했을 때와 다시 불러오는 동안
   안내와 앞 값이 함께 남는지도 그 표의 화면마다 봅니다. 지우는 때, 다른 회원에게 보이지 않는 것, 확인 전의 누름도 이 test가 봅니다. `usePageRead`를 거치지 않고
   `afterSkeleton`을 쓰는 읽기는 기억을 쓰거나 그 까닭을 적습니다. 장면마다 빈 자리가 없는 것은 `e2e/reopened-pages.spec.ts`가 봅니다.
+
+## 그림
+
+처음 보이는 자리의 그림은 글자와 같은 장면에 나와야 합니다([fe.ds.picture-with-words](../../../../docs/architecture/decisions/fe.md#fedspicture-with-words)). 한
+장면 늦으면 새로고침과 화면 이동마다 깜빡입니다.
+
+- 큰 그림: `<img>`에 `decoding="sync"`와 `fetchPriority="high"`를 줍니다. `next/image`의 `Image`는 기본이 `async`라 저장된 그림도 한 장면 늦으므로,
+  `getImageProps`로 주소를 얻어 직접 그립니다. 카드 그림은 `ui/frame/PictureCard`가 합니다.
+- 어떤 폭에서만 보이는 그림: `<picture>`의 `<source media>`에만 주소를 두고 `<img>`에는 빈 그림을 둡니다. 보이지 않는 폭에서 받지 않습니다(`auth/components/ArtPanel`).
+- 스크롤해야 보이는 그림은 `next/image` 기본대로 둡니다.
+- 로고: 곰은 전역 style의 `brand-mark`(어두운 면은 `brand-mark-on-dark`)이고 `BrandLogo`가 씁니다. 화면이 로고 파일을 따로 읽지 않습니다. `ui/brand/art`의 원본을
+  바꾸면 `apps/web`에서 `node scripts/build-brand-mark.mjs`로 style을 다시 만듭니다. `src/styles/brandMark.test.ts`가 원본과 견줍니다.
+- 확인: 화면 배율 2로 봅니다. 배율 1에서는 거의 드러나지 않습니다.
 
 ## 뒤로 가기
 

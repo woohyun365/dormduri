@@ -411,6 +411,32 @@
   }
 }
 
+/* The mark of a list that may turn out empty (screens/ui/feedback/WaitingMark.tsx): the same wait, then it turns instead of
+   glowing until the read ends. Reduced motion leaves it standing. */
+@keyframes skeleton-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+[data-skeleton='ring'] {
+  opacity: 1;
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both,
+      skeleton-turn 1s linear infinite;
+  }
+}
+
+@utility skeleton-ring {
+  display: block;
+  border: 0.15rem solid color-mix(in oklab, var(--color-fg-neutral) 22%, transparent);
+  border-top-color: var(--color-fg-muted);
+  border-radius: 50%;
+}
+
 @utility skeleton-spot {
   display: block;
   background-color: color-mix(in oklab, var(--color-fg-neutral) 22%, transparent);

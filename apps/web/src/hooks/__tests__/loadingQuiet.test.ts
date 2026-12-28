@@ -21,6 +21,7 @@ describe('the wait of a quick read', () => {
 
   it.each([
     ['the bars and spots', '[data-skeleton] {', 3],
+    ['the mark of a list that may be empty', "[data-skeleton='ring'] {", 2],
     ['the list before', '@utility dim-late {', 1],
   ])('is what %s wait', (_what, start, times) => {
     expect(rule(start).match(/var\(--loading-quiet\)/g)).toHaveLength(times);
