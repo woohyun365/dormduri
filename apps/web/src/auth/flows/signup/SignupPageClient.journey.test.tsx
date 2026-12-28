@@ -97,10 +97,13 @@ describe('SignupPageClient journey watch', () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
-  it('watches the page when the check cannot tell whether the visitor is signed in', () => {
-    sessionIs('unavailable');
-    render(<SignupPageClient />);
+  it('watches the page from the answer on, when the check has it only after a wait', () => {
+    sessionIs('loading');
+    const { rerender } = render(<SignupPageClient />);
+    expect(mockWatch).not.toHaveBeenCalled();
 
+    sessionIs('unauthenticated');
+    rerender(<SignupPageClient />);
     expect(watched().entered()).toBe('signup_email_verification_entered');
   });
 });

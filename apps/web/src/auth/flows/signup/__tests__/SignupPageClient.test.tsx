@@ -771,14 +771,9 @@ describe('SignupPageClient', () => {
   });
 
   describe('session and leaving', () => {
-    it('lets a new member start while the login state is checked, and when it cannot be', () => {
+    it('lets a new member start while the login state is checked, however long that takes', () => {
       sessionIs('loading');
-      const { rerender } = render(<SignupPageClient />);
-      expect(field(emailCodeCopy.emailLabel)).toBeEnabled();
-
-      sessionIs('unavailable');
-      rerender(<SignupPageClient />);
-      expect(screen.getByText(sessionNoticeCopy.unavailable)).toBeInTheDocument();
+      render(<SignupPageClient />);
       expect(field(emailCodeCopy.emailLabel)).toBeEnabled();
     });
 

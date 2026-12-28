@@ -12,7 +12,7 @@ const sessionIs = (restriction: AccountRestriction | undefined, reconsentRequire
     status: 'authenticated',
     reconsentRequired,
     ...(restriction ? { restriction } : {}),
-    retry: vi.fn(),
+    resume: vi.fn(),
   }) as unknown as ReturnType<typeof useAuthSession>;
 const banned = { status: 'BANNED' } as const;
 

@@ -22,7 +22,6 @@ import {
   type DeleteAccountFocusTarget,
 } from '@/screens/account/delete';
 import { loginPathFor, RESTRICTED_PATH, type SubmitFailure } from '@/screens/auth';
-import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 
 const PATH = accountPaths.delete;
@@ -105,7 +104,10 @@ export default function AccountDeletePageClient() {
     setConfirming(false);
     if (!failed || failed.kind === 'gone') {
       setDone(true);
-    } else if (failed.kind === 'wrong-password') {
+      return;
+    }
+    session.resume();
+    if (failed.kind === 'wrong-password') {
       setError(deleteCopy.wrongPassword);
       askFocus('password');
     } else if (failed.kind === 'season-blocked') {
@@ -123,9 +125,6 @@ export default function AccountDeletePageClient() {
 
   if (done) return <DeleteAccountDoneScreen onHome={leaveForLanding} />;
   if (leaving && !confirming) return null;
-  if (page.view === 'recovery') {
-    return <SessionRecoveryScreen check={page.recovery} onRetry={page.retry} />;
-  }
   return (
     <DeleteAccountScreen
       password={password}

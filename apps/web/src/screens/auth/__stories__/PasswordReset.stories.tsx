@@ -26,7 +26,6 @@ function emailStep({ code, ...props }: Partial<Omit<EmailProps, 'code'>> & { cod
       email={email}
       onEmailChange={fn()}
       restarted={false}
-      sessionUnavailable={false}
       redirecting={false}
       onRequestCode={fn()}
       onVerifyCode={fn()}
@@ -141,10 +140,6 @@ export const EmailRestartedLight: Story = {
   ...EmailRestarted,
   name: '1 학교 이메일 · 인증 만료로 되돌아옴 · light',
   args: { ...EmailRestarted.args, palette: 'light' },
-};
-export const EmailSessionUnavailable: Story = {
-  name: '1 학교 이메일 · 로그인 상태 확인 실패',
-  args: { children: emailStep({ email: '', sessionUnavailable: true }) },
 };
 export const EmailRedirecting: Story = {
   name: '1 학교 이메일 · 로그인한 회원을 보내는 중',

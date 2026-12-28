@@ -20,9 +20,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }

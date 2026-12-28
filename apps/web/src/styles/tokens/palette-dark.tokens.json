@@ -261,6 +261,9 @@
     "layer-inverse": {
       "$value": "{primitive.color.dark.night.1000}"
     },
+    "layer-notice": {
+      "$value": "{primitive.color.dark.night.800}"
+    },
     "fg-on-inverse": {
       "$value": "{primitive.color.dark.night.50}"
     },

@@ -1,9 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi } from '@/auth/api';
-import { AUTH_SESSION_CHECK_TIMEOUT_MS, useAuthSession } from '../useAuthSession';
+import { authApi } from '@/auth/api/client';
+import { useAuthSession } from '../useAuthSession';
 
-vi.mock('@/auth/api', () => ({
+vi.mock('@/auth/api/client', () => ({
   authApi: {
     resolveSession: vi.fn(),
   },
@@ -55,78 +55,72 @@ describe('useAuthSession', () => {
     expect(result.current.status).toBe('unauthenticated');
   });
 
-  it('session API 실패는 raw error를 노출하지 않고 unavailable로 처리한다', async () => {
-    mockResolveSession.mockRejectedValue(new Error('raw upstream stack'));
-
-    const { result } = renderHook(() => useAuthSession());
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    expect(result.current.user).toBeNull();
-    expect(result.current).toMatchObject({
-      status: 'unavailable',
-      code: 'AUTH_SESSION_UNAVAILABLE',
-    });
-  });
-
-  it('session 확인 timeout은 로그아웃 상태가 아니라 unavailable로 수렴한다', async () => {
+  it('답을 받지 못한 확인은 알리지 않고, 답할 때까지 뒤에서 다시 한다', async () => {
     vi.useFakeTimers();
-    mockResolveSession.mockImplementation(
-      (signal) =>
-        new Promise((_resolve, reject) => {
-          signal?.addEventListener('abort', () =>
-            reject(new DOMException('aborted', 'AbortError')),
-          );
-        }),
-    );
-
-    const { result } = renderHook(() => useAuthSession());
-
-    expect(result.current.isLoading).toBe(true);
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    await act(async () => {
-      vi.advanceTimersByTime(AUTH_SESSION_CHECK_TIMEOUT_MS);
-    });
-
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current).toMatchObject({
-      user: null,
-      status: 'unavailable',
-      code: 'AUTH_SESSION_UNAVAILABLE',
-    });
-  });
-
-  it('unmount cleanup은 진행 중인 session resolve를 abort한다', () => {
-    let capturedSignal: AbortSignal | undefined;
-    mockResolveSession.mockImplementation((signal) => {
-      capturedSignal = signal;
-      return new Promise(() => undefined);
-    });
-
-    const { unmount } = renderHook(() => useAuthSession());
-    expect(capturedSignal?.aborted).toBe(false);
-
-    unmount();
-
-    expect(capturedSignal?.aborted).toBe(true);
-  });
-
-  it('retry는 unavailable 상태를 loading으로 되돌리고 session을 다시 확인한다', async () => {
     mockResolveSession
+      .mockRejectedValueOnce(new Error('raw upstream stack'))
       .mockResolvedValueOnce({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' })
       .mockResolvedValueOnce({ status: 'authenticated', user: sessionUser });
 
     const { result } = renderHook(() => useAuthSession());
-    await waitFor(() => expect(result.current.status).toBe('unavailable'));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(mockResolveSession).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ user: null, status: 'loading', isLoading: true });
+    expect(JSON.stringify(result.current)).not.toContain('raw upstream stack');
 
-    act(() => result.current.retry());
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(mockResolveSession).toHaveBeenCalledTimes(3);
+    expect(result.current).toMatchObject({ user: sessionUser, status: 'authenticated' });
+  });
 
-    expect(result.current.status).toBe('loading');
+  it('오래 답이 없어도 로그아웃 상태로 보지 않는다', async () => {
+    vi.useFakeTimers();
+    mockResolveSession.mockImplementation(() => new Promise(() => undefined));
+
+    const { result } = renderHook(() => useAuthSession());
+    await act(() => vi.advanceTimersByTimeAsync(300_000));
+
+    expect(result.current).toMatchObject({ user: null, status: 'loading' });
+  });
+
+  it('화면을 닫아도 보낸 확인은 끊지 않고, 다음 화면이 그 답을 듣는다', async () => {
+    let answer: (value: { status: 'authenticated'; user: typeof sessionUser }) => void = () =>
+      undefined;
+    let capturedSignal: AbortSignal | undefined;
+    mockResolveSession.mockImplementation((signal) => {
+      capturedSignal = signal;
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    });
+
+    const first = renderHook(() => useAuthSession());
+    await act(async () => undefined);
+    first.unmount();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    const { result } = renderHook(() => useAuthSession());
+    await act(async () => answer({ status: 'authenticated', user: sessionUser }));
+    expect(result.current.status).toBe('authenticated');
+    expect(mockResolveSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('resume은 cancel이 답을 듣기 전에 끊은 확인만 다시 한다', async () => {
+    mockResolveSession
+      .mockImplementationOnce(() => new Promise(() => undefined))
+      .mockResolvedValue({ status: 'authenticated', user: sessionUser });
+
+    const { result } = renderHook(() => useAuthSession());
+    await act(async () => undefined);
+    act(() => result.current.cancel());
+    act(() => result.current.resume());
     await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    expect(mockResolveSession).toHaveBeenCalledTimes(2);
+
+    act(() => result.current.cancel());
+    act(() => result.current.resume());
+    await act(async () => undefined);
+    expect(result.current.status).toBe('authenticated');
     expect(mockResolveSession).toHaveBeenCalledTimes(2);
   });
 

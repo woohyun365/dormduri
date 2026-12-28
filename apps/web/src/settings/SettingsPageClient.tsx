@@ -46,8 +46,7 @@ export default function SettingsPageClient() {
     else {
       setLogout('failed');
       allowRecord();
-      // The check it cut never answered, and the page still waits for it.
-      if (session.status === 'loading') session.retry();
+      session.resume();
     }
   }
 

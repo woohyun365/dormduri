@@ -191,10 +191,9 @@ describe('FindEmailPageClient', () => {
     expect(field(copy.label)).toBeDisabled();
   });
 
-  it('works while the login state cannot be confirmed, and says so', async () => {
-    sessionIs('unavailable');
+  it('works while the login state is not confirmed', async () => {
+    sessionIs('loading');
     render(<FindEmailPageClient />);
-    expect(screen.getByText(sessionNoticeCopy.unavailable)).toBeInTheDocument();
     await askForCode();
     expect(title()).toHaveTextContent(copy.codeTitle);
   });

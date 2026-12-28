@@ -27,8 +27,6 @@ export type LoginScreenProps = {
   uiError: LoginUiErrorState | null;
   /** A notice the login address carries (the password was reset). */
   routeStatus: LoginRouteStatus | null;
-  /** The login state could not be confirmed; the form works either way. */
-  sessionUnavailable: boolean;
   submitting: boolean;
   /** Logged in (or already signed in) and on the way to the arrival screen. */
   redirecting: boolean;
@@ -57,8 +55,7 @@ export type LoginScreenProps = {
 // try again a little later and rests the button for the service's short wait without a count (Owner
 // 2026-12-12). A suspended or banned account (told only after the right password, by an API that makes no restricted
 // session) says so with the inquiry address, in the same box as a failed login. A server or network failure keeps what was typed and the button stays
-// on for another try. The login state that could not be confirmed is one caution line with no retry (Owner
-// 2026-12-09) in the caution box, at the place the changed-password notice shows in the success box (Owner
+// on for another try. The changed-password notice shows in the success box above the form (Owner
 // 2026-12-12). Under the button only links follow, find password and the help center first and signup last, so that a
 // tap that misses the button does not open signup (Owner 2026-12-21). The independent-service notice and the legal
 // links sit under the column.
@@ -68,7 +65,6 @@ export function LoginScreen({
   fieldErrors,
   uiError,
   routeStatus,
-  sessionUnavailable,
   submitting,
   redirecting,
   locked,
@@ -153,9 +149,6 @@ export function LoginScreen({
           aria-busy={pending ? 'true' : undefined}
           className={formStack}
         >
-          {sessionUnavailable ? (
-            <Callout tone="caution" role="status" title={loginCopy.sessionUnavailable} />
-          ) : null}
           {routeStatus && !uiError ? (
             <Callout
               tone="positive"

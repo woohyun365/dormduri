@@ -43,7 +43,6 @@ function emailStep({ code, ...props }: Partial<Omit<EmailProps, 'code'>> & { cod
       verified={false}
       onNext={fn()}
       returned={null}
-      sessionUnavailable={false}
       redirecting={false}
       onRequestCode={fn()}
       onVerifyCode={fn()}
@@ -248,10 +247,6 @@ export const EmailNotInvited: Story = {
 export const EmailNotInvitedReturned: Story = {
   name: '1 학교 이메일 · 가입 완료 때 초대 밖으로 되돌아옴',
   args: { children: emailStep({ returned: 'not-invited' }) },
-};
-export const EmailSessionUnavailable: Story = {
-  name: '1 학교 이메일 · 로그인 상태 확인 실패',
-  args: { children: emailStep({ email: '', sessionUnavailable: true }) },
 };
 
 export const Consent: Story = {

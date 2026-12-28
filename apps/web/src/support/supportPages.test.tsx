@@ -37,7 +37,7 @@ const sessionIs = (
     status,
     reconsentRequired,
     ...(restriction ? { restriction } : {}),
-    retry: retrySession,
+    resume: retrySession,
   } as unknown as Session);
 /** A page whose own check has not answered, with what the page before it was told. */
 const checking = (lastRestriction?: Session['restriction']) =>
@@ -45,7 +45,7 @@ const checking = (lastRestriction?: Session['restriction']) =>
     status: 'loading',
     reconsentRequired: false,
     ...(lastRestriction ? { lastRestriction } : {}),
-    retry: retrySession,
+    resume: retrySession,
   } as unknown as Session);
 const suspended = { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' } as const;
 
@@ -154,13 +154,14 @@ describe('the help center home', () => {
     expect(calls.map(({ call }) => call)).toEqual([FAQ, FAQ]);
   });
 
-  it('keeps the page and checks the session again when the check failed', async () => {
-    sessionIs('unavailable');
-    stubBff({ [FAQ]: [faqs] });
+  it('keeps the page and reads no inquiries while the check has not answered', async () => {
+    sessionIs('loading');
+    const calls = stubBff({ [FAQ]: [faqs] });
     render(<SupportHomePageClient mayBeSignedIn />);
     expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
-    fireEvent.click(button('다시 불러오기'));
-    expect(retrySession).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(calls.map(({ call }) => call)).toEqual([FAQ]);
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('turns into the signed-out page when the session ended under it', async () => {
@@ -187,7 +188,7 @@ describe('the help center home', () => {
 
   it('reads the FAQ again after a failed read', async () => {
     sessionIs('unauthenticated');
-    stubBff({ [FAQ]: [offline, faqs] });
+    stubBff({ [FAQ]: [refused(500, 'X'), faqs] });
     render(<FaqPageClient mayBeSignedIn={false} />);
     fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
     expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
@@ -397,7 +398,7 @@ describe('one inquiry', () => {
   // The record is read once the inquiry was: its box stays blank, the kind it already knows included, until then.
   it.each([
     ['the record', ok({ report: appealedReport }), '프로필 · 룸메 후보 신고'],
-    ['only its kind when that read fails', offline, '신고 처리 결과'],
+    ['only its kind when that read fails', refused(500, 'X'), '신고 처리 결과'],
   ])('shows nothing of what an appeal is about until it can show %s', async (_name, last, text) => {
     const appeal = {
       ...ticket('t1'),
@@ -411,12 +412,7 @@ describe('one inquiry', () => {
     });
     const calls = stubBff({
       [DETAIL]: [ok({ ticket: appeal, messages: [message('m1', '처음 글')] })],
-      'GET /api/reports/r3': [
-        held.then(() => {
-          if (last === offline) throw new TypeError(offline);
-          return last;
-        }) as Promise<typeof faqs>,
-      ],
+      'GET /api/reports/r3': [held.then(() => last)],
     });
     render(<InquiryDetailPageClient id="t1" justSent={false} />);
     await screen.findByText('처음 글');
@@ -494,14 +490,12 @@ describe('one inquiry', () => {
   it('says the connection is slow, then failed, and reads again', async () => {
     vi.useFakeTimers();
     try {
-      let fail = (_: unknown) => {};
-      stubBff({
-        [DETAIL]: [new Promise((_resolve, reject) => (fail = reject)), detail()],
-      });
+      let fail = (_: ReturnType<typeof refused>) => {};
+      stubBff({ [DETAIL]: [new Promise((resolve) => (fail = resolve)), detail()] });
       render(<InquiryDetailPageClient id="t1" justSent={false} />);
       await act(() => vi.advanceTimersByTimeAsync(5_000));
       expect(screen.getByText('문의를 불러오는 데 시간이 걸리고 있어요.')).toBeInTheDocument();
-      await act(async () => fail(new TypeError('offline')));
+      await act(async () => fail(refused(500, 'X')));
       fireEvent.click(button('다시 불러오기'));
       await act(() => vi.advanceTimersByTimeAsync(0));
       expect(screen.getByText('처음 글')).toBeVisible();

@@ -11,15 +11,18 @@ type Body = Record<string, unknown> & { retryAfterSeconds?: number };
 // (./session-renewal.ts).
 export const reconsentApi = {
   getPending: (signal?: AbortSignal): Promise<AccountResult<LegalPendingConsent[]>> =>
-    withSessionRenewal(async () => {
-      const { status, data, retryAfterSeconds } = await requestJson<Body>(
-        '/api/legal/consents/pending',
-        { method: 'GET', cache: 'no-store', signal },
-      );
-      if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
-      const parsed = legalPendingConsentsResponseSchema.safeParse(data);
-      return parsed.success ? { ok: true, data: parsed.data.pending } : invalidAnswer;
-    }, signal),
+    withSessionRenewal(
+      async () => {
+        const { status, data, retryAfterSeconds } = await requestJson<Body>(
+          '/api/legal/consents/pending',
+          { method: 'GET', cache: 'no-store', signal },
+        );
+        if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
+        const parsed = legalPendingConsentsResponseSchema.safeParse(data);
+        return parsed.success ? { ok: true, data: parsed.data.pending } : invalidAnswer;
+      },
+      { signal, waits: true },
+    ),
 
   record: (documentVersionIds: readonly string[]): Promise<AccountResult<LegalPendingConsent[]>> =>
     withSessionRenewal(async () => {

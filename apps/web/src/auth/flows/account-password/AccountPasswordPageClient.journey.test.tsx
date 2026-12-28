@@ -51,9 +51,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
         : null,
     status,
     isLoading: status === 'loading',
-    code: status === 'unavailable' ? 'AUTH_SESSION_UNAVAILABLE' : undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
   });
 }

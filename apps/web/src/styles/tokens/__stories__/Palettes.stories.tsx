@@ -29,7 +29,10 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
   { title: '선', roles: ['stroke-neutral', 'stroke-subtle', 'stroke-focus'] },
   { title: '주 행동', roles: ['brand-solid', 'brand-weak', 'brand-stroke', 'fg-on-brand'] },
   { title: '형광펜 표시', roles: ['annotation-marker', 'fg-on-annotation'] },
-  { title: '반전 띠', roles: ['layer-inverse', 'fg-on-inverse', 'fg-on-inverse-muted'] },
+  {
+    title: '반전 띠',
+    roles: ['layer-inverse', 'layer-notice', 'fg-on-inverse', 'fg-on-inverse-muted'],
+  },
   {
     title: '사진·빈 자리',
     roles: ['media-scrim', 'fg-on-media', 'placeholder-fill', 'fg-placeholder'],
@@ -71,6 +74,7 @@ const swatchClassName: Record<string, string> = {
   'annotation-marker': 'bg-annotation-marker',
   'fg-on-annotation': 'bg-fg-on-annotation',
   'layer-inverse': 'bg-layer-inverse',
+  'layer-notice': 'bg-layer-notice',
   'fg-on-inverse': 'bg-fg-on-inverse',
   'fg-on-inverse-muted': 'bg-fg-on-inverse-muted',
   'media-scrim': 'bg-media-scrim',
@@ -113,6 +117,8 @@ const contrastPairs: Array<[string, string, number]> = [
   ['fg-brand', 'brand-weak', 4.5],
   ['fg-on-inverse', 'layer-inverse', 4.5],
   ['fg-on-inverse-muted', 'layer-inverse', 4.5],
+  ['fg-on-inverse', 'layer-notice', 4.5],
+  ['fg-on-inverse-muted', 'layer-notice', 4.5],
   ['fg-on-media', 'media-scrim', 4.5],
   ['fg-placeholder', 'placeholder-fill', 4.5],
   ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>

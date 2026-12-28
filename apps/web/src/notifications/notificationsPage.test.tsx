@@ -23,7 +23,7 @@ const sessionIs = (status: Session['status']) =>
   vi.mocked(useAuthSession).mockReturnValue({
     status,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
   } as unknown as Session);
 
 const LIST = 'GET /api/notifications?filter=ALL';

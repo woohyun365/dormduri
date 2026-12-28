@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountApi, authApi } from '@/auth/api';
+import { cutSessionCheck } from '@/auth/api/session-check';
 import { dropMemory } from '@/auth/pageMemory';
 import AccountDevicesPageClient from '@/auth/flows/account-devices/AccountDevicesPageClient';
 import NoticeDetailPageClient from '@/notices/NoticeDetailPageClient';
@@ -40,6 +41,8 @@ vi.mock('next/navigation', async (importOriginal) => ({
 
 const SESSION = 'POST /api/auth/session/resolve';
 const ME = 'GET /api/users/me';
+/** The service itself failed, unlike a connection that is gone (@/connection). */
+const FAILED = { status: 500, body: {} } as const;
 
 // What a page opened again shows first (fe.state.last-value-first, Owner 2026-12-26): its last values, or its blank places
 // when they may not be shown before the session is checked (AU-R76).
@@ -262,6 +265,7 @@ async function shownFirst() {
   await settle();
   const shown = shows('곰두리');
   unmount();
+  cutSessionCheck();
   bff.usual(SESSION);
   return shown;
 }
@@ -405,6 +409,7 @@ describe('a member of a computer others use too', () => {
       if (shows(words)) files.push(file);
       unmount();
     }
+    cutSessionCheck();
     return files;
   };
   /** Opens one page whose check answers this. */
@@ -508,7 +513,7 @@ describe('a press on values not checked yet', () => {
 describe('a read again that fails', () => {
   it('keeps the last values under the failure the page already has, until it is read', async () => {
     await visit(<InquiriesPageClient />, '문의 t1');
-    bff.instead('GET /api/support/tickets', () => 'offline');
+    bff.instead('GET /api/support/tickets', () => FAILED);
     render(<InquiriesPageClient />);
     expect(await screen.findByRole('alert')).toHaveTextContent('문의를 불러오지 못했어요');
     expect(shows('문의 t1')).toBe(true);
@@ -522,7 +527,7 @@ describe('a read again that fails', () => {
     await settle();
     expect(asked()).toBe(before + 1);
     expect(shows('문의 t1')).toBe(true);
-    answer({ status: 503, body: {} });
+    answer(FAILED);
     await waitFor(() => expect(told).not.toBeInTheDocument());
     expect(screen.getByRole('alert')).toHaveTextContent('문의를 불러오지 못했어요');
     bff.usual('GET /api/support/tickets');
@@ -546,7 +551,7 @@ describe('a read again that fails', () => {
     async ({ page, words, failures }) => {
       await visit(page, words);
       const reads = [...new Set(bff.calls)].filter((call) => call.startsWith('GET '));
-      reads.forEach((call) => bff.instead(call, () => 'offline'));
+      reads.forEach((call) => bff.instead(call, () => FAILED));
       render(page);
       await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(failures));
       await settle();
@@ -564,7 +569,7 @@ describe('a read again that fails', () => {
       retryAll();
       await settle();
       stays();
-      answers.forEach((answer) => answer({ status: 503, body: {} }));
+      answers.forEach((answer) => answer(FAILED));
       await settle();
       await settle();
       await waitFor(stays);
@@ -590,7 +595,7 @@ describe('a read again that fails', () => {
     ],
   ])('takes %s off the page and out of the tab', async (_what, page, words, call) => {
     await visit(page, words);
-    bff.instead(call, () => 'offline');
+    bff.instead(call, () => FAILED);
     const { unmount } = render(page);
     expect(shows(words)).toBe(true);
     expect(await screen.findByRole('alert')).toBeVisible();
@@ -616,7 +621,7 @@ describe('a read again that fails', () => {
     const list = { items: rows, pageInfo: { hasNextPage: false, nextCursor: null } };
     bff.instead('GET /api/reports', () => ({ status: 200, body: list }));
     await visit(<RecordsPageClient />, '끝난 신고 0');
-    bff.instead('GET /api/reports', () => 'offline');
+    bff.instead('GET /api/reports', () => FAILED);
     render(<RecordsPageClient />);
     const line = screen.getByRole('button', { name: /이번 시즌/ });
     const season = within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
@@ -666,7 +671,7 @@ describe('a read again that fails', () => {
 
   it('stays under the records of a season when the login changes, with the way to read them', async () => {
     await visit(<RecordsPageClient />, '프로필 r1');
-    bff.instead('GET /api/reports', () => 'offline');
+    bff.instead('GET /api/reports', () => FAILED);
     render(<RecordsPageClient />);
     const line = screen.getByRole('button', { name: /이번 시즌/ });
     const season = within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
@@ -684,7 +689,7 @@ describe('a read again that fails', () => {
   it('keeps the way to read a season again when the login changes after only that season failed', async () => {
     await visit(<RecordsPageClient />, '프로필 r1');
     bff.instead('GET /api/reports', (query) =>
-      query.get('progress') === 'OPEN' ? { status: 200, body: list([]) } : 'offline',
+      query.get('progress') === 'OPEN' ? { status: 200, body: list([]) } : FAILED,
     );
     render(<RecordsPageClient />);
     const failure = '이 시즌 기록을 불러오지 못했어요';
@@ -699,34 +704,30 @@ describe('a read again that fails', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('stays in the help center while a check that failed runs again, until the values are read', async () => {
+  it('stays in the help center through checks that fail, and reads the values once one is answered', async () => {
     const page = <SupportHomePageClient mayBeSignedIn />;
     await visit(page, '문의 t1');
+    const reads = () => bff.calls.filter((call) => call === 'GET /api/support/tickets').length;
+    const before = reads();
     bff.instead(SESSION, () => 'offline');
     render(page);
-    const failure = '문의를 불러오지 못했어요';
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(failure));
-    const again = () =>
-      fireEvent.click(screen.getByRole('button', { name: '다시 불러오기', hidden: false }));
+    await settle();
+    const stays = () => shows('문의 t1') && screen.queryByRole('alert') === null;
+    expect(stays()).toBe(true);
 
     let answer = bff.hold(SESSION);
-    again();
+    const again = () => act(async () => void window.dispatchEvent(new Event('online')));
+    await again();
+    answer(FAILED);
     await settle();
-    expect(screen.getByRole('alert')).toHaveTextContent(failure);
-    expect(shows('문의 t1')).toBe(true);
-    answer({ status: 503, body: {} });
-    await settle();
-    expect(screen.getByRole('alert')).toHaveTextContent(failure);
+    expect(stays()).toBe(true);
+    expect(reads()).toBe(before);
 
     answer = bff.hold(SESSION);
-    const read = bff.hold('GET /api/support/tickets');
-    again();
+    await again();
     answer();
-    await settle();
-    expect(screen.getByRole('alert')).toHaveTextContent(failure);
-    read();
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(shows('문의 t1')).toBe(true);
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    expect(stays()).toBe(true);
   });
 
   it('takes a record that is gone out of the tab', async () => {
@@ -803,7 +804,7 @@ describe('more of a list whose last rows are under a failure', () => {
     await visit(page, words);
     bff.instead(call, (query) => {
       asked.push(query.get('cursor'));
-      return 'offline';
+      return FAILED;
     });
     render(page);
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
@@ -840,7 +841,7 @@ describe('more of a list whose last rows are under a failure', () => {
     const { asked, reply } = paged(call, key);
     bff.instead(call, reply);
     await visit(page, words);
-    bff.instead(call, () => 'offline');
+    bff.instead(call, () => FAILED);
     render(page);
     await screen.findByRole('alert');
     asked.length = 0;
@@ -976,7 +977,7 @@ describe('a block taken off under a failure', () => {
   async function unblockingFirst(ids: readonly string[], nextCursor: string | null) {
     bff.instead(LIST, () => blocks(ids, nextCursor));
     await visit(<BlocksPageClient />, '회원 a');
-    bff.instead(LIST, () => 'offline');
+    bff.instead(LIST, () => FAILED);
     render(<BlocksPageClient />);
     expect(await screen.findByText(failure)).toBeVisible();
     const answer = bff.hold('DELETE /api/blocks/u-a');

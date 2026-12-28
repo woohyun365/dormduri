@@ -449,6 +449,8 @@ describe('contrast pairs', () => {
     ['fg-brand', 'brand-weak', 4.5],
     ['fg-on-inverse', 'layer-inverse', 4.5],
     ['fg-on-inverse-muted', 'layer-inverse', 4.5],
+    ['fg-on-inverse', 'layer-notice', 4.5],
+    ['fg-on-inverse-muted', 'layer-notice', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
     ['fg-placeholder', 'placeholder-fill', 4.5],
     // Status roles: their text on every layer and on their own faint surface, body text on that surface,

@@ -24,7 +24,7 @@ const sessionIs = (restriction?: Session['restriction']) =>
     status: 'authenticated',
     reconsentRequired: false,
     ...(restriction ? { restriction } : {}),
-    retry: vi.fn(),
+    resume: vi.fn(),
   } as unknown as Session);
 
 const LIST = 'GET /api/support/tickets';

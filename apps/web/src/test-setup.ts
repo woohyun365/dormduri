@@ -5,8 +5,10 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { resetMemory } from '@/auth/pageMemory';
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  const { cutSessionCheck } = await import('@/auth/api/session-check');
+  cutSessionCheck();
   // Each test is a new document: what the pages of the last one read is not there.
   resetMemory();
 });

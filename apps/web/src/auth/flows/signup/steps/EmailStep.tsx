@@ -8,13 +8,12 @@ import type { SignupFlow } from '../hooks/useSignupFlow';
 
 export interface EmailStepProps {
   flow: SignupFlow;
-  sessionUnavailable: boolean;
   redirecting: boolean;
   preparing: boolean;
 }
 
 // Step 1: the code hook asks for and checks the code, the flow keeps the address.
-export function EmailStep({ flow, sessionUnavailable, redirecting, preparing }: EmailStepProps) {
+export function EmailStep({ flow, redirecting, preparing }: EmailStepProps) {
   const { state, email } = flow;
   const code = useEmailCode({
     email,
@@ -44,7 +43,6 @@ export function EmailStep({ flow, sessionUnavailable, redirecting, preparing }: 
               ? 'not-invited'
               : null
       }
-      sessionUnavailable={sessionUnavailable}
       redirecting={redirecting}
       preparing={preparing}
       arrived={state.hasMoved}

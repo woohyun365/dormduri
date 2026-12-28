@@ -1,18 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type {
-  AccountRestriction,
-  AuthenticatedSessionUser,
-  BrowserSessionResolution,
-} from '@repo/account-contract';
-import { authApi } from '@/auth/api';
-import { beginPageCheck } from '@/auth/api/page-check';
+import type { AccountRestriction, AuthenticatedSessionUser } from '@repo/account-contract';
 import { onRestrictedRefusal } from '@/auth/api/restricted-refusal';
-import { dropMemory, tellSession } from '@/auth/pageMemory';
+import { askSession, cutSessionCheck, type SessionAnswer } from '@/auth/api/session-check';
+import { dropMemory } from '@/auth/pageMemory';
 import { useRestrictedMark } from './restrictedMark';
-
-export const AUTH_SESSION_CHECK_TIMEOUT_MS = 3_000;
 
 // The restriction the last answered check of this tab told, for the page that opens next. Only a check writes it, so it
 // never holds anything on the server; a full load starts without it. `null` once a check said there is none, or once a
@@ -24,6 +17,8 @@ let toldRestriction: AccountRestriction | null | undefined;
  *
  * `POST /api/auth/session/resolve` BFF → opaque cookie/session resolve 경로만 사용한다.
  * 반환값은 계정 identity(`AuthenticatedSessionUser`)로 제한하며, season profile/view model을 만들지 않는다.
+ * `status`는 확인이 답할 때까지 `loading`이다. 연결이 느리거나 끊겨 답을 받지 못한 확인은 실패로 알리지 않고 뒤에서 다시 하며
+ * (`@/auth/api/session-check`), 길어지면 화면 아래의 안내 하나가 알린다. 그동안 화면은 보이던 것을 그대로 둔다.
  * `reconsentRequired`는 그 session이 재동의를 기다리는 동안만 true다(AU-R156). 화면은 그때 재동의 화면으로 보낸다.
  * `restriction`은 계정이 정지된 동안만 있다(AU-R164). 화면은 그때 재동의보다 먼저 정지 안내로 보낸다.
  * `lastRestriction`은 이 탭에서 마지막으로 답한 확인이 알린 정지다. 이번 확인이 답하기 전에도 있어 정지된 회원의 다음 화면이 처음부터
@@ -33,34 +28,40 @@ let toldRestriction: AccountRestriction | null | undefined;
  *
  * `cancel`은 진행 중인 확인을 끊는다. 이 BFF 응답은 auth cookie를 갱신하거나 지우므로, 로그인·로그아웃처럼 cookie를
  * 바꾸는 요청을 보내기 전에 불러 늦게 온 확인 응답이 그 결과를 덮지 않게 한다. 끊은 확인은 상태를 바꾸지 않는다.
- * 그 요청 뒤에는 다른 회원의 탭일 수 있으므로 다음 화면에 넘길 정지와 이 탭이 기억한 화면 값도 지운다. 그 요청이 도는 동안에는 정지로 거부된 다른 요청도
- * 확인을 새로 시작하지 않고(`duringLoginChange`), 끝나면 다시 시작한다.
+ * 그 요청 뒤에는 다른 회원의 탭일 수 있으므로 다음 화면에 넘길 정지와 이 탭이 기억한 화면 값도 지운다. 그 요청이 도는 동안에는 다른 요청도
+ * 확인을 새로 보내지 않고(`duringLoginChange`), 끝나면 다시 시작한다.
+ * `resume`은 그 요청 뒤에도 이 화면에 남을 때 부른다. `cancel`이 답을 듣기 전에 끊은 확인이 있으면 다시 한다.
  *
- * 확인의 답은 이 탭이 기억한 화면 값의 주인을 정하고(`@/auth/pageMemory`), 확인이 도는 동안 회원이 누른 요청은 그 답을 기다린다
- * (`@/auth/api/page-check`). 화면을 어디로 보낼지는 기억이 아니라 이 답으로만 정한다.
+ * 확인의 답은 이 탭이 기억한 화면 값의 주인을 정하고(`@/auth/pageMemory`), 확인이 도는 동안 회원이 누른 요청은 그 답을 기다린다.
+ * 화면을 어디로 보낼지는 기억이 아니라 이 답으로만 정한다.
  *
  * 화면을 열어 둔 사이 계정이 정지되면, 로그인한 요청이 정지로 거부될 때(`onRestrictedRefusal`) 확인을 한 번 더 한다. 그동안
- * 지금 답을 그대로 두고, 그 확인이 답하지 못해도 바꾸지 않아 화면과 적던 글이 남는다.
+ * 지금 답을 그대로 두어 화면과 적던 글이 남는다.
  */
 export function useAuthSession() {
-  const [resolution, setResolution] = useState<BrowserSessionResolution | null>(null);
+  const [resolution, setResolution] = useState<SessionAnswer | null>(null);
   const [told, setTold] = useState(() => toldRestriction);
   const marked = useRestrictedMark();
-  const [attempt, setAttempt] = useState(0);
-  const stopCheckRef = useRef<() => void>(() => undefined);
+  const [ask, setAsk] = useState({ attempt: 0, fresh: false });
+  const leaveCheckRef = useRef<() => void>(() => undefined);
   // False while a check runs, so calls refused together ask for one.
   const mayRecheckRef = useRef(false);
-
-  const retry = useCallback(() => {
-    setResolution(null);
-    setAttempt((current) => current + 1);
-  }, []);
+  const answeredRef = useRef(false);
+  const cutUnansweredRef = useRef(false);
 
   const cancel = useCallback(() => {
     toldRestriction = null;
     dropMemory();
-    stopCheckRef.current();
+    leaveCheckRef.current();
+    cutSessionCheck();
     mayRecheckRef.current = true;
+    cutUnansweredRef.current = !answeredRef.current;
+  }, []);
+
+  const resume = useCallback(() => {
+    if (!cutUnansweredRef.current) return;
+    cutUnansweredRef.current = false;
+    setAsk(({ attempt }) => ({ attempt: attempt + 1, fresh: false }));
   }, []);
 
   const awaitsRestriction = resolution?.status === 'authenticated' && !resolution.restriction;
@@ -69,57 +70,27 @@ export function useAuthSession() {
     return onRestrictedRefusal(() => {
       if (!mayRecheckRef.current) return;
       mayRecheckRef.current = false;
-      setAttempt((current) => current + 1);
+      // A check another call began before the refusal may not know of it.
+      setAsk(({ attempt }) => ({ attempt: attempt + 1, fresh: true }));
     });
   }, [awaitsRestriction]);
 
   // 화면을 그리는 때에 함께 시작한다. 그린 뒤에 시작하면 그사이 누른 요청이 이 확인을 기다리지 않는다.
   useLayoutEffect(() => {
-    let cancelled = false;
-    const endPageCheck = beginPageCheck();
-    const abortController = new AbortController();
-    const timeoutId = setTimeout(() => {
-      abortController.abort();
-    }, AUTH_SESSION_CHECK_TIMEOUT_MS);
-
-    // Only a check behind a refused call finds an answer here: the first check and `retry` start without one.
-    const setUnavailable = (result: BrowserSessionResolution) =>
-      setResolution((current) => current ?? result);
-
-    async function loadSession() {
-      try {
-        const result = await authApi.resolveSession(abortController.signal);
-        if (cancelled) return;
-        mayRecheckRef.current = true;
-        if (result.status === 'unavailable') {
-          setUnavailable(result);
-          return;
-        }
-        tellSession(result);
-        toldRestriction = (result.status === 'authenticated' && result.restriction) || null;
-        setTold(toldRestriction);
-        setResolution(result);
-      } catch {
-        if (cancelled) return;
-        mayRecheckRef.current = true;
-        setUnavailable({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' });
-      } finally {
-        clearTimeout(timeoutId);
-        endPageCheck();
-      }
-    }
-
-    void loadSession();
-
-    const stopCheck = () => {
-      cancelled = true;
-      clearTimeout(timeoutId);
-      abortController.abort();
-      endPageCheck();
-    };
-    stopCheckRef.current = stopCheck;
-    return stopCheck;
-  }, [attempt]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    void askSession({ signal, fresh: ask.fresh }).then((answer) => {
+      if (signal.aborted || answer === null) return;
+      mayRecheckRef.current = true;
+      answeredRef.current = true;
+      toldRestriction = (answer.status === 'authenticated' && answer.restriction) || null;
+      setTold(toldRestriction);
+      setResolution(answer);
+    });
+    const leaveCheck = () => controller.abort();
+    leaveCheckRef.current = leaveCheck;
+    return leaveCheck;
+  }, [ask]);
 
   const status = resolution?.status ?? 'loading';
   const user: AuthenticatedSessionUser | null =
@@ -136,8 +107,7 @@ export function useAuthSession() {
     ...(told ? { lastRestriction: told } : {}),
     ...((told === undefined ? marked : told !== null) ? { expectsRestriction: true as const } : {}),
     isLoading: status === 'loading',
-    code: resolution?.status === 'unavailable' ? resolution.code : undefined,
-    retry,
     cancel,
+    resume,
   };
 }

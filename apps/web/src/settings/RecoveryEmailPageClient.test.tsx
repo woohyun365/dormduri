@@ -24,9 +24,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
   });
 }
@@ -471,8 +470,8 @@ describe('RecoveryEmailPageClient', () => {
 
   it('shows no form until the read answers, and reads again after a failure', async () => {
     let fail = () => {};
-    const pending = new Promise<typeof none>((_, reject) => {
-      fail = () => reject(new TypeError(offline));
+    const pending = new Promise<typeof none>((resolve) => {
+      fail = () => resolve(refused(500, 'X'));
     });
     stubBff({ [READ]: [pending, none] });
     render(<RecoveryEmailPageClient />);

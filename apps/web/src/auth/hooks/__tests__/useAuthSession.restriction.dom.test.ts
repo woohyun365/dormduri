@@ -1,10 +1,10 @@
 import type { BrowserSessionResolution } from '@repo/account-contract';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi } from '@/auth/api';
+import { authApi } from '@/auth/api/client';
 import { useAuthSession } from '../useAuthSession';
 
-vi.mock('@/auth/api', () => ({ authApi: { resolveSession: vi.fn() } }));
+vi.mock('@/auth/api/client', () => ({ authApi: { resolveSession: vi.fn() } }));
 const mockResolveSession = vi.mocked(authApi.resolveSession);
 
 const user = {
@@ -40,11 +40,15 @@ describe('useAuthSession of a restricted member', () => {
   });
 
   it('says the restriction once the check answers, and what the last check said until then', async () => {
-    const first = nextPage();
+    let answer: (value: BrowserSessionResolution) => void = () => undefined;
+    mockResolveSession.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const first = renderHook(() => useAuthSession());
+    await act(async () => undefined);
     expect(first.result.current.lastRestriction).toBeUndefined();
+    await act(async () => answer(restricted));
+    expect(first.result.current.restriction).toEqual(banned);
     first.unmount();
 
-    await visited(restricted);
     const { result } = nextPage();
     expect(result.current).toMatchObject({ status: 'loading', lastRestriction: banned });
     expect(result.current.restriction).toBeUndefined();
@@ -69,8 +73,9 @@ describe('useAuthSession of a restricted member', () => {
     await visited(restricted);
     mockResolveSession.mockImplementationOnce(check);
     const { result, unmount } = renderHook(() => useAuthSession());
-    await waitFor(() => expect(result.current.status).toBe('unavailable'));
-    expect(result.current.lastRestriction).toEqual(banned);
+    await waitFor(() => expect(mockResolveSession).toHaveBeenCalledTimes(3));
+    await act(async () => undefined);
+    expect(result.current).toMatchObject({ status: 'loading', lastRestriction: banned });
     unmount();
     expect(nextPage().result.current.lastRestriction).toEqual(banned);
   });

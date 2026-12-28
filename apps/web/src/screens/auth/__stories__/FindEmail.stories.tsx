@@ -45,10 +45,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { name: '빈 칸' };
 export const EmptyLight: Story = { name: '빈 칸 · light', args: { palette: 'light' } };
-export const SessionUnavailable: Story = {
-  name: '로그인 상태를 확인하지 못함',
-  args: { sessionUnavailable: true },
-};
 export const FormatError: Story = {
   name: '형식 오류',
   args: {

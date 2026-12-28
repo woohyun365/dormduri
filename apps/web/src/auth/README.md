@@ -35,7 +35,7 @@ apps/web/src/auth/
 
 - 흐름 디렉터리에는 page client(`<이름>PageClient.tsx`)와 그 흐름만 쓰는 hook(`hooks/`)·단계 controller(`steps/`)를 둔다. 단계
   controller는 단계 하나의 상태와 동작을 화면 하나에 잇고, 그리는 일은 화면 계층의 view가 한다.
-- 화면 부품·story·화면 전용 hook은 이 경계에 두지 않는다. 로그인·이메일 찾기·가입·비밀번호 찾기·약관 재동의·로그인 상태 확인 실패 화면은
+- 화면 부품·story·화면 전용 hook은 이 경계에 두지 않는다. 로그인·이메일 찾기·가입·비밀번호 찾기·약관 재동의 화면은
   `@/screens/auth`, 도착 화면과 계정 화면은 `@/screens/account`가 그리고 [새 화면 계층](../screens/README.md)의 규칙을 따른다. story는
   controller를 복제하지 않고 production 화면에 상태를 주입해 router·session 확인·API 호출 없이 그린다.
 - 흐름의 단계와 전환도 화면 model에 있다(가입 `signupFlowReducer`, 비밀번호 찾기 `passwordResetFlowReducer`). controller hook은 그
@@ -55,8 +55,10 @@ apps/web/src/auth/
 - 다시 연 화면이 먼저 보이는 앞 값(AU-R76)은 `pageMemory.ts`가 탭의 메모리에만 갖는다. 값을 읽고 고르는 일은 화면의 `usePageRead`가 하고
   ([새 화면 계층](../screens/README.md#다시-연-화면)), 지우는 일은 이 경계만 한다. session 확인의 답(`useAuthSession`, `api/session-renewal.ts`)이 로그인이 끝남, 다른
   회원, 정지, 재동의를 말할 때와 로그인한 호출이 그렇게 거부될 때 지우고, 로그인을 바꾸는 요청(로그인, 가입, `duringLoginChange`)은 다른 탭에도 알려 함께 지운다.
-- 화면의 session 확인이 도는 동안 로그인한 호출은 확인이 끝날 때까지 기다린다(`api/page-check.ts`). 확인이 다른 회원이나 끝난 로그인을 말하면 나가지 않는다. 누구나
-  읽는 것(자주 묻는 질문, 공지)만 `besideCheck`로 기다리지 않는다.
+- 한 탭의 session 확인은 하나다(`api/session-check.ts`). 화면(`useAuthSession`)과 401을 받은 호출이 여기에 묻고, 도는 동안 물은 쪽은 같은 답을 듣는다. 화면을 닫아도 보낸
+  확인은 끊지 않고 다음 화면이 이어 듣는다. 끊는 것은 이 탭의 로그인을 바꾸는 요청뿐이다(`cancel`).
+- 확인이 도는 동안 로그인한 호출은 확인이 끝날 때까지 기다린다. 확인이 다른 회원이나 끝난 로그인을 말하면 나가지 않는다. 회원이 누른 호출은 확인의 시도 하나가 실패하면
+  더 기다리지 않고 실패로 답하고, 화면이 스스로 하는 읽기는 답을 받을 때까지 기다린다. 누구나 읽는 것(자주 묻는 질문, 공지)만 `besideCheck`로 기다리지 않는다.
 - 창이나 고르는 목록이 열린 채 회원을 다른 page로 보낼 때는 그것이 쌓은 방문 기록이 되돌아간 뒤에 보낸다(`afterWindowReturn`. 확인의 답은 `useSignedInPage`가, 읽기와 요청의 거부는 `useSendAway`가 거친다). 먼저 보내면
   browser의 되돌리기가 그 이동을 취소해 빈 화면이 남는다.
 - 이용이 정지된 회원의 session(AU-R164)은 같은 자리들이 `/restricted`로 보낸다. 정지가 재동의보다 먼저다. 그 session으로 여는 page는
@@ -72,13 +74,16 @@ apps/web/src/auth/
   이 탭의 첫 확인이 답하기 전에만 써서 처음부터 정지 틀로 그린다. 정지 중에 닫힌 알림함(`/notifications`)은 Proxy(`src/proxy.ts`)가 같은 주소에서 `/restricted`
   화면을 그리고, 그 화면의 확인이 정지라고 답하면 `/restricted`로 옮기고 아니라고 답하면 알림함을 다시 연다(`useRestrictedOnly`). 로그인이 끝났으면 표시가 없을
   때처럼 로그인 뒤 알림함으로 돌아온다. 그래서 알림함 자체는 요청을 읽지 않고 build 때 한 번 그린다. 표시만 보고 회원을 다른 page로 보내거나 자료를 읽지 않는다.
-- session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
+- session 확인이 답을 받지 못하면 화면에 알리지 않고 답을 받을 때까지 뒤에서 다시 한다(AU-R54, [연결이 느리거나 끊길 때](../screens/README.md#연결이-느리거나-끊길-때)). 그동안
+  `useAuthSession`의 상태는 `loading`이고, logout으로 해석하거나 auth cookie를 삭제하지 않는다. Browser의 한도는 BFF의 한도보다 길고, 확인 하나가 service에 묻는 여러 요청은
+  BFF의 한도 하나를 나눠 쓴다.
 - session 확인과 갱신의 BFF는 로그인 cookie가 든 요청에만 로그인 cookie를 지우는 답을 보낸다. 로그아웃과 비밀번호 재설정은 끝나면 늘 지운다.
 - 15분 access cookie는 session 확인만 갱신한다(AU-R16·AU-R76). 그래서 로그인한 page의 자기 읽기(기기 목록, 재동의 문서)는 session
   확인이 로그인을 말한 뒤에 시작하고(`useSignedInPage`의 `signedIn`), 계정·재동의 호출(`accountApi`·`reconsentApi`)과 다른 기능의 로그인한 호출(`signedInRequest`)이
   401을 받으면 session 확인을 한 번 거쳐 다시 부른다(`api/session-renewal.ts`). 401은 확인이 로그아웃을 말할 때만 남고, 확인이 답하지 못하면 로그인이
   아니라 요청 실패다(AU-R54).
-- Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset/이메일 찾기는 nonblocking notice와 기존 flow를 함께 제공한다.
+- 확인이 끝나지 않은 동안 로그인한 화면은 보이던 것을 그대로 두고, Login/Signup/Password Reset/이메일 찾기는 흐름을 그대로 쓸 수 있다. 길어지면 모든 화면이 같은 안내 하나를
+  보인다. Main만 자기 확인 실패 화면을 둔다.
 - 이용 정지·영구 정지 계정의 로그인은 session을 받아 정지 안내로 간다. 이전 API가 제한 code로 거부하면 문의 주소를 보이고, 내용을 읽지
   못하면 서버 실패 문장으로 둔다(`flows/login`, `@/screens/auth` `mapLoginResponseToErrorState`).
 - `auth`는 Display Identity와 Academic Identity를 signup/account setup 입력 및 account/session response 표시 범위로만 다룬다. 생성·검증의 source-of-truth는 API auth/user identity owner다.
@@ -178,7 +183,7 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
 - Browser-visible state must not store access tokens, renewal tokens, verification codes, reset passwords, or reset secrets in local/session storage or URL history.
 - BFF responses must redact token-like fields from JSON bodies and use httpOnly cookie transport for session materialization.
 - Access cookie는 로그인 유지 선택과 무관하게 session cookie다. Renewal cookie만 미체크 시 session cookie, 체크 시 7일 persistent cookie로 설정한다.
-- 동시 tab renewal의 stale 응답은 auth cookie를 변경하지 않는다. Browser client는 bounded delay 뒤 최신 cookie로 session resolve를 한 번만 재시도하고, 계속 stale이면 unavailable recovery로 수렴한다.
+- 동시 tab renewal의 stale 응답은 auth cookie를 변경하지 않는다. Browser client는 bounded delay 뒤 최신 cookie로 session resolve를 한 번만 재시도하고, 계속 stale이면 답을 받지 못한 확인으로 보고 뒤에서 다시 한다(AU-R54).
 - Password reset and email finding copy for the code request and verification must avoid account enumeration.
 - Signup payloads must not include lifestyle/profile fields owned by season profile flows.
 - Redirect helpers must allow internal safe targets only.

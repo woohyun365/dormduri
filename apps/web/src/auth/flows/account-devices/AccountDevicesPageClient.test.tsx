@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountApi } from '@/auth/api';
 import { useAuthSession } from '@/auth/hooks';
 import { devicesCopy } from '@/screens/account/devices';
-import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import AccountDevicesPageClient from './AccountDevicesPageClient';
 
 const mockReplace = vi.fn();
@@ -77,9 +76,8 @@ function sessionOf(overrides: Partial<ReturnType<typeof useAuthSession>> = {}) {
     user: null,
     status: 'authenticated' as const,
     isLoading: false,
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
     ...overrides,
   } as ReturnType<typeof useAuthSession>;
@@ -174,7 +172,7 @@ describe('AccountDevicesPageClient', () => {
   });
 
   it('stops at a way to read the list again when it could not load, and reads it again', async () => {
-    mockList.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    mockList.mockResolvedValueOnce({ ok: false, status: 500, code: 'X' });
     render(<AccountDevicesPageClient />);
 
     const retry = await screen.findByRole('button', { name: devicesCopy.loadFailed.retry });
@@ -188,17 +186,14 @@ describe('AccountDevicesPageClient', () => {
 
   // A session check that failed shows the recovery screen, which checks again and never
   // logs out.
-  it('shows the recovery screen when the session could not be confirmed', () => {
-    const retry = vi.fn();
-    mockSession.mockReturnValue(
-      sessionOf({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE', retry }),
-    );
+  it('keeps the page and reads no list while the session is not confirmed', () => {
+    mockSession.mockReturnValue(sessionOf({ status: 'loading', isLoading: true }));
     render(<AccountDevicesPageClient />);
 
-    expect(screen.queryByRole('heading', { name: devicesCopy.title })).toBeNull();
+    expect(screen.getByRole('heading', { name: devicesCopy.title })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(mockList).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: sessionRecoveryCopy.retry }));
-    expect(retry).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('ends every other device after the question, says how many ended and reads the list again', async () => {

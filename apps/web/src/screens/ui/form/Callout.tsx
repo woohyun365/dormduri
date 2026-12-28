@@ -6,8 +6,7 @@ import { Skeleton, Spot, WordsBar } from '../feedback/Skeleton';
 // What to press stands outside the box, never in it (Owner 2026-12-22). The tone is in the icon and, for danger, the title's color, never in color alone: each tone has its
 // own icon (danger a circled mark, caution a triangle, positive a check, info an i).
 // A caution or a success (positive) also has a bright edge with a faint halo of the same color, so it reads as
-// a caution or as done at a glance (Owner 2026-12-12): the login state that could not be confirmed and the changed
-// password show in this box at the same place above the form.
+// a caution or as done at a glance (Owner 2026-12-12): a changed password shows in this box above the form.
 export type CalloutTone = 'danger' | 'caution' | 'positive' | 'info';
 
 const look: Record<CalloutTone, { box: string; icon: LucideIcon; iconTone: string }> = {

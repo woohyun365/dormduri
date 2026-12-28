@@ -30,16 +30,19 @@ type Body = Record<string, unknown> & { retryAfterSeconds?: number };
 // asked of the session check once first, as the access cookie may only have expired (./session-renewal.ts).
 export const accountApi = {
   listSessions: (signal?: AbortSignal): Promise<AccountResult<AuthSessionDevice[]>> =>
-    withSessionRenewal(async () => {
-      const { status, data, retryAfterSeconds } = await requestJson<Body>('/api/auth/sessions', {
-        method: 'GET',
-        cache: 'no-store',
-        signal,
-      });
-      if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
-      const parsed = authSessionListResponseSchema.safeParse(data);
-      return parsed.success ? { ok: true, data: parsed.data.sessions } : invalidAnswer;
-    }, signal),
+    withSessionRenewal(
+      async () => {
+        const { status, data, retryAfterSeconds } = await requestJson<Body>('/api/auth/sessions', {
+          method: 'GET',
+          cache: 'no-store',
+          signal,
+        });
+        if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
+        const parsed = authSessionListResponseSchema.safeParse(data);
+        return parsed.success ? { ok: true, data: parsed.data.sessions } : invalidAnswer;
+      },
+      { signal, waits: true },
+    ),
 
   revokeSession: (sessionId: string): Promise<AccountResult<null>> =>
     withSessionRenewal(async () => {

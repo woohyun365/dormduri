@@ -21,9 +21,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }
@@ -78,7 +77,7 @@ describe('SettingsPageClient', () => {
   });
 
   it('keeps every row when the read failed and reads again on 다시 불러오기', async () => {
-    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [offline, ok(makeCurrentUser())] });
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [refused(500, 'X'), ok(makeCurrentUser())] });
     render(<SettingsPageClient />);
 
     const alert = await screen.findByRole('alert');

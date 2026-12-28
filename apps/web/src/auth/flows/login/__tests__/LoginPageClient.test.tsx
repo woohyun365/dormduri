@@ -129,14 +129,10 @@ describe('LoginPageClient', () => {
     expect(screen.getByText(loginCopy.redirecting)).toHaveAttribute('role', 'status');
   });
 
-  it('an unconfirmed login state is one caution line; the form works and nothing logs out', async () => {
-    sessionIs('unavailable');
+  it('the form works while the login state is not confirmed, and nothing logs out', async () => {
+    sessionIs('loading');
     render(<LoginPageClient />);
-
-    expect(
-      screen.getByText(loginCopy.sessionUnavailable).closest('[role="status"]'),
-    ).not.toBeNull();
-    expect(screen.queryByRole('button', { name: /다시 확인/ })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
 
     await submitWith('student@kangwon.ac.kr', 'password123');
 

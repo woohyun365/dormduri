@@ -116,6 +116,11 @@
     0 12px 32px -12px color-mix(in oklab, var(--color-media-scrim) 45%, transparent);
 }
 
+/* A small notice that floats over the page. */
+@utility depth-notice {
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--color-media-scrim) 20%, transparent);
+}
+
 @utility depth-window {
   box-shadow:
     0 2px 6px color-mix(in oklab, var(--color-media-scrim) 20%, transparent),
@@ -541,5 +546,54 @@
 @utility fold-mark {
   @supports (interpolate-size: allow-keywords) {
     transition: rotate var(--duration-fold) var(--ease-standard);
+  }
+}
+
+/* The notice of a poor connection (screens/ui/connection/ConnectionNotice.tsx): it rises into its place over the page and
+   fades out of it. Off, nothing of it can be pressed or focused. */
+@utility notice {
+  bottom: 0;
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 0.5rem;
+  transition:
+    opacity var(--duration-fade) var(--ease-standard),
+    translate var(--duration-fade) var(--ease-standard),
+    visibility 0s var(--duration-fade);
+
+  &[data-shown] {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 0s;
+  }
+
+  /* Over the independent-service notice and the legal links: the height of that foot, two lines and the page's margin. */
+  &[data-lifted] {
+    bottom: 5.25rem;
+  }
+
+  /* Beside a picture panel, in the middle of the form's column, unless it would cover the column's last line there. */
+  body:has([data-notice-column]) &:not([data-tight]) {
+    @media (width >= 64rem) {
+      right: 50%;
+    }
+  }
+}
+
+/* The room a page ends with while the notice is there (connection/useRoomUnderNotice.ts): the notice and its margins. */
+@utility notice-room {
+  height: calc(6rem + env(safe-area-inset-bottom));
+}
+
+/* Its mark while it is asked again. Reduced motion leaves it standing. */
+@utility notice-ring {
+  display: block;
+  border: 0.125rem solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: skeleton-turn 1s linear infinite;
   }
 }

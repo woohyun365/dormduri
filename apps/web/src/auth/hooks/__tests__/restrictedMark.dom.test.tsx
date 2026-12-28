@@ -2,12 +2,12 @@ import type { BrowserSessionResolution } from '@repo/account-contract';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { authApi } from '@/auth/api';
+import type { authApi } from '@/auth/api/client';
 
 const mockReplace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 const mockResolveSession = vi.hoisted(() => vi.fn<(typeof authApi)['resolveSession']>());
-vi.mock('@/auth/api', () => ({ authApi: { resolveSession: mockResolveSession } }));
+vi.mock('@/auth/api/client', () => ({ authApi: { resolveSession: mockResolveSession } }));
 
 const user = {
   id: 'user-1',
@@ -66,10 +66,10 @@ describe('a page opened with the restricted mark', () => {
     expect(page().result.current).toMatchObject({ restricted: false, view: 'screen' });
   });
 
-  it('offers the check again, not an empty page, when it could not answer', async () => {
+  it('keeps the page, and sends no one away, while the check could not answer', async () => {
     const { result, answer } = await opened('/support/inquiries', true);
     await answer({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' });
-    expect(result.current.view).toBe('recovery');
+    expect(result.current).toEqual({ restricted: true, view: 'screen', signedIn: false });
     expect(mockReplace).not.toHaveBeenCalled();
   });
 

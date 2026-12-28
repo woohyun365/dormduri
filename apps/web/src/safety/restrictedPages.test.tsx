@@ -30,7 +30,7 @@ const sessionIs = (status: Session['status'], restriction?: AccountRestriction) 
     // The reconsent the member may owe waits behind the restriction.
     reconsentRequired: restriction !== undefined,
     ...(restriction ? { restriction } : {}),
-    retry: checkAgain,
+    resume: checkAgain,
     cancel: cancelCheck,
   } as unknown as Session);
 /** A page whose own check has not answered, with what the page before it was told. */
@@ -39,7 +39,7 @@ const checking = (lastRestriction?: AccountRestriction) =>
     status: 'loading',
     reconsentRequired: false,
     ...(lastRestriction ? { lastRestriction } : {}),
-    retry: checkAgain,
+    resume: checkAgain,
     cancel: cancelCheck,
   } as unknown as Session);
 const suspended = { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' } as const;
@@ -174,7 +174,7 @@ describe('the restriction', () => {
 
   it('keeps the title and the ways when the measure cannot be read, and reads it again', async () => {
     sessionIs('authenticated', suspended);
-    stubBff({ [ACTIVE]: [offline, list(notice())], [MEASURE]: [read()] });
+    stubBff({ [ACTIVE]: [refused(500, 'X'), list(notice())], [MEASURE]: [read()] });
     render(<RestrictedPageClient />);
     fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
     expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
@@ -349,7 +349,7 @@ describe('the withdrawal request', () => {
 
 // A logout cuts the running check, so one that failed starts it again: the page would wait for it for good.
 describe('a logout before the check answered', () => {
-  it('checks again when it failed, and only then', async () => {
+  it('takes the check up again after each logout that failed', async () => {
     checking();
     stubBff({ [LOGOUT]: [refused(503, 'X'), refused(503, 'X')] });
     const { rerender } = render(<RestrictedPageClient />);
@@ -361,8 +361,8 @@ describe('a logout before the check answered', () => {
     stubBff({ [LOGOUT]: [refused(503, 'X')], [ACTIVE]: [list()] });
     rerender(<RestrictedPageClient />);
     fireEvent.click(button('로그아웃'));
-    await waitFor(() => expect(screen.getByText('잠시 후 다시 로그아웃해 주세요.')).toBeVisible());
-    expect(checkAgain).toHaveBeenCalledOnce();
+    await waitFor(() => expect(checkAgain).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('잠시 후 다시 로그아웃해 주세요.')).toBeVisible();
   });
 });
 

@@ -6,6 +6,8 @@ import { signedIn } from '@/test/member-bff';
 import { usePageRead } from './usePageRead';
 
 type Answer = { ok: true; data: string };
+/** The service answered, with a refusal: the read failed. */
+const refused = () => Promise.resolve({ ok: false as const, status: 500 });
 const answered = (data: string) => () => Promise.resolve<Answer>({ ok: true, data });
 const never = () => new Promise<Answer>(() => undefined);
 const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
@@ -42,14 +44,14 @@ describe('usePageRead with another read', () => {
 
   it('gives a failure its place, and a read before any value its own phases', async () => {
     const { result, rerender } = renderHook(({ read }) => usePageRead(read, { keep: 'never' }), {
-      initialProps: { read: never as () => Promise<Answer> },
+      initialProps: { read: never as () => ReturnType<typeof refused> | Promise<Answer> },
     });
     await pass(0);
     expect(result.current).toMatchObject({ state: { status: 'loading' }, stale: false });
     rerender({ read: answered('b') });
     await pass(0);
     expect(result.current.state).toEqual({ status: 'ready', value: 'b' });
-    rerender({ read: () => Promise.reject(new Error('offline')) });
+    rerender({ read: refused });
     await pass(0);
     expect(result.current).toMatchObject({ state: { status: 'unavailable' }, stale: false });
   });
@@ -121,7 +123,7 @@ describe('usePageRead with what the tab kept', () => {
 
   // The member can press between the drawing of the failure and the effects that run after it.
   it('waits for the read again also when it is asked for as soon as the failure is drawn', async () => {
-    const answers = [Promise.reject(new Error('offline')), answered('b')()];
+    const answers = [refused(), answered('b')()];
     const read = () => answers.shift() ?? never();
     const given = vi.fn();
     const { result } = renderHook(() => {
@@ -141,7 +143,7 @@ describe('usePageRead with what the tab kept', () => {
   });
 
   it('stays under a failure until a read succeeds, and through a quiet read that fails', async () => {
-    const failing: Read = () => Promise.resolve({ ok: false, status: 503 });
+    const failing: Read = refused;
     let next = failing;
     const read = () => next();
     const { result } = open(read);
@@ -165,7 +167,7 @@ describe('usePageRead with what the tab kept', () => {
 
   // A save that succeeded under the failure (#1590): the page does not take the failure off by itself, it reads again.
   describe('changed under a failure', () => {
-    const failing: Read = () => Promise.resolve({ ok: false, status: 503 });
+    const failing: Read = refused;
     const under = (value: string) => ({ status: 'ready', value, failed: true });
     /** The page under a failure, with what its next reads answer. */
     async function failed() {
@@ -237,7 +239,7 @@ describe('usePageRead with what the tab kept', () => {
   });
 
   it.each([
-    ['one that must not outlive a failure', { ...keep, dropOnFailure: true as const }, 503],
+    ['one that must not outlive a failure', { ...keep, dropOnFailure: true as const }, 500],
     ['a record that is gone', keep, 404],
   ])('leaves the page and the tab: %s', async (_what, kept, status) => {
     const { result } = open(() => Promise.resolve({ ok: false, status }), kept);
@@ -256,7 +258,7 @@ describe('usePageRead with what the tab kept', () => {
   });
 
   it('says that it could not be read when the login changes under a failure, and reads on a retry', async () => {
-    const failing: Read = () => Promise.resolve({ ok: false, status: 503 });
+    const failing: Read = refused;
     let next = failing;
     const read = () => next();
     const { result } = open(read);
@@ -271,7 +273,7 @@ describe('usePageRead with what the tab kept', () => {
   });
 
   it('waits for another read that is on its way when the login changes, and keeps no failure of the one before', async () => {
-    const { result, rerender } = open(() => Promise.resolve({ ok: false, status: 503 }));
+    const { result, rerender } = open(refused);
     await pass(0);
     expect(result.current.state).toMatchObject({ failed: true });
     rerender({ read: after(100, 'b'), kept: { name: 'other letter' } });
@@ -290,5 +292,85 @@ describe('usePageRead with what the tab kept', () => {
     await pass(0);
     rerender({ read: never, kept: other });
     expect(result.current).toMatchObject({ ...ready('z'), stale: false, unchecked: true });
+  });
+});
+
+// A read that did not reach the service (#1605): the page neither fails nor changes, and it is read again until answered.
+describe('usePageRead on a poor connection', () => {
+  const keep = { name: 'letter' };
+  type Read = () => Promise<Answer | { ok: false; status: number; code?: string }>;
+  const unreached: Read[] = [
+    () => Promise.reject(new TypeError('offline')),
+    () => Promise.resolve({ ok: false, status: 503 }),
+    () => Promise.resolve({ ok: false, status: 504, code: 'BFF_UPSTREAM_TIMEOUT' }),
+  ];
+  const open = (read: Read, kept: Keep<string> | 'never' = keep) =>
+    renderHook(() => usePageRead(read, { keep: kept }));
+
+  beforeEach(() => tellSession(signedIn() as Parameters<typeof tellSession>[0]));
+
+  it.each(unreached.map((cut) => [cut] as const))(
+    'waits as on the first draw and reads again until it is answered (%#)',
+    async (cut) => {
+      const read = vi.fn<Read>().mockImplementationOnce(cut).mockImplementation(answered('a'));
+      const { result } = open(read);
+      await pass(0);
+      expect(result.current.state).toEqual({ status: 'loading' });
+      await pass(1_000);
+      expect(result.current.state).toEqual({ status: 'ready', value: 'a' });
+      expect(read).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('keeps what the tab showed last, unmarked, and tells who waits for the value of now that there is none', async () => {
+    const first = open(answered('a'));
+    await pass(0);
+    first.unmount();
+    const { result } = open(
+      vi.fn<Read>().mockImplementationOnce(unreached[0]!).mockImplementation(never),
+    );
+    const given = vi.fn();
+    void result.current.latest().then(given);
+    await pass(0);
+    expect(result.current).toMatchObject({
+      state: { status: 'ready', value: 'a' },
+      unchecked: true,
+    });
+    expect(result.current.state).not.toHaveProperty('failed');
+    expect(given).toHaveBeenCalledWith(null);
+  });
+
+  it('takes away at once a last value that must not outlive a failure, but not one this page read itself', async () => {
+    const strict = { ...keep, dropOnFailure: true as const };
+    const first = open(answered('a'), strict);
+    await pass(0);
+    first.unmount();
+    const read = vi
+      .fn<Read>()
+      .mockImplementationOnce(unreached[0]!)
+      .mockImplementationOnce(answered('b'))
+      .mockImplementationOnce(unreached[0]!)
+      .mockImplementation(never);
+    const { result } = open(read, strict);
+    expect(result.current.state).toEqual({ status: 'ready', value: 'a' });
+    await pass(0);
+    expect(result.current.state).toEqual({ status: 'loading' });
+    expect(recall(keep)).toBeUndefined();
+
+    await pass(1_000);
+    expect(result.current.state).toEqual({ status: 'ready', value: 'b' });
+    act(() => result.current.readAgain());
+    await pass(0);
+    expect(result.current.state).toEqual({ status: 'ready', value: 'b' });
+    expect(recall(keep)).toBeUndefined();
+  });
+
+  it('stops asking once the page is left', async () => {
+    const read = vi.fn<Read>(unreached[0]!);
+    const { unmount } = open(read);
+    await pass(0);
+    unmount();
+    await pass(60_000);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });

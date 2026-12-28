@@ -9,7 +9,12 @@ import { notificationsApi } from '@/notifications/api/notificationsApi';
 // What the ingress answers for the BFF when the request does not reach Web (infra/user-host/scripts/ingress-responses.json,
 // rows bff-*). The body names no `success` and no `code`, and the Retry-After is not a wait the form counts down.
 const INGRESS_ANSWERS = [
-  { name: 'Web 무응답', status: 503, body: { status: 'unavailable' }, retryAfter: '60' },
+  {
+    name: 'Web 무응답',
+    status: 503,
+    body: { status: 'unavailable' },
+    retryAfter: '60',
+  },
   { name: 'nginx 오류', status: 500, body: { status: 'unavailable' }, retryAfter: null },
   { name: '점검', status: 503, body: { status: 'maintenance' }, retryAfter: '3600' },
 ];
@@ -61,6 +66,7 @@ describe.each(INGRESS_ANSWERS)('ingress의 $name JSON', ({ status, body, retryAf
     await expect(authApi.resolveSession()).resolves.toEqual({
       status: 'unavailable',
       code: 'AUTH_SESSION_UNAVAILABLE',
+      ...(retryAfter ? { asked: { seconds: Number(retryAfter) } } : {}),
     });
     await expect(authApi.logout()).resolves.toEqual({ success: false });
   });

@@ -34,7 +34,6 @@ function props(overrides: Partial<LoginScreenProps> = {}): LoginScreenProps {
     fieldErrors: {},
     uiError: null,
     routeStatus: null,
-    sessionUnavailable: false,
     submitting: false,
     redirecting: false,
     locked: false,
@@ -55,8 +54,7 @@ const passwordField = () => screen.getByLabelText(loginCopy.passwordLabel);
 const submitButton = () => screen.getByRole('button', { name: /로그인|계정 잠금 중/ });
 
 // The login screen draws what its controller decides (src/auth/flows/login/LoginPageClient.tsx); the cases below
-// are the screen's own part of each login state (a failed login, the lock, a wait, a failure that keeps the input
-// and an unconfirmed login state).
+// are the screen's own part of each login state (a failed login, the lock, a wait, a failure that keeps the input).
 describe('LoginScreen', () => {
   it('gives the fields the attributes browsers and password managers read', () => {
     render(<LoginScreen {...props()} />);
@@ -217,18 +215,6 @@ describe('LoginScreen', () => {
     expect(emailField()).toHaveValue('student@kangwon.ac.kr');
     expect(passwordField()).toHaveValue('typed-secret');
     expect(screen.getByRole('checkbox', { name: loginCopy.keepSignedIn })).toBeChecked();
-    expect(submitButton()).toBeEnabled();
-  });
-
-  it('an unconfirmed login state is one caution line in the form, with no retry and no logout', () => {
-    render(<LoginScreen {...props({ sessionUnavailable: true })} />);
-
-    const line = screen.getByText(loginCopy.sessionUnavailable).closest('[role="status"]');
-    expect(line).toHaveTextContent(loginCopy.sessionUnavailable);
-    expect(line?.closest('form')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /다시 확인|로그아웃/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /로그아웃/ })).toBeNull();
-    expect(emailField()).toBeEnabled();
     expect(submitButton()).toBeEnabled();
   });
 

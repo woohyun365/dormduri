@@ -29,6 +29,8 @@ import type {
   AuthCodeRequestResult,
   AuthClientErrorBody,
   EmailCodeCheckResult,
+  RequestJsonResult,
+  SessionCheckAnswer,
 } from './auth-api.types';
 import {
   isSafeAuthInfrastructureError,
@@ -38,7 +40,7 @@ import {
   SERVER_ERROR_MESSAGE,
 } from './error-mapper';
 import { changeLogin } from '../pageMemory';
-import { requestJson } from './request-json';
+import { BROWSER_CALL_LIMIT_MS, requestJson } from './request-json';
 import { duringLoginChange } from './restricted-refusal';
 
 export const authApi = {
@@ -178,7 +180,7 @@ export const authApi = {
     return verifyCode('/api/auth/verify-reset-code', email, code);
   },
 
-  resolveSession: async (signal?: AbortSignal): Promise<BrowserSessionResolution> => {
+  resolveSession: async (signal?: AbortSignal): Promise<SessionCheckAnswer> => {
     const firstResolution = await requestBrowserSessionResolution(signal);
     const retryAfterMilliseconds = parseSessionRetryMilliseconds(
       firstResolution.headers.get(AUTH_SESSION_STALE_RETRY_HEADER),
@@ -187,10 +189,10 @@ export const authApi = {
     if (retryAfterMilliseconds !== null) {
       await waitForSessionRetry(retryAfterMilliseconds, signal);
       const retriedResolution = await requestBrowserSessionResolution(signal);
-      return parseBrowserSessionResolution(retriedResolution.data);
+      return parseBrowserSessionResolution(retriedResolution);
     }
 
-    return parseBrowserSessionResolution(firstResolution.data);
+    return parseBrowserSessionResolution(firstResolution);
   },
 
   getDevUsers: async (): Promise<DevAuthUsersResponse> => {
@@ -264,14 +266,27 @@ function requestBrowserSessionResolution(signal?: AbortSignal) {
     method: 'POST',
     cache: 'no-store',
     signal,
+    limitMs: BROWSER_CALL_LIMIT_MS,
   });
 }
 
-function parseBrowserSessionResolution(data: BrowserSessionResolution) {
+function parseBrowserSessionResolution({
+  status,
+  data,
+  retryAfterSeconds: seconds,
+}: RequestJsonResult<BrowserSessionResolution>): SessionCheckAnswer {
   const parsed = browserSessionResolutionSchema.safeParse(data);
-  return parsed.success
-    ? parsed.data
-    : ({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' } as const);
+  if (parsed.success && parsed.data.status !== 'unavailable') return parsed.data;
+  const limited = status === 429;
+  return {
+    status: 'unavailable',
+    code: 'AUTH_SESSION_UNAVAILABLE',
+    ...(limited || seconds !== undefined
+      ? {
+          asked: { ...(seconds === undefined ? {} : { seconds }), ...(limited ? { limited } : {}) },
+        }
+      : {}),
+  };
 }
 
 function parseSessionRetryMilliseconds(value: string | null): number | null {

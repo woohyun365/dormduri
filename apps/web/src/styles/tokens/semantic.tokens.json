@@ -64,6 +64,10 @@
     "layer-inverse": {
       "$value": "{primitive.color.ink.1000}"
     },
+    "layer-notice": {
+      "$description": "The notice that floats over any page. In the dark it is lighter than every layer under it, unlike the inverse band.",
+      "$value": "{primitive.color.ink.900}"
+    },
     "fg-on-inverse": {
       "$value": "{primitive.color.ink.0}"
     },

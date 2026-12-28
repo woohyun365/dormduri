@@ -336,14 +336,9 @@ describe('PasswordResetPageClient', () => {
   });
 
   describe('the login state', () => {
-    it('lets the member start while it is checked, and says in one line when it cannot be', () => {
+    it('lets the member start while it is checked, however long that takes', () => {
       sessionIs('loading');
-      const { rerender } = render(<PasswordResetPageClient />);
-      expect(field(emailCodeCopy.emailLabel)).toBeEnabled();
-
-      sessionIs('unavailable');
-      rerender(<PasswordResetPageClient />);
-      expect(screen.getByText(sessionNoticeCopy.unavailable)).toBeInTheDocument();
+      render(<PasswordResetPageClient />);
       expect(field(emailCodeCopy.emailLabel)).toBeEnabled();
     });
 

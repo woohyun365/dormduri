@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BROWSER_CALL_LIMIT_MS } from '@/auth/api/request-json';
+import { BFF_DEFAULT_TIMEOUT_MS } from '../../_bff/forward';
 import { POST as resolveSession } from '../session/resolve/route';
 import { POST as renewSession } from '../renew-session/route';
 
@@ -249,6 +251,52 @@ describe('auth BFF session renewal transport', () => {
     });
     expect(response.headers.get('x-auth-session-retry-after-milliseconds')).toBe('50');
     expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('한 확인의 service 요청들은 한도 하나를 나눠 써서, 마지막 요청이 답하지 않아도 갱신한 cookie가 제때 나간다', async () => {
+    vi.useFakeTimers();
+    try {
+      const answers = [
+        { authenticated: false, reason: 'ACCESS_EXPIRED' },
+        {
+          success: true,
+          accessToken: RENEWED_ACCESS_TOKEN,
+          renewalToken: NEXT_RENEWAL_TOKEN,
+          rememberMe: false,
+        },
+      ];
+      const fetchMock = vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((resolve, reject) => {
+            const body = answers.shift();
+            init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+            if (body) {
+              setTimeout(() => resolve(Response.json(body)), BFF_DEFAULT_TIMEOUT_MS * 0.4);
+            }
+          }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const answered = vi.fn();
+      const response = resolveSession(
+        new NextRequest('http://localhost/api/auth/session/resolve', {
+          method: 'POST',
+          headers: {
+            Cookie: `auth-token=${EXPIRED_ACCESS_TOKEN}; auth-renewal-token=${CURRENT_RENEWAL_TOKEN}`,
+          },
+        }),
+      );
+      void response.then(answered);
+      await vi.advanceTimersByTimeAsync(BFF_DEFAULT_TIMEOUT_MS);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(answered).toHaveBeenCalledTimes(1);
+      const { cookies } = await response;
+      expect(cookies.get('auth-token')?.value).toBe(RENEWED_ACCESS_TOKEN);
+      expect(cookies.get('auth-renewal-token')?.value).toBe(NEXT_RENEWAL_TOKEN);
+      expect(BROWSER_CALL_LIMIT_MS).toBeGreaterThan(BFF_DEFAULT_TIMEOUT_MS);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('session upstream 장애는 unauthenticated로 축약하거나 기존 cookie를 지우지 않는다', async () => {

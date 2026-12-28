@@ -26,7 +26,7 @@ const sessionIs = (
     status,
     reconsentRequired,
     ...(restriction ? { restriction } : {}),
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
   } as unknown as Session);
 
@@ -84,11 +84,9 @@ describe('the restriction drawn at the address of the inbox', () => {
     expect(calls).toEqual([]);
   });
 
-  it('comes back to the inbox after the login when the check is asked again and says so', async () => {
-    sessionIs('unavailable');
-    const { rerender } = render(<RestrictedPageClient />);
+  it('comes back to the inbox after the login when the check says so after a wait', async () => {
     sessionIs('loading');
-    rerender(<RestrictedPageClient />);
+    const { rerender } = render(<RestrictedPageClient />);
     sessionIs('unauthenticated');
     rerender(<RestrictedPageClient />);
     await waitFor(() =>
@@ -103,10 +101,10 @@ describe('the restriction drawn at the address of the inbox', () => {
     expect(mockReplace.mock.calls).toEqual([['/reconsent?next=%2Fnotifications']]);
   });
 
-  it('offers the check again when it could not answer', () => {
-    sessionIs('unavailable');
+  it('stays while the check has not answered', () => {
+    sessionIs('loading');
     render(<RestrictedPageClient />);
-    expect(screen.getByRole('button', { name: /다시 확인/ })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(mockReplace).not.toHaveBeenCalled();
     expect(leaveFor).not.toHaveBeenCalled();
   });

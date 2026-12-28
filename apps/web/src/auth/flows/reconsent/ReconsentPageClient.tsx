@@ -12,6 +12,7 @@ import {
   useFocusRequests,
   useSubmitWait,
 } from '@/auth/hooks';
+import { readUntilReached } from '@/connection/readUntilReached';
 import { isRestrictedRefusal } from '@/screens/account';
 import { loginPathFor, RESTRICTED_PATH, type SubmitFailure } from '@/screens/auth';
 import {
@@ -27,7 +28,6 @@ import {
   type ReconsentLogoutState,
   type ReconsentSubmitState,
 } from '@/screens/auth/reconsent';
-import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { afterSkeleton } from '@/hooks/skeletonRest';
 
 // The reconsent page's controller (/reconsent, AU-R156). The documents owed are the service's answer, not the session's
@@ -35,7 +35,7 @@ import { afterSkeleton } from '@/hooks/skeletonRest';
 // the pages that check the session server-side read it fresh. Agreeing records every version the screen showed at once;
 // what the service still answers as owed (a version that changed meanwhile, LB-R11) comes back with the boxes of what
 // stayed the same still checked. Not signed in: the login, which brings the member back here when consent is still
-// owed. A session check that failed: the recovery screen. The documents are read once the session check said signed in,
+// owed. The documents are read once the session check said signed in,
 // as that check renews the login cookie. While a changed version is read again the boxes and the button stay busy, so
 // the versions already refused are not sent twice. A suspended or banned member goes to the restriction's page, as no
 // consent is asked of them until it ends (AU-R164). Logging out cuts a session check still running, as on the arrival
@@ -46,7 +46,6 @@ export default function ReconsentPageClient() {
   const target = reconsentReturnTarget(searchParams.get('next'));
   const session = useAuthSession();
   const restricted = session.restriction !== undefined;
-  const [retried, setRetried] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [documents, setDocuments] = useState<ReconsentDocuments>({ status: 'loading' });
   const [checks, setChecks] = useState<ReconsentChecks>({});
@@ -84,7 +83,7 @@ export default function ReconsentPageClient() {
     const controller = new AbortController();
     // A submit that met a changed version waits for this read before the button counts again.
     const release = () => setSubmit((current) => (current === 'pending' ? 'idle' : current));
-    reconsentApi.getPending(controller.signal).then(
+    readUntilReached(reconsentApi.getPending, { signal: controller.signal }).then(
       (answer) =>
         afterSkeleton(() => {
           if (controller.signal.aborted) return;
@@ -94,12 +93,8 @@ export default function ReconsentPageClient() {
           else if (isRestrictedRefusal(answer)) toRestriction();
           else setDocuments({ status: 'unavailable' });
         }),
-      () =>
-        afterSkeleton(() => {
-          if (controller.signal.aborted) return;
-          release();
-          setDocuments({ status: 'unavailable' });
-        }),
+      // Only leaving the page ends it without an answer.
+      () => undefined,
     );
     return () => controller.abort();
   }, [attempt, settle, signedIn, toLogin, toRestriction]);
@@ -159,21 +154,13 @@ export default function ReconsentPageClient() {
       () => false,
     );
     if (loggedOut) leaveForLanding();
-    else setLogout('failed');
+    else {
+      setLogout('failed');
+      session.resume();
+    }
   }
 
   if (session.status === 'unauthenticated' || restricted) return null;
-  if (session.status === 'unavailable' || (session.status === 'loading' && retried)) {
-    return (
-      <SessionRecoveryScreen
-        check={session.status === 'loading' ? 'running' : retried ? 'failed-again' : 'idle'}
-        onRetry={() => {
-          setRetried(true);
-          session.retry();
-        }}
-      />
-    );
-  }
   return (
     <ReconsentScreen
       documents={documents}

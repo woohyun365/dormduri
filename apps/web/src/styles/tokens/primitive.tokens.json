@@ -68,6 +68,14 @@
             "hex": "#474c5e"
           }
         },
+        "900": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.1059, 0.1176, 0.1529],
+            "alpha": 1,
+            "hex": "#1b1e27"
+          }
+        },
         "950": {
           "$value": {
             "colorSpace": "srgb",
