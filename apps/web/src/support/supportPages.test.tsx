@@ -426,6 +426,28 @@ describe('one inquiry', () => {
     );
   });
 
+  it('shows the kind of an appeal while the read of what it is about goes unanswered, and the record once it is answered', async () => {
+    const appeal = {
+      ...ticket('t1'),
+      category: 'APPEAL',
+      appealCategory: 'REPORT_RESULT',
+      relatedEntityId: 'r3',
+    };
+    stubBff({
+      [DETAIL]: [ok({ ticket: appeal, messages: [message('m1', '처음 글')] })],
+      'GET /api/reports/r3': [offline, ok({ report: appealedReport })],
+    });
+    render(<InquiryDetailPageClient id="t1" justSent={false} />);
+    const list = await screen.findByRole('list', { name: '이의 신청한 신고 결과' });
+    expect(list).toHaveTextContent('신고 처리 결과');
+    expect(list).not.toHaveTextContent('프로필 · 룸메 후보 신고');
+    await waitFor(() => expect(list).toHaveTextContent('프로필 · 룸메 후보 신고'), {
+      timeout: 3_000,
+    });
+    // No failure is said: it was asked again until it was answered.
+    expect(screen.queryByText(/불러오지 못했/)).toBeNull();
+  });
+
   // A measure takes one appeal (IE-R9), so a closed appeal against one has no new inquiry to go on in.
   it('does not go on from a closed appeal against a measure', async () => {
     const appeal = {
