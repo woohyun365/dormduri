@@ -1,67 +1,49 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import {
   STORY_CHECKED_AT,
   privacyManyVersionsPage,
   privacyPage,
-  termsPage,
+  privacyWithScheduledPage,
 } from './__stories__/storyDocuments';
-import { LegalDocumentScreen, LegalVersionsScreen } from './index';
+import { LegalVersionsScreen } from './index';
+import { toLegalChangeSummaryView } from './model/legalDocumentModel';
 import { legalScreenCopy } from './model/legalScreenCopy';
 
 const published = { kind: 'published' } as const;
-const endOfDocument = () => screen.getByRole('link', { name: /^판 목록/ });
-
-// The one line at the document's end (LB-R6): it is there however few the versions are.
-describe('the way to all versions at the end of a document', () => {
-  it.each([
-    [
-      'the version in force',
-      privacyManyVersionsPage(),
-      '/privacy/versions',
-      '지금 6판 · 이전 판 5개',
-    ],
-    [
-      'an earlier version',
-      privacyManyVersionsPage('2026-12-14'),
-      '/privacy/versions',
-      '지금 6판 · 이전 판 5개',
-    ],
-    ['the only version', termsPage, '/terms/versions', '지금 1판'],
-  ])('says how many there are on %s', (_what, page, href, counts) => {
-    render(<LegalDocumentScreen page={page} source={published} />);
-    expect(endOfDocument()).toHaveAttribute('href', href);
-    expect(endOfDocument()).toHaveAccessibleName(`판 목록 ${counts}`);
-  });
-});
-
 describe('the page of all versions (/privacy/versions)', () => {
-  it('numbers every version from the earliest and opens its text and its changes', () => {
-    render(<LegalVersionsScreen page={privacyManyVersionsPage()} source={published} />);
+  it('says of every version when it applies and what it changed, and opens it with one link', () => {
+    const page = privacyManyVersionsPage();
+    render(<LegalVersionsScreen page={page} source={published} />);
     expect(screen.getByRole('heading', { level: 1, name: '판 목록' })).toBeVisible();
-    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-      '판',
-      '시행 기간',
-      '변경 내용',
-    ]);
-    const rows = screen.getAllByRole('row').slice(1);
-    expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual([
-      '6판',
-      '5판',
-      '4판',
-      '3판',
-      '2판',
-      '1판',
-    ]);
-    expect(rows[0]).toHaveTextContent('2026년 12월 26일부터지금 적용하는 판');
-    expect(rows[5]).toHaveTextContent('2026년 6월 22일 ~ 2026년 11월 19일');
+    const rows = within(screen.getByRole('main')).getAllByRole('listitem');
+    expect(rows).toHaveLength(6);
+    expect(rows[0]).toHaveTextContent('2026년 12월 26일 시행6판 · 지금 적용하는 판');
+    expect(rows[1]).toHaveTextContent('2026년 12월 24일 시행5판 · 2026년 12월 25일까지');
+    expect(rows[5]).toHaveTextContent('2026년 6월 22일 시행1판 · 2026년 11월 19일까지');
 
-    const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
-    expect(hrefOf('6판')).toBe('/privacy');
-    expect(hrefOf('5판')).toBe('/privacy?version=2026-12-24');
-    expect(hrefOf('5판 변경 내용 보기')).toBe('/privacy?version=2026-12-24#legal-comparison');
-    // The first version changed no earlier one.
-    expect(within(rows[5] as HTMLElement).getAllByRole('link')).toHaveLength(1);
+    // Its own address, the one in force too: only there does a version say what it changed (LB-R10).
+    expect(rows.map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(
+      page.versions.map(({ versionKey }) => `/privacy?version=${versionKey}`),
+    );
+    expect(within(rows[1] as HTMLElement).getByRole('link')).toHaveAccessibleName(
+      '2026년 12월 24일 시행',
+    );
+    const { majorChanges } = toLegalChangeSummaryView(page.versions[0]?.changeSummary ?? '');
+    expect(majorChanges.length).toBeGreaterThan(2);
+    for (const change of majorChanges.slice(0, 2)) expect(rows[0]).toHaveTextContent(change);
+    expect(rows[0]).not.toHaveTextContent(majorChanges[2] as string);
+    expect(rows[0]).toHaveTextContent(`외 ${majorChanges.length - 2}가지`);
+    expect(rows[5]).toHaveTextContent(page.versions[5]?.changeSummary ?? '(none)');
+  });
+
+  it('tells an announced version from the one that applies until the day before', () => {
+    render(<LegalVersionsScreen page={privacyWithScheduledPage} source={published} />);
+    const [scheduled, current] = within(screen.getByRole('main')).getAllByRole('listitem');
+    const until = formatLegalDate(privacyWithScheduledPage.viewing.appliesUntil ?? '');
+    expect(scheduled).toHaveTextContent('3판 · 시행 예정 판');
+    expect(current).toHaveTextContent(`2판 · 지금 적용하는 판 · ${until}까지`);
   });
 
   it('leads up to its document, which the header marks as the place it belongs to', () => {
@@ -86,6 +68,6 @@ describe('the page of all versions (/privacy/versions)', () => {
       />,
     );
     expect(screen.getByRole('status')).toHaveTextContent('2026년 11월 25일 18:30');
-    expect(screen.getAllByRole('row')).toHaveLength(7);
+    expect(within(screen.getByRole('main')).getAllByRole('listitem')).toHaveLength(6);
   });
 });

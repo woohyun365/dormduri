@@ -117,6 +117,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | ------------------------------------- | ------------------------------ | ---------------------------------------------------- |
 | `label`, `body-sm`                    | 13 / 1.5, 14 / 1.5             | 보조 설명, label, 작은 고지·표                       |
 | `body`                                | 16 / 1.6                       | 본문                                                 |
+| `body-lg`                             | 17 / 1.75                      | 끝까지 읽는 긴 문서(법적 문서)의 본문                |
 | `title-3`, `title-2`, `title-1`       | 20 / 1.4, 24 / 1.35, 28 / 1.3  | section·card·page 제목                               |
 | `display-3`, `display-2`, `display-1` | 32 / 1.25, 40 / 1.2, 48 / 1.15 | 랜딩 같은 큰 제목. weight 700이 단계에 들어 있습니다 |
 
@@ -130,10 +131,10 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
   하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로
   보이게 합니다. 기존 화면의 body 글꼴(Arial)과 `--font-sans`(Geist)는 그대로입니다.
-- `font-auth`: Pretendard Variable → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 인증·계정·설정·내 정보·고객센터·공지 화면 root에만 겁니다(나머지
+- `font-auth`: Pretendard Variable → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 인증·계정·설정·내 정보·고객센터·공지·법적 문서 화면 root에만 겁니다(나머지
   새 화면은 `font-body`). 글꼴은 npm `pretendard` 1.3.9의 dynamic-subset(woff2 92조각, unicode-range)을
   `../fonts/pretendard`에 SIL OFL 1.1 고지([`LICENSE.txt`](../fonts/pretendard/LICENSE.txt))와 함께 두고, [`../authFont.ts`](../authFont.ts)가 그
-  stylesheet를 import합니다. 제품 code에서는 그 화면들의 route layout만 그 module을 import하므로 랜딩·법적 문서·404는 Pretendard
+  stylesheet를 import합니다. 제품 code에서는 그 화면들의 route layout만 그 module을 import하므로 랜딩·404는 Pretendard
   파일을 받지 않고(`../authFont.imports.test.ts`), 그 화면들도 글자가 쓰는 조각만 받습니다. 외부 CDN 글꼴은 쓰지
   않습니다. 글꼴 이름을 그대로 쓰는 token이라 `@theme`에 값이 들어갑니다.
 

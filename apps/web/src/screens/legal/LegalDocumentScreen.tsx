@@ -1,5 +1,6 @@
 import type { LegalDocumentPageResponse, LegalVersionComparison } from '@repo/legal-contract';
 import { controlButton, quietButton } from '@/screens/ui/controls/buttons';
+import { DocumentBody, Notice, TocOpen } from '@/screens/ui/legal';
 import {
   isPublicLegalDocumentKind,
   legalDocumentPaths,
@@ -12,6 +13,7 @@ import {
   toLegalComparisonView,
   toLegalDocumentView,
   toLegalPageNotices,
+  toLegalVersionRows,
   type LegalPageNotice,
 } from './model/legalDocumentModel';
 import {
@@ -20,16 +22,13 @@ import {
   legalScreenCopy,
   legalShellCopy,
 } from './model/legalScreenCopy';
-import { DocumentBody } from './components/DocumentBody';
 import { DocumentIntro } from './components/DocumentIntro';
 import { InitialHashJump } from './components/InitialHashJump';
 import { LastSuccessNotice } from './components/LastSuccessNotice';
-import { LegalFrame } from './components/LegalFrame';
+import { LegalFrame, legalColumn } from './components/LegalFrame';
 import { LegalTitle } from './components/LegalTitle';
-import { Notice } from './components/Notice';
-import { TocFolded, TocRail } from './components/Toc';
 import { VersionComparison } from './components/VersionComparison';
-import { VersionListLink } from './components/VersionListLink';
+import { VersionPicker } from './components/VersionPicker';
 import { LegalShellFooter } from './components/shell/LegalShellFooter';
 import { LegalShellHeader } from './components/shell/LegalShellHeader';
 
@@ -90,10 +89,10 @@ function PageNotice({ notice, name }: { notice: LegalPageNotice; name: string })
   );
 }
 
-// The /privacy and /terms page for one version of the document (D-LU10). Order: notices → title and
-// introduction → contents → body → at a version address, the articles changed from the version before →
-// the way to the page of all versions. The screen draws what the contract answers and works out no
-// version itself (G-LU5).
+// The /privacy and /terms page for one version of the document (D-LU10), one column (Owner 2026-12-28). Reading order
+// (G-LU3, 1.3.2): notices → title, effective date and summary → contents → body → at a version address, the articles
+// changed from the version before → when the text was last modified. The screen draws what the contract answers and works
+// out no version itself (G-LU5).
 export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentScreenProps) {
   const kind = page.kind;
   if (!isPublicLegalDocumentKind(kind)) {
@@ -107,50 +106,47 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
     comparison === undefined ? undefined : toLegalComparisonView(comparison, page);
   const hasNotice = notices.length > 0 || source.kind === 'last-success';
 
-  // Reading order is title → introduction → table of contents → body (G-LU3, 1.3.2). On lg the rail
-  // sits beside the text by grid placement, not by moving it after the body; below lg the contents
-  // fold under the introduction.
   return (
     <LegalFrame className="flex min-h-screen flex-col">
       {/* Not user copy: the Web deploy smoke (infra/user-host/ssm/deploy.sh) keeps a new Web only when
           both documents are marked published. The message screens carry no mark. */}
       <span hidden data-dormduri-legal-source={source.kind} />
       <LegalShellHeader current={kind} />
-      <main className="mx-auto w-full max-w-page flex-1 px-gutter py-10 lg:py-14">
-        <article className="min-w-0 lg:grid lg:grid-cols-12 lg:gap-x-12">
-          <div className="space-y-8 lg:col-span-8 lg:row-start-1">
-            {hasNotice && (
-              <div className="space-y-3">
-                {notices.map((notice) => (
-                  <PageNotice key={notice.kind} notice={notice} name={name} />
-                ))}
-                {source.kind === 'last-success' && (
-                  <LastSuccessNotice checkedAt={source.checkedAt} />
-                )}
-              </div>
-            )}
-            <DocumentIntro
-              view={view}
-              intro={legalDocumentIntros[kind]}
-              changesShown={comparisonView !== undefined}
-              comparisonTargetId={
-                comparisonView?.state === 'table' ? legalComparisonHeadingId : undefined
-              }
-            />
-          </div>
-          <div className="mt-8 lg:hidden print:hidden">
-            <TocFolded items={view.toc} />
-          </div>
-          <div className="hidden lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1 lg:block print:hidden">
-            <div className="sticky top-24">
-              <TocRail items={view.toc} />
+      <main className={`${legalColumn} py-10 lg:py-16`}>
+        <article>
+          {hasNotice && (
+            <div className="mb-8 space-y-3">
+              {notices.map((notice) => (
+                <PageNotice key={notice.kind} notice={notice} name={name} />
+              ))}
+              {source.kind === 'last-success' && <LastSuccessNotice checkedAt={source.checkedAt} />}
             </div>
+          )}
+          <DocumentIntro
+            view={view}
+            intro={legalDocumentIntros[kind]}
+            versions={
+              <VersionPicker
+                rows={toLegalVersionRows(kind, page)}
+                viewing={page.viewing.versionKey}
+                listHref={legalVersionListPaths[kind]}
+              />
+            }
+            changesShown={comparisonView !== undefined}
+            comparisonTargetId={
+              comparisonView?.state === 'table' ? legalComparisonHeadingId : undefined
+            }
+          />
+          <div className="mt-8">
+            <TocOpen items={view.toc} />
           </div>
-          <div className="mt-12 lg:col-span-8 lg:row-start-2">
-            <DocumentBody blocks={view.blocks} />
-            {comparisonView && <VersionComparison view={comparisonView} />}
-            <VersionListLink versions={page.versions} href={legalVersionListPaths[kind]} />
+          <div className="mt-12">
+            <DocumentBody blocks={view.blocks} place="page" />
           </div>
+          {comparisonView && <VersionComparison view={comparisonView} />}
+          <p className="mt-16 text-body-sm text-fg-muted">
+            {legalScreenCopy.lastModifiedLabel} {view.lastModifiedDate}
+          </p>
         </article>
       </main>
       <LegalShellFooter />
@@ -178,7 +174,7 @@ function LegalMessageScreen({
   return (
     <LegalFrame className="flex min-h-screen flex-col">
       <LegalShellHeader current={kind} />
-      <main className="mx-auto w-full max-w-reading flex-1 px-gutter py-16 lg:py-24">
+      <main className={`${legalColumn} py-16 lg:py-24`}>
         <LegalTitle size="message">{title}</LegalTitle>
         <p className="mt-4 text-body text-fg-muted break-keep">{description}</p>
         <div className="mt-8 flex flex-wrap items-center gap-3">

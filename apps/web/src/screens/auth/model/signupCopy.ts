@@ -46,8 +46,8 @@ export const signupEmailCopy = {
 } as const;
 
 // The collection consent item says what the law asks to tell at consent (purpose, items, period, the right to refuse
-// and what refusing costs: Personal Information Protection Act 15(2)) in one sentence; what is folded under it is the
-// consent document's own text. signupConsentDocument.test.ts holds the sentence to the seed document.
+// and what refusing costs: Personal Information Protection Act 15(2)) in one sentence; the whole
+// consent document opens beside it. signupConsentDocument.test.ts holds the sentence to the seed document.
 export const signupConsentCopy = {
   title: '필수 항목 확인',
   all: '필수 항목 모두 동의',
@@ -57,10 +57,8 @@ export const signupConsentCopy = {
   collection: '개인정보 수집·이용 동의',
   collectionSummary:
     '가입·매칭·신고 처리에 이메일·학교 정보·프로필을 쓰고 탈퇴 때까지 보관합니다. 동의하지 않을 수 있지만, 그러면 가입할 수 없습니다.',
-  collectionToggle: '수집 내용 자세히',
-  view: '내용 보기',
+  view: '보기',
   privacyTitle: '개인정보 처리방침',
-  privacyOpen: '보기',
   incomplete: '필수 확인·동의 항목을 모두 선택해 주세요.',
   loading: { title: '필수 내용을 불러오고 있어요.' },
   slow: '필수 내용을 불러오는 데 시간이 걸리고 있어요.',

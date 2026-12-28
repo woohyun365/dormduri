@@ -31,11 +31,8 @@ function lastSuccessStatus(page: Page): Locator {
     .filter({ hasText: LAST_SUCCESS_CHECKED_AT });
 }
 
-// The visible table of contents: the rail from lg, the folded list (opened first) below it.
+// The one table of contents, open before the text at every width (Owner 2026-12-28).
 async function openToc(page: Page): Promise<Locator> {
-  if (!isWide(page)) {
-    await page.locator('summary').filter({ hasText: legalScreenCopy.tocLabel }).click();
-  }
   const toc = page.locator('nav:visible').filter({ has: page.locator('a[href^="#"]') });
   await expect(toc).toHaveCount(1);
   return toc;
@@ -140,30 +137,22 @@ test.describe('Public legal documents without the API', () => {
     await expectHeadingClear(page, page.locator(`[id="${ids[2]}"]`));
   });
 
-  test('좁은 화면은 본문 전에 접힌 목차를 열고 320px에서 표 밖으로 넘치지 않으며 인쇄하면 본문 전체가 나온다', async ({
+  test('목차가 본문 앞에 펼쳐져 있고 320px에서 화면도 표도 옆으로 넘치지 않으며 인쇄하면 본문 전체가 나온다', async ({
     page,
   }) => {
-    // The phone size the device guide names for the folded contents (390×844 override).
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/privacy');
 
-    const summary = page.locator('summary').filter({ hasText: legalScreenCopy.tocLabel });
+    const toc = await openToc(page);
     const firstBodyHeading = page.locator('main [id^="section-"]').first();
-    await expect(summary).toBeVisible();
-    const [summaryBox, headingBox] = await Promise.all([
-      summary.boundingBox(),
+    const [tocBox, headingBox] = await Promise.all([
+      toc.boundingBox(),
       firstBodyHeading.boundingBox(),
     ]);
-    expect((summaryBox?.y ?? Infinity) < (headingBox?.y ?? -Infinity)).toBe(true);
-    await summary.click();
-    const toc = page.getByRole('navigation', { name: legalScreenCopy.tocLabel }).filter({
-      visible: true,
-    });
-    await expect(toc).toBeVisible();
+    expect((tocBox?.y ?? Infinity) < (headingBox?.y ?? -Infinity)).toBe(true);
     const ids = await tocIds(toc);
 
-    // 320px: nothing overflows the page sideways; a table wider than the screen scrolls in its own
-    // region, which takes keyboard focus while it overflows.
+    // 320px: nothing overflows the page sideways, and no table has to be scrolled in a box of its own.
     await page.goto('about:blank');
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/privacy');
@@ -172,31 +161,28 @@ test.describe('Public legal documents without the API', () => {
       return window.scrollX;
     });
     expect(scrolledX).toBe(0);
-    const regions = page.locator('main [role="region"]').filter({ has: page.locator('table') });
-    expect(await regions.count()).toBeGreaterThan(0);
-    await expect
-      .poll(() =>
-        regions.evaluateAll((elements) =>
-          elements
-            .filter((element) => element.scrollWidth > element.clientWidth + 1)
-            .map((element) => element.getAttribute('tabindex')),
-        ),
-      )
-      .toEqual(expect.not.arrayContaining([null]));
+    const wider = await page
+      .locator('main article *')
+      .evaluateAll((elements) =>
+        elements
+          .filter(
+            (element) =>
+              ['auto', 'scroll'].includes(getComputedStyle(element).overflowX) &&
+              element.scrollWidth > element.clientWidth + 1,
+          )
+          .map((element) => element.textContent?.slice(0, 40)),
+      );
+    expect(wider).toEqual([]);
 
-    // Printing: no header, footer or contents, and every body heading the contents list is shown.
+    // Printing: no header, footer or contents, and the whole text.
     await page.emulateMedia({ media: 'print' });
     await expect(page.getByRole('banner')).toBeHidden();
     await expect(page.getByRole('contentinfo')).toBeHidden();
-    await expect(
-      page.locator('summary').filter({ hasText: legalScreenCopy.tocLabel }),
-    ).toBeHidden();
     await expect(page.locator('nav:visible')).toHaveCount(0);
     const bodyHeadings = page.locator('main [id^="section-"]');
-    await expect(bodyHeadings).toHaveCount(ids.length);
-    for (const id of ids) {
-      await expect(page.locator(`[id="${id}"]`)).toBeVisible();
-    }
+    expect(await bodyHeadings.count()).toBeGreaterThanOrEqual(ids.length);
+    for (const heading of await bodyHeadings.all()) await expect(heading).toBeVisible();
+    for (const id of ids) await expect(page.locator(`[id="${id}"]`)).toBeVisible();
   });
 
   test('형식이 틀린 판 주소는 404와 없는 판 화면을 내고 지금 판 보기가 그 문서로 간다', async ({
@@ -293,32 +279,29 @@ test.describe('Public legal documents without the API', () => {
     await expect(lastSuccessStatus(page)).toBeVisible();
     await expect(page.locator('h1')).toHaveCount(1);
 
-    if (isWide(page)) {
-      await expect(
-        page.getByRole('navigation', { name: legalScreenCopy.tocLabel }).filter({ visible: true }),
-      ).toBeVisible();
-    } else {
-      await expect(
-        page.locator('summary').filter({ hasText: legalScreenCopy.tocLabel }),
-      ).toBeVisible();
-    }
+    await expect(
+      page.getByRole('navigation', { name: legalScreenCopy.tocLabel }).filter({ visible: true }),
+    ).toBeVisible();
 
     await expect(page.locator('body')).not.toContainText(INTERNAL_COPY_PATTERN);
     await expect(page.locator('body')).not.toContainText(/privacy-\d{4}-\d{2}-\d{2}/);
   });
 
-  test('판 목록은 모든 판을 표로 보이고 경로로 그 문서에 돌아간다', async ({ page }) => {
+  test('판 목록은 모든 판의 시행일과 바뀐 내용을 보이고 경로로 그 문서에 돌아간다', async ({
+    page,
+  }) => {
     await page.goto('/privacy');
     await page.goto('/privacy/versions');
     await expect(
       page.getByRole('heading', { level: 1, name: legalScreenCopy.versionListTitle }),
     ).toBeVisible();
     await expect(lastSuccessStatus(page)).toBeVisible();
-    await expect(page.getByRole('rowheader')).toHaveText(['2판', '1판']);
-    await expect(page.getByRole('link', { name: '1판', exact: true })).toHaveAttribute(
-      'href',
-      '/privacy?version=2026-06-22',
-    );
+    const versions = page.getByRole('main').getByRole('listitem');
+    await expect(versions).toHaveCount(2);
+    await expect(versions.last()).toContainText('1판 · 2026년 11월 19일까지');
+    await expect(
+      versions.last().getByRole('link', { name: '2026년 6월 22일 시행' }),
+    ).toHaveAttribute('href', '/privacy?version=2026-06-22');
     // Asks the page to scroll sideways, as landing.spec.ts does: with a classic scrollbar the root's
     // scrollbar-gutter makes scrollWidth and clientWidth differ even without overflow.
     const scrolledX = await page.evaluate(() => {

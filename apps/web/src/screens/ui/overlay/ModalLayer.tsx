@@ -15,6 +15,7 @@ export function ModalLayer({
   onDismiss,
   dismissOnOutside = false,
   initialFocusRef,
+  fillsPhone = false,
   className = '',
   children,
 }: {
@@ -26,6 +27,8 @@ export function ModalLayer({
   dismissOnOutside?: boolean;
   /** What takes the focus on opening instead of the first control. */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Takes the whole screen under md: no room is left above for a press outside. */
+  fillsPhone?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -63,7 +66,7 @@ export function ModalLayer({
       onClick={(event) => {
         if (dismissOnOutside && event.target === event.currentTarget) onDismiss();
       }}
-      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 pt-16 text-fg-neutral short:pt-4 ${className}`}
+      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 text-fg-neutral ${fillsPhone ? '' : 'pt-16 short:pt-4'} ${className}`}
     >
       {children}
     </dialog>

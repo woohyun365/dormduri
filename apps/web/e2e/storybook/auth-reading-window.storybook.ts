@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pickerCopy } from '@/screens/auth/model/frameCopy';
+import { legalDocumentWindowCopy, pickerCopy } from '@/screens/auth/model/frameCopy';
 import { signupAcademicCopy, signupConsentCopy } from '@/screens/auth/model/signupCopy';
 
-// The window a legal document is read in, over the signup's consent step and the reconsent screen (Owner 2026-12-18):
-// a long document does not make the window taller than its part of the screen, only its text scrolls, so the title, the
-// date and the close button stay in view to the end, and the keyboard reaches the text. Measured in a browser because
-// jsdom has no layout. The axe check of these stories is stories.storybook.ts's.
+// The window a legal document is read in, over the signup's consent step and the reconsent screen (Owner 2026-12-28): the
+// whole screen on a phone and a window in the middle from md. Only its text scrolls, so the close button stays in view to
+// the end, the bar says the title once the one over the text is out of sight, and the keyboard reaches the text. Measured
+// in a browser because jsdom has no layout. The axe check of these stories is stories.storybook.ts's.
 const STORIES = [
   'auth-page-signup--consent-document',
   'auth-page-signup--consent-document-light',
@@ -13,9 +13,9 @@ const STORIES = [
   'auth-page-reconsent--read-document-light',
 ];
 
-// The most of the screen's height the window takes: a sheet under md, a window in the middle from md.
+// The part of the screen's height the window takes: all of it under md, at most this much from md.
 const VIEWPORTS = [
-  { width: 390, height: 844, most: 0.9 },
+  { width: 390, height: 844, most: 1 },
   { width: 844, height: 390, most: 0.85 },
   { width: 768, height: 1024, most: 0.85 },
   { width: 1280, height: 800, most: 0.85 },
@@ -23,6 +23,7 @@ const VIEWPORTS = [
 
 // A 1280×1024 screen enlarged to 400% (WCAG 1.4.10): the text keeps at least half of the screen's height there.
 const ENLARGED = { width: 320, height: 256 };
+const MD = 768;
 
 async function openStory(page: Page, id: string) {
   await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
@@ -32,14 +33,19 @@ async function openStory(page: Page, id: string) {
 async function expectOnlyTheTextToScroll(page: Page, most: number) {
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  const title = dialog.getByRole('heading', { level: 2 });
-  const close = dialog.getByRole('button');
-  const text = dialog.getByRole('region', { name: (await title.textContent()) ?? '' });
+  const title = dialog.getByRole('heading', { level: 2 }).first();
+  const close = dialog.getByRole('button', { name: legalDocumentWindowCopy.close });
+  const name = (await title.textContent()) ?? '';
+  const text = dialog.getByRole('region', { name });
   await expect(close).toBeFocused();
 
-  const window = await dialog.locator('> *').boundingBox();
-  expect(window!.height).toBeLessThanOrEqual(page.viewportSize()!.height * most + 1);
-  const before = await title.boundingBox();
+  const screen = page.viewportSize()!;
+  const window = (await dialog.locator('> *').boundingBox())!;
+  expect(window.height).toBeLessThanOrEqual(screen.height * most + 1);
+  if (screen.width < MD) expect(window).toEqual({ x: 0, y: 0, ...screen });
+  const before = await close.boundingBox();
+  const titleInBar = dialog.locator('[aria-hidden="true"]').filter({ hasText: name });
+  await expect(titleInBar).toBeHidden();
 
   await page.keyboard.press('Tab');
   await expect(text).toBeFocused();
@@ -57,8 +63,9 @@ async function expectOnlyTheTextToScroll(page: Page, most: number) {
     )
     .toBeLessThanOrEqual(1);
 
-  expect(await title.boundingBox()).toEqual(before);
-  await expect(title).toBeInViewport({ ratio: 1 });
+  await expect(title).not.toBeInViewport();
+  await expect(titleInBar).toBeVisible();
+  expect(await close.boundingBox()).toEqual(before);
   await expect(close).toBeInViewport({ ratio: 1 });
   expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
   expect(await text.evaluate((element) => getComputedStyle(element).overscrollBehaviorY)).toBe(
@@ -77,14 +84,14 @@ for (const { most, ...viewport } of VIEWPORTS) {
     });
   }
 
-  // Its caption is drawn for screen readers only and placed absolutely: it must not lengthen the window.
-  test(`a document with a table scrolls its text only at ${size}`, async ({ page }) => {
+  // What a table keeps for screen readers only is placed absolutely: it must not lengthen the window.
+  test(`the privacy policy scrolls its text only at ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openStory(page, 'auth-page-signup--consent');
     await page
-      .getByRole('button', { name: `${signupConsentCopy.view} (${signupConsentCopy.collection})` })
+      .getByRole('button', { name: new RegExp(signupConsentCopy.privacyTitle, 'u') })
       .click();
-    await expect(page.getByRole('dialog').getByRole('table').first()).toBeAttached();
+    await expect(page.getByRole('dialog').getByRole('group').first()).toBeAttached();
     await expectOnlyTheTextToScroll(page, most);
   });
 }
@@ -93,8 +100,8 @@ for (const id of STORIES) {
   test(`${id} keeps half of the screen for the text at 400%`, async ({ page }) => {
     await page.setViewportSize(ENLARGED);
     await openStory(page, id);
-    await expectOnlyTheTextToScroll(page, 0.9);
-    const text = await page.getByRole('dialog').getByRole('region').boundingBox();
+    await expectOnlyTheTextToScroll(page, 1);
+    const text = await page.getByRole('dialog').getByRole('region').first().boundingBox();
     expect(text!.height).toBeGreaterThanOrEqual(ENLARGED.height / 2);
   });
 }

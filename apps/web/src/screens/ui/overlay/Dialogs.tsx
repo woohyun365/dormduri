@@ -1,18 +1,9 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useId, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ModalLayer } from './ModalLayer';
 import { useBackDismiss } from './useBackDismiss';
-
-type DialogBoxProps = {
-  title: string;
-  eyebrow?: string;
-  meta?: string;
-  description?: string;
-  wide?: boolean;
-  children?: ReactNode;
-};
 
 // A question over the screen (leaving signup): it is closed by its answers, and Esc is the answer that keeps the screen.
 // What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a short
@@ -71,96 +62,108 @@ export function QuestionDialog({
   );
 }
 
-// A window to read over the screen (a legal document): the close control in the corner, Esc, a press outside and
-// going back close it. It is never taller than its part of the screen: the text scrolls inside it, under a title and
-// a close control that stay. The text takes the keyboard after the close control, so the arrow keys scroll it.
+// A window to read over the screen (a legal document): the whole screen on a phone, a window in the middle from md
+// (Owner 2026-12-28). The close control, Esc, going back and, where the screen shows around it, a press outside close it.
+// Its title stands at the head of the text and scrolls with it; once it is out of sight the bar over the text says it
+// again, beside the close control that stays. Only the text scrolls. It takes the keyboard after the close control, so
+// the arrow keys scroll it.
 export function ReadingDialog({
+  title,
   closeLabel,
   onDismiss,
   children,
-  ...box
-}: DialogBoxProps & { closeLabel: string; onDismiss: () => void }) {
+}: {
+  title: string;
+  closeLabel: string;
+  onDismiss: () => void;
+  children?: ReactNode;
+}) {
   const id = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [titlePassed, setTitlePassed] = useState(false);
   useBackDismiss(onDismiss);
   return (
     <ModalLayer
       labelledBy={`${id}-title`}
       onDismiss={onDismiss}
       dismissOnOutside
+      fillsPhone
       className="md:p-gutter"
     >
-      <DialogBox
-        id={id}
-        {...box}
-        className="max-h-window"
-        corner={
+      <div className="flex min-h-0 w-full flex-1 flex-col bg-layer-floating pb-safe-area md:my-auto md:max-h-window md:max-w-180 md:flex-initial md:rounded-sheet md:border md:border-stroke-subtle md:pb-0">
+        <div
+          className={`flex min-h-14 shrink-0 items-center justify-between gap-3 border-b pr-2 pl-5 md:pr-3 md:pl-10 ${titlePassed ? 'border-stroke-subtle' : 'border-transparent'}`}
+        >
+          {/* The dialog is named by the title in the text. */}
+          <span
+            aria-hidden="true"
+            className={`min-w-0 truncate text-body font-bold ${titlePassed ? '' : 'invisible'}`}
+          >
+            {title}
+          </span>
           <button
             type="button"
             aria-label={closeLabel}
             onClick={onDismiss}
-            className="-mt-2 -mr-2 flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+            className="flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted hover:text-fg-neutral focus-visible:focus-ring"
           >
-            <X aria-hidden="true" className="size-5" />
+            <X aria-hidden="true" className="size-5.5" />
           </button>
-        }
-      >
-        {/* relative: a table's caption for screen readers is placed absolutely and stays in the text's scroll. */}
+        </div>
+        {/* relative: the title's place is measured in it, and what is drawn for screen readers only stays in its scroll. */}
         <div
           role="region"
           aria-labelledby={`${id}-title`}
           // Safari does not let the keyboard into a scrolled box by itself.
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
-          className="relative flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain border-t border-stroke-subtle p-5 focus-visible:focus-ring-inset md:rounded-b-sheet"
+          onScroll={(event) => {
+            const heading = titleRef.current;
+            if (!heading) return;
+            setTitlePassed(
+              event.currentTarget.scrollTop >= heading.offsetTop + heading.offsetHeight,
+            );
+          }}
+          className="relative min-h-0 overflow-y-auto overscroll-contain px-5 pt-2 pb-10 focus-visible:focus-ring-inset md:rounded-b-sheet md:px-10 md:pb-12"
         >
+          <h2 ref={titleRef} id={`${id}-title`} className="text-title-1 font-bold text-balance">
+            {title}
+          </h2>
           {children}
         </div>
-      </DialogBox>
+      </div>
     </ModalLayer>
   );
 }
 
+// The box a question stands in: a sheet from the bottom on a phone, a window in the middle from md.
 function DialogBox({
   id,
   title,
-  eyebrow,
-  meta,
   description,
-  wide = false,
-  corner,
-  asks = false,
-  className = '',
+  asks,
+  className,
   children,
-}: DialogBoxProps & {
+}: {
   id: string;
-  corner?: ReactNode;
-  /** A question with something to choose under its title. */
-  asks?: boolean;
-  className?: string;
+  title: string;
+  description: string;
+  /** Something to choose stands under its title. */
+  asks: boolean;
+  className: string;
+  children: ReactNode;
 }) {
   return (
     <div
-      className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:rounded-sheet md:pb-0 ${wide ? 'md:max-w-160' : 'md:max-w-100'} ${className}`}
+      className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:max-w-100 md:rounded-sheet md:pb-0 ${className}`}
     >
-      <div
-        className={`flex shrink-0 items-start justify-between gap-4 p-5 ${corner ? 'short:py-3' : 'pb-0'} ${asks ? 'on-side:pt-3' : ''}`}
-      >
-        <div className="flex min-w-0 flex-col gap-1">
-          {/* Heard but not drawn on a short screen: the text below needs the line. */}
-          {eyebrow ? (
-            <p className="text-label font-medium text-fg-brand short:sr-only">{eyebrow}</p>
-          ) : null}
-          <h2 id={`${id}-title`} className="text-title-3 font-bold">
-            {title}
-          </h2>
-          {meta ? <p className="text-label text-fg-muted">{meta}</p> : null}
-          {description ? (
-            <p id={`${id}-description`} className="text-body text-fg-muted">
-              {description}
-            </p>
-          ) : null}
-        </div>
-        {corner}
+      <div className={`flex shrink-0 flex-col gap-1 p-5 pb-0 ${asks ? 'on-side:pt-3' : ''}`}>
+        <h2 id={`${id}-title`} className="text-title-3 font-bold">
+          {title}
+        </h2>
+        <p id={`${id}-description`} className="text-body text-fg-muted">
+          {description}
+        </p>
       </div>
       {children}
     </div>

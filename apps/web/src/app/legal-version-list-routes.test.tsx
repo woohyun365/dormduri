@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind } from '@repo/legal-contract';
 import { privacyPage, termsPage } from '@/screens/legal/__stories__/storyDocuments';
@@ -47,7 +47,9 @@ describe.each(routes)('$path', ({ path: address, kind, Page, page }) => {
     loaders.loadLegalDocumentPage.mockResolvedValue(answer);
     render(await Page());
     expect(loaders.loadLegalDocumentPage).toHaveBeenCalledWith(kind, undefined);
-    expect(screen.getAllByRole('row')).toHaveLength(page.versions.length + 1);
+    expect(within(screen.getByRole('main')).getAllByRole('listitem')).toHaveLength(
+      page.versions.length,
+    );
     expect(screen.queryAllByText(legalScreenCopy.lastSuccessNotice)).toHaveLength(
       status === 'published' ? 0 : 1,
     );
@@ -56,7 +58,7 @@ describe.each(routes)('$path', ({ path: address, kind, Page, page }) => {
   it('says it cannot show the list, with a way to try the list again', async () => {
     loaders.loadLegalDocumentPage.mockResolvedValue({ status: 'unavailable' });
     render(await Page());
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(within(screen.getByRole('main')).queryByRole('list')).toBeNull();
     expect(
       screen.getByRole('link', { name: legalScreenCopy.unavailableRetryLabel }),
     ).toHaveAttribute('href', address);
