@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AUTH_RESTRICTED_SESSION_HEADER } from '@repo/account-contract';
+import { AuthActorContextResolver } from '#user/auth/application/auth-actor-context.resolver.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp, type SignedIn } from './session-http.fixture.js';
@@ -116,6 +117,14 @@ describe('연결이 끊긴 회원의 로그인 유지', () => {
       await use(second.accessToken).expect(200);
       await use(first.accessToken).expect(200);
       expect(await renew(first.renewalToken)).toMatchObject({ success: true });
+    });
+
+    it('앞 접속 정보로 온 요청은 새 로그인 정보가 쓰인 것으로 세지 않는다', async () => {
+      const lost = await renew(member.renewalToken);
+
+      await suite.app.get(AuthActorContextResolver).confirmRenewal(member.accessToken);
+
+      expect(await renew(member.renewalToken)).toEqual(lost);
     });
 
     it('새 로그인 정보가 막 쓰인 뒤에 온 확인은 로그인을 끝내지 않는다', async () => {

@@ -62,7 +62,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `AuthOperationsModule`은 `@Global()` module이 아니다.
 - JWT transport/JWT bridge를 재도입하지 않는다.
 - Renewal rotation은 current hash를 previous hash로 옮기고 새 token을 만든 `renewalSeed`를 둔다(`sessions/renewed-tokens.ts`). 새 token이 쓰이기 전의 previous token은 같은 새 token을 다시 받고(`recovered`), 새 access token이 protected route에 처음 쓰이면 guard가 `confirmRenewal`로 seed를 지우고 DB clock 기준 8초 grace를 시작한다. `OptionalAuth` route는 쓰임으로 세지 않는다. Grace 안의 previous token은 stale이며, grace 밖의 old/unknown token만 reuse로 session family를 revoke한다.
-- Session 행은 기기 목록용 client 종류·기기 이름·마지막 사용 시각만 더 갖고 원문 사용자 에이전트와 IP는 두지 않는다(AU-R155). 마지막 사용 시각은 발급과 renewal rotation이 DB 시각으로 쓴다.
+- Session 행은 기기 목록용 client 종류·기기 이름·마지막 사용 시각만 더 갖고 원문 사용자 에이전트와 IP는 두지 않는다(AU-R155). 마지막 사용 시각은 발급과 갱신(같은 새 token을 다시 받는 갱신 포함)이 DB 시각으로 쓴다.
 - Session 행의 재동의 표시와 확인 시각(AU-R156)은 발급·갱신, 확인 시각이 지난 요청, 열린 실시간 연결의 판정이 Legal 판정 함수로
   Serializable transaction 안에서 쓴다. 연결 판정은 확인 시각이 지났을 때뿐 아니라 재동의 필요 판이 그 session의 마지막 발급·갱신 뒤에
   시행됐을 때도 쓴다(AU-R163). 전역 guard는 표시된 session의 `@AllowPendingReconsent()` 밖 요청을 403 `AUTH_RECONSENT_REQUIRED`로
