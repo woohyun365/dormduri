@@ -1,6 +1,9 @@
 import type { Prisma } from '@repo/database/client';
 import {
+  notificationListItemSchema,
   notificationSchema,
+  type NotificationLine,
+  type NotificationListItem,
   type NotificationSender,
   type SentNotification,
 } from '@repo/notifications-contract';
@@ -54,7 +57,23 @@ export function toSentNotification(
   record: NotificationRecord,
   subject: string | null,
 ): SentNotification {
-  return notificationSchema.parse({
+  return notificationSchema.parse(sentFields(record, subject));
+}
+
+/**
+ * One line of the inbox: its newest notification with the line's own read time, count and report name. The same strict
+ * check applies.
+ */
+export function toNotificationListItem(
+  record: NotificationRecord,
+  subject: string | null,
+  { readAt, ...line }: NotificationLine & { readAt: Date | null },
+): NotificationListItem {
+  return notificationListItemSchema.parse({ ...sentFields({ ...record, readAt }, subject), line });
+}
+
+function sentFields(record: NotificationRecord, subject: string | null) {
+  return {
     id: record.id,
     kind: record.kind,
     target: { type: record.targetType, id: record.targetId },
@@ -63,13 +82,5 @@ export function toSentNotification(
     subject: record.targetType === 'SUPPORT_TICKET' ? subject : null,
     readAt: record.readAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
-  });
-}
-
-/** Presents records in their order with the ticket titles read for all of them at once (NotificationSubjectReaders). */
-export function presentNotifications(
-  records: readonly NotificationRecord[],
-  subjects: ReadonlyMap<string, string>,
-): SentNotification[] {
-  return records.map((record) => toSentNotification(record, subjects.get(record.targetId) ?? null));
+  };
 }

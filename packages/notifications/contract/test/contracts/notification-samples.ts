@@ -119,6 +119,18 @@ export const sentSamples = {
 
 export const sentList = Object.values(sentSamples);
 
+/** The same notifications as lines of the inbox: only the line of a report names one. */
+export const sentLines = sentList.map((notification) => ({
+  ...notification,
+  line: {
+    count: 1,
+    report:
+      notification.target.type === 'REPORT'
+        ? { targetType: 'PROFILE', targetLabel: '바쁜 수달님' }
+        : null,
+  },
+}));
+
 // A notification of a kind added after this contract, with a payload this contract does not know.
 export const newerNotification = {
   ...row,

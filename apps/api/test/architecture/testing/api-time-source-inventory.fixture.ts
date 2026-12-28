@@ -421,6 +421,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'notification cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
+    path: 'src/engagement/notifications/queries/notification-query.service.ts',
+    owner: 'engagement/notifications/queries',
+    category: 'parser',
+    rationale:
+      'reading a target decodes the ISO time the member saw; readAt itself is the database time.',
+  }),
+  entry({
     path: 'src/engagement/notifications/retention/user-notification-disposal.task.ts',
     owner: 'engagement/notifications/retention',
     category: 'date-arithmetic',

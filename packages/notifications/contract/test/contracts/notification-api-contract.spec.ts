@@ -6,11 +6,12 @@ import {
   markNotificationReadResponseSchema,
   markNotificationsReadRequestSchema,
   markNotificationsReadResponseSchema,
+  markNotificationTargetReadRequestSchema,
   notificationCreatedEventSchema,
   notificationListResponseSchema,
   notificationUnreadCountResponseSchema,
 } from '@repo/notifications-contract';
-import { occurredAt, sentList, sentSamples } from './notification-samples.js';
+import { occurredAt, sentLines, sentList, sentSamples } from './notification-samples.js';
 
 const ids = (count: number) => Array.from({ length: count }, (_, index) => `notification-${index}`);
 
@@ -75,9 +76,27 @@ describe('여러 알림 읽음 요청', () => {
   });
 });
 
+describe('대상 읽음 요청', () => {
+  const request = { target: { type: 'REPORT', id: 'report-1' }, through: occurredAt };
+  const accepts = (body: unknown) =>
+    markNotificationTargetReadRequestSchema.safeParse(body).success;
+
+  it('이동 대상 하나와 본 때를 받는다', () => {
+    expect(markNotificationTargetReadRequestSchema.parse(request)).toEqual(request);
+  });
+
+  it('모르는 대상 종류, 빈 id, 때가 없는 요청과 받는 사람을 정한 요청은 거절한다', () => {
+    expect(accepts({ ...request, target: { type: 'NOTICE', id: 'notice-1' } })).toBe(false);
+    expect(accepts({ ...request, target: { type: 'REPORT', id: '' } })).toBe(false);
+    expect(accepts({ target: request.target })).toBe(false);
+    expect(accepts({ ...request, through: '어제' })).toBe(false);
+    expect(accepts({ ...request, recipientUserId: 'user-1' })).toBe(false);
+  });
+});
+
 describe('알림 응답', () => {
   it('목록은 알림과 다음 cursor를 담고 다른 칸은 거절한다', () => {
-    const list = { items: sentList, pageInfo: { hasNextPage: false, nextCursor: null } };
+    const list = { items: sentLines, pageInfo: { hasNextPage: false, nextCursor: null } };
     expect(notificationListResponseSchema.parse(list)).toEqual(list);
     expect(notificationListResponseSchema.safeParse({ ...list, userId: 'user-1' }).success).toBe(
       false,
@@ -88,6 +107,26 @@ describe('알림 응답', () => {
         pageInfo: { hasNextPage: true, nextCursor: 'c'.repeat(513) },
       }).success,
     ).toBe(false);
+  });
+
+  it('목록 항목은 줄 정보가 있어야 하고 줄에는 몇 번인지와 신고 이름만 담는다', () => {
+    const accepts = (item: unknown) =>
+      notificationListResponseSchema.safeParse({
+        items: [item],
+        pageInfo: { hasNextPage: false, nextCursor: null },
+      }).success;
+    const line = { count: 2, report: { targetType: 'PROFILE', targetLabel: '바쁜 수달님' } };
+    const item = { ...sentSamples.REPORT_RECEIVED, line };
+
+    expect(accepts(item)).toBe(true);
+    expect(sentList.some(accepts)).toBe(false);
+    for (const broken of [
+      { ...line, count: 0 },
+      { ...line, reporterUserId: 'user-1' },
+      { ...line, report: { ...line.report, targetUserId: 'user-2' } },
+    ]) {
+      expect([broken, accepts({ ...item, line: broken })]).toEqual([broken, false]);
+    }
   });
 
   it('안 읽은 수는 0 이상의 정수다', () => {

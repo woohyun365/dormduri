@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { isoDateTimeStringSchema } from './date.js';
-import { notificationIdSchema, notificationSchema } from './notification.js';
-import { receivedNotificationSchema } from './received.js';
+import {
+  notificationIdSchema,
+  notificationListItemSchema,
+  notificationTargetTypeSchema,
+} from './notification.js';
+import { receivedNotificationListItemSchema } from './received.js';
 
 export const NOTIFICATION_LIST_MAX_LIMIT = 50;
 export const MARK_NOTIFICATIONS_READ_MAX_IDS = 50;
@@ -9,7 +13,7 @@ export const MARK_NOTIFICATIONS_READ_MAX_IDS = 50;
 const cursorSchema = z.string().trim().min(1).max(512);
 const countSchema = z.number().int().min(0);
 
-// UNREAD lists the unread notifications only, newest first like ALL.
+// UNREAD lists the lines with an unread notification only, newest first like ALL.
 export const notificationListFilterSchema = z.enum(['ALL', 'UNREAD']);
 
 export const listNotificationsQuerySchema = z.strictObject({
@@ -18,8 +22,9 @@ export const listNotificationsQuerySchema = z.strictObject({
   filter: notificationListFilterSchema.optional().default('ALL'),
 });
 
-// The answer to a bulk read holds the changed count only: an id of another member and an id that does not exist are not
-// told apart from one that was already read.
+// Reading a notification reads its line up to that notification: the older ones of the same inquiry or report with it, one
+// that came later not. The answer to a bulk read holds the changed count only: an id of another member and an id that does
+// not exist are not told apart from one that was already read.
 export const markNotificationsReadRequestSchema = z.strictObject({
   notificationIds: z
     .array(notificationIdSchema)
@@ -30,6 +35,13 @@ export const markNotificationsReadRequestSchema = z.strictObject({
     }),
 });
 
+// Reads what the member has seen of one inquiry, report, measure or chat: its notifications made up to `through`, the
+// newest time on the page they opened. One that comes later stays unread.
+export const markNotificationTargetReadRequestSchema = z.strictObject({
+  target: z.strictObject({ type: notificationTargetTypeSchema, id: notificationIdSchema }),
+  through: isoDateTimeStringSchema,
+});
+
 const pageInfoSchema = z.strictObject({
   hasNextPage: z.boolean(),
   nextCursor: cursorSchema.nullable(),
@@ -37,10 +49,11 @@ const pageInfoSchema = z.strictObject({
 
 // Responses the API sends (strict).
 export const notificationListResponseSchema = z.strictObject({
-  items: z.array(notificationSchema),
+  items: z.array(notificationListItemSchema),
   pageInfo: pageInfoSchema,
 });
 
+// How many lines of the inbox have an unread notification.
 export const notificationUnreadCountResponseSchema = z.strictObject({
   unreadCount: countSchema,
 });
@@ -50,7 +63,7 @@ export const markNotificationReadResponseSchema = z.strictObject({
   readAt: isoDateTimeStringSchema,
 });
 
-// The answer to reading several notifications and to reading all of them.
+// The answer to reading several notifications, a target and all of them: the count is of notifications, not of lines.
 export const markNotificationsReadResponseSchema = z.strictObject({
   updatedCount: countSchema,
   readAt: isoDateTimeStringSchema,
@@ -58,7 +71,7 @@ export const markNotificationsReadResponseSchema = z.strictObject({
 
 // The same responses as a client reads them: unknown fields are dropped (received.ts).
 export const receivedNotificationListResponseSchema = z.object({
-  items: z.array(receivedNotificationSchema),
+  items: z.array(receivedNotificationListItemSchema),
   pageInfo: z.object(pageInfoSchema.shape),
 });
 
@@ -77,6 +90,9 @@ export const receivedMarkNotificationsReadResponseSchema = z.object(
 export type NotificationListFilter = z.infer<typeof notificationListFilterSchema>;
 export type ListNotificationsQuery = z.infer<typeof listNotificationsQuerySchema>;
 export type MarkNotificationsReadRequest = z.infer<typeof markNotificationsReadRequestSchema>;
+export type MarkNotificationTargetReadRequest = z.infer<
+  typeof markNotificationTargetReadRequestSchema
+>;
 export type NotificationListResponse = z.infer<typeof notificationListResponseSchema>;
 export type NotificationUnreadCountResponse = z.infer<typeof notificationUnreadCountResponseSchema>;
 export type MarkNotificationReadResponse = z.infer<typeof markNotificationReadResponseSchema>;
