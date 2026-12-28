@@ -115,7 +115,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 | `reading` | 메뉴 없이 글을 읽는 폭의 한 열                                                                 |
 
 - 제목: 회원 화면의 제목은 `ui/frame/pageTitleText` 하나입니다(휴대전화 28px, 768px부터 36px, 굵기 800). 회원이 쓴 제목은 `titleSize="record"`로 작게 둡니다.
-- 이름과 값의 줄: `@/screens/ui/list`의 `PlainSection`·`PlainList`·`PlainRow`입니다. 다른 화면을 여는 줄은 link 하나, 그 자리에서 하는 줄은 단추 하나이고, 읽는 동안은
+- 이름과 값의 줄: `@/screens/ui/list`의 `PlainSection`·`PlainList`·`PlainRow`입니다. 다른 화면을 여는 줄은 link 하나이고, 읽는 동안은
   `BlankPlainRow`입니다. 값이 그 화면을 연 이유면 진하게(`strong`), 이름에 딸린 것이면 옅게(`quiet`) 둡니다.
 - 입력 칸: 회원 화면의 form은 `FormField`의 `look="tall"`(선 없는 회색 칸)입니다. 선은 초점과 오류에만 있습니다([token](../styles/tokens/README.md)). 인증 화면은 기본 모양을 씁니다.
 - 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 휴대전화에서 값 하나를 바꾸는 화면의 단추는

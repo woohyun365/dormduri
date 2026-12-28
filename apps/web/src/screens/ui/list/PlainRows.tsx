@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 // Rows with no box around them (Owner 2026-12-28): the name on the left with a line under it when it has one, the value on
 // the right and an arrow on a row that opens a page. Space parts the rows and a thin line parts the sections. A row that
-// opens a page is one link, and one that acts in place (logging out) one button.
+// opens a page is one link.
 
 /** A group of rows, under a line that parts it from the group before. */
 export function PlainSection({
@@ -64,16 +64,6 @@ type PlainRowParts = {
   dense?: boolean;
 };
 
-type PlainRowWay =
-  | { href: Route; onPress?: never; holding?: never }
-  | {
-      href?: undefined;
-      onPress: () => void;
-      /** What it does is running: it takes no press and keeps the focus. */
-      holding?: boolean;
-    }
-  | { href?: undefined; onPress?: undefined; holding?: never };
-
 const valueTones = {
   strong: 'font-bold',
   quiet: 'text-fg-muted',
@@ -106,29 +96,17 @@ const heightOf = ({ note, dense }: Pick<PlainRowParts, 'note' | 'dense'>) =>
 
 export function PlainRow({
   href,
-  onPress,
-  holding = false,
   tone,
   ...parts
-}: PlainRowParts & PlainRowWay & { tone?: 'danger' }) {
+}: PlainRowParts & { href?: Route; tone?: 'danger' }) {
   const look = `${row} ${heightOf(parts)} ${tone === 'danger' ? 'text-fg-danger' : ''}`;
-  const pressed = `${look} rounded-control focus-visible:focus-ring`;
   return (
     <li>
       {href ? (
-        <Link href={href} className={pressed}>
+        <Link href={href} className={`${look} rounded-control focus-visible:focus-ring`}>
           <Parts {...parts} />
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
         </Link>
-      ) : onPress ? (
-        <button
-          type="button"
-          onClick={holding ? undefined : onPress}
-          aria-disabled={holding ? 'true' : undefined}
-          className={`${pressed} aria-disabled:text-fg-muted`}
-        >
-          <Parts {...parts} />
-        </button>
       ) : (
         <div className={look}>
           <Parts {...parts} />
