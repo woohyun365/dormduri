@@ -3,20 +3,26 @@
 import { ChevronDown, FileSearch, Flag, ShieldAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { EmptyState, LoadStatus, StatusBadge, type BadgeTone } from '@/screens/ui/feedback';
+import {
+  EmptyState,
+  LoadStatus,
+  StatusBadge,
+  WaitingMark,
+  type BadgeTone,
+} from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
+import { reportTargetLabels } from '@/screens/ui/model/reportNames';
 import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
 import {
   measureLabels,
   measureReasonLabels,
   recordsCopy,
   reportReasonLabels,
   reportStageLabels,
-  reportTargetLabels,
 } from '../model/safetyCopy';
 import type {
   EndedRecord,
@@ -61,12 +67,11 @@ export function RecordsScreen({
       viewer={{ signedIn: true, unreadCount }}
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
-      back={[crumbs.me]}
       title={recordsCopy.title}
       description={recordsCopy.description}
     >
       <LoadStatus status={phaseOf(records)} copy={recordsCopy.load} onRetry={onRetry}>
-        <ListSkeleton heading rows={3} icon description meta trailing />
+        <WaitingMark />
       </LoadStatus>
       {records.status === 'ready' ? (
         <Parts records={records.value} onOpenSeason={onOpenSeason} onMoreSeason={onMoreSeason} />

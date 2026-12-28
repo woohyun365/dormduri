@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
+import { deriveRenewedTokens } from './renewed-tokens.js';
 import { AuthSessionService } from './auth-session.service.js';
 import { AuthSessionRepository } from './auth-session.repository.js';
 import { CurrentSessionQuery } from './current-session.query.js';
@@ -317,6 +318,7 @@ describe('AuthSessionService', () => {
             refreshTokenHash: string;
             sessionTokenHash: string;
             sessionTokenExpiresAt: Date;
+            renewalSeed: string;
           };
         },
       ]
@@ -342,6 +344,10 @@ describe('AuthSessionService', () => {
     expect(rotationCall[0].data.sessionTokenHash).toBe(
       hashTokenForTest(renewalResult.accessToken ?? ''),
     );
+    expect(rotationCall[0].data.renewalSeed).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    for (const token of [renewalResult.accessToken, renewalResult.renewalToken]) {
+      expect(JSON.stringify(rotationCall[0].data)).not.toContain(token?.split('.')[2]);
+    }
     expect(rotationCall[0].data.sessionTokenExpiresAt).toEqual(
       new Date('2026-04-23T00:15:00.000Z'),
     );
@@ -548,6 +554,54 @@ describe('AuthSessionService', () => {
     await expect(command.execute(previousRenewalToken)).resolves.toMatchObject({
       success: false,
       code: 'AUTH_SESSION_RENEWAL_REUSED',
+    });
+  });
+
+  describe('쓰이지 않은 갱신을 바로 앞 token으로 다시 물을 때', () => {
+    const replacedToken = makeOpaqueToken('session-1', 'b'.repeat(43));
+    const renewalSeed = 'e'.repeat(43);
+    const unused = deriveRenewedTokens('session-1', replacedToken, renewalSeed);
+
+    beforeEach(() => {
+      prisma.authSession.findUnique.mockResolvedValue({
+        id: 'session-1',
+        userId: 'user-1',
+        rememberMe: true,
+        refreshTokenHash: unused.renewalTokenHash,
+        previousRefreshTokenHash: hashTokenForTest(replacedToken),
+        previousRefreshTokenValidUntil: new Date('2026-04-23T00:00:08.000Z'),
+        renewalSeed,
+        expiresAt: new Date('2099-04-30T00:00:00.000Z'),
+        revokedAt: null,
+        user: activeSessionUser,
+      });
+      prisma.authSession.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('같은 token을 답하고 recovered로 센다', async () => {
+      await expect(service.renewSession(replacedToken)).resolves.toMatchObject({
+        success: true,
+        accessToken: unused.accessToken,
+        renewalToken: unused.renewalToken,
+      });
+      expect(sessionMetrics.recordRenewal).toHaveBeenCalledExactlyOnceWith('recovered');
+    });
+
+    it('previous-token grace flag가 꺼지면 token을 답하지 않고 reuse로 처리한다', async () => {
+      const command = new RenewSessionCommand(
+        repository,
+        { renewalPreviousTokenGraceEnabled: false } as never,
+        securityEvents as never,
+      );
+
+      await expect(command.execute(replacedToken)).resolves.toMatchObject({
+        success: false,
+        code: 'AUTH_SESSION_RENEWAL_REUSED',
+      });
+      expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
+        where: { id: 'session-1', revokedAt: null },
+        data: { revokedAt: new Date('2026-04-23T00:00:00.000Z') },
+      });
     });
   });
 

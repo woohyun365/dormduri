@@ -4,12 +4,12 @@ import { Inbox } from 'lucide-react';
 import Link from 'next/link';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
-import { ListSkeleton, useNextRowFocus } from '@/screens/ui/list';
+import { useNextRowFocus } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
+import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiriesCopy, supportCopy } from '../model/supportCopy';
 import type { InquiryPage } from '../model/supportRows';
 import { InquiryRows } from './InquiryRows';
@@ -40,10 +40,9 @@ export function InquiriesScreen({
 }) {
   return (
     <ActivityPage
-      current="support"
+      current="inquiries"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={[crumbs.support]}
       palette={palette}
       title={inquiriesCopy.title}
       headerAction={
@@ -55,7 +54,7 @@ export function InquiriesScreen({
       }
     >
       <LoadStatus status={phaseOf(inquiries)} copy={inquiriesCopy.load} onRetry={onRetry}>
-        <ListSkeleton rows={5} meta trailing />
+        <WaitingMark />
       </LoadStatus>
       {inquiries.status !== 'ready' ? null : inquiries.value.rows.length === 0 ? (
         <EmptyState

@@ -98,7 +98,7 @@ function toReportStage(record: ReportListRecord, targetName: ReportTargetName | 
   return {
     id: record.id,
     targetType: record.targetType,
-    targetLabel: resolveTargetLabel(record.targetType, targetName),
+    targetLabel: toReportTargetLabel(record.targetType, targetName),
     reason: record.reason,
     receivedAt: record.receivedAt.toISOString(),
     status: toReportMemberStatus(record.status),
@@ -113,7 +113,8 @@ function readOptionalActionResult(value: unknown): ReportOptionalActionResult | 
   return parsed.success ? parsed.data : null;
 }
 
-function resolveTargetLabel(
+/** What a report calls the one it is about, wherever the member who made it sees it. */
+export function toReportTargetLabel(
   targetType: ReportListRecord['targetType'],
   name: ReportTargetName | undefined,
 ): string {

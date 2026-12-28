@@ -4,7 +4,7 @@ import { NotificationSubjectReaders } from './notification-subject-readers.js';
 const client = {} as never;
 
 function record(
-  targetType: 'SUPPORT_TICKET' | 'CHAT_THREAD',
+  targetType: 'SUPPORT_TICKET' | 'REPORT' | 'CHAT_THREAD',
   targetId: string,
   recipientUserId = 'user-b',
 ) {
@@ -57,6 +57,34 @@ describe('NotificationSubjectReaders', () => {
 
     expect(() => readers.registerSupportTicketSubjects(vi.fn())).toThrow(
       'A reader of support ticket subjects is already registered',
+    );
+  });
+
+  it('신고 알림의 받는 회원과 신고만 등록된 reader에 한 번에 넘긴다', async () => {
+    const readers = new NotificationSubjectReaders();
+    const names = new Map([['report-1', { targetType: 'PROFILE', targetLabel: '바쁜 수달님' }]]);
+    const reader = vi.fn().mockResolvedValue(names);
+    readers.registerReportNames(reader);
+
+    await expect(readers.readReportNames([record('CHAT_THREAD', 'thread-1')])).resolves.toEqual(
+      new Map(),
+    );
+    expect(reader).not.toHaveBeenCalled();
+    await expect(
+      readers.readReportNames([record('REPORT', 'report-1'), record('SUPPORT_TICKET', 'ticket-1')]),
+    ).resolves.toBe(names);
+    expect(reader.mock.calls).toEqual([[[{ recipientUserId: 'user-b', reportId: 'report-1' }]]]);
+  });
+
+  it('신고 이름 reader가 없으면 실패하고 두 번 등록하지 않는다', async () => {
+    const readers = new NotificationSubjectReaders();
+    await expect(readers.readReportNames([record('REPORT', 'report-1')])).rejects.toThrow(
+      'No reader of report names is registered',
+    );
+
+    readers.registerReportNames(vi.fn());
+    expect(() => readers.registerReportNames(vi.fn())).toThrow(
+      'A reader of report names is already registered',
     );
   });
 });

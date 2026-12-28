@@ -24,9 +24,13 @@
   값 목록을 두면 분류가 늘 때 옛 Web이 아는 종류를 거절합니다.
 - `subject`는 문의 알림에 붙는 본인 문의의 제목입니다. payload에 저장하지 않고 내보낼 때 읽어 붙이는 칸이며, 제목이 없는 종류와 문의가 없는
   경우는 null입니다.
+- 목록의 항목은 알림함의 한 줄(`NI-R18`)입니다. 가장 새 알림의 모양 그대로에 `line`(`line.ts`)이 붙습니다. `line.count`는 가장 새 알림과 같은 종류의
+  안 읽은 알림 수이고, 읽은 줄이면 함께 읽은 수입니다. `line.report`는 본인 신고 기록의 종류와 상대 이름이며 신고 줄에만 있습니다. `readAt`은 줄의 값이라 하나라도
+  안 읽었으면 null입니다. 줄로 모으는 이동 대상은 `NOTIFICATION_LINE_TARGET_TYPES`가 정합니다. 실시간 event의 알림에는 `line`이 없습니다.
 - 종류를 더하는 변경은 `notificationKindSchema`, 이동 대상(`NOTIFICATION_TARGET_TYPE_BY_KIND`), payload, 두 알림 schema를 함께 고칩니다. 이동
   대상과 payload는 `NotificationKind`를 key로 하는 record라서 빠지면 typecheck가 실패하고, 두 schema는 종류마다 견본을 읽는 test가 실패합니다.
 - 여러 알림 읽음의 응답은 바뀐 수와 읽은 시각뿐입니다. 다른 회원의 id와 없는 id를 이미 읽은 id와 구분해 알리지 않습니다.
+- 알림 하나를 읽으면 그 줄에서 그 알림까지 읽습니다. `markNotificationTargetReadRequestSchema`는 상세를 바로 연 화면이 보여 준 때(`through`)까지의 알림을 읽습니다.
 - 같은 event가 두 번 올 수 있으므로 받는 쪽은 알림 id로 접습니다.
 
 ## 의존 규칙

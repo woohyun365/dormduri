@@ -2,7 +2,7 @@
 
 import { ArrowUp, Lock, SearchX, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
@@ -101,7 +101,7 @@ export function InquiryDetailScreen({
   reply?: ReplySubmit;
   /** When the member may answer again, after a failed answer that was one too many. */
   replyLimitedUntil?: string | null;
-  /** How many follow-ups were sent from this page: each leaves the box empty for the next. */
+  /** How many follow-ups were sent from this page: each takes its words out of the box, not what was written meanwhile. */
   sentCount?: number;
   /** What the box holds at first. */
   draft?: string;
@@ -125,13 +125,18 @@ export function InquiryDetailScreen({
   const lastMessage = useRef<HTMLLIElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const items = useRef(new Map<string, HTMLLIElement>());
-  useFocusRequest(focus, { replyResult, lastMessage, closed: box });
+  // After a follow-up joined them the focus goes to it, but stays in a box where the member already writes the next one.
+  const afterSending = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    afterSending.current = box.current?.value.trim() ? box.current : lastMessage.current;
+  });
+  useFocusRequest(focus, { replyResult, lastMessage: afterSending, closed: box });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
   const first = useFirstReading(inquiry.status === 'loading');
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
     <ActivityPage
-      current="support"
+      current="inquiries"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
       back={[crumbs.support, { href: serviceRoute(servicePaths.inquiries), label: copy.back }]}
@@ -213,7 +218,7 @@ export function InquiryDetailScreen({
             <NewAnswerButton answerIds={announcement.answerIds} items={items} />
           ) : null}
           <Reply
-            key={sentCount}
+            sentCount={sentCount}
             status={inquiry.value.status}
             draft={draft}
             reply={reply}
@@ -385,6 +390,7 @@ function Message({
 // no words of the member's, so the reason says that they stay behind. An empty box makes way for the lock, unless it holds
 // the focus: the member is about to write, and the focus and their place on the page would go with it.
 function Reply({
+  sentCount,
   status,
   draft,
   reply,
@@ -396,6 +402,7 @@ function Reply({
   onReply,
   onCarryOn,
 }: {
+  sentCount: number;
   status: InquiryDetail['status'];
   draft: string;
   reply: ReplySubmit;
@@ -415,6 +422,11 @@ function Reply({
   const [focused, setFocused] = useState(false);
   const [wasClosed, setWasClosed] = useState(closed);
   const [keepsBox, setKeepsBox] = useState(draft !== '');
+  const [sent, setSent] = useState({ count: sentCount, words: '' });
+  if (sentCount !== sent.count) {
+    setSent({ count: sentCount, words: '' });
+    setBody(body.startsWith(sent.words) ? body.slice(sent.words.length).trimStart() : body);
+  }
   if (closed !== wasClosed) {
     setWasClosed(closed);
     setKeepsBox(focused || body.trim() !== '');
@@ -431,7 +443,10 @@ function Reply({
   function handleSubmit() {
     if (closed) return onCarryOn?.(body.trim());
     if (pending) return;
-    if (body.trim() !== '') return onReply?.(body.trim());
+    if (body.trim() !== '') {
+      setSent({ count: sentCount, words: body });
+      return onReply?.(body.trim());
+    }
     setMissing(true);
     boxRef.current?.focus();
   }

@@ -46,10 +46,16 @@ describe('the notification inbox route', () => {
 
   // Every page of the app carries the root layout, the landing included, so the feed, its contract and the websocket
   // client come only with the dynamic import.
-  it('keeps the feed and the websocket client out of the root layout', () => {
+  it('keeps the feed, the window under the bell and the websocket client out of the root layout', () => {
     expect(importsOf('app/layout.tsx')).toContain('@/notifications/NotificationFeedProvider');
     const provider = 'notifications/NotificationFeedProvider.tsx';
-    expect(importsOf(provider)).toEqual(['react', './feed/notificationFeed']);
+    expect(importsOf(provider)).toEqual([
+      'react',
+      '@/screens/ui/nav/notificationWindow',
+      './feed/notificationFeed',
+    ]);
+    expect(source(provider)).toContain("import('./NotificationWindow')");
+    expect(importsOf('screens/ui/nav/notificationWindow.ts')).toEqual(['react']);
     expect(source(provider)).toContain(
       "import type { NotificationFeed } from './feed/notificationFeed'",
     );

@@ -10,12 +10,15 @@ export const DEFAULT_NOTIFICATION_LIST_CURSOR_HMAC_SECRET = 'local-notification-
 
 const NOTIFICATION_LIST_CURSOR_TTL_MS = 10 * 60 * 1000;
 
+/** The last line of the page before, and when its list was first read: later pages count only what was there then. */
 export type NotificationListCursorBoundary = {
   createdAt: Date;
   notificationId: string;
+  asOf: Date;
 };
 
-// Version 2 binds the list filter: a cursor of the unread list does not continue the full list, and the other way.
+// Version 2 binds the list filter: a cursor of the unread list does not continue the full list, and the other way. A
+// cursor without `asOf` comes from an API older than the lines; it was issued when its page was read.
 type NotificationListCursorPayload = {
   v: 2;
   purpose: 'NOTIFICATION_LIST_CURSOR';
@@ -24,6 +27,7 @@ type NotificationListCursorPayload = {
   after: {
     createdAt: string;
     notificationId: string;
+    asOf?: string;
   };
   issuedAt: number;
   expiresAt: number;
@@ -49,6 +53,7 @@ export function createNotificationListCursorOwner(
           after: {
             createdAt: input.after.createdAt.toISOString(),
             notificationId: input.after.notificationId,
+            asOf: input.after.asOf.toISOString(),
           },
           issuedAt,
           expiresAt: issuedAt + NOTIFICATION_LIST_CURSOR_TTL_MS,
@@ -75,13 +80,15 @@ export function createNotificationListCursorOwner(
       }
 
       const createdAt = parseDate(parsed.after.createdAt);
-      if (!createdAt) {
+      const asOf = parseDate(parsed.after.asOf ?? parsed.issuedAt);
+      if (!createdAt || !asOf) {
         throw new OpaqueTokenError('Invalid notification list cursor boundary.');
       }
 
       return {
         createdAt,
         notificationId: parsed.after.notificationId,
+        asOf,
       };
     },
   };
@@ -103,7 +110,8 @@ function parsePayload(payload: unknown): NotificationListCursorPayload {
     !candidate.after ||
     typeof candidate.after !== 'object' ||
     typeof candidate.after.createdAt !== 'string' ||
-    typeof candidate.after.notificationId !== 'string'
+    typeof candidate.after.notificationId !== 'string' ||
+    (candidate.after.asOf !== undefined && typeof candidate.after.asOf !== 'string')
   ) {
     throw new OpaqueTokenError('Invalid notification list cursor payload.');
   }
@@ -111,7 +119,7 @@ function parsePayload(payload: unknown): NotificationListCursorPayload {
   return candidate as NotificationListCursorPayload;
 }
 
-function parseDate(value: string) {
+function parseDate(value: string | number) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }

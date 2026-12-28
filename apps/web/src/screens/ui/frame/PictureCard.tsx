@@ -5,7 +5,8 @@ import type { ComponentProps, ReactNode } from 'react';
 // the picture is painted dark, so its frame nests the dark palette in both palettes ("그림은 dark mode에 매우
 // 적합해") and shows its bottom, where the bears and the boxes are. The words sit on the card's own surface, so
 // they never depend on the picture. The screen passes the picture: `moveInPicture()` in the sizes it needs, or on
-// the error screens, whose code loads with every page, the file itself (no next/image code).
+// the error screens, whose code loads with every page, the file itself (no next/image code). The browser fetches
+// the picture first and draws it with the words, not a frame after them (fe.ds.picture-with-words).
 export function PictureCard({
   picture,
   children,
@@ -23,6 +24,8 @@ export function PictureCard({
         <img
           {...picture}
           alt=""
+          decoding="sync"
+          fetchPriority="high"
           className="absolute inset-0 size-full object-cover object-bottom"
         />
       </div>

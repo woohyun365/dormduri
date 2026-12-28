@@ -26,10 +26,16 @@ const DRAFT = '쓰던 글';
 
 const row = (page: Page, line: string) =>
   page.getByRole('main').getByRole('link', { name: new RegExp(line, 'u') });
+/** The bell: a link on the inbox, a button that opens a window on the other pages of a wide window. */
+const bell = (page: Page, name: string) => {
+  const bar = page.getByRole('banner');
+  return bar
+    .getByRole('link', { name, exact: true })
+    .or(bar.getByRole('button', { name, exact: true }));
+};
 const unread = (page: Page, count: number) =>
-  page
-    .getByRole('banner')
-    .getByRole('link', { name: `${activityCopy.notifications}, ${activityCopy.unread(count)}` });
+  bell(page, `${activityCopy.notifications}, ${activityCopy.unread(count)}`);
+const noneUnread = (page: Page) => bell(page, activityCopy.notifications);
 
 /** Answers the inquiry the operator has open. */
 async function answer(operator: Page, body: string, next: string, done: string) {
@@ -41,8 +47,8 @@ async function answer(operator: Page, body: string, next: string, done: string) 
 
 /**
  * A member writes an inquiry, an operator answers it, and the member's open inbox hears of it over the connection the
- * inbox opened. The second answer comes while the member is offline, and the inbox shows it once the network is back. The
- * third joins the inquiry the member has open and is writing in.
+ * inbox opened. The second answer comes while the member is offline, and the inbox shows it once the network is back. All of
+ * it stays one row, the inquiry's (notification-inbox.md NI-R18). The third joins the inquiry the member has open and is writing in.
  */
 test('an answered inquiry reaches the member in the open inbox, and after a lost connection', async ({
   openRecordedContext,
@@ -58,16 +64,23 @@ test('an answered inquiry reaches the member in the open inbox, and after a lost
   await page.getByRole('option', { name: supportCategoryLabels.BUG }).click();
   await page.getByLabel(inquiryFormCopy.subject, { exact: true }).fill(INQUIRY.subject);
   await page.getByLabel(inquiryFormCopy.body, { exact: true }).fill(INQUIRY.body);
+  // The inquiry's page opens after the send, and with it the receipt is read (notification-inbox.md NI-R19).
+  const seen = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/notifications/read-target',
+  );
   await page.getByRole('button', { name: inquiryFormCopy.submit, exact: true }).click();
   await expect(page.getByText(inquiryDetailCopy.sent)).toBeVisible();
+  expect((await seen).ok()).toBe(true);
   const inquiryId = new URL(page.url()).pathname.split('/').at(-1)!;
   await page.goto(servicePaths.inquiries);
   await expect(page.getByRole('heading', { level: 1, name: inquiriesCopy.title })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: INQUIRY.subject })).toBeVisible();
 
   const connection = await openConnectedScreen(page, servicePaths.notifications);
-  await expect(row(page, notificationKindLines.SUPPORT_TICKET_CREATED)).toBeVisible();
-  await expect(unread(page, 1)).toBeVisible();
+  const received = row(page, notificationKindLines.SUPPORT_TICKET_CREATED);
+  await expect(received).toBeVisible();
+  await expect(received).not.toContainText(notificationCopy.unread);
+  await expect(noneUnread(page)).toBeVisible();
 
   const operatorContext = await openRecordedContext('operator', { baseURL: BACKOFFICE_WEB_URL });
   const operator = await loginOperator(operatorContext, 'operator-support');
@@ -82,7 +95,8 @@ test('an answered inquiry reaches the member in the open inbox, and after a lost
   await expect(page.getByRole('main').getByRole('link').first()).toHaveText(
     new RegExp(notificationKindLines.SUPPORT_TICKET_REPLIED, 'u'),
   );
-  await expect(unread(page, 2)).toBeVisible();
+  await expect(row(page, notificationKindLines.SUPPORT_TICKET_CREATED)).toHaveCount(0);
+  await expect(unread(page, 1)).toBeVisible();
   expect(connection).toEqual({ opened: 1, events: 1 });
   expect(await page.evaluate(() => 'opsSamePage' in window), 'the inbox was not loaded again').toBe(
     true,
@@ -93,20 +107,20 @@ test('an answered inquiry reaches the member in the open inbox, and after a lost
   const answered = page.getByRole('listitem').filter({ hasText: ANSWER });
   await expect(answered).toContainText(inquiryDetailCopy.sender.OPERATOR);
   await expect(page.getByRole('main')).not.toContainText('operator-support');
-  await expect(unread(page, 1)).toBeVisible();
+  await expect(noneUnread(page)).toBeVisible();
 
   const reopened = await openConnectedScreen(page, servicePaths.notifications);
   await expect(replied).toBeVisible();
   await memberContext.setOffline(true);
   await answer(operator, SECOND_ANSWER, '해결', '답변을 보내고 해결로 바꿨습니다.');
-  await expect(replied).toHaveCount(1);
+  await expect(noneUnread(page)).toBeVisible();
   await memberContext.setOffline(false);
-  await expect(replied).toHaveCount(2);
-  await expect(unread(page, 2)).toBeVisible();
+  await expect(unread(page, 1)).toBeVisible();
+  await expect(replied).toHaveCount(1);
   expect(reopened.events, 'the missed answer was read again, not sent again').toBe(0);
   await expect(page.getByRole('heading', { level: 1, name: notificationCopy.title })).toBeVisible();
 
-  await replied.first().click();
+  await replied.click();
   await expect(page.getByRole('listitem').filter({ hasText: '이제 그대로' })).toBeVisible();
   const box = page.getByRole('textbox', { name: inquiryDetailCopy.reply });
   await box.fill(DRAFT);

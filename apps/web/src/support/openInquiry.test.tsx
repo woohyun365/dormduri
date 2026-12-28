@@ -339,6 +339,20 @@ describe('an inquiry left open', () => {
     expect(reads(calls)).toBe(2);
   });
 
+  // Whichever way the member came to it (notification-inbox.md NI-R19).
+  it('marks its notifications read up to what it shows, and again with a new answer', async () => {
+    const late = { ...answer, createdAt: at(1) };
+    stubBff({ [DETAIL]: [inquiry('OPEN'), inquiry('WAITING_USER', late)] });
+    const feed = await open(fakeFeed(1));
+    const seen = (minute: number) => [
+      { target: { type: 'SUPPORT_TICKET', id: 't1' }, through: at(minute) },
+    ];
+    await waitFor(() => expect(feed.markSeen.mock.calls).toEqual([seen(0)]));
+    await arrive(feed);
+    await screen.findByText('운영팀 답변');
+    await waitFor(() => expect(feed.markSeen.mock.calls).toEqual([seen(0), seen(1)]));
+  });
+
   it('leaves nothing of a deleted inquiry in the tab', async () => {
     act(() => tellSession(signedIn() as Parameters<typeof tellSession>[0]));
     stubBff({ [DETAIL]: [inquiry('OPEN'), refused(404, 'SUPPORT_TICKET_NOT_FOUND')] });
@@ -459,6 +473,47 @@ describe('writing in an inquiry left open', () => {
     act(() => box().blur());
     await arrive(feed);
     expect(await screen.findByText('닫힌 문의라 더 쓸 수 없어요.')).toBeVisible();
+  });
+
+  // Seen once in use (2026-12-28): a locked box without the words that were being written.
+  it('keeps what is written while the one before it is sent, also when the inquiry closes then', async () => {
+    const answers = Promise.withResolvers<ReturnType<typeof ok>>();
+    const sent = message('m2', '보낸 글');
+    const calls = stubBff({
+      [DETAIL]: [inquiry('OPEN'), inquiry('CLOSED', sent)],
+      [REPLY]: [answers.promise],
+    });
+    const feed = await open();
+    write('보낸 글\n');
+    send();
+    write('보낸 글\n이어 쓰는 글');
+    await act(async () =>
+      answers.resolve(ok({ ticket: ticket('WAITING_OPERATOR'), message: sent })),
+    );
+    expect(await screen.findByText('보낸 글')).toBeVisible();
+    expect(calls.find(({ call }) => call === REPLY)?.body).toEqual({ body: '보낸 글' });
+    expect(box()).toHaveValue('이어 쓰는 글');
+    expect(box()).toHaveFocus();
+
+    act(() => box().blur());
+    await arrive(feed);
+    expect(await screen.findByText('닫힘')).toBeVisible();
+    expect(box()).toHaveValue('이어 쓰는 글');
+  });
+
+  it('keeps what is written instead of the words on their way', async () => {
+    const answers = Promise.withResolvers<ReturnType<typeof ok>>();
+    const sent = message('m2', '보낸 글');
+    stubBff({ [DETAIL]: [inquiry('OPEN')], [REPLY]: [answers.promise] });
+    await open();
+    write('보낸 글');
+    send();
+    write('다시 쓴 글');
+    await act(async () =>
+      answers.resolve(ok({ ticket: ticket('WAITING_OPERATOR'), message: sent })),
+    );
+    expect(await screen.findByText('보낸 글')).toBeVisible();
+    expect(box()).toHaveValue('다시 쓴 글');
   });
 
   it('keeps what was just sent when an older read answers after it', async () => {

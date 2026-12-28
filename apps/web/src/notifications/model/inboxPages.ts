@@ -1,6 +1,10 @@
-import type {
-  ReceivedNotification,
-  ReceivedNotificationListResponse,
+import {
+  NOTIFICATION_LINE_TARGET_TYPES,
+  UNKNOWN_NOTIFICATION_KIND,
+  type NotificationTargetType,
+  type ReceivedNotification,
+  type ReceivedNotificationListItem,
+  type ReceivedNotificationListResponse,
 } from '@repo/notifications-contract';
 
 /** The most one list read answers with (notification contract). */
@@ -15,13 +19,71 @@ export const rereadLimit = ({ items }: ReceivedNotificationListResponse) =>
 const isOlder = (one: ReceivedNotification, other: ReceivedNotification) =>
   one.createdAt === other.createdAt ? one.id < other.id : one.createdAt < other.createdAt;
 
-/** A notification that arrived, on top unless the list holds it already. */
+const lineTargetTypes: ReadonlySet<NotificationTargetType> = new Set(
+  NOTIFICATION_LINE_TARGET_TYPES,
+);
+
+/** What the list holds one row for: the inquiry or the report, or else the notification (notification-inbox.md NI-R18). */
+function lineKey(notification: ReceivedNotification): string {
+  const target = notification.kind === UNKNOWN_NOTIFICATION_KIND ? null : notification.target;
+  return target && lineTargetTypes.has(target.type)
+    ? `${target.type}:${target.id}`
+    : notification.id;
+}
+
+/** The items the list has no row for yet. */
+function withoutLinesOf(
+  items: readonly ReceivedNotificationListItem[],
+  listed: readonly ReceivedNotificationListItem[],
+) {
+  const keys = new Set(listed.map(lineKey));
+  return items.filter((item) => !keys.has(lineKey(item)));
+}
+
+const none: ReadonlySet<string> = new Set();
+
+/**
+ * A notification that arrived, on top in place of its line's row. Its count goes on from that row, unless the member just
+ * pressed it (`pressed`): the service reads the line up to it. One the list holds already, or that an event sent again
+ * brings after a newer one of its line, changes nothing.
+ */
 export function withArrival(
   read: ReceivedNotificationListResponse,
   arrived: ReceivedNotification,
+  pressed = none,
 ): ReceivedNotificationListResponse {
-  if (read.items.some(({ id }) => id === arrived.id)) return read;
-  return { ...read, items: [arrived, ...read.items] };
+  const row = read.items.find((item) => lineKey(item) === lineKey(arrived));
+  if (!row) return { ...read, items: [arrived, ...read.items] };
+  // A kind this build does not know has no target: its row holds this very notification.
+  if (row.kind === UNKNOWN_NOTIFICATION_KIND || arrived.kind === UNKNOWN_NOTIFICATION_KIND)
+    return read;
+  if (!isOlder(row, arrived)) return read;
+  const again = row.kind === arrived.kind && row.readAt === null && !pressed.has(row.id);
+  const line = {
+    count: again ? (row.line?.count ?? 1) + 1 : 1,
+    report: row.line?.report ?? null,
+  };
+  return { ...read, items: [{ ...arrived, line }, ...read.items.filter((item) => item !== row)] };
+}
+
+/**
+ * Whether only the service can say the arrival's line in full: which report it is about, or how many it holds. A row not
+ * listed may be on a later page, and an unread one may have been read in another tab or stand over others. Only a row
+ * that was read, or that the member just pressed (`pressed`), starts from one.
+ */
+export function needsReread(
+  read: ReceivedNotificationListResponse,
+  arrived: ReceivedNotification,
+  pressed = none,
+): boolean {
+  if (arrived.kind === UNKNOWN_NOTIFICATION_KIND || !lineTargetTypes.has(arrived.target.type))
+    return false;
+  const row = read.items.find((item) => lineKey(item) === lineKey(arrived));
+  // An event sent again tells nothing the list does not hold.
+  if (row && !isOlder(row, arrived)) return false;
+  const report = row && row.kind !== UNKNOWN_NOTIFICATION_KIND ? row.line?.report : undefined;
+  if (arrived.target.type === 'REPORT' && !report) return true;
+  return row ? row.readAt === null && !pressed.has(row.id) : read.pageInfo.nextCursor !== null;
 }
 
 /** The next page under the list, left out when the list was read again meanwhile and the page no longer follows it. */
@@ -31,8 +93,7 @@ export function withNextPage(
   { items, pageInfo }: ReceivedNotificationListResponse,
 ): ReceivedNotificationListResponse {
   if (read.pageInfo.nextCursor !== cursor) return read;
-  const listed = new Set(read.items.map(({ id }) => id));
-  return { items: [...read.items, ...items.filter(({ id }) => !listed.has(id))], pageInfo };
+  return { items: [...read.items, ...withoutLinesOf(items, read.items)], pageInfo };
 }
 
 /** One row the service marked. */
@@ -78,6 +139,9 @@ export function withReread(
   const last = top.items.at(-1);
   const newest = read.items[0];
   if (!last || !newest || top.pageInfo.nextCursor === null || isOlder(newest, last)) return top;
-  const older = read.items.filter((item) => isOlder(item, last));
+  const older = withoutLinesOf(
+    read.items.filter((item) => isOlder(item, last)),
+    top.items,
+  );
   return older.length === 0 ? top : { items: [...top.items, ...older], pageInfo: read.pageInfo };
 }

@@ -462,7 +462,7 @@ withdrawn, deleted, deidentified target과 raw audit/moderation payload는 curre
 | 효과                   | **양방향 리스트 제거**: 내가 차단 → 내 리스트에서 상대 비노출 + 상대 리스트에서도 나 비노출 |
 | 매칭 요청              | 양방향 원천 차단                                                                            |
 | 상대 고지              | **알리지 않음**                                                                             |
-| 해제                   | 언제든 가능 (설정 → 차단 관리)                                                              |
+| 해제                   | 언제든 가능 (내 정보 → 차단 관리)                                                           |
 | 상한                   | 무제한                                                                                      |
 | 시즌 리셋              | **리셋 안 함**                                                                              |
 | 비시즌 / 비운영 캠퍼스 | 가능                                                                                        |
@@ -590,3 +590,4 @@ withdrawn, deleted, deidentified target과 raw audit/moderation payload는 curre
 | 2026-07-14 | current matching overview를 sent/received request와 active relation의 single snapshot read로 정의하고, public capability/action-disabled reason, serverNow, stable current-row ordering, history 분리, group projection 부재, mutation 후 refetch 및 internal audit/target raw data 비노출 경계를 추가했다                                                                              | Web MatchingTab refactor |
 | 2026-07-15 | ChatTab이 chat owner BFF/shared contract만 직접 소비하도록 legacy local match compatibility를 제거했다. 채팅은 match lifecycle action과 profile/score fallback을 소유하지 않으며, cursor pagination과 `CHAT_THREAD` 신고는 각 owner contract로 처리한다.                                                                                                                                | #299                     |
 | 2026-12-24 | 북마크 소유 module 이름을 `bookmarks`로 고쳤다(폴더 이동, 규칙 뜻은 같음)                                                                                                                                                                                                                                                                                                               |
+| 2026-12-28 | 차단을 푸는 자리를 내 정보로 고쳤다(차단 관리는 내 정보에서만 들어감, 차단 규칙은 같음, Owner 확인)                                                                                                                                                                                                                                                                                     | #1606                    |

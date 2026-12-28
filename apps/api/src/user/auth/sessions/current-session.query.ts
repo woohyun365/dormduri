@@ -15,6 +15,7 @@ import {
   AuthSecurityEventService,
   recordAuthSecurityEventSafely,
 } from '../security-events/auth-security-event.service.js';
+import { AUTH_SESSION_PREVIOUS_TOKEN_GRACE_MILLISECONDS } from './auth-session.policy.js';
 import { parseOpaqueToken } from './opaque-token.js';
 import { AuthSessionRepository } from './auth-session.repository.js';
 import {
@@ -34,6 +35,7 @@ interface AuthenticatedSessionRef {
   sessionId: string;
   reconsentRequired: boolean;
   restriction: ResolvedAccountRestriction | null;
+  renewalUnconfirmed: boolean;
   user: {
     id: string;
     email: string;
@@ -97,6 +99,21 @@ export class CurrentSessionQuery {
       return null;
     }
     return toResolvedActorContext(resolution.session);
+  }
+
+  /**
+   * Stores the first use of a renewed access token by the client it was made for (AU-R85). Asking who is signed in
+   * (`getSession`) is no such use: the Web server asks it for the browser before the browser has the token.
+   */
+  async confirmRenewal(token: string | null): Promise<void> {
+    const parsed = parseOpaqueToken(token);
+    if (!parsed) return;
+    const databaseNow = await this.repository.getDatabaseNow();
+    await this.repository.confirmRenewal(
+      parsed.sessionId,
+      parsed.tokenHash,
+      new Date(databaseNow.getTime() + AUTH_SESSION_PREVIOUS_TOKEN_GRACE_MILLISECONDS),
+    );
   }
 
   /**
@@ -194,6 +211,7 @@ export class CurrentSessionQuery {
       sessionId: session.id,
       reconsentRequired,
       restriction,
+      renewalUnconfirmed: Boolean(session.renewalSeed),
       user: {
         id: session.user.id,
         email: session.user.email,
@@ -252,5 +270,6 @@ function toResolvedActorContext(session: AuthenticatedSessionRef): ResolvedAuthA
     capabilities: SELF_SERVICE_AUTH_CAPABILITIES,
     reconsentRequired: session.reconsentRequired,
     ...(session.restriction ? { restriction: session.restriction.status } : {}),
+    ...(session.renewalUnconfirmed ? { renewalUnconfirmed: true as const } : {}),
   };
 }

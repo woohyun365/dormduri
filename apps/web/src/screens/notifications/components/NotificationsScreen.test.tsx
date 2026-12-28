@@ -41,7 +41,7 @@ describe('NotificationsScreen', () => {
     const onRead = vi.fn();
     render(inbox({ all: list([row('a', { unread: true }), row('b')]), unreadCount: 1, onRead }));
 
-    const first = screen.getByRole('link', { name: /문의에 답변이 왔어요\s*질문 a/ });
+    const first = screen.getByRole('link', { name: /질문 a 문의에 답변이 왔어요/ });
     expect(first).toHaveAttribute('href', '/support/inquiries/a');
     expect(first).toHaveTextContent('안 읽음');
     expect(first).toHaveTextContent('돔두리 운영팀 · 12분 전');
@@ -86,24 +86,24 @@ describe('NotificationsScreen', () => {
     rerender(inbox({ all: list([]) }));
     expect(screen.getByText('아직 받은 알림이 없어요')).toBeVisible();
     expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByRole('button', { name: '모두 읽음으로 표시' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '모두 읽음' })).toBeNull();
   });
 
   it('marks all once while it runs, and says when it failed', () => {
     const onMarkAll = vi.fn();
     const { rerender } = render(inbox({ onMarkAll }));
-    fireEvent.click(button('모두 읽음으로 표시'));
+    fireEvent.click(button('모두 읽음'));
     expect(onMarkAll).not.toHaveBeenCalled();
 
     rerender(inbox({ unreadCount: 2, onMarkAll }));
-    fireEvent.click(button('모두 읽음으로 표시'));
+    fireEvent.click(button('모두 읽음'));
     rerender(inbox({ unreadCount: 2, onMarkAll, markAll: 'pending' }));
     fireEvent.click(button('표시하는 중'));
     expect(onMarkAll).toHaveBeenCalledOnce();
 
     rerender(inbox({ unreadCount: 2, onMarkAll, markAll: 'failed' }));
     expect(screen.getByText('모두 읽음으로 표시하지 못했어요')).toBeVisible();
-    expect(button('모두 읽음으로 표시')).not.toHaveAttribute('aria-disabled');
+    expect(button('모두 읽음')).not.toHaveAttribute('aria-disabled');
   });
 
   it('gives the focus to the first row the next page brought', () => {
@@ -151,11 +151,14 @@ describe('NotificationsScreen', () => {
     expect(first).toHaveTextContent('질문 new');
   });
 
-  it('keeps the tabs over the loading read', async () => {
-    render(inbox({ all: list([], { read: { status: 'loading' } }) }));
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
+  // Owner 2026-12-28: an inbox that turns out empty has no tabs, so they come with the list and never go away again.
+  it('draws the tabs with the list and not over the loading read', async () => {
+    const { rerender } = render(inbox({ all: list([], { read: { status: 'loading' } }) }));
+    expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByRole('link', { name: /질문/ })).toBeNull();
     expect((await screen.findAllByText(/알림을 불러오/))[0]).toBeInTheDocument();
+    rerender(inbox());
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
   });
 
   it('shows the unavailable read alone', () => {

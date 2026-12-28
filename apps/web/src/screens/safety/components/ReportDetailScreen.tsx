@@ -12,8 +12,9 @@ import {
 } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { phaseOf } from '@/screens/ui/model/loadState';
+import { reportTargetLabels, reportTitle } from '@/screens/ui/model/reportNames';
+import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
   appealCopy,
@@ -21,8 +22,6 @@ import {
   reportDetailCopy,
   reportReasonLabels,
   reportStageLabels,
-  reportTargetLabels,
-  reportTitle,
 } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
 import { AppealPart, Facts, FactsSkeleton, RecordMissing, toSentAppeal } from './RecordParts';
@@ -54,7 +53,7 @@ export function ReportDetailScreen({
       current="records"
       viewer={{ signedIn: true, unreadCount }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={[crumbs.me, { href: serviceRoute(servicePaths.records), label: copy.back }]}
+      back={[crumbs.support, { href: serviceRoute(servicePaths.records), label: copy.back }]}
       palette={palette}
       title={
         detail

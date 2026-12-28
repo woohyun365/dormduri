@@ -3,6 +3,7 @@ import type {
   ListNotificationsQuery,
   MarkNotificationReadResponse,
   MarkNotificationsReadResponse,
+  MarkNotificationTargetReadRequest,
   NotificationListResponse,
   NotificationUnreadCountResponse,
 } from '@repo/notifications-contract';
@@ -29,6 +30,13 @@ export class NotificationsService {
     notificationIds: readonly string[],
   ): Promise<MarkNotificationsReadResponse> {
     return this.queryService.markManyRead(authUser.id, notificationIds);
+  }
+
+  markTargetRead(
+    authUser: AuthenticatedUserContext,
+    input: MarkNotificationTargetReadRequest,
+  ): Promise<MarkNotificationsReadResponse> {
+    return this.queryService.markTargetRead(authUser.id, input);
   }
 
   markAllRead(authUser: AuthenticatedUserContext): Promise<MarkNotificationsReadResponse> {
