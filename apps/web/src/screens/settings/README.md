@@ -44,7 +44,7 @@
 | 파일                                 | 책임                                                                                   |
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
 | `components/SettingsScreen.tsx`      | 설정 목록과 계정의 값, 읽기 상태, 로그아웃                                             |
-| `components/SettingsItem.tsx`        | 설정 행 하나(이름, 읽은 값, 설명 줄, 탈퇴의 위험 표시), 읽는 동안 비우는 상자, 절 제목 |
+| `components/SettingsItem.tsx`        | 한 절의 줄(이름, 읽은 값, 설명 줄, 탈퇴의 위험 표시), 읽는 동안 비우는 줄              |
 | `components/MeScreen.tsx`            | 내 정보: 프로필 카드와 두 행                                                           |
 | `components/ProfileScreen.tsx`       | 내 프로필: 계정 단위 값과 바꾸는 길, 바꿀 수 없는 이유                                 |
 | `components/NicknameScreen.tsx`      | 닉네임 변경: 칸 하나, 30일 제한, 바꾸기 전 확인 창, 결과                               |
