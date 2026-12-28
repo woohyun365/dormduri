@@ -76,11 +76,12 @@ review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인�
 디렉터리. Packet 디렉터리·native task 기록·subject `paths` 안이면 `out-directory-required`로 거부)을 받아 결정적 검사, `review`, 역할 선택, 구성원마다 `prepare`를 이어 실행합니다.
 등록이 끝나면 선택기 그림자 기록 `.artifacts/tools/evidence-selector/shadow/<reviewId>.json`을 씁니다
 ([`evidence-selector.mjs`](../../../../scripts/agents/common/evidence-selector.mjs)). `--basis` commit의 test 읽기 index로 고른 test(R1
-바뀐 test, R2 index 읽기가 바뀐 경로를 가짐, R3 더하거나 지운 경로의 조상 디렉터리를 나열함, R4 trace가 닫히지 않았거나 base에서
-exit 0이 아닌 test는 그 읽기와 상위 두 단계 디렉터리가 같은 변경, trace가 없는 test는 모든 변경. Trace는 저장소 root 나열을 기록하지
+바뀐 test, R2 index 읽기가 바뀐 경로를 가짐, R3 바로 아래 항목이 새로 생기거나 사라진 디렉터리를 나열함(재귀로
+나열했거나 index에 재귀 표시가 없으면 더하거나 지운 경로의 모든 조상 디렉터리), R4 trace가 닫히지 않았거나 base에서 exit 0이 아닌 test는 그 읽기와 상위 두 단계 디렉터리가 같은 변경, trace가 없는 test는 모든 변경. Trace는 저장소 root 나열을 기록하지
 않으므로 최상위에 더한 경로는 index가 읽지 않는 경로로 남음), index가 읽지 않는 바뀐 경로, 4개씩 돌린 추정 시간과 local 상한 8분
 대조, 이번 회차 record log의 실패 test(요약의 출력당 50개 목록이 아니라 전체) 가운데 선택 밖인 것(놓침)이 듭니다. Index가 없거나 그
-commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격 셈 대상이 아닙니다. 실패 가운데 저장소 안 파일을 알 수 없는 것이
+commit의 것이 아니면(agent 표면을 바꾸지 않아 index를 받지 않은 PR 포함) 선택은 전체이고 confidence가 낮으며 합격 셈 대상이
+아닙니다. 실패 가운데 저장소 안 파일을 알 수 없는 것이
 있으면 그 수(`failedWithoutFile`)를 적고, 놓침 0을 보일 수 없으므로 그 회차도 합격 셈 대상이 아닙니다. 그 수에는 파일 없는 실패
 항목과 함께 (가) exit 0이 아닌 record의 출력이 모두 형식 모름이거나 읽을 수 없음, (나) 한 출력의 실패 수가 파일 있는 실패 항목보다
 많음(`×` 줄만 남긴 Vitest 출력 등. node test는 subtest가 실패한 부모 test도 실패 수에 세므로 그런 회차도 여기 듦), (다) 한 출력에
@@ -91,8 +92,8 @@ node test 결과와 Vitest 요약이 함께 있음이 듭니다. 파일이 보�
 artifact `evidence-selector-index-<sha>`로 올리고([Monorepo CI](../../../architecture/platform/monorepo-ci.md#job-graph)),
 `evidence-selector.mjs fetch --base <commit>`은 HEAD와의 merge-base로 푼 commit의 그 artifact를 같은 자리에 받습니다(`gh`. schema나
 `commit`이 다르거나 받지 못하면 쓰지 않고 이름 붙은 사유로 exit 1. `gh`가 실패하면 그 첫 줄도 냄. 아직 도는 run은
-`run-in-progress`이고 그 run이 끝난 뒤 다시 받음). Runner가 쓰는 index 공급은 `fetch`이고, 받지 못한 회차는
-`mode: full`입니다. CI 하위 선택과 기록 시간이 그 CI run의 index에서 오므로 `plan`은 CI가 만든 index(`source.kind: ci`)만 읽고,
+`run-in-progress`이고 그 run이 끝난 뒤 다시 받음). Agent 표면을 바꾼 PR의 runner가 쓰는 index 공급은
+`fetch`이고, 받지 못한 회차는 `mode: full`입니다. CI 하위 선택과 기록 시간이 그 CI run의 index에서 오므로 `plan`은 CI가 만든 index(`source.kind: ci`)만 읽고,
 `index`로 만든 index는 없는 것으로 봅니다(`index-not-from-ci`). 검사는 runner evidence의
 `runner-log-check.mjs`이고(이어 쓴 record가 있으면 그 회차 packet·runner 파일·입력 manifest·범위 기록으로 쓴
 `<out-dir>/checks/carry-basis.json`을 `--carry-basis`로 넘겨 `carry-basis-missing`·`carried-record-mismatch`·`carried-header-mismatch`·
@@ -146,7 +147,17 @@ evidence에 넣습니다. 그 step이 없거나 ref가 둘 이상이면 어느 s
 
 Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 runner는 선택기 대상 test(KNU는
 `pnpm test:repo-policy` 두 suite)를 전체로 돌리지 않고 run plan을 따릅니다. 두 행이 모두 꺼진 PR은 대상 test도 run plan도 돌지
-않습니다(Claude·Codex knu-review skill "Dispatch 전 단계" Runner 환경). `evidence-selector.mjs plan --base <commit> --out <file> [--limit <초>]
+않습니다(Claude·Codex knu-review skill "Dispatch 전 단계" Runner 환경).
+
+Agent 표면을 바꾸지 않은 PR의 run plan은 base index를 읽지 않습니다(`mode: select`, `reason: no-agent-surface`, index `not-read`). Local
+목록은 바뀐 test와 `--add` test뿐이고 상한이 없습니다. 그 PR의 CI가 도는 대상 suite마다 받는 곳 `ci` 공백 행이 하나이고, 행의 `check`에 그
+suite를 도는 CI target이 듭니다. CI가 돌지 않는 suite는 이 변경이 그 입력에 닿지 않은 것이라 행이 없습니다. 어느 suite를 도는지는 아래
+`ci-targets`와 같은 목록으로 정하고, CI의 계획 함수가 답하지 못하면 plan을 쓰지 않고 exit 1입니다. Agent 표면은 KNU 값이며 `nx.json`의
+`agentSurface`와 `scripts/ci/agents/**`입니다. `.github/workflows`나 그 밖의 `scripts/**`만 바꾼 PR은 표면을 바꾸지 않은 것입니다. 작업
+트리와 untracked 변경도 보고, `agentSurface`를 읽지 못하면 바꾼 것으로 봅니다(plan `surface`). 아래 index 규칙은 표면을 바꾼 PR과, 공백
+행을 받을 CI 결과가 없는 `--ci-source none` 실행의 것입니다.
+
+`evidence-selector.mjs plan --base <commit> --out <file> [--limit <초>]
 [--ci-source <값>] [--add <test>]`은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교 base. run plan `base`·`requestedBase`·
 `changedPaths`) 그 commit index의 선택을 예산 scheduler로 나눕니다. 강제 test(R1 바뀐 test와 `--add`)가 경로 순으로
 먼저 local 목록에 들고 상한을 넘어도 남습니다. 나머지는 (위험 × 관련도) / max(기록 시간, 1초)가 큰 순(관련도 R1 4·R2 3·R3 2·R4 1 가운데
@@ -168,8 +179,12 @@ index가 닫힘·exit 0으로 적고 바뀐 경로가 R1~R3로 닿지 않는 tes
 `evidence-selector.mjs ci-targets --base <commit> --out <새 .json 파일>`이 쓴 목록과 대조합니다. 이 명령은 같은 merge-base부터
 HEAD까지의 변경을 CI의 계획 함수(`scripts/ci/lanes/ci-plan.mjs` `planComparison`)에 주어 CI가 돌릴 target 이름을 적고, Nx가 답하지
 못하면(설치 없는 checkout 등) 목록을 쓰지 않고 exit 1입니다. HEAD가 이미 base에 있거나, CI가 전부 돌리거나, commit하지 않은 변경이
-있으면 `notices`로 알립니다. Index가 없거나 base와 다르거나 CI가 만든 것이 아니면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
-바꾸면(되돌림 한 줄) plan은 `mode: full`이고 대상 전체를 상한·공백 행 없이 local 목록으로 냅니다. 요약 줄은 그 까닭을 `reason=`에 적고,
+있으면 `notices`로 알립니다. 2회차부터 다시 돌 검사를 고를 때는 이 명령에 `--base <직전 회차 head>`를 줘 그 뒤 변경이 닿는 target만
+봅니다([리뷰 회차](../qa.md#리뷰-회차)). 이 좁힌 목록은 고르는 데만 쓰고 runner 기록에 넣지 않습니다. 공백 행을 대조하는 목록은
+`origin/dev` 기준 하나이고, 좁힌 목록이 기록에 함께 있으면 그 목록에 없는 공백 행이 `ci-target-unknown`으로 거부됩니다.
+
+Index가 없거나 base와 다르거나 CI가 만든 것이 아니면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로 바꾸면(되돌림
+한 줄. 이때는 표면을 바꾸지 않은 PR도 같음) plan은 `mode: full`이고 대상 전체를 상한·공백 행 없이 local 목록으로 냅니다. 요약 줄은 그 까닭을 `reason=`에 적고,
 읽을 index가 없으면 `estimate=unknown`입니다. 선택은 관측 공간이 열린
 최적화(`advisory-policy`)이고 정확성은 받는 곳의 merge 전 확인이 지킵니다([QA Verification strategy](../qa.md#verification-strategy)).
 닫힌 미영향 test는 공백 행이 아니고 수락 전 확인이 없습니다. 그 제외는 base index의 닫힌 읽기 trace에 근거한 관측

@@ -123,9 +123,21 @@ Claude knu-review의 같은 절과 같습니다.
   `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적습니다. 직접 적는 `ci` 행에는 그 검사를 돌리는 CI target
   이름을 `"targets": ["<project>:<target>"]`로 더합니다. `review-runner`가 spec의 `base` step ref로 이 변경의 CI 목록을 만들어
   대조하고, CI 계획에 없는 검사는 `post-merge`나 `none`으로 적습니다([Runner 기록](../../../docs/development/agent-workflows/review-criteria/README.md#runner-기록)).
+  그 ref(`origin/dev`)가 낡지 않게 매 회차 runner 전에 `git fetch origin`을 합니다.
   받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
-  않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
-  결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
+  않습니다. Agent 표면(`nx.json`의 `agentSurface`와 `scripts/ci/agents/**`)을 바꾸지 않은 PR의 run plan은
+  `reason: no-agent-surface`이고 local 목록이 바뀐 test와 `--add` test뿐입니다. 그 PR의 CI가 도는 suite마다 받는 곳 `ci` 공백 행이
+  하나 들고, base index를 읽지 않아 `fetch`가 필요 없습니다. CI 계획 함수가 답하지 못하면 plan을 쓰지 않고 exit 1입니다. 아래 index
+  규칙은 표면을 바꾼 PR과 `--ci-source none` 실행의 것입니다.
+  그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
+  결정적 검사)은 local 상한에 들지 않습니다. 1회차에는 해당하는 것을 모두 돌고, 2회차부터는 이번 고침이 닿는 것만 다시
+  돕니다([리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)). 고침을 commit한 뒤
+  `node scripts/htyc.mjs common:evidence-selector ci-targets --base <직전 회차 head> --out <새 .json 파일>`로 닿는 CI target을
+  봅니다. 직전 회차에 통과했고 그 뒤 변경이 닿지 않는 검사(그 검사의 CI target이 목록에 없음)는 돌지 않고, `gaps[]`에 받는 곳
+  `ci`와 `targets`, 이유 "직전 회차에 통과, 그 뒤 변경이 닿지 않음"을 적습니다. Lockfile·공유 계약·`package.json`이 바뀌면 1회차
+  범위를, 인증·DB migration·배포 설정이 바뀌면 관련 통합 test를 다시 돌고, CI가 돌지 않는 검사(mutation, evidence 재현 등)는 늘
+  다시 돕니다. 이 좁힌 목록은 고르는 데만 쓰고 record `outputPaths`에 넣지 않습니다. 공백 행을 대조하는 CI 목록은 `base` step ref로
+  만든 하나뿐이고, 좁힌 목록을 함께 두면 `ci-target-unknown`으로 거부됩니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
   base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의 index
   (`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체, 상한·공백
   행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로 그 commit의
