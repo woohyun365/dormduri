@@ -4,7 +4,7 @@ import type {
   ActiveLegalDocumentsBundleResponse,
   LegalDocumentResponse,
 } from '@repo/legal-contract';
-import { ChevronDown, ChevronRight, FileText } from 'lucide-react';
+import { ChevronRight, FileText } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { primaryButton } from '@/screens/ui/controls';
 import { ButtonBar, LoadAnnouncement, Skeleton, Spot, WordsBar } from '@/screens/ui/feedback';
@@ -24,7 +24,6 @@ import { Checkbox } from '@/screens/ui/form';
 import { LegalDocumentWindow } from '../LegalDocumentWindow';
 import { useArrivalTitle } from '@/screens/ui/form/focus';
 import { textLink } from '../textLink';
-import { CollectionFacts } from './CollectionFacts';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
 export type SignupLegalDocuments =
@@ -70,6 +69,7 @@ export function SignupConsentStep({
   };
   const left = firstUncheckedConsent(checks);
   const bundle = documents.status === 'ready' ? documents.bundle : null;
+  const [reading, setReading] = useState<LegalDocumentResponse | null>(null);
 
   return (
     <FormColumn
@@ -107,8 +107,9 @@ export function SignupConsentStep({
             checks={checks}
             itemRefs={itemRefs}
             onChange={(item, checked) => onChecksChange({ ...checks, [item]: checked })}
+            onRead={setReading}
           />
-          <PrivacyPolicyRow />
+          <PrivacyPolicyRow onRead={() => setReading(bundle.privacyPolicy)} />
           <div className="flex flex-col gap-2">
             <button
               type="submit"
@@ -145,7 +146,7 @@ export function SignupConsentStep({
               </button>
             </>
           )}
-          {/* It waits for no read. */}
+          {/* It waits for no read: until the documents are here it opens the public page. */}
           <PrivacyPolicyRow />
           {documents.status === 'loading' ? (
             <Skeleton>
@@ -154,6 +155,7 @@ export function SignupConsentStep({
           ) : null}
         </div>
       )}
+      {reading ? <LegalDocumentWindow document={reading} onClose={() => setReading(null)} /> : null}
     </FormColumn>
   );
 }
@@ -181,87 +183,72 @@ function ItemsSkeleton() {
           <p className="pl-8 text-label">
             <WordsBar of={copy.collectionSummary} />
           </p>
-          <div className="flex min-h-target-min items-center pl-8 text-label font-medium">
-            <WordsBar of={copy.collectionToggle} />
-          </div>
         </div>
       </div>
     </Skeleton>
   );
 }
 
-// The three items. The collection item tells the facts the law asks to tell at consent in one sentence, with the
-// document's own sections folded under it (Owner 2026-12-09, 2026-12-12).
+// The three items. The collection item tells the facts the law asks to tell at consent in one sentence; a document an
+// item agrees to opens whole in a window beside its name (Owner 2026-12-28).
 function ConsentItems({
   bundle,
   checks,
   itemRefs,
   onChange,
+  onRead,
 }: {
   bundle: ActiveLegalDocumentsBundleResponse;
   checks: SignupConsentChecks;
   itemRefs: Record<SignupConsentItem, Ref<HTMLInputElement>>;
   onChange: (item: SignupConsentItem, checked: boolean) => void;
+  onRead: (document: LegalDocumentResponse) => void;
 }) {
   const copy = signupConsentCopy;
   const id = useId();
-  const [reading, setReading] = useState<LegalDocumentResponse | null>(null);
   return (
-    <>
-      <ul className="flex flex-col gap-2">
-        <li className={itemBox}>
-          <Checkbox
-            label={`${copy.required} ${copy.age}`}
-            checked={checks.age}
-            onChange={(checked) => onChange('age', checked)}
-            inputRef={itemRefs.age}
-          />
-        </li>
-        <li className={itemBox}>
-          <ItemHead
-            name={copy.terms}
-            onView={() => setReading(bundle.termsOfService)}
-            checkbox={
-              <Checkbox
-                label={`${copy.required} ${copy.terms}`}
-                checked={checks.terms}
-                onChange={(checked) => onChange('terms', checked)}
-                inputRef={itemRefs.terms}
-              />
-            }
-          />
-        </li>
-        <li className={itemBox}>
-          <ItemHead
-            name={copy.collection}
-            onView={() => setReading(bundle.personalDataCollectionUseConsent)}
-            checkbox={
-              <Checkbox
-                label={`${copy.required} ${copy.collection}`}
-                checked={checks.collection}
-                onChange={(checked) => onChange('collection', checked)}
-                describedBy={`${id}-collection`}
-                inputRef={itemRefs.collection}
-              />
-            }
-          />
-          <p id={`${id}-collection`} className="pl-8 text-label text-fg-muted">
-            {copy.collectionSummary}
-          </p>
-          <details className="group/facts pl-8">
-            <summary className="flex min-h-target-min cursor-pointer list-none items-center gap-1 text-label font-medium text-fg-muted focus-visible:focus-ring">
-              {copy.collectionToggle}
-              <ChevronDown
-                aria-hidden="true"
-                className="size-3.5 shrink-0 group-open/facts:rotate-180"
-              />
-            </summary>
-            <CollectionFacts sections={bundle.personalDataCollectionUseConsent.sections} />
-          </details>
-        </li>
-      </ul>
-      {reading ? <LegalDocumentWindow document={reading} onClose={() => setReading(null)} /> : null}
-    </>
+    <ul className="flex flex-col gap-2">
+      <li className={itemBox}>
+        <Checkbox
+          label={`${copy.required} ${copy.age}`}
+          checked={checks.age}
+          onChange={(checked) => onChange('age', checked)}
+          inputRef={itemRefs.age}
+        />
+      </li>
+      <li className={itemBox}>
+        <ItemHead
+          name={copy.terms}
+          onView={() => onRead(bundle.termsOfService)}
+          checkbox={
+            <Checkbox
+              label={`${copy.required} ${copy.terms}`}
+              checked={checks.terms}
+              onChange={(checked) => onChange('terms', checked)}
+              inputRef={itemRefs.terms}
+            />
+          }
+        />
+      </li>
+      <li className={itemBox}>
+        <ItemHead
+          name={copy.collection}
+          onView={() => onRead(bundle.personalDataCollectionUseConsent)}
+          checkbox={
+            <Checkbox
+              label={`${copy.required} ${copy.collection}`}
+              checked={checks.collection}
+              onChange={(checked) => onChange('collection', checked)}
+              describedBy={`${id}-collection`}
+              inputRef={itemRefs.collection}
+            />
+          }
+        />
+        <p id={`${id}-collection`} className="pl-8 text-label text-fg-muted">
+          {copy.collectionSummary}
+        </p>
+      </li>
+    </ul>
   );
 }
 
@@ -285,24 +272,41 @@ function ItemHead({
   );
 }
 
-// The privacy policy under the items: a row in their look with a document mark, one link named from 개인정보 처리방침
-// (LB-R1) and no checkbox, since the policy is told, not agreed to (Personal Information Protection Act 30).
-function PrivacyPolicyRow() {
+const policyRow =
+  'flex min-h-target-primary w-full items-center gap-3 rounded-control border border-stroke-subtle bg-layer-default px-3 py-2 text-left focus-visible:focus-ring';
+
+// The privacy policy under the items: a row in their look with a document mark, named from 개인정보 처리방침 (LB-R1) and
+// with no checkbox, since the policy is told, not agreed to (Personal Information Protection Act 30). It opens in the
+// same window as the documents above it; without the documents it is a link to the public page, in a new tab so that
+// what was typed stays.
+function PrivacyPolicyRow({ onRead }: { onRead?: () => void }) {
   const copy = signupConsentCopy;
+  const face = (after: ReactNode) => (
+    <>
+      <FileText aria-hidden="true" className="size-5 shrink-0 text-fg-brand" />
+      <span className="min-w-0 flex-1 text-body-sm font-medium">{copy.privacyTitle}</span>
+      <span className="flex shrink-0 items-center gap-0.5 text-body-sm font-medium text-fg-brand">
+        {copy.view}
+        {after}
+        <ChevronRight aria-hidden="true" className="size-4" />
+      </span>
+    </>
+  );
+  if (onRead) {
+    return (
+      <button type="button" onClick={onRead} className={policyRow}>
+        {face(null)}
+      </button>
+    );
+  }
   return (
     <a
       href={legalDocumentPaths.PRIVACY_POLICY}
       target="_blank"
       rel="noopener"
-      className="flex min-h-target-primary items-center gap-3 rounded-control border border-stroke-subtle bg-layer-default px-3 py-2 focus-visible:focus-ring"
+      className={policyRow}
     >
-      <FileText aria-hidden="true" className="size-5 shrink-0 text-fg-brand" />
-      <span className="min-w-0 flex-1 text-body-sm font-medium">{copy.privacyTitle}</span>
-      <span className="flex shrink-0 items-center gap-0.5 text-body-sm font-medium text-fg-brand">
-        {copy.privacyOpen}
-        <span className="sr-only"> ({legalLinkCopy.newTab})</span>
-        <ChevronRight aria-hidden="true" className="size-4" />
-      </span>
+      {face(<span className="sr-only"> ({legalLinkCopy.newTab})</span>)}
     </a>
   );
 }

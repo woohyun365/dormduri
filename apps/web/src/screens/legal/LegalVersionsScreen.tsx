@@ -6,8 +6,8 @@ import {
   type PublicLegalDocumentKind,
 } from '@/screens/ui/model/legalAddress';
 import { LastSuccessNotice } from './components/LastSuccessNotice';
-import { LegalFrame } from './components/LegalFrame';
-import { VersionTable } from './components/VersionTable';
+import { LegalFrame, legalColumn } from './components/LegalFrame';
+import { VersionList } from './components/VersionList';
 import { LegalShellFooter } from './components/shell/LegalShellFooter';
 import { LegalShellHeader } from './components/shell/LegalShellHeader';
 import type { LegalDocumentSource } from './LegalDocumentScreen';
@@ -17,8 +17,8 @@ import { legalDocumentNames, legalScreenCopy } from './model/legalScreenCopy';
 const documentTrail = (kind: PublicLegalDocumentKind) =>
   [{ href: legalDocumentPaths[kind], label: legalDocumentNames[kind] }] as const;
 
-// The /privacy/versions and /terms/versions page: every version of the document with its period and what it
-// changed; the document's end leads here (LB-R6, LB-R10, Owner 2026-12-26). The title starts where the document's own title does.
+// The /privacy/versions and /terms/versions page: every version of the document with its period and what it changed; the
+// date picker of the document leads here (LB-R6, LB-R10, Owner 2026-12-28). It keeps the document's own column and title size.
 export function LegalVersionsScreen({
   page,
   source,
@@ -35,15 +35,17 @@ export function LegalVersionsScreen({
   return (
     <LegalFrame className="flex min-h-screen flex-col">
       <LegalShellHeader current={kind} marks="true" />
-      <div className="mx-auto w-full max-w-page flex-1 px-gutter py-10 lg:py-14">
-        <div className="flex max-w-reading flex-col gap-4">
-          <PageTrail trail={documentTrail(kind)} />
-          <main className="space-y-6">
-            <h1 className="text-title-1 font-bold">{legalScreenCopy.versionListTitle}</h1>
-            {source.kind === 'last-success' && <LastSuccessNotice checkedAt={source.checkedAt} />}
-            <VersionTable rows={toLegalVersionRows(kind, page)} />
-          </main>
-        </div>
+      <div className={`${legalColumn} flex flex-col gap-4 py-10 lg:py-16`}>
+        <PageTrail trail={documentTrail(kind)} />
+        <main>
+          <h1 className="text-display-3 sm:text-display-2">{legalScreenCopy.versionListTitle}</h1>
+          {source.kind === 'last-success' && (
+            <div className="mt-6">
+              <LastSuccessNotice checkedAt={source.checkedAt} />
+            </div>
+          )}
+          <VersionList rows={toLegalVersionRows(kind, page)} />
+        </main>
       </div>
       <LegalShellFooter />
     </LegalFrame>
