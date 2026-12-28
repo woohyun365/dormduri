@@ -41,7 +41,7 @@ describe('NotificationsScreen', () => {
     const onRead = vi.fn();
     render(inbox({ all: list([row('a', { unread: true }), row('b')]), unreadCount: 1, onRead }));
 
-    const first = screen.getByRole('link', { name: /문의에 답변이 왔어요\s*질문 a/ });
+    const first = screen.getByRole('link', { name: /질문 a 문의에 답변이 왔어요/ });
     expect(first).toHaveAttribute('href', '/support/inquiries/a');
     expect(first).toHaveTextContent('안 읽음');
     expect(first).toHaveTextContent('돔두리 운영팀 · 12분 전');
@@ -86,24 +86,24 @@ describe('NotificationsScreen', () => {
     rerender(inbox({ all: list([]) }));
     expect(screen.getByText('아직 받은 알림이 없어요')).toBeVisible();
     expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByRole('button', { name: '모두 읽음으로 표시' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '모두 읽음' })).toBeNull();
   });
 
   it('marks all once while it runs, and says when it failed', () => {
     const onMarkAll = vi.fn();
     const { rerender } = render(inbox({ onMarkAll }));
-    fireEvent.click(button('모두 읽음으로 표시'));
+    fireEvent.click(button('모두 읽음'));
     expect(onMarkAll).not.toHaveBeenCalled();
 
     rerender(inbox({ unreadCount: 2, onMarkAll }));
-    fireEvent.click(button('모두 읽음으로 표시'));
+    fireEvent.click(button('모두 읽음'));
     rerender(inbox({ unreadCount: 2, onMarkAll, markAll: 'pending' }));
     fireEvent.click(button('표시하는 중'));
     expect(onMarkAll).toHaveBeenCalledOnce();
 
     rerender(inbox({ unreadCount: 2, onMarkAll, markAll: 'failed' }));
     expect(screen.getByText('모두 읽음으로 표시하지 못했어요')).toBeVisible();
-    expect(button('모두 읽음으로 표시')).not.toHaveAttribute('aria-disabled');
+    expect(button('모두 읽음')).not.toHaveAttribute('aria-disabled');
   });
 
   it('gives the focus to the first row the next page brought', () => {

@@ -171,9 +171,11 @@ describe('auth routes on the new screen layer', () => {
   // Each account page imports its own account entry, so the arrival screen and the other account pages stay out of it.
   it('keeps the screens of one account page out of the code the other account pages load', () => {
     const index = readFileSync(path.join(webSrc, 'screens', 'account', 'index.ts'), 'utf8');
-    // The shared entry draws only the arrival screen.
+    // The shared entry draws only the arrival screen, and the frame and menu that every account page has.
     expect(index).toContain("from './components/ArrivalScreen'");
-    expect(index).not.toMatch(/from '\.\/components\/(?!ArrivalScreen')/);
+    expect(index).not.toMatch(
+      /from '\.\/components\/(?!(?:ArrivalScreen|AccountFrame|AccountMenu)')/,
+    );
 
     const pageOf: Readonly<Record<string, readonly string[]>> = {
       'auth/flows/account-arrival': [],

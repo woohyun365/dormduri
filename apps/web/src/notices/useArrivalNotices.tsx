@@ -30,7 +30,5 @@ export function useArrivalNotices(signedIn: boolean) {
           onDismiss={notices.dismissWindow}
         />
       ) : null,
-    stopRecord: notices.stopRecord,
-    allowRecord: notices.allowRecord,
   };
 }

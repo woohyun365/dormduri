@@ -339,6 +339,20 @@ describe('an inquiry left open', () => {
     expect(reads(calls)).toBe(2);
   });
 
+  // Whichever way the member came to it (notification-inbox.md NI-R19).
+  it('marks its notifications read up to what it shows, and again with a new answer', async () => {
+    const late = { ...answer, createdAt: at(1) };
+    stubBff({ [DETAIL]: [inquiry('OPEN'), inquiry('WAITING_USER', late)] });
+    const feed = await open(fakeFeed(1));
+    const seen = (minute: number) => [
+      { target: { type: 'SUPPORT_TICKET', id: 't1' }, through: at(minute) },
+    ];
+    await waitFor(() => expect(feed.markSeen.mock.calls).toEqual([seen(0)]));
+    await arrive(feed);
+    await screen.findByText('운영팀 답변');
+    await waitFor(() => expect(feed.markSeen.mock.calls).toEqual([seen(0), seen(1)]));
+  });
+
   it('leaves nothing of a deleted inquiry in the tab', async () => {
     act(() => tellSession(signedIn() as Parameters<typeof tellSession>[0]));
     stubBff({ [DETAIL]: [inquiry('OPEN'), refused(404, 'SUPPORT_TICKET_NOT_FOUND')] });

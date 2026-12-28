@@ -1,26 +1,15 @@
-import {
-  Bell,
-  ChevronRight,
-  CircleHelp,
-  FileText,
-  Megaphone,
-  ScrollText,
-  UserX,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronRight, FileText, UserX, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Bar, LoadStatus, Skeleton, Spot, useFirstReading, WordsBar } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
-import { activityCopy } from '@/screens/ui/model/activityCopy';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, serviceRoute } from '@/screens/ui/nav';
-import { meSections, openMeRows, type MeRowKey } from '../model/meRows';
+import { meRows, type MeRow } from '../model/meRows';
 import { meCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
-import { SettingsSectionHeading } from './SettingsItem';
 
 /** What the member's hub shows of them: the nickname and the account-level school values. */
 export type MeSummary = {
@@ -29,30 +18,18 @@ export type MeSummary = {
   readonly college: string;
 };
 
-const icons: Readonly<Record<MeRowKey, LucideIcon>> = {
-  notifications: Bell,
-  notices: Megaphone,
-  support: CircleHelp,
-  request: FileText,
-  records: ScrollText,
-  blocks: UserX,
-};
+const icons: Readonly<Record<MeRow['key'], LucideIcon>> = { blocks: UserX, request: FileText };
 
 // The member's own hub (/me) the bar's person icon opens before the gear (Owner 2026-12-16): the profile on top as the
-// one way in to it, then the activity pages with the data request beside the help center, and the safety
-// pages with the blocks (closer to the profile and the activity than to the settings). The notifications and
-// the help center keep their bar icons too. Only the profile card waits for the read, blank as a whole;
-// after a read that failed a row that opens the profile stands in its place.
+// one way in to it, then the pages with no other way in (meRows). Only the profile card waits for the read, blank as a
+// whole; after a read that failed a row that opens the profile stands in its place.
 export function MeScreen({
   me,
-  rows = openMeRows,
   unreadCount = 0,
   onRetry,
   palette = 'auto',
 }: {
   me: LoadState<MeSummary>;
-  /** The rows whose pages are open. */
-  rows?: readonly MeRowKey[];
   unreadCount?: number;
   onRetry?: () => void;
   palette?: AuthPalette;
@@ -76,36 +53,17 @@ export function MeScreen({
           <ItemRow href={serviceRoute(mePaths.profile)} title={meCopy.profileLink} />
         </ItemList>
       )}
-      {meSections(rows).map((section) => (
-        <section
-          key={section.key}
-          aria-labelledby={`me-${section.key}`}
-          className="flex flex-col gap-2"
-        >
-          <SettingsSectionHeading id={`me-${section.key}`}>
-            {section.heading}
-          </SettingsSectionHeading>
-          <ItemList>
-            {section.rows.map((row) => (
-              <ItemRow
-                key={row.key}
-                href={serviceRoute(row.href)}
-                icon={icons[row.key]}
-                title={row.label}
-                description={row.note}
-                // Beside the name, not under it: the count comes later, and a line more would move the rows below.
-                trailing={
-                  row.key === 'notifications' && unreadCount > 0 ? (
-                    <span className="text-label text-fg-muted">
-                      {activityCopy.unread(unreadCount)}
-                    </span>
-                  ) : undefined
-                }
-              />
-            ))}
-          </ItemList>
-        </section>
-      ))}
+      <ItemList>
+        {meRows.map((row) => (
+          <ItemRow
+            key={row.key}
+            href={serviceRoute(row.href)}
+            icon={icons[row.key]}
+            title={row.label}
+            description={row.note}
+          />
+        ))}
+      </ItemList>
     </ServicePage>
   );
 }

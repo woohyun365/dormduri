@@ -14,15 +14,15 @@ import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
+import { reportTargetLabels } from '@/screens/ui/model/reportNames';
 import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
 import {
   measureLabels,
   measureReasonLabels,
   recordsCopy,
   reportReasonLabels,
   reportStageLabels,
-  reportTargetLabels,
 } from '../model/safetyCopy';
 import type {
   EndedRecord,
@@ -67,7 +67,6 @@ export function RecordsScreen({
       viewer={{ signedIn: true, unreadCount }}
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
-      back={[crumbs.me]}
       title={recordsCopy.title}
       description={recordsCopy.description}
     >

@@ -65,7 +65,7 @@ const row = (name: RegExp) => screen.findByRole('link', { name });
 const rowNames = () =>
   within(screen.getByRole('tabpanel'))
     .getAllByRole('listitem')
-    .map((item) => /질문 (\S+?)돔두리/.exec(item.textContent)?.[1]);
+    .map((item) => /질문 (\S+) 문의에/.exec(item.textContent)?.[1]);
 
 beforeEach(() => {
   sessionIs('authenticated');
@@ -85,9 +85,7 @@ describe('the notification inbox', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     // The count is not known: no number, and the unread row can still be marked.
     expect(screen.getByRole('tab', { name: '안 읽음' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '모두 읽음으로 표시' })).not.toHaveAttribute(
-      'aria-disabled',
-    );
+    expect(screen.getByRole('button', { name: '모두 읽음' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('puts an arrival on top once and reads it out', async () => {
@@ -100,7 +98,7 @@ describe('the notification inbox', () => {
     feed.arrive(replied('b', 2));
     feed.arrive(replied('b', 2));
     expect(rowNames()).toEqual(['b', 'a']);
-    expect(screen.getByText('새 알림: 문의에 답변이 왔어요')).toBeInTheDocument();
+    expect(screen.getByText('새 알림: 질문 b 문의에 답변이 왔어요.')).toBeInTheDocument();
     expect(calls.map(({ call }) => call)).toEqual([LIST]);
   });
 
@@ -213,9 +211,9 @@ describe('the notification inbox', () => {
     await row(/질문 a/);
     await waitFor(() => expect(feed.listening()).toBe(2));
 
-    fireEvent.click(await screen.findByRole('button', { name: '모두 읽음으로 표시' }));
+    fireEvent.click(await screen.findByRole('button', { name: '모두 읽음' }));
     expect(await screen.findByText('모두 읽음으로 표시하지 못했어요')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: '모두 읽음으로 표시' }));
+    fireEvent.click(screen.getByRole('button', { name: '모두 읽음' }));
     await waitFor(() =>
       expect(screen.getByRole('link', { name: /질문 a/ })).not.toHaveTextContent('안 읽음'),
     );
@@ -231,7 +229,7 @@ describe('the notification inbox', () => {
       [REREAD]: [offline],
     });
     render(<NotificationsPageClient />, { wrapper: fakeFeed(2).wrapper });
-    fireEvent.click(await screen.findByRole('button', { name: '모두 읽음으로 표시' }));
+    fireEvent.click(await screen.findByRole('button', { name: '모두 읽음' }));
     expect(await screen.findByText('모두 읽음으로 표시했어요.')).toBeInTheDocument();
     expect(await row(/질문 a/)).not.toHaveTextContent('안 읽음');
     expect(await row(/질문 b/)).not.toHaveTextContent('안 읽음');

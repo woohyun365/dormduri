@@ -57,7 +57,8 @@ test('a report ends in a warning, and the warned member appeals it', async ({
     reason: 'SPAM_OR_AD',
     detail: REPORT_DETAIL,
   });
-  await expect(await inboxRow(sender, notificationKindLines.REPORT_RECEIVED)).not.toContainText(
+  // The reporter's own report names the member they reported, and so does its notification (notification-inbox.md NI-R14).
+  await expect(await inboxRow(sender, notificationKindLines.REPORT_RECEIVED)).toContainText(
     reported.nickname,
   );
 
@@ -75,14 +76,17 @@ test('a report ends in a warning, and the warned member appeals it', async ({
   await warnOnReport(operator, reportId);
 
   const resolved = await inboxRow(sender, notificationKindLines.REPORT_RESOLVED);
-  await expect(resolved).not.toContainText(reported.nickname);
+  await expect(resolved).toContainText(reported.nickname);
+  await expect(resolved).not.toContainText(measureLabels.WARNING);
   await resolved.click();
   await expect(sender).toHaveURL(new RegExp(`${reportPath(reportId)}$`, 'u'));
   const result = sender.getByRole('main');
   await expect(result).toContainText(reportDetailCopy.results.ACTION_TAKEN.title);
   await expect(result).not.toContainText(measureLabels.WARNING);
 
-  await (await inboxRow(receiver, notificationKindLines.ENFORCEMENT_APPLIED)).click();
+  const applied = await inboxRow(receiver, notificationKindLines.ENFORCEMENT_APPLIED);
+  await expect(applied).not.toContainText(reporter.nickname);
+  await applied.click();
   const measure = receiver.getByRole('main');
   await expect(measure).toContainText(measureLabels.WARNING);
   await expect(measure).toContainText(measureReasonLabels.SPAM_OR_AD);

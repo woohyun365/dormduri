@@ -4,6 +4,7 @@ import {
   receivedNotificationListResponseSchema,
   receivedNotificationUnreadCountResponseSchema,
   type MarkNotificationReadResponse,
+  type MarkNotificationTargetReadRequest,
   type MarkNotificationsReadResponse,
   type NotificationUnreadCountResponse,
   type ReceivedNotificationListResponse,
@@ -46,6 +47,15 @@ export const notificationsApi = {
       receivedMarkNotificationReadResponseSchema,
       { method: 'POST' },
     ),
+
+  /** What the member has seen of one inquiry, report or measure on its own page. */
+  markTargetRead: (
+    seen: MarkNotificationTargetReadRequest,
+  ): Promise<AccountResult<MarkNotificationsReadResponse>> =>
+    signedInRequest(`${NOTIFICATIONS}/read-target`, receivedMarkNotificationsReadResponseSchema, {
+      method: 'POST',
+      body: seen,
+    }),
 
   markAllRead: (): Promise<AccountResult<MarkNotificationsReadResponse>> =>
     signedInRequest(`${NOTIFICATIONS}/read-all`, receivedMarkNotificationsReadResponseSchema, {

@@ -1,7 +1,10 @@
-import type { ReceivedNotification } from '@repo/notifications-contract';
+import type {
+  ReceivedNotification,
+  ReceivedNotificationListItem,
+} from '@repo/notifications-contract';
 import { describe, expect, it } from 'vitest';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
-import { notificationCopy, notificationKindLines, rowMeta } from './notificationCopy';
+import { notificationCopy, notificationKindLines, notificationSentence } from './notificationCopy';
 import {
   byDay,
   notificationDay,
@@ -50,6 +53,11 @@ const received: ReceivedNotification[] = [
   },
 ];
 
+const say = (item: ReceivedNotificationListItem) => {
+  const { name, rest } = notificationSentence(toNotificationRow(item, now));
+  return `[${name}]${rest}`;
+};
+
 describe('a notification as a row', () => {
   it('opens the inquiry of a support notification and names its subject and sender', () => {
     const [created, replied] = received.map((item) => toNotificationRow(item, now));
@@ -82,13 +90,13 @@ describe('a notification as a row', () => {
       sender: '돔두리 운영팀',
       path: '/support/inquiries/t%2F1',
     });
-    expect(notificationKindLines.SUPPORT_TICKET_RESOLVED).toBe('문의 처리가 끝났어요');
+    expect(say(resolved)).toBe('[로그인이 안 돼요] 문의 처리가 끝났어요.');
   });
 
   it('opens the report of a report notification, and nothing for a chat, whose page does not exist yet', () => {
     const [, , report, chat] = received.map((item) => toNotificationRow(item, now));
     expect(report?.path).toBe('/account/records/reports/r1');
-    expect(chat).toMatchObject({ sender: '민지' });
+    expect(chat).toMatchObject({ sender: '민지', fromMember: true });
     expect(chat?.path).toBeUndefined();
   });
 
@@ -142,9 +150,12 @@ describe('a notification as a row', () => {
   });
 
   it.each([
-    ['RESTORED', '원래 닉네임으로 되돌렸어요'],
-    ['KEPT_MEMBER_CHOICE', '그사이 닉네임이 바뀌어 지금 닉네임을 그대로 두었어요'],
-    ['KEPT_ORIGINAL_TAKEN', '원래 닉네임을 다른 회원이 쓰고 있어 지금 닉네임을 그대로 두었어요'],
+    ['RESTORED', '[닉네임 변경]이 취소돼 원래 닉네임으로 돌아왔어요.'],
+    ['KEPT_MEMBER_CHOICE', '[닉네임 변경]이 취소됐어요. 그사이 새로 바꾼 닉네임은 그대로예요.'],
+    [
+      'KEPT_ORIGINAL_TAKEN',
+      '[닉네임 변경]이 취소됐어요. 원래 닉네임은 다른 회원이 쓰고 있어 지금 닉네임을 그대로 두었어요.',
+    ],
   ] as const)(
     'opens the record of a replaced nickname and says which one a restore left (%s)',
     (nickname, line) => {
@@ -163,12 +174,40 @@ describe('a notification as a row', () => {
       const path = '/account/records/measures/content-measure.m1';
       expect(toNotificationRow(enforced, now)).toMatchObject({ path });
       expect(toNotificationRow(enforced, now).subject).toBeUndefined();
-      expect(toNotificationRow(restored, now)).toMatchObject({ path, subject: line });
+      expect(toNotificationRow(restored, now)).toMatchObject({ path });
+      expect(say(enforced)).toBe('[닉네임]이 운영 정책에 따라 바뀌었어요.');
+      expect(say(restored)).toBe(line);
     },
   );
 
+  it('starts the sentence with the name of what it is about', () => {
+    const [created, replied, report, chat] = received as [
+      ReceivedNotificationListItem,
+      Extract<ReceivedNotificationListItem, { kind: 'SUPPORT_TICKET_REPLIED' }>,
+      Extract<ReceivedNotificationListItem, { kind: 'REPORT_RECEIVED' }>,
+      ReceivedNotificationListItem,
+    ];
+    const named = { ...replied, subject: '로그인이 안 돼요' };
+    const about = (targetType: string) => ({
+      ...report,
+      line: { count: 1, report: { targetType, targetLabel: '바쁜수달님' } },
+    });
+    expect(say(created)).toBe('[로그인이 안 돼요] 문의가 접수됐어요.');
+    expect(say(named)).toBe('[로그인이 안 돼요] 문의에 답변이 왔어요.');
+    expect(say({ ...named, line: { count: 3, report: null } })).toBe(
+      '[로그인이 안 돼요] 문의에 답변이 3개 왔어요.',
+    );
+    expect(say(replied)).toBe('[문의]에 답변이 왔어요.');
+    expect(say(about('PROFILE'))).toBe('[프로필 · 바쁜수달님 신고]가 접수됐어요.');
+    // A kind of report this build does not know, and a report whose record is gone.
+    expect(say(about('NEW_KIND'))).toBe('[바쁜수달님 신고]가 접수됐어요.');
+    expect(say({ ...report, line: { count: 1, report: null } })).toBe('[신고]가 접수됐어요.');
+    expect(say(chat)).toBe('[민지]님과 새 대화가 시작됐어요.');
+  });
+
   it('draws a kind this build does not know as one general line', () => {
-    const row = toNotificationRow({ ...base, kind: 'UNKNOWN', readAt: occurredAt }, now);
+    const unknown = { ...base, kind: 'UNKNOWN', readAt: occurredAt } as const;
+    const row = toNotificationRow(unknown, now);
     expect(row).toEqual({
       id: 'n1',
       kind: 'UNKNOWN',
@@ -176,8 +215,7 @@ describe('a notification as a row', () => {
       day: 'today',
       unread: false,
     });
-    expect(rowMeta(row)).toBe('12분 전');
-    expect(rowMeta({ sender: '돔두리 운영팀', at: '방금' })).toBe('돔두리 운영팀 · 방금');
+    expect(say(unknown)).toBe('[]새 소식이 있어요.');
   });
 
   it('says every kind in words for members', () => {

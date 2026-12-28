@@ -206,6 +206,23 @@ describe('Notification lines integration', () => {
     await expect(unreadCount()).resolves.toBe(1);
   });
 
+  it('안 읽은 줄의 수는 안 읽은 알림의 수이고, 가장 새 알림만 읽은 옛 줄도 같다', async () => {
+    const readAt = new Date(start.getTime() + 30_000);
+    await store([
+      row(1, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+      row(2, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+      row(3, 'SUPPORT_TICKET_REPLIED', 'ticket-1', { readAt }),
+      // Nothing of the newest kind is unread: the line still stands for its newest notification.
+      row(4, 'REPORT_RECEIVED', 'report-1'),
+      row(5, 'REPORT_RESOLVED', 'report-1', { readAt }),
+    ]);
+
+    expect((await list()).items.map((item) => [item.id, item.line.count, item.readAt])).toEqual([
+      ['n05', 1, null],
+      ['n03', 2, null],
+    ]);
+  });
+
   it.each(['ALL', 'UNREAD'] as const)(
     '%s 목록을 이어 읽는 사이 뒤쪽 줄에 새 알림이 와도 그 줄은 제자리에서 한 번 나온다',
     async (filter) => {
