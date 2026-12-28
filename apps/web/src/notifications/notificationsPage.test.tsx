@@ -2,8 +2,9 @@ import type { ReceivedNotification } from '@repo/notifications-contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
-import AboutPage from '@/app/settings/about/page';
+import { AboutScreen, settingsPaths } from '@/screens/settings';
 import MePageClient from '@/settings/MePageClient';
+import SignedInGate from '@/settings/SignedInGate';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import InquiriesPageClient from '@/support/InquiriesPageClient';
 import SupportHomePageClient from '@/support/SupportHomePageClient';
@@ -375,7 +376,12 @@ describe('the unread count in the bar', () => {
     ['the member hub', <MePageClient key="me" />],
     ['the inquiries', <InquiriesPageClient key="inquiries" />],
     ['the help center home', <SupportHomePageClient key="support" mayBeSignedIn />],
-    ['a page the server draws', <AboutPage key="about" />],
+    [
+      'a page the server draws',
+      <SignedInGate key="about" path={settingsPaths.about}>
+        <AboutScreen version="1.0.0" licenses={[]} />
+      </SignedInGate>,
+    ],
   ])('reaches %s', async (_name, element) => {
     stubBff({});
     render(element, { wrapper: fakeFeed(4).wrapper });
