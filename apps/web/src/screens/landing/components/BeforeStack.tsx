@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { beforeStack } from '../model/landingCopy';
+import { useFilmWatch } from './film/LandingMotion';
 import { soft, softDelay } from './sectionStyles';
 
 type BeforeCard = 'post' | 'service';
@@ -30,9 +31,15 @@ function BackScrim({ behind, which }: { behind: boolean; which: BeforeCard }) {
 // windows come in as server-rendered children; only the switch is client code. Only the switch brings
 // a window to the front: neither hover nor a tap on a window does, because a finger that drags the page
 // down over the post caught it as a tap and hid the service card (Owner 2026-10-27). The switch is two
-// underlined tabs, so it does not read as the step markers below (Owner 2026-11-04, feedback 5).
+// underlined tabs, so it does not read as the step markers below (Owner 2026-11-04, feedback 5). Until the
+// visitor uses it, the scroll tells the two in their order: the old way as the windows come up, the service
+// once they stand in the middle. Reduced motion keeps the service in front.
 export function BeforeStack({ post, service }: { post: ReactNode; service: ReactNode }) {
   const [front, setFront] = useState<BeforeCard>('service');
+  const chosen = useRef(false);
+  useFilmWatch(({ still, enter }) => {
+    if (!still && !chosen.current) setFront(enter('before') > 0.44 ? 'service' : 'post');
+  });
   const cardClass = (which: BeforeCard) =>
     `relative col-start-1 row-start-1 self-start stack-swap ${front === which ? 'z-10' : 'z-0 scale-95'}`;
   // Cells name their start and end lines: col-span would reset the start and push a card off the grid.
@@ -48,7 +55,10 @@ export function BeforeStack({ post, service }: { post: ReactNode; service: React
             key={which}
             type="button"
             aria-pressed={front === which}
-            onClick={() => setFront(which)}
+            onClick={() => {
+              chosen.current = true;
+              setFront(which);
+            }}
             className="-mb-px flex min-h-target-primary cursor-pointer items-center justify-center border-b-2 border-transparent px-2 text-body-sm font-bold text-fg-muted transition-colors hover:text-fg-neutral focus-visible:focus-ring aria-pressed:border-brand-solid aria-pressed:text-fg-brand"
           >
             {beforeStack.labels[which]}{' '}

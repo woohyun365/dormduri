@@ -2,7 +2,7 @@ import {
   LIFESTYLE_FIELD_OPTIONS,
   formatLifestyleFieldName,
   formatLifestyleOptionLabel,
-  type LifestyleData,
+  type LifestyleDisplayField,
 } from '@repo/profile-contract';
 import {
   ChevronLeft,
@@ -20,48 +20,34 @@ import {
 } from 'lucide-react';
 import { exampleViewer } from '../model/demoData';
 import { examplePost, landingCopy, serviceWindow } from '../model/landingCopy';
-import { CaptureSlot } from './CaptureSlot';
+import { MainScreen } from './ExampleScreen';
 
 // How students look for roommates today: a campus community post seen in Chrome, with a checklist
-// image marked up in a tablet or PDF editor; and the service beside it as a browser window around the
-// main page. Built as components around an invented example post (model examplePost). The window is a
+// image marked up in a tablet or PDF editor; and the service beside it as a browser window around its
+// first screen. Built as components around an invented example post (model examplePost). The window is a
 // light surface inside the dark page (palette light, a nestable context).
 
 type Mark = 'highlight' | 'circle' | 'underline';
 
 interface ChecklistRow {
-  readonly field: keyof LifestyleData;
-  readonly picked: string;
+  readonly field: LifestyleDisplayField;
   readonly mark: Mark;
 }
 
-// The poster's marks. The five fields carry the example visitor's answers (demoData), so the score
-// on the right is the score of this checklist.
+// The poster's marks, on the example visitor's answers (demoData), which the example screens compare too.
 const mine: readonly ChecklistRow[] = [
-  { field: 'bedtime', picked: exampleViewer.bedtime ?? '24_02', mark: 'circle' },
-  { field: 'wakeTime', picked: exampleViewer.wakeTime ?? '08_09', mark: 'highlight' },
-  {
-    field: 'noiseSensitivity',
-    picked: exampleViewer.noiseSensitivity ?? 'SENSITIVE',
-    mark: 'circle',
-  },
-  { field: 'sleepHabit', picked: 'NONE', mark: 'highlight' },
-  { field: 'indoorEating', picked: 'SNACK', mark: 'underline' },
-  { field: 'temperatureSensitivity', picked: 'HOT', mark: 'highlight' },
+  { field: 'bedtime', mark: 'circle' },
+  { field: 'wakeTime', mark: 'highlight' },
+  { field: 'noiseSensitivity', mark: 'circle' },
+  { field: 'sleepHabit', mark: 'highlight' },
+  { field: 'indoorEating', mark: 'underline' },
+  { field: 'temperatureSensitivity', mark: 'highlight' },
 ];
 const wanted: readonly ChecklistRow[] = [
-  {
-    field: 'phoneTolerance',
-    picked: exampleViewer.phoneTolerance ?? 'BRIEF_OK',
-    mark: 'highlight',
-  },
-  {
-    field: 'cleanExpectation',
-    picked: exampleViewer.cleanExpectation ?? 'BASIC',
-    mark: 'underline',
-  },
-  { field: 'smokingTolerance', picked: 'NO_ONLY', mark: 'circle' },
-  { field: 'earphoneExpectation', picked: 'MUST', mark: 'highlight' },
+  { field: 'phoneTolerance', mark: 'highlight' },
+  { field: 'cleanExpectation', mark: 'underline' },
+  { field: 'smokingTolerance', mark: 'circle' },
+  { field: 'earphoneExpectation', mark: 'highlight' },
 ];
 
 // Blue labels of the post. Blue on the light window holds 4.5:1 with almost no room, so they turn dark
@@ -131,7 +117,7 @@ function ChecklistGroup({ title, rows }: { title: string; rows: readonly Checkli
               {LIFESTYLE_FIELD_OPTIONS[row.field].map((option, index) => (
                 <span key={option}>
                   {index > 0 ? ' / ' : ''}
-                  {option === row.picked ? (
+                  {option === exampleViewer[row.field] ? (
                     <MarkedOption
                       label={formatLifestyleOptionLabel(row.field, option)}
                       mark={row.mark}
@@ -235,13 +221,9 @@ export function CommunityPost() {
           </div>
           <p className="text-label text-fg-muted">{examplePost.actions}</p>
         </header>
-        <h3 className="flex flex-wrap items-center gap-2 text-title-2 font-bold break-keep">
-          {examplePost.title}
-          <span
-            className={`rounded-full bg-brand-weak px-2 py-0.5 text-label font-bold ${backLabel}`}
-          >
-            {`${landingCopy.exampleTag} ${examplePost.tagNoun}`}
-          </span>
+        <h3 className="text-title-2 font-bold break-keep">
+          {examplePost.title}{' '}
+          <span className="sr-only">{`${landingCopy.exampleTag} ${examplePost.tagNoun}`}</span>
         </h3>
         <div className="flex flex-col gap-1 text-body-sm break-keep">
           {examplePost.lines.map((line) => (
@@ -265,13 +247,12 @@ export function CommunityPost() {
   );
 }
 
-// The service side: the same browser window around a gray slot for a capture of the main page, so the
-// capture drops in once the main page design is done.
+// The service side: the same browser window around the service's first screen.
 export function ServiceWindow() {
   return (
     <div className="overflow-hidden rounded-panel border border-stroke-subtle bg-layer-default text-fg-neutral depth-window">
       <ChromeBar tab={serviceWindow.tab} url={serviceWindow.url} />
-      <CaptureSlot label={serviceWindow.slot} size={serviceWindow.size} className="aspect-16/10" />
+      <MainScreen />
     </div>
   );
 }

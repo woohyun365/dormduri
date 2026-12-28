@@ -40,9 +40,11 @@ import {
 import { flushSync } from 'react-dom';
 import type { ComparePair } from '../model/demoData';
 import { pairSheets } from '../model/landingCopy';
+import { smooth } from './film/filmLook';
+import { useFilmWatch } from './film/LandingMotion';
 
 // The fields the service compares, as icon coins on two sheets the visitor lays together, under the
-// statement after 무엇이 다른가요. The sheet title says 생활패턴 적합도 like the rest of the page. The
+// room after 무엇이 다른가요. The sheet title says 생활패턴 적합도 like the rest of the page. The
 // sheets hold the 12 public comparison pairs in the same places: 나 (my answers: my own habits and what
 // I accept from a roommate) and 상대 (the other person's habits). Dragging the 상대 card onto mine, or
 // the button (also the keyboard's way), brings each pair together (내 잠귀 with 상대 잠버릇, 취침 시간
@@ -51,7 +53,8 @@ import { pairSheets } from '../model/landingCopy';
 // --overlap (0 apart, 1 met) drives the sheets, the coins and the names (pair-* utilities). Stacked, the
 // 상대 sheet comes all the way up onto mine and the gap under it closes; the pressed button keeps its
 // place on screen, so the met sheets show right above it instead of scrolling off the top (Owner
-// 2026-11-04, feedback 2).
+// 2026-11-04, feedback 2). On the pinned stage of a wide screen the scroll brings the sheets in and lays them
+// together, until the visitor takes a card or the button.
 
 const fieldIcons: Record<LifestyleDisplayField, LucideIcon> = {
   bedtime: Moon,
@@ -200,7 +203,13 @@ function Sheet({
   );
 }
 
-export function StatementFields({ pairs }: { pairs: readonly ComparePair[] }) {
+export function StatementFields({
+  pairs,
+  titleId,
+}: {
+  pairs: readonly ComparePair[];
+  titleId?: string;
+}) {
   const [overlap, setOverlap] = useState(0);
   const [dragging, setDragging] = useState(false);
   // The status line speaks only after the visitor moves the cards: on load it switches from the tap line
@@ -227,6 +236,12 @@ export function StatementFields({ pairs }: { pairs: readonly ComparePair[] }) {
     if (mineRef.current?.parentElement) observer.observe(mineRef.current.parentElement);
     return () => observer.disconnect();
   }, []);
+
+  useFilmWatch(({ run }) => {
+    const at = run('items');
+    // In fiftieths: a finer step would draw the sheets again for nothing the eye can see.
+    if (at !== null && !moved) setOverlap(Math.round(smooth(0.45, 0.78, at) * 50) / 50);
+  });
 
   const met = overlap >= 1;
   // Each sheet travels half the way, so they meet in the middle; the pointer moves the 상대 sheet.
@@ -305,19 +320,20 @@ export function StatementFields({ pairs }: { pairs: readonly ComparePair[] }) {
   return (
     <div
       style={style}
-      className={`mx-auto mt-12 flex w-full max-w-page flex-col items-center gap-6 px-gutter-safe ${
+      data-film-fit=""
+      className={`mx-auto mt-12 flex w-full max-w-page flex-col items-center gap-6 px-gutter-safe film-sheets film-cards:mt-0 ${
         dragging ? '' : 'pair-ease'
       }`}
     >
-      <p className="text-label font-bold text-fg-muted">
+      <h3 id={titleId} className="text-label font-bold text-fg-muted">
         {pairSheets.title} · {`${pairs.length}${pairSheets.pairUnit}`}
-      </p>
+      </h3>
       <div className="relative flex flex-col items-center gap-6 lg:flex-row lg:items-start lg:gap-16">
         <Sheet
           side="mine"
           pairs={pairs}
           sheetRef={mineRef}
-          className="pair-sheet-mine"
+          className="pair-sheet-mine film-sheet-mine"
           style={mineStyle}
         />
         <Sheet
@@ -325,7 +341,7 @@ export function StatementFields({ pairs }: { pairs: readonly ComparePair[] }) {
           pairs={pairs}
           sheetRef={theirsRef}
           style={theirsStyle}
-          className={`pair-sheet-theirs touch-pan-y select-none ${
+          className={`pair-sheet-theirs film-sheet-theirs touch-pan-y select-none ${
             dragging ? 'cursor-grabbing' : side ? 'cursor-grab' : ''
           }`}
           onPointerDown={onPointerDown}

@@ -12,7 +12,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '"무엇이 다른가요"의 두 브라우저 창(macOS Chrome 모양): 커뮤니티 게시판의 룸메이트 구인 글(체크리스트, 예시 글)과 서비스 메인 화면 캡처 자리(ServiceWindow).',
+          '"무엇이 다른가요"의 두 브라우저 창(macOS Chrome 모양): 커뮤니티 게시판의 룸메이트 구인 글(체크리스트, 예시 글)과 서비스 첫 화면의 예시(ServiceWindow).',
       },
     },
   },

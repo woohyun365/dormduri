@@ -1,5 +1,6 @@
 import { serviceIntro } from '../../ui/model/serviceIntro';
 import { serviceInquiryAddress, serviceInquiryLabel } from '../../ui/model/serviceNotices';
+import type { ExamplePhoneId } from './exampleScreens';
 import { LANDING_SURFACE_SECTION_IDS } from './landingPolicyCopy';
 
 // Copy and data for the landing. Policy notices come from ./landingPolicyCopy; the rest is screen copy
@@ -16,7 +17,11 @@ export const landingCopy = {
   // The hero title in two lines; the glow marks the accent word.
   heroTitle: serviceIntro.title,
   body: serviceIntro.body,
+  // For screen readers only: a picture of an invented person looks like an example by itself (Owner 2026-12-29).
   exampleTag: '예시',
+  // The one stop for everything that moves by itself.
+  pauseLabel: '움직임 멈춤',
+  playLabel: '움직임 재생',
   noticesTitle: '알아두세요',
   noticesLead: '가입 전에 꼭 확인해 주세요.',
   faqTitle: '자주 묻는 질문',
@@ -25,6 +30,7 @@ export const landingCopy = {
   closingTitle: '이번 학기 룸메이트, 생활패턴부터 맞춰 봐요',
   footer: {
     serviceLabel: '서비스',
+    noticesLabel: '공지사항',
     supportLabel: '고객센터',
     legalNavLabel: '약관과 정책',
     termsLabel: '이용약관',
@@ -37,21 +43,18 @@ export const landingCopy = {
   },
 } as const;
 
-// The season section: what a season is and, as a lane over a year, that season registration comes in
-// the two season windows, each season anew. No 가입 lane: signing up is open all year. From docs/policies/season-lifecycle.md: once a semester and twice a year, preparation from 1/1
-// and 7/1 and the season over by 2/28 and 8/31 (설계 근거, prisma seed defaults).
+// The season section: what a season is and, over a year, when the two seasons are. From
+// docs/policies/season-lifecycle.md: once a semester and twice a year, preparation from 1/1 and 7/1 and the
+// season over by 2/28 and 8/31 (설계 근거, prisma seed defaults).
 export const seasonExplain = {
   eyebrow: '시즌',
   lead: '시즌은 학기마다 열리는 룸메이트 찾기 기간이에요.',
-  lanes: {
-    months: Array.from({ length: 12 }, (_, index) => `${index + 1}월`),
-    season: { name: '시즌 등록', note: '시즌마다' },
-    // The bars show the months on the year; `months` says them to assistive technology too.
-    seasons: [
-      { name: '1학기 시즌', months: '1~2월' },
-      { name: '2학기 시즌', months: '7~8월' },
-    ],
-  },
+  months: Array.from({ length: 12 }, (_, index) => `${index + 1}월`),
+  // The moons show the months on the year; `months` says them to assistive technology too.
+  seasons: [
+    { name: '1학기 시즌', months: '1~2월' },
+    { name: '2학기 시즌', months: '7~8월' },
+  ],
 } as const;
 
 // The 무엇이 다른가요 section: its label and its heading, whose second line is muted. 적합도 is the
@@ -81,15 +84,21 @@ export const pairSheets = {
   },
 } as const;
 
-// The statement after 무엇이 다른가요. The struck-through words are what a roommate left to luck can
-// bring, so the line through them says the service takes them away; the lead names that old way.
+// The statement over the room picture after 무엇이 다른가요: the lead names the old way. `body` belongs to
+// the cards after it.
 export const luckStatement = {
   lead: '운에 맡기던 룸메이트 정하기',
-  ghost: ['운', '후회', '스트레스'],
   before: '같이 살기 편한지는',
   keyword: '생활패턴',
   after: '에서 보여요',
   body: '실제 설문 항목 그대로예요. 서로 원하는 잠, 소리, 생활습관을 프로필로 구성하고 항목별로 비교해요.',
+} as const;
+
+// The room under the statement: five habits to press and the two answers over the bears.
+export const roomCopy = {
+  pickLabel: '비교할 항목',
+  mine: '나',
+  theirs: '상대',
 } as const;
 
 // The three steps (01 찾기 · 02 대화 · 03 매칭), worded by what the service has: score order and
@@ -165,33 +174,17 @@ export const examplePost = {
   reactions: { like: '공감', comment: '댓글', scrap: '스크랩' },
 } as const;
 
-// The three steps' capture slots: what to capture from the main tabs once the main page is settled,
-// at 390×844 (Storybook fixtures, no real people: RoommateListTab season-matching.search and .detail,
-// ChatTab season-matching.threads, RoommateListTab season-matching.action.match-request, MatchingTab
-// season-matching.action.accept).
-export const stepCaptures = {
-  size: '휴대폰 캡처 자리 · 390×844',
-  search: [
-    { caption: '후보 목록', slot: '룸메 찾기 · 적합도 순 후보 목록' },
-    { caption: '후보 상세', slot: '후보 상세 · 항목별 적합도' },
-  ],
-  chat: [
-    { caption: '대화 목록', slot: '채팅 · 대화 목록' },
-    { caption: '대화방', slot: '채팅 · 대화방' },
-  ],
-  match: [
-    { caption: '내 화면', slot: '후보 상세 · 매칭 요청' },
-    { caption: '상대 화면', slot: '매칭 현황 · 받은 요청' },
-  ],
-} as const;
+// The two phone screens beside each step (exampleScreens.ts holds what they show).
+export const stepScreens = {
+  search: ['list', 'detail'],
+  chat: ['threads', 'room'],
+  match: ['request', 'received'],
+} as const satisfies Record<FlowStepId, readonly ExamplePhoneId[]>;
 
-// The 이제는 · 서비스 안에서 card: a gray slot until a capture of the main page exists. The tab and
-// address show the service's own name and domain.
+// The 이제는 · 서비스 안에서 card: a browser window with the service's own name and domain.
 export const serviceWindow = {
   tab: '돔두리',
   url: 'dormduri.com/main',
-  slot: '메인페이지',
-  size: '메인 페이지 캡처 자리 · 16:10',
 } as const;
 
 // Hero question box, in place of a search bar, which read like a real feature; the header keeps no
@@ -199,8 +192,6 @@ export const serviceWindow = {
 // (`target`). Dates stay on the main page.
 export const heroAsk = {
   goLabel: '이 내용으로 이동',
-  pauseLabel: '질문 자동 넘김 멈춤',
-  playLabel: '질문 자동 넘김 재생',
   items: [
     { target: 'before', question: '기존 방식과는 무엇이 달라요?' },
     { target: 'items', question: '서로 잘 맞는지 어떻게 알아요?' },
@@ -212,7 +203,5 @@ export const heroAsk = {
   ],
 } as const satisfies {
   goLabel: string;
-  pauseLabel: string;
-  playLabel: string;
   items: readonly { target: LandingSectionId; question: string }[];
 };
