@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -11,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 
@@ -2872,13 +2873,16 @@ test('the KNU surface and suite targets are those of nx.json and the policy proj
   ])
     assert.equal(knuAgentSurface(REPO_ROOT, [path]), false, path);
   assert.equal(knuAgentSurface(REPO_ROOT, []), false);
-  // Each CI target that runs a policy suite, by the suite its command names.
+  // Each CI target that runs a policy suite, by the suite its command names, in the projects above the policy tests.
+  const { discoverScriptTests } = await import('../../lanes/repo-policy-test-files.mjs');
+  const above = (path) => (path === '.' ? [] : [path, ...above(dirname(path))]);
   const targets = {};
-  const { stdout } = spawnSync('git', ['-C', REPO_ROOT, 'ls-files', '-z', '*project.json'], {
-    encoding: 'utf8',
-  });
-  for (const path of stdout.split('\0').filter(Boolean)) {
-    const project = JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
+  for (const directory of new Set(
+    discoverScriptTests(REPO_ROOT).flatMap((path) => above(dirname(path))),
+  )) {
+    const file = join(REPO_ROOT, directory, 'project.json');
+    if (!existsSync(file)) continue;
+    const project = JSON.parse(readFileSync(file, 'utf8'));
     for (const [name, { options }] of Object.entries(project.targets ?? {})) {
       const suite = /run-repo-policy\.mjs --suite (\S+)/u.exec(options?.command ?? '')?.[1];
       if (suite) (targets[suite] ??= []).push(`${project.name}:${name}`);
@@ -3017,7 +3021,11 @@ test('the files after a change are those of the commit without the deleted and w
   const { pathsAfter } = await need('pathsAfter', 'R15-4');
   const r = planRepo(t);
   const before = pathsAfter(r.root, r.base, []);
-  assert.deepEqual(before, git(r.root, 'ls-files').split('\n').sort());
+  const files = readdirSync(r.root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(r.root, join(entry.parentPath, entry.name)))
+    .filter((path) => !path.startsWith('.git/'));
+  assert.deepEqual(before, files.sort());
   const after = pathsAfter(r.root, r.base, [
     { status: 'A', path: 'lib/한글.mjs' },
     { status: 'A', path: 'lib/a.mjs' },
@@ -3066,7 +3074,10 @@ test('the dev push row reports a miss by the listing rule of the pushed range (R
 });
 
 test('the run plan, the shadow record and the CI row pass the head files to the listing rule (R15-4)', async (t) => {
-  const { ciRun, indexPath, missReport, runPlan, shadowRecord } = await need('pathsAfter', 'R15-4');
+  const { ciRun, indexPath, missReport, pathsAfter, runPlan, shadowRecord } = await need(
+    'pathsAfter',
+    'R15-4',
+  );
   const r = planRepo(t);
   write(r.root, 'lib/deep/x.mjs', 'export const x = 1;\n');
   git(r.root, 'add', '.');
@@ -3125,7 +3136,7 @@ test('the run plan, the shadow record and the CI row pass the head files to the 
       device: { files: [], prefixes: [] },
       fetched,
       runtime: process.version,
-      headPaths: git(r.root, 'ls-files').split('\n'),
+      headPaths: pathsAfter(r.root, 'HEAD', []),
     });
     return { ran, missed };
   };
