@@ -514,6 +514,13 @@
     bottom: 5.25rem;
   }
 
+  /* Over the action that stands at the bottom of a phone (screens/ui/frame/BottomAction.tsx), where it is held there. */
+  body:has([data-bottom-action]) & {
+    @media (width < 48rem) and (height >= 37.5rem) {
+      bottom: 5.25rem;
+    }
+  }
+
   /* Beside a picture panel, in the middle of the form's column, unless it would cover the column's last line there. */
   body:has([data-notice-column]) &:not([data-tight]) {
     @media (width >= 64rem) {

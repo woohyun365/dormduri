@@ -1,6 +1,7 @@
 import { setTimeout } from 'node:timers/promises';
 import { AUTH_ACCOUNT_RESTRICTED_CODE, AUTH_RECONSENT_REQUIRED_CODE } from '@repo/account-contract';
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { nicknameCopy } from '@/screens/settings/model/settingsCopy';
 import { mePaths } from '@/screens/settings/model/settingsPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
@@ -76,7 +77,10 @@ test.describe('다시 연 화면', () => {
     });
     const read = async (path: string) => {
       await expect(page).toHaveURL(path);
-      await expect(page.getByText(nickname).filter({ visible: true }).first()).toBeVisible();
+      // The nickname page has it in its field.
+      if (path === mePaths.nickname)
+        await expect(page.getByRole('textbox', { name: nicknameCopy.label })).toHaveValue(nickname);
+      else await expect(page.getByText(nickname).filter({ visible: true }).first()).toBeVisible();
       await expect(page.locator('[data-skeleton]').filter({ visible: true })).toHaveCount(0);
     };
     await page.goto(mePaths.hub);
