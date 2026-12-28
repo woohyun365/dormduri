@@ -11,7 +11,7 @@ import {
   type BadgeTone,
 } from '@/screens/ui/feedback';
 import { PageSection } from '@/screens/ui/frame';
-import { BlankRow, ItemList, ItemRow } from '@/screens/ui/list';
+import { ItemList, ItemRow } from '@/screens/ui/list';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
 import {
@@ -130,19 +130,6 @@ export function AppealPart({
           <ItemRow href={serviceRoute(href)} icon={Scale} title={appealCopy.write} meta={line} />
         </ItemList>
       )}
-    </PageSection>
-  );
-}
-
-/** The appeal part while its record is read, with the room of the way to write one. */
-export function AppealSkeleton({ line }: { line: string }) {
-  return (
-    <PageSection title={appealCopy.title}>
-      <Skeleton>
-        <ItemList>
-          <BlankRow icon title={<WordsBar of={appealCopy.write} />} meta={<WordsBar of={line} />} />
-        </ItemList>
-      </Skeleton>
     </PageSection>
   );
 }

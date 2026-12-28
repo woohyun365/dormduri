@@ -94,6 +94,7 @@ const textSamples: Sample[] = [
   { token: 'text-title-3', className: 'text-title-3 font-bold' },
   { token: 'text-title-2', className: 'text-title-2 font-bold' },
   { token: 'text-title-1', className: 'text-title-1 font-bold' },
+  { token: 'text-page', className: 'text-page font-extrabold' },
   { token: 'text-display-3', className: 'text-display-3' },
   { token: 'text-display-2', className: 'text-display-2' },
   { token: 'text-display-1', className: 'text-display-1' },

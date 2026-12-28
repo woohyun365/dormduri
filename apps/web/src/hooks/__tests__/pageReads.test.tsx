@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
@@ -181,7 +181,6 @@ const nicknamePage = (state: Parameters<typeof NicknameScreen>[0]['member']) => 
     check={{ status: 'unchecked' }}
     submit={{ status: 'idle' }}
     onChange={nothing}
-    onCheck={nothing}
     onSubmit={nothing}
     onConfirm={nothing}
     onCancel={nothing}
@@ -475,13 +474,18 @@ describe('a page while it is read', () => {
     },
   );
 
-  it.each<[string, ReactElement, string]>([
-    ['the settings', pages.settings!.failed!, '비밀번호 변경'],
-    ['the profile', pages['the profile']!.failed!, '단과대'],
-    ['the hub', pages['the hub']!.failed!, '내 프로필'],
-  ])('opens the rows of %s after a read that failed', (_what, page, name) => {
+  it.each<[string, ReactElement, string, string]>([
+    ['the settings', pages.settings!.failed!, '계정', '비밀번호 변경'],
+    ['the profile', pages['the profile']!.failed!, '학교 정보', '단과대'],
+  ])('opens the rows of %s after a read that failed', (_what, page, section, name) => {
     render(page);
-    expect(screen.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+    const rows = within(screen.getByRole('region', { name: section }));
+    expect(rows.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+  });
+
+  it('opens the rows of the hub after a read that failed', () => {
+    render(pages['the hub']!.failed!);
+    expect(screen.getByRole('link', { name: /내 프로필/ })).toBeVisible();
   });
 
   // The page's own read and one beside it alike: a reader who does not see the bars hears that something is read, that it

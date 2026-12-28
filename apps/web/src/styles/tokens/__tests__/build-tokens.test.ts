@@ -451,6 +451,17 @@ describe('contrast pairs', () => {
     ['fg-on-inverse-muted', 'layer-inverse', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
     ['fg-placeholder', 'placeholder-fill', 4.5],
+    // A field drawn as a face with no edge: its words, and the edges it takes when it is focused or invalid.
+    ...['fg-neutral', 'fg-muted', 'fg-placeholder'].map((fg): [string, string, number] => [
+      fg,
+      'control-fill',
+      4.5,
+    ]),
+    ...['stroke-focus', 'danger-stroke'].map((stroke): [string, string, number] => [
+      stroke,
+      'control-fill',
+      3,
+    ]),
     // Status roles: their text on every layer and on their own faint surface, body text on that surface,
     // the text on the danger fill, and the edges (an invalid field, a caution or success notice) against the page.
     ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
@@ -483,7 +494,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(47);
+    expect(pairs).toHaveLength(52);
   });
 
   it('computes the WCAG contrast ratio', () => {

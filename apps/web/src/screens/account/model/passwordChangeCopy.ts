@@ -13,9 +13,9 @@ export const passwordChangeCopy = {
   currentEmpty: '현재 비밀번호를 입력해 주세요.',
   currentInvalid: '현재 비밀번호가 맞지 않아요.',
   label: '새 비밀번호',
-  placeholder: `${PASSWORD_MIN_LENGTH}~${PASSWORD_MAX_LENGTH}자 입력`,
+  placeholder: `${PASSWORD_MIN_LENGTH}~${PASSWORD_MAX_LENGTH}자`,
   confirmLabel: '새 비밀번호 확인',
-  confirmPlaceholder: '비밀번호를 다시 입력해 주세요',
+  confirmPlaceholder: '한 번 더 입력',
   submit: '비밀번호 변경',
   submitting: '비밀번호를 바꾸고 있어요.',
   throttledSubmit: '비밀번호 변경 제한 중',
@@ -26,15 +26,15 @@ export const passwordChangeCopy = {
     detail: '다른 기기에서는 새 비밀번호로 다시 로그인해야 해요.',
   },
   forgot: {
-    before: '현재 비밀번호가 기억나지 않나요? ',
-    action: '이메일 인증으로 변경',
+    before: '비밀번호가 기억나지 않나요? ',
+    action: '이메일로 바꾸기',
   },
   email: {
     addressLabel: '가입 이메일',
     verifiedBadge: '인증 완료',
     back: {
       before: '현재 비밀번호를 알고 있나요? ',
-      action: '현재 비밀번호로 변경',
+      action: '현재 비밀번호로 바꾸기',
     },
     restarted: {
       title: '인증 시간이 지났어요',

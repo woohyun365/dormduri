@@ -20,6 +20,15 @@ export const secondaryButton =
 export const dangerButton =
   'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-danger-solid px-4 text-body font-medium text-fg-on-danger focus-visible:focus-ring disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
 
+// The taller looks of the settings' pages, whose parts stand without boxes (Owner 2026-12-28): the page's one action, one
+// that cannot be undone, and a grey one for an action the page is not about (logging out).
+const tall =
+  'inline-flex min-h-13.5 items-center justify-center gap-2 rounded-panel px-6 text-body font-bold focus-visible:focus-ring disabled:text-fg-muted aria-disabled:text-fg-muted';
+const tallOff = 'disabled:bg-stroke-subtle aria-disabled:bg-stroke-subtle';
+export const tallPrimaryButton = `${tall} ${tallOff} w-full bg-brand-solid text-fg-on-brand`;
+export const tallDangerButton = `${tall} ${tallOff} w-full bg-danger-solid text-fg-on-danger`;
+export const tallQuietButton = `${tall} border border-transparent bg-control-fill text-fg-neutral`;
+
 // A link inside a sentence: underlined so it is told from the words around it without color.
 export const inlineLink =
   'font-medium text-fg-brand underline underline-offset-4 focus-visible:focus-ring';

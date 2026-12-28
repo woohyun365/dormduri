@@ -5,11 +5,12 @@ import { loadCopy } from '../../ui/model/loadCopy';
 // (Owner 2026-12-16); the hub keeps the account, the legal documents and the service's information.
 export const settingsCopy = {
   title: '설정',
+  /** The page's name beside the settings' menu, where the menu holds the rest of the list. */
+  menuTitle: '계정',
   load: loadCopy('계정 정보를'),
   sections: {
-    account: '계정·보안',
-    legal: '약관·정책',
-    about: '정보',
+    account: '계정',
+    info: '약관과 정보',
   },
   rows: {
     email: '로그인 이메일',
@@ -29,11 +30,12 @@ export const settingsCopy = {
   logoutFailed: '로그아웃하지 못했어요. 다시 눌러 주세요.',
 } as const;
 
-// The member's own profile page: the account-level values (PM-R1~R5) and where the season profile lives.
+// The member's own profile page: the account-level values (PM-R1~R5), a line only where a value has a rule of its own, and
+// one for the two values the help center changes (Owner 2026-12-28).
 export const profileCopy = {
   title: '내 프로필',
   load: loadCopy('프로필을'),
-  sections: { display: '표시 이름', academic: '학교·기본 정보' },
+  sections: { display: '표시 이름', academic: '학교 정보' },
   rows: {
     nickname: '닉네임',
     campus: '캠퍼스',
@@ -45,15 +47,13 @@ export const profileCopy = {
     nicknameOpen: '30일에 한 번 바꿀 수 있어요.',
     nicknameCooldown: (date: string) => `${date}부터 다시 바꿀 수 있어요.`,
     nicknameSeason: '시즌 등록 중에는 바꿀 수 없어요.',
-    askSupport: '바꾸려면 고객센터에 문의해 주세요.',
     collegeOpen: '학년도마다 한 번 정정할 수 있어요.',
-    birthYearOpen: '첫 시즌 등록 뒤에는 고객센터에 문의해야 정정할 수 있어요.',
     registrationLock: '시즌 등록 중에는 바꿀 수 없어요.',
     birthYearLocked: '시즌에 등록한 뒤로는 고객센터 문의로만 정정해요.',
     collegeExhausted: '이번 학년도 정정을 이미 했어요. 고객센터 문의로 정정해요.',
     cycleUnavailable: '지금은 정정할 수 없어요. 잠시 후 다시 확인해 주세요.',
   },
-  season: '생활 패턴·룸메 조건·자기소개는 시즌이 열리면 쓸 수 있어요.',
+  askSupport: '캠퍼스와 성별은 고객센터에 문의하면 바꿀 수 있어요.',
   birthYear: (year: number) => `${year}년`,
 } as const;
 
@@ -70,18 +70,14 @@ export const nicknameCopy = {
   title: '닉네임 변경',
   back: '내 프로필',
   current: '지금 닉네임',
-  label: '새 닉네임',
+  label: '닉네임',
+  clear: '닉네임 지우기',
   hint: '한글·영문 2~8자, 숫자 조합 가능',
   rule: '바꾸면 30일 동안 다시 바꿀 수 없어요.',
-  check: '중복 확인',
-  checked: '확인 완료',
   checking: '닉네임을 확인하고 있어요.',
-  available: '사용할 수 있는 닉네임이에요.',
-  edited: '닉네임을 수정했어요. 다시 확인해 주세요.',
-  unchecked: '닉네임 중복 확인을 완료해 주세요.',
   checkFailed: {
     title: '닉네임을 확인하지 못했어요',
-    detail: '잠시 후 다시 확인해 주세요.',
+    detail: '잠시 후 다시 시도해 주세요.',
   },
   submit: '바꾸기',
   saving: '바꾸고 있어요.',
@@ -124,8 +120,8 @@ export const meCopy = {
   requestNote: '고객센터 문의로 접수해요.',
 } as const;
 
-// The corrections of the college and the birth year (PM-R50~R54), in the nickname change's frame: the value now, the
-// new one, the rule, and one question before it changes. A refusal that another try cannot change takes the form's place.
+// The corrections of the college and the birth year (PM-R50~R54), in the nickname change's frame: the value now, which
+// is picked anew in its place, the rule, and one question before it changes. A refusal that another try cannot change takes the form's place.
 export const correctionCopy = {
   back: '내 프로필',
   submit: '정정하기',
@@ -136,10 +132,9 @@ export const correctionCopy = {
   college: {
     title: '단과대 정정',
     current: '지금 단과대',
-    label: '새 단과대',
+    label: '단과대',
     placeholder: '단과대를 선택해요',
     rule: '단과대는 학년도마다 한 번 정정할 수 있어요.',
-    required: '새 단과대를 선택해 주세요.',
     same: '지금 단과대와 같아요.',
     unavailable: '선택할 수 없는 단과대예요. 다시 선택해 주세요.',
     confirm: {
@@ -152,10 +147,9 @@ export const correctionCopy = {
   birthYear: {
     title: '출생연도 정정',
     current: '지금 출생연도',
-    label: '새 출생연도',
+    label: '출생연도',
     placeholder: '출생연도를 선택해요',
     rule: '출생연도는 첫 시즌 등록 전까지 정정할 수 있어요. 등록한 뒤에는 고객센터에 문의해 주세요.',
-    required: '새 출생연도를 선택해 주세요.',
     same: '지금 출생연도와 같아요.',
     unavailable: '선택할 수 없는 출생연도예요. 다시 선택해 주세요.',
     confirm: {
@@ -242,10 +236,5 @@ export const aboutCopy = {
   version: '버전',
   developmentVersion: '개발 판',
   licenses: '오픈소스 라이선스',
-} as const;
-
-export const licensesCopy = {
-  title: '오픈소스 라이선스',
-  back: '서비스 정보',
-  entry: (version: string, license: string) => `${version} · ${license}`,
+  license: (version: string, license: string) => `${version} · ${license}`,
 } as const;

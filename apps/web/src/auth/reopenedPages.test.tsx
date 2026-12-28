@@ -127,7 +127,10 @@ const opened = Object.entries(reading).flatMap(([file, pages]) =>
 /** The places left blank on the page, without a tab's that is not open. */
 const blanks = () =>
   [...document.querySelectorAll('[data-skeleton]')].filter((place) => !place.closest('[hidden]'));
-const shows = (words: string) => document.body.textContent.includes(words);
+/** Whether the page has these words, in its text or in a field (the nickname's change holds the nickname now). */
+const shows = (words: string) =>
+  document.body.textContent.includes(words) ||
+  [...document.querySelectorAll('input')].some(({ value }) => value.includes(words));
 
 let bff: ReturnType<typeof memberBff>;
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 0)));
@@ -461,10 +464,10 @@ describe('a press on values not checked yet', () => {
     const answer = bff.hold(SESSION);
     bff.instead(NICKNAME, () => ({ status: 200, body: { result: 'AVAILABLE' } }));
     render(<NicknamePageClient />);
-    fireEvent.change(screen.getByRole('textbox', { name: '새 닉네임' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: '닉네임' }), {
       target: { value: '새이름' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '중복 확인' }));
+    fireEvent.click(screen.getByRole('button', { name: '바꾸기' }));
     await settle();
     expect(bff.calls).not.toContain(NICKNAME);
     return answer;
@@ -861,16 +864,16 @@ describe('what the member changed or opened', () => {
     await visit(<NicknamePageClient />, '곰두리');
     const check = bff.hold(SESSION);
     render(<NicknamePageClient />);
-    const field = screen.getByRole('textbox', { name: '새 닉네임' });
+    const field = screen.getByRole('textbox', { name: '닉네임' });
     field.focus();
     fireEvent.change(field, { target: { value: '새이름' } });
     const before = bff.calls.length;
     const renamed = makeCurrentUser({ displayIdentity: { nickname: '바뀐이름' } });
     bff.instead(ME, () => ({ status: 200, body: renamed }));
     check();
-    await waitFor(() => expect(shows('바뀐이름')).toBe(true));
-    expect(bff.calls.slice(before)).toContain(ME);
-    expect(screen.getByRole('textbox', { name: '새 닉네임' })).toBe(field);
+    await waitFor(() => expect(bff.calls.slice(before)).toContain(ME));
+    await settle();
+    expect(screen.getByRole('textbox', { name: '닉네임' })).toBe(field);
     expect(field).toHaveValue('새이름');
     expect(field).toHaveFocus();
   });

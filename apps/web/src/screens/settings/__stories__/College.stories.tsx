@@ -14,7 +14,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '단과대 정정(`/me/profile/college`). 지금 단과대, 새 단과대 선택 칸, 학년도마다 한 번이라는 규칙, 정정하기. 정정하기는 한 번 더 묻는 창을 연 뒤에 저장하고, 직접 정정할 수 없으면 form 대신 이유를 둡니다.',
+          '단과대 정정(`/me/profile/college`). 지금 단과대가 선택 칸 하나에 크게 있고 그 자리에서 고릅니다. 학년도마다 한 번이라는 규칙, 정정하기. 정정하기는 한 번 더 묻는 창을 연 뒤에 저장하고, 직접 정정할 수 없으면 고르는 칸 대신 이유를 둡니다. 휴대전화에서는 단추가 화면 아래에 있습니다.',
       },
     },
   },
@@ -22,7 +22,7 @@ const meta = {
     field: 'college',
     member: { status: 'ready', value: { current: 'IT대', block: null } },
     options: collegeOptions('CHUNCHEON'),
-    value: null,
+    value: collegeOptions('CHUNCHEON').find(({ label }) => label === 'IT대')?.value ?? null,
     submit: { status: 'idle' },
     onChange: fn(),
     onSubmit: fn(),
@@ -40,11 +40,10 @@ type Story = StoryObj<typeof meta>;
 
 const value = collegeOptions('CHUNCHEON')[0]!.value;
 
-export const Empty: Story = { name: '고르기 전' };
-export const EmptyLight: Story = { name: '고르기 전 · light', args: { palette: 'light' } };
+export const Default: Story = { name: '기본' };
+export const DefaultLight: Story = { name: '기본 · light', args: { palette: 'light' } };
 export const Picked: Story = { name: '고름', args: { value } };
-export const Required: Story = { name: '고르지 않고 정정', args: { error: 'required' } };
-export const Same: Story = { name: '지금과 같음', args: { value, error: 'same' } };
+export const Same: Story = { name: '지금과 같음', args: { error: 'same' } };
 export const Confirm: Story = {
   name: '정정할지 묻는 창',
   args: { value, submit: { status: 'confirming' } },
@@ -78,6 +77,7 @@ export const Refused: Story = {
   name: '저장 거절(이번 학년도 정정 소진)',
   args: { value, submit: { status: 'blocked', reason: 'COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED' } },
 };
+export const Closed: Story = { name: '지금 단과대가 목록에 없음', args: { value: 'CLOSED' } };
 export const Loading: Story = { name: '불러오는 중', args: { member: { status: 'loading' } } };
 export const Unavailable: Story = {
   name: '불러오지 못함',

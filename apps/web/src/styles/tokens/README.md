@@ -66,6 +66,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                     |
 | 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                        |
 | 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`, `fg-placeholder` | 그림 위 scrim과 글자, 캡처가 들어갈 자리                                    |
+| 옅은 control | `control-fill`                                                     | 선 없이 면으로 그리는 입력 칸과 회색 단추(설정 화면)                        |
 | 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다 |
 | 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자       |
 
@@ -95,6 +96,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-on-inverse`, `fg-on-inverse-muted` | `layer-inverse`                   | 4.5:1 |
 | `fg-on-media`                          | `media-scrim`                     | 4.5:1 |
 | `fg-placeholder`                       | `placeholder-fill`                | 4.5:1 |
+| `fg-neutral`, `fg-muted`               | `control-fill`                    | 4.5:1 |
+| `fg-placeholder`                       | `control-fill`                    | 4.5:1 |
+| `stroke-focus`, `danger-stroke`        | `control-fill`                    | 3:1   |
 | `stroke-focus`                         | 세 층                             | 3:1   |
 | `stroke-neutral`, `brand-stroke`       | `layer-default`, `layer-basement` | 3:1   |
 | `fg-<상태>`                            | 세 층, 자기 `<상태>-weak`         | 4.5:1 |
@@ -102,7 +106,10 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-on-danger`                         | `danger-solid`                    | 4.5:1 |
 | `<상태>-stroke`                        | `layer-default`, `layer-basement` | 3:1   |
 
-- `stroke-subtle`은 장식 구분선이라 기준이 없습니다. control 경계에는 `stroke-neutral`을 씁니다.
+- `stroke-subtle`은 장식 구분선이라 기준이 없습니다. 선으로 그리는 control의 경계에는 `stroke-neutral`을 씁니다. 흰 바탕(`layer-plain`) 위에서는
+  입력 칸(Owner 2026-12-29)과 회색 단추(`tallQuietButton`, Owner 2026-12-28)를 선 대신 `control-fill` 면으로 그릴 수 있습니다. 면과 바탕의
+  밝기 차이는 3:1보다 작으므로 칸은 위에 늘 보이는 이름표가, 단추는 그 글자가 자리와 뜻을 전합니다. focus에는 `stroke-focus`, 칸의 오류에는
+  `danger-stroke` 선을 보입니다. 이름표를 숨기는 칸은 선을 둡니다.
 - 그림·그라디언트·opacity·filter 위 글자는 axe가 판정하지 못하거나(incomplete) 잘못 판정합니다. 글자만 투명하게 한 캡처에서 글자
   상자 안 가장 불리한 픽셀(밝은 글자면 가장 밝은 픽셀)과 글자 색으로 대비를 재고, 배치·문구·그림 높이가 바뀌면 다시 잽니다. 그림 위
   scrim은 4.5:1을 넘는 가장 옅은 값으로 정합니다.
@@ -118,6 +125,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `label`, `body-sm`                    | 13 / 1.5, 14 / 1.5             | 보조 설명, label, 작은 고지·표                       |
 | `body`                                | 16 / 1.6                       | 본문                                                 |
 | `title-3`, `title-2`, `title-1`       | 20 / 1.4, 24 / 1.35, 28 / 1.3  | section·card·page 제목                               |
+| `page`                                | 36 / 1.3                       | 1024px부터의 회원 화면 제목(그보다 좁으면 `title-1`) |
 | `display-3`, `display-2`, `display-1` | 32 / 1.25, 40 / 1.2, 48 / 1.15 | 랜딩 같은 큰 제목. weight 700이 단계에 들어 있습니다 |
 
 - 새 단계를 더하기보다 가까운 단계를 먼저 씁니다.
@@ -125,7 +133,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 ### 글꼴
 
 - `font-body`: Noto Sans KR → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 새 화면 root 요소에 겁니다. 큰 제목도 같은 글꼴입니다.
-- weight는 400·500·700(`font-normal`·`font-medium`·`font-bold`)만 씁니다. variable 한 벌이라 weight 수가 받는 파일 수와
+- weight는 400·500·700(`font-normal`·`font-medium`·`font-bold`)만 씁니다. 회원 화면의 제목(`ui/frame/pageTitleText`)만 800입니다(Owner 2026-12-28). variable 한 벌이라 weight 수가 받는 파일 수와
   무관합니다.
 - 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
   하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로

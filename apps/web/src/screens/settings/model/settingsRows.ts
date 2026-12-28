@@ -32,14 +32,6 @@ export function isRead(row: SettingsRow): boolean {
   return row.value !== null && row.note !== null;
 }
 
-export type SettingsSectionKey = keyof typeof settingsCopy.sections;
-
-export type SettingsSection = {
-  readonly key: SettingsSectionKey;
-  readonly heading: string;
-  readonly rows: readonly SettingsRow[];
-};
-
 // 'YYYY-MM-DD' as '12월 30일'.
 export function monthDay(day: string): string {
   const [, month, date] = day.split('-').map(Number);
@@ -52,43 +44,31 @@ function recoveryEmailValue(state: SettingsAccount['recoveryEmail']): string | n
   return state.kind === 'registered' ? state.address : settingsCopy.values.recoveryNone;
 }
 
-// The hub's sections in order (Owner 2026-12-16): what the member signs in with, then the legal documents, then the
-// service's own information. `account` is null after the read failed: every row still opens its page.
-export function settingsSections(
-  account: SettingsAccount | 'reading' | null,
-): readonly SettingsSection[] {
+// The hub's rows in order (Owner 2026-12-28): what the member signs in with, the pages of the account, then the legal
+// documents and the service's own information, and leaving the service last. `account` is null after the read failed:
+// every row still opens its page.
+export function settingsRows(account: SettingsAccount | 'reading' | null) {
   const reading = account === 'reading';
   const member = reading ? null : account;
-  const { rows, sections } = settingsCopy;
-  return [
-    {
-      key: 'account',
-      heading: sections.account,
-      rows: [
-        { key: 'email', label: rows.email, value: reading ? null : member?.email },
-        { key: 'password', label: rows.password, href: accountPaths.password },
-        {
-          key: 'recoveryEmail',
-          label: rows.recoveryEmail,
-          href: accountPaths.recoveryEmail,
-          value: recoveryEmailValue(reading ? 'loading' : member?.recoveryEmail),
-        },
-        { key: 'devices', label: rows.devices, href: accountPaths.devices },
-        { key: 'delete', label: rows.delete, href: accountPaths.delete, tone: 'danger' },
-      ],
-    },
-    {
-      key: 'legal',
-      heading: sections.legal,
-      rows: [
-        { key: 'terms', label: rows.terms, href: '/terms' },
-        { key: 'privacy', label: rows.privacy, href: '/privacy' },
-      ],
-    },
-    {
-      key: 'about',
-      heading: sections.about,
-      rows: [{ key: 'about', label: rows.about, href: settingsPaths.about }],
-    },
-  ];
+  const { rows } = settingsCopy;
+  return {
+    /** The values of the account itself, which stand beside the menu too. */
+    values: [{ key: 'email', label: rows.email, value: reading ? null : member?.email }],
+    pages: [
+      { key: 'password', label: rows.password, href: accountPaths.password },
+      {
+        key: 'recoveryEmail',
+        label: rows.recoveryEmail,
+        href: accountPaths.recoveryEmail,
+        value: recoveryEmailValue(reading ? 'loading' : member?.recoveryEmail),
+      },
+      { key: 'devices', label: rows.devices, href: accountPaths.devices },
+    ],
+    info: [
+      { key: 'terms', label: rows.terms, href: '/terms' },
+      { key: 'privacy', label: rows.privacy, href: '/privacy' },
+      { key: 'about', label: rows.about, href: settingsPaths.about },
+    ],
+    leave: [{ key: 'delete', label: rows.delete, href: accountPaths.delete, tone: 'danger' }],
+  } satisfies Record<string, readonly SettingsRow[]>;
 }

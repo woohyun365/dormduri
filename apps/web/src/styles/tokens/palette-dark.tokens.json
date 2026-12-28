@@ -279,6 +279,9 @@
     "fg-placeholder": {
       "$value": "{primitive.color.dark.night.320}"
     },
+    "control-fill": {
+      "$value": "{primitive.color.dark.night.900}"
+    },
     "window-close": {
       "$value": "{primitive.color.dark.red.300}"
     },

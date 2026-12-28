@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, type Ref } from 'react';
-import { FormField } from './FormField';
+import { FormField, type FieldLook } from './FormField';
 import { PasswordRules } from './PasswordRules';
 import { passwordRuleStates } from '@/screens/ui/model/passwordRules';
 
@@ -18,6 +18,7 @@ export function NewPasswordFields({
   onChange,
   passwordRef,
   passwordConfirmRef,
+  look,
 }: {
   copy: Readonly<
     Record<'label' | 'placeholder' | 'confirmLabel' | 'confirmPlaceholder', string>
@@ -32,6 +33,7 @@ export function NewPasswordFields({
   onChange: (field: NewPasswordField, value: string) => void;
   passwordRef: Ref<HTMLInputElement>;
   passwordConfirmRef: Ref<HTMLInputElement>;
+  look?: FieldLook;
 }) {
   const rulesId = useId();
   return (
@@ -49,6 +51,7 @@ export function NewPasswordFields({
         describedBy={rulesId}
         disabled={disabled}
         inputRef={passwordRef}
+        look={look}
       />
       <FormField
         label={copy.confirmLabel}
@@ -61,6 +64,7 @@ export function NewPasswordFields({
         error={errors.passwordConfirm}
         disabled={disabled}
         inputRef={passwordConfirmRef}
+        look={look}
       />
       <PasswordRules
         id={rulesId}

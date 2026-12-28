@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, CircleCheck, Eye, EyeOff, type LucideIcon } from 'lucide-react';
+import { CircleAlert, CircleCheck, Eye, EyeOff, X, type LucideIcon } from 'lucide-react';
 import { useId, useState, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { passwordVisibilityCopy } from '../model/formCopy';
 
@@ -14,9 +14,27 @@ import { passwordVisibilityCopy } from '../model/formCopy';
 export const fieldControl =
   'w-full min-w-0 rounded-control border bg-layer-default px-3 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted';
 
+// The looks of a one-line field. `tall` is the settings' pages' (Owner 2026-12-29): a faint face with no edge on a white
+// page, under a label that is always there; it has an edge only when it is focused or invalid, and in forced colors.
+// `line` is for a page that asks one thing: large words on a line, which takes the focus color instead of a ring, and
+// room for the control at its end.
+export type FieldLook = 'box' | 'tall' | 'line';
+
+export const fieldLooks: Record<FieldLook, string> = {
+  box: `${fieldControl} min-h-target-primary`,
+  tall: 'min-h-13.5 w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted',
+  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:text-fg-placeholder focus-visible:outline-none disabled:text-fg-muted',
+};
+
 export const fieldEdge = {
   normal: 'border-stroke-neutral focus-visible:border-stroke-focus',
   invalid: 'border-danger-stroke',
+};
+
+const lookEdge: Record<FieldLook, string> = {
+  box: fieldEdge.normal,
+  tall: 'border-transparent focus-visible:border-stroke-focus',
+  line: fieldEdge.normal,
 };
 
 export function FormField({
@@ -37,6 +55,9 @@ export function FormField({
   inputRef,
   onKeyDown,
   trailing,
+  look = 'box',
+  labelHidden = false,
+  clear,
 }: {
   label: string;
   value: string;
@@ -60,6 +81,11 @@ export function FormField({
   onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
   /** A control beside the field (a check button). */
   trailing?: ReactNode;
+  look?: FieldLook;
+  /** The page's title names the field to the eye; a screen reader still hears the label. */
+  labelHidden?: boolean;
+  /** A control at the field's end that empties it, while it holds something. */
+  clear?: { readonly label: string; readonly onClear: () => void };
 }) {
   const id = useId();
   const resultId = `${id}-result`;
@@ -72,7 +98,7 @@ export function FormField({
 
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-body-sm font-medium">
+      <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}>
         {label}
       </label>
       <div className="flex gap-2">
@@ -95,7 +121,7 @@ export function FormField({
             disabled={disabled}
             aria-invalid={error ? true : undefined}
             aria-describedby={description || undefined}
-            className={`${fieldControl} min-h-target-primary ${error ? fieldEdge.invalid : fieldEdge.normal} ${isPassword ? 'pr-12' : ''}`}
+            className={`${fieldLooks[look]} ${error ? fieldEdge.invalid : lookEdge[look]} ${isPassword || clear ? 'pr-12' : ''}`}
           />
           {isPassword ? (
             <button
@@ -106,10 +132,19 @@ export function FormField({
               className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
             >
               {shown ? (
-                <EyeOff aria-hidden="true" className="size-4" />
+                <EyeOff aria-hidden="true" className={look === 'tall' ? 'size-5' : 'size-4'} />
               ) : (
-                <Eye aria-hidden="true" className="size-4" />
+                <Eye aria-hidden="true" className={look === 'tall' ? 'size-5' : 'size-4'} />
               )}
+            </button>
+          ) : clear && value !== '' && !disabled ? (
+            <button
+              type="button"
+              aria-label={clear.label}
+              onClick={clear.onClear}
+              className="absolute top-1/2 right-0 flex size-target-primary -translate-y-1/2 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+            >
+              <X aria-hidden="true" className="size-5" />
             </button>
           ) : null}
         </div>

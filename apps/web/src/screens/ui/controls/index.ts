@@ -8,6 +8,9 @@ export {
   primaryButton,
   quietButton,
   secondaryButton,
+  tallDangerButton,
+  tallPrimaryButton,
+  tallQuietButton,
 } from './buttons';
 export { Tabs, type TabItem } from './Tabs';
 export { UpLink } from './UpLink';

@@ -92,9 +92,13 @@ describe('the restriction', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: '계정 이용이 정지되었습니다' }),
     ).toBeVisible();
-    expect(screen.getByText('2027년 1월 15일 오후 3:00까지 이용이 정지됩니다')).toBeVisible();
+    const until = screen.getByText('2027년 1월 15일 오후 3:00');
+    expect(until).toBeVisible();
+    expect(until.parentElement).toHaveTextContent(
+      '2027년 1월 15일 오후 3:00까지 룸메 찾기, 매칭, 채팅을 이용할 수 없습니다.',
+    );
 
-    // The part's name stands from the start; what it says comes with the read.
+    // Why, since when and on what ground come with the read.
     await screen.findByText(/성희롱/);
     const facts = screen.getByRole('heading', { name: '조치 내용' }).closest('section');
     expect(facts).toHaveTextContent('성희롱');
@@ -134,7 +138,9 @@ describe('the restriction', () => {
     expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
     expect(screen.getByText(words)).toBeVisible();
-    expect(screen.getByText('한 번만 신청 가능 · 7일 안에 결과 안내')).toBeVisible();
+    expect(
+      screen.getByText('한 번만 신청할 수 있고, 7일 안에 결과를 알려 드립니다.'),
+    ).toBeVisible();
   });
 
   it.each([

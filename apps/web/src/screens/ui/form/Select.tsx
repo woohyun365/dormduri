@@ -19,14 +19,17 @@ import {
 import { ModalLayer, useBackDismiss } from '../overlay';
 import type { Choice } from './ChoiceGroup';
 import { FieldError } from './FieldError';
+import { fieldLooks } from './FormField';
 import { listKeyMove, placeList, type ListPlace } from './selectList';
 
 // The drawn select (Owner 2026-12-09, instead of the device's own picker): a field that opens a list of choices, a
 // sheet from the bottom on phones and a list beside the field from md. The field is a combobox with a list popup:
 // the arrow keys, Home and End move over the choices, Enter or Space picks, Esc, a press outside and going back
 // close it with the choice as it was. From md the focus stays on the field; the sheet takes it, and gives it back.
-const field =
-  'flex min-h-target-primary w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0';
+const field = {
+  box: 'flex min-h-target-primary w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0',
+  line: `flex items-center justify-between gap-3 text-left ${fieldLooks.line}`,
+};
 
 type ListProps<Value extends string> = {
   id: string;
@@ -50,6 +53,9 @@ export function Select<Value extends string>({
   onChange,
   disabled = false,
   fieldRef,
+  look = 'box',
+  labelHidden = false,
+  unlisted,
 }: {
   label: string;
   placeholder: string;
@@ -65,6 +71,11 @@ export function Select<Value extends string>({
   onChange: (value: Value) => void;
   disabled?: boolean;
   fieldRef?: Ref<HTMLButtonElement>;
+  look?: 'box' | 'line';
+  /** The page's title names the field to the eye; a screen reader still hears the label. */
+  labelHidden?: boolean;
+  /** The words of a value that is no longer among the options (a college closed to new picks). */
+  unlisted?: string;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -130,7 +141,11 @@ export function Select<Value extends string>({
 
   return (
     <div className="flex flex-col gap-2">
-      <label id={labelId} htmlFor={id} className="text-body-sm font-medium">
+      <label
+        id={labelId}
+        htmlFor={id}
+        className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}
+      >
         {label}
       </label>
       <div className="relative">
@@ -148,12 +163,12 @@ export function Select<Value extends string>({
           disabled={disabled}
           onClick={() => (opened === null ? open() : close())}
           onKeyDown={onKeyDown}
-          className={`${field} ${error ? 'border-danger-stroke' : opened !== null ? 'border-stroke-focus' : 'border-stroke-neutral focus-visible:border-stroke-focus'} ${picked < 0 ? 'text-fg-placeholder' : 'text-fg-neutral disabled:text-fg-muted'}`}
+          className={`${field[look]} ${error ? 'border-danger-stroke' : opened !== null ? 'border-stroke-focus' : 'border-stroke-neutral focus-visible:border-stroke-focus'} ${picked < 0 && !unlisted ? 'text-fg-placeholder' : 'text-fg-neutral disabled:text-fg-muted'}`}
         >
-          {options[picked]?.label ?? placeholder}
+          {options[picked]?.label ?? unlisted ?? placeholder}
           <ChevronDown
             aria-hidden="true"
-            className={`size-4 shrink-0 text-fg-muted ${opened !== null ? 'rotate-180' : ''}`}
+            className={`${look === 'line' ? 'size-6' : 'size-4'} shrink-0 text-fg-muted ${opened !== null ? 'rotate-180' : ''}`}
           />
         </button>
         {opened === 'list' ? (

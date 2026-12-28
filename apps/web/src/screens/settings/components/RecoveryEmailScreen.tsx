@@ -1,8 +1,14 @@
 'use client';
 
 import { useId, useRef, type FormEvent } from 'react';
-import { AccountFrame, AccountMenu } from '@/screens/account';
-import { dangerButton, primaryButton, quietButton, secondaryButton } from '@/screens/ui/controls';
+import { AccountFrame, accountForm } from '@/screens/account';
+import {
+  dangerButton,
+  quietButton,
+  secondaryButton,
+  tallPrimaryButton,
+  tallQuietButton,
+} from '@/screens/ui/controls';
 import { ButtonBar, LoadStatus, Skeleton } from '@/screens/ui/feedback';
 import { Checkbox, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
@@ -13,7 +19,7 @@ import {
 } from '@/screens/ui/form/EmailCodeForm';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
-import { FormColumn, formStack, useFocusPageTitle } from '@/screens/ui/frame';
+import { useFocusPageTitle } from '@/screens/ui/frame';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -55,8 +61,8 @@ export type RecoveryEmailView =
       readonly focus?: FocusRequest<'result'> | null;
     };
 
-// The optional recovery address (/settings/recovery-email, Owner 2026-12-16), in the account pages' frame with their menu. Its own consent stands under the
-// field with what is kept, why and how long, and the code goes to the typed address so only an
+// The optional recovery address (/settings/recovery-email, Owner 2026-12-16), in the settings' frame. Its own consent stands under
+// the field with what is kept, why and how long, and the code goes to the typed address so only an
 // address the member reads becomes the recovery address. A school address is refused: the school mail is the one that
 // may be lost. Once kept, the page shows the whole address with two ways on (Owner 2026-12-20): changing it asks for the
 // new address under the old one, without the consent again (same item, purpose and period), sends the code there and
@@ -96,120 +102,113 @@ export function RecoveryEmailScreen({
   onRetry?: () => void;
 } & EmailCodeFormHandlers) {
   const copy = recoveryEmailCopy;
-  const titleRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   useFocusRequest((view.step === 'registered' && view.focus) || null, { result: resultRef });
   // A code being checked may have kept its address already, so the way back waits for the answer.
   const codePending = view.step === 'code' && (view.code.requesting || view.code.verifying);
   return (
     <AccountFrame
-      palette={palette}
-      back
-      menu={<AccountMenu current="recoveryEmail" />}
-      titleRef={titleRef}
+      current="recoveryEmail"
+      title={copy.title}
       unreadCount={unreadCount}
+      palette={palette}
     >
-      <FormColumn title={copy.title} titleRef={titleRef}>
-        <LoadStatus
-          status={view.step === 'load' ? view.phase : 'ready'}
-          copy={copy.load}
-          onRetry={onRetry}
-        >
-          <Skeleton className={formStack}>
-            <ValueSkeleton label={copy.label} />
-            <ButtonBar of={copy.registered.change} />
-          </Skeleton>
-        </LoadStatus>
-        {view.step === 'request' ? (
-          <RequestStep
-            view={view}
-            onEmailChange={onEmailChange}
-            onConsentChange={onConsentChange}
+      <LoadStatus
+        status={view.step === 'load' ? view.phase : 'ready'}
+        copy={copy.load}
+        onRetry={onRetry}
+      >
+        <Skeleton className={accountForm}>
+          <ValueSkeleton label={copy.label} />
+          <ButtonBar of={copy.registered.change} />
+        </Skeleton>
+      </LoadStatus>
+      {view.step === 'request' ? (
+        <RequestStep
+          view={view}
+          onEmailChange={onEmailChange}
+          onConsentChange={onConsentChange}
+          onRequestCode={onRequestCode}
+          onCancelChange={onCancelChange}
+        />
+      ) : null}
+      {view.step === 'code' ? (
+        <div className={accountForm}>
+          <EmailCodeForm
+            look="tall"
+            code={view.code}
+            addressLabel={copy.codeAddress}
             onRequestCode={onRequestCode}
-            onCancelChange={onCancelChange}
+            onVerifyCode={onVerifyCode}
+            onCodeChange={onCodeChange}
           />
-        ) : null}
-        {view.step === 'code' ? (
-          <div className={formStack}>
-            <EmailCodeForm
-              code={view.code}
-              addressLabel={copy.codeAddress}
-              onRequestCode={onRequestCode}
-              onVerifyCode={onVerifyCode}
-              onCodeChange={onCodeChange}
+          <button
+            type="button"
+            onClick={codePending ? undefined : onReenterEmail}
+            aria-disabled={codePending ? 'true' : undefined}
+            className={`${quietButton} w-full justify-center aria-disabled:text-fg-muted`}
+          >
+            {emailCodeCopy.help.reenter}
+          </button>
+        </div>
+      ) : null}
+      {view.step === 'registered' ? (
+        <div className={accountForm}>
+          {view.saved ? (
+            <OutcomeCallout
+              tone="positive"
+              role="status"
+              title={view.saved === 'replaced' ? copy.registered.replaced : copy.registered.saved}
             />
+          ) : null}
+          <AuthValue look="row" label={copy.label} value={view.address} />
+          {view.deleteFailed ? (
+            <FormMessage focusRef={resultRef}>{copy.deleteConfirm.failed}</FormMessage>
+          ) : null}
+          <div className="flex flex-col gap-3">
+            <button type="button" onClick={onChangeAddress} className={`${tallQuietButton} w-full`}>
+              {copy.registered.change}
+            </button>
             <button
               type="button"
-              onClick={codePending ? undefined : onReenterEmail}
-              aria-disabled={codePending ? 'true' : undefined}
-              className={`${quietButton} w-full justify-center aria-disabled:text-fg-muted`}
+              onClick={onDelete}
+              className={`${quietButton} w-full justify-center text-fg-danger`}
             >
-              {emailCodeCopy.help.reenter}
+              {copy.registered.delete}
             </button>
           </div>
-        ) : null}
-        {view.step === 'registered' ? (
-          <div className={formStack}>
-            {view.saved ? (
-              <OutcomeCallout
-                tone="positive"
-                role="status"
-                title={view.saved === 'replaced' ? copy.registered.replaced : copy.registered.saved}
-              />
-            ) : null}
-            <AuthValue label={copy.label} value={view.address} />
-            {view.deleteFailed ? (
-              <FormMessage focusRef={resultRef}>{copy.deleteConfirm.failed}</FormMessage>
-            ) : null}
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={onChangeAddress}
-                className={`${secondaryButton} w-full`}
-              >
-                {copy.registered.change}
-              </button>
-              <button
-                type="button"
-                onClick={onDelete}
-                className={`${quietButton} w-full justify-center text-fg-danger`}
-              >
-                {copy.registered.delete}
-              </button>
-            </div>
-            {view.confirmDelete ? (
-              <QuestionDialog
-                title={copy.deleteConfirm.title}
-                description={copy.deleteConfirm.detail}
-                onDismiss={view.deleting ? () => undefined : onCancelDelete}
-                actions={
-                  <>
-                    <button
-                      type="button"
-                      onClick={view.deleting ? undefined : onCancelDelete}
-                      aria-disabled={view.deleting ? 'true' : undefined}
-                      className={`${secondaryButton} md:flex-1`}
-                    >
-                      {copy.deleteConfirm.cancel}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={view.deleting ? undefined : onConfirmDelete}
-                      aria-disabled={view.deleting ? 'true' : undefined}
-                      className={`${dangerButton} md:flex-1`}
-                    >
-                      {copy.deleteConfirm.confirm}
-                    </button>
-                    <p role="status" className="sr-only">
-                      {view.deleting ? copy.deleteConfirm.deleting : ''}
-                    </p>
-                  </>
-                }
-              />
-            ) : null}
-          </div>
-        ) : null}
-      </FormColumn>
+          {view.confirmDelete ? (
+            <QuestionDialog
+              title={copy.deleteConfirm.title}
+              description={copy.deleteConfirm.detail}
+              onDismiss={view.deleting ? () => undefined : onCancelDelete}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={view.deleting ? undefined : onCancelDelete}
+                    aria-disabled={view.deleting ? 'true' : undefined}
+                    className={`${secondaryButton} md:flex-1`}
+                  >
+                    {copy.deleteConfirm.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={view.deleting ? undefined : onConfirmDelete}
+                    aria-disabled={view.deleting ? 'true' : undefined}
+                    className={`${dangerButton} md:flex-1`}
+                  >
+                    {copy.deleteConfirm.confirm}
+                  </button>
+                  <p role="status" className="sr-only">
+                    {view.deleting ? copy.deleteConfirm.deleting : ''}
+                  </p>
+                </>
+              }
+            />
+          ) : null}
+        </div>
+      ) : null}
     </AccountFrame>
   );
 }
@@ -246,10 +245,12 @@ function RequestStep({
       noValidate
       onSubmit={submit}
       aria-busy={requesting ? 'true' : undefined}
-      className={formStack}
+      className={accountForm}
     >
       {view.deleted ? <OutcomeCallout tone="positive" role="status" title={copy.deleted} /> : null}
-      {view.replacing ? <AuthValue label={copy.replace.current} value={view.replacing} /> : null}
+      {view.replacing ? (
+        <AuthValue look="row" label={copy.replace.current} value={view.replacing} />
+      ) : null}
       <FormField
         label={view.replacing ? copy.replace.label : copy.label}
         type="email"
@@ -262,12 +263,13 @@ function RequestStep({
         onChange={onEmailChange}
         error={view.code.emailError || undefined}
         inputRef={emailRef}
+        look="tall"
         disabled={requesting}
       />
       {view.replacing ? (
         <p className="text-body-sm text-fg-muted">{copy.replace.note}</p>
       ) : (
-        <div className="flex flex-col gap-3 rounded-control border border-stroke-subtle bg-layer-default p-4">
+        <div className="flex flex-col gap-3 border-t border-stroke-subtle pt-5">
           <p className="text-body-sm font-medium">{copy.consent.title}</p>
           <dl className="flex flex-col gap-1 text-body-sm">
             {copy.consent.items.map(([term, detail]) => (
@@ -297,7 +299,7 @@ function RequestStep({
       <button
         type="submit"
         aria-disabled={requesting || requestWaitSeconds > 0 ? 'true' : undefined}
-        className={`${primaryButton} w-full`}
+        className={tallPrimaryButton}
       >
         <WaitLabel label={copy.request} seconds={requestWaitSeconds} />
       </button>
@@ -313,7 +315,7 @@ function RequestStep({
                 }
           }
           aria-disabled={requesting ? 'true' : undefined}
-          className={`${secondaryButton} w-full`}
+          className={`${tallQuietButton} w-full`}
         >
           {copy.replace.cancel}
         </button>

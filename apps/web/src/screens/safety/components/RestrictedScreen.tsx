@@ -1,26 +1,30 @@
 'use client';
 
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { tallPrimaryButton } from '@/screens/ui/controls';
 import {
-  CircleHelp,
-  LogOut,
-  Megaphone,
-  MessagesSquare,
-  ShieldAlert,
-  UserRound,
-} from 'lucide-react';
-import { LoadStatus, StatusBadge, WordsBar, type BadgeTone } from '@/screens/ui/feedback';
+  Bar,
+  LoadStatus,
+  Skeleton,
+  StatusBadge,
+  WordsBar,
+  type BadgeTone,
+} from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
-import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow } from '@/screens/ui/list';
+import { PlainList, PlainRow, PlainSection } from '@/screens/ui/list';
 import type { LoadState } from '@/screens/ui/model/loadState';
-import { appealPath, measurePath, servicePaths } from '@/screens/ui/model/servicePaths';
+import {
+  appealPath,
+  inquiryPath,
+  measurePath,
+  servicePaths,
+} from '@/screens/ui/model/servicePaths';
 import { RestrictedPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
-import { inquiryFormPath } from '@/screens/support';
+import { AppealDecisionNotice, appealDecisionCopy, inquiryFormPath } from '@/screens/support';
 import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
 import { appealCopy, measureLabels, measureReasonLabels } from '../model/safetyCopy';
-import type { MeasureRow } from '../model/safetyRows';
-import { AppealPart, AppealSkeleton, Facts, FactsSkeleton } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -29,9 +33,10 @@ const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }>
 };
 
 // The one page a suspended or banned member lands on (/restricted, docs/policies/authentication.md AU-R164): until
-// when, what the measure is and why, its one appeal, the other measures in force and the ways that stay open. The title
-// and the end come from the session, so they stand while the measure is read and when it cannot be. Nothing of the
-// reporter, the report or how the measure was weighed is here (docs/policies/incident-enforcement.md).
+// when first (Owner 2026-12-28), then why, since when and on what ground, its one appeal, the other measures in force
+// and the ways that stay open. The title and the end come from the session, so they stand while the measure is read and
+// when it cannot be. Nothing of the reporter, the report or how the measure was weighed is here
+// (docs/policies/incident-enforcement.md).
 export function RestrictedScreen({
   summary,
   restriction,
@@ -50,142 +55,194 @@ export function RestrictedScreen({
   const measure = restriction.status === 'ready' ? restriction.value : null;
   const shown = measure ?? summary;
   const banned = shown?.kind === 'PERMANENT_BAN';
-  const words = banned ? copy.banned : copy.suspended;
+  const checking = !shown && restriction.status === 'loading';
   return (
     <RestrictedPage
       bar={bar}
+      layout="column"
       back={false}
       palette={palette}
-      title={shown ? words.title : copy.loadingTitle}
-      reading={!shown && restriction.status === 'loading'}
+      eyebrow={
+        shown || checking ? (
+          <p className="text-body-sm font-bold text-fg-caution">
+            {checking ? (
+              <WordsBar of={copy.badge.suspended} />
+            ) : banned ? (
+              copy.badge.banned
+            ) : (
+              copy.badge.suspended
+            )}
+          </p>
+        ) : null
+      }
+      title={shown ? (banned ? copy.banned : copy.suspended).title : copy.loadingTitle}
+      reading={checking}
       description={
         shown ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone="caution">
-              {banned ? copy.badge.banned : copy.badge.suspended}
-            </StatusBadge>
-            {banned ? null : (
-              <span>{shown.end ? copy.suspended.until(shown.end) : copy.suspended.openEnded}</span>
+          <span className="block pt-2 break-keep text-fg-neutral">
+            {banned ? (
+              copy.banned.detail
+            ) : shown.end ? (
+              <>
+                <strong className="font-bold">{shown.end}</strong>
+                {copy.suspended.until}
+              </>
+            ) : (
+              copy.suspended.openEnded
             )}
           </span>
         ) : undefined
       }
     >
-      {shown ? (
-        <p className="text-body-sm break-keep text-fg-muted">{words.detail}</p>
-      ) : restriction.status === 'loading' ? (
-        <div className="text-body-sm">
-          <WordsBar of={copy.suspended.detail} />
-        </div>
-      ) : null}
       <LoadStatus
         // No measure to show says so in its own alert.
         status={restriction.status === 'ready' && !measure ? 'missing' : restriction.status}
         copy={copy.load}
         onRetry={onRetry}
       >
-        <MeasureReading banned={banned} />
+        <MeasureReading />
       </LoadStatus>
       {measure ? (
         <>
           <Measure measure={measure} />
-          <AppealPart
-            appeal={
-              measure.appeal && {
-                ...measure.appeal,
-                badge: badges[measure.appeal.state],
-                note: copy.appeal[measure.appeal.state],
-              }
-            }
-            takesNone={measure.fromAppeal}
-            line={appealCopy.once}
-            href={appealPath(measure.id, 'SANCTION')}
-          />
-          <Others rows={measure.others} />
+          <Appeal measure={measure} />
         </>
       ) : restriction.status === 'ready' ? (
         <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
       ) : null}
-      <Ways />
+      <div className="border-t border-stroke-subtle pt-6">
+        {measure && measure.others.length > 0 ? (
+          <PlainSection id="restricted-others" title={copy.others}>
+            <PlainList label={copy.others}>
+              {measure.others.map((row) => (
+                <PlainRow
+                  key={row.id}
+                  href={serviceRoute(measurePath(row.id))}
+                  label={measureLabels[row.action]}
+                  note={measureReasonLabels[row.reason]}
+                />
+              ))}
+            </PlainList>
+          </PlainSection>
+        ) : null}
+        <Ways />
+      </div>
     </RestrictedPage>
   );
 }
 
-// The measure and its appeal while they are read: their names, and their boxes blank. The appeal's keeps the room of the
-// way to write one, which is there until the member has.
-function MeasureReading({ banned }: { banned: boolean }) {
+const factLabels = [copy.reason, copy.start, copy.basis];
+
+// The measure while it is read: its names and values blank, and the room of the way to appeal it.
+function MeasureReading() {
   return (
-    <div className="flex flex-col gap-6">
-      <PageSection title={copy.content}>
-        <FactsSkeleton
-          labels={[copy.kind, copy.reason, copy.start, ...(banned ? [] : [copy.end]), copy.basis]}
-        />
-      </PageSection>
-      <AppealSkeleton line={appealCopy.once} />
-    </div>
+    <Skeleton className="flex flex-col gap-6">
+      <MeasureFacts
+        facts={factLabels.map((label) => [
+          <WordsBar key={label} of={label} />,
+          <Bar key="value" className="w-40" />,
+        ])}
+      />
+      <div className="flex flex-col gap-2.5">
+        <div className="min-h-13.5 rounded-panel border border-stroke-subtle sm:w-40" />
+        <p className="text-body-sm">
+          <WordsBar of={copy.appeal.once} />
+        </p>
+      </div>
+    </Skeleton>
   );
 }
 
 function Measure({ measure }: { measure: Restriction }) {
+  const values = [measureReasonLabels[measure.reason], measure.start, measure.basis];
   return (
-    <PageSection title={copy.content}>
-      <Facts
-        facts={[
-          { label: copy.kind, value: measureLabels[measure.kind] },
-          { label: copy.reason, value: measureReasonLabels[measure.reason] },
-          { label: copy.start, value: measure.start },
-          ...(measure.kind === 'PERMANENT_BAN'
-            ? []
-            : [{ label: copy.end, value: measure.end ?? copy.noEnd }]),
-          { label: copy.basis, value: measure.basis },
-        ]}
-      />
-    </PageSection>
+    <section aria-labelledby="restricted-measure">
+      <h2 id="restricted-measure" className="sr-only">
+        {copy.content}
+      </h2>
+      <MeasureFacts facts={factLabels.map((label, at) => [label, values[at]])} />
+    </section>
   );
 }
 
-function Others({ rows }: { rows: readonly MeasureRow[] }) {
-  if (rows.length === 0) return null;
+function MeasureFacts({ facts }: { facts: readonly (readonly [ReactNode, ReactNode])[] }) {
   return (
-    <PageSection title={copy.others}>
-      <ItemList label={copy.others}>
-        {rows.map((row) => (
-          <ItemRow
-            key={row.id}
-            href={serviceRoute(measurePath(row.id))}
-            icon={ShieldAlert}
-            title={measureLabels[row.action]}
-            description={measureReasonLabels[row.reason]}
-          />
-        ))}
-      </ItemList>
-    </PageSection>
+    <dl className="flex flex-col gap-5.5 border-t border-stroke-subtle pt-6 text-body">
+      {facts.map(([name, value], at) => (
+        <div key={at} className="flex gap-4 sm:gap-6">
+          <dt className="w-19 shrink-0 text-fg-muted sm:w-30">{name}</dt>
+          <dd className="min-w-0 flex-1 font-medium break-keep whitespace-pre-line">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// The measure's one appeal: the way to write it, or the inquiry of the one written with where it stands and what was
+// decided on it. A measure that came from such a decision says that it takes none (IE-R9).
+function Appeal({ measure: { id, appeal, fromAppeal } }: { measure: Restriction }) {
+  const badge = appeal && badges[appeal.state];
+  return (
+    <section
+      aria-labelledby="restricted-appeal"
+      className={appeal ? 'border-t border-stroke-subtle pt-6' : ''}
+    >
+      <h2
+        id="restricted-appeal"
+        className={appeal ? 'pb-1 text-body-sm font-medium text-fg-muted' : 'sr-only'}
+      >
+        {appealCopy.title}
+      </h2>
+      {appeal && badge ? (
+        <>
+          {appeal.decision ? <AppealDecisionNotice outcome={appeal.decision} /> : null}
+          <PlainList label={appealCopy.title}>
+            <PlainRow
+              href={serviceRoute(inquiryPath(appeal.inquiryId))}
+              label={appealCopy.written}
+              note={appealCopy.sent(appeal.sentAt)}
+              value={<StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>}
+            />
+          </PlainList>
+          {appeal.decision ? null : (
+            <p className="text-body-sm break-keep text-fg-muted">{copy.appeal[appeal.state]}</p>
+          )}
+        </>
+      ) : fromAppeal ? (
+        <p className="text-body-sm break-keep text-fg-muted">{appealDecisionCopy.takesNone}</p>
+      ) : (
+        <div className="flex flex-col items-start gap-2.5">
+          <Link
+            href={serviceRoute(appealPath(id, 'SANCTION'))}
+            className={`${tallPrimaryButton} sm:w-auto`}
+          >
+            {appealCopy.write}
+          </Link>
+          <p className="text-body-sm break-keep text-fg-muted">{copy.appeal.once}</p>
+        </div>
+      )}
+    </section>
   );
 }
 
 function Ways() {
   const { ways } = copy;
   return (
-    <PageSection title={ways.title}>
-      <ItemList label={ways.title}>
-        <ItemRow
-          href={serviceRoute(servicePaths.inquiries)}
-          icon={MessagesSquare}
-          title={ways.inquiries}
-        />
-        <ItemRow
+    <PlainSection id="restricted-ways" title={ways.title} titleHidden>
+      <PlainList label={ways.title}>
+        <PlainRow href={serviceRoute(servicePaths.inquiries)} label={ways.inquiries} />
+        <PlainRow
           href={serviceRoute(inquiryFormPath({ category: 'PRIVACY_REQUEST' }))}
-          icon={UserRound}
-          title={ways.privacy}
+          label={ways.privacy}
         />
-        <ItemRow
+        <PlainRow
           href={serviceRoute(servicePaths.withdrawalRequest)}
-          icon={LogOut}
-          title={ways.withdraw}
+          label={ways.withdraw}
+          tone="danger"
         />
-        <ItemRow href={serviceRoute(servicePaths.notices)} icon={Megaphone} title={ways.notices} />
-        <ItemRow href={serviceRoute(servicePaths.faq)} icon={CircleHelp} title={ways.faq} />
-      </ItemList>
-    </PageSection>
+        <PlainRow href={serviceRoute(servicePaths.notices)} label={ways.notices} />
+        <PlainRow href={serviceRoute(servicePaths.faq)} label={ways.faq} />
+      </PlainList>
+    </PlainSection>
   );
 }

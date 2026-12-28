@@ -1,9 +1,8 @@
 'use client';
 
 import { accountDeletionReasonSchema, type AccountDeletionReason } from '@repo/account-contract';
-import { Archive, EyeOff, MessagesSquare, UserRoundPlus } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
-import { dangerButton, primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { dangerButton, secondaryButton, tallDangerButton } from '@/screens/ui/controls';
 import {
   authRootProps,
   Callout,
@@ -16,19 +15,19 @@ import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import {
   DocumentBackground,
-  FormColumn,
-  formStack,
   moveInPicture,
-  PictureCard,
-  pictureCardPage,
+  pageTitleText,
+  PictureStage,
+  pictureStageAction,
+  pictureStagePage,
   ServiceBar,
+  stagePictureSizes,
 } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import { QuestionDialog, useBackDismiss } from '@/screens/ui/overlay';
 import { deleteCopy, deleteResultCopy } from '../model/deleteCopy';
-import { AccountFrame } from './AccountFrame';
-import { AccountMenu } from './AccountMenu';
+import { AccountFrame, accountForm } from './AccountFrame';
 
 export type DeleteAccountFocusTarget = 'password' | 'submit' | 'result' | 'blocked';
 
@@ -58,18 +57,8 @@ export type DeleteAccountScreenProps = {
   palette?: AuthPalette;
 };
 
-// What the service does after leaving, each its own bordered row with its icon on a brand badge (Owner 2026-12-09).
-const facts = [
-  { key: 'identity', icon: EyeOff },
-  { key: 'chats', icon: MessagesSquare },
-  { key: 'records', icon: Archive },
-  { key: 'rejoin', icon: UserRoundPlus },
-] as const;
-
-// On a laptop's short screen (the range of AccountFrame's own spacing) the rows are closer, so the button stays on the
-// first screen in the season too.
-const shortScreenRow = 'lg:[@media(min-height:37.5rem)_and_(max-height:49.99rem)]:py-2';
-const shortScreenText = 'lg:[@media(min-height:37.5rem)_and_(max-height:49.99rem)]:pt-0';
+// What the service does after leaving, what it is about on the left and what happens to it on the right (Owner 2026-12-28).
+const facts = ['identity', 'chats', 'records', 'rejoin'] as const;
 
 const reasons = accountDeletionReasonSchema.options.map((value) => ({
   value,
@@ -118,96 +107,89 @@ export function DeleteAccountScreen({
   const holding = confirming || submitting || (result !== null && result.waitSeconds > 0);
 
   return (
-    <AccountFrame
-      palette={palette}
-      back
-      menu={<AccountMenu current="delete" />}
-      unreadCount={unreadCount}
-    >
-      <FormColumn title={copy.title}>
-        <form
-          method="post"
-          noValidate
-          aria-busy={submitting ? 'true' : undefined}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!holding && !blocked) onSubmit();
-          }}
-          className={formStack}
-        >
-          {blocked ? (
-            <Callout
-              id={blockedId}
-              tone="danger"
-              role="alert"
-              focusRef={blockedRef}
-              title={copy.seasonBlocked.title}
-              detail={copy.seasonBlocked.detail}
-            />
-          ) : null}
-          <section aria-labelledby={factsId} className="flex flex-col gap-3 text-body-sm">
-            <h2 id={factsId} className="font-medium">
-              {copy.factsTitle}
-            </h2>
-            <ul className="flex flex-col gap-2">
-              {facts.map(({ key, icon: Icon }) => (
-                <li
-                  key={key}
-                  className={`flex items-start gap-3 rounded-control border border-stroke-subtle bg-layer-default p-3 ${shortScreenRow}`}
-                >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-brand-weak">
-                    <Icon aria-hidden="true" className="size-4 text-fg-brand" />
-                  </span>
-                  <span className={`pt-1.5 break-keep ${shortScreenText}`}>{copy.facts[key]}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <FormField
-            label={copy.passwordLabel}
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={onChange}
-            error={error}
-            disabled={blocked || submitting}
-            inputRef={passwordRef}
+    <AccountFrame current="delete" title={copy.title} unreadCount={unreadCount} palette={palette}>
+      <form
+        method="post"
+        noValidate
+        aria-busy={submitting ? 'true' : undefined}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!holding && !blocked) onSubmit();
+        }}
+        className="flex flex-col gap-7"
+      >
+        {blocked ? (
+          <Callout
+            id={blockedId}
+            tone="danger"
+            role="alert"
+            focusRef={blockedRef}
+            title={copy.seasonBlocked.title}
+            detail={copy.seasonBlocked.detail}
           />
-          {synthetic ? (
-            <Callout
-              id={resultId}
-              tone="danger"
-              role="alert"
-              focusRef={resultRef}
-              title={copy.synthetic.title}
-              detail={copy.synthetic.detail}
+        ) : null}
+        <section aria-labelledby={factsId}>
+          <h2 id={factsId} className="sr-only">
+            {copy.factsTitle}
+          </h2>
+          <dl className="flex flex-col gap-4.5 text-body break-keep">
+            {facts.map((key) => (
+              <div key={key} className="flex flex-col gap-1 lg:flex-row lg:gap-6">
+                <dt className="font-bold lg:w-47.5 lg:shrink-0">{copy.factNames[key]}</dt>
+                <dd>{copy.facts[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <div className="border-t border-stroke-subtle pt-7">
+          <div className={accountForm}>
+            <FormField
+              label={copy.passwordLabel}
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={onChange}
+              error={error}
+              disabled={blocked || submitting}
+              inputRef={passwordRef}
+              look="tall"
             />
-          ) : null}
-          {result ? (
-            <SubmitResultMessage
-              id={resultId}
-              result={result}
-              copy={deleteResultCopy}
-              focusRef={resultRef}
-            />
-          ) : null}
-          <button
-            ref={submitRef}
-            type="submit"
-            disabled={blocked}
-            aria-disabled={!blocked && holding ? 'true' : undefined}
-            aria-describedby={blocked ? blockedId : result || synthetic ? resultId : undefined}
-            className={dangerButton}
-          >
-            {result?.kind === 'throttled' ? (
-              <WaitLabel label={copy.submit} seconds={result.waitSeconds} />
-            ) : (
-              copy.submit
-            )}
-          </button>
-        </form>
-      </FormColumn>
+            {synthetic ? (
+              <Callout
+                id={resultId}
+                tone="danger"
+                role="alert"
+                focusRef={resultRef}
+                title={copy.synthetic.title}
+                detail={copy.synthetic.detail}
+              />
+            ) : null}
+            {result ? (
+              <SubmitResultMessage
+                id={resultId}
+                result={result}
+                copy={deleteResultCopy}
+                focusRef={resultRef}
+              />
+            ) : null}
+            <button
+              ref={submitRef}
+              type="submit"
+              disabled={blocked}
+              aria-disabled={!blocked && holding ? 'true' : undefined}
+              aria-describedby={blocked ? blockedId : result || synthetic ? resultId : undefined}
+              className={tallDangerButton}
+            >
+              {result?.kind === 'throttled' ? (
+                <WaitLabel label={copy.submit} seconds={result.waitSeconds} />
+              ) : (
+                copy.submit
+              )}
+            </button>
+          </div>
+        </div>
+      </form>
       {confirming || submitting ? (
         <DeleteConfirmDialog
           reason={reason}
@@ -287,8 +269,7 @@ function DeleteConfirmDialog({
 }
 
 // After leaving: the account is gone and the cookies with it, so the account frame and its menu go too. The screen is
-// the arrival screen's picture card under the logo bar, as the other screens that end a way (arrival, not found):
-// the thanks, what the service did and what stays open, and one way on, the landing, which the controller opens with
+// the wide picture under the logo bar, as on the not-found screen (Owner 2026-12-28): the thanks, what the service did and what stays open, and one way on, the landing, which the controller opens with
 // a full load so no signed-in state stays in memory. The logo goes the same way: its link would keep that state.
 export function DeleteAccountDoneScreen({
   onHome,
@@ -312,16 +293,16 @@ export function DeleteAccountDoneScreen({
           onHome();
         }}
       />
-      <main className={pictureCardPage}>
-        <PictureCard picture={moveInPicture()}>
+      <main className={pictureStagePage}>
+        <PictureStage picture={moveInPicture(stagePictureSizes)}>
           <h1
             ref={titleRef}
             tabIndex={-1}
-            className="text-title-1 font-bold text-balance break-keep focus:outline-none"
+            className={`${pageTitleText} text-balance break-keep focus:outline-none`}
           >
             {copy.title}
           </h1>
-          <p className="text-body text-fg-muted break-keep">{copy.description}</p>
+          <p className="text-body break-keep">{copy.description}</p>
           <p className="text-body-sm text-fg-muted break-keep">
             {copy.facts.map((fact) => (
               <span key={fact} className="block">
@@ -329,12 +310,10 @@ export function DeleteAccountDoneScreen({
               </span>
             ))}
           </p>
-          <div className="mt-3 flex w-full max-w-72 flex-col">
-            <button type="button" onClick={onHome} className={`${primaryButton} w-full`}>
-              {copy.home}
-            </button>
-          </div>
-        </PictureCard>
+          <button type="button" onClick={onHome} className={pictureStageAction}>
+            {copy.home}
+          </button>
+        </PictureStage>
       </main>
       <DocumentBackground />
     </div>

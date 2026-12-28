@@ -27,6 +27,7 @@
   --color-fg-on-media: #ffffff;
   --color-placeholder-fill: #e4e7f0;
   --color-fg-placeholder: #4f5568;
+  --color-control-fill: #f5f6fb;
   --color-fg-danger: #b3261e;
   --color-danger-weak: #fdeeed;
   --color-danger-stroke: #b3261e;
@@ -51,6 +52,8 @@
   --text-title-2--line-height: 1.35;
   --text-title-1: 1.75rem;
   --text-title-1--line-height: 1.3;
+  --text-page: 2.25rem;
+  --text-page--line-height: 1.3;
   --text-display-3: 2rem;
   --text-display-3--line-height: 1.25;
   --text-display-3--font-weight: 700;
@@ -143,6 +146,7 @@
   --color-media-scrim: #05060c;
   --color-placeholder-fill: #1b1f33;
   --color-fg-placeholder: #a0a6bc;
+  --color-control-fill: #12152a;
   --color-fg-danger: #ff9a92;
   --color-danger-weak: #2b1619;
   --color-danger-stroke: #ff9a92;
@@ -176,6 +180,7 @@
     --color-media-scrim: #05060c;
     --color-placeholder-fill: #1b1f33;
     --color-fg-placeholder: #a0a6bc;
+    --color-control-fill: #12152a;
     --color-fg-danger: #ff9a92;
     --color-danger-weak: #2b1619;
     --color-danger-stroke: #ff9a92;
@@ -209,6 +214,7 @@
   --color-media-scrim: #0a0c16;
   --color-placeholder-fill: #e4e7f0;
   --color-fg-placeholder: #4f5568;
+  --color-control-fill: #f5f6fb;
   --color-fg-danger: #b3261e;
   --color-danger-weak: #fdeeed;
   --color-danger-stroke: #b3261e;
