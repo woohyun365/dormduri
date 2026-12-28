@@ -105,7 +105,7 @@ export function useInboxList(
   /** `pressed` holds the rows the member pressed, whose marks may still be on their way. */
   function add(arrived: ReceivedNotification, pressed: ReadonlySet<string>) {
     if (state.status !== 'ready') missed.current = when;
-    else if (needsReread(state.value, arrived)) void refresh();
+    else if (needsReread(state.value, arrived, pressed)) void refresh();
     arrivedSince.current.push(arrived);
     change((read) => withArrival(read, arrived, pressed));
   }

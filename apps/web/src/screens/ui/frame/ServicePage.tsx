@@ -150,14 +150,13 @@ export function ServicePage({
                   </div>
                   {withMenu ? null : headerAction}
                 </div>
-                {withMenu ? (
-                  <div className="flex flex-col gap-6 lg:pl-66">
-                    {headerAction ? <div className="flex justify-end">{headerAction}</div> : null}
-                    {children}
-                  </div>
-                ) : (
-                  children
-                )}
+                {/* One element with or without the menu, so the page's own parts stay when the menu comes or goes. */}
+                <div className={withMenu ? 'flex flex-col gap-6 lg:pl-66' : 'contents'}>
+                  {withMenu && headerAction ? (
+                    <div className="flex justify-end">{headerAction}</div>
+                  ) : null}
+                  {children}
+                </div>
               </main>
             </PageTitleFocus>
           </div>

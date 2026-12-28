@@ -75,3 +75,24 @@ it('gives the menu to no one who is not signed in, nor to a suspended member', (
   expect(menu()).toBeNull();
   expect(marked()).toBeUndefined();
 });
+
+it('keeps what the page holds when the session check changes who opened it', () => {
+  const page = (viewer: Props['viewer']) => (
+    <ActivityPage
+      current="support"
+      viewer={viewer ?? { signedIn: false, returnTo: '/support' }}
+      homeHref="/"
+      title="고객센터"
+    >
+      <button type="button">질문</button>
+    </ActivityPage>
+  );
+  const { rerender } = render(page({ signedIn: true, unreadCount: 0 }));
+  expect(menu()).toBeInTheDocument();
+  const question = screen.getByRole('button', { name: '질문' });
+  question.focus();
+  rerender(page(undefined));
+  expect(menu()).toBeNull();
+  expect(screen.getByRole('button', { name: '질문' })).toBe(question);
+  expect(question).toHaveFocus();
+});

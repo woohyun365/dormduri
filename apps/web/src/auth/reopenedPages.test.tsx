@@ -220,6 +220,7 @@ describe('a page opened again', () => {
         markSeen: () => Promise.resolve(true),
         onArrival: () => () => undefined,
         onStale: () => () => undefined,
+        onSeen: () => () => undefined,
       } as unknown as NotificationFeed;
       return (
         <NotificationFeedContext value={() => Promise.resolve(feed)}>

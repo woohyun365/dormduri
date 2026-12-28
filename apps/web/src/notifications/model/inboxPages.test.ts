@@ -110,8 +110,14 @@ describe('the inbox pages', () => {
     ]);
     expect(needsReread(other, answer(5, 'a'))).toBe(true);
     expect(needsReread(lines([{ ...other.items[0]!, ...readRow }]), answer(5, 'a'))).toBe(false);
-    expect(needsReread(lines([answer(4, 'a')]), answer(5, 'a'))).toBe(false);
+    // Another tab or device may have read the row since.
+    expect(needsReread(lines([answer(4, 'a')]), answer(5, 'a'))).toBe(true);
+    expect(needsReread(lines([answer(4, 'a')]), answer(5, 'a'), new Set(['n4']))).toBe(false);
+    // The line may be on a page the list does not show yet.
+    expect(needsReread(lines([item(4)], 'c1'), answer(5, 'a'))).toBe(true);
     expect(needsReread(lines([]), answer(5, 'a'))).toBe(false);
+    // The same event again.
+    expect(needsReread(lines([answer(5, 'a')]), answer(5, 'a'))).toBe(false);
     expect(needsReread(lines([]), item(5))).toBe(false);
   });
 

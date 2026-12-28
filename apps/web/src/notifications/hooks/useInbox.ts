@@ -60,7 +60,7 @@ export function useInbox(
   });
   useEffect(() => {
     if (!feed) return;
-    const stops = [feed.onArrival(arrive), feed.onStale(readAgain)];
+    const stops = [feed.onArrival(arrive), feed.onStale(readAgain), feed.onSeen(readAgain)];
     return () => stops.forEach((stop) => stop());
   }, [feed]);
 

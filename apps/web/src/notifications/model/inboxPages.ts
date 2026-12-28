@@ -67,18 +67,23 @@ export function withArrival(
 }
 
 /**
- * Whether only the service can say the arrival's line in full: which report it is about, or how many answers were already
- * under a row that tells of something else.
+ * Whether only the service can say the arrival's line in full: which report it is about, or how many it holds. A row not
+ * listed may be on a later page, and an unread one may have been read in another tab or stand over others. Only a row
+ * that was read, or that the member just pressed (`pressed`), starts from one.
  */
 export function needsReread(
   read: ReceivedNotificationListResponse,
   arrived: ReceivedNotification,
+  pressed = none,
 ): boolean {
-  if (arrived.kind === UNKNOWN_NOTIFICATION_KIND) return false;
+  if (arrived.kind === UNKNOWN_NOTIFICATION_KIND || !lineTargetTypes.has(arrived.target.type))
+    return false;
   const row = read.items.find((item) => lineKey(item) === lineKey(arrived));
-  const known = row && row.kind !== UNKNOWN_NOTIFICATION_KIND ? row : undefined;
-  if (arrived.target.type === 'REPORT') return !known?.line?.report;
-  return known !== undefined && known.kind !== arrived.kind && known.readAt === null;
+  // An event sent again tells nothing the list does not hold.
+  if (row && !isOlder(row, arrived)) return false;
+  const report = row && row.kind !== UNKNOWN_NOTIFICATION_KIND ? row.line?.report : undefined;
+  if (arrived.target.type === 'REPORT' && !report) return true;
+  return row ? row.readAt === null && !pressed.has(row.id) : read.pageInfo.nextCursor !== null;
 }
 
 /** The next page under the list, left out when the list was read again meanwhile and the page no longer follows it. */

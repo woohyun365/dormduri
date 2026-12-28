@@ -26,6 +26,8 @@ export type NotificationFeed = {
   readonly onArrival: (listener: (notification: ReceivedNotification) => void) => () => void;
   /** Something may have been missed (a new connection, a tab shown again, the network back): read the list again. */
   readonly onStale: (listener: () => void) => () => void;
+  /** `markSeen` marked something: a list on the same page (the window under the bell) shows it unread. */
+  readonly onSeen: (listener: () => void) => () => void;
 };
 
 function listeners<Value>() {
@@ -46,6 +48,7 @@ export function createNotificationFeed(): NotificationFeed {
   const counts = listeners<void>();
   const arrivals = listeners<ReceivedNotification>();
   const stale = listeners<void>();
+  const seenHere = listeners<void>();
   let count: number | null = null;
   let followers = 0;
   let reading = false;
@@ -85,7 +88,10 @@ export function createNotificationFeed(): NotificationFeed {
 
   async function markSeen(seen: MarkNotificationTargetReadRequest) {
     const answer = await notificationsApi.markTargetRead(seen).catch(() => null);
-    if (answer?.ok && answer.data.updatedCount > 0) refreshCount();
+    if (answer?.ok && answer.data.updatedCount > 0) {
+      refreshCount();
+      seenHere.tell();
+    }
     return answer?.ok === true;
   }
 
@@ -155,5 +161,6 @@ export function createNotificationFeed(): NotificationFeed {
     markSeen,
     onArrival: arrivals.add,
     onStale: stale.add,
+    onSeen: seenHere.add,
   };
 }

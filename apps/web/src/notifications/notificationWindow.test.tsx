@@ -97,6 +97,21 @@ it('takes what arrives on top while it is open', async () => {
   expect(opened().getByText('새 알림: 질문 3 문의에 답변이 왔어요.')).toBeInTheDocument();
 });
 
+it('reads again once the page behind it marked what it shows', async () => {
+  const read = { ...replied(2), readAt: at(9) };
+  stubBff({
+    [LIST]: [list([2, 1])],
+    [REREAD]: [
+      ok({ items: [read, replied(1)], pageInfo: { hasNextPage: false, nextCursor: null } }),
+    ],
+  });
+  const feed = await openWindow(2);
+  await opened().findByText('질문 2');
+  expect(opened().getAllByText('안 읽음')).toHaveLength(2);
+  await feed.see();
+  await waitFor(() => expect(opened().getAllByText('안 읽음')).toHaveLength(1));
+});
+
 it('marks all read, and says so when it could not', async () => {
   stubBff({
     [LIST]: [list([2, 1])],
