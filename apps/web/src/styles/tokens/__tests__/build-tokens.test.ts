@@ -485,7 +485,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(47);
+    expect(pairs).toHaveLength(49);
   });
 
   it('computes the WCAG contrast ratio', () => {
