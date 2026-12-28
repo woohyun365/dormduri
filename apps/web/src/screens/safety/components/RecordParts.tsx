@@ -1,17 +1,17 @@
-import { Scale, SearchX } from 'lucide-react';
+import { SearchX } from 'lucide-react';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { secondaryButton } from '@/screens/ui/controls/buttons';
+import { secondaryButton, tallQuietButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
 import {
   Bar,
   EmptyState,
   Skeleton,
-  StatusBadge,
+  StatusWord,
   WordsBar,
   type BadgeTone,
 } from '@/screens/ui/feedback';
-import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow } from '@/screens/ui/list';
+import { PlainList, PlainRow } from '@/screens/ui/list';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
 import {
@@ -23,20 +23,31 @@ import {
 import { appealCopy } from '../model/safetyCopy';
 import type { AppealLink } from '../model/safetyRows';
 
+/** A part of a record's page: no box, with a line that parts it from the one before. */
+export function RecordPart({ children }: { children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2 border-t border-stroke-subtle pt-7 pb-2">
+      {children}
+    </section>
+  );
+}
+
 /** One line of a record's facts; a muted line says what is not there. */
 export type Fact = { readonly label: string; readonly value: ReactNode; readonly muted?: boolean };
 
-const factsPanel =
-  'flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm';
+const line = 'flex gap-5 py-3 text-body large-text:flex-col large-text:gap-0.5';
+const nameWidth = 'w-30 shrink-0 text-fg-muted large-text:w-auto';
 
-// A record's facts as a list of labels and values in one panel (the block card's look).
+// A record's facts in two columns, the names and their values, which fold into one where large text leaves no room.
 export function Facts({ facts }: { facts: readonly Fact[] }) {
   return (
-    <dl className={factsPanel}>
+    <dl className="flex flex-col">
       {facts.map((fact) => (
-        <div key={fact.label} className="flex flex-col gap-0.5">
-          <dt className="text-label text-fg-muted">{fact.label}</dt>
-          <dd className={`break-keep whitespace-pre-line ${fact.muted ? 'text-fg-muted' : ''}`}>
+        <div key={fact.label} className={line}>
+          <dt className={nameWidth}>{fact.label}</dt>
+          <dd
+            className={`min-w-0 flex-1 break-keep wrap-anywhere whitespace-pre-line ${fact.muted ? 'text-fg-muted' : ''}`}
+          >
             {fact.value}
           </dd>
         </div>
@@ -48,13 +59,13 @@ export function Facts({ facts }: { facts: readonly Fact[] }) {
 /** The facts while they are read, blank as a whole: a bar for each name (`labels`) and each value. */
 export function FactsSkeleton({ labels }: { labels: readonly string[] }) {
   return (
-    <Skeleton className={factsPanel}>
+    <Skeleton className="flex flex-col">
       {labels.map((label, at) => (
-        <div key={label} className="flex flex-col gap-0.5">
-          <span className="text-label">
+        <div key={label} className={line}>
+          <span className={nameWidth}>
             <WordsBar of={label} />
           </span>
-          <span>
+          <span className="min-w-0 flex-1">
             <Bar className={at % 2 ? 'w-24' : 'w-40'} />
           </span>
         </div>
@@ -63,7 +74,7 @@ export function FactsSkeleton({ labels }: { labels: readonly string[] }) {
   );
 }
 
-/** The appeal written: where it stands, as a badge on its row and a line under it. */
+/** The appeal written: where it stands, as a word on its row and a line under it. */
 export type SentAppeal = {
   readonly inquiryId: string;
   readonly sentAt: string;
@@ -89,47 +100,55 @@ export function toSentAppeal(appeal: AppealLink | null): SentAppeal | null {
   };
 }
 
-// The appeal part of a report's and a measure's page: one row, which leads to the way to write one or opens the inquiry of the one written, with what was decided on it. A measure that came from such a decision
-// says that it takes none.
+// The appeal of a report's or a measure's page: the way to write one with what to know before, or the one written, which
+// opens its inquiry, with what was decided on it. A measure that came from such a decision says that it takes none.
 export function AppealPart({
+  heading: Heading = 'h3',
   appeal,
   takesNone = false,
-  line,
+  line: known,
   href,
 }: {
+  /** The level of the part's name: under the result it appeals, or a part of the page. */
+  heading?: 'h2' | 'h3';
   appeal: SentAppeal | null;
   takesNone?: boolean;
-  /** What to know before writing one, under the row's title. */
+  /** What to know before writing one, beside the button. */
   line: string;
   /** The new inquiry of the appeal kind about this record. */
   href: string;
 }) {
+  if (!appeal && !takesNone)
+    return (
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-3">
+        <Heading className="sr-only">{appealCopy.title}</Heading>
+        <Link href={serviceRoute(href)} className={tallQuietButton}>
+          {appealCopy.write}
+        </Link>
+        <span className="text-body-sm text-fg-muted">{known}</span>
+      </div>
+    );
   return (
-    <PageSection title={appealCopy.title}>
+    <div className="flex flex-col gap-1 pt-3">
+      <Heading className="text-body-sm font-medium text-fg-muted">{appealCopy.title}</Heading>
       {appeal ? (
-        <div className="flex flex-col gap-2">
+        <>
           {appeal.decision ? <AppealDecisionNotice outcome={appeal.decision} /> : null}
-          <ItemList label={appealCopy.title}>
-            <ItemRow
+          <PlainList label={appealCopy.title}>
+            <PlainRow
               href={serviceRoute(inquiryPath(appeal.inquiryId))}
-              icon={Scale}
-              title={appealCopy.written}
-              meta={appealCopy.sent(appeal.sentAt)}
-              trailing={<StatusBadge tone={appeal.badge.tone}>{appeal.badge.label}</StatusBadge>}
+              arrow="from-md"
+              label={appealCopy.written}
+              note={appealCopy.sent(appeal.sentAt)}
+              value={<StatusWord tone={appeal.badge.tone}>{appeal.badge.label}</StatusWord>}
             />
-          </ItemList>
-          {appeal.decision ? null : <p className="text-label text-fg-muted">{appeal.note}</p>}
-        </div>
-      ) : takesNone ? (
-        <p className="rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm break-keep text-fg-muted">
-          {appealDecisionCopy.takesNone}
-        </p>
+          </PlainList>
+          {appeal.decision ? null : <p className="text-body-sm text-fg-muted">{appeal.note}</p>}
+        </>
       ) : (
-        <ItemList label={appealCopy.title}>
-          <ItemRow href={serviceRoute(href)} icon={Scale} title={appealCopy.write} meta={line} />
-        </ItemList>
+        <p className="text-body break-keep">{appealDecisionCopy.takesNone}</p>
       )}
-    </PageSection>
+    </div>
   );
 }
 
@@ -141,6 +160,7 @@ export function RecordMissing({
 }) {
   return (
     <EmptyState
+      plain
       icon={SearchX}
       title={copy.title}
       description={copy.detail}

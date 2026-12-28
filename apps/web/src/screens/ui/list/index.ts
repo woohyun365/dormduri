@@ -3,6 +3,7 @@
 export { BlankRow, ItemList, ItemRow } from './ItemList';
 export { ListPane } from './ListPane';
 export { ListSkeleton } from './ListSkeleton';
+export { PaneList, PaneRow } from './PaneRows';
 export {
   BlankPlainRow,
   PlainList,

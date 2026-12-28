@@ -64,6 +64,14 @@ type PlainRowParts = {
   dense?: boolean;
 };
 
+type PlainRowWay =
+  | {
+      href: Route;
+      /** `from-md` where a phone's row ends in its value, a word in its tone, with no room to spare for an arrow. */
+      arrow?: 'always' | 'from-md';
+    }
+  | { href?: undefined; arrow?: never };
+
 const valueTones = {
   strong: 'font-bold',
   quiet: 'text-fg-muted',
@@ -96,16 +104,20 @@ const heightOf = ({ note, dense }: Pick<PlainRowParts, 'note' | 'dense'>) =>
 
 export function PlainRow({
   href,
+  arrow = 'always',
   tone,
   ...parts
-}: PlainRowParts & { href?: Route; tone?: 'danger' }) {
+}: PlainRowParts & PlainRowWay & { tone?: 'danger' }) {
   const look = `${row} ${heightOf(parts)} ${tone === 'danger' ? 'text-fg-danger' : ''}`;
   return (
     <li>
       {href ? (
         <Link href={href} className={`${look} rounded-control focus-visible:focus-ring`}>
           <Parts {...parts} />
-          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
+          <ChevronRight
+            aria-hidden="true"
+            className={`size-5 shrink-0 text-fg-muted ${arrow === 'from-md' ? 'max-md:hidden' : ''}`}
+          />
         </Link>
       ) : (
         <div className={look}>

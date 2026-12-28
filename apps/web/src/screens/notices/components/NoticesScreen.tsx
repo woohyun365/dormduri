@@ -21,8 +21,8 @@ import { NoticeRows } from './NoticeRows';
 /** Reading the next page: not asked, running, or failed (the button asks again). */
 export type MoreRead = 'idle' | 'pending' | 'failed';
 
-// The notices (/notices), public (Owner OUX-Q13): newest first, a kind filter on top, twenty at a time and more under
-// the list. A row opens the notice. A member sees it in frame A, someone not logged in in one column with a login link.
+// The notices (/notices), public (Owner OUX-Q13): newest first under their months, a kind filter on top, twenty at a time
+// and more under the list. A row opens the notice. A member sees it in frame A, someone not logged in in one column with a login link.
 // Over the bar the revision line of the landing and the arrival screen, when a legal document has a version announced
 // (Owner NCR-Q11); the notice band under the bar is the layout's.
 export function NoticesScreen({
@@ -81,12 +81,14 @@ export function NoticesScreen({
             <Pages key={listed} page={notices.value} more={more} onMore={onMore} />
           ) : listed === null ? (
             <EmptyState
+              plain
               icon={Megaphone}
               title={noticesCopy.empty.title}
               description={noticesCopy.empty.detail}
             />
           ) : (
             <EmptyState
+              plain
               icon={Megaphone}
               title={noticesCopy.emptyKind.title}
               description={noticesCopy.emptyKind.detail}
@@ -109,8 +111,8 @@ function Pages({ page, more, onMore }: { page: NoticePage; more: MoreRead; onMor
   const { listRef, onAsk } = useNextRowFocus(page.hasMore, more);
   const pending = more === 'pending';
   return (
-    <div className="flex flex-col gap-4">
-      <div ref={listRef}>
+    <div className="flex flex-col gap-6">
+      <div ref={listRef} className="flex flex-col gap-9 pt-2">
         <NoticeRows rows={page.rows} />
       </div>
       {more === 'failed' ? (

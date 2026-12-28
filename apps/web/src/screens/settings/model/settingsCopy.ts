@@ -117,8 +117,11 @@ export const nicknameCopy = {
 export const meCopy = {
   title: '내 정보',
   load: loadCopy('프로필을'),
-  profileLink: '내 프로필',
+  profileLink: '프로필 보기',
+  /** How many the member blocked, of a list read twenty at a time. */
+  blocked: (count: number, more: boolean) => (more ? `${count}명 이상` : `${count}명`),
   request: '내 정보 열람·정정 요청',
+  /** For a screen reader. */
   requestNote: '고객센터 문의로 접수해요.',
 } as const;
 

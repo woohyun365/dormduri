@@ -7,7 +7,7 @@ import {
   inlineLink,
   primaryButton,
   quietButton,
-  secondaryButton,
+  secondaryAnswer,
 } from '@/screens/ui/controls/buttons';
 import { noticePath } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
@@ -138,7 +138,7 @@ export function NoticeWindow({
               <button
                 type="button"
                 onClick={() => setIndex((current) => current - 1)}
-                className={secondaryButton}
+                className={secondaryAnswer}
               >
                 {copy.previous}
               </button>

@@ -42,7 +42,7 @@ const barIcons: Partial<Record<ActivityPageName, 'notifications' | 'support' | '
 // other pages stand alone in one column. Someone not logged in (the notices, the help center home, Owner OUX-Q13) gets one
 // column and a login link in the bar that asks to come back to this page. The login follows that only for a page whose
 // root is in LOGIN_RETURN_PATH_ROOTS (screens/auth) and goes to the arrival screen otherwise, so the PR that opens such a
-// page without a login adds its root there. A suspended or banned member gets the restricted page's frame, whose way back
+// page without a login adds its root there. Its parts have no boxes, so it stands on white (Owner 2026-12-28). A suspended or banned member gets the restricted page's frame, whose way back
 // is the restriction (AU-R164): no menu, no list beside it and no action over it. The bands are functions, so the screen
 // that gives one is a client component as well.
 export function ActivityPage({
@@ -86,7 +86,7 @@ export function ActivityPage({
   const frame = !viewer.signedIn
     ? ({
         ...everyones,
-        layout: 'single',
+        layout: 'reading',
         back: typeof back === 'object' ? back : false,
         barActions: (
           <Link href={serviceRoute(loginThenPath(viewer.returnTo))} className={quietButton}>
@@ -95,7 +95,7 @@ export function ActivityPage({
         ),
       } as const)
     : restricted
-      ? restrictedFrame(restricted)
+      ? ({ ...restrictedFrame(restricted), layout: 'reading' } as const)
       : ({
           ...everyones,
           layout: menu ? 'menu' : 'reading',
@@ -109,7 +109,7 @@ export function ActivityPage({
     <ServicePage
       {...frame}
       palette={palette}
-      ground={current === 'notifications' ? 'plain' : undefined}
+      ground="plain"
       topNotice={topNotice}
       title={title}
       titleSize={titleSize}

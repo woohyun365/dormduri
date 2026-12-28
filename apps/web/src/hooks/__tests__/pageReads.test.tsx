@@ -485,7 +485,7 @@ describe('a page while it is read', () => {
 
   it('opens the rows of the hub after a read that failed', () => {
     render(pages['the hub']!.failed!);
-    expect(screen.getByRole('link', { name: /내 프로필/ })).toBeVisible();
+    expect(screen.getByRole('link', { name: '프로필 보기' })).toBeVisible();
   });
 
   // The page's own read and one beside it alike: a reader who does not see the bars hears that something is read, that it

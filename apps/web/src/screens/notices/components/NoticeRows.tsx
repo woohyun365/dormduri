@@ -1,49 +1,71 @@
-import { StatusBadge } from '@/screens/ui/feedback';
-import { ItemList, ItemRow } from '@/screens/ui/list';
+import type { NoticeSeverity } from '@repo/shared/notices';
+import Link from 'next/link';
+import { StatusWord } from '@/screens/ui/feedback';
+import { PaneList, PaneRow } from '@/screens/ui/list';
 import { noticePath } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
-import { maintenanceTime, noticeSeverityLabels, noticesCopy } from '../model/noticeCopy';
-import { noticeTone, type NoticeRow } from '../model/noticeRows';
-import { noticeIcons } from './noticeLook';
+import { noticeSeverityLabels, noticesCopy } from '../model/noticeCopy';
+import { byMonth, noticeTone, type ListedNotice } from '../model/noticeRows';
 
-// The notices' rows, each opening its notice. Beside a notice (compact, from 2xl) a row keeps its kind and day but not
-// its summary, and the open notice's row is marked.
-export function NoticeRows({
-  rows,
-  currentId,
-  compact = false,
+/** A notice's kind in its tone and the day it was published, in the list and over its text. */
+export function KindAndDay({
+  severity,
+  publishedAt,
 }: {
-  rows: readonly NoticeRow[];
-  currentId?: string;
-  compact?: boolean;
+  severity: NoticeSeverity;
+  publishedAt: string;
 }) {
   return (
-    <ItemList label={noticesCopy.title}>
+    <span className="text-body-sm text-fg-muted">
+      <StatusWord tone={noticeTone(severity)}>{noticeSeverityLabels[severity]}</StatusWord>
+      {` · ${publishedAt}`}
+    </span>
+  );
+}
+
+// The notices under the months they were published in (Owner 2026-12-28), a line between two of them and no box. A row
+// opens its notice.
+export function NoticeRows({ rows }: { rows: readonly ListedNotice[] }) {
+  return byMonth(rows).map(({ month, rows: listed }) => (
+    <section key={month} className="flex flex-col gap-2">
+      <h2 className="text-title-3 font-bold">{month}</h2>
+      <ul aria-label={month} className="flex flex-col">
+        {listed.map((row) => (
+          <li key={row.id} className="border-b border-stroke-subtle">
+            <Link
+              href={serviceRoute(noticePath(row.id))}
+              className="flex flex-col gap-1 rounded-control py-4.5 break-keep focus-visible:focus-ring"
+            >
+              <KindAndDay severity={row.severity} publishedAt={row.publishedAt} />
+              <span className="text-body font-bold wrap-anywhere">{row.title}</span>
+              <span className="text-body-sm wrap-anywhere text-fg-muted">{row.summary}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
+}
+
+/** The notices beside an open one, from 2xl: the open one's row is marked. */
+export function NoticePaneRows({
+  rows,
+  currentId,
+}: {
+  rows: readonly ListedNotice[];
+  currentId?: string;
+}) {
+  return (
+    <PaneList label={noticesCopy.title}>
       {rows.map((row) => (
-        <ItemRow
+        <PaneRow
           key={row.id}
           href={serviceRoute(noticePath(row.id))}
           current={row.id === currentId}
-          icon={compact ? undefined : noticeIcons[row.severity]}
           title={row.title}
-          description={compact ? undefined : row.summary}
-          meta={
-            <>
-              {row.maintenance && !compact ? (
-                <span className="block">{maintenanceTime(row.maintenance)}</span>
-              ) : null}
-              {row.until ? `${row.publishedAt} · ${noticesCopy.until(row.until)}` : row.publishedAt}
-            </>
-          }
-          trailing={
-            row.severity === 'INFO' ? undefined : (
-              <StatusBadge tone={noticeTone(row.severity)}>
-                {noticeSeverityLabels[row.severity]}
-              </StatusBadge>
-            )
-          }
+          note={<KindAndDay severity={row.severity} publishedAt={row.publishedAt} />}
         />
       ))}
-    </ItemList>
+    </PaneList>
   );
 }
