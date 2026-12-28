@@ -16,4 +16,8 @@ export class AuthActorContextResolver {
     }
     return this.currentSessionQuery.resolveCurrentUserContext(token);
   }
+
+  confirmRenewal(token: string | null): Promise<void> {
+    return this.currentSessionQuery.confirmRenewal(token);
+  }
 }

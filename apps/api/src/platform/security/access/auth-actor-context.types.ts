@@ -23,6 +23,8 @@ export interface ResolvedAuthActorContext extends AuthenticatedUserContext {
   accountKind: UserAccountKind;
   /** The member owes reconsent; the guard lets only reconsent-allowed routes through (AU-R156). */
   reconsentRequired: boolean;
+  /** Set while the access token of the latest renewal was not used yet; the guard stores its first use (AU-R85). */
+  renewalUnconfirmed?: true;
 }
 
 export interface AuthenticatedRequest {

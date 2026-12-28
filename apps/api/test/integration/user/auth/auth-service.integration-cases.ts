@@ -3,6 +3,7 @@ import { resolveIntegrationCaseOwners } from '#api-test/integration/_support/int
 import { hash as argonHash } from '@node-rs/argon2';
 import { createHash } from 'node:crypto';
 import { AuthRegistrationUseCases } from '#user/account-lifecycle/registration/auth-registration-use-cases.service.js';
+import { AuthActorContextResolver } from '#user/auth/application/auth-actor-context.resolver.js';
 import { AuthService } from '#user/auth/application/auth.service.js';
 import { hashVerificationGrant } from '#user/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
@@ -126,7 +127,7 @@ export function registerAuthServiceCases(
 
     if (owners.has('sessions')) {
       it.each([2, 5, 10])(
-        '동일 renewal token의 동시 %i개 갱신은 한 요청만 성공하고 나머지는 stale로 수렴한다',
+        '동일 renewal token의 동시 %i개 갱신은 모두 같은 새 token을 받는다',
         async (concurrency) => {
           const email = `renewal-race-${concurrency}@kangwon.ac.kr`;
           const emailNormalized = email.toLowerCase();
@@ -165,12 +166,13 @@ export function registerAuthServiceCases(
             Array.from({ length: concurrency }, () => authService().renewSession(renewalToken)),
           );
 
-          expect(results.filter((result) => result.success)).toHaveLength(1);
-          expect(
-            results.filter(
-              (result) => !result.success && result.code === 'AUTH_SESSION_RENEWAL_STALE',
-            ),
-          ).toHaveLength(concurrency - 1);
+          expect(results.filter((result) => result.success)).toHaveLength(concurrency);
+          expect(new Set(results.map((result) => result.success && result.renewalToken)).size).toBe(
+            1,
+          );
+          expect(new Set(results.map((result) => result.success && result.accessToken)).size).toBe(
+            1,
+          );
 
           const session = await suite.prisma.authSession.findFirstOrThrow({
             where: { userId: `renewal-race-user-${concurrency}` },
@@ -217,6 +219,8 @@ export function registerAuthServiceCases(
         const rotatedSession = await suite.prisma.authSession.findFirstOrThrow({
           where: { userId: 'renewal-reuse-user' },
         });
+        const usedToken = firstRenewal.success ? (firstRenewal.accessToken ?? null) : null;
+        await suite.app.get(AuthActorContextResolver).confirmRenewal(usedToken);
         await suite.prisma.authSession.update({
           where: { id: rotatedSession.id },
           data: {

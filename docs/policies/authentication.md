@@ -72,17 +72,17 @@
 
 ### Auth 상태 / 정책 matrix
 
-| 상태 축                                                       | 정책                                                                                                                                 |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **AU-R39** email verified/unverified                          | verified 전 protected API는 거부한다. signup/reset verification public API는 neutral response와 throttling을 적용한다                |
-| **AU-R40** ACTIVE/SUSPENDED/BANNED, 탈퇴 시각                 | 탈퇴는 없는 계정. SUSPENDED·BANNED는 맞는 비밀번호에 제한된 session만 받고 AU-R164의 route만 씀. 틀린 비밀번호는 다른 계정과 같은 답 |
-| **AU-R41** login allowed/lockout/throttled                    | account lockout은 Postgres 기준이고 IP burst/sustained throttle은 별도 guard다. Hash global guard는 capacity metric gate를 둔다      |
-| **AU-R42** password reset requested/verified/consumed/expired | reset code/proof는 single-use, expiry/consume race-safe, neutral response를 유지한다                                                 |
-| **AU-R43** rememberMe on/off                                  | on은 7일 persistent renewal, off는 24시간 absolute TTL + browser-session renewal cookie를 사용한다. access token은 모두 15분         |
-| **AU-R44** session active/revoked/expired                     | revoked/expired는 DB gate에서 fail-closed. logout current, reset/delete/logout-all은 all-session revoke 정책을 따른다                |
-| **AU-R45** refresh/renew token valid/previous/reused          | current token은 rotate한다. 직전 token은 8초 동안 stale로 분류하고, 그 밖의 old token은 suspected reuse + family revoke 대상이다     |
-| **AU-R46** access token current/expired/legacy JWT            | current opaque token hash만 통과. `sessionTokenExpiresAt` 만료, revoked/탈퇴, legacy JWT-like token은 fail-closed. 정지는 AU-R164    |
-| **AU-R47** public/optional/protected API                      | route metadata로 분류한다. protected는 actor context 필수, optional은 actor context nullable                                         |
+| 상태 축                                                       | 정책                                                                                                                                                                                                               |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **AU-R39** email verified/unverified                          | verified 전 protected API는 거부한다. signup/reset verification public API는 neutral response와 throttling을 적용한다                                                                                              |
+| **AU-R40** ACTIVE/SUSPENDED/BANNED, 탈퇴 시각                 | 탈퇴는 없는 계정. SUSPENDED·BANNED는 맞는 비밀번호에 제한된 session만 받고 AU-R164의 route만 씀. 틀린 비밀번호는 다른 계정과 같은 답                                                                               |
+| **AU-R41** login allowed/lockout/throttled                    | account lockout은 Postgres 기준이고 IP burst/sustained throttle은 별도 guard다. Hash global guard는 capacity metric gate를 둔다                                                                                    |
+| **AU-R42** password reset requested/verified/consumed/expired | reset code/proof는 single-use, expiry/consume race-safe, neutral response를 유지한다                                                                                                                               |
+| **AU-R43** rememberMe on/off                                  | on은 7일 persistent renewal, off는 24시간 absolute TTL + browser-session renewal cookie를 사용한다. access token은 모두 15분                                                                                       |
+| **AU-R44** session active/revoked/expired                     | revoked/expired는 DB gate에서 fail-closed. logout current, reset/delete/logout-all은 all-session revoke 정책을 따른다                                                                                              |
+| **AU-R45** refresh/renew token valid/previous/reused          | current token은 rotate한다. 새 token이 아직 쓰이지 않았으면 직전 token에 같은 새 token을 다시 준다. 쓰인 뒤의 직전 token은 8초 동안 stale로 분류하고, 그 밖의 old token은 suspected reuse + family revoke 대상이다 |
+| **AU-R46** access token current/expired/legacy JWT            | current opaque token hash만 통과. `sessionTokenExpiresAt` 만료, revoked/탈퇴, legacy JWT-like token은 fail-closed. 정지는 AU-R164                                                                                  |
+| **AU-R47** public/optional/protected API                      | route metadata로 분류한다. protected는 actor context 필수, optional은 actor context nullable                                                                                                                       |
 
 ### Public / optional / protected API inventory baseline
 
@@ -98,7 +98,7 @@
 
 - **AU-R53** Web BFF `apps/web/src/app/api/auth/__tests__/shared.test.ts`는 Remember Me persistent cookie가 7일 session/token family TTL을 따르는지 검증한다.
 - **AU-R54** session dependency 장애는 browser `unavailable`로 유지되고 cookie clear 또는 login redirect를 일으키지 않아야 한다.
-- **AU-R55** 동일 renewal token의 동시 요청은 하나만 성공하고 나머지는 8초 grace 안에서 stale로 수렴하며 session family를 revoke하지 않아야 한다.
+- **AU-R55** 동일 renewal token의 동시 요청은 모두 같은 새 token을 받으며 session family를 revoke하지 않아야 한다.
 - **AU-R56** `rememberMe=false`도 renewal token을 발급하되 access/renewal cookie에 `Max-Age`를 두지 않아 browser-session cookie로 유지한다.
 - **AU-R57** missing/deleted/incomplete account login은 canonical dummy hash verify를 수행해야 한다.
 - **AU-R58** Login network throttle은 계정 잠금과 분리한다. Trusted proxy topology로 산출된 IP 기준 30회/1분 burst와 120회/10분 sustained bucket을 적용하며, 정상 shared-IP 20명 burst는 허용 범위다.
@@ -150,7 +150,7 @@
 - **AU-R71** `rememberMe=false`도 renewal token을 발급한다. DB session absolute TTL은 24시간이며 access/renewal cookie는 `Max-Age` 없는 browser-session cookie로 둔다.
 - **AU-R72** `rememberMe=true`는 7일 `AuthSession` absolute TTL과 renewal httpOnly cookie를 사용한다. Web BFF는 access token과 renewal token을 서로 다른 cookie로 저장한다.
 - **AU-R73** `POST /auth/renew-session`은 current renewal token을 rotate하고 새 access token과 다음 renewal token을 반환한다.
-- **AU-R74** rotation 직전 renewal token은 8초 grace 동안 `AUTH_SESSION_RENEWAL_STALE`과 retry delay를 반환하며 cookie를 변경하거나 session을 revoke하지 않는다. grace를 벗어난 old/unknown token만 suspected reuse로 보고 session family를 revoke한다.
+- **AU-R74** rotation 직전 renewal token은 새 token이 아직 쓰이지 않았으면 같은 새 token을 다시 받는다. 새 token이 처음 쓰인 때부터 8초 grace 동안에는 `AUTH_SESSION_RENEWAL_STALE`과 retry delay를 반환하며 cookie를 변경하거나 session을 revoke하지 않는다. grace를 벗어난 old/unknown token만 suspected reuse로 보고 session family를 revoke한다.
 - **AU-R75** renewal rotation은 serializable transaction 안에서 current `refreshTokenHash`, `revokedAt`, `expiresAt`, `rememberMe` 조건부 update로 처리한다. logout/reset/delete가 먼저 session을 revoke하면 renewal은 fail-closed로 실패한다.
 - **AU-R76** Browser bootstrap은 side effect를 숨긴 GET 대신 `POST /api/auth/session/resolve`를 사용한다. BFF는 access cookie 검증 실패와 renewal cookie 존재 여부를 구분해 `/auth/renew-session` 후 API `/auth/session`을 재조회한다.
   - Web은 접속 확인이 답하기 전에, 같은 탭이 마지막으로 로그인을 확인한 뒤 15분 안에 읽은 그 회원의 값을 먼저 보일 수 있다. 확인과 읽기는 화면을 열 때마다 그대로 하고, 화면 이동과 접근 허용은 그 답으로만 정한다. 이 값은 탭의 메모리에만 두고, 로그아웃, 탈퇴, 다른 계정, 접속 끝남, 정지, 재동의 필요, 다른 탭의 로그인·로그아웃에서 지운다. 이용 제한 화면과 조치 상세, 이의 결정은 먼저 보이지 않는다.
@@ -165,7 +165,7 @@
 - **AU-R82** Access transport는 short JWT bridge가 아니라 opaque access/session token이다. token 값은 `v1.<sessionId>.<random>` 형식의 bearer secret이며, client는 token 내용을 해석하지 않는다.
 - **AU-R83** DB에는 raw access token을 저장하지 않고 `AuthSession.sessionTokenHash`만 저장한다. `sessionTokenHash`는 unique/point lookup authority이며, `sessionTokenExpiresAt`은 short access token TTL(15분)을 소유한다.
 - **AU-R84** `AuthSession.expiresAt`은 session/renewal family absolute TTL이다. `rememberMe=false`는 24시간 absolute TTL과 browser-session renewal cookie를 사용하고, `rememberMe=true`는 7일 absolute TTL과 persistent renewal cookie를 사용한다. access token은 두 경우 모두 15분이며 access cookie는 `Max-Age`가 없는 session cookie로 유지하고 renewal rotation으로 복구한다.
-- **AU-R85** Renewal rotation은 현재 hash를 `previousRefreshTokenHash`로 이동하고 DB clock 기준 8초 뒤를 유예의 끝(`previousRefreshTokenValidUntil`)으로 둔다. 이 hash는 다음 rotation이 덮어쓸 때까지 남고, 유예가 끝난 뒤에는 로그아웃의 증명(AU-R106)으로만 쓴다. 이 구간의 직전 token은 정상 multi-tab 경쟁으로 보고 stale 응답만 반환하며 session을 폐기하지 않는다. Grace가 끝난 직전 token과 그 밖의 unknown token은 reuse로 분류해 session family를 revoke한다.
+- **AU-R85** Renewal rotation은 현재 hash를 `previousRefreshTokenHash`로 이동하고 새 token을 다시 만드는 재료(`renewalSeed`)를 함께 둔다. 재료는 새 token이 로그인이 필요한 요청이나 다음 갱신에 쓰이면 지우거나 새 것으로 바꾸고, token 원문은 두지 않는다. 새 token이 쓰이기 전의 직전 token에는 같은 새 token을 다시 준다(AU-R45). 유예의 끝(`previousRefreshTokenValidUntil`)은 DB clock 기준 8초 뒤로 두고, 새 token이 처음 쓰이면 그때부터 8초 뒤로 다시 둔다. 새 token이 쓰인 뒤에는 유예 안의 직전 token을 정상 multi-tab 경쟁으로 보고 stale 응답만 반환하며 session을 폐기하지 않고, 유예가 끝난 직전 token은 reuse로 분류해 session family를 revoke한다. 그 밖의 unknown token은 새 token이 쓰였는지와 상관없이 reuse로 분류해 session family를 revoke한다. 직전 hash는 다음 rotation이 덮어쓸 때까지 남고, 새 token이 쓰이고 유예가 끝난 뒤에는 로그아웃의 증명(AU-R106)으로만 쓴다.
 - **AU-R86** Browser는 stale 응답에서 cookie를 변경하지 않고 짧은 backoff 후 session resolve를 한 번만 재시도한다. 재시도도 stale이거나 dependency를 확인할 수 없으면 기존 cookie를 보존한 `unavailable`로 수렴한다.
 - **AU-R87** 요청 인증은 `JwtService`/`JWT_SECRET`/JWT `sid` payload에 의존하지 않는다. `getSession`, `@CurrentUser()` guard, logout current, 실시간 연결 ticket 발급(`POST /api/realtime/tickets`) 등 access-token entrypoint는 opaque token hash lookup을 공유한다.
 - **AU-R88** old JWT-like access token은 grace window 없이 reject한다. 기존 active session row는 유지하지만 `sessionTokenHash`가 없는 access-only request는 재로그인이 필요하다. Remember Me renewal cookie가 있으면 renewal endpoint가 새 opaque access token으로 복구한다.
@@ -397,3 +397,4 @@
 | 2026-12-27 | 함께 쓰는 주소에 맞는 값을 따로 두는 공개 읽기에 공지 상세를 더했다(`AU-R165`, Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                                                                            | #1574                           |
 | 2026-12-27 | `AU-R76`에 다시 연 화면이 접속 확인 전에 앞에 읽은 회원의 값을 먼저 보일 수 있는 때와 지우는 때를 더했다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                                                  | #1563                           |
 | 2026-12-27 | `AU-R159`에 바꾸는 사이 등록한 주소가 지워지면 동의하고 code를 다시 받은 뒤에만 등록하고, 동의했는지를 code에 남긴다는 규칙을 더했다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                      | #1583                           |
+| 2026-12-28 | 새 token이 아직 쓰이지 않았으면 직전 renewal token에 같은 새 token을 다시 주도록 `AU-R45`·`AU-R55`·`AU-R74`·`AU-R85`를 고쳤다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                             | #1605                           |

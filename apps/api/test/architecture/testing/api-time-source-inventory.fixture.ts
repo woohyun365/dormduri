@@ -119,6 +119,12 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'session TTL values are calculated from PrismaService.getDatabaseNow() issued/database time.',
   }),
   entry({
+    path: 'src/user/auth/sessions/current-session.query.ts',
+    owner: 'user/auth/sessions',
+    category: 'date-arithmetic',
+    rationale: 'the grace after the first use of renewed tokens is calculated from databaseNow.',
+  }),
+  entry({
     path: 'src/user/auth/sessions/renew-session.command.ts',
     owner: 'user/auth/sessions',
     category: 'date-arithmetic',

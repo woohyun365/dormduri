@@ -5,7 +5,7 @@ import {
   type DomainMetricsPort,
 } from '#platform/observability/metrics/domain-metrics.port.js';
 
-export type AuthSessionRenewalOutcome = 'renewed' | 'required' | 'reused' | 'stale';
+export type AuthSessionRenewalOutcome = 'renewed' | 'recovered' | 'required' | 'reused' | 'stale';
 
 @Injectable()
 export class AuthSessionMetricsService {
