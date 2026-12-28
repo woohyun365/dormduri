@@ -878,6 +878,7 @@ AuthSession,sessionTokenExpiresAt,operational
 AuthSession,refreshTokenHash,secret
 AuthSession,previousRefreshTokenHash,secret
 AuthSession,previousRefreshTokenValidUntil,operational
+AuthSession,renewalSeed,secret
 AuthSession,expiresAt,operational
 AuthSession,revokedAt,operational
 AuthSession,clientKind,operational

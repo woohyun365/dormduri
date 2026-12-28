@@ -317,6 +317,7 @@ describe('AuthSessionService', () => {
             refreshTokenHash: string;
             sessionTokenHash: string;
             sessionTokenExpiresAt: Date;
+            renewalSeed: string;
           };
         },
       ]
@@ -342,6 +343,10 @@ describe('AuthSessionService', () => {
     expect(rotationCall[0].data.sessionTokenHash).toBe(
       hashTokenForTest(renewalResult.accessToken ?? ''),
     );
+    expect(rotationCall[0].data.renewalSeed).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    for (const token of [renewalResult.accessToken, renewalResult.renewalToken]) {
+      expect(JSON.stringify(rotationCall[0].data)).not.toContain(token?.split('.')[2]);
+    }
     expect(rotationCall[0].data.sessionTokenExpiresAt).toEqual(
       new Date('2026-04-23T00:15:00.000Z'),
     );

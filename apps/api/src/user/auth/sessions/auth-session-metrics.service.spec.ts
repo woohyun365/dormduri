@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthSessionMetricsService } from './auth-session-metrics.service.js';
 
 describe('AuthSessionMetricsService', () => {
-  it.each(['renewed', 'required', 'reused', 'stale'] as const)(
+  it.each(['renewed', 'recovered', 'required', 'reused', 'stale'] as const)(
     'renewal %s 결과를 bounded outcome으로 기록한다',
     (outcome) => {
       const incrementCounter = vi.fn();
