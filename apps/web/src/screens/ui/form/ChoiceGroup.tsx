@@ -66,7 +66,7 @@ export function ChoiceGroup<Value extends string>({
         {options.map((option, at) => (
           <label
             key={option.value}
-            className={`flex min-h-target-primary flex-1 cursor-pointer items-center gap-2 rounded-control border bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium ${error ? 'border-danger-stroke' : 'border-stroke-neutral'}`}
+            className={`flex min-h-target-primary flex-1 cursor-pointer items-center gap-2 rounded-control border bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium ${error ? 'border-danger-stroke focus-on-danger' : 'border-stroke-neutral'}`}
           >
             <input
               ref={at === 0 ? firstRef : undefined}

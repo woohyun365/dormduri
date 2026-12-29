@@ -15,8 +15,8 @@
   outline-offset: calc(var(--focus-ring-width) * -1);
 }
 
-/* The focus of a field drawn as one line whose line already has another color (danger): a second line right under it. A
-   forced color drops the shadow, so the field keeps an outline there (outline-hidden). */
+/* The focus of a field drawn as one line whose line already has another color (danger): the line gets thicker, in the
+   color of focus-on-danger. A forced color drops the shadow, so the field keeps an outline there (outline-hidden). */
 @utility focus-line {
   box-shadow: 0 var(--focus-ring-width) 0 0 var(--band-focus-color, var(--color-stroke-focus));
 }
@@ -29,6 +29,12 @@
 
 @utility focus-on-media {
   --band-focus-color: var(--color-fg-on-media);
+}
+
+/* A field whose answer is wrong: its focus has the color of its edge, so red and blue lines never stand together
+   (Owner 2026-12-29). */
+@utility focus-on-danger {
+  --band-focus-color: var(--color-danger-stroke);
 }
 
 /* Scroll entrance. A script marks a section pending only when motion is allowed; the pending state

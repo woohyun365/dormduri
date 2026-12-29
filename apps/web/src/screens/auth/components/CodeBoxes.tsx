@@ -6,9 +6,9 @@ const places = Array.from({ length: EMAIL_CODE_LENGTH }, (_, at) => at);
 
 // The code as one large box to a digit. One real field lies clear over the boxes, so paste, the phone's code suggestion
 // and deleting work as in any field; the boxes only draw what it holds. The box the next digit goes to takes the focus
-// color. While the code is wrong all of them are in the danger color, and that box has the focus line under its own, as a
-// line field does (screens/ui/form/FormField). While a code is checked the field is read-only and not
-// off, so a phone keeps its keyboard for another try.
+// color. While the code is wrong all of them are in the danger color and that box has a thicker line of the same; the next
+// digit typed takes the danger color away (Owner 2026-12-29: never two colors at once). While a code is checked the field
+// is read-only and not off, so a phone keeps its keyboard for another try.
 export function CodeBoxes({
   id,
   label,
@@ -32,7 +32,7 @@ export function CodeBoxes({
 }) {
   const errorId = `${id}-error`;
   const next = Math.min(value.length, EMAIL_CODE_LENGTH - 1);
-  const nextBox = `${error ? 'group-focus-within/code:focus-line' : 'group-focus-within/code:border-stroke-focus'} forced-colors:group-focus-within/code:border-b-4`;
+  const nextBox = `${error ? 'focus-on-danger group-focus-within/code:focus-line' : 'group-focus-within/code:border-stroke-focus'} forced-colors:group-focus-within/code:border-b-4`;
   return (
     <div className="flex flex-col gap-2">
       <div className="group/code relative">

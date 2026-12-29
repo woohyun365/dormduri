@@ -6,8 +6,8 @@ import { passwordVisibilityCopy } from '../model/formCopy';
 
 // A labeled text field the auth and account forms share: medium-weight label, one-pixel edge,
 // control radius. Focus is one edge: the border takes the focus color and the ring sits on it with no gap, so
-// the field never reads as a gray line inside a blue one (Owner 2026-12-09); an invalid field keeps its danger
-// border under the ring. The error or passed check is an icon and words under the field, tied to it with
+// the field never reads as a gray line inside a blue one (Owner 2026-12-09); an invalid field's border and ring are
+// both the danger color, never red and blue together (Owner 2026-12-29). The error or passed check is an icon and words under the field, tied to it with
 // aria-describedby. A password field has a show/hide button and the attributes password managers read
 // (autocomplete, no autocapitalize or spellcheck); it never blocks paste. The height is each field's own: with a
 // min-height here, the several-line box's own (TextAreaField) would lose to it by its place in the stylesheet.
@@ -17,7 +17,7 @@ export const fieldControl =
 // The looks of a one-line field. `tall` is the settings' pages' (Owner 2026-12-29): a faint face with no edge on a white
 // page, under a label that is always there; it has an edge only when it is focused or invalid, and in forced colors.
 // `line` is for a page that asks one thing: large words on a line, which takes the focus color instead of a ring, and
-// room for the control at its end. Its invalid line keeps the danger color, so a second line under it says the focus there.
+// room for the control at its end. Its invalid line keeps the danger color and gets thicker with the focus.
 export type FieldLook = 'box' | 'tall' | 'line';
 
 export const fieldLooks: Record<FieldLook, string> = {
@@ -28,7 +28,7 @@ export const fieldLooks: Record<FieldLook, string> = {
 
 export const fieldEdge = {
   normal: 'border-stroke-neutral focus-visible:border-stroke-focus',
-  invalid: 'border-danger-stroke',
+  invalid: 'border-danger-stroke focus-on-danger',
 };
 
 // The hidden outline of a line's focus still shows in forced colors, where every edge has one color.
