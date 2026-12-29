@@ -230,6 +230,24 @@ describe('the notification inbox', () => {
     expect(feed.refreshCount).toHaveBeenCalledOnce();
   });
 
+  it('reads the count again when a mark fails after the member left the list', async () => {
+    const mark = Promise.withResolvers<ReturnType<typeof refused>>();
+    stubBff({
+      [LIST]: [page([replied('a', 1)])],
+      'POST /api/notifications/a/read': [mark.promise],
+    });
+    const feed = fakeFeed(1);
+    const { unmount } = render(<NotificationsPageClient />, { wrapper: feed.wrapper });
+    const pressed = await row(/질문 a/);
+    await waitFor(() => expect(feed.listening()).toBe(2));
+
+    fireEvent.click(pressed);
+    unmount();
+    expect(feed.refreshCount).not.toHaveBeenCalled();
+    await act(async () => mark.resolve(refused(503, 'X')));
+    expect(feed.refreshCount).toHaveBeenCalledOnce();
+  });
+
   it('reads the unread list from the service when its tab is opened, and again each time', async () => {
     const calls = stubBff({
       [LIST]: [page([replied('a', 2, at(3)), replied('b', 1)])],

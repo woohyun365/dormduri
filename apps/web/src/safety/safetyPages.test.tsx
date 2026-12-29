@@ -404,6 +404,25 @@ describe('the block list', () => {
     expect(screen.queryByText(words)).toBeNull();
   });
 
+  it.each([
+    ['취소', () => fireEvent.click(within(question()).getByRole('button', { name: '취소' }))],
+    ['Esc', () => fireEvent(question(), new Event('cancel', { cancelable: true }))],
+  ])(
+    'gives the focus back to the pressed row when %s puts the question away',
+    async (_how, leave) => {
+      const calls = stubBff({ [LIST]: [blocks([block('a'), block('b')])] });
+      render(<BlocksPageClient />);
+      const pressed = await row('회원 b');
+      act(() => pressed.focus());
+      fireEvent.click(pressed);
+      expect(within(question()).getByRole('button', { name: '취소' })).toHaveFocus();
+      leave();
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(pressed).toHaveFocus();
+      expect(calls).toHaveLength(1);
+    },
+  );
+
   it('runs one unblocking at a time', async () => {
     const running = Promise.withResolvers<ReturnType<typeof unblocked>>();
     const calls = stubBff({

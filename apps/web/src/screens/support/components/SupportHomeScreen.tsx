@@ -21,6 +21,9 @@ import { WaysToWrite } from './WaysToWrite';
 const ALL_ROWS = 11;
 const TOPIC_ROWS = 2;
 
+const searchResult = (count: number) =>
+  count > 0 ? faqCopy.found(count) : `${faqCopy.none.title}. ${faqCopy.none.detail}`;
+
 // The help center (/support, /support/faq?category= and /support/faq/[id]), in the order of Toss' help center (Owner
 // 2026-12-28): the search, the topics, the questions opening in place and, when none answered, the way to write. It opens
 // without a login (Owner OUX-Q13). A question's own address (Owner OUX-Q28) opens its topic with that question open and in
@@ -104,18 +107,17 @@ export function SupportHomeScreen({
                   detail={faqCopy.questionMissing.detail}
                 />
               ) : null}
+              {/* Always there, so what the search found, or that it found nothing, is a change to it and is read out. */}
               <p role="status" className="sr-only">
-                {searching && shown.length > 0 ? faqCopy.found(shown.length) : ''}
+                {searching ? searchResult(shown.length) : ''}
               </p>
               {shown.length === 0 ? (
-                <div role={searching ? 'status' : undefined}>
-                  <EmptyState
-                    plain
-                    icon={searching ? SearchX : CircleHelp}
-                    title={empty.title}
-                    description={empty.detail}
-                  />
-                </div>
+                <EmptyState
+                  plain
+                  icon={searching ? SearchX : CircleHelp}
+                  title={empty.title}
+                  description={empty.detail}
+                />
               ) : (
                 <FaqList items={shown} openId={openId} onOpen={setPicked} />
               )}
