@@ -26,6 +26,8 @@ export const fieldLooks: Record<FieldLook, string> = {
   line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted',
 };
 
+const eyeSizes: Record<FieldLook, string> = { box: 'size-4', tall: 'size-5', line: 'size-5.5' };
+
 export const fieldEdge = {
   normal: 'border-stroke-neutral focus-visible:border-stroke-focus',
   invalid: 'border-danger-stroke focus-on-danger',
@@ -103,7 +105,7 @@ export function FormField({
     .join(' ');
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col ${look === 'line' ? 'gap-3' : 'gap-2'}`}>
       <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}>
         {label}
       </label>
@@ -135,12 +137,12 @@ export function FormField({
               aria-label={shown ? passwordVisibilityCopy.hide : passwordVisibilityCopy.show}
               onClick={() => setShown((current) => !current)}
               disabled={disabled}
-              className={`absolute top-1/2 ${look === 'line' ? '-right-2.5' : 'right-1'} flex size-10 -translate-y-1/2 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring`}
+              className={`absolute top-1/2 ${look === 'line' ? '-right-2.25' : 'right-1'} flex size-10 -translate-y-1/2 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring`}
             >
               {shown ? (
-                <EyeOff aria-hidden="true" className={look === 'box' ? 'size-4' : 'size-5'} />
+                <EyeOff aria-hidden="true" className={eyeSizes[look]} />
               ) : (
-                <Eye aria-hidden="true" className={look === 'box' ? 'size-4' : 'size-5'} />
+                <Eye aria-hidden="true" className={eyeSizes[look]} />
               )}
             </button>
           ) : clear && value !== '' && !disabled ? (

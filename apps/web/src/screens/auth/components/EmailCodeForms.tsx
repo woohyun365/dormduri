@@ -19,7 +19,7 @@ import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
 import { codeStepCopy } from '../model/codeStepCopy';
 import { flowMoveCopy } from '../model/frameCopy';
 import type { QuestionSide } from '../model/question';
-import { AuthQuestion, questionAction, questionStack } from './AuthQuestion';
+import { AuthQuestion, answerNote, questionAction, questionStack } from './AuthQuestion';
 import { CodeBoxes } from './CodeBoxes';
 import { SessionNotice } from './SessionNotice';
 import { textLink } from './textLink';
@@ -86,23 +86,25 @@ export function EmailRequestForm({
       className={questionStack}
     >
       {notice}
-      <FormField
-        look="line"
-        labelHidden
-        label={field.label}
-        describedBy={field.describedBy}
-        type="email"
-        name="email"
-        inputMode="email"
-        autoComplete="email"
-        placeholder={field.placeholder}
-        value={email}
-        onChange={onEmailChange}
-        error={code.emailError || undefined}
-        disabled={pending}
-        inputRef={emailRef}
-      />
-      {hint ? <p className="text-body-sm text-fg-muted">{hint}</p> : null}
+      <div className={answerNote}>
+        <FormField
+          look="line"
+          labelHidden
+          label={field.label}
+          describedBy={field.describedBy}
+          type="email"
+          name="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder={field.placeholder}
+          value={email}
+          onChange={onEmailChange}
+          error={code.emailError || undefined}
+          disabled={pending}
+          inputRef={emailRef}
+        />
+        {hint ? <p className="text-body-sm text-fg-muted">{hint}</p> : null}
+      </div>
       <div {...questionAction}>
         <CodeNotice notice={code.notice} focusRef={noticeRef} />
         <button
@@ -183,43 +185,45 @@ export function CodeQuestion({
         aria-busy={pending ? 'true' : undefined}
         className={questionStack}
       >
-        <CodeBoxes
-          id={id}
-          label={emailCodeCopy.codeLabel}
-          value={code.code}
-          onChange={onCodeChange}
-          error={code.codeError || (code.expired ? emailCodeCopy.codeExpired : undefined)}
-          describedBy={`${id}-title ${id}-address`}
-          readOnly={code.verifying}
-          disabled={code.exhausted || locked}
-          inputRef={codeRef}
-        />
-        <div className="flex flex-col items-start text-body-sm">
-          <div className="flex flex-wrap items-center gap-x-1.5 text-fg-muted">
-            {code.codeSecondsLeft > 0 ? (
-              <>
-                <span role="timer" aria-live="off" className="tabular-nums">
-                  {copy.left(formatRemainingTime(code.codeSecondsLeft).spoken)}
-                </span>
-                <span aria-hidden="true">·</span>
-              </>
+        <div className="flex flex-col gap-1">
+          <CodeBoxes
+            id={id}
+            label={emailCodeCopy.codeLabel}
+            value={code.code}
+            onChange={onCodeChange}
+            error={code.codeError || (code.expired ? emailCodeCopy.codeExpired : undefined)}
+            describedBy={`${id}-title ${id}-address`}
+            readOnly={code.verifying}
+            disabled={code.exhausted || locked}
+            inputRef={codeRef}
+          />
+          <div className="flex flex-col items-start text-body-sm">
+            <div className="flex flex-wrap items-center gap-x-1.5 text-fg-muted">
+              {code.codeSecondsLeft > 0 ? (
+                <>
+                  <span role="timer" aria-live="off" className="tabular-nums">
+                    {copy.left(formatRemainingTime(code.codeSecondsLeft).spoken)}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={resendHolds ? undefined : onRequestCode}
+                aria-disabled={resendHolds ? 'true' : undefined}
+                aria-describedby={waits ? `${id}-wait` : undefined}
+                className="min-h-target-primary font-medium text-fg-brand focus-visible:focus-ring aria-disabled:text-fg-muted"
+              >
+                <WaitLabel label={copy.resend} seconds={code.requestWaitSeconds} />
+              </button>
+            </div>
+            {waits ? (
+              <p id={`${id}-wait`} className="sr-only">
+                {emailCodeCopy.resendWait(formatRemainingTime(code.requestWaitSeconds).spoken)}
+              </p>
             ) : null}
-            <button
-              type="button"
-              onClick={resendHolds ? undefined : onRequestCode}
-              aria-disabled={resendHolds ? 'true' : undefined}
-              aria-describedby={waits ? `${id}-wait` : undefined}
-              className="min-h-target-primary font-medium text-fg-brand focus-visible:focus-ring aria-disabled:text-fg-muted"
-            >
-              <WaitLabel label={copy.resend} seconds={code.requestWaitSeconds} />
-            </button>
+            <DeliveryHelp {...help} onReenterEmail={onReenterEmail} open={helpOpen} />
           </div>
-          {waits ? (
-            <p id={`${id}-wait`} className="sr-only">
-              {emailCodeCopy.resendWait(formatRemainingTime(code.requestWaitSeconds).spoken)}
-            </p>
-          ) : null}
-          <DeliveryHelp {...help} onReenterEmail={onReenterEmail} open={helpOpen} />
         </div>
         <div {...questionAction}>
           <CodeNotice notice={code.notice} focusRef={noticeRef} />

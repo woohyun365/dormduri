@@ -78,6 +78,7 @@ export function SignupConsentStep({
       from={from}
       step={<SignupStepBar step="LEGAL_CONSENT" />}
       back={{ label: flowMoveCopy.previous, onClick: onBack }}
+      room="consent"
     >
       <LoadAnnouncement
         status={documents.status}

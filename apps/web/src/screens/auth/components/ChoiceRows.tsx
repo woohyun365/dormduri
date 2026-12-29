@@ -52,7 +52,7 @@ export function ChoiceRows<Value extends string>({
         {options.map((option, at) => (
           <label
             key={option.value}
-            className="relative flex min-h-16 airy:min-h-17.5 items-center justify-between gap-3 border-b border-stroke-subtle text-title-3 font-bold has-checked:text-fg-brand has-focus-visible:focus-ring"
+            className="relative flex min-h-16 airy:min-h-17.75 items-center justify-between gap-3 border-b border-stroke-subtle text-title-3 font-bold has-checked:text-fg-brand has-focus-visible:focus-ring"
           >
             <input
               ref={at === 0 ? firstRef : undefined}
@@ -71,7 +71,7 @@ export function ChoiceRows<Value extends string>({
             {option.label}
             <Check
               aria-hidden="true"
-              className="size-6 shrink-0 text-stroke-neutral/50 peer-checked:text-fg-brand"
+              className="size-6.5 shrink-0 text-fg-subtle-large/45 peer-checked:text-fg-brand"
             />
           </label>
         ))}

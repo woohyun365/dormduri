@@ -122,7 +122,7 @@ function FoundStep({ loginEmail, onToLogin }: { loginEmail: string; onToLogin: (
   const copy = findEmailCopy.found;
   const titleRef = useArrivalTitle(true);
   return (
-    <AuthQuestion titleRef={titleRef} title={copy.title} from="next">
+    <AuthQuestion titleRef={titleRef} title={copy.title} from="next" room="end">
       <div className={`${questionStack} md:gap-9 md:pt-6 md:airy:gap-9 md:airy:pt-3`}>
         <div className="flex flex-1 items-center justify-center md:flex-none">
           <LoginEmailLetter loginEmail={loginEmail} />

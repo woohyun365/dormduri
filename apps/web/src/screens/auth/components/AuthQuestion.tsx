@@ -11,7 +11,18 @@ export type QuestionBack = { readonly label: string } & (
 );
 
 const arrow =
-  'absolute top-2 left-2 flex size-target-primary items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring lg:top-6.5 lg:left-6';
+  'absolute top-2.75 left-2.75 flex size-target-primary items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring lg:top-7.25 lg:left-7.75';
+
+/** The room between the title and what answers it: a field, rows, the login under the picture, or the way on alone. */
+export type AnswerRoom = 'field' | 'choices' | 'consent' | 'login' | 'end';
+
+const answerRooms: Record<AnswerRoom, string> = {
+  field: 'gap-5 max-md:airy:gap-7.5 md:gap-8.5',
+  choices: 'gap-5',
+  consent: 'gap-2 airy:gap-4.5',
+  login: 'gap-3 max-lg:airy:gap-4.5 lg:gap-8.5',
+  end: 'gap-3 airy:gap-6',
+};
 
 // One screen of a flow in frame H: the arrow back, the flow's bar, then one question as a large title with what answers it
 // under it (Owner 2026-12-28). A question the member arrives at comes in from the side it lies on; the first one of a page
@@ -24,6 +35,7 @@ export function AuthQuestion({
   step,
   back,
   from,
+  room = 'field',
   children,
 }: {
   title: QuestionTitle;
@@ -37,9 +49,10 @@ export function AuthQuestion({
   back?: QuestionBack | null;
   /** The side the question comes in from. */
   from?: QuestionSide;
+  room?: AnswerRoom;
   children: ReactNode;
 }) {
-  const icon = <ChevronLeft aria-hidden="true" className="size-6" />;
+  const icon = <ChevronLeft aria-hidden="true" className="size-6.5" />;
   return (
     <>
       {!back ? null : 'href' in back ? (
@@ -58,10 +71,10 @@ export function AuthQuestion({
         </button>
       )}
       {step ? (
-        <div className="mt-3 w-full max-w-110 max-lg:airy:mt-4.5 lg:mt-6.5">{step}</div>
+        <div className="mt-3 w-full max-w-105 max-lg:airy:mt-4.5 lg:mt-6.5">{step}</div>
       ) : null}
       <main
-        className={`flex w-full max-w-110 flex-col gap-3 pt-3.5 flex-1 airy:gap-6 max-md:airy:pt-6 md:flex-none md:pt-10 lg:flex-1 lg:justify-center lg:py-10 ${from === 'next' ? 'question-next' : from === 'back' ? 'question-back' : ''}`}
+        className={`flex w-full max-w-105 flex-1 flex-col pt-2.5 max-md:airy:pt-5 md:flex-none md:pt-10 lg:flex-1 lg:justify-center lg:py-10 ${answerRooms[room]} ${from === 'next' ? 'question-next' : from === 'back' ? 'question-back' : ''}`}
       >
         <div className="flex flex-col gap-2">
           <h1
@@ -92,7 +105,10 @@ export function AuthQuestion({
  * (`questionAction`) stands at its end over the legal links, in the page and never fixed (Owner 2026-12-29); from md it is
  * right under the answer.
  */
-export const questionStack = 'flex flex-1 flex-col gap-3 airy:gap-5 md:flex-none';
+export const questionStack = 'flex flex-1 flex-col gap-4 max-md:airy:gap-7.5 md:flex-none md:gap-6';
+
+/** What is said right under a field or the choices, as near to it as the design has it. */
+export const answerNote = 'flex flex-col gap-3';
 export const questionAction = {
   className: 'mt-auto flex flex-col gap-4 md:mt-0',
   // The connection notice stands over it where the foot has no room (connection/useRoomUnderNotice.ts).
@@ -100,4 +116,4 @@ export const questionAction = {
 } as const;
 
 /** The same on a screen that has the picture over it or no question: everything stands together. */
-export const plainStack = 'flex flex-col gap-3 airy:gap-5';
+export const plainStack = 'flex flex-col gap-3 airy:gap-4.5 lg:gap-5.5';

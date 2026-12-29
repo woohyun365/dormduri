@@ -57,28 +57,30 @@ export function NewPasswordFields({
         look={look}
         labelHidden={labelsHidden}
       />
-      <FormField
-        label={copy.confirmLabel}
-        type="password"
-        name="passwordConfirm"
-        autoComplete="new-password"
-        placeholder={copy.confirmPlaceholder}
-        value={values.passwordConfirm}
-        onChange={(value) => onChange('passwordConfirm', value)}
-        error={errors.passwordConfirm}
-        disabled={disabled}
-        inputRef={passwordConfirmRef}
-        look={look}
-        labelHidden={labelsHidden}
-      />
-      <PasswordRules
-        id={rulesId}
-        states={passwordRuleStates({
-          password: values.password,
-          email,
-          confirmPassword: values.passwordConfirm,
-        })}
-      />
+      <div className={look === 'line' ? 'flex flex-col gap-4' : 'contents'}>
+        <FormField
+          label={copy.confirmLabel}
+          type="password"
+          name="passwordConfirm"
+          autoComplete="new-password"
+          placeholder={copy.confirmPlaceholder}
+          value={values.passwordConfirm}
+          onChange={(value) => onChange('passwordConfirm', value)}
+          error={errors.passwordConfirm}
+          disabled={disabled}
+          inputRef={passwordConfirmRef}
+          look={look}
+          labelHidden={labelsHidden}
+        />
+        <PasswordRules
+          id={rulesId}
+          states={passwordRuleStates({
+            password: values.password,
+            email,
+            confirmPassword: values.passwordConfirm,
+          })}
+        />
+      </div>
     </>
   );
 }

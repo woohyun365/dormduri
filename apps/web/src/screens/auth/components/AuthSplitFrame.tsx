@@ -41,7 +41,7 @@ export function AuthSplitFrame({
       <ArtPanel band={picture} finished={finished} step={step} onHomeClick={onHomeClick} />
       <div
         data-notice-column=""
-        className={`relative flex shrink-0 grow basis-auto overflow-x-clip flex-col items-center px-gutter pb-3 airy:pb-6 max-lg:airy:pt-3.5 lg:min-h-svh lg:px-10 lg:pt-8 ${picture ? 'pt-1' : 'pt-3.5'}`}
+        className={`relative flex shrink-0 grow basis-auto overflow-x-clip flex-col items-center px-gutter pb-3 airy:pb-5 max-lg:airy:pt-3.5 lg:min-h-svh lg:px-10 lg:pt-8 ${picture ? 'pt-1' : 'pt-3.5'}`}
       >
         <header
           className={`h-8 items-center justify-center ${picture ? 'hidden lg:flex' : 'flex'}`}
@@ -49,7 +49,7 @@ export function AuthSplitFrame({
           <HomeLink href="/" onClick={onHomeClick} />
         </header>
         {children}
-        <footer data-notice-floor="" className="mt-auto w-full max-w-110 pt-3 airy:pt-6">
+        <footer data-notice-floor="" className="mt-auto w-full max-w-105 pt-3 md:airy:pt-6">
           <AuthServiceFooter linksInNewTab={noticeLinksInNewTab} />
         </footer>
       </div>

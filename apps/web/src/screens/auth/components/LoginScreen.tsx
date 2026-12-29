@@ -113,7 +113,7 @@ export function LoginScreen({
 
   return (
     <AuthSplitFrame picture palette={palette}>
-      <AuthQuestion title={loginCopy.title}>
+      <AuthQuestion title={loginCopy.title} room="login">
         {/* POST, so that a submit no script handles never puts the password in the address. */}
         <form
           method="post"

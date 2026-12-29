@@ -12,7 +12,7 @@ export function PasswordResetCompleteStep({ arrived = false }: { arrived?: boole
   const copy = passwordResetCompleteCopy;
   const titleRef = useArrivalTitle(arrived);
   return (
-    <AuthQuestion titleRef={titleRef} title={copy.title} from={arrived ? 'next' : null}>
+    <AuthQuestion titleRef={titleRef} title={copy.title} from={arrived ? 'next' : null} room="end">
       <Link href="/login?reset=success" replace className={tallPrimaryButton}>
         {copy.login}
       </Link>

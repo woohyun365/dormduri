@@ -21,6 +21,7 @@ export function SignupCompleteStep({ nickname, arrived = false }: SignupComplete
       sub={copy.greeting(nickname)}
       from={arrived ? 'next' : null}
       step={<SignupStepBar step="COMPLETE" />}
+      room="end"
     >
       <Link href={AUTH_ARRIVAL_PATH} replace className={tallPrimaryButton}>
         {copy.submit}

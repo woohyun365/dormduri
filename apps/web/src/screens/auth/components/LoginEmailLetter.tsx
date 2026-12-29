@@ -2,8 +2,10 @@ import { getImageProps } from 'next/image';
 import { findEmailCopy } from '../model/findEmailCopy';
 import letter from './art/letter.webp';
 
-// A letter coming out of its envelope (Owner 2026-12-29 "나. 편지"), 960×594 on a clear ground. Only the email finding
-// draws it. The file is small, so it goes out as it is.
+// A letter coming out of its envelope (Owner 2026-12-29 "나. 편지"), made for this service with the image generation of
+// the Codex CLI on 2026-12-29 after the look of the notification pictures (../../notifications/README.md): the white
+// ground of the PNG original taken away, then a webp 960 wide. Only the email finding draws it, and it is small, so it
+// goes out as it is.
 const letterPicture = () =>
   getImageProps({ src: letter, alt: '', width: 960, height: 594, unoptimized: true }).props;
 

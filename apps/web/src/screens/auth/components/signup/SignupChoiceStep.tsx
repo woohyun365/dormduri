@@ -11,7 +11,7 @@ import { flowMoveCopy } from '../../model/frameCopy';
 import type { QuestionSide, QuestionTitle } from '../../model/question';
 import { GENDER_OPTIONS } from '../../model/signupAcademic';
 import { signupAcademicCopy, signupFlowCopy } from '../../model/signupCopy';
-import { AuthQuestion, questionAction, questionStack } from '../AuthQuestion';
+import { AuthQuestion, answerNote, questionAction, questionStack } from '../AuthQuestion';
 import { ChoiceRows } from '../ChoiceRows';
 import { SignupStepBar } from './SignupFrame';
 
@@ -82,6 +82,7 @@ function ChoiceStep<Value extends string>({
       from={from}
       step={<SignupStepBar step="ACADEMIC_IDENTITY" />}
       back={{ label: flowMoveCopy.previous, onClick: onBack }}
+      room="choices"
     >
       <form
         method="post"
@@ -92,24 +93,26 @@ function ChoiceStep<Value extends string>({
         }}
         className={questionStack}
       >
-        <ChoiceRows
-          labelledBy={`${id}-title`}
-          describedBy={`${id}-fixed`}
-          options={options}
-          value={value}
-          onChange={onChange}
-          onPress={(pressed) => {
-            if (!staysOn?.(pressed)) onNext(pressed);
-          }}
-          error={error}
-          firstRef={firstRef}
-        />
-        <p id={`${id}-fixed`} className="text-body-sm text-fg-muted">
-          {signupAcademicCopy.fixed}
-        </p>
-        <p role="status" className={note ? 'text-body font-medium' : 'sr-only'}>
-          {note}
-        </p>
+        <div className={answerNote}>
+          <ChoiceRows
+            labelledBy={`${id}-title`}
+            describedBy={`${id}-fixed`}
+            options={options}
+            value={value}
+            onChange={onChange}
+            onPress={(pressed) => {
+              if (!staysOn?.(pressed)) onNext(pressed);
+            }}
+            error={error}
+            firstRef={firstRef}
+          />
+          <p id={`${id}-fixed`} className="text-body-sm text-fg-muted">
+            {signupAcademicCopy.fixed}
+          </p>
+          <p role="status" className={note ? 'text-body font-medium' : 'sr-only'}>
+            {note}
+          </p>
+        </div>
         <div {...questionAction}>
           <button type="submit" className={tallPrimaryButton}>
             {signupFlowCopy.next}
