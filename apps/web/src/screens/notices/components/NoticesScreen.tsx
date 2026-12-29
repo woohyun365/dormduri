@@ -85,7 +85,7 @@ export function NoticesScreen({
               copy={noticesCopy}
               onMore={onMore}
             >
-              <div className="flex flex-col gap-9 pt-2">
+              <div className="flex flex-col gap-9 max-md:-mt-1">
                 <NoticeRows rows={notices.value.rows} />
               </div>
             </MoreRows>

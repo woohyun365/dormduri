@@ -27,14 +27,14 @@ export function KindAndDay({
 // opens its notice.
 export function NoticeRows({ rows }: { rows: readonly ListedNotice[] }) {
   return byMonth(rows).map(({ month, rows: listed }) => (
-    <section key={month} className="flex flex-col gap-2">
+    <section key={month}>
       <h2 className="text-title-3 font-bold">{month}</h2>
       <ul aria-label={month} className="flex flex-col">
         {listed.map((row) => (
           <li key={row.id} className="border-b border-stroke-subtle">
             <Link
               href={serviceRoute(noticePath(row.id))}
-              className="flex flex-col gap-1 rounded-control py-4.5 break-keep focus-visible:focus-ring"
+              className="flex flex-col gap-1 rounded-control py-4 break-keep md:py-4.5 focus-visible:focus-ring"
             >
               <KindAndDay severity={row.severity} publishedAt={row.publishedAt} />
               <span className="text-body font-bold wrap-anywhere">{row.title}</span>

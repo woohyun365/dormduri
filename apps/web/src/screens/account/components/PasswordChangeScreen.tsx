@@ -329,7 +329,7 @@ function SwitchWay({
         type="button"
         onClick={holding ? undefined : onPress}
         aria-disabled={holding ? 'true' : undefined}
-        className={`${inlineLink} text-left`}
+        className={`${inlineLink} text-left font-semibold`}
       >
         {action}
       </button>

@@ -83,7 +83,7 @@ export function LockedRow({ lock, ...parts }: PlainRowParts & { lock: RowLock })
             {lock.ask ? (
               <Link
                 href={serviceRoute(servicePaths.newInquiry)}
-                className="relative -mt-1.5 inline-flex min-h-target-primary items-center gap-0.5 rounded-control font-bold text-fg-brand focus-visible:focus-ring"
+                className="relative -mt-2.75 inline-flex min-h-target-primary items-center gap-0.5 rounded-control font-bold text-fg-brand focus-visible:focus-ring"
               >
                 {lockedRowCopy.ask}
                 <ChevronRight aria-hidden="true" className="size-4" />

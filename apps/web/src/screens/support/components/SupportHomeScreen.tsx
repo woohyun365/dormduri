@@ -74,12 +74,13 @@ export function SupportHomeScreen({
       homeHref={viewer.signedIn ? AUTH_ARRIVAL_PATH : '/'}
       palette={palette}
       title={supportCopy.title}
-      description={
-        viewer.signedIn ? undefined : <span className="sr-only">{supportCopy.description}</span>
-      }
+      description={viewer.signedIn ? undefined : supportCopy.description}
+      descriptionShown="never"
     >
-      <FaqSearch value={query} onChange={setQuery} />
-      <div className="flex flex-col gap-3 lg:flex-row lg:gap-16 lg:pt-4">
+      <div className="max-lg:-mt-2 lg:pt-1">
+        <FaqSearch value={query} onChange={setQuery} />
+      </div>
+      <div className="flex flex-col lg:flex-row lg:gap-16 lg:pt-4">
         <CategoryNav topics={topics} current={topic} onLeave={() => setQuery('')} />
         <CategorySelect
           topics={topics}
@@ -90,7 +91,7 @@ export function SupportHomeScreen({
           }}
         />
         {/* The first question stands on the line of the first topic. */}
-        <div className="flex min-w-0 flex-1 flex-col gap-7 lg:-mt-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-7 lg:-mt-2.75">
           <LoadStatus status={phaseOf(faqs)} copy={supportCopy.faqLoad} onRetry={onRetry}>
             <FaqSkeleton rows={category === null && openId === null ? ALL_ROWS : TOPIC_ROWS} />
           </LoadStatus>

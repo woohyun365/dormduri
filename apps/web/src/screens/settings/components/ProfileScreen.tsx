@@ -37,7 +37,7 @@ export function ProfileScreen({
       title={profileCopy.title}
     >
       <LoadStatus status={phaseOf(account)} copy={profileCopy.load} onRetry={onRetry} />
-      <div>
+      <div className="lg:pt-2">
         {profileSections(values).map((section) => (
           <PlainSection
             key={section.key}

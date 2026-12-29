@@ -68,7 +68,8 @@ export function RecordsScreen({
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
       title={recordsCopy.title}
-      description={<span className="sr-only">{recordsCopy.description}</span>}
+      description={recordsCopy.description}
+      descriptionShown="never"
     >
       <LoadStatus status={phaseOf(records)} copy={recordsCopy.load} onRetry={onRetry}>
         <WaitingMark />
@@ -101,7 +102,7 @@ function Parts({
       />
     );
   return (
-    <div>
+    <div className="lg:pt-4">
       {activeMeasures.length > 0 ? (
         <PlainSection id={`${id}-measures`} title={recordsCopy.activeMeasures}>
           <PlainList label={recordsCopy.activeMeasures}>
@@ -214,6 +215,7 @@ function BlankRecords({ rows }: { rows: number }) {
         {Array.from({ length: rows }, (_, at) => (
           <BlankPlainRow
             key={at}
+            dense
             label={<Bar className={at % 2 ? 'w-32' : 'w-44'} />}
             note={<Bar className="w-36" />}
             value={<Bar className="w-16" />}
@@ -237,6 +239,7 @@ function ReportItem({ row }: { row: ReportRow }) {
     <PlainRow
       href={serviceRoute(reportPath(row.id))}
       arrow="from-md"
+      dense
       label={reportName(row)}
       note={`${reportReasonLabels[row.reason]} · ${row.receivedAt}`}
       value={<StatusWord tone={stageTones[row.stage]}>{reportStageLabels[row.stage]}</StatusWord>}
@@ -249,6 +252,7 @@ function MeasureItem({ row }: { row: MeasureRow }) {
     <PlainRow
       href={serviceRoute(measurePath(row.id))}
       arrow="from-md"
+      dense
       label={measureLabels[row.action]}
       note={`${measureReasonLabels[row.reason]} · ${measurePeriod(row)}`}
       value={<MeasureState measure={row} />}

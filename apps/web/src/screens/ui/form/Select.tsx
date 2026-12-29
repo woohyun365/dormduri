@@ -31,7 +31,12 @@ const field = {
   line: `flex items-center justify-between gap-3 text-left ${fieldLooks.line}`,
   // The words of what the page shows, as large as a title, with the arrow after them (the topics of the help center).
   title:
-    'flex min-h-target-primary max-w-full items-center gap-1.5 rounded-control text-left text-title-2 font-bold focus-visible:focus-ring',
+    'flex min-h-target-primary max-w-full items-center gap-1.5 rounded-control text-left text-title-2 font-extrabold focus-visible:focus-ring',
+};
+const chevrons = {
+  box: 'size-4 text-fg-muted',
+  line: 'size-6 text-fg-muted',
+  title: 'size-5.5 text-fg-quiet',
 };
 const fieldEdges = {
   box: { ...fieldEdge, opened: 'border-stroke-focus' },
@@ -184,7 +189,7 @@ export function Select<Value extends string>({
           )}
           <ChevronDown
             aria-hidden="true"
-            className={`${look === 'box' ? 'size-4' : 'size-6'} shrink-0 text-fg-muted ${opened !== null ? 'rotate-180' : ''}`}
+            className={`${chevrons[look]} shrink-0 ${opened !== null ? 'rotate-180' : ''}`}
           />
         </button>
         {opened === 'list' ? (

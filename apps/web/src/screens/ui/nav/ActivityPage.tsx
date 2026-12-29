@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { quietButton } from '../controls/buttons';
 import type { AuthPalette } from '../form';
-import { ServicePage, type PageBack } from '../frame/ServicePage';
+import { ServicePage, type DescriptionShown, type PageBack } from '../frame/ServicePage';
 import { activityCopy } from '../model/activityCopy';
 import { loginThenPath, type ServicePage as ServicePageName } from '../model/servicePaths';
 import { ActivityBarLinks } from './ActivityBarLinks';
@@ -53,6 +53,7 @@ export function ActivityPage({
   titleSize,
   reading,
   description,
+  descriptionShown,
   headerAction,
   wide = false,
   homeHref,
@@ -71,6 +72,7 @@ export function ActivityPage({
   /** The title is still being read (ServicePage). */
   reading?: boolean;
   description?: ReactNode;
+  descriptionShown?: DescriptionShown;
   headerAction?: ReactNode;
   /** The page's parts take the menu pages' whole width, whoever opens it (ServicePage). */
   wide?: boolean;
@@ -118,6 +120,7 @@ export function ActivityPage({
       titleSize={titleSize}
       reading={reading}
       description={description}
+      descriptionShown={descriptionShown}
       wide={wide}
     >
       {restricted ? <LogoutProgress logout={restricted.logout} /> : null}

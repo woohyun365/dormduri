@@ -63,7 +63,7 @@ export function MeScreen({
       ) : (
         <ProfileLink />
       )}
-      <div className="border-t border-stroke-subtle pt-4">
+      <div className="border-t border-stroke-subtle pt-7">
         <PlainList>
           {meRows.map(({ key, label, href, note }) => {
             const Icon = icons[key];
@@ -91,7 +91,7 @@ export function MeScreen({
   );
 }
 
-const member = 'flex flex-col gap-5 pb-1 sm:flex-row sm:items-center sm:justify-between';
+const member = 'flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between md:pt-3';
 const face = 'size-18 shrink-0';
 
 function ProfileLink() {
@@ -111,7 +111,7 @@ function MemberSkeleton() {
           <div className="text-title-2">
             <Bar className="w-32" />
           </div>
-          <div className="text-body-sm">
+          <div className="text-body">
             <Bar className="w-24" />
           </div>
         </div>
@@ -134,8 +134,8 @@ function Member({ me }: { me: MeSummary }) {
           {me.nickname.slice(0, 1)}
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="text-title-2 font-bold break-all">{me.nickname}</p>
-          <p className="text-body-sm text-fg-quiet">
+          <p className="text-title-2 font-extrabold break-all">{me.nickname}</p>
+          <p className="text-body text-fg-quiet">
             {me.campus} · {me.college}
           </p>
         </div>

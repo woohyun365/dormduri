@@ -117,7 +117,7 @@ export function FormField({
     .join(' ');
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col ${look === 'line' ? 'gap-3' : 'gap-2'}`}>
       <LabelLine count={count} countId={countId}>
         <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-semibold'}>
           {label}
@@ -151,7 +151,7 @@ export function FormField({
               aria-label={shown ? passwordVisibilityCopy.hide : passwordVisibilityCopy.show}
               onClick={() => setShown((current) => !current)}
               disabled={disabled}
-              className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+              className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-control text-fg-quiet focus-visible:focus-ring"
             >
               {shown ? (
                 <EyeOff aria-hidden="true" className={look === 'tall' ? 'size-5' : 'size-4'} />
@@ -164,9 +164,9 @@ export function FormField({
               type="button"
               aria-label={clear.label}
               onClick={clear.onClear}
-              className="absolute top-1/2 right-0 flex size-target-primary -translate-y-1/2 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+              className="absolute top-1/2 right-0 flex size-target-primary -translate-y-1/2 items-center justify-center rounded-control text-fg-subtle-large focus-visible:focus-ring"
             >
-              <X aria-hidden="true" className="size-5" />
+              <X aria-hidden="true" className="size-5.5" />
             </button>
           ) : null}
         </div>
