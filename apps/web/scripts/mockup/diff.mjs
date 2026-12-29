@@ -2,7 +2,7 @@
 // a reason and an Owner answer explain. Pure functions over the items measure.mjs returns.
 
 /** Differences up to these many px are not reported: letters of another width move their neighbours by a little. */
-export const TOLERANCE = { left: 12, gap: 6, height: 3, radius: 1 };
+export const TOLERANCE = { left: 12, width: 12, gap: 6, height: 3, radius: 1 };
 const SAME_LINE = 3;
 const SAME_COLUMN = 160;
 const JOIN_GAP = 9;
@@ -11,6 +11,7 @@ const SHAPE_REACH = { x: 24, y: 160 };
 export const ONLY_MOCK = '시안에만';
 export const ONLY_REAL = '실제에만';
 const GAP = '간격';
+const TOP = '위쪽';
 /** What a row can differ in: the `prop` of a row and of an allow line. */
 export const PROPS = [
   ONLY_MOCK,
@@ -19,9 +20,11 @@ export const PROPS = [
   '굵기',
   '색',
   '왼쪽',
+  TOP,
   GAP,
   '바탕',
   '모서리',
+  '폭',
   '높이',
   '테두리',
   '테두리 색',
@@ -107,9 +110,10 @@ function compareLetters(mock, real) {
     ...onlyReal.map((item) => row(item.text, ONLY_REAL, '없음', letterStyle(item))),
     ...pairs.flatMap((pair, i) => [
       ...comparePair(pair),
-      ...compareBox(pair, TOLERANCE.height),
+      ...compareBox(pair, TOLERANCE),
       ...compareGap(pairs, i),
     ]),
+    ...compareBands(pairs),
   ];
 }
 
@@ -125,7 +129,7 @@ function comparePair({ mock, real }) {
 }
 
 // The filled or bordered box around the text: a button, a field, a panel.
-function compareBox({ mock: { text, box: mock }, real: { box: real } }, heightRoom) {
+function compareBox({ mock: { text, box: mock }, real: { box: real } }, room) {
   const rows = [];
   if (mock.fill !== real.fill) rows.push(row(text, '바탕', mock.fill, real.fill));
   if (mock.border !== real.border) rows.push(row(text, '테두리', mock.border, real.border));
@@ -134,7 +138,8 @@ function compareBox({ mock: { text, box: mock }, real: { box: real } }, heightRo
   if (!mock.height || !real.height) return rows;
   if (!(isPill(mock) && isPill(real)) && !near(mock.radius, real.radius, TOLERANCE.radius))
     rows.push(row(text, '모서리', mock.radius, real.radius));
-  if (!near(mock.height, real.height, heightRoom))
+  if (!near(mock.width, real.width, room.width)) rows.push(row(text, '폭', mock.width, real.width));
+  if (!near(mock.height, real.height, room.height))
     rows.push(row(text, '높이', mock.height, real.height));
   return rows;
 }
@@ -142,13 +147,28 @@ function compareBox({ mock: { text, box: mock }, real: { box: real } }, heightRo
 /** Round ends: from half of the height on, a larger radius draws the same shape. */
 export const isPill = ({ radius, height }) => radius > 0 && radius * 2 >= height;
 
+// The color under letters that stand in no box: a band across the page, a picture. One row for each pair of colors.
+function compareBands(pairs) {
+  const shown = ({ behind }) => behind ?? '그림이나 투명도';
+  const seen = new Set();
+  return pairs.flatMap(({ mock, real }) => {
+    const colors = [shown(mock), shown(real)];
+    if (mock.box.fill !== 'none' || real.box.fill !== 'none' || colors[0] === colors[1]) return [];
+    if (seen.has(colors.join())) return [];
+    seen.add(colors.join());
+    return [row(mock.text, '바탕', ...colors)];
+  });
+}
+
 // The distance to the text right above in the same column, so that one moved text is one row and not every row below it.
+// The first text of a column has none above it and is compared by its place on the page.
 function compareGap(pairs, index) {
   const { mock, real } = pairs[index];
   const above = pairs
     .slice(0, index)
     .findLast((pair) => near(pair.mock.x, mock.x, SAME_COLUMN) && pair.mock.y < mock.y - SAME_LINE);
-  if (!above) return [];
+  if (!above)
+    return near(mock.y, real.y, TOLERANCE.gap) ? [] : [row(mock.text, TOP, mock.y, real.y)];
   const gaps = [mock.y - above.mock.y, real.y - above.real.y];
   if (near(...gaps, TOLERANCE.gap)) return [];
   return [{ ...row(mock.text, GAP, ...gaps), note: `'${above.mock.text.slice(0, 12)}'에서` }];
@@ -187,7 +207,12 @@ function compareMarks(mockItems, realItems) {
       continue;
     }
     free.delete(best);
-    rows.push(...compareBox({ mock: { text: label(item), box: item.box }, real: best }, 0));
+    rows.push(
+      ...compareBox(
+        { mock: { text: label(item), box: item.box }, real: best },
+        { width: 0, height: 0 },
+      ),
+    );
   }
   for (const item of free) rows.push(row(label(item), ONLY_REAL, '없음', describe(item)));
   return rows;
@@ -197,8 +222,10 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const inReach = (item) => (other) =>
   near(item.x, other.x, SHAPE_REACH.x) && near(item.y, other.y, SHAPE_REACH.y);
 
-// Icons, images and lines have no text to pair by. They pair in three rounds: all values equal, only the color differs,
-// and (icons) the closest one left in the same column. What stays over is on one side only, so a different count is a difference too.
+// Icons, images and lines have no text to pair by. Those at the same left edge and of the same length pair first: with all
+// values equal, then in another color. Then the moved ones pair the same way, and an icon with the closest one left in its
+// column. What stays over is on one side only, so a different count is a difference too. Their place down the page follows
+// the texts and is not compared.
 function compareShapes(mockItems, realItems, kind) {
   const shape = SHAPES[kind];
   const mock = mockItems.filter((item) => item.kind === kind);
@@ -220,8 +247,20 @@ function compareShapes(mockItems, realItems, kind) {
   const label = (item) => (item.text ? `[${shape.name}] ${item.text}` : `[${shape.name}]`);
 
   const left = new Set(mock);
-  take(left, (a, b) => shape.same(a, b) && a.color === b.color);
-  const rows = take(left, shape.same).map(([a, b]) => row(label(a), '색', a.color, b.color));
+  const equal = (a, b) => shape.same(a, b) && a.color === b.color;
+  const inPlace = (a, b) =>
+    near(a.x, b.x, TOLERANCE.left) && near(a.width, b.width, TOLERANCE.width);
+  const recolors = (pairs) => pairs.map(([a, b]) => row(label(a), '색', a.color, b.color));
+  take(left, (a, b) => equal(a, b) && inPlace(a, b));
+  const rows = recolors(take(left, (a, b) => shape.same(a, b) && inPlace(a, b)));
+  const moved = take(left, equal);
+  const both = take(left, shape.same);
+  rows.push(...recolors(both));
+  for (const [a, b] of [...moved, ...both]) {
+    if (!near(a.x, b.x, TOLERANCE.left)) rows.push(row(label(a), '왼쪽', a.x, b.x));
+    if (kind === 'line' && !near(a.width, b.width, TOLERANCE.width))
+      rows.push(row(label(a), '폭', a.width, b.width));
+  }
   if (kind === 'icon')
     for (const [a, b] of take(left, (x, y) => inReach(x)(y))) {
       if (a.width !== b.width) rows.push(row(label(a), '그림 크기', a.width, b.width));
@@ -236,6 +275,7 @@ function compareShapes(mockItems, realItems, kind) {
 
 const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
 const fullMatch = (pattern) => new RegExp(`^(?:${pattern})$`, 'u');
+const isValue = (value) => typeof value === 'number' || isFilled(value);
 
 /** What is wrong with the config, in words; an empty list when it can be used. */
 export function configProblems(config) {
@@ -280,12 +320,17 @@ export function configProblems(config) {
     else pattern(where, 'text', line.text);
     if (line.screen !== undefined) pattern(where, 'screen', line.screen);
     if (!PROPS.includes(line.prop)) say(where, `prop은 ${PROPS.join(', ')} 가운데 하나입니다`);
+    if (!isValue(line.mock) || !isValue(line.real))
+      say(where, '답을 받은 시안 값(mock)과 실제 값(real)을 적습니다');
     explained(where, line);
   });
   return problems;
 }
 
-/** The accept or allow line that explains the difference of this screen, if there is one. */
+/**
+ * The accept or allow line that explains the difference of this screen, if there is one. Both name the two values: an
+ * answer to one difference does not speak for another value that comes later.
+ */
 export function explanationOf(config, screen, difference) {
   const accept = (config.accept ?? []).find(
     (line) =>
@@ -297,7 +342,9 @@ export function explanationOf(config, screen, difference) {
   return (config.allow ?? []).find(
     (line) =>
       line.prop === difference.prop &&
-      fullMatch(line.text).test(difference.text) &&
+      line.mock === difference.mock &&
+      line.real === difference.real &&
+      (line.text === difference.text || fullMatch(line.text).test(difference.text)) &&
       (line.screen === undefined || fullMatch(line.screen).test(screen)),
   );
 }

@@ -1,7 +1,7 @@
-/* global document, getComputedStyle, innerHeight, innerWidth, NodeFilter, scrollY */
+/* global document, getComputedStyle, innerHeight, innerWidth, Node, NodeFilter, scrollY */
 
 /**
- * Reads the letters, fields, icons, images and lines of the open page with the values the browser computed. It runs inside
+ * Reads the letters, fields, pictures, lines, small marks and places to press of the open page with the values the browser computed. It runs inside
  * the page (`page.evaluate(measureScreen)`), so it may not use anything outside its own body.
  */
 export function measureScreen() {
@@ -115,7 +115,6 @@ export function measureScreen() {
       weight: Number(style.fontWeight),
       color: colorOf(color ?? style.color),
       behind: colorBehind(element),
-      press: element.closest('button, a, [role="button"], label') !== null,
       box: boxOf(element),
     };
   }
@@ -261,6 +260,27 @@ export function measureScreen() {
     return found;
   }
 
+  // What a finger has to hit. A link inside a sentence is as high as its line and is left out (WCAG 2.5.8), and the label
+  // around a check box is its place to press.
+  function targets() {
+    const inSentence = (element) =>
+      element.matches('a') &&
+      getComputedStyle(element).display === 'inline' &&
+      [...element.parentElement.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && oneLine(node.textContent),
+      );
+    const choice = 'input[type="checkbox"], input[type="radio"]';
+    return [...document.querySelectorAll('button, a, [role="button"], input, select, textarea')]
+      .filter((element) => element.type !== 'hidden' && !inSentence(element))
+      .map((element) => (element.matches(choice) && element.closest('label')) || element)
+      .filter(isShown)
+      .map((element) => ({
+        kind: 'target',
+        text: oneLine(element.textContent || element.getAttribute('aria-label')) || '[글 없음]',
+        ...place(element.getBoundingClientRect()),
+      }));
+  }
+
   // The ground of the page: the last filled element that spans the width and most of the first screen.
   function ground() {
     const grounds = [document.documentElement, ...document.querySelectorAll('body, body *')].filter(
@@ -289,5 +309,5 @@ export function measureScreen() {
     };
   }
 
-  return [...texts(), ...fields(), ...pictures(), ...lines(), ...marks(), ground()];
+  return [...texts(), ...fields(), ...pictures(), ...lines(), ...marks(), ...targets(), ground()];
 }

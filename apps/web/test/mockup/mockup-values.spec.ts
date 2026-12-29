@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { LetterItem, ShapeItem } from '../../scripts/mockup/diff.mjs';
+import type { LetterItem, ScreenItem, ShapeItem, TargetItem } from '../../scripts/mockup/diff.mjs';
 import {
   checkMockups,
   contrast,
@@ -42,12 +42,28 @@ const letters = (change: Partial<LetterItem> = {}): LetterItem => ({
   weight: 400,
   color: '#10131f',
   behind: '#ffffff',
-  press: false,
   box: noBox,
   ...change,
 });
-const check = (...items: (LetterItem | ShapeItem)[]) =>
-  checkMockups([{ name: 'ask', items }], tokens);
+const shape = (kind: ShapeItem['kind'], color: string): ShapeItem => ({
+  kind,
+  text: '',
+  x: 0,
+  y: 0,
+  width: 100,
+  height: 1,
+  color,
+  strokeWidth: 0,
+});
+const target = (text: string, width: number, height: number): TargetItem => ({
+  kind: 'target',
+  text,
+  x: 0,
+  y: 0,
+  width,
+  height,
+});
+const check = (...items: ScreenItem[]) => checkMockups([{ name: 'ask', items }], tokens);
 const values = (findings: { value: string }[]) => findings.map(({ value }) => value);
 
 describe('token values', () => {
@@ -132,6 +148,7 @@ describe('mockup check', () => {
     const found = check(letters({ color: '#ffffff', behind: null }));
     expect(found.unmeasured).toHaveLength(1);
     expect(found.contrast).toEqual([]);
+    expect(check(letters({ color: 'none' })).unmeasured).toHaveLength(1);
   });
 
   it('names sizes, colors and radii outside the tokens, a pill aside', () => {
@@ -141,18 +158,46 @@ describe('mockup check', () => {
       letters({ box: { ...box, radius: 27 } }),
     );
     expect(values(found.sizes)).toEqual(['18px (가장 가까운 token: body 17px)']);
-    expect(values(found.colors)).toEqual(['#14171f (가장 가까운 token: fg-neutral #10131f)']);
+    expect(values(found.colors)).toEqual(['글자 #14171f (가장 가까운 token: fg-neutral #10131f)']);
     expect(values(found.radii)).toEqual(['10px']);
   });
 
-  it('lists the same part in two values, and a target that is too low', () => {
+  it('names fills, borders, icons, lines and the ground outside the tokens', () => {
+    const box = { ...noBox, fill: '#123456', border: 1, borderColor: '#e6e8ef', height: 54 };
+    const found = check(
+      letters({ box }),
+      shape('icon', '#111111'),
+      shape('line', '#eeeeee/0.50'),
+      shape('ground', '#fafafa'),
+      shape('line', '#5f6579'),
+    );
+    expect(values(found.colors).map((value) => value.split(' (')[0])).toEqual([
+      '바탕 #123456',
+      '테두리 #e6e8ef',
+      '그림 #111111',
+      '선 #eeeeee',
+      '화면 바탕 #fafafa',
+    ]);
+  });
+
+  it('names a place to press that is too low or too narrow, filled or not', () => {
+    const found = check(
+      target('더보기', 60, 18),
+      target('닫기', 16, 24),
+      target('보내기', 200, 54),
+    );
+    expect(found.targets.map(({ value, examples }) => [value, ...examples])).toEqual([
+      ['60×18px', '더보기'],
+      ['16×24px', '닫기'],
+    ]);
+  });
+
+  it('lists the same part in two values', () => {
     const box = { ...noBox, fill: '#4353ff', radius: 8, width: 200 };
     const found = check(
       letters({ box: { ...box, height: 48 } }),
       letters({ box: { ...box, height: 54 } }),
-      letters({ text: '닫기', press: true, box: { ...box, height: 20 } }),
     );
     expect(found.parts).toHaveLength(2);
-    expect(found.targets).toEqual([{ value: '높이 20px', screens: ['ask'], examples: ['닫기'] }]);
   });
 });

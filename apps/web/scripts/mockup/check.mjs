@@ -12,9 +12,9 @@ import { checkMockups, readTokens } from './values.mjs';
 const TITLES = {
   contrast: '대비가 모자란 글 (고친 뒤에 보입니다)',
   unmeasured: '대비를 재지 못한 글 (눈과 다른 도구로 봅니다)',
-  targets: '24px보다 낮은 누르는 곳',
+  targets: '24px보다 작은 누르는 곳',
   sizes: 'token에 없는 글자 크기',
-  colors: 'token에 없는 글자색',
+  colors: 'token에 없는 색',
   radii: 'token에 없는 모서리',
   parts: '단추 모양과 칸의 값 (같은 부품이 여러 값이면 하나로 정합니다)',
 };

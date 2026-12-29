@@ -90,6 +90,9 @@ function nearest(tokens, distance) {
   return tokens.reduce((best, token) => (distance(token) < distance(best) ? token : best));
 }
 
+/** WCAG 2.5.8, px. */
+const MIN_TARGET = 24;
+
 // Two decimals, cut and not rounded: 4.496 is not shown as 4.5 next to a limit it fails.
 const shown = (ratio) => (Math.floor(ratio * 100) / 100).toFixed(2);
 
@@ -122,10 +125,31 @@ export function checkMockups(screens, tokens) {
       const { box } = item;
       if (box?.radius && !isPill(box) && !has(tokens.radii, box.radius))
         add('radii', `${box.radius}px`, name, item.text);
+      if (item.kind === 'target' && Math.min(item.width, item.height) < MIN_TARGET)
+        add('targets', `${item.width}×${item.height}px`, name, item.text);
+      checkColors(item, name);
       if (item.kind !== 'text' && item.kind !== 'input') continue;
       checkLetters(item, name);
       checkPart(item, name);
     }
+
+  // Every color but the letters', which look for a readable one: fills, borders, lines, icons and the ground.
+  function checkColors({ kind, text, color, box }, name) {
+    const drawn = [
+      ['바탕', box?.fill],
+      ['테두리', box?.borderColor],
+      ['그림', kind === 'icon' && color],
+      ['선', kind === 'line' && color],
+      ['화면 바탕', kind === 'ground' && color],
+    ];
+    for (const [part, value] of drawn) {
+      if (!value || value === 'none') continue;
+      const [hex] = value.split('/');
+      if (has(tokens.colors, hex)) continue;
+      const token = nearestColor(tokens.colors, hex);
+      add('colors', `${part} ${hex} (가장 가까운 token: ${token.name} ${token.value})`, name, text);
+    }
+  }
 
   function checkLetters(item, name) {
     if (!has(tokens.sizes, item.size)) {
@@ -133,7 +157,10 @@ export function checkMockups(screens, tokens) {
       const key = `${item.size}px (가장 가까운 token: ${token.name} ${token.value}px)`;
       add('sizes', key, name, item.text);
     }
-    if (item.color === 'none') return;
+    if (item.color === 'none') {
+      add('unmeasured', '색 없이 바탕 그림으로 칠한 글', name, item.text);
+      return;
+    }
     const [hex] = item.color.split('/');
     const limit = requiredContrast(item.size, item.weight);
     const readable = letters.filter(
@@ -141,7 +168,7 @@ export function checkMockups(screens, tokens) {
     );
     const token = nearestColor(readable.length > 0 ? readable : letters, hex);
     const closest = `가장 가까운 token: ${token.name} ${token.value}`;
-    if (!has(tokens.colors, hex)) add('colors', `${hex} (${closest})`, name, item.text);
+    if (!has(tokens.colors, hex)) add('colors', `글자 ${hex} (${closest})`, name, item.text);
     if (item.behind === null) {
       add('unmeasured', '그림, 그라디언트, 투명도 위의 글', name, item.text);
       return;
@@ -153,14 +180,13 @@ export function checkMockups(screens, tokens) {
     }
   }
 
-  function checkPart({ kind, box, height, press, size, weight, text }, name) {
+  function checkPart({ kind, box, height, size, weight }, name) {
     const type = `글자 ${size}/${weight}`;
     if (kind === 'input') {
       add('parts', `입력 칸 높이 ${box.height || height}, 모서리 ${box.radius}, ${type}`, name);
       return;
     }
     if (box.fill === 'none') return;
-    if (press && box.height < 24) add('targets', `높이 ${box.height}px`, name, text);
     // A mockup may draw its buttons as plain boxes, so the shape counts and not the element.
     const looksPressed = box.height >= 36 && box.height <= 76 && box.width > 56;
     if (looksPressed)

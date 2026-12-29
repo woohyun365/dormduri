@@ -70,6 +70,8 @@ export async function openPage(browser, { width, height = 900, palette = 'light'
     colorScheme: palette,
     locale: 'ko-KR',
     reducedMotion: 'reduce',
+    // The style that hides the ignored places also has to apply on an app that allows no inline styles.
+    bypassCSP: true,
     deviceScaleFactor: 1.5,
   });
   context.setDefaultTimeout(15_000);

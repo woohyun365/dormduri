@@ -20,7 +20,7 @@ import {
   WEB_ROOT,
 } from './browser.mjs';
 import { compareScreens, configProblems, exitCodeOf, judge, unexplained } from './diff.mjs';
-import { reportPage, reportText } from './report.mjs';
+import { mayHoldResults, reportPage, reportText } from './report.mjs';
 
 async function openReal(page, job, { base, storybook, palette }) {
   if (job.steps) {
@@ -79,6 +79,8 @@ async function main() {
   });
   if (positionals.length !== 1) throw new Error('jobs.json 하나를 적습니다.');
   if (!values.out) throw new Error('결과를 둘 폴더(--out)를 적습니다.');
+  if (!mayHoldResults(values.out, join(WEB_ROOT, '../..')))
+    throw new Error('저장소 안에서는 결과 폴더(--out)를 .artifacts 아래로 적습니다.');
   const file = resolve(positionals[0]);
   const config = JSON.parse(readFileSync(file, 'utf8'));
   const problems = configProblems(config);
@@ -100,22 +102,25 @@ async function main() {
     }
   }
 
+  const ignored = config.ignore ?? [];
   let measured;
   try {
-    const setup = { base: dirname(file), ignore: config.ignore ?? [], out, storybook };
+    const setup = { base: dirname(file), ignore: ignored, out, storybook };
     measured = await measureAll(jobs, setup);
   } finally {
     storybook?.close();
   }
 
   const { screens, unused } = judge(config, measured);
+  const failed = screens.filter(({ error }) => error).length;
   writeFileSync(join(out, 'result.json'), `${JSON.stringify(screens, null, 2)}\n`);
-  writeFileSync(join(out, 'compare.html'), reportPage(screens));
+  writeFileSync(join(out, 'compare.html'), reportPage(screens, ignored));
   for (const line of reportText(screens)) console.log(line);
-  if (values.only === undefined)
+  if (ignored.length > 0) console.log(`재지 않은 자리: ${ignored.join(', ')}`);
+  // A line may belong to a screen that was left out or could not be measured.
+  if (values.only === undefined && failed === 0)
     for (const line of unused) console.log(`쓰이지 않은 줄(지웁니다): ${JSON.stringify(line)}`);
   const open = screens.reduce((sum, screen) => sum + unexplained(screen).length, 0);
-  const failed = screens.filter(({ error }) => error).length;
   console.log(
     `화면 ${screens.length}개, 이유 없는 차이 ${open}개, 재지 못한 화면 ${failed}개: ${join(out, 'compare.html')}`,
   );

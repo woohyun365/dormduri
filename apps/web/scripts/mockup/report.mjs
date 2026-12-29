@@ -1,5 +1,15 @@
 // The side-by-side page of compare.mjs.
+import { relative, resolve, sep } from 'node:path';
+
 import { unexplained } from './diff.mjs';
+
+/** Pictures of a mockup stay out of Git: a folder of the repository holds them only below `.artifacts`. */
+export function mayHoldResults(directory, repository) {
+  const [first, ...rest] = relative(resolve(repository), resolve(directory)).split(sep);
+  return first === '..' || (first === '.artifacts' && rest.length > 0);
+}
+
+const cut = (text, length) => (text.length > length ? `${text.slice(0, length)}…` : text);
 
 const escape = (value) =>
   String(value).replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/"/gu, '&quot;');
@@ -18,7 +28,7 @@ const describe = ({ prop, note }) => (note ? `${prop}(${note})` : prop);
 
 function tableRow(difference) {
   const { text, mock, real, why, answer } = difference;
-  const cells = [text.slice(0, 40), describe(difference), mock, real].map(
+  const cells = [cut(text, 40), describe(difference), mock, real].map(
     (value) => `<td>${escape(value)}</td>`,
   );
   const reason =
@@ -40,7 +50,7 @@ function screenSection({ name, width, rows, error }) {
   return `${head}<div class="pair">${picture('mock', '시안')}${picture('real', '실제')}</div>${table}`;
 }
 
-export function reportPage(screens) {
+export function reportPage(screens, ignored = []) {
   const open = screens.reduce((sum, screen) => sum + unexplained(screen).length, 0);
   return `<!doctype html>
 <html lang="ko">
@@ -49,7 +59,7 @@ export function reportPage(screens) {
 <style>${STYLE}
 </style>
 <h1>시안 대조</h1>
-<p>화면 ${screens.length}개, 이유 없는 차이 ${open}개</p>
+<p>화면 ${screens.length}개, 이유 없는 차이 ${open}개</p>${ignored.length ? `\n<p>재지 않은 자리: ${escape(ignored.join(', '))}</p>` : ''}
 ${screens.map(screenSection).join('\n')}
 </html>
 `;
@@ -65,7 +75,7 @@ export function reportText(screens) {
       title,
       ...open.map(
         (difference) =>
-          `- ${difference.text.slice(0, 30)} | ${describe(difference)} | ${difference.mock} → ${difference.real}`,
+          `- ${cut(difference.text, 30)} | ${describe(difference)} | ${difference.mock} → ${difference.real}`,
       ),
     ];
   });

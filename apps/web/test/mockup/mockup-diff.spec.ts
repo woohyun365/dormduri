@@ -12,6 +12,7 @@ import {
   type MarkItem,
   type ShapeItem,
 } from '../../scripts/mockup/diff.mjs';
+import { mayHoldResults, reportPage, reportText } from '../../scripts/mockup/report.mjs';
 
 const noBox = { fill: 'none', radius: 0, height: 0, width: 0, border: 0, borderColor: 'none' };
 const button = { ...noBox, fill: '#4353ff', radius: 8, height: 54, width: 200 };
@@ -26,7 +27,6 @@ const letters = (text: string, change: Partial<LetterItem> = {}): LetterItem => 
   weight: 400,
   color: '#10131f',
   behind: '#ffffff',
-  press: false,
   box: noBox,
   ...change,
 });
@@ -123,6 +123,44 @@ describe('differences', () => {
     expect(rows[0]?.note).toContain('제목');
   });
 
+  it('names the width of a box, and the place of the first text of a column', () => {
+    const at = (width: number, y = 0) => [letters('보내기', { y, box: { ...button, width } })];
+    expect(brief(compareScreens(at(480), at(640)))).toEqual([['보내기', '폭', 480, 640]]);
+    expect(brief(compareScreens(at(200), at(200, 40)))).toEqual([['보내기', '위쪽', 0, 40]]);
+  });
+
+  it('names the color of a band once, not for every text on it', () => {
+    const on = (behind: string | null) => [
+      letters('제목', { behind }),
+      letters('설명', { behind, y: 40 }),
+    ];
+    expect(brief(compareScreens(on('#ffffff'), on('#f5f6fb')))).toEqual([
+      ['제목', '바탕', '#ffffff', '#f5f6fb'],
+    ]);
+    expect(brief(compareScreens(on('#ffffff'), on(null)))).toEqual([
+      ['제목', '바탕', '#ffffff', '그림이나 투명도'],
+    ]);
+    expect(compareScreens(on(null), on(null))).toEqual([]);
+  });
+
+  it('names an icon that moved sideways and a line of another length', () => {
+    expect(brief(compareScreens([shape('icon')], [shape('icon', { x: 60 })]))).toEqual([
+      ['[그림]', '왼쪽', 20, 60],
+    ]);
+    const line = shape('line', { height: 1, width: 300 });
+    expect(brief(compareScreens([line], [{ ...line, width: 200 }]))).toEqual([
+      ['[선]', '폭', 300, 200],
+    ]);
+    // The one in its place pairs first, in its color or in another one.
+    const wide = { ...line, x: 0, width: 390 };
+    const missing = ['[선]', '시안에만', '1px #10131f', '없음'];
+    expect(brief(compareScreens([wide, line], [line]))).toEqual([missing]);
+    expect(brief(compareScreens([wide, line], [{ ...line, color: '#474c5e' }]))).toEqual([
+      ['[선]', '색', '#10131f', '#474c5e'],
+      missing,
+    ]);
+  });
+
   it('names what is on one side only', () => {
     expect(brief(compareScreens([letters('도움말')], [letters('고객센터')]))).toEqual([
       ['도움말', '시안에만', '17/400', '없음'],
@@ -152,6 +190,7 @@ describe('shapes without letters', () => {
     expect(brief(compareScreens([mark({ radius: 4 })], [round]))).toEqual([
       ['[표시]', '바탕', 'none', '#4353ff'],
       ['[표시]', '모서리', 4, 13],
+      ['[표시]', '폭', 22, 26],
       ['[표시]', '높이', 22, 26],
     ]);
     expect(compareScreens([mark()], [mark()])).toEqual([]);
@@ -185,7 +224,7 @@ describe('reasons', () => {
   const config: Config = {
     jobs: [job],
     accept: [{ prop: '색', mock: '#8b93a7', real: ['#5f6579'], ...reason }],
-    allow: [{ screen: 'ask.*', text: '더 궁금한.*', prop: '높이', ...reason }],
+    allow: [{ screen: 'ask.*', text: '더 궁금한.*', prop: '높이', mock: 54, real: 48, ...reason }],
   };
   const difference = (
     text: string,
@@ -221,6 +260,18 @@ describe('reasons', () => {
     expect(found('ask', '더 궁금한 점', '크기')).toBe(false);
   });
 
+  it('keeps an answer to the two values it was given for', () => {
+    const found = (mock: number, real: number) =>
+      explanationOf(config, 'ask', difference('더 궁금한 점', '높이', mock, real)) !== undefined;
+    expect([found(54, 48), found(54, 20), found(60, 48)]).toEqual([true, false, false]);
+  });
+
+  it('takes the name of a place as it is printed, brackets included', () => {
+    const line = { text: '[그림]', prop: '그림 선 굵기', mock: 2.4, real: 2, ...reason };
+    const icon = difference('[그림]', '그림 선 굵기', 2.4, 2);
+    expect(explanationOf({ allow: [line] }, 'ask', icon)).toBe(line);
+  });
+
   it('keeps the reason on the row and names the lines nothing used', () => {
     const rows = [difference('더 궁금한 점', '높이', 54, 48), difference('보내기', '높이', 54, 48)];
     const { screens, unused } = judge(config, [{ name: 'ask', rows }]);
@@ -243,14 +294,20 @@ describe('reasons', () => {
     expect(configProblems({ jobs: [job] })).toEqual([]);
   });
 
+  const line = { text: '글', prop: '색', mock: '#1', real: '#2', ...reason };
   it.each([
+    [
+      'an allow line without the value it was given for',
+      { jobs: [job], allow: [{ ...line, real: undefined }] },
+      /실제 값/u,
+    ],
     ['no job', { jobs: [] }, /견줄 화면/u],
     ['two jobs of one name', { jobs: [job, job] }, /같은 이름/u],
     ['a job with two screens', { jobs: [{ ...job, url: 'http://127.0.0.1' }] }, /하나만/u],
     ['a job without a width', { jobs: [{ ...job, width: undefined }] }, /폭/u],
     [
       'an allow line without an answer',
-      { jobs: [job], allow: [{ text: '.*', prop: '색', why: '대비', answer: ' ' }] },
+      { jobs: [job], allow: [{ ...line, answer: ' ' }] },
       /Owner 답/u,
     ],
     [
@@ -260,15 +317,40 @@ describe('reasons', () => {
     ],
     [
       'an allow line for a prop that is not one',
-      { jobs: [job], allow: [{ text: '글', prop: '글꼴', ...reason }] },
+      { jobs: [job], allow: [{ ...line, prop: '글꼴' }] },
       /prop/u,
     ],
     [
       'an allow line with a broken pattern',
-      { jobs: [job], allow: [{ text: '(', prop: '색', ...reason }] },
+      { jobs: [job], allow: [{ ...line, text: '(' }] },
       /정규식/u,
     ],
   ] as [string, Config, RegExp][])('refuses %s', (_, broken, problem) => {
     expect(configProblems(broken).join('\n')).toMatch(problem);
+  });
+});
+
+describe('results', () => {
+  it('go outside the repository or below its ignored folder', () => {
+    const may = (directory: string) => mayHoldResults(directory, '/work/app');
+    expect(['/tmp/out', '/work/app/.artifacts/tools/test/ask'].map(may)).toEqual([true, true]);
+    expect(
+      [
+        '/work/app',
+        '/work/app/.artifacts',
+        '/work/app/apps/web/out',
+        '/work/app/.artifacts-2/a',
+      ].map(may),
+    ).toEqual([false, false, false, false]);
+  });
+
+  it('say which places were not measured, and mark a text that was cut', () => {
+    const text = '가'.repeat(50);
+    const rows = [{ text, prop: '크기', mock: 17, real: 15 }];
+    const screens = [{ name: 'ask', width: 390, rows }];
+    expect(reportPage(screens, ['header', '.map'])).toContain('재지 않은 자리: header, .map');
+    expect(reportPage(screens)).not.toContain('재지 않은 자리');
+    expect(reportPage(screens)).toContain(`${'가'.repeat(40)}…<`);
+    expect(reportText(screens)[1]).toContain(`${'가'.repeat(30)}… |`);
   });
 });

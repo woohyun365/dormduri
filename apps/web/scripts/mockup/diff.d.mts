@@ -14,7 +14,6 @@ export type LetterItem = Place & {
   color: string;
   /** The opaque color under the letters; null where it cannot be read (a picture, a gradient, opacity). */
   behind: string | null;
-  press: boolean;
   box: Box;
 };
 export type ShapeItem = Place & {
@@ -25,7 +24,9 @@ export type ShapeItem = Place & {
 };
 /** A small box without letters: a check box, a dot, the round ground of an icon. */
 export type MarkItem = Place & { kind: 'mark'; color: string; strokeWidth: number; box: Box };
-export type ScreenItem = LetterItem | ShapeItem | MarkItem;
+/** A place to press, with or without a fill of its own. */
+export type TargetItem = Place & { kind: 'target'; box?: undefined };
+export type ScreenItem = LetterItem | ShapeItem | MarkItem | TargetItem;
 
 export type Difference = {
   text: string;
@@ -48,6 +49,8 @@ export type AllowLine = {
   screen?: string;
   text: string;
   prop: string;
+  mock: string | number;
+  real: string | number;
   why: string;
   answer: string;
 };
@@ -57,7 +60,13 @@ export type Config = {
   allow?: AllowLine[];
 };
 
-export const TOLERANCE: { left: number; gap: number; height: number; radius: number };
+export const TOLERANCE: {
+  left: number;
+  width: number;
+  gap: number;
+  height: number;
+  radius: number;
+};
 export const PROPS: string[];
 export const ONLY_MOCK: string;
 export const ONLY_REAL: string;
