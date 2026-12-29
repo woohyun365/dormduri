@@ -220,8 +220,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 글이 차례로 쌓이는 화면(문의 상세, 나중의 채팅)은 마지막 글에서 엽니다
 ([fe.state.talk-opens-last](../../../../docs/architecture/decisions/fe.md#festatetalk-opens-last)).
 
-- `@/screens/ui/list`의 `useOpenAtLast(talk, last)`를 씁니다. `talk`는 글을 읽은 뒤의 id이고, 읽는 동안이나 맨 위에 먼저 읽을 것이 있으면 `null`입니다. `last`는 마지막 글입니다.
-  한 대화에 한 번만 옮기며, 온 글을 따라 스크롤하지 않습니다.
+- `@/screens/ui/list`의 `useOpenAtLast(talk, last, topFirst)`를 씁니다. `talk`는 글을 읽은 뒤의 id이고 읽는 동안은 `null`입니다. `last`는 마지막 글, `topFirst`는 맨 위에 먼저 읽을 것이
+  있는지입니다. 글이 처음 놓일 때의 `topFirst`로 한 번만 정합니다. 그 뒤에 맨 위의 것이 없어지거나 새 글이 와도 스크롤하지 않습니다.
 - 글에는 `scroll-mt-*`로 위 여백을 둡니다. 화면 위에 붙는 막대가 있으면 그 높이도 이 여백이나 page의 `scroll-padding`에 넣습니다.
 - 지키는 검사: `e2e/inquiry-opening.spec.ts`(실제 이동, 다시 열기, 바뀌는 장면), `e2e/storybook/inquiry-thread.storybook.ts`(폭별 자리와 예외).
 

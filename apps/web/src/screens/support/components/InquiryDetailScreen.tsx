@@ -139,8 +139,9 @@ export function InquiryDetailScreen({
   });
   useFocusRequest(focus, { replyResult, lastMessage: afterSending, closed: box });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
+  const sentLine = justSent && detail?.status === 'OPEN';
   // The line that it was sent and an appeal's decision stand at the top, so the page opens there.
-  useOpenAtLast(!detail || justSent || detail.decision ? null : detail.id, lastMessage);
+  useOpenAtLast(detail?.id ?? null, lastMessage, sentLine || Boolean(detail?.decision));
   const first = useFirstReading(inquiry.status === 'loading');
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
@@ -204,7 +205,7 @@ export function InquiryDetailScreen({
         />
       ) : inquiry.status === 'ready' ? (
         <>
-          {justSent && inquiry.value.status === 'OPEN' ? (
+          {sentLine ? (
             <Callout
               tone="positive"
               role="status"

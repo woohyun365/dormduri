@@ -57,26 +57,26 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 `data-palette="dark"` 안에서 다크 값으로 바뀝니다. `data-palette="auto"`는 브라우저·OS가 어두운 화면을 고를 때
 (`prefers-color-scheme: dark`) 다크 값, 아니면 라이트 값입니다. 역할 이름은 두 문맥에서 같습니다.
 
-| 묶음         | 역할                                                               | 쓰는 곳                                                                                                          |
-| ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain` | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕                                                 |
-| 글자         | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-on-brand`    | 본문 → 보조 글자 → 설명 글자, 강조 글자·링크, 주 행동 위 글자                                                    |
-| 옅은 글자    | `fg-subtle`, `fg-subtle-large`                                     | 입력 안내와 질문 앞 Q처럼 없어도 되는 글자. `-large`는 24px(`title-2`)부터의 글자와 글자 옆 작은 그림에만 씁니다 |
-| 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                                                            |
-| 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                        | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                                                       |
-| 옅은 control | `control-fill`                                                     | 선 없이 면으로 그리는 입력 칸과 회색 단추(회원 화면)                                                             |
-| 알림         | `unread-weak`, `mark-<뜻>`, `fg-on-mark-positive`                  | 안 읽은 알림의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자                                                     |
-| 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                                                          |
-| 떠 있는 안내 | `layer-notice`                                                     | 어느 화면 위에나 뜨는 연결 안내의 면                                                                             |
-| 말풍선       | `layer-bubble`                                                     | 막힌 줄의 이유를 말하는 작은 말풍선의 면                                                                         |
-| 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                                                             |
-| 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`                   | 그림 위 scrim과 글자, 빈 자리의 면(막대의 바탕). 이 면에는 글자를 두지 않습니다                                  |
-| 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다                                      |
-| 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자                                            |
+| 묶음         | 역할                                                               | 쓰는 곳                                                                                              |
+| ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain` | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕                                     |
+| 글자         | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-on-brand`    | 본문 → 보조 글자 → 설명 글자, 강조 글자·링크, 주 행동 위 글자                                        |
+| 옅은 글자    | `fg-subtle`, `fg-subtle-large`                                     | 입력 안내처럼 없어도 되는 글자. `-large`는 24px(`title-2`)부터의 글자와 글자 옆 작은 그림에만 씁니다 |
+| 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                                                |
+| 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                        | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                                           |
+| 옅은 control | `control-fill`                                                     | 선 없이 면으로 그리는 입력 칸과 회색 단추(회원 화면)                                                 |
+| 알림         | `unread-weak`, `mark-<뜻>`, `fg-on-mark-positive`                  | 안 읽은 알림의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자                                         |
+| 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                                              |
+| 떠 있는 안내 | `layer-notice`                                                     | 어느 화면 위에나 뜨는 연결 안내의 면                                                                 |
+| 말풍선       | `layer-bubble`                                                     | 막힌 줄의 이유를 말하는 작은 말풍선의 면                                                             |
+| 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                                                 |
+| 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`                   | 그림 위 scrim과 글자, 빈 자리의 면(막대의 바탕). 이 면에는 글자를 두지 않습니다                      |
+| 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다                          |
+| 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자                                |
 
 - 회원 화면의 회색 글자는 하는 일로 나눕니다(Owner 2026-12-29). 제목 아래에 이어 읽는 문단(질문의 답, 탈퇴로 달라지는 것, 공지 목록의 요약)과 단추
   안의 회색 글자·그림은 `fg-muted`, 다른 글에 딸린 글(설명 한 줄, 날짜, 경로, 구역 이름, 글자 수, 보조 글자 링크, 고르지 않은 메뉴와 탭)은
-  `fg-quiet`입니다. 줄 끝의 화살표와 자물쇠, 찾기 칸의 돋보기는 글자가 아니라 그림이라(1.4.11, 3:1) `fg-subtle-large`입니다.
+  `fg-quiet`입니다. 줄 끝의 화살표와 자물쇠, 찾기 칸의 돋보기, 화면 읽기 프로그램이 읽지 않는 질문 앞 Q는 글자가 아니라 그림이라(1.4.11, 3:1) `fg-subtle-large`입니다.
 - 입력 안내는 흰 바탕과 옅은 칸 위에서 기준을 지키는 가장 옅은 값입니다(Owner 2026-12-29). 24px보다 작은 글자는 `fg-subtle`(4.5:1), 24px부터는
   `fg-subtle-large`(3:1)이고 큰 칸의 안내도 두께는 500입니다. 다크에서는 두 값이 같습니다.
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
@@ -158,7 +158,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   무관합니다.
 - 회원 화면의 굵기(Owner 2026-12-29): 600은 딸린 글이나 칸을 이끄는 이름과, 줄에서 먼저 읽히는 짧은 말입니다(둘째 줄이 있는 목록의 제목, 구역
   이름, 칸 이름, 줄 끝의 값, 상태 말과 종류 말, 말풍선 위 이름, 작은 단추, 고르는 조각). 700은 스스로 제목이거나 지금 고른 것, 화면의 큰 단추입니다(`title-*` 제목,
-  제목으로만 읽는 공지 목록의 제목, 펼친 질문, 고른 메뉴와 탭). 한 줄짜리 줄의 이름과 닫힌 질문은 500, 본문과 설명, 고르지 않은 탭은 400입니다.
+  제목으로만 읽는 공지 목록의 제목, 펼친 질문, 고른 메뉴와 탭). 한 줄짜리 줄의 이름과 닫힌 질문은 500, 고르지 않은 메뉴와 탭도 500입니다. 본문과 설명은 400입니다.
 - 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
   하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로
   보이게 합니다. 기존 화면의 body 글꼴(Arial)과 `--font-sans`(Geist)는 그대로입니다.

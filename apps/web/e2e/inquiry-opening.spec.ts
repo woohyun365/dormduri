@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inquiryDetailCopy } from '@/screens/support/model/supportCopy';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
 
@@ -107,5 +108,49 @@ test('연 뒤에 회원이 옮긴 자리는 문의를 다시 읽어도 그대로
   });
   await again;
   await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+// The address keeps ?sent=1 after an inquiry is sent (/support/inquiries/new): what the page shows on top decides, not it.
+const sent = `${inquiryPath('t1')}?sent=1`;
+const sentLine = (page: Page) => page.getByText(inquiryDetailCopy.sent, { exact: true });
+
+test('보낸 뒤의 주소로 다시 열어도, 보냈다는 줄이 없으면 마지막 글에서 열린다', async ({
+  page,
+}) => {
+  await page.goto(sent);
+  await expect(last(page)).toBeInViewport({ ratio: 1 });
+  await expect(sentLine(page)).toHaveCount(0);
+});
+
+test('보냈다는 줄이 있으면 맨 위에서 열리고, 열어 둔 사이 답변이 와서 줄이 없어져도 움직이지 않는다', async ({
+  page,
+}) => {
+  let answered = false;
+  await page.route('**/api/support/tickets/t1', (route) =>
+    route.fulfill({
+      json: answered
+        ? {
+            ticket: { ...ticket, status: 'WAITING_USER' },
+            messages: [
+              ...messages,
+              { ...messages[1], id: 'm31', createdAt: at(31), body: '새 답변' },
+            ],
+          }
+        : { ticket: { ...ticket, status: 'OPEN' }, messages },
+    }),
+  );
+  await page.goto(sent);
+  await expect(sentLine(page)).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  answered = true;
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('online'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(page.getByText('새 답변', { exact: true })).toBeAttached();
+  await expect(sentLine(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
