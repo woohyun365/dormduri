@@ -21,19 +21,22 @@ export function NewAnswerButton({
   const [places, setPlaces] = useState<ReadonlyMap<string, Place>>(new Map());
   useEffect(() => {
     const ids = new Map<Element, string>();
+    // What lies under the service's bar is not on the screen (the room of `service-bar`, styles/tokens/utilities.css).
+    const bar = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     // A sliver at the edge is not yet an answer on the screen.
     const observer = new IntersectionObserver(
       (entries) =>
         setPlaces((last) => {
           const next = new Map(last);
-          for (const { target, isIntersecting, boundingClientRect } of entries) {
+          for (const { target, isIntersecting, boundingClientRect, rootBounds } of entries) {
             const id = ids.get(target);
             if (id === undefined || next.get(id) === 'seen') continue;
-            next.set(id, isIntersecting ? 'seen' : boundingClientRect.top < 0 ? 'above' : 'below');
+            const above = boundingClientRect.top < (rootBounds?.top ?? 0);
+            next.set(id, isIntersecting ? 'seen' : above ? 'above' : 'below');
           }
           return next;
         }),
-      { rootMargin: '-48px 0px' },
+      { rootMargin: `${-48 - bar}px 0px -48px` },
     );
     for (const id of answerIds) {
       const item = items.current.get(id);
@@ -56,7 +59,7 @@ export function NewAnswerButton({
         answer?.scrollIntoView({ block: 'start' });
         answer?.focus({ preventScroll: true });
       }}
-      className={`${secondaryButton} fixed left-1/2 z-40 -translate-x-1/2 rounded-full ${above ? 'top-4' : 'bottom-4'}`}
+      className={`${secondaryButton} fixed left-1/2 z-40 -translate-x-1/2 rounded-full ${above ? 'top-4 bar-stays:top-18' : 'bottom-4'}`}
     >
       <Arrow aria-hidden="true" className="size-4 shrink-0" />
       {inquiryDetailCopy.showAnswer}
