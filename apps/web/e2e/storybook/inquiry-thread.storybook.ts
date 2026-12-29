@@ -299,6 +299,7 @@ test('an answer below the screen has a button that leads to it and then goes awa
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await openStory(page, LIVE);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.getByRole('button', { name: '답변이 옴', exact: true }).click();
   await expect(bubble(page, arrivedAnswer)).not.toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
