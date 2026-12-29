@@ -116,3 +116,16 @@ test('the way back to an answer above the screen stands under the bar', async ({
     .toBeGreaterThanOrEqual(57);
   expect((await answer.boundingBox())!.y).toBeLessThan(57 + 40);
 });
+
+test('on a phone the arrows of the revision notice stand over the close button of the notice band', async ({
+  page,
+}) => {
+  await open(page, 'notices-page-onpages--arrival-with-revision', 390, 844);
+  const ends = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((icons) => icons.map((icon) => Math.round(icon.getBoundingClientRect().right)));
+  const [close] = await ends('#storybook-root section[data-spacing] button svg');
+  expect(close).toBeDefined();
+  expect(await ends('#storybook-root aside a > svg')).toEqual([close, close]);
+});
