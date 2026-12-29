@@ -17,7 +17,7 @@ export type LetterItem = Place & {
   box: Box;
 };
 export type ShapeItem = Place & {
-  kind: 'icon' | 'image' | 'line' | 'ground';
+  kind: 'icon' | 'image' | 'line' | 'column' | 'ground';
   color: string;
   strokeWidth: number;
   box?: undefined;

@@ -205,6 +205,23 @@ describe('shapes without letters', () => {
     ]);
   });
 
+  it('names a small shape that moved sideways', () => {
+    expect(brief(compareScreens([mark()], [{ ...mark(), x: 40 }]))).toEqual([
+      ['[표시]', '왼쪽', 20, 40],
+    ]);
+  });
+
+  it('names a line that runs down by its thickness, color and place, not by its length', () => {
+    const column = shape('column', { height: 1, width: 300 });
+    expect(compareScreens([column], [{ ...column, width: 500 }])).toEqual([]);
+    expect(brief(compareScreens([column], [{ ...column, x: 60 }]))).toEqual([
+      ['[세로선]', '왼쪽', 20, 60],
+    ]);
+    expect(brief(compareScreens([column], []))).toEqual([
+      ['[세로선]', '시안에만', '1px #10131f', '없음'],
+    ]);
+  });
+
   it('names the ground of the page', () => {
     const ground = (color: string) => [shape('ground', { color })];
     expect(brief(compareScreens(ground('#ffffff'), ground('#f5f6fb')))).toEqual([

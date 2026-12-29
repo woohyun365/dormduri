@@ -5,10 +5,10 @@
  * the page (`page.evaluate(measureScreen)`), so it may not use anything outside its own body.
  */
 export function measureScreen() {
-  const MIN_LINE_WIDTH = 60;
-  const MAX_LINE_HEIGHT = 3;
+  const MIN_LINE_LENGTH = 12;
+  const MAX_LINE_THICKNESS = 3;
   const BOX_DEPTH = 4;
-  const MARK_SIZE = { min: 6, max: 64 };
+  const MARK_SIZE = { min: 4, max: 64 };
   const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 
   // The browser paints the colors one over the other on one pixel, so every CSS color form and alpha reads the same way.
@@ -194,38 +194,31 @@ export function measureScreen() {
       });
   }
 
-  // Dividers: a top or bottom border without side borders, or a flat box. Borders all around belong to boxOf.
+  // Dividers and underlines: a border of an element that ownBox does not take for a box, or a flat element. The length is
+  // in `width` and the thickness in `height`, also for a line that runs down (`column`).
   function lines() {
     const found = [];
-    const add = (rect, y, height, color) =>
-      found.push({
-        kind: 'line',
-        text: '',
-        ...place(rect),
-        y: Math.round(y + scrollY),
-        height,
-        color,
-        strokeWidth: 0,
-      });
+    const add = (kind, x, y, width, height, color) => {
+      if (width < MIN_LINE_LENGTH || height <= 0 || color === 'none') return;
+      const at = { x: Math.round(x), y: Math.round(y + scrollY), width: Math.round(width), height };
+      found.push({ kind, text: '', ...at, color, strokeWidth: 0 });
+    };
     for (const element of document.querySelectorAll('body *')) {
-      const rect = element.getBoundingClientRect();
-      if (rect.width < MIN_LINE_WIDTH || element.closest('svg') || !isShown(element)) continue;
+      if (element.closest('svg') || !isShown(element)) continue;
+      const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      if (Number.parseFloat(style.borderLeftWidth) > 0) continue;
-      const top = Number.parseFloat(style.borderTopWidth);
-      const bottom = Number.parseFloat(style.borderBottomWidth);
-      const topColor = colorOf(style.borderTopColor);
-      const bottomColor = colorOf(style.borderBottomColor);
+      const thick = (side) => Number.parseFloat(style[`border${side}Width`]);
+      const color = (side) => colorOf(style[`border${side}Color`]);
+      if (thick('Top') > 0 && thick('Left') > 0) continue;
+      add('line', left, top, width, thick('Top'), color('Top'));
+      add('line', left, bottom, width, thick('Bottom'), color('Bottom'));
+      add('column', left, top, height, thick('Left'), color('Left'));
+      add('column', right, top, height, thick('Right'), color('Right'));
+      if (['Top', 'Right', 'Bottom', 'Left'].some((side) => thick(side) > 0)) continue;
       const fill = colorOf(style.backgroundColor);
-      if (top > 0 && topColor !== 'none') add(rect, rect.top, top, topColor);
-      if (bottom > 0 && bottomColor !== 'none') add(rect, rect.bottom, bottom, bottomColor);
-      if (
-        rect.height > 0 &&
-        rect.height <= MAX_LINE_HEIGHT &&
-        top + bottom === 0 &&
-        fill !== 'none'
-      )
-        add(rect, rect.top, Math.round(rect.height), fill);
+      if (height <= MAX_LINE_THICKNESS) add('line', left, top, width, Math.round(height), fill);
+      else if (width <= MAX_LINE_THICKNESS)
+        add('column', left, top, height, Math.round(width), fill);
     }
     return found;
   }

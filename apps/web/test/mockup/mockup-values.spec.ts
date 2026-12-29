@@ -168,6 +168,7 @@ describe('mockup check', () => {
       letters({ box }),
       shape('icon', '#111111'),
       shape('line', '#eeeeee/0.50'),
+      shape('column', '#dddddd'),
       shape('ground', '#fafafa'),
       shape('line', '#5f6579'),
     );
@@ -176,6 +177,7 @@ describe('mockup check', () => {
       '테두리 #e6e8ef',
       '그림 #111111',
       '선 #eeeeee',
+      '선 #dddddd',
       '화면 바탕 #fafafa',
     ]);
   });

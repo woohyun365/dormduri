@@ -139,7 +139,7 @@ export function checkMockups(screens, tokens) {
       ['바탕', box?.fill],
       ['테두리', box?.borderColor],
       ['그림', kind === 'icon' && color],
-      ['선', kind === 'line' && color],
+      ['선', (kind === 'line' || kind === 'column') && color],
       ['화면 바탕', kind === 'ground' && color],
     ];
     for (const [part, value] of drawn) {

@@ -96,6 +96,7 @@ export function compareScreens(mock, real) {
     ...compareShapes(mock, real, 'icon'),
     ...compareShapes(mock, real, 'image'),
     ...compareShapes(mock, real, 'line'),
+    ...compareShapes(mock, real, 'column'),
     ...compareMarks(mock, real),
     ...compareShapes(mock, real, 'ground'),
   ];
@@ -190,6 +191,11 @@ const SHAPES = {
     same: (a, b) => a.height === b.height,
     describe: (item) => `${item.height}px ${item.color}`,
   },
+  column: {
+    name: '세로선',
+    same: (a, b) => a.height === b.height,
+    describe: (item) => `${item.height}px ${item.color}`,
+  },
   ground: { name: '바탕', same: () => true, describe: (item) => item.color },
 };
 
@@ -207,6 +213,7 @@ function compareMarks(mockItems, realItems) {
       continue;
     }
     free.delete(best);
+    if (!near(item.x, best.x, TOLERANCE.left)) rows.push(row(label(item), '왼쪽', item.x, best.x));
     rows.push(
       ...compareBox(
         { mock: { text: label(item), box: item.box }, real: best },
