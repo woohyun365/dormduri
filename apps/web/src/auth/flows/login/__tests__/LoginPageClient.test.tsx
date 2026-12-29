@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ImgHTMLAttributes } from 'react';
+import { StrictMode, type ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
+import { foundLoginEmail, sendFoundLoginEmail } from '@/auth/foundLoginEmail';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { loginCopy } from '@/screens/auth/login';
@@ -101,6 +102,24 @@ describe('LoginPageClient', () => {
 
     rerender(<LoginPageClient />);
     expect(container.querySelector('form')).not.toHaveAttribute('inert');
+  });
+
+  it('opens with the address the email finding sent, once, and it can be changed', () => {
+    sendFoundLoginEmail('student@kangwon.ac.kr');
+    const first = render(
+      <StrictMode>
+        <LoginPageClient />
+      </StrictMode>,
+    );
+    expect(emailField()).toHaveValue('student@kangwon.ac.kr');
+    expect(passwordField()).toHaveValue('');
+    expect(foundLoginEmail()).toBe('');
+    fireEvent.change(emailField(), { target: { value: 'other@kangwon.ac.kr' } });
+    expect(emailField()).toHaveValue('other@kangwon.ac.kr');
+    first.unmount();
+
+    render(<LoginPageClient />);
+    expect(emailField()).toHaveValue('');
   });
 
   // A late answer of the check can renew or clear the auth cookies, undoing the ones the login just set.

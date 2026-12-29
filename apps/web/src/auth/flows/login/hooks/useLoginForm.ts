@@ -40,6 +40,8 @@ interface UseLoginFormOptions {
   onLogin?: LoginFn;
   onSuccess?: LoginSuccessHandler;
   redirectTarget?: string;
+  /** The address the form opens with. */
+  initialEmail?: string;
   /**
    * Whether the journey watches this screen: the page says so once its session check finds a visitor who is not
    * signed in. A signed-in member only passes through the screen on the way to the arrival screen.
@@ -70,9 +72,13 @@ export function useLoginForm({
   onLogin = authApi.login,
   onSuccess,
   redirectTarget = AUTH_ARRIVAL_PATH,
+  initialEmail = '',
   watchJourney = false,
 }: UseLoginFormOptions = {}): UseLoginFormResult {
-  const [values, setValues] = useState<LoginFormValues>(INITIAL_LOGIN_FORM_VALUES);
+  const [values, setValues] = useState<LoginFormValues>({
+    ...INITIAL_LOGIN_FORM_VALUES,
+    email: initialEmail,
+  });
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [uiError, setUiError] = useState<LoginUiErrorState | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);

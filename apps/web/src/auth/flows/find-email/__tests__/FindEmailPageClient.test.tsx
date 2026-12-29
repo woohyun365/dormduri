@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ImgHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_VERIFICATION_CODE_INVALID_CODE } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
+import { forgetFoundLoginEmail, foundLoginEmail } from '@/auth/foundLoginEmail';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { codeStepCopy } from '@/screens/auth/model/codeStepCopy';
 import { flowMoveCopy, sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
@@ -26,6 +27,22 @@ vi.mock('next/image', () => ({
   getImageProps: ({ src, alt }: { src: ImageSource; alt: string }) => ({
     props: { src: srcOf(src), alt },
   }),
+}));
+
+// Without the app router next/link leaves a press to the browser, so this one says that the page moves within the app.
+vi.mock('next/link', () => ({
+  default: ({
+    onNavigate,
+    ...anchor
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & { onNavigate?: () => void }) => (
+    <a
+      {...anchor}
+      onClick={(event) => {
+        event.preventDefault();
+        onNavigate?.();
+      }}
+    />
+  ),
 }));
 
 vi.mock('@/auth/hooks', async (importOriginal) => {
@@ -58,6 +75,11 @@ const type = (label: string, value: string) =>
 const press = (name: string) =>
   act(async () => {
     fireEvent.click(screen.getByRole('button', { name }));
+  });
+
+const leaveBy = (name: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('link', { name }));
   });
 
 async function askForCode(address = RECOVERY) {
@@ -97,6 +119,7 @@ describe('FindEmailPageClient', () => {
 
   afterEach(() => {
     expectNothingKept();
+    forgetFoundLoginEmail();
     vi.useRealTimers();
   });
 
@@ -112,7 +135,7 @@ describe('FindEmailPageClient', () => {
 
     await enterCode();
     expect(verifyCode).toHaveBeenCalledExactlyOnceWith(RECOVERY, CODE);
-    expect(title()).toHaveTextContent(copy.found.title);
+    expect(title()).toHaveTextContent(questionName(copy.found.title));
     expect(title()).toHaveFocus();
     expect(screen.getByText(LOGIN)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: copy.found.login })).toHaveAttribute('href', '/login');
@@ -120,6 +143,18 @@ describe('FindEmailPageClient', () => {
       'href',
       '/password-reset',
     );
+  });
+
+  it('hands the address found to the login form by its way there only', async () => {
+    render(<FindEmailPageClient />);
+    await askForCode();
+    await enterCode();
+    expect(foundLoginEmail()).toBe('');
+
+    await leaveBy(copy.found.reset);
+    expect(foundLoginEmail()).toBe('');
+    await leaveBy(copy.found.login);
+    expect(foundLoginEmail()).toBe(LOGIN);
   });
 
   it('says of any address that a code may not come, and the same words for a wrong code', async () => {

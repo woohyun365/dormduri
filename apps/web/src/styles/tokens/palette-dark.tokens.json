@@ -360,6 +360,9 @@
     "fg-on-media": {
       "$value": "{primitive.color.dark.night.0}"
     },
+    "letter-shade": {
+      "$value": "{primitive.color.dark.ultramarine.500}"
+    },
     "placeholder-fill": {
       "$value": "{primitive.color.dark.night.820}"
     },

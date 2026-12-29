@@ -40,6 +40,7 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
     title: '사진·빈 자리',
     roles: ['media-scrim', 'fg-on-media', 'placeholder-fill'],
   },
+  { title: '편지', roles: ['letter-paper', 'fg-on-letter', 'fg-on-letter-muted', 'letter-shade'] },
   { title: '옅은 control', roles: ['control-fill'] },
   { title: '창 단추', roles: ['window-close', 'window-minimize', 'window-zoom'] },
   {
@@ -106,6 +107,10 @@ const swatchClassName: Record<string, string> = {
   'media-scrim': 'bg-media-scrim',
   'fg-on-media': 'bg-fg-on-media',
   'placeholder-fill': 'bg-placeholder-fill',
+  'letter-paper': 'bg-letter-paper',
+  'fg-on-letter': 'bg-fg-on-letter',
+  'fg-on-letter-muted': 'bg-fg-on-letter-muted',
+  'letter-shade': 'bg-letter-shade',
   'control-fill': 'bg-control-fill',
   'window-close': 'bg-window-close',
   'window-minimize': 'bg-window-minimize',
@@ -153,6 +158,8 @@ const contrastPairs: Array<[string, string, number]> = [
   ['fg-on-inverse', 'layer-notice', 4.5],
   ['fg-on-inverse-muted', 'layer-notice', 4.5],
   ['fg-on-media', 'media-scrim', 4.5],
+  ['fg-on-letter', 'letter-paper', 4.5],
+  ['fg-on-letter-muted', 'letter-paper', 4.5],
   ...['layer-default', 'layer-plain'].flatMap((layer): Array<[string, string, number]> => [
     ['fg-subtle', layer, 4.5],
     ['fg-subtle-large', layer, 3],

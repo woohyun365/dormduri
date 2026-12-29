@@ -10,8 +10,8 @@ export const findEmailCopy = {
   addressFormat: '이메일 주소 형식을 확인해 주세요.',
   helpUnregistered: '복구 이메일로 등록하지 않은 주소면 코드가 오지 않아요.',
   found: {
-    title: '로그인 이메일을 찾았어요',
-    label: '로그인 이메일',
+    title: ['이 이메일로', '가입했어요'] satisfies QuestionTitle,
+    label: '돔두리 로그인 이메일',
     login: '로그인하기',
     reset: '비밀번호 찾기',
   },

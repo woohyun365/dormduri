@@ -20,7 +20,6 @@ export function AuthQuestion({
   title,
   titleRef,
   titleId,
-  answered = false,
   sub,
   step,
   back,
@@ -31,8 +30,6 @@ export function AuthQuestion({
   /** Takes the focus of a member who arrives at the question; the title stays out of the Tab order. */
   titleRef?: Ref<HTMLHeadingElement>;
   titleId?: string;
-  /** The answer stands under the title as the screen's large words, so the title is the small line over it. */
-  answered?: boolean;
   /** A line that belongs to the question (the address a code was asked for). */
   sub?: ReactNode;
   /** The flow's bar. */
@@ -71,7 +68,7 @@ export function AuthQuestion({
             ref={titleRef}
             id={titleId}
             tabIndex={titleRef ? -1 : undefined}
-            className={`${answered ? 'text-body font-medium text-fg-muted' : pageTitleText} text-balance focus:outline-none`}
+            className={`${pageTitleText} text-balance focus:outline-none`}
           >
             {typeof title === 'string' ? (
               title

@@ -34,6 +34,10 @@
   --color-fg-on-inverse-muted: #b4b9cc;
   --color-media-scrim: #0a0c16;
   --color-fg-on-media: #ffffff;
+  --color-letter-paper: #faefe3;
+  --color-fg-on-letter: #10131f;
+  --color-fg-on-letter-muted: #6b6152;
+  --color-letter-shade: #141c5a;
   --color-placeholder-fill: #e4e7f0;
   --color-fg-subtle: #6a7084;
   --color-fg-subtle-large: #7b8297;
@@ -167,6 +171,7 @@
   --color-fg-on-inverse: #eceefa;
   --color-fg-on-inverse-muted: #a3a8bd;
   --color-media-scrim: #05060c;
+  --color-letter-shade: #4353ff;
   --color-placeholder-fill: #1b1f33;
   --color-fg-subtle: #8289a1;
   --color-fg-subtle-large: #8289a1;
@@ -211,6 +216,7 @@
     --color-fg-on-inverse: #eceefa;
     --color-fg-on-inverse-muted: #a3a8bd;
     --color-media-scrim: #05060c;
+    --color-letter-shade: #4353ff;
     --color-placeholder-fill: #1b1f33;
     --color-fg-subtle: #8289a1;
     --color-fg-subtle-large: #8289a1;
@@ -255,6 +261,7 @@
   --color-fg-on-inverse: #ffffff;
   --color-fg-on-inverse-muted: #b4b9cc;
   --color-media-scrim: #0a0c16;
+  --color-letter-shade: #141c5a;
   --color-placeholder-fill: #e4e7f0;
   --color-fg-subtle: #6a7084;
   --color-fg-subtle-large: #7b8297;

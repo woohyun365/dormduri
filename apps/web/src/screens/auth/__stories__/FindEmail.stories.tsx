@@ -30,6 +30,7 @@ const meta = {
     email: '',
     code: initialEmailCodeState,
     found: null,
+    onToLogin: fn(),
     onEmailChange: fn(),
     onRequestCode: fn(),
     onVerifyCode: fn(),
@@ -100,5 +101,13 @@ export const FoundLight: Story = {
     code: asked,
     found: 'student@kangwon.ac.kr',
     palette: 'light',
+  },
+};
+export const FoundLong: Story = {
+  name: '찾음 · 긴 이메일',
+  args: {
+    email: 'roommate@gmail.com',
+    code: asked,
+    found: 'very.long.student.name2026@kangwon.ac.kr',
   },
 };

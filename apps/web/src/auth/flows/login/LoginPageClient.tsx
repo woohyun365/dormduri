@@ -2,8 +2,9 @@
 
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { authApi } from '@/auth/api';
+import { forgetFoundLoginEmail, foundLoginEmail } from '@/auth/foundLoginEmail';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { INITIAL_LOGIN_FORM_VALUES, LoginScreen, mapLoginRouteStatus } from '@/screens/auth/login';
 import { useLoginForm, type LoginFn } from './hooks/useLoginForm';
@@ -15,7 +16,7 @@ import { useLoginRedirectTarget } from './hooks/useLoginRedirectTarget';
 // the login cuts a check still running: its late answer can renew or clear the auth cookies, which would undo the
 // cookies the login just set. The journey watches the screen only once the check finds a visitor who is not signed in,
 // or once a login sent before the answer cuts the check, so a member passing through to the arrival screen is not
-// counted as entering and leaving it.
+// counted as entering and leaving it. A member who comes from the email finding has the address found in the form, once.
 export default function LoginPageClient() {
   const router = useRouter();
   const { sessionStatus, cancelSessionCheck } = useRedirectIfAuthenticated();
@@ -23,6 +24,8 @@ export default function LoginPageClient() {
   const redirectTarget = useLoginRedirectTarget();
   const routeStatus = mapLoginRouteStatus(searchParams.get('reset'));
   const [loginSent, setLoginSent] = useState(false);
+  const [initialEmail] = useState(foundLoginEmail);
+  useEffect(forgetFoundLoginEmail, []);
   const login = useCallback<LoginFn>(
     (email, password, rememberMe) => {
       cancelSessionCheck();
@@ -34,6 +37,7 @@ export default function LoginPageClient() {
   const loginForm = useLoginForm({
     onLogin: login,
     redirectTarget,
+    initialEmail,
     onSuccess: (target) => router.replace(target as Route),
     watchJourney: loginSent || sessionStatus === 'unauthenticated',
   });

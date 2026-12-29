@@ -6,9 +6,10 @@ import { AuthServiceFooter } from './AuthServiceFooter';
 
 // H. The login, signup, find-email and password-reset screens (Owner 2026-12-09, one question to a screen 2026-12-28).
 // From lg (a PC, a tablet on its side) the question on the left and the picture on the right. Below lg one column on
-// white with no card; the screens where a flow begins or ends for the member (`picture`: the login and each last
-// screen) have the picture as a band over it, with the logo on it. The band takes what height the column leaves, so on a
-// low phone the picture gives way first and the button and the legal links stay in the first screen.
+// white with no card; the screens where a flow begins or ends for the member (`picture`: the login and the last screens
+// of the signup and the password reset) have the picture as a band over it, with the logo on it. The band takes what
+// height the column leaves, so on a low phone the picture gives way first and the button and the legal links stay in the
+// first screen.
 // The independent-service notice and the legal links stand at the foot of every screen. The column clips its sides: a
 // question coming in from the side must not widen the page.
 export function AuthSplitFrame({

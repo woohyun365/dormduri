@@ -70,6 +70,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 떠 있는 안내 | `layer-notice`                                                     | 어느 화면 위에나 뜨는 연결 안내의 면                                            |
 | 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                            |
 | 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`                   | 그림 위 scrim과 글자, 빈 자리의 면(막대의 바탕). 이 면에는 글자를 두지 않습니다 |
+| 편지         | `letter-paper`, `letter-shade`, `fg-on-letter(-muted)`             | 찾은 이메일을 적는 편지의 종이와 그림자, 그 위 글자(두 문맥에서 같습니다)       |
 | 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다     |
 | 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자           |
 
@@ -106,6 +107,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-on-annotation`                     | `annotation-marker`               | 4.5:1 |
 | `fg-on-inverse`, `fg-on-inverse-muted` | `layer-inverse`, `layer-notice`   | 4.5:1 |
 | `fg-on-media`                          | `media-scrim`                     | 4.5:1 |
+| `fg-on-letter`, `fg-on-letter-muted`   | `letter-paper`                    | 4.5:1 |
 | `fg-subtle`                            | `layer-default`, `layer-plain`    | 4.5:1 |
 | `fg-subtle-large`                      | `layer-default`, `layer-plain`    | 3:1   |
 | `fg-neutral`, `fg-muted`               | `control-fill`                    | 4.5:1 |
@@ -181,7 +183,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-sheet`(16px). 둥근
   pill은 `rounded-full`입니다.
 - 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
-  `text-lift`·`text-glow`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
+  `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus
 

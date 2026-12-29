@@ -144,6 +144,11 @@
     0 16px 40px -8px color-mix(in oklab, var(--color-brand-solid) 55%, transparent);
 }
 
+/* A drawn thing cut out of its picture: the shadow follows its shape, not its box. */
+@utility depth-letter {
+  filter: drop-shadow(0 18px 24px color-mix(in oklab, var(--color-letter-shade) 16%, transparent));
+}
+
 /* Text that floats: a lift in the page color under it and a faint white glow around it. On a dark
    page both read as depth; on a light page both fade into the page, so dark text gets no smudge. */
 @utility text-lift {

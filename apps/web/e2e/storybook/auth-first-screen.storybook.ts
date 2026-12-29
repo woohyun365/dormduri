@@ -21,6 +21,7 @@ const QUESTIONS = [
   'auth-page-password-reset--complete',
   'auth-page-find-email--empty',
   'auth-page-find-email--found',
+  'auth-page-find-email--found-long',
 ];
 const PHONES = [
   { width: 390, height: 664 },
