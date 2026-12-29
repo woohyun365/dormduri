@@ -1,5 +1,5 @@
 // Compares mockup HTML with the built screen, value by value, and writes a side-by-side page. Run it in apps/web:
-//   node scripts/mockup/compare.mjs <jobs.json> [--out <directory>] [--storybook <static build>] [--only <name>]
+//   node scripts/mockup/compare.mjs <jobs.json> --out <directory> [--storybook <static build>] [--only <name>]
 // The form of jobs.json and what to do with a difference: src/screens/mockup-guide.md. Exit code: 0, 1 when a difference has
 // no reason and Owner answer, 2 when a screen could not be measured or the jobs file is wrong.
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,6 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import {
-  defaultOutput,
   inPairs,
   launch,
   measure,
@@ -79,6 +78,7 @@ async function main() {
     },
   });
   if (positionals.length !== 1) throw new Error('jobs.json 하나를 적습니다.');
+  if (!values.out) throw new Error('결과를 둘 폴더(--out)를 적습니다.');
   const file = resolve(positionals[0]);
   const config = JSON.parse(readFileSync(file, 'utf8'));
   const problems = configProblems(config);
@@ -86,7 +86,7 @@ async function main() {
   const jobs = config.jobs.filter(({ name }) => values.only === undefined || name === values.only);
   if (jobs.length === 0) throw new Error(`이름이 ${values.only}인 화면이 없습니다.`);
 
-  const out = values.out ? resolve(values.out) : defaultOutput('mockup-compare');
+  const out = resolve(values.out);
   mkdirSync(out, { recursive: true });
   let storybook;
   if (jobs.some(({ story, steps }) => story || steps)) {

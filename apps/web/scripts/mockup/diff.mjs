@@ -6,7 +6,7 @@ export const TOLERANCE = { left: 12, gap: 6, height: 3, radius: 1 };
 const SAME_LINE = 3;
 const SAME_COLUMN = 160;
 const JOIN_GAP = 9;
-const ICON_REACH = { x: 24, y: 160 };
+const SHAPE_REACH = { x: 24, y: 160 };
 
 export const ONLY_MOCK = '시안에만';
 export const ONLY_REAL = '실제에만';
@@ -93,6 +93,8 @@ export function compareScreens(mock, real) {
     ...compareShapes(mock, real, 'icon'),
     ...compareShapes(mock, real, 'image'),
     ...compareShapes(mock, real, 'line'),
+    ...compareMarks(mock, real),
+    ...compareShapes(mock, real, 'ground'),
   ];
 }
 
@@ -105,7 +107,7 @@ function compareLetters(mock, real) {
     ...onlyReal.map((item) => row(item.text, ONLY_REAL, '없음', letterStyle(item))),
     ...pairs.flatMap((pair, i) => [
       ...comparePair(pair),
-      ...compareBox(pair),
+      ...compareBox(pair, TOLERANCE.height),
       ...compareGap(pairs, i),
     ]),
   ];
@@ -123,7 +125,7 @@ function comparePair({ mock, real }) {
 }
 
 // The filled or bordered box around the text: a button, a field, a panel.
-function compareBox({ mock: { text, box: mock }, real: { box: real } }) {
+function compareBox({ mock: { text, box: mock }, real: { box: real } }, heightRoom) {
   const rows = [];
   if (mock.fill !== real.fill) rows.push(row(text, '바탕', mock.fill, real.fill));
   if (mock.border !== real.border) rows.push(row(text, '테두리', mock.border, real.border));
@@ -132,7 +134,7 @@ function compareBox({ mock: { text, box: mock }, real: { box: real } }) {
   if (!mock.height || !real.height) return rows;
   if (!(isPill(mock) && isPill(real)) && !near(mock.radius, real.radius, TOLERANCE.radius))
     rows.push(row(text, '모서리', mock.radius, real.radius));
-  if (!near(mock.height, real.height, TOLERANCE.height))
+  if (!near(mock.height, real.height, heightRoom))
     rows.push(row(text, '높이', mock.height, real.height));
   return rows;
 }
@@ -168,7 +170,32 @@ const SHAPES = {
     same: (a, b) => a.height === b.height,
     describe: (item) => `${item.height}px ${item.color}`,
   },
+  ground: { name: '바탕', same: () => true, describe: (item) => item.color },
 };
+
+// Check boxes, dots and the round grounds of icons: a small box without letters pairs with the closest one, and one px counts.
+function compareMarks(mockItems, realItems) {
+  const isMark = ({ kind }) => kind === 'mark';
+  const free = new Set(realItems.filter(isMark));
+  const label = ({ text }) => (text ? `[표시] ${text}` : '[표시]');
+  const describe = ({ box }) => `${box.height}px ${box.fill}`;
+  const rows = [];
+  for (const item of mockItems.filter(isMark)) {
+    const best = closest([...free].filter(inReach(item)), (other) => distance(item, other));
+    if (!best) {
+      rows.push(row(label(item), ONLY_MOCK, describe(item), '없음'));
+      continue;
+    }
+    free.delete(best);
+    rows.push(...compareBox({ mock: { text: label(item), box: item.box }, real: best }, 0));
+  }
+  for (const item of free) rows.push(row(label(item), ONLY_REAL, '없음', describe(item)));
+  return rows;
+}
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const inReach = (item) => (other) =>
+  near(item.x, other.x, SHAPE_REACH.x) && near(item.y, other.y, SHAPE_REACH.y);
 
 // Icons, images and lines have no text to pair by. They pair in three rounds: all values equal, only the color differs,
 // and (icons) the closest one left in the same column. What stays over is on one side only, so a different count is a difference too.
@@ -176,7 +203,6 @@ function compareShapes(mockItems, realItems, kind) {
   const shape = SHAPES[kind];
   const mock = mockItems.filter((item) => item.kind === kind);
   const free = new Set(realItems.filter((item) => item.kind === kind));
-  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const take = (left, allowed) => {
     const pairs = [];
     for (const item of [...left]) {
@@ -197,10 +223,7 @@ function compareShapes(mockItems, realItems, kind) {
   take(left, (a, b) => shape.same(a, b) && a.color === b.color);
   const rows = take(left, shape.same).map(([a, b]) => row(label(a), '색', a.color, b.color));
   if (kind === 'icon')
-    for (const [a, b] of take(
-      left,
-      (x, y) => near(x.x, y.x, ICON_REACH.x) && near(x.y, y.y, ICON_REACH.y),
-    )) {
+    for (const [a, b] of take(left, (x, y) => inReach(x)(y))) {
       if (a.width !== b.width) rows.push(row(label(a), '그림 크기', a.width, b.width));
       if (a.strokeWidth !== b.strokeWidth)
         rows.push(row(label(a), '그림 선 굵기', a.strokeWidth, b.strokeWidth));

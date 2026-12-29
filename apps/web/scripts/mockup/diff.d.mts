@@ -18,12 +18,14 @@ export type LetterItem = Place & {
   box: Box;
 };
 export type ShapeItem = Place & {
-  kind: 'icon' | 'image' | 'line';
+  kind: 'icon' | 'image' | 'line' | 'ground';
   color: string;
   strokeWidth: number;
   box?: undefined;
 };
-export type ScreenItem = LetterItem | ShapeItem;
+/** A small box without letters: a check box, a dot, the round ground of an icon. */
+export type MarkItem = Place & { kind: 'mark'; color: string; strokeWidth: number; box: Box };
+export type ScreenItem = LetterItem | ShapeItem | MarkItem;
 
 export type Difference = {
   text: string;

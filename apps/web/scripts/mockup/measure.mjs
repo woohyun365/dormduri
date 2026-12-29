@@ -1,4 +1,4 @@
-/* global document, getComputedStyle, innerWidth, NodeFilter, scrollY */
+/* global document, getComputedStyle, innerHeight, innerWidth, NodeFilter, scrollY */
 
 /**
  * Reads the letters, fields, icons, images and lines of the open page with the values the browser computed. It runs inside
@@ -8,6 +8,7 @@ export function measureScreen() {
   const MIN_LINE_WIDTH = 60;
   const MAX_LINE_HEIGHT = 3;
   const BOX_DEPTH = 4;
+  const MARK_SIZE = { min: 6, max: 64 };
   const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 
   // The browser paints the colors one over the other on one pixel, so every CSS color form and alpha reads the same way.
@@ -70,31 +71,41 @@ export function measureScreen() {
     return paint(['#ffffff', ...layers]).hex;
   }
 
+  /** The fill, border and shape of the element itself, or null when it draws none. */
+  function ownBox(element) {
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    const fill = colorOf(style.backgroundColor);
+    const width = Number.parseFloat(style.borderTopWidth);
+    const bordered = width > 0 && Number.parseFloat(style.borderLeftWidth) > 0;
+    const borderColor = bordered ? colorOf(style.borderTopColor) : 'none';
+    // A border in the color of its own fill is not seen.
+    const seen = borderColor !== 'none' && borderColor !== fill;
+    if (fill === 'none' && !seen) return null;
+    const corner = Number.parseFloat(style.borderTopLeftRadius) || 0;
+    const radius = style.borderTopLeftRadius.endsWith('%') ? (corner / 100) * rect.height : corner;
+    return {
+      fill,
+      radius: Math.min(999, Math.round(radius)),
+      height: Math.round(rect.height),
+      width: Math.round(rect.width),
+      border: seen ? width : 0,
+      borderColor: seen ? borderColor : 'none',
+    };
+  }
+  const spansPage = (element) => element.getBoundingClientRect().width >= innerWidth * 0.98;
+  const noBox = { fill: 'none', radius: 0, height: 0, width: 0, border: 0, borderColor: 'none' };
+
   /** The closest filled or bordered box around the element that is not the page itself. */
   function boxOf(element) {
     let depth = 0;
     for (const node of upward(element)) {
       if (node === document.body || depth === BOX_DEPTH) break;
       depth += 1;
-      const style = getComputedStyle(node);
-      const rect = node.getBoundingClientRect();
-      const fill = colorOf(style.backgroundColor);
-      const width = Number.parseFloat(style.borderTopWidth);
-      const bordered = width > 0 && Number.parseFloat(style.borderLeftWidth) > 0;
-      const borderColor = bordered ? colorOf(style.borderTopColor) : 'none';
-      // A border in the color of its own fill is not seen.
-      const seen = borderColor !== 'none' && borderColor !== fill;
-      if ((fill === 'none' && !seen) || rect.width >= innerWidth * 0.98) continue;
-      return {
-        fill,
-        radius: Math.min(999, Math.round(Number.parseFloat(style.borderTopLeftRadius) || 0)),
-        height: Math.round(rect.height),
-        width: Math.round(rect.width),
-        border: seen ? width : 0,
-        borderColor: seen ? borderColor : 'none',
-      };
+      const box = spansPage(node) ? null : ownBox(node);
+      if (box) return box;
     }
-    return { fill: 'none', radius: 0, height: 0, width: 0, border: 0, borderColor: 'none' };
+    return noBox;
   }
 
   function lettersOf(element, color) {
@@ -220,5 +231,63 @@ export function measureScreen() {
     return found;
   }
 
-  return [...texts(), ...fields(), ...pictures(), ...lines()];
+  // Small shapes without letters: a check box, a radio button, a dot, the round ground of an icon. The browser's own check
+  // boxes have no computed fill, so they count by their size alone.
+  function marks() {
+    const isSmall = (length) => length >= MARK_SIZE.min && length <= MARK_SIZE.max;
+    const found = [];
+    for (const element of document.querySelectorAll('body *')) {
+      const rect = element.getBoundingClientRect();
+      if (!isSmall(rect.width) || !isSmall(rect.height)) continue;
+      if (element.closest('svg, img') || oneLine(element.textContent) || !isShown(element))
+        continue;
+      const native = element.matches('input[type="checkbox"], input[type="radio"]');
+      const box =
+        ownBox(element) ??
+        (native
+          ? { ...noBox, height: Math.round(rect.height), width: Math.round(rect.width) }
+          : null);
+      if (!box) continue;
+      const label = oneLine(element.closest('button, a, label, li')?.textContent).slice(0, 20);
+      found.push({
+        kind: 'mark',
+        text: label,
+        ...place(rect),
+        color: box.fill,
+        strokeWidth: 0,
+        box,
+      });
+    }
+    return found;
+  }
+
+  // The ground of the page: the last filled element that spans the width and most of the first screen.
+  function ground() {
+    const grounds = [document.documentElement, ...document.querySelectorAll('body, body *')].filter(
+      (element) => {
+        const style = getComputedStyle(element);
+        const filled =
+          colorOf(style.backgroundColor) !== 'none' || style.backgroundImage !== 'none';
+        if (!filled || !isShown(element)) return false;
+        const { height } = element.getBoundingClientRect();
+        // The fill of the root elements covers the page whatever their own height is.
+        const root = element === document.body || element === document.documentElement;
+        return root || (spansPage(element) && height >= innerHeight * 0.6);
+      },
+    );
+    const last = grounds.at(-1);
+    const color = last ? (colorBehind(last) ?? 'none') : '#ffffff';
+    return {
+      kind: 'ground',
+      text: '',
+      x: 0,
+      y: 0,
+      width: innerWidth,
+      height: 0,
+      color,
+      strokeWidth: 0,
+    };
+  }
+
+  return [...texts(), ...fields(), ...pictures(), ...lines(), ...marks(), ground()];
 }

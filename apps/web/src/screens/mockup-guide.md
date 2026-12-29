@@ -95,12 +95,12 @@ node scripts/mockup/check.mjs <시안.html ...> [--width 390] [--palette dark] [
 
 ```sh
 pnpm storybook:build
-node scripts/mockup/compare.mjs <jobs.json> [--out <폴더>] [--storybook <build 폴더>] [--only <화면 이름>]
+node scripts/mockup/compare.mjs <jobs.json> --out ../../.artifacts/tools/test/<이름> [--storybook <build 폴더>] [--only <화면 이름>]
 ```
 
-시안과 실제 화면을 같은 폭으로 열어 값이 다른 곳을 찾고, 나란히 보는 page `compare.html`을 만듭니다. `--out`이 없으면
-`.artifacts/tools/test/mockup-compare/`에 둡니다. Storybook build는 화면을 고친 뒤의 것이어야 하므로 도구가 build 시각을 먼저
-적습니다.
+시안과 실제 화면을 같은 폭으로 열어 값이 다른 곳을 찾고, `--out` 폴더에 나란히 보는 page `compare.html`과 `result.json`을 만듭니다.
+폴더는 Git에서 제외하는 `.artifacts` 아래로 적습니다([배치 규칙](../../../../docs/development/agent-workflows/workspace-layout.md)).
+Storybook build는 화면을 고친 뒤의 것이어야 하므로 도구가 build 시각을 먼저 적습니다.
 
 | 끝나는 값 | 뜻                                                     |
 | --------- | ------------------------------------------------------ |
@@ -157,6 +157,7 @@ Owner에게 확정을 물을 때는 남은 차이를 시안 값, 지금 값, 이
 - 움직임, 누를 때와 초점의 모양, 스크롤, 그림의 느낌, 글의 말투
 - 그림·그라디언트·투명도 위 글자의 대비. 도구는 재지 못한 글이라고 알립니다. 그림을 따로 겹쳐 놓은 자리는 알아보지 못하므로
   [그림 위 글자를 재는 방법](../styles/tokens/README.md#색)으로 봅니다
+- 시안이 `input` 없이 상자로만 그린 빈 칸의 바탕과 테두리. 글이 없는 상자는 64px까지의 작은 것(체크, 동그라미, 점)만 셉니다
 - 줄 간격과 글꼴. 줄 간격은 아래 글과의 간격으로만 드러납니다
 - 작은 밀림: 왼쪽 12px, 간격 6px, 높이 3px, 모서리 1px까지는 차이로 세지 않습니다
 

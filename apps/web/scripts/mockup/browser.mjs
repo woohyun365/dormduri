@@ -6,12 +6,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium } from '@playwright/test';
 
-import { resolveArtifactPath } from '../../../../scripts/artifacts/paths.mjs';
 import { measureScreen } from './measure.mjs';
 
 export const WEB_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const TOKENS_CSS = join(WEB_ROOT, 'src/styles/tokens/tokens.generated.css');
-const REPO_ROOT = resolve(WEB_ROOT, '../..');
 const CONTENT_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -22,9 +20,6 @@ const CONTENT_TYPES = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
 };
-
-/** Where the tools write without --out. */
-export const defaultOutput = (name) => resolveArtifactPath(REPO_ROOT, ['test', name]);
 
 export const launch = () => chromium.launch();
 

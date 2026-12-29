@@ -9,6 +9,7 @@ import {
   pairTexts,
   type Config,
   type LetterItem,
+  type MarkItem,
   type ShapeItem,
 } from '../../scripts/mockup/diff.mjs';
 
@@ -40,6 +41,10 @@ const shape = (kind: ShapeItem['kind'], change: Partial<ShapeItem> = {}): ShapeI
   strokeWidth: 2,
   ...change,
 });
+const mark = (box: Partial<MarkItem['box']> = {}, y = 0): MarkItem => {
+  const drawn = { ...noBox, border: 1, borderColor: '#868c9f', height: 22, width: 22, ...box };
+  return { ...shape('icon'), kind: 'mark', y, color: drawn.fill, box: drawn };
+};
 const brief = (rows: ReturnType<typeof compareScreens>) =>
   rows.map(({ text, prop, mock, real }) => [text, prop, mock, real]);
 
@@ -137,6 +142,34 @@ describe('differences', () => {
     const line = shape('line', { height: 1, color: '#e1e4ee' });
     expect(brief(compareScreens([line, { ...line, y: 90 }], [line]))).toEqual([
       ['[선]', '시안에만', '1px #e1e4ee', '없음'],
+    ]);
+  });
+});
+
+describe('shapes without letters', () => {
+  it('names a check box by its size, corner, fill and border', () => {
+    const round = mark({ height: 26, width: 26, radius: 13, fill: '#4353ff' }, 30);
+    expect(brief(compareScreens([mark({ radius: 4 })], [round]))).toEqual([
+      ['[표시]', '바탕', 'none', '#4353ff'],
+      ['[표시]', '모서리', 4, 13],
+      ['[표시]', '높이', 22, 26],
+    ]);
+    expect(compareScreens([mark()], [mark()])).toEqual([]);
+  });
+
+  it('counts one px of a small shape, and one that is missing', () => {
+    expect(brief(compareScreens([mark()], [mark({ height: 23 })]))).toEqual([
+      ['[표시]', '높이', 22, 23],
+    ]);
+    expect(brief(compareScreens([mark()], []))).toEqual([
+      ['[표시]', '시안에만', '22px none', '없음'],
+    ]);
+  });
+
+  it('names the ground of the page', () => {
+    const ground = (color: string) => [shape('ground', { color })];
+    expect(brief(compareScreens(ground('#ffffff'), ground('#f5f6fb')))).toEqual([
+      ['[바탕]', '색', '#ffffff', '#f5f6fb'],
     ]);
   });
 });
