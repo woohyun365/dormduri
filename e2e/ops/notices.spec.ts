@@ -7,7 +7,7 @@ import {
 } from '@web/screens/notices/model/noticeCopy';
 import { activityCopy } from '@web/screens/ui/model/activityCopy';
 import { servicePaths } from '@web/screens/ui/model/servicePaths';
-import type { Page, Request, Response } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { loginOnScreen } from '../support/auth-accounts';
 import { createOpsMember } from '../support/ops-members';
 import { loginOperator } from '../support/ops-operators';
@@ -23,7 +23,7 @@ const koreanTime = (hour: string) =>
   `${new Date(Date.now() + 9 * 60 * 60_000 + 2 * DAY_MS).toISOString().slice(0, 10)}T${hour}`;
 
 const CRITICAL = { title: '중요 공지 여정', summary: '모든 회원이 먼저 읽는 공지예요.' };
-/** The hours `publish` writes, as the band shows them; the notice and the list put a label before them. */
+/** The hours `publish` writes, as the band shows them; the notice puts a label before them. */
 const MAINTENANCE_HOURS = /2:00.*4:00/u;
 const MAINTENANCE_TIME = new RegExp(`${maintenanceTime('')}.*${MAINTENANCE_HOURS.source}`, 'u');
 const MAINTENANCE = { title: '점검 예고 여정', summary: '점검 동안 서비스가 멈춰요.' };
@@ -68,9 +68,19 @@ const noticeWindow = (page: Page) => page.getByRole('dialog', { name: CRITICAL.t
 const band = (page: Page) => page.getByRole('region', { name: noticeBandCopy.regionName });
 
 const isBanner = (address: string) => new URL(address).pathname === '/api/notices/banner';
-const isClosedRecord = (response: Response) =>
-  new URL(response.url()).pathname === '/api/notices/dismissals' &&
-  response.request().method() === 'GET';
+const isClosedRecord = (request: Request) =>
+  new URL(request.url()).pathname === '/api/notices/dismissals' && request.method() === 'GET';
+
+/**
+ * The JSON of the next read `matches` picks that came to its end. A page that is left while it reads cuts the read off
+ * and reads again; the cut one may have had its status already, and has no body to give.
+ */
+async function nextRead<Body>(page: Page, matches: (request: Request) => boolean): Promise<Body> {
+  const request = await page.waitForEvent('requestfinished', matches);
+  const response = await request.response();
+  if (!response) throw new Error(`${request.url()} finished without a response`);
+  return (await response.json()) as Body;
+}
 
 /**
  * The band with a notice after `arrive`, and no window. A window reads the texts of its notices as the band is drawn and
@@ -114,13 +124,13 @@ async function holdNotices(page: Page) {
  * none before the member's record of closed ones answers, so with any published this waits for that record too.
  */
 async function expectNoNotice(page: Page, arrive: () => Promise<void>, published: number) {
-  const notices = page.waitForResponse((response) => isBanner(response.url()));
-  const record = published > 0 ? page.waitForResponse(isClosedRecord) : null;
+  const notices = nextRead<{ items: unknown[] }>(page, (request) => isBanner(request.url()));
+  const record = published > 0 ? nextRead<{ noticeIds: unknown[] }>(page, isClosedRecord) : null;
   await arrive();
   await expect(page.getByRole('heading', { level: 1, name: arrivalCopy.title })).toBeVisible();
-  expect(((await (await notices).json()) as { items: unknown[] }).items).toHaveLength(published);
+  expect((await notices).items).toHaveLength(published);
   if (record) {
-    const { noticeIds } = (await (await record).json()) as { noticeIds: unknown[] };
+    const { noticeIds } = await record;
     expect(noticeIds, 'the service keeps every notice the member closed').toHaveLength(published);
   }
   await expect(noticeWindow(page)).toBeHidden();
@@ -203,7 +213,7 @@ test('a critical and a maintenance notice reach members and leave when withdrawn
     .click();
   await expect(noticeWindow(laptop)).toBeHidden();
 
-  // The band, the notice and the list say when the maintenance starts and ends.
+  // The band and the notice say when the maintenance starts and ends; the list says it in the notice's summary.
   await expect(band(laptop)).toContainText(MAINTENANCE.title);
   await expect(band(laptop)).toContainText(MAINTENANCE_HOURS);
   await band(laptop).getByRole('link', { name: MAINTENANCE.title }).click();
@@ -214,7 +224,9 @@ test('a critical and a maintenance notice reach members and leave when withdrawn
   for (const { title } of [CRITICAL, MAINTENANCE]) {
     await expect(laptop.getByRole('main').getByRole('link', { name: title })).toBeVisible();
   }
-  await expect(laptop.getByRole('main')).toContainText(MAINTENANCE_TIME);
+  await expect(
+    laptop.getByRole('main').getByRole('link', { name: MAINTENANCE.title }),
+  ).toContainText(MAINTENANCE.summary);
   // A window hidden for good stays closed.
   await expectBandAlone(laptop, () => laptop.goto('/account'), MAINTENANCE.title);
   await band(laptop).getByRole('button', { name: noticeBandCopy.close, exact: true }).click();
