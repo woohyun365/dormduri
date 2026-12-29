@@ -314,7 +314,7 @@ function Part({
     <section
       className={`flex flex-col ${titleShown ? '' : 'gap-3'} ${line ? 'border-t border-stroke-subtle pt-6' : ''}`}
     >
-      <h2 className={titleShown ? 'text-body-sm font-medium text-fg-muted' : 'sr-only'}>
+      <h2 className={titleShown ? 'text-body-sm font-semibold text-fg-quiet' : 'sr-only'}>
         {count === undefined ? title : `${title} ${count}`}
       </h2>
       {children}
@@ -323,6 +323,9 @@ function Part({
 }
 
 const text = 'text-body-lg break-words whitespace-pre-line';
+// 40px to the eye in a target of 44.
+const roundSend =
+  'inline-flex size-target-primary items-center justify-center rounded-full border-2 border-transparent bg-brand-solid bg-clip-padding text-fg-on-brand focus-visible:focus-ring aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
 
 // The inquiry's text while it is read. Whether anything came after it is not known yet.
 function TextSkeleton() {
@@ -402,9 +405,9 @@ function Message({
       tabIndex={-1}
       className={`flex flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
-      <p className="flex flex-wrap gap-x-1.5 text-body-sm text-fg-muted">
+      <p className="flex flex-wrap gap-x-1.5 text-body-sm text-fg-quiet">
         <span
-          className={`font-bold ${message.sender === 'OPERATOR' ? 'text-fg-brand' : 'text-fg-neutral'}`}
+          className={`font-semibold ${message.sender === 'OPERATOR' ? 'text-fg-brand' : 'text-fg-neutral'}`}
         >
           {inquiryDetailCopy.sender[message.sender]}
         </span>
@@ -421,9 +424,9 @@ function Message({
   );
 }
 
-// The box for a follow-up, under the answers: on a phone one line at first with a round arrow inside it to send it, on a
-// wider screen a large box with the button under it (Owner 2026-12-26 PC9-Q50, PC9-Q51). Enter is a new line everywhere. A
-// missing one says so under the box and keeps the focus there.
+// The box for a follow-up, under the answers: one line at first that grows with what is written, with a round arrow inside
+// it to send it, the same at every width (Owner 2026-12-29). Enter is a new line everywhere. A missing one says so under
+// the box and keeps the focus there.
 //
 // When the inquiry closes under what the member is writing, the same box stays with their words, the focus and the place
 // in them: the reason stands under it, and the button goes on in a new inquiry where one can take it. From a withdrawal
@@ -526,7 +529,6 @@ function Reply({
             setBody(value);
             setMissing(false);
           }}
-          rows={4}
           maxLength={inquiryLimits.reply}
           placeholder={copy.replyPlaceholder}
           hint={
@@ -542,12 +544,10 @@ function Reply({
               <button
                 type="submit"
                 aria-disabled={pending ? 'true' : undefined}
-                className={`${primaryButton} max-sm:size-target-primary max-sm:min-h-0 max-sm:rounded-full max-sm:border-2 max-sm:border-transparent max-sm:bg-clip-padding max-sm:px-0 sm:px-6`}
+                className={roundSend}
               >
-                <ArrowUp aria-hidden="true" className="size-5 shrink-0 sm:hidden" />
-                <span className="max-sm:sr-only">
-                  {pending ? copy.replySending : copy.replySend}
-                </span>
+                <ArrowUp aria-hidden="true" className="size-5 shrink-0" />
+                <span className="sr-only">{pending ? copy.replySending : copy.replySend}</span>
               </button>
             )
           }
@@ -571,13 +571,13 @@ function Reply({
   );
 }
 
-// The answer box's place in a closed inquiry: a gray box, on a phone as low as the box it stands for, with a lock that says why nothing can be written, and the
+// The answer box's place in a closed inquiry: a gray box as low as the box it stands for, with a lock that says why nothing can be written, and the
 // way to a new inquiry under it, which a suspended or banned member takes from the restriction's page instead.
 function LockedReply({ line, canWriteNew }: { line: boolean; canWriteNew: boolean }) {
   const copy = inquiryDetailCopy;
   return (
     <Part title={copy.reply} line={line}>
-      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted max-sm:min-h-control max-sm:rounded-composer">
+      <p className="flex min-h-control items-center justify-center gap-2 rounded-composer bg-stroke-subtle px-3 text-body text-fg-muted">
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
       </p>

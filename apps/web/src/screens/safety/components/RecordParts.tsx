@@ -1,4 +1,4 @@
-import { SearchX } from 'lucide-react';
+import { Info, SearchX } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { secondaryButton, tallQuietButton } from '@/screens/ui/controls/buttons';
@@ -37,7 +37,7 @@ export type Fact = { readonly label: string; readonly value: ReactNode; readonly
 
 const line =
   'flex gap-5 py-3 text-body max-md:flex-col max-md:gap-0.5 large-text:flex-col large-text:gap-0.5';
-const nameWidth = 'w-30 shrink-0 text-fg-muted max-md:w-auto max-md:text-body-sm large-text:w-auto';
+const nameWidth = 'w-30 shrink-0 text-fg-quiet max-md:w-auto max-md:text-body-sm large-text:w-auto';
 
 // A record's facts in two columns, the names and their values; on a phone, and where large text leaves no room, each
 // value stands under its name.
@@ -48,7 +48,7 @@ export function Facts({ facts }: { facts: readonly Fact[] }) {
         <div key={fact.label} className={line}>
           <dt className={nameWidth}>{fact.label}</dt>
           <dd
-            className={`min-w-0 flex-1 break-keep wrap-anywhere whitespace-pre-line ${fact.muted ? 'text-fg-muted' : ''}`}
+            className={`min-w-0 flex-1 break-keep wrap-anywhere whitespace-pre-line ${fact.muted ? 'text-fg-quiet' : ''}`}
           >
             {fact.value}
           </dd>
@@ -102,6 +102,17 @@ export function toSentAppeal(appeal: AppealLink | null): SentAppeal | null {
   };
 }
 
+// What to know before an appeal is written, under its button and always in sight: only one can be written about a measure.
+// The mark ties the words to the button (Owner 2026-12-29).
+export function AppealKnown({ children }: { children: string }) {
+  return (
+    <p className="flex items-start gap-1.5 text-body-sm break-keep text-fg-quiet">
+      <Info aria-hidden="true" className="mt-0.5 size-4.5 shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 // The appeal of a report's or a measure's page: the way to write one with what to know before, or the one written, which
 // opens its inquiry, with what was decided on it. A measure that came from such a decision says that it takes none.
 export function AppealPart({
@@ -115,24 +126,24 @@ export function AppealPart({
   heading?: 'h2' | 'h3';
   appeal: SentAppeal | null;
   takesNone?: boolean;
-  /** What to know before writing one, beside the button. */
+  /** What to know before writing one, under the button. */
   line: string;
   /** The new inquiry of the appeal kind about this record. */
   href: string;
 }) {
   if (!appeal && !takesNone)
     return (
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-3 first:pt-0">
+      <div className="flex flex-col items-start gap-3 pt-3 first:pt-0">
         <Heading className="sr-only">{appealCopy.title}</Heading>
         <Link href={serviceRoute(href)} className={tallQuietButton}>
           {appealCopy.write}
         </Link>
-        <span className="text-body-sm text-fg-muted">{known}</span>
+        <AppealKnown>{known}</AppealKnown>
       </div>
     );
   return (
     <div className="flex flex-col gap-1 pt-3 first:pt-0">
-      <Heading className="text-body-sm font-medium text-fg-muted">{appealCopy.title}</Heading>
+      <Heading className="text-body-sm font-semibold text-fg-quiet">{appealCopy.title}</Heading>
       {appeal ? (
         <>
           {appeal.decision ? <AppealDecisionNotice outcome={appeal.decision} /> : null}
@@ -145,7 +156,7 @@ export function AppealPart({
               value={<StatusWord tone={appeal.badge.tone}>{appeal.badge.label}</StatusWord>}
             />
           </PlainList>
-          {appeal.decision ? null : <p className="text-body-sm text-fg-muted">{appeal.note}</p>}
+          {appeal.decision ? null : <p className="text-body-sm text-fg-quiet">{appeal.note}</p>}
         </>
       ) : (
         <p className="text-body break-keep">{appealDecisionCopy.takesNone}</p>

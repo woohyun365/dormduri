@@ -432,7 +432,7 @@ describe('contrast pairs', () => {
   const palettes = ['light', 'dark'] as const;
   const layers = ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'];
   const pairs: Array<[string, string, number]> = [
-    ...['fg-neutral', 'fg-muted', 'fg-brand'].flatMap((fg) =>
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].flatMap((fg) =>
       layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
     ),
     ['fg-on-brand', 'brand-solid', 4.5],
@@ -449,9 +449,10 @@ describe('contrast pairs', () => {
     ),
     // Inverse bands, the scrim over pictures and the capture placeholders.
     ['fg-muted', 'brand-weak', 4.5],
+    ['fg-quiet', 'brand-weak', 4.5],
     ['fg-brand', 'brand-weak', 4.5],
     // An unread notification: its words, its time and its dot; and the letter in a member's circle.
-    ...['fg-neutral', 'fg-muted', 'fg-brand'].map((fg): [string, string, number] => [
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].map((fg): [string, string, number] => [
       fg,
       'unread-weak',
       4.5,
@@ -463,13 +464,18 @@ describe('contrast pairs', () => {
     ['fg-on-inverse', 'layer-notice', 4.5],
     ['fg-on-inverse-muted', 'layer-notice', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
-    // The hint inside a field. The lighter one is only for words from 24px up (WCAG 1.4.3 large text).
+    // The bubble of a locked row: its reason, the way to ask and that link's focus.
+    ['fg-neutral', 'layer-bubble', 4.5],
+    ['fg-brand', 'layer-bubble', 4.5],
+    ['stroke-focus', 'layer-bubble', 3],
+    // The hint inside a field. The lighter one is only for words from 24px up (WCAG 1.4.3 large text) and for the small
+    // pictures beside words (1.4.11).
     ...['layer-default', 'layer-plain'].flatMap((layer): Array<[string, string, number]> => [
       ['fg-subtle', layer, 4.5],
       ['fg-subtle-large', layer, 3],
     ]),
     // A field drawn as a face with no edge: its words, and the edges it takes when it is focused or invalid.
-    ...['fg-neutral', 'fg-muted', 'fg-subtle'].map((fg): [string, string, number] => [
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-subtle'].map((fg): [string, string, number] => [
       fg,
       'control-fill',
       4.5,
@@ -511,7 +517,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(69);
+    expect(pairs).toHaveLength(79);
   });
 
   it('computes the WCAG contrast ratio', () => {

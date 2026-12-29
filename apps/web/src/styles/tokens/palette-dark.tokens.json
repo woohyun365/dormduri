@@ -288,6 +288,9 @@
     "layer-floating": {
       "$value": "{primitive.color.dark.night.850}"
     },
+    "layer-bubble": {
+      "$value": "{primitive.color.dark.night.800}"
+    },
     "layer-plain": {
       "$value": "{primitive.color.dark.night.950}"
     },
@@ -295,6 +298,9 @@
       "$value": "{primitive.color.dark.night.50}"
     },
     "fg-muted": {
+      "$value": "{primitive.color.dark.night.300}"
+    },
+    "fg-quiet": {
       "$value": "{primitive.color.dark.night.300}"
     },
     "fg-brand": {

@@ -4,13 +4,13 @@ import type { ReactNode } from 'react';
 const looks = {
   box: {
     list: 'flex flex-col gap-0.5 rounded-control border border-stroke-subtle bg-layer-floating px-3 py-2.5',
-    label: 'flex items-center justify-between gap-2 text-body-sm text-fg-muted',
+    label: 'flex items-center justify-between gap-2 text-body-sm text-fg-quiet',
     value: 'text-body font-medium break-all',
   },
   row: {
     list: 'flex min-h-15 flex-wrap content-center items-center justify-between gap-x-3.5 gap-y-1 text-body',
     label: 'flex shrink-0 flex-wrap items-center gap-2 font-medium',
-    value: 'min-w-0 text-right font-bold wrap-anywhere',
+    value: 'min-w-0 text-right font-semibold wrap-anywhere',
   },
 };
 

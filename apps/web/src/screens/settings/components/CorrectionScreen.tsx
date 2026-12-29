@@ -151,7 +151,7 @@ export function CorrectionScreen({
               value={value}
               onChange={onChange}
             />
-            <p className="text-body-sm text-fg-muted">{copy.rule}</p>
+            <p className="text-body-sm text-fg-quiet">{copy.rule}</p>
             {submit.status === 'failed' ? (
               <FormMessage focusRef={resultRef}>{shared.failed}</FormMessage>
             ) : null}

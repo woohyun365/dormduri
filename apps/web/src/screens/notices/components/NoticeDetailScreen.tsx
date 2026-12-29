@@ -97,13 +97,13 @@ export function NoticeDetailScreen({
         <article className={text}>
           {notice.value.maintenance ? (
             <p className="-mt-6 mb-2 flex flex-wrap gap-x-6 border-b border-stroke-subtle py-4.5 text-body">
-              <span className="text-fg-muted">{maintenanceName}</span>{' '}
-              <strong className="font-bold">{notice.value.maintenance}</strong>
+              <span className="text-fg-quiet">{maintenanceName}</span>{' '}
+              <strong className="font-semibold">{notice.value.maintenance}</strong>
             </p>
           ) : null}
           <NoticeBody body={notice.value.body} />
           {notice.value.updatedAt ? (
-            <p className="text-body-sm text-fg-muted">{copy.updated(notice.value.updatedAt)}</p>
+            <p className="text-body-sm text-fg-quiet">{copy.updated(notice.value.updatedAt)}</p>
           ) : null}
         </article>
       ) : null}

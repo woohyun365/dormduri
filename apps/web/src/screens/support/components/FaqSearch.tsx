@@ -23,9 +23,9 @@ export function FaqSearch({
         event.preventDefault();
         inputRef.current?.blur();
       }}
-      className="flex items-center gap-3 border-b-2 border-stroke-neutral focus-within:border-stroke-focus lg:gap-4 lg:px-1"
+      className="flex items-center gap-3 search-line border-stroke-neutral focus-within:border-stroke-focus lg:gap-4 lg:px-1"
     >
-      <Search aria-hidden="true" className="size-6 shrink-0 text-fg-muted lg:size-7" />
+      <Search aria-hidden="true" className="size-6 shrink-0 text-fg-subtle-large lg:size-7" />
       <label htmlFor={id} className="sr-only">
         {faqCopy.search}
       </label>

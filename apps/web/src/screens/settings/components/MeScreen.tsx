@@ -135,7 +135,7 @@ function Member({ me }: { me: MeSummary }) {
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-title-2 font-bold break-all">{me.nickname}</p>
-          <p className="text-body-sm text-fg-muted">
+          <p className="text-body-sm text-fg-quiet">
             {me.campus} · {me.college}
           </p>
         </div>

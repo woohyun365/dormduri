@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck, Eye, EyeOff, X, type LucideIcon } from 'lucid
 import { useId, useState, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { passwordVisibilityCopy } from '../model/formCopy';
 
-// A labeled text field the auth and account forms share: medium-weight label, one-pixel edge,
+// A labeled text field the auth and account forms share: semibold label, one-pixel edge,
 // control radius. Focus is one edge: the border takes the focus color and the ring sits on it with no gap, so
 // the field never reads as a gray line inside a blue one (Owner 2026-12-09); an invalid field keeps its danger
 // border under the ring. The error or passed check is an icon and words under the field, tied to it with
@@ -20,15 +20,15 @@ export const fieldControl =
 // room for the control at its end. Its invalid line keeps the danger color, so a second line under it says the focus there.
 export type FieldLook = 'box' | 'tall' | 'line';
 
-/** The `tall` look without its height, for the box of several lines too. */
+/** The `tall` look without its height, corners and side room, for the box of several lines too. */
 export const tallFace =
-  'w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-subtle focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted';
+  'w-full min-w-0 border bg-control-fill text-body text-fg-neutral placeholder:text-fg-subtle focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted';
 export const tallEdge = 'border-transparent focus-visible:border-stroke-focus';
 
 export const fieldLooks: Record<FieldLook, string> = {
   box: `${fieldControl} min-h-control`,
-  tall: `${tallFace} min-h-control`,
-  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted',
+  tall: `${tallFace} min-h-control rounded-panel px-4`,
+  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-semibold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted',
 };
 
 export const fieldEdge = {
@@ -119,7 +119,7 @@ export function FormField({
   return (
     <div className="flex flex-col gap-2">
       <LabelLine count={count} countId={countId}>
-        <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}>
+        <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-semibold'}>
           {label}
         </label>
       </LabelLine>
@@ -182,7 +182,7 @@ export function FormField({
         </FieldResult>
       ) : null}
       {hint ? (
-        <div id={hintId} className="text-body-sm text-fg-muted">
+        <div id={hintId} className="text-body-sm text-fg-quiet">
           {hint}
         </div>
       ) : null}
@@ -204,7 +204,7 @@ export function LabelLine({
   return (
     <div className="flex items-baseline justify-between gap-4">
       {children}
-      <span id={countId} className="text-body-sm text-fg-muted tabular-nums">
+      <span id={countId} className="text-body-sm text-fg-quiet tabular-nums">
         {count}
       </span>
     </div>

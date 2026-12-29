@@ -46,12 +46,12 @@ export function WaysToWrite({
       {mail ? (
         <div className="flex w-full flex-col gap-1">
           <h3 className="text-body font-bold">{copy.mail}</h3>
-          <p className="text-body-sm text-fg-muted">{copy.mailDetail}</p>
+          <p className="text-body-sm text-fg-quiet">{copy.mailDetail}</p>
           <p className="py-1 text-body font-medium break-all">
             <span className="sr-only">{copy.addressLabel} </span>
             <span className="select-all">{serviceInquiryAddress}</span>
           </p>
-          <p className="text-body-sm text-fg-muted">{copy.mailReply}</p>
+          <p className="text-body-sm text-fg-quiet">{copy.mailReply}</p>
         </div>
       ) : null}
     </section>

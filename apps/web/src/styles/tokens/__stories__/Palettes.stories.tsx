@@ -24,10 +24,13 @@ const autoPalette = {
 };
 
 const roleGroups: Array<{ title: string; roles: string[] }> = [
-  { title: '층', roles: ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'] },
+  {
+    title: '층',
+    roles: ['layer-basement', 'layer-default', 'layer-floating', 'layer-bubble', 'layer-plain'],
+  },
   {
     title: '글자',
-    roles: ['fg-neutral', 'fg-muted', 'fg-subtle', 'fg-subtle-large', 'fg-brand'],
+    roles: ['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-subtle', 'fg-subtle-large', 'fg-brand'],
   },
   { title: '선', roles: ['stroke-neutral', 'stroke-subtle', 'stroke-focus'] },
   { title: '주 행동', roles: ['brand-solid', 'brand-weak', 'brand-stroke', 'fg-on-brand'] },
@@ -77,6 +80,7 @@ const swatchClassName: Record<string, string> = {
   'layer-basement': 'bg-layer-basement',
   'layer-default': 'bg-layer-default',
   'layer-floating': 'bg-layer-floating',
+  'layer-bubble': 'bg-layer-bubble',
   'layer-plain': 'bg-layer-plain',
   'unread-weak': 'bg-unread-weak',
   'mark-inquiry': 'bg-mark-inquiry',
@@ -87,6 +91,7 @@ const swatchClassName: Record<string, string> = {
   'fg-on-mark-positive': 'bg-fg-on-mark-positive',
   'fg-neutral': 'bg-fg-neutral',
   'fg-muted': 'bg-fg-muted',
+  'fg-quiet': 'bg-fg-quiet',
   'fg-subtle': 'bg-fg-subtle',
   'fg-subtle-large': 'bg-fg-subtle-large',
   'fg-brand': 'bg-fg-brand',
@@ -125,7 +130,7 @@ const swatchClassName: Record<string, string> = {
 
 const layers = ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'];
 const contrastPairs: Array<[string, string, number]> = [
-  ...['fg-neutral', 'fg-muted', 'fg-brand'].flatMap((fg) =>
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].flatMap((fg) =>
     layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
   ),
   ['fg-on-brand', 'brand-solid', 4.5],
@@ -140,8 +145,9 @@ const contrastPairs: Array<[string, string, number]> = [
     ]),
   ),
   ['fg-muted', 'brand-weak', 4.5],
+  ['fg-quiet', 'brand-weak', 4.5],
   ['fg-brand', 'brand-weak', 4.5],
-  ...['fg-neutral', 'fg-muted', 'fg-brand'].map((fg): [string, string, number] => [
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].map((fg): [string, string, number] => [
     fg,
     'unread-weak',
     4.5,
@@ -153,11 +159,14 @@ const contrastPairs: Array<[string, string, number]> = [
   ['fg-on-inverse', 'layer-notice', 4.5],
   ['fg-on-inverse-muted', 'layer-notice', 4.5],
   ['fg-on-media', 'media-scrim', 4.5],
+  ['fg-neutral', 'layer-bubble', 4.5],
+  ['fg-brand', 'layer-bubble', 4.5],
+  ['stroke-focus', 'layer-bubble', 3],
   ...['layer-default', 'layer-plain'].flatMap((layer): Array<[string, string, number]> => [
     ['fg-subtle', layer, 4.5],
     ['fg-subtle-large', layer, 3],
   ]),
-  ...['fg-neutral', 'fg-muted', 'fg-subtle'].map((fg): [string, string, number] => [
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-subtle'].map((fg): [string, string, number] => [
     fg,
     'control-fill',
     4.5,

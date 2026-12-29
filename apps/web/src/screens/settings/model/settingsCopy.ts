@@ -32,8 +32,8 @@ export const settingsCopy = {
   logoutFailed: '로그아웃하지 못했어요. 다시 눌러 주세요.',
 } as const;
 
-// The member's own profile page: the account-level values (PM-R1~R5), a line only where a value has a rule of its own, and
-// one for the two values the help center changes (Owner 2026-12-28).
+// The member's own profile page: the account-level values (PM-R1~R5) and, where one cannot change now, why (Owner
+// 2026-12-29). The rules of a value that can change are on the page that changes it.
 export const profileCopy = {
   title: '내 프로필',
   load: loadCopy('프로필을'),
@@ -45,17 +45,13 @@ export const profileCopy = {
     college: '단과대',
     birthYear: '출생연도',
   },
-  notes: {
-    nicknameOpen: '30일에 한 번 바꿀 수 있어요.',
+  locks: {
+    season: '시즌 등록 중에는 바꿀 수 없어요.',
     nicknameCooldown: (date: string) => `${date}부터 다시 바꿀 수 있어요.`,
-    nicknameSeason: '시즌 등록 중에는 바꿀 수 없어요.',
-    collegeOpen: '학년도마다 한 번 정정할 수 있어요.',
-    registrationLock: '시즌 등록 중에는 바꿀 수 없어요.',
-    birthYearLocked: '시즌에 등록한 뒤로는 고객센터 문의로만 정정해요.',
-    collegeExhausted: '이번 학년도 정정을 이미 했어요. 고객센터 문의로 정정해요.',
-    cycleUnavailable: '지금은 정정할 수 없어요. 잠시 후 다시 확인해 주세요.',
+    support: '고객센터에 문의하면 바꿀 수 있어요.',
+    collegeUsed: '이번 학년도 정정을 이미 했어요. 고객센터에 문의하면 정정할 수 있어요.',
+    noCycle: '다음 시즌 일정이 정해지면 정정할 수 있어요.',
   },
-  askSupport: '캠퍼스와 성별은 고객센터에 문의하면 바꿀 수 있어요.',
   birthYear: (year: number) => `${year}년`,
 } as const;
 
@@ -179,7 +175,7 @@ export const correctionCopy = {
     },
     ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE: {
       title: '지금은 정정할 수 없어요.',
-      detail: '잠시 후 다시 확인해 주세요.',
+      detail: '다음 시즌 일정이 정해지면 정정할 수 있어요.',
     },
   },
 } as const;

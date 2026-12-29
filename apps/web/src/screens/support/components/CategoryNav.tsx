@@ -27,10 +27,8 @@ export function CategoryNav({ topics, current, onLeave }: Topics & { onLeave: ()
               href={serviceRoute(faqCategoryPath(topic))}
               onClick={onLeave}
               aria-current={topic === current ? 'page' : undefined}
-              className={`flex min-h-control items-center text-body focus-visible:focus-ring ${
-                topic === current
-                  ? 'font-bold text-fg-brand'
-                  : 'font-medium text-fg-muted hover:text-fg-neutral'
+              className={`flex min-h-control items-center text-body font-semibold focus-visible:focus-ring ${
+                topic === current ? 'text-fg-brand' : 'text-fg-quiet hover:text-fg-neutral'
               }`}
             >
               {nameOf(topic)}

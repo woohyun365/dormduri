@@ -4,7 +4,7 @@ import type { BadgeTone } from './StatusBadge';
 // A status on a page without boxes (Owner 2026-12-28): the word itself in its tone, with no pill around it. The tone adds
 // to the word and never stands for it.
 const look: Record<BadgeTone, string> = {
-  neutral: 'text-fg-muted',
+  neutral: 'text-fg-quiet',
   brand: 'text-fg-brand',
   caution: 'text-fg-caution',
   positive: 'text-fg-positive',
@@ -12,5 +12,5 @@ const look: Record<BadgeTone, string> = {
 };
 
 export function StatusWord({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
-  return <span className={`font-bold ${look[tone]}`}>{children}</span>;
+  return <span className={`font-semibold ${look[tone]}`}>{children}</span>;
 }

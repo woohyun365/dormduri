@@ -158,7 +158,7 @@ export function Select<Value extends string>({
       <label
         id={labelId}
         htmlFor={id}
-        className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}
+        className={labelHidden ? 'sr-only' : 'text-body-sm font-semibold'}
       >
         {label}
       </label>
@@ -193,7 +193,7 @@ export function Select<Value extends string>({
       </div>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
       {hint ? (
-        <p id={`${id}-hint`} className="text-body-sm text-fg-muted">
+        <p id={`${id}-hint`} className="text-body-sm text-fg-quiet">
           {hint}
         </p>
       ) : null}

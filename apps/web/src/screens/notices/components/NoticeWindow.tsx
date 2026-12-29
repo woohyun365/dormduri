@@ -76,9 +76,9 @@ export function NoticeWindow({
       >
         <div className="flex shrink-0 items-center justify-between gap-3 rounded-t-sheet border-b border-stroke-subtle bg-layer-basement py-2 pr-2 pl-5 short:py-0">
           <p id={`${id}-place`} className="flex flex-wrap items-baseline gap-x-2.5">
-            <span className="text-body-sm font-bold text-fg-danger">{copy.kind}</span>{' '}
+            <span className="text-body-sm font-semibold text-fg-danger">{copy.kind}</span>{' '}
             {shown.length > 1 ? (
-              <span className="shrink-0 text-label text-fg-muted">
+              <span className="shrink-0 text-label text-fg-quiet">
                 {copy.place(index + 1, shown.length)}
               </span>
             ) : null}
@@ -104,7 +104,7 @@ export function NoticeWindow({
             <h2 id={`${id}-title`} className="text-title-3 font-bold wrap-anywhere">
               {notice.title}
             </h2>
-            <p className="text-label text-fg-muted">
+            <p className="text-label text-fg-quiet">
               {noticeDetailCopy.published(notice.publishedAt)}
             </p>
           </div>
@@ -129,7 +129,7 @@ export function NoticeWindow({
           <button
             type="button"
             onClick={() => hide(notice.id)}
-            className={`${quietButton} -ml-3 text-fg-muted`}
+            className={`${quietButton} -ml-3 text-fg-quiet`}
           >
             {copy.hide}
           </button>

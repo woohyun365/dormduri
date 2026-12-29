@@ -187,7 +187,6 @@ export function InquiryFormScreen({
           onChange={(value) => change({ body: value })}
           maxLength={bodyLimit(values)}
           placeholder={copy.bodyPlaceholder}
-          look="tall"
           count={copy.bodyHint(values.body.length, bodyLimit(values))}
           error={
             isBodyTooLong(values)
@@ -199,6 +198,7 @@ export function InquiryFormScreen({
           areaRef={bodyRef}
         />
         <Checkbox
+          look="plain"
           label={copy.emailConsent}
           checked={values.emailReplyConsent}
           onChange={(checked) => change({ emailReplyConsent: checked })}

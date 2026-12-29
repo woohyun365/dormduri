@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { secondaryButton, tallPrimaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
-import { FormMessage, type AuthPalette } from '@/screens/ui/form';
+import type { AuthPalette } from '@/screens/ui/form';
 import { BottomAction } from '@/screens/ui/frame';
-import { useNextRowFocus } from '@/screens/ui/list';
+import { MoreRows } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
@@ -68,7 +68,14 @@ export function InquiriesScreen({
           }
         />
       ) : (
-        <Pages page={inquiries.value} more={more} onMore={onMore} />
+        <MoreRows
+          hasMore={inquiries.value.hasMore}
+          more={more}
+          copy={inquiriesCopy}
+          onMore={onMore}
+        >
+          <InquiryRows rows={inquiries.value.rows} label={inquiriesCopy.title} />
+        </MoreRows>
       )}
       {restricted ? null : (
         <div className="md:hidden">
@@ -80,36 +87,5 @@ export function InquiriesScreen({
         </div>
       )}
     </ActivityPage>
-  );
-}
-
-function Pages({ page, more, onMore }: { page: InquiryPage; more: MoreRead; onMore?: () => void }) {
-  const { listRef, onAsk } = useNextRowFocus(page.hasMore, more);
-  const pending = more === 'pending';
-  return (
-    <div className="flex flex-col gap-4">
-      <div ref={listRef}>
-        <InquiryRows rows={page.rows} label={inquiriesCopy.title} />
-      </div>
-      {more === 'failed' ? (
-        <FormMessage detail={inquiriesCopy.moreFailed.detail}>
-          {inquiriesCopy.moreFailed.title}
-        </FormMessage>
-      ) : null}
-      {page.hasMore ? (
-        <button
-          type="button"
-          onClick={() => {
-            if (pending) return;
-            onAsk();
-            onMore?.();
-          }}
-          aria-disabled={pending ? 'true' : undefined}
-          className={`${secondaryButton} self-center`}
-        >
-          {pending ? inquiriesCopy.loadingMore : inquiriesCopy.more}
-        </button>
-      ) : null}
-    </div>
   );
 }

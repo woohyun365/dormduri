@@ -7,13 +7,13 @@ import { dangerButton, secondaryAnswer } from '@/screens/ui/controls';
 import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
+import { MoreRows } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, crumbs } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
 import { blocksCopy } from '../model/safetyCopy';
 import type { BlockPage, BlockRow, MoreRead } from '../model/safetyRows';
-import { MoreRows } from './MoreRows';
 
 /** What the last unblock left to say, over the list. */
 export type BlocksNotice =
@@ -130,8 +130,8 @@ function Block({ row, onAsk }: { row: BlockRow; onAsk: () => void }) {
   return (
     <li className="flex items-center gap-4 border-b border-stroke-subtle py-3.5 last:border-b-0">
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body font-medium wrap-anywhere">{nameOf(row)}</span>
-        <span className="text-body-sm text-fg-muted">
+        <span className="text-body font-semibold wrap-anywhere">{nameOf(row)}</span>
+        <span className="text-body-sm text-fg-quiet">
           {row.blockedAt}
           <span className="sr-only"> {blocksCopy.blocked}</span>
         </span>
@@ -139,7 +139,7 @@ function Block({ row, onAsk }: { row: BlockRow; onAsk: () => void }) {
       <button
         type="button"
         onClick={onAsk}
-        className="inline-flex min-h-target-primary shrink-0 items-center rounded-panel border border-transparent bg-control-fill px-4 text-body-sm font-bold focus-visible:focus-ring"
+        className="inline-flex min-h-target-primary shrink-0 items-center rounded-panel border border-transparent bg-control-fill px-4 text-body-sm font-semibold focus-visible:focus-ring"
       >
         {blocksCopy.unblock}
         <span className="sr-only">: {nameOf(row)}</span>
@@ -192,7 +192,7 @@ function Question({
     >
       {row.note ? (
         <dl className="flex flex-col gap-0.5">
-          <dt className="text-body-sm text-fg-muted">{blocksCopy.reason}</dt>
+          <dt className="text-body-sm text-fg-quiet">{blocksCopy.reason}</dt>
           <dd className="text-body break-keep wrap-anywhere whitespace-pre-line">{row.note}</dd>
         </dl>
       ) : null}

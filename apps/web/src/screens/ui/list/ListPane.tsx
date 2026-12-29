@@ -27,12 +27,12 @@ export function ListPane<T>({
   const phase = phaseOf(list);
   return (
     <aside aria-label={title} className="fades-beside flex flex-col gap-3">
-      <p className="px-3 text-body-sm font-medium text-fg-muted">{title}</p>
+      <p className="px-3 text-body-sm font-semibold text-fg-quiet">{title}</p>
       <LoadStatus side status={phase} copy={copy.load}>
         <BlankPaneRows rows={6} />
       </LoadStatus>
       {phase === 'unavailable' || phase === 'retrying' ? (
-        <p className="px-3 text-body-sm text-fg-muted">{copy.failed}</p>
+        <p className="px-3 text-body-sm text-fg-quiet">{copy.failed}</p>
       ) : null}
       {list.status === 'ready' ? children(list.value) : null}
       <div>

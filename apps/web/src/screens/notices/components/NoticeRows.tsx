@@ -16,7 +16,7 @@ export function KindAndDay({
   publishedAt: string;
 }) {
   return (
-    <span className="text-body-sm text-fg-muted">
+    <span className="text-body-sm text-fg-quiet">
       <StatusWord tone={noticeTone(severity)}>{noticeSeverityLabels[severity]}</StatusWord>
       {` · ${publishedAt}`}
     </span>

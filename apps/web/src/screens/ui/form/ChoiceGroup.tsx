@@ -14,7 +14,7 @@ export type Choice<Value extends string> = { readonly value: Value; readonly lab
 const looks = {
   edge: 'flex-1 rounded-control bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium',
   chips:
-    'rounded-panel bg-control-fill px-4 text-body-sm font-medium has-checked:bg-brand-weak has-checked:font-bold has-checked:text-fg-brand has-focus-visible:focus-ring',
+    'rounded-panel bg-control-fill px-4 text-body font-semibold text-fg-muted has-checked:bg-brand-weak has-checked:text-fg-brand has-focus-visible:focus-ring',
 };
 
 export function ChoiceGroup<Value extends string>({
@@ -63,7 +63,7 @@ export function ChoiceGroup<Value extends string>({
       disabled={disabled}
       className="flex min-w-0 flex-col gap-2"
     >
-      <legend id={`${id}-label`} className="mb-2 text-body-sm font-medium">
+      <legend id={`${id}-label`} className="mb-2 text-body-sm font-semibold">
         {label}
       </legend>
       <div

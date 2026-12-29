@@ -25,7 +25,7 @@ export function ActivityMenu({ current }: { current: MenuPage }) {
             href={serviceRoute(servicePaths[page])}
             aria-current={here ? 'page' : undefined}
             className={`inline-flex min-h-target-primary items-center rounded-control px-2.5 text-body-sm whitespace-nowrap lg:px-4 lg:text-body focus-visible:focus-ring ${
-              here ? 'font-bold text-fg-neutral' : 'font-medium text-fg-muted hover:text-fg-neutral'
+              here ? 'font-bold text-fg-neutral' : 'font-medium text-fg-quiet hover:text-fg-neutral'
             }`}
           >
             {activityCopy[page]}

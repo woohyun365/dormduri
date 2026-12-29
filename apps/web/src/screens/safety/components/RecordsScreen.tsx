@@ -13,7 +13,7 @@ import {
   type BadgeTone,
 } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
-import { BlankPlainRow, PlainList, PlainRow, PlainSection } from '@/screens/ui/list';
+import { BlankPlainRow, MoreRows, PlainList, PlainRow, PlainSection } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
@@ -32,7 +32,6 @@ import type {
   SafetyRecords,
   SeasonRecords,
 } from '../model/safetyRows';
-import { MoreRows } from './MoreRows';
 
 const stageTones: Record<ReportRow['stage'], BadgeTone> = {
   RECEIVED: 'neutral',
@@ -122,7 +121,7 @@ function Parts({
         </PlainSection>
       ) : null}
       {activeMeasures.length === 0 && openReports.length === 0 ? (
-        <p className="pb-6 text-body text-fg-muted">{recordsCopy.nothingOpen}</p>
+        <p className="pb-6 text-body text-fg-quiet">{recordsCopy.nothingOpen}</p>
       ) : null}
       {seasons.length > 0 ? (
         <PlainSection id={`${id}-ended`} title={recordsCopy.ended}>
@@ -170,13 +169,13 @@ function Season({
         }}
         className="flex min-h-15 w-full items-center gap-3.5 rounded-control text-left text-body focus-visible:focus-ring"
       >
-        <span className="min-w-0 flex-1 font-medium wrap-anywhere">{name}</span>
-        <span className="text-right text-fg-muted">
+        <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{name}</span>
+        <span className="text-right text-fg-quiet">
           {recordsCopy.seasonCounts(season.reportCount, season.measureCount)}
         </span>
         <ChevronRight
           aria-hidden="true"
-          className={`size-5 shrink-0 text-fg-muted ${open ? 'rotate-90' : ''}`}
+          className={`size-5 shrink-0 text-fg-subtle-large ${open ? 'rotate-90' : ''}`}
         />
       </button>
       <div id={region} hidden={!open} className="pb-4">

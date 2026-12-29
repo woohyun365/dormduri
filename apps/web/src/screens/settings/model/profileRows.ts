@@ -1,4 +1,5 @@
 import type { AcademicIdentityEditUnavailableReason } from '@repo/account-contract';
+import type { RowLock } from '../../ui/model/lockedRow';
 import { profileCopy } from './settingsCopy';
 import { monthDay, type SettingsRow } from './settingsRows';
 import { mePaths } from './settingsPaths';
@@ -9,11 +10,11 @@ export type NicknameLock =
   | { readonly kind: 'cooldown'; readonly until: string }
   | { readonly kind: 'season' };
 
-export function nicknameNote(lock: NicknameLock): string {
-  const notes = profileCopy.notes;
-  if (lock.kind === 'season') return notes.nicknameSeason;
-  if (lock.kind === 'cooldown') return notes.nicknameCooldown(monthDay(lock.until));
-  return notes.nicknameOpen;
+function nicknameLock(lock: NicknameLock): RowLock | undefined {
+  const { locks } = profileCopy;
+  if (lock.kind === 'season') return { reason: locks.season };
+  if (lock.kind === 'cooldown') return { reason: locks.nicknameCooldown(monthDay(lock.until)) };
+  return undefined;
 }
 
 /** A birth year as the pages word it. */
@@ -21,10 +22,7 @@ export function birthYearText(year: number): string {
   return profileCopy.birthYear(year);
 }
 
-/**
- * Why an academic value cannot change by the member now. The read names the season lock only; the others come as the
- * refusal of a save (Owner 2026-12-21), and a read that names them early shows them on the row.
- */
+/** Why the member cannot correct an academic value now, by the read or by the refusal of a save. */
 export type AcademicEditBlock = AcademicIdentityEditUnavailableReason;
 
 /** The account-level profile (PM-R1~R5) as the page shows it; the route turns codes into the catalog's names. */
@@ -46,27 +44,39 @@ export type ProfileSection = {
   readonly rows: readonly SettingsRow[];
 };
 
-function blockNote(block: AcademicEditBlock): string {
-  const notes = profileCopy.notes;
-  if (block === 'CURRENT_SEASON_REGISTRATION_LOCK') return notes.registrationLock;
-  if (block === 'BIRTH_YEAR_LOCKED_AFTER_REGISTRATION') return notes.birthYearLocked;
-  if (block === 'COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED') return notes.collegeExhausted;
-  return notes.cycleUnavailable;
+function academicLock(block: AcademicEditBlock | null | undefined): RowLock | undefined {
+  const { locks } = profileCopy;
+  switch (block) {
+    case 'CURRENT_SEASON_REGISTRATION_LOCK':
+      return { reason: locks.season };
+    case 'BIRTH_YEAR_LOCKED_AFTER_REGISTRATION':
+      return { reason: locks.support, ask: true };
+    case 'COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED':
+      return { reason: locks.collegeUsed, ask: true };
+    case 'ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE':
+      return { reason: locks.noCycle };
+    default:
+      return undefined;
+  }
 }
 
+/** A row opens its page, or says why the value cannot change. */
+const wayOf = (href: string, lock: RowLock | undefined) => (lock ? { lock } : { href });
+
 // The page's sections: the name others see (the nickname, its own page), then the school and basic values. Campus
-// changes only on the operator's side (PM-R32) and gender has no page to change it, which the page says under the rows;
-// college and birth year open their correction page while the
-// policy allows it (PM-R50~R54) and otherwise say why not. The season profile is not here (Owner 2026-12-16). While the
-// account is read the values and what depends on them are null, and after that failed (null) they are left out: the
-// rows open their pages, which say themselves why a value cannot change.
+// changes only on the operator's side (PM-R32) and gender has no page to change it, so both are locked always. The
+// nickname, the college and the birth year open their page while the policy allows it (PM-R12, PM-R21, PM-R50~R54) and
+// otherwise say why not (Owner 2026-12-29). The season profile is not here (Owner 2026-12-16). While the account is read
+// the values are null, and after that failed (null) they are left out: the rows open their pages, which say themselves
+// why a value cannot change.
 export function profileSections(
   account: ProfileAccount | 'reading' | null,
 ): readonly ProfileSection[] {
-  const { rows, sections, notes } = profileCopy;
+  const { rows, sections, locks } = profileCopy;
   const member = account === 'reading' ? null : account;
   const read = <T>(draw: (values: ProfileAccount) => T): T | null | undefined =>
     member ? draw(member) : account === null ? undefined : null;
+  const support: RowLock = { reason: locks.support, ask: true };
   return [
     {
       key: 'display',
@@ -75,10 +85,8 @@ export function profileSections(
         {
           key: 'nickname',
           label: rows.nickname,
-          href: mePaths.nickname,
           value: read((values) => values.nickname),
-          note: read((values) => nicknameNote(values.nicknameLock)),
-          usualNote: notes.nicknameOpen,
+          ...wayOf(mePaths.nickname, member ? nicknameLock(member.nicknameLock) : undefined),
         },
       ],
     },
@@ -90,28 +98,25 @@ export function profileSections(
           key: 'campus',
           label: rows.campus,
           value: read((values) => values.campus),
+          lock: support,
         },
         {
           key: 'gender',
           label: rows.gender,
           value: read((values) => values.gender),
+          lock: support,
         },
         {
           key: 'college',
           label: rows.college,
-          href: member?.collegeBlock ? undefined : mePaths.college,
           value: read((values) => values.college),
-          note: read(({ collegeBlock }) =>
-            collegeBlock ? blockNote(collegeBlock) : notes.collegeOpen,
-          ),
-          usualNote: notes.collegeOpen,
+          ...wayOf(mePaths.college, academicLock(member?.collegeBlock)),
         },
         {
           key: 'birthYear',
           label: rows.birthYear,
-          href: member?.birthYearBlock ? undefined : mePaths.birthYear,
           value: read((values) => birthYearText(values.birthYear)),
-          note: member?.birthYearBlock ? blockNote(member.birthYearBlock) : undefined,
+          ...wayOf(mePaths.birthYear, academicLock(member?.birthYearBlock)),
         },
       ],
     },

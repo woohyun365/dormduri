@@ -6,8 +6,8 @@ import type { PasswordRuleState, PasswordRuleStates } from '../model/passwordRul
 // rule fails. Each rule's state is also words for a screen reader ('10~128자: 충족'), not only an icon and color;
 // the list announces changes politely while the member types.
 const look: Record<PasswordRuleState, { icon: LucideIcon; iconTone: string; text: string }> = {
-  unchecked: { icon: Minus, iconTone: 'text-fg-muted', text: 'text-fg-muted' },
-  met: { icon: Check, iconTone: 'text-fg-positive', text: 'text-fg-muted' },
+  unchecked: { icon: Minus, iconTone: 'text-fg-quiet', text: 'text-fg-quiet' },
+  met: { icon: Check, iconTone: 'text-fg-positive', text: 'text-fg-quiet' },
   unmet: { icon: X, iconTone: 'text-fg-danger', text: 'text-fg-danger' },
 };
 

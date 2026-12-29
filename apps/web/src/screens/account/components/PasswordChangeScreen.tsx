@@ -323,7 +323,7 @@ function SwitchWay({
   onPress: () => void;
 }) {
   return (
-    <p className="text-body-sm text-fg-muted">
+    <p className="text-body-sm text-fg-quiet">
       {before}
       <button
         type="button"

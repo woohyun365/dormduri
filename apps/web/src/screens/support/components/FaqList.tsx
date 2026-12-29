@@ -47,7 +47,7 @@ export function FaqList({
               {item.question}
             </span>
           </summary>
-          <p className="-mt-1.5 pb-5 pl-7.5 text-body-lg break-keep wrap-anywhere whitespace-pre-line lg:pl-9">
+          <p className="-mt-1.5 pb-5 pl-7.5 text-body-lg text-fg-muted break-keep wrap-anywhere whitespace-pre-line lg:pl-9">
             {item.answer}
           </p>
         </details>

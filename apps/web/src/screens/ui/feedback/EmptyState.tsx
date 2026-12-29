@@ -25,7 +25,7 @@ export function EmptyState({
         <Icon aria-hidden="true" className="size-6 text-fg-muted" />
       </span>
       <p className="text-body font-medium">{title}</p>
-      {description ? <p className="max-w-80 text-body-sm text-fg-muted">{description}</p> : null}
+      {description ? <p className="max-w-80 text-body-sm text-fg-quiet">{description}</p> : null}
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );

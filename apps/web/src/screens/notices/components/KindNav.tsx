@@ -1,5 +1,6 @@
 import type { NoticeSeverity } from '@repo/shared/notices';
 import Link from 'next/link';
+import { tabLine, tabLook } from '@/screens/ui/controls/tabLine';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
 import { noticeSeverityLabels, noticesCopy } from '../model/noticeCopy';
@@ -11,7 +12,7 @@ export function KindNav({ current = null }: { current?: NoticeSeverity | null })
   const items: readonly (NoticeSeverity | null)[] = [null, ...noticeSeverities];
   return (
     <nav aria-label={noticesCopy.kindsName}>
-      <ul className="flex flex-wrap gap-x-5 border-b border-stroke-subtle sm:gap-x-6.5">
+      <ul className={tabLine}>
         {items.map((severity) => {
           const here = current === severity;
           const href =
@@ -24,11 +25,7 @@ export function KindNav({ current = null }: { current?: NoticeSeverity | null })
                 href={serviceRoute(href)}
                 replace
                 aria-current={here ? 'page' : undefined}
-                className={`-mb-px inline-flex min-h-target-primary items-center border-b-2 text-body-sm focus-visible:focus-ring ${
-                  here
-                    ? 'border-fg-neutral font-bold text-fg-neutral'
-                    : 'border-transparent font-medium text-fg-muted hover:text-fg-neutral'
-                }`}
+                className={tabLook(here)}
               >
                 {severity === null ? noticesCopy.all : noticeSeverityLabels[severity]}
               </Link>

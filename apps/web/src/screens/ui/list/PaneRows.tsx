@@ -33,10 +33,10 @@ export function PaneRow({
       <Link
         href={href}
         aria-current={current ? 'page' : undefined}
-        className={`${row} focus-visible:focus-ring ${current ? 'bg-control-fill font-bold' : 'font-medium'}`}
+        className={`${row} focus-visible:focus-ring ${current ? 'bg-control-fill font-bold' : 'font-semibold'}`}
       >
         <span className="wrap-anywhere">{title}</span>
-        <span className="font-normal text-fg-muted">{note}</span>
+        <span className="font-normal text-fg-quiet">{note}</span>
       </Link>
     </li>
   );

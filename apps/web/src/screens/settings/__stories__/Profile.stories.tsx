@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, screen, userEvent } from 'storybook/test';
 import '@/styles/authFont';
 import { ProfileScreen } from '../components/ProfileScreen';
 import type { ProfileAccount } from '../model/profileRows';
@@ -25,7 +25,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '내 프로필(`/me/profile`). 이름과 값의 줄로 표시 이름(닉네임, 변경 page로)과 학교 정보(단과대·출생연도는 정책이 허용할 때 정정 page로)를 둡니다. 캠퍼스와 성별은 고객센터로 문의한다는 한 줄이 아래에 있습니다.',
+          '내 프로필(`/me/profile`). 이름과 값의 줄로 표시 이름(닉네임, 변경 page로)과 학교 정보를 둡니다. 지금 바꿀 수 있는 줄은 화살표가 있어 바꾸는 page를 열고, 바꿀 수 없는 줄은 자물쇠가 있어 누르면 이유를 말풍선으로 보입니다.',
       },
     },
   },
@@ -70,6 +70,31 @@ export const AfterRegistration: Story = {
       },
     },
   },
+};
+const pressRow = (name: RegExp) => async () => {
+  const row = await screen.findByRole('button', { name });
+  await userEvent.click(row);
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+};
+export const Reason: Story = {
+  ...AfterRegistration,
+  name: '막힌 이유 연 모습',
+  play: pressRow(/단과대/),
+};
+export const ReasonLight: Story = {
+  name: '막힌 이유 연 모습 · light',
+  args: { ...AfterRegistration.args, palette: 'light' },
+  play: pressRow(/단과대/),
+};
+export const NoCycle: Story = {
+  name: '정정할 학년도 없음',
+  args: {
+    account: {
+      status: 'ready',
+      value: { ...account, collegeBlock: 'ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE' },
+    },
+  },
+  play: pressRow(/단과대/),
 };
 export const Loading: Story = { name: '불러오는 중', args: { account: { status: 'loading' } } };
 export const Unavailable: Story = {

@@ -167,7 +167,7 @@ export function ServicePage({
                     {eyebrow}
                     <div className="relative flex items-start">
                       {back === true ? (
-                        <BackButton label={activityCopy.back} className="-mt-1 xl:-mt-0.5" />
+                        <BackButton label={activityCopy.back} className="-mt-1 md:mt-0.5 xl:mt-1" />
                       ) : null}
                       <h1
                         ref={titleRef}
@@ -192,7 +192,7 @@ export function ServicePage({
                       </div>
                     ) : description ? (
                       <p
-                        className={`${titleSize === 'record' ? 'text-body-sm' : 'text-body'} text-fg-muted`}
+                        className={`${titleSize === 'record' ? 'text-body-sm' : 'text-body'} text-fg-quiet`}
                       >
                         {description}
                       </p>

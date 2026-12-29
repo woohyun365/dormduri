@@ -121,7 +121,7 @@ function Parts({ report }: { report: ReportDetail }) {
       {result ? (
         <RecordPart>
           <h2 className="text-title-3 font-bold break-keep">{copy.results[result].title}</h2>
-          <p className="text-body break-keep text-fg-muted">{copy.results[result].detail}</p>
+          <p className="text-body break-keep text-fg-quiet">{copy.results[result].detail}</p>
           <AppealPart
             appeal={toSentAppeal(report.appeal)}
             line={appealCopy.answered}
@@ -194,11 +194,11 @@ function Stages({ report }: { report: ReportDetail }) {
               </span>
               <span className="flex flex-col gap-0.5 pr-2">
                 <span
-                  className={`text-body ${now ? 'font-bold' : at !== null ? 'font-medium' : 'text-fg-muted'}`}
+                  className={`text-body ${now ? 'font-bold' : at !== null ? 'font-medium' : 'text-fg-quiet'}`}
                 >
                   {reportStageLabels[stage]}
                 </span>
-                <span className="text-body-sm text-fg-muted">{at ?? copy.stageWaiting}</span>
+                <span className="text-body-sm text-fg-quiet">{at ?? copy.stageWaiting}</span>
               </span>
             </li>
           );

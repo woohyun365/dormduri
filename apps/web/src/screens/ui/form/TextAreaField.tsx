@@ -2,19 +2,16 @@
 
 import { useId, type ReactNode, type Ref } from 'react';
 import { FieldError } from './FieldError';
-import { fieldControl, fieldEdge, LabelLine, tallEdge, tallFace } from './FormField';
+import { fieldEdge, LabelLine, tallEdge, tallFace } from './FormField';
 
-// A labeled box for several lines (an inquiry, an answer) in FormField's look: the label over it, the error under it
-// with the count of what was written beside the hint. It grows with what is written up to its rows and scrolls then.
-// With the one button of its form (`action`) it is a chat's box on a phone (Owner 2026-12-29): one line in a faint pill,
-// up to about seven, with the round button inside its end beside the last line. From sm it is the same large box as
-// without, the button under it (Owner PC9-Q51). A browser that cannot size a box by its words (no field-sizing) keeps the
-// large box's height at every width. The box stays the same element when the
-// button goes away, with its words, the focus and the place in them.
+// A labeled box for several lines (an inquiry, an answer) in FormField's `tall` look: the label over it, the error under
+// it and the hint at its end. It grows with what is written up to a height and scrolls then.
+// With the one button of its form (`action`) it is a chat's box at every width (Owner 2026-12-29): one line in a faint
+// pill, up to about seven, with the round button inside its end beside the last line. The box stays the same element when
+// the button goes away, with its words, the focus and the place in them.
 const areaSize = {
-  usual: 'max-h-96 min-h-36 py-2.5',
-  composer: 'composer-box max-sm:rounded-composer max-sm:bg-control-fill max-sm:pr-13 max-sm:pl-5',
-  tall: 'max-h-96 min-h-36 py-3.5 md:min-h-48',
+  form: 'max-h-96 min-h-36 rounded-panel px-4 py-3.5 md:min-h-48',
+  composer: 'composer-box rounded-composer pr-13 pl-5',
 };
 
 export function TextAreaField({
@@ -32,7 +29,6 @@ export function TextAreaField({
   labelHidden = false,
   action,
   composer = Boolean(action),
-  look = 'box',
 }: {
   label: string;
   value: string;
@@ -52,8 +48,6 @@ export function TextAreaField({
   action?: ReactNode;
   /** The box of `action` also while that button is away, so it keeps its size under what is written. */
   composer?: boolean;
-  /** FormField's looks; `tall` is for a form's own box, not a composer. */
-  look?: 'box' | 'tall';
 }) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -62,7 +56,6 @@ export function TextAreaField({
   const description = [error ? errorId : null, hint ? hintId : null, count ? countId : null]
     .filter(Boolean)
     .join(' ');
-  const tall = look === 'tall';
   const area = (
     <textarea
       ref={areaRef}
@@ -75,14 +68,14 @@ export function TextAreaField({
       disabled={disabled}
       aria-invalid={error ? true : undefined}
       aria-describedby={description || undefined}
-      className={`${tall ? tallFace : fieldControl} ${error ? fieldEdge.invalid : tall ? tallEdge : fieldEdge.normal} field-sizing-content ${tall ? areaSize.tall : composer ? areaSize.composer : areaSize.usual} ${composer ? 'col-start-1 row-start-1' : ''} ${composer && !error ? 'max-sm:not-focus-visible:border-transparent' : ''}`}
+      className={`${tallFace} ${error ? fieldEdge.invalid : tallEdge} grows-with-words ${composer ? `${areaSize.composer} col-start-1 row-start-1` : areaSize.form}`}
     />
   );
   const said = (
     <>
       {error ? <FieldError id={errorId}>{error}</FieldError> : null}
       {hint ? (
-        <p id={hintId} className="text-right text-label text-fg-muted tabular-nums">
+        <p id={hintId} className="text-right text-label text-fg-quiet tabular-nums">
           {hint}
         </p>
       ) : null}
@@ -91,7 +84,7 @@ export function TextAreaField({
   return (
     <div className="flex flex-col gap-2">
       <LabelLine count={count} countId={countId}>
-        <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}>
+        <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-semibold'}>
           {label}
         </label>
       </LabelLine>
@@ -99,9 +92,7 @@ export function TextAreaField({
         {area}
         {error || hint ? <div className="row-start-2 flex flex-col gap-2 pt-2">{said}</div> : null}
         {action ? (
-          <div className="col-start-1 justify-self-end max-sm:row-start-1 max-sm:self-end max-sm:p-1.25 sm:row-start-3 sm:pt-3">
-            {action}
-          </div>
+          <div className="col-start-1 row-start-1 self-end justify-self-end p-1.25">{action}</div>
         ) : null}
       </div>
     </div>
