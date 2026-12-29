@@ -44,8 +44,8 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     loading: 'settings-page-profile--loading',
     ready: [
       'settings-page-profile--open',
-      ['settings-page-profile--registered', 22],
-      ['settings-page-profile--after-registration', 63],
+      'settings-page-profile--registered',
+      'settings-page-profile--after-registration',
     ],
   },
   {
