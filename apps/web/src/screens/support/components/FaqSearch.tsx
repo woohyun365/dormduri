@@ -48,9 +48,9 @@ export function FaqSearch({
             onChange('');
             inputRef.current?.focus();
           }}
-          className="flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+          className="flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-subtle-large focus-visible:focus-ring"
         >
-          <X aria-hidden="true" className="size-5" />
+          <X aria-hidden="true" className="size-5.5" />
         </button>
       )}
     </form>
