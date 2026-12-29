@@ -162,8 +162,8 @@ function MeasureReading() {
           <Bar key="value" className="w-40" />,
         ])}
       />
-      <div className="flex flex-col gap-2.5">
-        <div className="min-h-control rounded-panel border border-stroke-subtle sm:w-40" />
+      <div className={appealWay}>
+        <div className="min-h-control w-full rounded-panel border border-stroke-subtle sm:w-35" />
         <p className="text-body-sm">
           <WordsBar of={copy.appeal.once} />
         </p>

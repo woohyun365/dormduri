@@ -1,7 +1,7 @@
 'use client';
 
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { Bar, LoadStatus, Skeleton, Spot, useFirstReading } from '@/screens/ui/feedback';
+import { Bar, LoadStatus, Skeleton, Spot, useFirstReading, WordsBar } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { phaseOf } from '@/screens/ui/model/loadState';
 import { reportedMember, reportTargetLabels } from '@/screens/ui/model/reportNames';
@@ -105,7 +105,10 @@ function PartsReading() {
         ))}
       </Skeleton>
       <RecordPart>
-        <h2 className="text-title-3 font-bold">{copy.sent}</h2>
+        {/* Blank with its facts: a result, which only the read knows of, comes over it and would push the name down. */}
+        <Skeleton className="text-title-3">
+          <WordsBar of={copy.sent} />
+        </Skeleton>
         <FactsSkeleton labels={[copy.target, copy.reason, copy.detail]} />
       </RecordPart>
     </div>
