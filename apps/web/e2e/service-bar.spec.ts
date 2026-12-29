@@ -53,10 +53,11 @@ test('내린 화면에서 막대로 옮기면 새 화면은 첫 장면부터 맨
   page,
 }) => {
   await watchFrames(page);
-  // The page it moves to is long too, or it has no other place than its top.
+  // The page it moves to is long from its first frame, as this tab has read it: a shorter one has no place but its top.
   await page.goto(servicePaths.support);
   await expect(page.locator('main details').first()).toBeVisible();
-  await page.goto(servicePaths.faq);
+  await page.locator(`main a[href="${servicePaths.faq}"]`).click();
+  await expect(page).toHaveURL(servicePaths.faq);
   await expect(page.locator('main details')).toHaveCount(30);
   await scrollTo(page, 700);
 
@@ -67,6 +68,9 @@ test('내린 화면에서 막대로 옮기면 새 화면은 첫 장면부터 맨
     ({ path }) => path === servicePaths.support,
   );
   expect(frames.length).toBeGreaterThan(5);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+  ).toBeGreaterThan(200);
   expect(frames.filter(({ y }) => y !== 0)).toEqual([]);
   // The bar is there in every frame of the way, at the same place.
   const all = await page.evaluate(() => window.barFrames ?? []);

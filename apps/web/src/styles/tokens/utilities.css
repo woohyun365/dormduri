@@ -363,6 +363,11 @@
 :root:has(.service-bar) {
   @variant bar-stays {
     scroll-padding-top: --spacing(16);
+
+    /* The bar keeps its size there (data-spacing="steady"), and so does its room. */
+    @variant large-text {
+      scroll-padding-top: 64px;
+    }
   }
 }
 
@@ -573,6 +578,10 @@
 :root:has(.service-bar)::view-transition {
   @variant bar-stays {
     clip-path: inset(calc(--spacing(14) + 1px) 0 0);
+
+    @variant large-text {
+      clip-path: inset(57px 0 0);
+    }
   }
 }
 

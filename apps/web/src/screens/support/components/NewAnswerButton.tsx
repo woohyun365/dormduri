@@ -1,11 +1,20 @@
 'use client';
 
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { inquiryDetailCopy } from '../model/supportCopy';
 
 type Place = 'above' | 'below' | 'seen';
+
+const onResize = (look: () => void) => {
+  window.addEventListener('resize', look);
+  return () => window.removeEventListener('resize', look);
+};
+// What lies under the service's bar is not on the screen (the room of `service-bar`, styles/tokens/utilities.css). A low
+// screen, as of a phone that is turned, has none.
+const barRoom = () =>
+  Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
 
 // The way to the first answer that came while its place was off the screen, at the edge it lies beyond. An answer that has
 // been on the screen once needs none again.
@@ -19,10 +28,9 @@ export function NewAnswerButton({
   items: RefObject<ReadonlyMap<string, HTMLLIElement>>;
 }) {
   const [places, setPlaces] = useState<ReadonlyMap<string, Place>>(new Map());
+  const bar = useSyncExternalStore(onResize, barRoom, () => 0);
   useEffect(() => {
     const ids = new Map<Element, string>();
-    // What lies under the service's bar is not on the screen (the room of `service-bar`, styles/tokens/utilities.css).
-    const bar = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     // A sliver at the edge is not yet an answer on the screen.
     const observer = new IntersectionObserver(
       (entries) =>
@@ -45,7 +53,7 @@ export function NewAnswerButton({
       observer.observe(item);
     }
     return () => observer.disconnect();
-  }, [answerIds, items]);
+  }, [answerIds, items, bar]);
 
   const answerId = answerIds.find((id) => (places.get(id) ?? 'seen') !== 'seen');
   if (answerId === undefined) return null;

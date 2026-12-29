@@ -11,8 +11,10 @@ const PAGES = [
   'account-page-arrival--revision-notice',
   'account-page-delete--light',
 ];
-/** Low enough that every page here scrolls, and still high enough for the bar to stay. */
+/** Low, as the keyboard then passes the bar more often, and still high enough for the bar to stay. */
 const HEIGHT = 500;
+/** Every page scrolls, at every width. */
+const LONG = 'main { padding-bottom: 100vh }';
 
 async function open(page: Page, id: string, width: number, height = HEIGHT) {
   await page.setViewportSize({ width, height });
@@ -38,9 +40,11 @@ for (const id of PAGES) {
   test(`${id}: the bar stays, and the keyboard never stands under it`, async ({ page }) => {
     for (const width of [390, 834, 1280]) {
       await open(page, id, width);
+      await page.addStyleTag({ content: LONG });
       const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      expect(end, `at ${width}px`).toBeGreaterThan(200);
       await scrollTo(page, end);
-      if (end >= 100) expect(await barTop(page), `at ${width}px`).toBe(0);
+      expect(await barTop(page), `at ${width}px`).toBe(0);
 
       // Back from the last control to the first: each comes from above, where the bar is.
       const under = await page.evaluate(async () => {
@@ -73,6 +77,48 @@ test('a link of the bar takes the focus without moving the page', async ({ page 
     await link.focus();
     await page.waitForTimeout(100);
     expect(await page.evaluate(() => window.scrollY)).toBe(600);
+  }
+});
+
+// The bar keeps its size from 140% on a phone (data-spacing="steady"), while the page's rem has grown.
+test('with larger text, a link of the bar does not move the page either', async ({ page }) => {
+  const browser = await page.context().newCDPSession(page);
+  await browser.send('Page.enable');
+  await browser.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
+  await open(page, PAGES[0]!, 390, 844);
+  await scrollTo(page, 600);
+  expect(await barTop(page)).toBe(0);
+  for (const link of await page.locator('#storybook-root header a').all()) {
+    await link.focus();
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => window.scrollY)).toBe(600);
+  }
+});
+
+test('a window over the screen lies over the bar, and the page stands still under it', async ({
+  page,
+}) => {
+  const atBar = () =>
+    page.evaluate(() => document.elementFromPoint(40, 28)?.closest('dialog, header')?.tagName);
+  await open(page, 'auth-page-reconsent--dark', 390);
+  await page.addStyleTag({ content: LONG });
+  await scrollTo(page, 100);
+  expect(await atBar()).toBe('HEADER');
+  await page.getByRole('button', { name: /보기/ }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await atBar()).toBe('DIALOG');
+  expect(await barTop(page)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(100);
+
+  for (const id of [
+    'account-page-delete--confirming',
+    'notices-page-onpages--arrival-window-single',
+  ]) {
+    await open(page, id, 390);
+    await expect(page.locator('dialog[open]')).toBeVisible();
+    expect(await atBar(), id).toBe('DIALOG');
   }
 });
 
@@ -115,6 +161,25 @@ test('the way back to an answer above the screen stands under the bar', async ({
     .poll(async () => Math.round((await answer.boundingBox())!.y))
     .toBeGreaterThanOrEqual(57);
   expect((await answer.boundingBox())!.y).toBeLessThan(57 + 40);
+});
+
+test('the way back goes away also when the phone is turned before it is pressed', async ({
+  page,
+}) => {
+  await open(page, 'support-page-inquirydetail--answered-while-open', 390, 844);
+  // An answer lower than the room kept for the bar, left above the screen.
+  await page.addStyleTag({
+    content: 'main { padding-bottom: 200vh } main li:last-child { height: 90px; overflow: hidden }',
+  });
+  await scrollTo(page, 100_000);
+  await page.getByRole('button', { name: '답변이 옴', exact: true }).click();
+  const way = page.getByRole('button', { name: '새 답변 보기' });
+  await expect(way).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await scrollTo(page, 100_000);
+  await expect(way).toBeVisible();
+  await way.click();
+  await expect(way).toHaveCount(0);
 });
 
 test('on a phone the arrows of the revision notice stand over the close button of the notice band', async ({
