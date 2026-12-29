@@ -25,7 +25,10 @@ const autoPalette = {
 
 const roleGroups: Array<{ title: string; roles: string[] }> = [
   { title: '층', roles: ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'] },
-  { title: '글자', roles: ['fg-neutral', 'fg-muted', 'fg-brand'] },
+  {
+    title: '글자',
+    roles: ['fg-neutral', 'fg-muted', 'fg-subtle', 'fg-subtle-large', 'fg-brand'],
+  },
   { title: '선', roles: ['stroke-neutral', 'stroke-subtle', 'stroke-focus'] },
   { title: '주 행동', roles: ['brand-solid', 'brand-weak', 'brand-stroke', 'fg-on-brand'] },
   { title: '형광펜 표시', roles: ['annotation-marker', 'fg-on-annotation'] },
@@ -35,7 +38,7 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
   },
   {
     title: '사진·빈 자리',
-    roles: ['media-scrim', 'fg-on-media', 'placeholder-fill', 'fg-placeholder'],
+    roles: ['media-scrim', 'fg-on-media', 'placeholder-fill'],
   },
   { title: '옅은 control', roles: ['control-fill'] },
   { title: '창 단추', roles: ['window-close', 'window-minimize', 'window-zoom'] },
@@ -84,6 +87,8 @@ const swatchClassName: Record<string, string> = {
   'fg-on-mark-positive': 'bg-fg-on-mark-positive',
   'fg-neutral': 'bg-fg-neutral',
   'fg-muted': 'bg-fg-muted',
+  'fg-subtle': 'bg-fg-subtle',
+  'fg-subtle-large': 'bg-fg-subtle-large',
   'fg-brand': 'bg-fg-brand',
   'stroke-neutral': 'bg-stroke-neutral',
   'stroke-subtle': 'bg-stroke-subtle',
@@ -101,7 +106,6 @@ const swatchClassName: Record<string, string> = {
   'media-scrim': 'bg-media-scrim',
   'fg-on-media': 'bg-fg-on-media',
   'placeholder-fill': 'bg-placeholder-fill',
-  'fg-placeholder': 'bg-fg-placeholder',
   'control-fill': 'bg-control-fill',
   'window-close': 'bg-window-close',
   'window-minimize': 'bg-window-minimize',
@@ -149,8 +153,11 @@ const contrastPairs: Array<[string, string, number]> = [
   ['fg-on-inverse', 'layer-notice', 4.5],
   ['fg-on-inverse-muted', 'layer-notice', 4.5],
   ['fg-on-media', 'media-scrim', 4.5],
-  ['fg-placeholder', 'placeholder-fill', 4.5],
-  ...['fg-neutral', 'fg-muted', 'fg-placeholder'].map((fg): [string, string, number] => [
+  ...['layer-default', 'layer-plain'].flatMap((layer): Array<[string, string, number]> => [
+    ['fg-subtle', layer, 4.5],
+    ['fg-subtle-large', layer, 3],
+  ]),
+  ...['fg-neutral', 'fg-muted', 'fg-subtle'].map((fg): [string, string, number] => [
     fg,
     'control-fill',
     4.5,

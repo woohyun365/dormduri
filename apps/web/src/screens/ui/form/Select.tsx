@@ -34,6 +34,8 @@ const fieldEdges = {
   box: { ...fieldEdge, opened: 'border-stroke-focus' },
   line: { ...lineEdge, opened: 'border-stroke-focus outline-hidden' },
 };
+// The words while nothing is picked, as faint as the hint inside a field of the same letter size.
+const unpickedWords = { box: 'text-fg-subtle', line: 'font-medium text-fg-subtle-large' };
 
 type ListProps<Value extends string> = {
   id: string;
@@ -167,9 +169,11 @@ export function Select<Value extends string>({
           disabled={disabled}
           onClick={() => (opened === null ? open() : close())}
           onKeyDown={onKeyDown}
-          className={`${field[look]} ${fieldEdges[look][error ? 'invalid' : opened !== null ? 'opened' : 'normal']} ${picked < 0 && !unlisted ? 'text-fg-placeholder' : 'text-fg-neutral disabled:text-fg-muted'}`}
+          className={`${field[look]} ${fieldEdges[look][error ? 'invalid' : opened !== null ? 'opened' : 'normal']} text-fg-neutral disabled:text-fg-muted`}
         >
-          {options[picked]?.label ?? unlisted ?? placeholder}
+          {options[picked]?.label ?? unlisted ?? (
+            <span className={unpickedWords[look]}>{placeholder}</span>
+          )}
           <ChevronDown
             aria-hidden="true"
             className={`${look === 'line' ? 'size-6' : 'size-4'} shrink-0 text-fg-muted ${opened !== null ? 'rotate-180' : ''}`}

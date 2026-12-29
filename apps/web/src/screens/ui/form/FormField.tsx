@@ -12,7 +12,7 @@ import { passwordVisibilityCopy } from '../model/formCopy';
 // (autocomplete, no autocapitalize or spellcheck); it never blocks paste. The height is each field's own: with a
 // min-height here, the several-line box's own (TextAreaField) would lose to it by its place in the stylesheet.
 export const fieldControl =
-  'w-full min-w-0 rounded-control border bg-layer-default px-3 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted';
+  'w-full min-w-0 rounded-control border bg-layer-default px-3 text-body text-fg-neutral placeholder:text-fg-subtle focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted';
 
 // The looks of a one-line field. `tall` is the settings' pages' (Owner 2026-12-29): a faint face with no edge on a white
 // page, under a label that is always there; it has an edge only when it is focused or invalid, and in forced colors.
@@ -22,8 +22,8 @@ export type FieldLook = 'box' | 'tall' | 'line';
 
 export const fieldLooks: Record<FieldLook, string> = {
   box: `${fieldControl} min-h-control`,
-  tall: 'min-h-control w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted',
-  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:text-fg-placeholder disabled:text-fg-muted',
+  tall: 'min-h-control w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-subtle focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted',
+  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted',
 };
 
 export const fieldEdge = {

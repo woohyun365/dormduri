@@ -463,9 +463,13 @@ describe('contrast pairs', () => {
     ['fg-on-inverse', 'layer-notice', 4.5],
     ['fg-on-inverse-muted', 'layer-notice', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
-    ['fg-placeholder', 'placeholder-fill', 4.5],
+    // The hint inside a field. The lighter one is only for words from 24px up (WCAG 1.4.3 large text).
+    ...['layer-default', 'layer-plain'].flatMap((layer): Array<[string, string, number]> => [
+      ['fg-subtle', layer, 4.5],
+      ['fg-subtle-large', layer, 3],
+    ]),
     // A field drawn as a face with no edge: its words, and the edges it takes when it is focused or invalid.
-    ...['fg-neutral', 'fg-muted', 'fg-placeholder'].map((fg): [string, string, number] => [
+    ...['fg-neutral', 'fg-muted', 'fg-subtle'].map((fg): [string, string, number] => [
       fg,
       'control-fill',
       4.5,
@@ -507,7 +511,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(66);
+    expect(pairs).toHaveLength(69);
   });
 
   it('computes the WCAG contrast ratio', () => {

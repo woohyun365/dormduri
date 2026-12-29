@@ -115,8 +115,13 @@
     "placeholder-fill": {
       "$value": "{primitive.color.ink.150}"
     },
-    "fg-placeholder": {
-      "$value": "{primitive.color.ink.600}"
+    "fg-subtle": {
+      "$description": "Faint words smaller than 24px that a page can do without: the hint inside a field.",
+      "$value": "{primitive.color.ink.550}"
+    },
+    "fg-subtle-large": {
+      "$description": "The same words from 24px (title-2) up only. It meets 3:1, not 4.5:1.",
+      "$value": "{primitive.color.ink.450}"
     },
     "control-fill": {
       "$value": "{primitive.color.ink.25}",

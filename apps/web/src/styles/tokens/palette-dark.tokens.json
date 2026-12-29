@@ -363,7 +363,10 @@
     "placeholder-fill": {
       "$value": "{primitive.color.dark.night.820}"
     },
-    "fg-placeholder": {
+    "fg-subtle": {
+      "$value": "{primitive.color.dark.night.340}"
+    },
+    "fg-subtle-large": {
       "$value": "{primitive.color.dark.night.340}"
     },
     "control-fill": {
