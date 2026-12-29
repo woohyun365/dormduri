@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   arrivedAnswer,
+  grownInquiry,
   inquiries,
   longInquiry,
   olderInquiry,
@@ -190,6 +191,51 @@ test('the follow-up box keeps its look, its words and the focus as the page gets
   expect(send.y + send.height).toBeLessThanOrEqual(area.y + area.height);
   expect(send.x + send.width).toBeLessThanOrEqual(area.x + area.width);
 });
+
+// A talk longer than the screen opens at its last message, as a chat does (Owner 2026-12-30). A last message that is on the
+// screen anyway leaves the page at its top, and so does what stands at the top to be read first: an appeal's decision.
+const pageTop = (page: Page) => page.evaluate(() => window.scrollY);
+
+for (const { width, height } of [
+  { width: 390, height: 844 },
+  { width: 834, height: 1112 },
+  { width: 1280, height: 800 },
+]) {
+  test(`a long talk opens at its last message at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'support-page-inquirydetail--grown-thread');
+    await expect(bubble(page, grownInquiry.messages.at(-1)!.body)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('textbox', { name: inquiryDetailCopy.reply })).toBeInViewport({
+      ratio: 1,
+    });
+    // Only the page moves: the reading still starts at the title.
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  });
+}
+
+test('a last message with more under it than the screen holds opens at its start', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await openStory(page, 'support-page-inquirydetail--grown-thread');
+  const last = page.getByRole('listitem').last();
+  await expect.poll(() => pageTop(page)).toBeGreaterThan(0);
+  const start = await last.evaluate((element) => element.getBoundingClientRect().top);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(start).toBeLessThan(40);
+});
+
+for (const [name, id, height] of [
+  ['a talk whose last message is on the screen', 'support-page-inquirydetail--resolved', 1400],
+  ['a decided appeal', 'support-page-inquirydetail--appeal-upheld', 300],
+] as const) {
+  test(`${name} opens at its top`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    await openStory(page, id);
+    await expect(page.getByRole('listitem').last()).toBeAttached();
+    expect(await pageTop(page)).toBe(0);
+  });
+}
 
 // An answer to an inquiry left open (#1557, Owner 2026-12-26 ILM-Q1): it joins the thread above the box. No browser keeps a
 // box being written in where it is when something comes above it, and on a phone it would go under the keyboard, so the

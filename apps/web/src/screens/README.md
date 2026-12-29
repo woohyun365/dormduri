@@ -215,6 +215,16 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   안내와 앞 값이 함께 남는지도 그 표의 화면마다 봅니다. 지우는 때, 다른 회원에게 보이지 않는 것, 확인 전의 누름도 이 test가 봅니다. `usePageRead`를 거치지 않고
   `afterSkeleton`을 쓰는 읽기는 기억을 쓰거나 그 까닭을 적습니다. 장면마다 빈 자리가 없는 것은 `e2e/reopened-pages.spec.ts`가 봅니다.
 
+## 대화를 여는 자리
+
+글이 차례로 쌓이는 화면(문의 상세, 나중의 채팅)은 마지막 글에서 엽니다
+([fe.state.talk-opens-last](../../../../docs/architecture/decisions/fe.md#festatetalk-opens-last)).
+
+- `@/screens/ui/list`의 `useOpenAtLast(talk, last)`를 씁니다. `talk`는 글을 읽은 뒤의 id이고, 읽는 동안이나 맨 위에 먼저 읽을 것이 있으면 `null`입니다. `last`는 마지막 글입니다.
+  한 대화에 한 번만 옮기며, 온 글을 따라 스크롤하지 않습니다.
+- 글에는 `scroll-mt-*`로 위 여백을 둡니다. 화면 위에 붙는 막대가 있으면 그 높이도 이 여백이나 page의 `scroll-padding`에 넣습니다.
+- 지키는 검사: `e2e/inquiry-opening.spec.ts`(실제 이동, 다시 열기, 바뀌는 장면), `e2e/storybook/inquiry-thread.storybook.ts`(폭별 자리와 예외).
+
 ## 연결이 느리거나 끊길 때
 
 서비스가 답하지 않은 확인과 읽기는 실패가 아닙니다. 화면은 보이던 값이나 막대를 그대로 두고, 뒤에서 답을 받을 때까지 다시 합니다

@@ -24,7 +24,7 @@ import {
 } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
-import { BlankPlainRow, ListPane, PlainList, PlainRow } from '@/screens/ui/list';
+import { BlankPlainRow, ListPane, PlainList, PlainRow, useOpenAtLast } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
@@ -73,7 +73,7 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 // 2026-12-22). What the member was writing when the inquiry closed stays in its box, and the button carries it into a new
 // inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
 // off. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
-// stand beside it with this inquiry's row marked (Owner OUX-Q16).
+// stand beside it with this inquiry's row marked (Owner OUX-Q16). A long one opens at its last message (Owner 2026-12-30).
 export function InquiryDetailScreen({
   inquiry,
   appealed = null,
@@ -139,6 +139,8 @@ export function InquiryDetailScreen({
   });
   useFocusRequest(focus, { replyResult, lastMessage: afterSending, closed: box });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
+  // The line that it was sent and an appeal's decision stand at the top, so the page opens there.
+  useOpenAtLast(!detail || justSent || detail.decision ? null : detail.id, lastMessage);
   const first = useFirstReading(inquiry.status === 'loading');
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
@@ -406,7 +408,7 @@ function Message({
     <li
       ref={itemRef}
       tabIndex={-1}
-      className={`flex flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
+      className={`flex scroll-mt-4 flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
       <p className="flex flex-wrap gap-x-1.5 text-body-sm text-fg-quiet">
         <span
