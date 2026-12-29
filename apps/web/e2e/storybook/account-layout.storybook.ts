@@ -206,21 +206,35 @@ test('each reason and answer of the question before leaving can be read at 320×
   await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
 });
 
-// The large words on a line have no box to ring: the line's color says the focus, and a thicker line does where the
-// line is already in the danger color. In forced colors every edge has one color, so there an outline says it.
+// The large words on a line have no box to ring: the line's color says the focus. A line in the danger color stays as it
+// is, thin and red alone (Owner 2026-12-29), and the text cursor says it. In forced colors every edge has one color, so
+// there an outline says it.
 for (const id of ['settings-page-nickname--typed', 'settings-page-nickname--taken']) {
   test(`the keyboard's place shows on the line of ${id}`, async ({ page }) => {
     await openStory(page, id);
     const field = page.getByRole('textbox', { name: nicknameCopy.label });
     const look = () =>
       field.evaluate((element) => {
-        const { outlineStyle, outlineWidth, borderBottomColor, boxShadow } =
+        const { outlineStyle, outlineWidth, borderBottomColor, borderBottomWidth, boxShadow } =
           getComputedStyle(element);
-        return { outlineStyle, outlineWidth, borderBottomColor, boxShadow };
+        return { outlineStyle, outlineWidth, borderBottomColor, borderBottomWidth, boxShadow };
       });
     const idle = await look();
     await field.focus();
-    await expect.poll(look).not.toEqual(idle);
+    if (id.endsWith('--taken')) {
+      await expect(field).toBeFocused();
+      await expect(field).not.toHaveCSS('caret-color', /, 0\)$|transparent/);
+      const { outlineStyle, borderBottomColor, borderBottomWidth, boxShadow } = idle;
+      expect(outlineStyle).toBe('none');
+      expect(await look()).toMatchObject({
+        outlineStyle,
+        borderBottomColor,
+        borderBottomWidth,
+        boxShadow,
+      });
+    } else {
+      await expect.poll(look).not.toEqual(idle);
+    }
 
     await page.emulateMedia({ forcedColors: 'active' });
     const { outlineStyle, outlineWidth } = await look();

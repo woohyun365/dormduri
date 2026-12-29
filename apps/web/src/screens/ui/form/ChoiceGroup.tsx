@@ -66,7 +66,7 @@ export function ChoiceGroup<Value extends string>({
         {options.map((option, at) => (
           <label
             key={option.value}
-            className={`flex min-h-target-primary flex-1 cursor-pointer items-center gap-2 rounded-control border bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium ${error ? 'border-danger-stroke focus-on-danger' : 'border-stroke-neutral'}`}
+            className={`flex min-h-target-primary flex-1 cursor-pointer items-center gap-2 rounded-control border bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium has-focus-visible:focus-ring has-focus-visible:outline-offset-0 ${error ? 'border-danger-stroke focus-on-danger' : 'border-stroke-neutral'}`}
           >
             <input
               ref={at === 0 ? firstRef : undefined}
@@ -83,7 +83,7 @@ export function ChoiceGroup<Value extends string>({
                 event.preventDefault();
                 onClear();
               }}
-              className="size-4 shrink-0 appearance-none rounded-full border border-stroke-neutral bg-layer-default checked:border-4 checked:border-brand-solid focus-visible:focus-ring"
+              className="size-4 shrink-0 appearance-none rounded-full border border-stroke-neutral bg-layer-default checked:border-4 checked:border-brand-solid focus-visible:outline-hidden"
             />
             {option.label}
           </label>
