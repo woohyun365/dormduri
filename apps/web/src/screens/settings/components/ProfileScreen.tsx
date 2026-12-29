@@ -9,10 +9,10 @@ import { profileSections, type ProfileAccount } from '../model/profileRows';
 import { profileCopy } from '../model/settingsCopy';
 import { SettingsRows } from './SettingsItem';
 
-// The member's own profile (/me/profile, Owner 2026-12-16: under the member's hub): the
-// account-level values, the ones the member can change as the way to change them, and a line for the two the help
-// center changes (Owner 2026-12-28). Its two groups are blank while the values are read;
-// after a read that failed the rows are there without them.
+// The member's own profile (/me/profile, Owner 2026-12-16: under the member's hub): the account-level values, the ones
+// the member can change as the way to change them and the others locked, with the reason a press away (Owner 2026-12-29).
+// Its two groups are blank while the values are read, each row as high as it will be. After a read that failed the rows
+// are there without them.
 export function ProfileScreen({
   account,
   unreadCount = 0,
@@ -49,7 +49,6 @@ export function ProfileScreen({
           </PlainSection>
         ))}
       </div>
-      <p className="text-body-sm text-fg-muted">{profileCopy.askSupport}</p>
     </ServicePage>
   );
 }

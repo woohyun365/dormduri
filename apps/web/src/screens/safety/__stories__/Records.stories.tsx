@@ -27,7 +27,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '신고·제재 기록(`/account/records`). 위에 진행 중인 조치와 처리 중인 신고, 아래 지난 기록을 시즌별로 접음(가장 새 시즌만 펼침, 줄마다 신고·조치 수). 시즌을 펼치면 그 시즌 목록을 20개씩 읽음. 행을 누르면 그 신고·조치 상세로 감.',
+          '신고·제재 기록(`/account/records`). 위에 진행 중인 조치와 처리 중인 신고, 아래 지난 기록을 시즌별로 접음(줄마다 신고·조치 수). 시즌을 펼치면 그 시즌 목록을 20개씩 읽음. 행을 누르면 그 신고·조치 상세로 감.',
       },
     },
   },
@@ -47,6 +47,12 @@ type Story = StoryObj<typeof meta>;
 const ready = (value: SafetyRecords) => ({ status: 'ready', value }) as const;
 const withCurrent = (season: Partial<SeasonRecords>) =>
   ready({ ...records, seasons: [{ ...currentSeason, ...season }, pastSeason, noSeason] });
+
+// A season's line starts folded, so a story of its list opens it.
+const openSeason = (name: RegExp) => async () => {
+  await userEvent.click(await screen.findByRole('button', { name }));
+};
+const openCurrent = openSeason(/2027학년도 1학기 시즌/);
 
 export const Default: Story = { name: '진행 중 · 지난 기록' };
 export const NothingOpen: Story = {
@@ -68,10 +74,12 @@ export const Empty: Story = {
 export const SeasonLoading: Story = {
   name: '시즌 불러오는 중',
   args: { records: withCurrent({ records: { status: 'loading' } }) },
+  play: openCurrent,
 };
 export const SeasonUnavailable: Story = {
   name: '시즌 못 불러옴',
   args: { records: withCurrent({ records: { status: 'unavailable' } }) },
+  play: openCurrent,
 };
 const many = (more: MoreRead) =>
   withCurrent({
@@ -79,14 +87,20 @@ const many = (more: MoreRead) =>
     measureCount: 0,
     records: { status: 'ready', value: { rows: manyFirst, hasMore: true, more } },
   });
-export const SeasonMany: Story = { name: '시즌 기록 많음', args: { records: many('idle') } };
+export const SeasonMany: Story = {
+  name: '시즌 기록 많음',
+  args: { records: many('idle') },
+  play: openCurrent,
+};
 export const SeasonLoadingMore: Story = {
   name: '시즌 더 불러오는 중',
   args: { records: many('pending') },
+  play: openCurrent,
 };
 export const SeasonMoreFailed: Story = {
   name: '시즌 더 불러오지 못함',
   args: { records: many('failed') },
+  play: openCurrent,
 };
 export const Loading: Story = { name: '불러오는 중', args: { records: { status: 'loading' } } };
 export const Unavailable: Story = {
@@ -153,15 +167,16 @@ function MoreSeasonDemo(args: Parameters<typeof RecordsScreen>[0]) {
 export const MoreSeasonFlow: Story = {
   name: '흐름 · 시즌 더 보기',
   render: (args) => <MoreSeasonDemo {...args} />,
+  play: openCurrent,
 };
 
 export const PastOpened: Story = {
   name: '지난 시즌 펼침',
   render: (args) => <OpenSeasonDemo {...args} />,
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: /2026학년도 2학기 시즌/ }));
+    await openSeason(/2026학년도 2학기 시즌/)();
     await expect(
-      await screen.findByRole('link', { name: /프로필 · 탈퇴한 사용자/ }, { timeout: 3000 }),
+      await screen.findByRole('link', { name: /탈퇴한 사용자 프로필/ }, { timeout: 3000 }),
     ).toBeVisible();
   },
 };

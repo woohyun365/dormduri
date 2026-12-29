@@ -190,7 +190,10 @@ describe('a notification as a row', () => {
     const named = { ...replied, subject: '로그인이 안 돼요' };
     const about = (targetType: string) => ({
       ...report,
-      line: { count: 1, report: { targetType, targetLabel: '바쁜수달님' } },
+      line: {
+        count: 1,
+        report: { targetType, targetNickname: '바쁜수달', targetWithdrawn: false },
+      },
     });
     expect(say(created)).toBe('[로그인이 안 돼요] 문의가 접수됐어요.');
     expect(say(named)).toBe('[로그인이 안 돼요] 문의에 답변이 왔어요.');

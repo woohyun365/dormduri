@@ -19,5 +19,5 @@ export { ServiceBar, serviceBarWidth } from './ServiceBar';
 export { PageTrail, type Crumb } from './PageTrail';
 export { PageTitleFocus, useFocusPageTitle } from './pageTitle';
 export { pageTitleText, recordTitleText } from './pageTitleText';
-export { PageSection, ServicePage, type PageBack, type ServicePageLayout } from './ServicePage';
+export { ServicePage, type PageBack, type ServicePageLayout } from './ServicePage';
 export { StandingNotice } from './standingNotice';

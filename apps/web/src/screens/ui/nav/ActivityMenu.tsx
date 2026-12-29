@@ -16,7 +16,7 @@ export function isMenuPage(page: ServicePage): page is MenuPage {
 // notifications open from the bell, the notices from the arrival screen and the blocks from the member's hub.
 export function ActivityMenu({ current }: { current: MenuPage }) {
   return (
-    <nav aria-label={activityCopy.menuName} className="-mx-3 flex flex-wrap">
+    <nav aria-label={activityCopy.menuName} className="-mx-2.5 flex flex-wrap lg:-mx-4">
       {pages.map((page) => {
         const here = page === current;
         return (
@@ -24,8 +24,8 @@ export function ActivityMenu({ current }: { current: MenuPage }) {
             key={page}
             href={serviceRoute(servicePaths[page])}
             aria-current={here ? 'page' : undefined}
-            className={`inline-flex min-h-target-primary items-center rounded-control px-3 text-body whitespace-nowrap focus-visible:focus-ring ${
-              here ? 'font-bold text-fg-neutral' : 'font-medium text-fg-muted hover:text-fg-neutral'
+            className={`inline-flex min-h-target-primary items-center rounded-control px-2.5 text-body-sm whitespace-nowrap lg:px-4 lg:text-body focus-visible:focus-ring ${
+              here ? 'font-bold text-fg-neutral' : 'font-medium text-fg-quiet hover:text-fg-neutral'
             }`}
           >
             {activityCopy[page]}

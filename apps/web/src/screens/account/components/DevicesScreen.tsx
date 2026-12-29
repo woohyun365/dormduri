@@ -240,15 +240,15 @@ function DeviceRow({
   return (
     <li>
       <div className={row}>
-        <Icon aria-hidden="true" strokeWidth={1.8} className="size-6 shrink-0" />
+        <Icon aria-hidden="true" strokeWidth={1.8} className="size-6 shrink-0 text-fg-muted" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="flex flex-wrap items-baseline gap-x-2 text-body font-medium break-keep">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-body font-semibold break-keep">
             {device.deviceName}
             {device.current ? (
               <span className="text-body-sm text-fg-brand">{copy.current}</span>
             ) : null}
           </p>
-          <p className="text-body-sm text-fg-muted">
+          <p className="text-body-sm text-fg-quiet">
             <span className="sr-only">
               {copy.kind[device.clientKind]} · {copy.lastUsed('')}
             </span>
@@ -261,7 +261,7 @@ function DeviceRow({
             ref={askRef}
             onClick={busy ? undefined : onAsk}
             aria-disabled={busy ? 'true' : undefined}
-            className={`${quietButton} -mr-3 shrink-0 aria-disabled:text-fg-muted`}
+            className={`${quietButton} -mr-3 shrink-0 text-fg-muted aria-disabled:text-fg-muted`}
           >
             {copy.logout} <span className="sr-only">({device.deviceName})</span>
           </button>

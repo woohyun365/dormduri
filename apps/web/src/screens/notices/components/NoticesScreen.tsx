@@ -6,9 +6,9 @@ import { Megaphone } from 'lucide-react';
 import Link from 'next/link';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
-import { FormMessage, type AuthPalette } from '@/screens/ui/form';
+import type { AuthPalette } from '@/screens/ui/form';
 import { RevisionNoticeBand } from '@/screens/ui/frame';
-import { useNextRowFocus } from '@/screens/ui/list';
+import { MoreRows } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { toRevisionLines } from '@/screens/ui/model/revisionNotices';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
@@ -21,8 +21,8 @@ import { NoticeRows } from './NoticeRows';
 /** Reading the next page: not asked, running, or failed (the button asks again). */
 export type MoreRead = 'idle' | 'pending' | 'failed';
 
-// The notices (/notices), public (Owner OUX-Q13): newest first, a kind filter on top, twenty at a time and more under
-// the list. A row opens the notice. A member sees it in frame A, someone not logged in in one column with a login link.
+// The notices (/notices), public (Owner OUX-Q13): newest first under their months, a kind filter on top, twenty at a time
+// and more under the list. A row opens the notice. A member sees it in frame A, someone not logged in in one column with a login link.
 // Over the bar the revision line of the landing and the arrival screen, when a legal document has a version announced
 // (Owner NCR-Q11); the notice band under the bar is the layout's.
 export function NoticesScreen({
@@ -78,15 +78,27 @@ export function NoticesScreen({
       {notices.status !== 'ready' ? null : (
         <div aria-busy={changing} className={changing ? 'dim-late' : undefined}>
           {notices.value.rows.length > 0 ? (
-            <Pages key={listed} page={notices.value} more={more} onMore={onMore} />
+            <MoreRows
+              key={listed}
+              hasMore={notices.value.hasMore}
+              more={more}
+              copy={noticesCopy}
+              onMore={onMore}
+            >
+              <div className="flex flex-col gap-9 pt-2">
+                <NoticeRows rows={notices.value.rows} />
+              </div>
+            </MoreRows>
           ) : listed === null ? (
             <EmptyState
+              plain
               icon={Megaphone}
               title={noticesCopy.empty.title}
               description={noticesCopy.empty.detail}
             />
           ) : (
             <EmptyState
+              plain
               icon={Megaphone}
               title={noticesCopy.emptyKind.title}
               description={noticesCopy.emptyKind.detail}
@@ -101,37 +113,5 @@ export function NoticesScreen({
         </div>
       )}
     </ActivityPage>
-  );
-}
-
-// The rows read so far.
-function Pages({ page, more, onMore }: { page: NoticePage; more: MoreRead; onMore?: () => void }) {
-  const { listRef, onAsk } = useNextRowFocus(page.hasMore, more);
-  const pending = more === 'pending';
-  return (
-    <div className="flex flex-col gap-4">
-      <div ref={listRef}>
-        <NoticeRows rows={page.rows} />
-      </div>
-      {more === 'failed' ? (
-        <FormMessage detail={noticesCopy.moreFailed.detail}>
-          {noticesCopy.moreFailed.title}
-        </FormMessage>
-      ) : null}
-      {page.hasMore ? (
-        <button
-          type="button"
-          onClick={() => {
-            if (pending) return;
-            onAsk();
-            onMore?.();
-          }}
-          aria-disabled={pending ? 'true' : undefined}
-          className={`${secondaryButton} self-center`}
-        >
-          {pending ? noticesCopy.loadingMore : noticesCopy.more}
-        </button>
-      ) : null}
-    </div>
   );
 }

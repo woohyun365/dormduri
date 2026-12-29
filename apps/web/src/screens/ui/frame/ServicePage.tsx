@@ -70,9 +70,11 @@ export function ServicePage({
   eyebrow,
   title,
   titleSize = 'page',
+  titleOnPhone = true,
   reading = false,
   description,
   headerAction,
+  wide = false,
   listPane,
   palette = 'auto',
   ground = grounds[layout],
@@ -104,6 +106,8 @@ export function ServicePage({
    * page's own name.
    */
   titleSize?: 'page' | 'record';
+  /** Off where the page's first part names it on a phone (the member's own hub); a screen reader still hears it. */
+  titleOnPhone?: boolean;
   /**
    * The title is still being read: a screen reader hears `title`, the name of the page's kind, and a bar stands for
    * the title and for the line under it.
@@ -112,6 +116,11 @@ export function ServicePage({
   description?: ReactNode;
   /** One action beside the title (mark all read, write an inquiry). */
   headerAction?: ReactNode;
+  /**
+   * In the menu layout: the page's parts take its whole width and hold their own left column (the help center's home).
+   * Below lg the menu, which has the page's name marked over its parts, stands for the title.
+   */
+  wide?: boolean;
   /** The list a detail page belongs to, drawn from 2xl left of the page column (a ListPane). */
   listPane?: ReactNode;
   palette?: AuthPalette;
@@ -142,7 +151,7 @@ export function ServicePage({
             className={`relative flex min-w-0 flex-1 flex-col gap-4 ${beside ? 'lg:max-w-reading' : ''}`}
           >
             {withMenu ? (
-              <div className="-mt-3 lg:absolute lg:-top-1 lg:right-0 lg:mt-0">{menu}</div>
+              <div className="-mt-3 lg:absolute lg:top-px lg:right-0 lg:mt-0">{menu}</div>
             ) : null}
             {typeof back === 'object' ? (
               <div className={beside ? 'contents lg:hidden' : 'contents'}>
@@ -152,13 +161,13 @@ export function ServicePage({
             <PageTitleFocus value={focusTitle}>
               <main className="flex flex-col gap-6">
                 <div
-                  className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-3 ${withMenu ? 'lg:pr-80' : ''}`}
+                  className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-3 ${withMenu ? 'lg:pr-80' : ''} ${withMenu && wide ? 'max-lg:sr-only' : ''} ${titleOnPhone ? '' : 'max-md:sr-only'}`}
                 >
                   <div className="flex min-w-0 flex-col gap-1">
                     {eyebrow}
                     <div className="relative flex items-start">
                       {back === true ? (
-                        <BackButton label={activityCopy.back} className="-mt-1 xl:-mt-0.5" />
+                        <BackButton label={activityCopy.back} className="-mt-1 md:mt-0.5 xl:mt-1" />
                       ) : null}
                       <h1
                         ref={titleRef}
@@ -183,7 +192,7 @@ export function ServicePage({
                       </div>
                     ) : description ? (
                       <p
-                        className={`${titleSize === 'record' ? 'text-body-sm' : 'text-body'} text-fg-muted`}
+                        className={`${titleSize === 'record' ? 'text-body-sm' : 'text-body'} text-fg-quiet`}
                       >
                         {description}
                       </p>
@@ -192,7 +201,11 @@ export function ServicePage({
                   {withMenu ? null : headerAction}
                 </div>
                 {/* One element with or without the menu, so the page's own parts stay when the menu comes or goes. */}
-                <div className={withMenu ? 'flex flex-col gap-6 lg:pl-66' : 'contents'}>
+                <div
+                  className={
+                    withMenu ? `flex flex-col gap-6 ${wide ? '' : 'lg:pl-66'}` : 'contents'
+                  }
+                >
                   {withMenu && headerAction ? (
                     <div className="flex justify-end">{headerAction}</div>
                   ) : null}
@@ -205,37 +218,5 @@ export function ServicePage({
       </div>
       <DocumentBackground />
     </div>
-  );
-}
-
-/** A titled part of a page (a list with its heading and an optional link to all of it). */
-export function PageSection({
-  title,
-  count,
-  action,
-  children,
-}: {
-  title: string;
-  /** How many the part holds, beside its title. */
-  count?: number;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-title-3 font-bold">
-          {title}
-          {count === undefined ? null : (
-            <>
-              {' '}
-              <span className="text-fg-brand">{count}</span>
-            </>
-          )}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </section>
   );
 }

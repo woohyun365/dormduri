@@ -14,7 +14,7 @@ export function PageTrail({ trail }: { trail: readonly Crumb[] }) {
   return (
     <nav
       aria-label={activityCopy.trail}
-      className="-mt-3 -mb-5 flex items-center text-body-sm whitespace-nowrap text-fg-muted"
+      className="-mt-3 -mb-5 flex items-center text-body-sm whitespace-nowrap text-fg-quiet"
     >
       {trail.map(({ href, label }, at) => (
         <Fragment key={href}>

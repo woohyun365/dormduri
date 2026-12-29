@@ -5,6 +5,7 @@ import type {
   UserDisplayIdentityRecord,
   UserWithDisplayIdentityRecord,
 } from '../../accounts/records/user-with-display-identity.select.js';
+import type { AcademicIdentityEditState } from '../identity/academic/academic-identity-edit.query.js';
 import type { CurrentUserSeasonStatus } from '../ports/current-user-season-status.port.js';
 
 export type CurrentUserResponseUserRecord = Omit<
@@ -56,18 +57,17 @@ export function buildCurrentUserMatchSegment(
 }
 
 export function buildCurrentUserCapabilitySegment(
-  season: Pick<CurrentUserSeasonStatus, 'capabilities' | 'seasonProfile'>,
+  season: Pick<CurrentUserSeasonStatus, 'capabilities'>,
   displayIdentityEditUnavailableReasons: CurrentUserResponse['capabilities']['displayIdentityEditUnavailableReasons'],
+  academicIdentityEdit: AcademicIdentityEditState,
 ): CurrentUserResponse['capabilities'] {
   const { canBookmark, canRequestMatch, canStartChat, ...participation } = season.capabilities;
   return {
     ...participation,
     canEditDisplayIdentity: displayIdentityEditUnavailableReasons.length === 0,
     displayIdentityEditUnavailableReasons,
-    canEditAcademicIdentity: !season.seasonProfile.registered,
-    academicIdentityEditUnavailableReasons: season.seasonProfile.registered
-      ? ['CURRENT_SEASON_REGISTRATION_LOCK']
-      : [],
+    canEditAcademicIdentity: academicIdentityEdit.canEdit,
+    academicIdentityEditUnavailableReasons: academicIdentityEdit.unavailableReasons,
     canBookmark,
     canRequestMatch,
     canStartChat,

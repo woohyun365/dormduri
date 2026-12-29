@@ -39,7 +39,8 @@ function report(id: string, day: number, status: ReportListItem['status'] = 'RES
   return {
     id,
     targetType: 'PROFILE',
-    targetLabel: `프로필 ${id}`,
+    targetNickname: `프로필 ${id}`,
+    targetWithdrawn: false,
     reason: 'OTHER',
     receivedAt: at(day),
     status,
@@ -83,7 +84,15 @@ describe('the record of reports and measures', () => {
       outsideSeason: { reportCount: outside, enforcementCount: 0 },
     });
 
-  it('reads what is going on to its end, and opens the newest season alone', async () => {
+  const line = (name: RegExp) => screen.findByRole('button', { name });
+  /** The page with the season's line pressed: it starts folded. */
+  const openSeason = async () => {
+    const page = render(<RecordsPageClient />);
+    fireEvent.click(await line(/이번 시즌/));
+    return page;
+  };
+
+  it('reads what is going on to its end, and a season only once its line is opened', async () => {
     const calls = stubBff({
       [OPEN_MEASURES]: [page([measure('e9', 9, 'ACTIVE')])],
       [OPEN_REPORTS]: [page([report('r9', 9, 'RECEIVED')], 'c1')],
@@ -95,7 +104,12 @@ describe('the record of reports and measures', () => {
       [endedMeasures('seasonScope=OUTSIDE_SEASON')]: [page([])],
     });
     render(<RecordsPageClient />);
+    expect(await line(/이번 시즌/)).toHaveAttribute('aria-expanded', 'false');
+    expect(calls.filter(({ call }) => call.includes('RESOLVED') || call.includes('ENDED'))).toEqual(
+      [],
+    );
 
+    fireEvent.click(button(/이번 시즌/));
     const season = await screen.findByRole('list', { name: '이번 시즌' });
     expect(
       within(season)
@@ -125,7 +139,7 @@ describe('the record of reports and measures', () => {
       [endedMeasures('seasonId=s2')]: [page([])],
       [next]: [offline, page(reports.slice(20))],
     });
-    render(<RecordsPageClient />);
+    await openSeason();
     await screen.findByRole('link', { name: /프로필 r19/ });
 
     fireEvent.click(button('더 보기'));
@@ -146,7 +160,7 @@ describe('the record of reports and measures', () => {
       [endedReports('seasonId=s2')]: [refused(503, 'X'), page([report('r1', 1)])],
       [endedMeasures('seasonId=s2')]: [page([]), page([])],
     });
-    render(<RecordsPageClient />);
+    await openSeason();
     fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
     expect(await screen.findByRole('link', { name: /프로필 r1/ })).toBeVisible();
   });
@@ -159,7 +173,7 @@ describe('the record of reports and measures', () => {
       [endedReports('seasonId=s2')]: [offline, page([report('r1', 1)])],
       [endedMeasures('seasonId=s2')]: [page([]), page([])],
     });
-    render(<RecordsPageClient />);
+    await openSeason();
     const asked = () => calls.filter(({ call }) => call === endedReports('seasonId=s2')).length;
     await waitFor(() => expect(asked()).toBe(1));
     await act(async () => undefined);
@@ -181,11 +195,11 @@ describe('the record of reports and measures', () => {
       [endedReports('seasonId=s2')]: [first(), offline, offline, first()],
       [endedMeasures('seasonId=s2')]: Array.from({ length: 4 }, () => page([])),
     });
-    const { unmount } = render(<RecordsPageClient />);
+    const { unmount } = await openSeason();
     await screen.findByRole('link', { name: /프로필 r19/ });
     unmount();
 
-    render(<RecordsPageClient />);
+    await openSeason();
     const asked = () => calls.filter(({ call }) => call === endedReports('seasonId=s2')).length;
     await waitFor(() => expect(asked()).toBe(2));
     fireEvent.click(button('더 보기'));
@@ -249,7 +263,7 @@ describe('one record', () => {
     });
     const { unmount } = render(<ReportDetailPageClient id="r1" />);
     expect(
-      await screen.findByRole('heading', { level: 1, name: '프로필 · 프로필 r1 신고' }),
+      await screen.findByRole('heading', { level: 1, name: '프로필 r1님 프로필 신고' }),
     ).toBeVisible();
     unmount();
     render(<MeasureDetailPageClient id="sanction.e1" />);
@@ -297,7 +311,7 @@ describe('one record', () => {
     const slow = Promise.withResolvers<ReturnType<typeof ok>>();
     stubBff({ 'GET /api/reports/r1': [ok({ report: reportDetail }), slow.promise] });
     const feed = fakeFeed(1);
-    const title = { level: 1, name: '프로필 · 프로필 r1 신고' };
+    const title = { level: 1, name: '프로필 r1님 프로필 신고' };
     const first = render(<ReportDetailPageClient id="r1" />, { wrapper: feed.wrapper });
     await screen.findByRole('heading', title);
     await waitFor(() => expect(feed.markSeen).toHaveBeenCalledOnce());
@@ -349,9 +363,14 @@ describe('the block list', () => {
       serverTime: at(20),
     });
   const unblocked = () => ok({ deleted: true, listMetadata: { serverTime: at(20) } });
-  const askFor = async (name: RegExp) => {
-    fireEvent.click(await screen.findByRole('button', { name }));
-    fireEvent.click(button(/차단 해제/));
+  const row = (name: string) => screen.findByRole('button', { name: `차단 해제: ${name}` });
+  const question = () => screen.getByRole('alertdialog', { name: '차단을 해제할까요?' });
+  const answer = (name: string) =>
+    within(question()).getByRole('button', { name: `차단 해제: ${name}` });
+  /** Presses the row's button and answers the question it asks. */
+  const askFor = async (name: string) => {
+    fireEvent.click(await row(name));
+    fireEvent.click(answer(name));
   };
 
   it('takes the unblocked member off the list and moves the focus to the result', async () => {
@@ -360,23 +379,27 @@ describe('the block list', () => {
       [unblockCall('a')]: [unblocked()],
     });
     render(<BlocksPageClient />);
-    await askFor(/^회원 a/);
+    await askFor('회원 a');
     const result = await screen.findByText('회원 a님 차단을 해제했어요.');
     await waitFor(() => expect(result.closest('[tabindex]')).toHaveFocus());
-    expect(screen.queryByRole('button', { name: /^회원 a/ })).toBeNull();
-    expect(button(/^회원 b/)).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: /회원 a/ })).toBeNull();
+    expect(button(/회원 b/)).toBeVisible();
     expect(calls.at(-1)).toEqual({ call: unblockCall('a'), body: {} });
   });
 
   it.each([
     [offline, /네트워크를 확인한 뒤/],
     [refused(500, 'INTERNAL'), /잠시 후 다시 시도해 주세요/],
-  ])('keeps the card open and says why it could not (%#)', async (reply, words) => {
+  ])('closes the question, keeps the row and says why it could not (%#)', async (reply, words) => {
     stubBff({ [LIST]: [blocks([block('a')])], [unblockCall('a')]: [reply, unblocked()] });
     render(<BlocksPageClient />);
-    await askFor(/^회원 a/);
-    expect(await screen.findByText(words)).toBeVisible();
-    fireEvent.click(button(/차단 해제: 회원 a/));
+    await askFor('회원 a');
+    const reason = await screen.findByRole('alert');
+    expect(reason).toHaveTextContent(words);
+    await waitFor(() => expect(reason).toHaveFocus());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await askFor('회원 a');
     expect(await screen.findByText('차단한 회원이 없어요')).toBeVisible();
     expect(screen.queryByText(words)).toBeNull();
   });
@@ -388,16 +411,18 @@ describe('the block list', () => {
       [unblockCall('a')]: [running.promise],
     });
     render(<BlocksPageClient />);
-    await askFor(/^회원 a/);
-    await askFor(/^회원 b/);
+    await askFor('회원 a');
+    for (const held of within(question()).getAllByRole('button')) {
+      expect(held).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(held);
+    }
+    fireEvent.keyDown(question(), { key: 'Escape' });
+    expect(question()).toBeVisible();
     expect(calls).toHaveLength(2);
-    expect(button(/차단 해제: 회원 b/)).toHaveAttribute('aria-disabled', 'true');
-    expect(button(/차단 해제: 회원 b/)).toHaveAccessibleDescription(/앞의 해제가 끝난 뒤/);
     await act(async () => running.resolve(unblocked()));
     expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
-    expect(button(/^회원 b/)).toHaveAttribute('aria-expanded', 'true');
-    expect(button(/차단 해제: 회원 b/)).not.toHaveAttribute('aria-disabled');
-    expect(button(/차단 해제: 회원 b/)).not.toHaveAccessibleDescription();
+    fireEvent.click(await row('회원 b'));
+    expect(answer('회원 b')).not.toHaveAttribute('aria-disabled');
   });
 
   it('brings the next ones when the last card read was unblocked', async () => {
@@ -407,8 +432,8 @@ describe('the block list', () => {
       [MORE]: [blocks([block('b')])],
     });
     render(<BlocksPageClient />);
-    await askFor(/^회원 a/);
-    expect(await screen.findByRole('button', { name: /^회원 b/ })).toBeVisible();
+    await askFor('회원 a');
+    expect(await screen.findByRole('button', { name: /회원 b/ })).toBeVisible();
     expect(screen.queryByText('차단한 회원이 없어요')).toBeNull();
   });
 
@@ -423,16 +448,16 @@ describe('the block list', () => {
         [MORE]: [reading.promise, blocks([block('b')])],
       });
       render(<BlocksPageClient />);
-      await askFor(/^회원 a/);
+      await askFor('회원 a');
       fireEvent.click(button('더 보기'));
       const answers = [
         () => ending.resolve(unblocked()),
         () => reading.resolve(blocks([block('b')])),
       ];
-      for (const answer of first === 'the unblocking' ? answers : answers.reverse())
-        await act(async () => answer());
+      for (const reply of first === 'the unblocking' ? answers : answers.reverse())
+        await act(async () => reply());
       expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
-      expect(screen.getAllByRole('button', { name: /^회원 b/ })).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: /회원 b/ })).toHaveLength(1);
       expect(calls.filter(({ call }) => call === MORE)).toHaveLength(1);
     },
   );
@@ -446,15 +471,15 @@ describe('the block list', () => {
       'GET /api/blocks?cursor=c2': [blocks([block('c')])],
     });
     render(<BlocksPageClient />);
-    await askFor(/^회원 a/);
+    await askFor('회원 a');
     fireEvent.click(button('더 보기'));
-    await screen.findByRole('button', { name: /^회원 b/ });
+    await screen.findByRole('button', { name: /회원 b/ });
     fireEvent.click(button('더 보기'));
-    await screen.findByRole('button', { name: /^회원 c/ });
+    await screen.findByRole('button', { name: /회원 c/ });
     await act(async () => ending.resolve(unblocked()));
     expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
     expect(calls.filter(({ call }) => call === MORE)).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: /^회원 [bc]/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /회원 [bc]/ })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
   });
 
@@ -467,10 +492,10 @@ describe('the block list', () => {
     });
     render(<BlocksPageClient />);
     fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
-    await askFor(/^회원 a/);
+    await askFor('회원 a');
     expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
     await act(async () => reading.resolve(blocks([block('c'), block('d')])));
-    await waitFor(() => expect(button(/^회원 c/)).toHaveFocus());
+    await waitFor(() => expect(button(/회원 c/)).toHaveFocus());
   });
 
   it('adds the next page under the list and moves the focus to its first card', async () => {
@@ -482,7 +507,7 @@ describe('the block list', () => {
     fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
     expect(await screen.findByText('다음 차단 목록을 불러오지 못했어요')).toBeVisible();
     fireEvent.click(button('더 보기'));
-    const next = await screen.findByRole('button', { name: /^더 이상 볼 수 없는 회원/ });
+    const next = await screen.findByRole('button', { name: /더 이상 볼 수 없는 회원/ });
     await waitFor(() => expect(next).toHaveFocus());
   });
 });
@@ -516,7 +541,7 @@ describe('the record an appeal is about', () => {
       inquiry(),
       { 'GET /api/reports/r1': [ok({ report: reportDetail })] },
       '/account/records/reports/r1',
-      /프로필 · 프로필 r1 신고/,
+      /프로필 · 프로필 r1님 신고/,
     ],
     [
       'measure',

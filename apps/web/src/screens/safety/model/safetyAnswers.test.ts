@@ -7,7 +7,8 @@ const now = new Date('2026-12-23T03:00:00.000Z');
 const report: ReportDetail = {
   id: 'r1',
   targetType: 'PROFILE',
-  targetLabel: '푸른고래님',
+  targetNickname: '푸른고래',
+  targetWithdrawn: false,
   reason: 'FALSE_PROFILE',
   receivedAt: '2026-12-09T15:30:00.000Z',
   status: 'RESOLVED',
@@ -26,6 +27,8 @@ const report: ReportDetail = {
 describe('the answers as the safety pages draw them', () => {
   it('draws a report with the Korean day of each stage it went through', () => {
     expect(toReportDetail(report, now)).toMatchObject({
+      targetNickname: '푸른고래',
+      targetWithdrawn: false,
       receivedAt: '12월 10일',
       stage: 'RESOLVED',
       stages: { RECEIVED: '12월 10일', IN_REVIEW: null, RESOLVED: '12월 11일' },

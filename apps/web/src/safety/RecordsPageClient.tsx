@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useEffectEvent } from 'react';
 import { useAuthSession, useSignedInPage } from '@/auth/hooks';
 import { GatedPage } from '@/components/GatedPage';
 import { readAs, usePageRead } from '@/hooks/usePageRead';
@@ -30,7 +29,7 @@ const toSeasonList = (read: SeasonRead | undefined, now: Date) => {
 };
 
 // The controller of the record of reports and measures (/account/records). The page reads what is still going on and
-// how much each season holds; a season's own list is read when its line opens, the newest season's right away.
+// how much each season holds; a season's own list is read when its line opens.
 export default function RecordsPageClient() {
   const page = useSignedInPage(useAuthSession(), { path: PATH });
   const unreadCount = useUnreadNotifications(page.signedIn);
@@ -42,13 +41,6 @@ export default function RecordsPageClient() {
   });
   const { seasons, open, showMore } = useSeasonRecords(sendAway);
 
-  const newest = state.status === 'ready' ? toSeasonLines(state.value.summary)[0]?.key : undefined;
-  const { signedIn } = page;
-  const openNewest = useEffectEvent((season: string) => void open(season));
-  useEffect(() => {
-    if (newest !== undefined && signedIn) openNewest(newest);
-  }, [newest, signedIn]);
-
   const draw = ({ measures, reports, summary }: OpenRecords) => {
     const now = new Date();
     return {
@@ -56,7 +48,6 @@ export default function RecordsPageClient() {
       openReports: reports.map((report) => toReportRow(report, now)),
       seasons: toSeasonLines(summary).map((line) => ({
         ...line,
-        startsOpen: line.key === newest,
         records: toSeasonList(seasons.get(line.key), now),
       })),
     };

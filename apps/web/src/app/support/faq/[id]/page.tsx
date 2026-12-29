@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
-import FaqPageClient from '@/support/FaqPageClient';
+import SupportHomePageClient from '@/support/SupportHomePageClient';
 import { mayBeSignedIn } from '@/support/server/mayBeSignedIn';
 
 export const metadata: Metadata = {
-  title: '자주 묻는 질문',
+  title: '고객센터',
   description: '돔두리 자주 묻는 질문',
 };
 
 export default async function FaqQuestionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <FaqPageClient openId={id} mayBeSignedIn={await mayBeSignedIn()} />;
+  return <SupportHomePageClient openId={id} mayBeSignedIn={await mayBeSignedIn()} />;
 }

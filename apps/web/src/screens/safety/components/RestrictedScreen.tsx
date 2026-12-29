@@ -25,6 +25,7 @@ import { AppealDecisionNotice, appealDecisionCopy, inquiryFormPath } from '@/scr
 import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
 import { appealCopy, measureLabels, measureReasonLabels } from '../model/safetyCopy';
+import { AppealKnown } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -79,12 +80,12 @@ export function RestrictedScreen({
       reading={checking}
       description={
         shown ? (
-          <span className="block pt-2 break-keep text-fg-neutral">
+          <span className="block pt-2 break-keep text-fg-muted">
             {banned ? (
               copy.banned.detail
             ) : shown.end ? (
               <>
-                <strong className="font-bold">{shown.end}</strong>
+                <strong className="font-bold text-fg-neutral">{shown.end}</strong>
                 {copy.suspended.until}
               </>
             ) : (
@@ -170,7 +171,7 @@ function MeasureFacts({ facts }: { facts: readonly (readonly [ReactNode, ReactNo
     <dl className="flex flex-col gap-5.5 border-t border-stroke-subtle pt-6 text-body">
       {facts.map(([name, value], at) => (
         <div key={at} className="flex gap-4 sm:gap-6">
-          <dt className="w-19 shrink-0 text-fg-muted sm:w-30">{name}</dt>
+          <dt className="w-19 shrink-0 text-fg-quiet sm:w-30">{name}</dt>
           <dd className="min-w-0 flex-1 font-medium break-keep whitespace-pre-line">{value}</dd>
         </div>
       ))}
@@ -189,7 +190,7 @@ function Appeal({ measure: { id, appeal, fromAppeal } }: { measure: Restriction 
     >
       <h2
         id="restricted-appeal"
-        className={appeal ? 'pb-1 text-body-sm font-medium text-fg-muted' : 'sr-only'}
+        className={appeal ? 'pb-1 text-body-sm font-semibold text-fg-quiet' : 'sr-only'}
       >
         {appealCopy.title}
       </h2>
@@ -205,20 +206,20 @@ function Appeal({ measure: { id, appeal, fromAppeal } }: { measure: Restriction 
             />
           </PlainList>
           {appeal.decision ? null : (
-            <p className="text-body-sm break-keep text-fg-muted">{copy.appeal[appeal.state]}</p>
+            <p className="text-body-sm break-keep text-fg-quiet">{copy.appeal[appeal.state]}</p>
           )}
         </>
       ) : fromAppeal ? (
-        <p className="text-body-sm break-keep text-fg-muted">{appealDecisionCopy.takesNone}</p>
+        <p className="text-body-sm break-keep text-fg-quiet">{appealDecisionCopy.takesNone}</p>
       ) : (
-        <div className="flex flex-col items-start gap-2.5">
+        <div className="flex flex-col items-start gap-3">
           <Link
             href={serviceRoute(appealPath(id, 'SANCTION'))}
             className={`${tallPrimaryButton} sm:w-auto`}
           >
             {appealCopy.write}
           </Link>
-          <p className="text-body-sm break-keep text-fg-muted">{copy.appeal.once}</p>
+          <AppealKnown>{copy.appeal.once}</AppealKnown>
         </div>
       )}
     </section>

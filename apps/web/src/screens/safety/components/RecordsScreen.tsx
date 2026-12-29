@@ -1,22 +1,23 @@
 'use client';
 
-import { ChevronDown, FileSearch, Flag, ShieldAlert } from 'lucide-react';
+import { ChevronRight, Flag } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import {
+  Bar,
   EmptyState,
   LoadStatus,
-  StatusBadge,
+  Skeleton,
+  StatusWord,
   WaitingMark,
   type BadgeTone,
 } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
-import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
+import { BlankPlainRow, MoreRows, PlainList, PlainRow, PlainSection } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
-import { reportTargetLabels } from '@/screens/ui/model/reportNames';
 import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { reportName } from '../model/recordNames';
 import {
   measureLabels,
   measureReasonLabels,
@@ -31,9 +32,8 @@ import type {
   SafetyRecords,
   SeasonRecords,
 } from '../model/safetyRows';
-import { MoreRows } from './MoreRows';
 
-export const stageTones: Record<ReportRow['stage'], BadgeTone> = {
+const stageTones: Record<ReportRow['stage'], BadgeTone> = {
   RECEIVED: 'neutral',
   IN_REVIEW: 'brand',
   RESOLVED: 'positive',
@@ -41,10 +41,10 @@ export const stageTones: Record<ReportRow['stage'], BadgeTone> = {
 
 // The record of reports and measures (/account/records), one page apart from the block list (Owner OUX-Q6). What is
 // still going on stands on top: the measures in force and the reports not resolved yet. The ended records fold by
-// season below, newest season first, each a line with how many it holds; the newest one starts open and a line reads its
-// list when opened, twenty at a time (Owner OUX-Q26). Every report and measure opens its own page
+// season below, newest season first, each a line with how many it holds that reads its list when opened, twenty at a
+// time (Owner OUX-Q26, all folded at first 2026-12-29). Every report and measure opens its own page
 // (Owner OUX-Q25, OUX-Q27), where a measure is appealed. With nothing reported and no measure the page says what will
-// come here.
+// come here. Its parts have no boxes: each is a name over its rows (Owner 2026-12-28).
 export function RecordsScreen({
   records,
   unreadCount,
@@ -68,7 +68,7 @@ export function RecordsScreen({
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
       title={recordsCopy.title}
-      description={recordsCopy.description}
+      description={<span className="sr-only">{recordsCopy.description}</span>}
     >
       <LoadStatus status={phaseOf(records)} copy={recordsCopy.load} onRetry={onRetry}>
         <WaitingMark />
@@ -90,51 +90,51 @@ function Parts({
   onMoreSeason?: (key: string) => void;
 }) {
   const { activeMeasures, openReports, seasons } = records;
+  const id = useId();
   if (activeMeasures.length === 0 && openReports.length === 0 && seasons.length === 0)
     return (
       <EmptyState
+        plain
         icon={Flag}
         title={recordsCopy.empty.title}
         description={recordsCopy.empty.detail}
       />
     );
   return (
-    <>
+    <div>
       {activeMeasures.length > 0 ? (
-        <PageSection title={recordsCopy.activeMeasures}>
-          <ItemList label={recordsCopy.activeMeasures}>
+        <PlainSection id={`${id}-measures`} title={recordsCopy.activeMeasures}>
+          <PlainList label={recordsCopy.activeMeasures}>
             {activeMeasures.map((row) => (
               <MeasureItem key={row.id} row={row} />
             ))}
-          </ItemList>
-        </PageSection>
+          </PlainList>
+        </PlainSection>
       ) : null}
       {openReports.length > 0 ? (
-        <PageSection title={recordsCopy.openReports}>
-          <ItemList label={recordsCopy.openReports}>
+        <PlainSection id={`${id}-reports`} title={recordsCopy.openReports}>
+          <PlainList label={recordsCopy.openReports}>
             {openReports.map((row) => (
               <ReportItem key={row.id} row={row} />
             ))}
-          </ItemList>
-        </PageSection>
+          </PlainList>
+        </PlainSection>
       ) : null}
       {activeMeasures.length === 0 && openReports.length === 0 ? (
-        <p className="rounded-panel border border-stroke-subtle bg-layer-default px-4 py-3 text-body-sm text-fg-muted">
-          {recordsCopy.nothingOpen}
-        </p>
+        <p className="pb-6 text-body text-fg-quiet">{recordsCopy.nothingOpen}</p>
       ) : null}
       {seasons.length > 0 ? (
-        <PageSection title={recordsCopy.ended}>
-          <ul className="flex flex-col gap-3">
+        <PlainSection id={`${id}-ended`} title={recordsCopy.ended}>
+          <ul className="flex flex-col">
             {seasons.map((season) => (
               <li key={season.key}>
                 <Season season={season} onOpen={onOpenSeason} onMore={onMoreSeason} />
               </li>
             ))}
           </ul>
-        </PageSection>
+        </PlainSection>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -142,7 +142,7 @@ function Parts({
 const SEASON_ROWS = 20;
 
 // One season's line: its name and counts, open or folded (a disclosure button over its region). Opening a line asks for
-// its list, which the page reads once, and shows the read in the line; a failed read is tried again from there.
+// its list, which the page reads once, and shows the read under the line; a failed read is tried again from there.
 function Season({
   season,
   onOpen,
@@ -152,12 +152,12 @@ function Season({
   onOpen?: (key: string) => void;
   onMore?: (key: string) => void;
 }) {
-  const [open, setOpen] = useState(season.startsOpen);
+  const [open, setOpen] = useState(false);
   const region = useId();
   const name = season.label ?? recordsCopy.noSeason;
   const records = season.records;
   return (
-    <div className="rounded-panel border border-stroke-subtle bg-layer-default">
+    <>
       <button
         type="button"
         aria-expanded={open}
@@ -167,33 +167,25 @@ function Season({
           if (!open && records?.status !== 'unavailable') onOpen?.(season.key);
           setOpen(!open);
         }}
-        className="flex min-h-target-primary w-full items-center gap-3 rounded-panel px-4 py-3 text-left focus-visible:focus-ring"
+        className="flex min-h-15 w-full items-center gap-3.5 rounded-control text-left text-body focus-visible:focus-ring"
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-body-sm font-medium text-fg-neutral">{name}</span>
-          <span className="text-label text-fg-muted">
-            {recordsCopy.seasonCounts(season.reportCount, season.measureCount)}
-          </span>
+        <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{name}</span>
+        <span className="text-right text-fg-quiet">
+          {recordsCopy.seasonCounts(season.reportCount, season.measureCount)}
         </span>
-        <ChevronDown
+        <ChevronRight
           aria-hidden="true"
-          className={`size-4 shrink-0 text-fg-muted ${open ? 'rotate-180' : ''}`}
+          className={`size-5 shrink-0 text-fg-subtle-large ${open ? 'rotate-90' : ''}`}
         />
       </button>
-      <div id={region} hidden={!open} className="border-t border-stroke-subtle p-3">
+      <div id={region} hidden={!open} className="pb-4">
         {records === null && !open ? null : (
           <LoadStatus
             status={records ? phaseOf(records) : 'loading'}
             copy={recordsCopy.seasonLoad}
             onRetry={() => onOpen?.(season.key)}
           >
-            <ListSkeleton
-              rows={Math.min(season.reportCount + season.measureCount, SEASON_ROWS)}
-              icon
-              description
-              meta
-              trailing
-            />
+            <BlankRecords rows={Math.min(season.reportCount + season.measureCount, SEASON_ROWS)} />
           </LoadStatus>
         )}
         {records?.status !== 'ready' ? null : (
@@ -203,15 +195,32 @@ function Season({
             copy={recordsCopy}
             onMore={() => onMore?.(season.key)}
           >
-            <ItemList label={name}>
+            <PlainList label={name}>
               {records.value.rows.map((record) => (
                 <EndedItem key={`${record.kind}-${record.row.id}`} record={record} />
               ))}
-            </ItemList>
+            </PlainList>
           </MoreRows>
         )}
       </div>
-    </div>
+    </>
+  );
+}
+
+function BlankRecords({ rows }: { rows: number }) {
+  return (
+    <Skeleton>
+      <PlainList>
+        {Array.from({ length: rows }, (_, at) => (
+          <BlankPlainRow
+            key={at}
+            label={<Bar className={at % 2 ? 'w-32' : 'w-44'} />}
+            note={<Bar className="w-36" />}
+            value={<Bar className="w-16" />}
+          />
+        ))}
+      </PlainList>
+    </Skeleton>
   );
 }
 
@@ -225,37 +234,37 @@ function EndedItem({ record }: { record: EndedRecord }) {
 
 function ReportItem({ row }: { row: ReportRow }) {
   return (
-    <ItemRow
+    <PlainRow
       href={serviceRoute(reportPath(row.id))}
-      icon={FileSearch}
-      title={`${reportTargetLabels[row.targetType]} · ${row.targetLabel}`}
-      description={reportReasonLabels[row.reason]}
-      meta={recordsCopy.received(row.receivedAt)}
-      trailing={
-        <StatusBadge tone={stageTones[row.stage]}>{reportStageLabels[row.stage]}</StatusBadge>
-      }
+      arrow="from-md"
+      label={reportName(row)}
+      note={`${reportReasonLabels[row.reason]} · ${row.receivedAt}`}
+      value={<StatusWord tone={stageTones[row.stage]}>{reportStageLabels[row.stage]}</StatusWord>}
     />
   );
 }
 
 function MeasureItem({ row }: { row: MeasureRow }) {
   return (
-    <ItemRow
+    <PlainRow
       href={serviceRoute(measurePath(row.id))}
-      icon={ShieldAlert}
-      title={measureLabels[row.action]}
-      description={`${measureReasonLabels[row.reason]} · ${row.scopeLabel}`}
-      meta={measurePeriod(row)}
-      trailing={
-        <StatusBadge tone={row.active ? 'caution' : 'neutral'}>{measureState(row)}</StatusBadge>
-      }
+      arrow="from-md"
+      label={measureLabels[row.action]}
+      note={`${measureReasonLabels[row.reason]} · ${measurePeriod(row)}`}
+      value={<MeasureState measure={row} />}
     />
   );
 }
 
 /** In force, taken back by an operator, or over. */
-export const measureState = ({ active, closure }: MeasureRow) =>
-  active ? recordsCopy.active : closure ? recordsCopy.closures[closure] : recordsCopy.over;
+export function MeasureState({ measure }: { measure: MeasureRow }) {
+  const { active, closure } = measure;
+  return (
+    <StatusWord tone={active ? 'caution' : 'neutral'}>
+      {active ? recordsCopy.active : closure ? recordsCopy.closures[closure] : recordsCopy.over}
+    </StatusWord>
+  );
+}
 
 // A measure with an end shows its period, one in force without an end the day it began, and an ended one without an
 // end (a warning) the day it was given.

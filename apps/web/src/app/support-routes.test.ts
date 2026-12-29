@@ -32,8 +32,8 @@ function screensImports(file: string): string[] {
 
 const pages: Readonly<Record<string, string>> = {
   'app/support/page.tsx': '@/support/SupportHomePageClient',
-  'app/support/faq/page.tsx': '@/support/FaqPageClient',
-  'app/support/faq/[id]/page.tsx': '@/support/FaqPageClient',
+  'app/support/faq/page.tsx': '@/support/SupportHomePageClient',
+  'app/support/faq/[id]/page.tsx': '@/support/SupportHomePageClient',
   'app/support/inquiries/page.tsx': '@/support/InquiriesPageClient',
   'app/support/inquiries/new/page.tsx': '@/support/NewInquiryPageClient',
   'app/support/inquiries/[id]/page.tsx': '@/support/InquiryDetailPageClient',
@@ -48,7 +48,7 @@ describe('help center routes on the new screen layer', () => {
   it('finds deep, relative and public imports of the screens', () => {
     expect(publicEntry.test('@/screens/support')).toBe(true);
     expect(publicEntry.test('@/screens/ui/model/loadState')).toBe(true);
-    expect(publicEntry.test('@/screens/support/components/FaqScreen')).toBe(false);
+    expect(publicEntry.test('@/screens/support/components/SupportHomeScreen')).toBe(false);
     expect(publicEntry.test('../../screens/support')).toBe(false);
   });
 
@@ -62,7 +62,7 @@ describe('help center routes on the new screen layer', () => {
     }
   });
 
-  // The home and the FAQ open without a login (Owner OUX-Q13), so their controllers have no gate.
+  // The home and its questions open without a login (Owner OUX-Q13), so their controller has no gate.
   it('puts the member pages, and only those, behind the signed-in gate', () => {
     const gated = productFiles('support').filter((file) => source(file).includes('<GatedPage'));
     expect(gated).toEqual(signedInControllers);
@@ -79,7 +79,7 @@ describe('help center routes on the new screen layer', () => {
     );
     // Positive control: the controllers that draw the screens are read.
     expect(imports).toContainEqual({
-      file: 'support/FaqPageClient.tsx',
+      file: 'support/SupportHomePageClient.tsx',
       specifier: '@/screens/support',
     });
     expect(imports.filter(({ specifier }) => !publicEntry.test(specifier))).toEqual([]);

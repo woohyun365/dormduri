@@ -6,6 +6,7 @@ import {
   notificationUnreadCountResponseSchema,
   type NotificationListResponse,
 } from '@repo/notifications-contract';
+import { reportListResponseSchema } from '@repo/safety-contract';
 import type { Prisma } from '@repo/database/client';
 import { notificationSourceEventKeys } from '@repo/notifications-data-access';
 import { replyToSupportTicket } from '@repo/support-data-access';
@@ -370,12 +371,12 @@ describe('Notification lines integration', () => {
 
     // The inbox names the report as the member's own report list does.
     const reports = await get('/api/reports');
-    const [listed] = (reports.body as { items: { targetType: string; targetLabel: string }[] })
-      .items;
+    const [listed] = reportListResponseSchema.parse(reports.body).items;
     const line = (await list()).items.find((item) => item.target.id === reportId)?.line;
     expect(line?.report).toEqual({
       targetType: listed?.targetType,
-      targetLabel: listed?.targetLabel,
+      targetNickname: listed?.targetNickname,
+      targetWithdrawn: false,
     });
 
     // The same report under another member's notification says nothing of it.

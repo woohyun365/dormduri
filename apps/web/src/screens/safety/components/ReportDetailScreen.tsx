@@ -1,21 +1,13 @@
 'use client';
 
-import { Check } from 'lucide-react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import {
-  Bar,
-  LoadStatus,
-  Skeleton,
-  Spot,
-  StatusBadge,
-  useFirstReading,
-} from '@/screens/ui/feedback';
-import { Callout, type AuthPalette } from '@/screens/ui/form';
-import { PageSection } from '@/screens/ui/frame';
+import { Bar, LoadStatus, Skeleton, Spot, useFirstReading } from '@/screens/ui/feedback';
+import type { AuthPalette } from '@/screens/ui/form';
 import { phaseOf } from '@/screens/ui/model/loadState';
-import { reportTargetLabels, reportTitle } from '@/screens/ui/model/reportNames';
+import { reportedMember, reportTargetLabels } from '@/screens/ui/model/reportNames';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
+import { reportPageTitle } from '../model/recordNames';
 import {
   appealCopy,
   recordsCopy,
@@ -24,8 +16,14 @@ import {
   reportStageLabels,
 } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
-import { AppealPart, Facts, FactsSkeleton, RecordMissing, toSentAppeal } from './RecordParts';
-import { stageTones } from './RecordsScreen';
+import {
+  AppealPart,
+  Facts,
+  FactsSkeleton,
+  RecordMissing,
+  RecordPart,
+  toSentAppeal,
+} from './RecordParts';
 
 const stageOrder: readonly ReportRow['stage'][] = ['RECEIVED', 'IN_REVIEW', 'RESOLVED'];
 
@@ -57,23 +55,16 @@ export function ReportDetailScreen({
       palette={palette}
       title={
         detail
-          ? reportTitle(detail.targetType, detail.targetLabel)
+          ? reportPageTitle(detail)
           : report.status === 'missing'
             ? copy.missing.title
             : copy.name
       }
       reading={first}
       description={
-        detail ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone={stageTones[detail.stage]}>
-              {reportStageLabels[detail.stage]}
-            </StatusBadge>
-            <span>
-              {reportReasonLabels[detail.reason]} · {recordsCopy.received(detail.receivedAt)}
-            </span>
-          </span>
-        ) : undefined
+        detail
+          ? `${reportReasonLabels[detail.reason]} · ${recordsCopy.received(detail.receivedAt)}`
+          : undefined
       }
     >
       <LoadStatus
@@ -93,36 +84,30 @@ export function ReportDetailScreen({
   );
 }
 
-// The page's parts while the report is read: their names, with the boxes of the steps and of what was sent blank.
+// The page's parts while the report is read: its steps and what was sent, blank.
 function PartsReading() {
   const copy = reportDetailCopy;
   return (
     <div className="flex flex-col gap-6">
-      <PageSection title={copy.stages}>
-        <Skeleton className="flex flex-col rounded-panel border border-stroke-subtle bg-layer-default p-4">
-          {stageOrder.map((stage, at) => (
-            <div key={stage} className="flex gap-3 pb-5 last:pb-0">
-              <Spot className="size-6" />
-              <span className="flex flex-col gap-0.5 pt-0.5">
-                <span className="flex gap-2 text-body-sm">
-                  <Bar className="w-20" />
-                  {at === 0 ? (
-                    <span className="invisible">
-                      <StatusBadge tone="brand">{copy.stageNow}</StatusBadge>
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-label">
-                  <Bar className="w-28" />
-                </span>
+      <Skeleton className="flex pb-2 large-text:flex-col large-text:gap-4">
+        {stageOrder.map((stage) => (
+          <div key={stage} className="flex min-w-0 flex-1 flex-col gap-2.5">
+            <Spot className="size-3" />
+            <span className="flex flex-col gap-0.5">
+              <span className="text-body">
+                <Bar className="w-16" />
               </span>
-            </div>
-          ))}
-        </Skeleton>
-      </PageSection>
-      <PageSection title={copy.sent}>
-        <FactsSkeleton labels={[copy.target, copy.reason, copy.detail, copy.block, copy.season]} />
-      </PageSection>
+              <span className="text-body-sm">
+                <Bar className="w-14" />
+              </span>
+            </span>
+          </div>
+        ))}
+      </Skeleton>
+      <RecordPart>
+        <h2 className="text-title-3 font-bold">{copy.sent}</h2>
+        <FactsSkeleton labels={[copy.target, copy.reason, copy.detail]} />
+      </RecordPart>
     </div>
   );
 }
@@ -132,31 +117,25 @@ function Parts({ report }: { report: ReportDetail }) {
   const result = report.stage === 'RESOLVED' ? report.result : null;
   return (
     <>
-      <PageSection title={copy.stages}>
-        <Stages report={report} />
-      </PageSection>
+      <Stages report={report} />
       {result ? (
-        <>
-          <PageSection title={copy.result}>
-            <Callout
-              tone="info"
-              title={copy.results[result].title}
-              detail={copy.results[result].detail}
-            />
-          </PageSection>
+        <RecordPart>
+          <h2 className="text-title-3 font-bold break-keep">{copy.results[result].title}</h2>
+          <p className="text-body break-keep text-fg-quiet">{copy.results[result].detail}</p>
           <AppealPart
             appeal={toSentAppeal(report.appeal)}
             line={appealCopy.answered}
             href={reportAppealPath(report.id)}
           />
-        </>
+        </RecordPart>
       ) : null}
-      <PageSection title={copy.sent}>
+      <RecordPart>
+        <h2 className="text-title-3 font-bold">{copy.sent}</h2>
         <Facts
           facts={[
             {
               label: copy.target,
-              value: `${reportTargetLabels[report.targetType]} · ${report.targetLabel}`,
+              value: `${reportTargetLabels[report.targetType]} · ${reportedMember(report)}`,
             },
             { label: copy.reason, value: reportReasonLabels[report.reason] },
             {
@@ -164,62 +143,67 @@ function Parts({ report }: { report: ReportDetail }) {
               value: report.detail ?? copy.noDetail,
               muted: report.detail === null,
             },
-            { label: copy.block, value: copy.blocks[report.block], muted: report.block === 'none' },
-            { label: copy.season, value: report.seasonLabel ?? recordsCopy.noSeason },
+            // Only a block that was asked for, as this is the one place that says it was not done.
+            ...(report.block === 'none'
+              ? []
+              : [{ label: copy.block, value: copy.blocks[report.block] }]),
           ]}
         />
-      </PageSection>
+      </RecordPart>
     </>
   );
 }
 
-// The three stages in order, as steps: a reached stage is filled with the day it began, the stage now is marked (and
+// The three stages in one line, as steps: a reached stage is filled with the day it began, the stage now is bold (and
 // read as the current step), a stage not reached yet says so. A report resolved without a review has no review step.
+// Where large text leaves no room the steps stand under each other.
 function Stages({ report }: { report: ReportDetail }) {
   const copy = reportDetailCopy;
   const steps = stageOrder.filter(
     (stage, index) => report.stages[stage] !== null || index > stageOrder.indexOf(report.stage),
   );
   return (
-    <ol className="flex flex-col rounded-panel border border-stroke-subtle bg-layer-default p-4">
-      {steps.map((stage, index) => {
-        const at = report.stages[stage];
-        const now = stage === report.stage;
-        const next = steps[index + 1];
-        return (
-          <li
-            key={stage}
-            aria-current={now ? 'step' : undefined}
-            className="relative flex gap-3 pb-5 last:pb-0"
-          >
-            {next ? (
-              <span
-                aria-hidden="true"
-                className={`absolute top-7 bottom-1 left-3 w-px -translate-x-1/2 ${
-                  report.stages[next] !== null ? 'bg-brand-solid' : 'bg-stroke-subtle'
-                }`}
-              />
-            ) : null}
-            <span
-              aria-hidden="true"
-              className={`flex size-6 shrink-0 items-center justify-center rounded-full border ${
-                at !== null
-                  ? 'border-brand-solid bg-brand-solid text-fg-on-brand'
-                  : 'border-stroke-neutral bg-layer-default'
-              }`}
+    <section className="pb-2">
+      <h2 className="sr-only">{copy.stages}</h2>
+      <ol className="flex large-text:flex-col large-text:gap-4">
+        {steps.map((stage, index) => {
+          const at = report.stages[stage];
+          const now = stage === report.stage;
+          const next = steps[index + 1];
+          return (
+            <li
+              key={stage}
+              aria-current={now ? 'step' : undefined}
+              className="flex min-w-0 flex-1 flex-col gap-2.5"
             >
-              {at !== null ? <Check className="size-3.5" strokeWidth={3} /> : null}
-            </span>
-            <span className="flex min-w-0 flex-col gap-0.5 pt-0.5">
-              <span className="flex flex-wrap items-center gap-2 text-body-sm font-medium text-fg-neutral">
-                {reportStageLabels[stage]}
-                {now ? <StatusBadge tone="brand">{copy.stageNow}</StatusBadge> : null}
+              <span aria-hidden="true" className="flex items-center">
+                <span
+                  className={`size-3 shrink-0 rounded-full border-2 ${
+                    at !== null
+                      ? 'border-brand-solid bg-brand-solid'
+                      : 'border-stroke-neutral bg-layer-plain'
+                  }`}
+                />
+                {next ? (
+                  <span
+                    className={`h-0.5 flex-1 large-text:hidden ${
+                      report.stages[next] !== null ? 'bg-brand-solid' : 'bg-stroke-subtle'
+                    }`}
+                  />
+                ) : null}
               </span>
-              <span className="text-label text-fg-muted">{at ?? copy.stageWaiting}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+              <span className="flex flex-col gap-0.5 pr-2">
+                <span
+                  className={`text-body ${now ? 'font-bold' : at !== null ? 'font-medium' : 'text-fg-quiet'}`}
+                >
+                  {reportStageLabels[stage]}
+                </span>
+                <span className="text-body-sm text-fg-quiet">{at ?? copy.stageWaiting}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

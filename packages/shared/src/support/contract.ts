@@ -58,7 +58,20 @@ export const supportAppealOutcomeSchema = z.enum(['UPHELD', 'REVOKED', 'CHANGED'
 /** The longest subject of a new inquiry (support-communication SC-R8). An older, longer one is still read whole. */
 export const SUPPORT_SUBJECT_MAX_LENGTH = 50;
 export const supportSubjectSchema = z.string().trim().min(1).max(SUPPORT_SUBJECT_MAX_LENGTH);
-export const supportMessageBodySchema = z.string().trim().min(1).max(4_000);
+/** The longest text a member writes at once (SC-R8): an inquiry or what follows it. More goes in another message. */
+export const SUPPORT_MESSAGE_MAX_LENGTH = 1_000;
+/** The longest appeal (SC-R8), as long as a report's text: an appeal against a measure takes no second message. */
+export const SUPPORT_APPEAL_MAX_LENGTH = 2_000;
+/** What an operator writes: an answer, or an appeal that came by mail and is written down whole (SC-R8). */
+export const supportOperatorBodySchema = z.string().trim().min(1).max(4_000);
+const memberMessageBodySchema = z.string().trim().min(1).max(SUPPORT_MESSAGE_MAX_LENGTH);
+
+/** How long the text of a new inquiry of this kind may be. */
+export function supportBodyMaxLength(category: SupportTicketCategory | null): number {
+  return category === SupportTicketCategory.APPEAL
+    ? SUPPORT_APPEAL_MAX_LENGTH
+    : SUPPORT_MESSAGE_MAX_LENGTH;
+}
 const supportTicketIdSchema = z.string().trim().min(1).max(128);
 const supportCursorSchema = z.string().trim().min(1).max(512);
 
@@ -129,14 +142,25 @@ export const createSupportTicketRequestSchema = z
   .strictObject({
     category: supportTicketCategorySchema,
     subject: supportSubjectSchema,
-    body: supportMessageBodySchema,
+    /** As long as its kind may be (`supportBodyMaxLength`). */
+    body: z.string().trim().min(1),
     relatedEntityId: supportTicketIdSchema.optional().nullable(),
     appealCategory: supportAppealCategorySchema.optional().nullable(),
     emailReplyConsent: z.boolean().optional().default(false),
     /** The FAQ article the member opened last before writing. An id that is not published is dropped, not refused. */
     sourceFaqArticleId: supportTicketIdSchema.optional().nullable(),
   })
-  .superRefine(requireTicketRelations);
+  .superRefine(requireTicketRelations)
+  .superRefine(({ category, body }, ctx) => {
+    const limit = supportBodyMaxLength(category);
+    if (body.length > limit) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['body'],
+        message: `body of a ${category} ticket is at most ${limit} characters`,
+      });
+    }
+  });
 
 /** The email copy of replies can be turned on or off at any time. */
 export const updateSupportTicketEmailReplyConsentRequestSchema = z.strictObject({
@@ -153,11 +177,11 @@ export const supportTicketRateLimitErrorSchema = z.object({
 });
 
 export const appendSupportTicketMessageRequestSchema = z.strictObject({
-  body: supportMessageBodySchema,
+  body: memberMessageBodySchema,
 });
 
 export const replySupportTicketRequestSchema = z.strictObject({
-  body: supportMessageBodySchema,
+  body: supportOperatorBodySchema,
   status: z.enum(['WAITING_USER', 'RESOLVED', 'CLOSED']).optional().default('WAITING_USER'),
 });
 

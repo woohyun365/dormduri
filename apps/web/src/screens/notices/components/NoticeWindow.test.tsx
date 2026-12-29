@@ -10,7 +10,6 @@ const row = (id: string, title: string, body: string | null = `${title} 본문`)
   summary: `${title} 요약`,
   severity: 'CRITICAL',
   publishedAt: '12월 14일',
-  until: null,
   maintenance: null,
   body,
 });

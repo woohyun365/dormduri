@@ -31,7 +31,7 @@ export function PlainSection({
         className={
           titleHidden === true
             ? 'sr-only'
-            : `pb-1 text-body-sm font-medium text-fg-muted ${titleHidden ? 'lg:sr-only' : ''}`
+            : `pb-1 text-body-sm font-semibold text-fg-quiet ${titleHidden ? 'lg:sr-only' : ''}`
         }
       >
         {title}
@@ -49,7 +49,7 @@ export function PlainList({ label, children }: { label?: string; children: React
   );
 }
 
-type PlainRowParts = {
+export type PlainRowParts = {
   label: ReactNode;
   /** A line about the row under its name. */
   note?: ReactNode;
@@ -64,23 +64,31 @@ type PlainRowParts = {
   dense?: boolean;
 };
 
+type PlainRowWay =
+  | {
+      href: Route;
+      /** `from-md` where a phone's row ends in its value, a word in its tone, with no room to spare for an arrow. */
+      arrow?: 'always' | 'from-md';
+    }
+  | { href?: undefined; arrow?: never };
+
 const valueTones = {
-  strong: 'font-bold',
-  quiet: 'text-fg-muted',
-  'beside-menu': 'text-fg-muted lg:font-bold lg:text-fg-neutral',
+  strong: 'font-semibold',
+  quiet: 'text-fg-quiet',
+  'beside-menu': 'text-fg-quiet lg:font-semibold lg:text-fg-neutral',
 };
 
 export type PlainRowValueTone = keyof typeof valueTones;
 
-const row = 'flex w-full items-center gap-3.5 text-left text-body';
+export const row = 'flex w-full items-center gap-3.5 text-left text-body';
 const heights = { usual: 'min-h-15', noted: 'min-h-15 py-3.5', dense: 'min-h-12.5' };
 
-function Parts({ label, note, value, valueTone = 'strong' }: Omit<PlainRowParts, 'dense'>) {
+export function Parts({ label, note, value, valueTone = 'strong' }: Omit<PlainRowParts, 'dense'>) {
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-medium wrap-anywhere">{label}</span>
-        {note ? <span className="text-body-sm text-fg-muted">{note}</span> : null}
+        <span className={`wrap-anywhere ${note ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+        {note ? <span className="text-body-sm text-fg-quiet">{note}</span> : null}
       </span>
       {value ? (
         <span className={`max-w-2/3 min-w-0 text-right wrap-anywhere ${valueTones[valueTone]}`}>
@@ -91,21 +99,25 @@ function Parts({ label, note, value, valueTone = 'strong' }: Omit<PlainRowParts,
   );
 }
 
-const heightOf = ({ note, dense }: Pick<PlainRowParts, 'note' | 'dense'>) =>
+export const heightOf = ({ note, dense }: Pick<PlainRowParts, 'note' | 'dense'>) =>
   dense ? heights.dense : note ? heights.noted : heights.usual;
 
 export function PlainRow({
   href,
+  arrow = 'always',
   tone,
   ...parts
-}: PlainRowParts & { href?: Route; tone?: 'danger' }) {
+}: PlainRowParts & PlainRowWay & { tone?: 'danger' }) {
   const look = `${row} ${heightOf(parts)} ${tone === 'danger' ? 'text-fg-danger' : ''}`;
   return (
     <li>
       {href ? (
         <Link href={href} className={`${look} rounded-control focus-visible:focus-ring`}>
           <Parts {...parts} />
-          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
+          <ChevronRight
+            aria-hidden="true"
+            className={`size-5 shrink-0 text-fg-subtle-large ${arrow === 'from-md' ? 'max-md:hidden' : ''}`}
+          />
         </Link>
       ) : (
         <div className={look}>

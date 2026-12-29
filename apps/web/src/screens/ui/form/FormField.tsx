@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck, Eye, EyeOff, X, type LucideIcon } from 'lucid
 import { useId, useState, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { passwordVisibilityCopy } from '../model/formCopy';
 
-// A labeled text field the auth and account forms share: medium-weight label, one-pixel edge,
+// A labeled text field the auth and account forms share: semibold label, one-pixel edge,
 // control radius. Focus is one edge: the border takes the focus color and the ring sits on it with no gap, so
 // the field never reads as a gray line inside a blue one (Owner 2026-12-09); an invalid field's border and ring are
 // both the danger color, never red and blue together (Owner 2026-12-29). The error or passed check is an icon and words under the field, tied to it with
@@ -20,10 +20,15 @@ export const fieldControl =
 // room for the control at its end. Its invalid line stays as thin and in the danger color with the focus, where the text cursor says the place.
 export type FieldLook = 'box' | 'tall' | 'line';
 
+/** The `tall` look without its height, corners and side room, for the box of several lines too. */
+export const tallFace =
+  'w-full min-w-0 border bg-control-fill text-body text-fg-neutral placeholder:text-fg-subtle focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted';
+export const tallEdge = 'border-transparent focus-visible:border-stroke-focus';
+
 export const fieldLooks: Record<FieldLook, string> = {
   box: `${fieldControl} min-h-control`,
-  tall: 'min-h-control w-full min-w-0 rounded-panel border bg-control-fill px-4 text-body text-fg-neutral placeholder:text-fg-subtle focus-visible:focus-ring focus-visible:outline-offset-0 disabled:text-fg-muted',
-  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-bold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted',
+  tall: `${tallFace} min-h-control rounded-panel px-4`,
+  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-semibold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted',
 };
 
 const eyeSizes: Record<FieldLook, string> = { box: 'size-4', tall: 'size-5', line: 'size-5.5' };
@@ -41,7 +46,7 @@ export const lineEdge = {
 
 const lookEdge: Record<FieldLook, { readonly normal: string; readonly invalid: string }> = {
   box: fieldEdge,
-  tall: { ...fieldEdge, normal: 'border-transparent focus-visible:border-stroke-focus' },
+  tall: { ...fieldEdge, normal: tallEdge },
   line: lineEdge,
 };
 
@@ -56,6 +61,7 @@ export function FormField({
   maxLength,
   placeholder,
   hint,
+  count,
   error,
   done,
   disabled,
@@ -77,6 +83,8 @@ export function FormField({
   maxLength?: number;
   placeholder?: string;
   hint?: ReactNode;
+  /** How much is written of what fits, at the end of the label's line. */
+  count?: string;
   /** The field's error: the field is marked invalid and the words show under it. */
   error?: string;
   /** A passed check (a nickname that is free): a check and words in the positive color. */
@@ -98,17 +106,25 @@ export function FormField({
   const id = useId();
   const resultId = `${id}-result`;
   const hintId = `${id}-hint`;
+  const countId = `${id}-count`;
   const [shown, setShown] = useState(false);
   const isPassword = type === 'password';
-  const description = [error || done ? resultId : null, hint ? hintId : null, describedBy ?? null]
+  const description = [
+    error || done ? resultId : null,
+    hint ? hintId : null,
+    count ? countId : null,
+    describedBy ?? null,
+  ]
     .filter(Boolean)
     .join(' ');
 
   return (
     <div className={`flex flex-col ${look === 'line' ? 'gap-3' : 'gap-2'}`}>
-      <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}>
-        {label}
-      </label>
+      <LabelLine count={count} countId={countId}>
+        <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-semibold'}>
+          {label}
+        </label>
+      </LabelLine>
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <input
@@ -168,10 +184,31 @@ export function FormField({
         </FieldResult>
       ) : null}
       {hint ? (
-        <div id={hintId} className="text-body-sm text-fg-muted">
+        <div id={hintId} className="text-body-sm text-fg-quiet">
           {hint}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** A field's label with, at the end of its line, how much is written of what fits. */
+export function LabelLine({
+  count,
+  countId,
+  children,
+}: {
+  count?: string;
+  countId: string;
+  children: ReactNode;
+}) {
+  if (!count) return children;
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      {children}
+      <span id={countId} className="text-body-sm text-fg-quiet tabular-nums">
+        {count}
+      </span>
     </div>
   );
 }

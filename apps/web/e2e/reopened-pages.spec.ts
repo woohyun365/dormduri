@@ -160,26 +160,19 @@ test.describe('고르는 목록을 펼친 채 다른 화면으로 보내질 때'
     ['재동의가 필요하면 재동의', { ...session, reconsentRequired: true }, /\/reconsent/],
     ['정지되었으면 이용 제한', { ...session, restriction: { status: 'BANNED' } }, /\/restricted/],
   ] as const) {
-    for (const [name, path] of [
-      ['새 문의', servicePaths.newInquiry],
-      ['단과대 고치기', mePaths.college],
-    ] as const) {
-      // A new inquiry stays open to a suspended member (AU-R164).
-      if ('restriction' in answer && path === servicePaths.newInquiry) continue;
-      test(`${name}에서 ${what} 화면이 열린다`, async ({ page, context }) => {
-        // The page's values are kept from here, so its list can be opened before its own check answers.
-        await page.goto(mePaths.hub);
-        await expect(page.getByText(nickname).first()).toBeVisible();
-        await answerSession(context, answer, 1_500);
-        await moveTo(page, path);
-        await expect(page).toHaveURL(path);
-        await list(page).first().click();
-        await expect.poll(() => isHeld(page)).toBe(true);
+    test(`단과대 고치기에서 ${what} 화면이 열린다`, async ({ page, context }) => {
+      // The page's values are kept from here, so its list can be opened before its own check answers.
+      await page.goto(mePaths.hub);
+      await expect(page.getByText(nickname).first()).toBeVisible();
+      await answerSession(context, answer, 1_500);
+      await moveTo(page, mePaths.college);
+      await expect(page).toHaveURL(mePaths.college);
+      await list(page).first().click();
+      await expect.poll(() => isHeld(page)).toBe(true);
 
-        await expect(page).toHaveURL(to);
-        await expect(page.locator('h1')).toBeVisible();
-      });
-    }
+      await expect(page).toHaveURL(to);
+      await expect(page.locator('h1')).toBeVisible();
+    });
   }
 
   // The check says signed in, and then the page's own read is refused.

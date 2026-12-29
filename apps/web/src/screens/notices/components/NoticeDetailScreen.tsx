@@ -3,37 +3,24 @@
 import { SearchX } from 'lucide-react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
-import {
-  Bar,
-  EmptyState,
-  LoadStatus,
-  Skeleton,
-  StatusBadge,
-  useFirstReading,
-} from '@/screens/ui/feedback';
+import { Bar, EmptyState, LoadStatus, Skeleton, useFirstReading } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ListPane } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
-import {
-  maintenanceTime,
-  noticeDetailCopy,
-  noticeSeverityLabels,
-  noticesCopy,
-} from '../model/noticeCopy';
-import { noticeTone, type NoticeDetail, type NoticePage } from '../model/noticeRows';
+import { maintenanceName, noticeDetailCopy, noticesCopy } from '../model/noticeCopy';
+import type { NoticeDetail, NoticePage } from '../model/noticeRows';
 import { NoticeBody } from './NoticeBody';
-import { NoticeRows } from './NoticeRows';
+import { KindAndDay, NoticePaneRows } from './NoticeRows';
 
 /** Reading one notice: its read's state, or none to show (ended, taken down or never there). */
 export type NoticeRead = LoadState<NoticeDetail> | { readonly status: 'missing' };
 
-const paper =
-  'flex flex-col gap-4 rounded-panel border border-stroke-subtle bg-layer-default p-5 text-body break-keep';
+const text = 'flex flex-col gap-4 border-t border-stroke-subtle pt-6 text-body-lg break-keep';
 
-// One notice (/notices/[id]), public: its kind, the day it was published and until when it shows, then the body as the
-// operator wrote it (paragraphs split at blank lines). The way up to the notices is always shown. A notice that cannot
+// One notice (/notices/[id]), public: its kind and the day it was published under its title, the time of a maintenance
+// between two lines, then the body as the operator wrote it (paragraphs split at blank lines). The way up to the notices is always shown. A notice that cannot
 // be shown says so with the way to the list. From 2xl the notices' first page stands beside it with this notice's row
 // marked (Owner OUX-Q16).
 export function NoticeDetailScreen({
@@ -63,23 +50,16 @@ export function NoticeDetailScreen({
       listPane={
         list ? (
           <ListPane title={noticesCopy.title} href={serviceRoute(servicePaths.notices)} list={list}>
-            {(page) => <NoticeRows rows={page.rows} currentId={detail?.id} compact />}
+            {(page) => <NoticePaneRows rows={page.rows} currentId={detail?.id} />}
           </ListPane>
         ) : undefined
       }
       title={detail?.title ?? (notice.status === 'missing' ? copy.missing.title : copy.title)}
+      titleSize="record"
       reading={first}
       description={
         detail ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone={noticeTone(detail.severity)}>
-              {noticeSeverityLabels[detail.severity]}
-            </StatusBadge>
-            <span>
-              {copy.published(detail.publishedAt)}
-              {detail.until ? ` · ${copy.until(detail.until)}` : ''}
-            </span>
-          </span>
+          <KindAndDay severity={detail.severity} publishedAt={detail.publishedAt} />
         ) : undefined
       }
     >
@@ -89,7 +69,7 @@ export function NoticeDetailScreen({
         missing={copy.missing.title}
         onRetry={onRetry}
       >
-        <Skeleton className={paper}>
+        <Skeleton className={text}>
           <div>
             <Bar className="w-full" />
             <Bar className="w-full" />
@@ -103,6 +83,7 @@ export function NoticeDetailScreen({
       </LoadStatus>
       {notice.status === 'missing' ? (
         <EmptyState
+          plain
           icon={SearchX}
           title={copy.missing.title}
           description={copy.missing.detail}
@@ -113,13 +94,16 @@ export function NoticeDetailScreen({
           }
         />
       ) : notice.status === 'ready' ? (
-        <article className={paper}>
+        <article className={text}>
           {notice.value.maintenance ? (
-            <p className="font-medium">{maintenanceTime(notice.value.maintenance)}</p>
+            <p className="-mt-6 mb-2 flex flex-wrap gap-x-6 border-b border-stroke-subtle py-4.5 text-body">
+              <span className="text-fg-quiet">{maintenanceName}</span>{' '}
+              <strong className="font-semibold">{notice.value.maintenance}</strong>
+            </p>
           ) : null}
           <NoticeBody body={notice.value.body} />
           {notice.value.updatedAt ? (
-            <p className="text-label text-fg-muted">{copy.updated(notice.value.updatedAt)}</p>
+            <p className="text-body-sm text-fg-quiet">{copy.updated(notice.value.updatedAt)}</p>
           ) : null}
         </article>
       ) : null}

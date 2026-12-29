@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { noticePath, servicePaths } from '@/screens/ui/model/servicePaths';
+import {
+  faqCategoryPath,
+  inquiryPath,
+  noticePath,
+  servicePaths,
+} from '@/screens/ui/model/servicePaths';
+import { supportCategoryLabels } from '@/screens/support/model/supportCopy';
 import { makeCurrentUser } from '@/test/current-user';
 
 // What a page shows while it reads (fe.ds.loading-skeleton): the blank box for a quick read, bars that do not flash for a
@@ -24,6 +30,31 @@ const answer = (id: string) => ({
 
 const faq = {
   items: [{ id: 'q1', category: 'ACCOUNT', question: '질문', answer: '첫 줄\n둘째 줄\n셋째 줄' }],
+};
+
+const inquiry = {
+  ticket: {
+    id: 't1',
+    category: 'ACCOUNT',
+    subject: '문의 t1',
+    status: 'OPEN',
+    relatedEntityId: null,
+    appealCategory: null,
+    emailReplyConsent: false,
+    lastMessageAt: '2026-12-20T00:00:00.000Z',
+    closedAt: null,
+    createdAt: '2026-12-20T00:00:00.000Z',
+    updatedAt: '2026-12-20T00:00:00.000Z',
+  },
+  messages: [
+    {
+      id: 'm1',
+      ticketId: 't1',
+      senderType: 'USER',
+      createdAt: '2026-12-20T00:00:00.000Z',
+      body: '문의 본문',
+    },
+  ],
 };
 
 declare global {
@@ -244,8 +275,15 @@ test.describe('불러오는 동안', () => {
     await expect(page.locator('main details').first()).toBeVisible();
     const before = reads;
     await watchMoves(page);
-    await page.locator(`main a[href="${servicePaths.faq}"]`).first().click();
-    await expect(page).toHaveURL(servicePaths.faq);
+    const topic = faqCategoryPath('ACCOUNT');
+    const link = page.locator(`a[href="${topic}"]`);
+    // On a phone the topics are a list that opens from the one shown.
+    if (await link.isVisible()) await link.click();
+    else {
+      await page.locator('main [aria-haspopup="listbox"]').click();
+      await page.getByRole('option', { name: supportCategoryLabels.ACCOUNT }).click();
+    }
+    await expect(page).toHaveURL(topic);
     await expect(page.locator('main details').first()).toBeVisible();
     // It is read anew all the same, behind them.
     await expect.poll(() => reads).toBe(before + 1);
@@ -292,7 +330,7 @@ test.describe('불러오는 동안', () => {
         .toEqual([{ duration, pressed: true }]);
     });
 
-  // The questions of the help center answer while the member's inquiries are still read.
+  // An inquiry answers while the list beside it, which a wide window has, is still read.
   test('한 읽기가 끝나도 아직 읽는 자리는 사라졌다 나타나지 않는다', async ({
     page,
     context,
@@ -302,10 +340,11 @@ test.describe('불러오는 동안', () => {
     await page.route('**/api/auth/session/resolve', (route) =>
       route.fulfill({ json: { status: 'authenticated', user: makeCurrentUser().user } }),
     );
+    await page.setViewportSize({ width: 1600, height: 900 });
     await page.route('**/api/support/tickets*', () => undefined);
-    await page.route('**/api/support/faq*', async (route) => {
+    await page.route('**/api/support/tickets/t1', async (route) => {
       await page.waitForTimeout(900);
-      await route.fulfill({ json: faq });
+      await route.fulfill({ json: inquiry });
     });
     await page.addInitScript(() => {
       const look = () => {
@@ -316,8 +355,8 @@ test.describe('불러오는 동안', () => {
       };
       requestAnimationFrame(look);
     });
-    await page.goto(servicePaths.support);
-    await expect(page.locator('main details')).toHaveCount(1);
+    await page.goto(inquiryPath('t1'));
+    await expect(page.getByText('문의 본문')).toBeVisible();
     await page.waitForTimeout(100);
     await expect(page.locator('[data-skeleton]').first()).toBeAttached();
     const [seen, blinked] = await page.evaluate(() => [window.seen, window.blinked]);

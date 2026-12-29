@@ -24,16 +24,12 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     ready: ['notices-page-list--member', 'notices-page-list--empty'],
   },
   {
-    loading: 'support-page-faq--loading',
-    ready: ['support-page-faq--usual'],
-  },
-  {
     loading: 'support-page-inquirydetail--loading',
     ready: [
-      ['support-page-inquirydetail--open', 108],
-      ['support-page-inquirydetail--resolved', 37],
-      ['support-page-inquirydetail--appeal-revoked', 243],
-      ['support-page-inquirydetail--report-appeal-sent', 264],
+      'support-page-inquirydetail--open',
+      'support-page-inquirydetail--resolved',
+      'support-page-inquirydetail--appeal-revoked',
+      'support-page-inquirydetail--report-appeal-sent',
     ],
   },
   {
@@ -48,8 +44,8 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     loading: 'settings-page-profile--loading',
     ready: [
       'settings-page-profile--open',
-      ['settings-page-profile--registered', 22],
-      ['settings-page-profile--after-registration', 63],
+      'settings-page-profile--registered',
+      'settings-page-profile--after-registration',
     ],
   },
   {
@@ -75,8 +71,8 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
   {
     loading: 'safety-page-reportdetail--loading',
     ready: [
-      ['safety-page-reportdetail--received', 37],
-      ['safety-page-reportdetail--action-taken', 390],
+      'safety-page-reportdetail--received',
+      ['safety-page-reportdetail--action-taken', 222],
       'safety-page-reportdetail--bare',
     ],
   },

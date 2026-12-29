@@ -49,7 +49,8 @@ const notice = (id: string) => ({
 const report = {
   id: 'r1',
   targetType: 'PROFILE',
-  targetLabel: '프로필 r1',
+  targetNickname: '프로필 r1',
+  targetWithdrawn: false,
   reason: 'OTHER',
   receivedAt: at,
   status: 'RESOLVED',

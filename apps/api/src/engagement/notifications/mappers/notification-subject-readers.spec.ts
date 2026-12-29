@@ -62,7 +62,9 @@ describe('NotificationSubjectReaders', () => {
 
   it('신고 알림의 받는 회원과 신고만 등록된 reader에 한 번에 넘긴다', async () => {
     const readers = new NotificationSubjectReaders();
-    const names = new Map([['report-1', { targetType: 'PROFILE', targetLabel: '바쁜 수달님' }]]);
+    const names = new Map([
+      ['report-1', { targetType: 'PROFILE', targetNickname: '바쁜 수달', targetWithdrawn: false }],
+    ]);
     const reader = vi.fn().mockResolvedValue(names);
     readers.registerReportNames(reader);
 

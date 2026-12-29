@@ -60,8 +60,9 @@ test('an answered inquiry reaches the member in the open inbox, and after a lost
   await loginOnScreen(page, member);
 
   await page.goto(servicePaths.newInquiry);
-  await page.getByRole('combobox', { name: inquiryFormCopy.category }).click();
-  await page.getByRole('option', { name: supportCategoryLabels.BUG }).click();
+  const kinds = page.getByRole('radiogroup', { name: inquiryFormCopy.category });
+  await kinds.getByText(supportCategoryLabels.BUG, { exact: true }).click();
+  await expect(kinds.getByRole('radio', { name: supportCategoryLabels.BUG })).toBeChecked();
   await page.getByLabel(inquiryFormCopy.subject, { exact: true }).fill(INQUIRY.subject);
   await page.getByLabel(inquiryFormCopy.body, { exact: true }).fill(INQUIRY.body);
   // The inquiry's page opens after the send, and with it the receipt is read (notification-inbox.md NI-R19).

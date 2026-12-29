@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
+import { readAcademicIdentityEditState } from '../identity/academic/academic-identity-edit.query.js';
 import { hasNicknameCooldown } from '../identity/display/nickname-cooldown.policy.js';
 import { buildDisplayIdentityEditUnavailableReasons } from '../identity/display/display-identity-edit.policy.js';
 import { CurrentUserSeasonStatusRegistry } from '../ports/current-user-season-status.port.js';
@@ -56,6 +57,12 @@ export class CurrentUserViewService {
       },
       now,
     });
+    const academicIdentityEdit = await readAcademicIdentityEditState(this.prisma, {
+      userId: user.id,
+      campus: user.campus,
+      lockedBySeason: season.identityLockedBySeason,
+      now,
+    });
     const identity = buildCurrentUserIdentitySegment(user);
 
     return {
@@ -69,6 +76,7 @@ export class CurrentUserViewService {
           nicknameLockedBySeason: season.identityLockedBySeason,
           nicknameCooldownActive: hasNicknameCooldown(user.displayIdentity.nicknameChangedAt, now),
         }),
+        academicIdentityEdit,
       ),
       onboarding: buildCurrentUserOnboardingSegment(user.dismissedNotices ?? []),
       serviceState: buildCurrentUserServiceStateSegment(season.serviceState),
