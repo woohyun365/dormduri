@@ -301,6 +301,7 @@ function Part({
   count,
   titleShown = false,
   line = false,
+  apart = false,
   children,
 }: {
   title: string;
@@ -308,11 +309,13 @@ function Part({
   count?: number;
   titleShown?: boolean;
   line?: boolean;
+  /** More room over it, for the box under the last answer (Owner 2026-12-29). */
+  apart?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
-      className={`flex flex-col ${titleShown ? '' : 'gap-3'} ${line ? 'mt-1.5 border-t border-stroke-subtle pt-6' : ''}`}
+      className={`flex flex-col ${titleShown ? '' : 'gap-3'} ${line ? 'mt-1.5 border-t border-stroke-subtle pt-6' : ''} ${apart ? 'mt-4' : ''}`}
     >
       <h2 className={titleShown ? 'text-body-sm font-semibold text-fg-quiet' : 'sr-only'}>
         {count === undefined ? title : `${title} ${count}`}
@@ -498,7 +501,7 @@ function Reply({
     boxRef.current?.focus();
   }
   return (
-    <Part title={copy.reply} line={line}>
+    <Part title={copy.reply} line={line} apart={!line}>
       {status === 'WAITING_USER' ? (
         <Callout tone="caution" title={copy.waitingUser.title} detail={copy.waitingUser.detail} />
       ) : null}
@@ -576,7 +579,7 @@ function Reply({
 function LockedReply({ line, canWriteNew }: { line: boolean; canWriteNew: boolean }) {
   const copy = inquiryDetailCopy;
   return (
-    <Part title={copy.reply} line={line}>
+    <Part title={copy.reply} line={line} apart={!line}>
       <p className="flex min-h-control items-center justify-center gap-2 rounded-composer bg-stroke-subtle px-3 text-body text-fg-muted">
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
