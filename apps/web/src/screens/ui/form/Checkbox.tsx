@@ -7,7 +7,7 @@ import { useId, type ReactNode, type Ref } from 'react';
 // `round` is a row of its own on a page without boxes (Owner 2026-12-28): a larger circle beside the label and its hint,
 // all of it the target. The hint stays out of the box's name. `dense` is that row, of either box, where it has to fit a
 // phone's first screen with a button: as low as a target may be, with the hint on the label's line where it fits.
-// From lg it has its room and the hint its line.
+// From lg, on a window of some height, it has its room and the hint its line.
 export function Checkbox({
   label,
   hint,
@@ -43,7 +43,7 @@ export function Checkbox({
   return (
     <div className="flex flex-col">
       <label
-        className={`flex cursor-pointer items-center ${dense ? `min-h-target-primary py-1 ${round ? (strong ? 'lg:min-h-17.5' : 'lg:min-h-14') : 'lg:items-start'}` : round ? 'min-h-16 py-2' : 'min-h-target-min'} ${round ? 'gap-3.5' : 'gap-3'} ${round && strong ? 'text-title-3 font-bold' : strong ? 'text-body font-medium' : round && hint ? 'text-body font-semibold' : row || look === 'plain' ? 'text-body' : 'text-body-sm'}`}
+        className={`flex cursor-pointer items-center ${dense ? `min-h-target-primary py-1 ${round ? (strong ? 'lg:airy:min-h-17.5' : 'lg:airy:min-h-14') : 'lg:airy:items-start'}` : round ? 'min-h-16 py-2' : 'min-h-target-min'} ${round ? 'gap-3.5' : 'gap-3'} ${round && strong ? 'text-title-3 font-bold' : strong ? 'text-body font-medium' : round && hint ? 'text-body font-semibold' : row || look === 'plain' ? 'text-body' : 'text-body-sm'}`}
       >
         <span className={`relative flex shrink-0 ${box}`}>
           <input
@@ -64,7 +64,7 @@ export function Checkbox({
         </span>
         {row ? (
           <span
-            className={`flex min-w-0 ${dense ? 'flex-wrap items-baseline gap-x-2 lg:flex-col lg:gap-0.5' : 'flex-col gap-0.5'}`}
+            className={`flex min-w-0 ${dense ? 'flex-wrap items-baseline gap-x-2 lg:airy:flex-col lg:airy:gap-0.5' : 'flex-col gap-0.5'}`}
           >
             <span id={labelId}>{label}</span>
             {hint ? (

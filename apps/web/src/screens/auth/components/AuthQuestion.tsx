@@ -17,10 +17,10 @@ const arrow =
 export type AnswerRoom = 'field' | 'choices' | 'consent' | 'login' | 'end';
 
 const answerRooms: Record<AnswerRoom, string> = {
-  field: 'gap-5 max-md:airy:gap-7.5 md:gap-8.5',
+  field: 'gap-5 max-md:airy:gap-7.5 md:airy:gap-8.5',
   choices: 'gap-5',
   consent: 'gap-2 airy:gap-4.5',
-  login: 'gap-3 max-lg:airy:gap-4.5 lg:gap-8.5',
+  login: 'gap-3 max-lg:airy:gap-4.5 lg:airy:gap-8.5',
   end: 'gap-3 airy:gap-6',
 };
 
@@ -75,7 +75,7 @@ export function AuthQuestion({
         <div className="mt-3 w-full max-w-105 max-lg:airy:mt-4.5 lg:mt-6.5">{step}</div>
       ) : null}
       <main
-        className={`flex w-full max-w-105 flex-1 flex-col pt-2.5 max-md:airy:pt-5 md:flex-none md:pt-10 lg:flex-1 lg:justify-center lg:py-10 ${answerRooms[room]} ${from === 'next' ? 'question-next' : from === 'back' ? 'question-back' : ''} ${step ? '' : 'lg:pt-17.25'}`}
+        className={`flex w-full max-w-105 flex-1 flex-col pt-2.5 max-md:airy:pt-5 md:flex-none md:pt-10 lg:flex-1 lg:justify-center lg:py-5 ${answerRooms[room]} ${from === 'next' ? 'question-next' : from === 'back' ? 'question-back' : ''} ${step ? '' : 'lg:airy:pt-12.25'}`}
       >
         <div className="flex flex-col gap-2">
           <h1
@@ -106,7 +106,8 @@ export function AuthQuestion({
  * (`questionAction`) stands at its end over the legal links, in the page and never fixed (Owner 2026-12-29); from md it is
  * right under the answer.
  */
-export const questionStack = 'flex flex-1 flex-col gap-4 max-md:airy:gap-7.5 md:flex-none md:gap-6';
+export const questionStack =
+  'flex flex-1 flex-col gap-4 max-md:airy:gap-7.5 md:flex-none md:airy:gap-6';
 
 /** What is said right under a field or the choices, as near to it as the design has it. */
 export const answerNote = 'flex flex-col gap-3';

@@ -99,7 +99,7 @@ export function SignupConsentStep({
           className={questionStack}
         >
           <div className="flex flex-col">
-            <div className="border-b border-stroke-subtle pb-1 lg:pb-0">
+            <div className="border-b border-stroke-subtle pb-1 lg:airy:pb-0">
               <Checkbox
                 look="round"
                 dense
@@ -176,7 +176,7 @@ export function SignupConsentStep({
 // The rows while the documents are read, as tall as they come, so what stands under them stays where it is.
 function ItemsSkeleton() {
   const copy = signupConsentCopy;
-  const line = (label: string, room = 'lg:min-h-14') => (
+  const line = (label: string, room = 'lg:airy:min-h-14') => (
     <div className={`flex min-h-target-primary items-center gap-3.5 py-1 ${room}`}>
       <Spot className="size-6.5" />
       <WordsBar of={label} />
@@ -184,10 +184,10 @@ function ItemsSkeleton() {
   );
   return (
     <Skeleton className="text-body">
-      <div className="border-b border-stroke-subtle pb-1 text-title-3 font-bold lg:pb-0">
-        {line(copy.all, 'lg:min-h-17.5')}
+      <div className="border-b border-stroke-subtle pb-1 text-title-3 font-bold lg:airy:pb-0">
+        {line(copy.all, 'lg:airy:min-h-17.5')}
       </div>
-      <div className="flex flex-col pt-1 lg:pt-2">
+      <div className="flex flex-col pt-1 lg:airy:pt-2">
         {line(`${copy.required} ${copy.age}`)}
         {line(`${copy.required} ${copy.terms}`)}
         {line(`${copy.required} ${copy.collection}`)}
@@ -220,7 +220,7 @@ function ConsentItems({
   const copy = signupConsentCopy;
   const id = useId();
   return (
-    <ul className="flex flex-col pt-1 lg:pt-2">
+    <ul className="flex flex-col pt-1 lg:airy:pt-2">
       <li>
         <Checkbox
           look="round"
@@ -300,7 +300,7 @@ function ItemHead({
 }
 
 const policyRow =
-  'mt-2 flex min-h-target-primary w-full items-center gap-3.5 border-t border-stroke-subtle pt-1 text-left airy:mt-2.5 lg:min-h-14 lg:pt-0 lg:airy:mt-3.5 focus-visible:focus-ring';
+  'mt-2 flex min-h-target-primary w-full items-center gap-3.5 border-t border-stroke-subtle pt-1 text-left airy:mt-2.5 lg:airy:min-h-14 lg:airy:pt-0 lg:airy:mt-3.5 focus-visible:focus-ring';
 
 // The privacy policy under a line below the items: a row in their look with a document mark, named from 개인정보 처리방침 (LB-R1) and
 // with no checkbox, since the policy is told, not agreed to (Personal Information Protection Act 30). It opens in the

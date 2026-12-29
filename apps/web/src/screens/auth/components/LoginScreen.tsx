@@ -114,7 +114,7 @@ export function LoginScreen({
   return (
     <AuthSplitFrame picture palette={palette}>
       <AuthQuestion title={loginCopy.title} room="login">
-        <div className="flex flex-col gap-3 max-lg:airy:gap-3.5 lg:gap-5.5">
+        <div className="flex flex-col gap-3 max-lg:airy:gap-3.5 lg:airy:gap-5.5">
           {/* POST, so that a submit no script handles never puts the password in the address. */}
           <form
             method="post"
@@ -124,7 +124,7 @@ export function LoginScreen({
             aria-busy={pending ? 'true' : undefined}
             className="flex flex-col"
           >
-            <div className="flex flex-col gap-3 max-lg:airy:gap-4.5 lg:gap-5.5">
+            <div className="flex flex-col gap-3 max-lg:airy:gap-4.5 lg:airy:gap-5.5">
               {routeStatus && !uiError ? (
                 <Callout
                   tone="positive"
@@ -167,7 +167,7 @@ export function LoginScreen({
                 inputRef={passwordRef}
               />
             </div>
-            <div className="mt-1 lg:mt-3.5">
+            <div className="mt-1 lg:airy:mt-3.5">
               <Checkbox
                 dense
                 label={loginCopy.keepSignedIn}
@@ -177,7 +177,7 @@ export function LoginScreen({
                 disabled={pending}
               />
             </div>
-            <div className="mt-1.5 flex flex-col gap-3 max-lg:airy:mt-3 lg:mt-5">
+            <div className="mt-1.5 flex flex-col gap-3 max-lg:airy:mt-3 lg:airy:mt-5">
               {uiError ? (
                 <LoginResult
                   id={messageId}
@@ -211,7 +211,7 @@ export function LoginScreen({
               {redirecting ? loginCopy.redirecting : submitting ? loginCopy.submitting : ''}
             </p>
           </form>
-          <div className="flex flex-col items-center gap-2 text-body-sm max-lg:airy:gap-2.5 lg:gap-3.5">
+          <div className="flex flex-col items-center gap-2 text-body-sm max-lg:airy:gap-2.5 lg:airy:gap-3.5">
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
               <Link href="/find-email" className={quietTextLink}>
                 {loginCopy.findEmail}
