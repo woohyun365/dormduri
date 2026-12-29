@@ -127,10 +127,10 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   `KindNav`)이고 모양은 같습니다. 고른 것은 굵기 700과 아래 선, 나머지는 500 `fg-quiet`입니다(Owner 2026-12-29).
 - 단추에 딸린 안내: 누르기 전에 알아야 하는 권리나 기한은 숨기지 않고 단추 아래에 `Info` 그림과 글 한 짝으로 둡니다(이의 신청의 `AppealKnown`, Owner 2026-12-29).
 - 입력 칸: 회원 화면의 form은 `FormField`의 `look="tall"`(선 없는 회색 칸)입니다. 선은 초점과 오류에만 있습니다([token](../styles/tokens/README.md)). 값 하나를 바꾸는
-  화면(`field`)과 한 화면에 한 가지를 묻는 인증 화면(로그인·가입·찾기)의 칸은 큰 글자와 밑줄 하나로 된 `look="line"`입니다.
+  화면(`field`)과 한 화면에 한 가지를 묻는 인증 화면(로그인·가입·찾기)의 칸은 큰 글자와 밑줄 하나로 된 `look="line"`이고, 높이는 어느 화면에서나 54px, `md`부터 60px입니다(Owner 2026-12-30).
   여러 줄 칸은 `TextAreaField`이고(모양은 회색 칸 하나) 쓴 만큼 늘며 크기를 끄는 손잡이가 없습니다. 쓴 글자 수는 이름 줄 끝의 `count`입니다. 몇 가지 가운데 하나를 고르는 칸은 `ChoiceGroup`의 `look="chips"`입니다. 고른 것만 브랜드 색이고
   검은 바탕을 쓰지 않습니다(Owner 2026-12-28).
-- 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
+- 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 큰 단추의 모서리는 어느 화면에서나 `rounded-action`입니다(Owner 2026-12-30). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
   `BottomAction`이 화면 아래에 둡니다.
 - 큰 그림 하나로 끝나는 화면(없는 주소, 탈퇴를 마친 화면)은 `ui/frame/PictureStage`입니다.
 - 보이는 글: 제목과 줄 이름이 말하는 것을 다시 설명하지 않습니다. 맥락을 알리는 글이 필요하면 `sr-only`로 화면 읽기 프로그램에만 둡니다(Owner 2026-12-29).
@@ -249,7 +249,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 글 옆의 작은 그림(알림 줄의 종류 그림): 보이는 크기의 세 배를 넘는 webp 파일을 `<img>`에 바로 주고 `decoding="sync"`를 줍니다. 몇 KB라 크기를 고르는 `next/image`가
   줄일 것이 없습니다. 자리와 바탕색을 그림 없이도 그려, 늦게 와도 글이 움직이지 않습니다.
 - 스크롤해야 보이는 그림은 `next/image` 기본대로 둡니다.
-- 로고: 곰은 전역 style의 `brand-mark`(어두운 면은 `brand-mark-on-dark`)이고 `BrandLogo`가 씁니다. 화면이 로고 파일을 따로 읽지 않습니다. `ui/brand/art`의 원본을
+- 로고: 곰은 전역 style의 `brand-mark`(어두운 면은 `brand-mark-on-dark`)이고 `BrandLogo`가 씁니다. 그림 위에 놓이는 로고는 `tone="picture"`로 글자까지 모두 흰색입니다(Owner 2026-12-30). 화면이 로고 파일을 따로 읽지 않습니다. `ui/brand/art`의 원본을
   바꾸면 `apps/web`에서 `node scripts/build-brand-mark.mjs`로 style을 다시 만듭니다. `src/styles/brandMark.test.ts`가 원본과 견줍니다.
 - 확인: 화면 배율 2로 봅니다. 배율 1에서는 거의 드러나지 않습니다.
 

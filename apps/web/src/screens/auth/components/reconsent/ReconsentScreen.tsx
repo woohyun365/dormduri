@@ -219,7 +219,7 @@ function OwedPlaces({ line }: { line: (width: string) => ReactNode }) {
           </div>
         ))}
       </div>
-      <div className="flex min-h-control flex-col items-center justify-center rounded-panel text-body">
+      <div className="flex min-h-control flex-col items-center justify-center rounded-action text-body">
         {line('w-24')}
       </div>
     </div>

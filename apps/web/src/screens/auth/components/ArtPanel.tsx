@@ -69,7 +69,7 @@ export function ArtPanel({
       />
       {band ? (
         <div className="relative flex justify-center px-gutter pt-4 low:justify-start lg:hidden">
-          <HomeLink href="/" onClick={onHomeClick} />
+          <HomeLink href="/" tone="picture" onClick={onHomeClick} />
         </div>
       ) : null}
       <div className="relative hidden max-w-110 flex-col gap-4 lg:flex 2xl:max-w-160 2xl:gap-6">

@@ -17,7 +17,7 @@ export const fieldControl =
 // The looks of a one-line field. `tall` is the settings' pages' (Owner 2026-12-29): a faint face with no edge on a white
 // page, under a label that is always there; it has an edge only when it is focused or invalid, and in forced colors.
 // `line` is for a page that asks one thing: large words on a line, which takes the focus color instead of a ring, and
-// room for the control at its end. Its invalid line stays as thin and in the danger color with the focus, where the text cursor says the place.
+// room for the control at its end; it is a little taller from md (Owner 2026-12-30). Its invalid line stays as thin and in the danger color with the focus, where the text cursor says the place.
 export type FieldLook = 'box' | 'tall' | 'line';
 
 /** The `tall` look without its height, corners and side room, for the box of several lines too. */
@@ -28,7 +28,7 @@ export const tallEdge = 'border-transparent focus-visible:border-stroke-focus';
 export const fieldLooks: Record<FieldLook, string> = {
   box: `${fieldControl} min-h-control`,
   tall: `${tallFace} min-h-control rounded-panel px-4`,
-  line: 'min-h-14.5 w-full min-w-0 border-b-2 bg-transparent text-title-2 font-semibold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted',
+  line: 'min-h-control w-full min-w-0 border-b-2 bg-transparent text-title-2 font-semibold text-fg-neutral placeholder:font-medium placeholder:text-fg-subtle-large disabled:text-fg-muted md:min-h-15',
 };
 
 const eyeSizes: Record<FieldLook, string> = { box: 'size-4', tall: 'size-5', line: 'size-5.5' };

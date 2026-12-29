@@ -190,7 +190,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   단추를 나란히 두고 고를 것을 두 칸씩 둡니다. `short:`와 겹치는 높이에서는 `on-side:`가 이기고, 창 위의 여백을 더 줄입니다.
 - 큰 글자: `large-text:`는 화면 폭이 글자 크기의 17.5배보다 좁을 때(휴대폰에서 글자 설정을 크게 키운 화면)입니다. `data-spacing="steady"`를
   단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
-- radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-sheet`(16px). 둥근
+- radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30), `rounded-sheet`(16px). 둥근
   pill은 `rounded-full`입니다. 한 줄이면 알약이고 늘어나면 모서리만 둥근 추가 문의 칸은 `rounded-composer`(누르는 칸 높이의 절반)입니다.
 - 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.

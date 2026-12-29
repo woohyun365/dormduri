@@ -25,6 +25,17 @@ describe('BrandLogo', () => {
     expect(markOf(container)).not.toHaveClass('brand-mark');
   });
 
+  it('takes the surrounding text color whole over a picture, and only there', () => {
+    const { container, rerender } = render(<BrandLogo tone="picture" />);
+    expect(markOf(container)).toHaveClass('brand-mark-on-dark');
+    expect(container.querySelector('svg')).toHaveClass('brand-as-text');
+
+    for (const tone of ['color', 'white'] as const) {
+      rerender(<BrandLogo tone={tone} />);
+      expect(container.querySelector('svg')).not.toHaveClass('brand-as-text');
+    }
+  });
+
   it('draws the header size by default and the footer size with size lg', () => {
     const { container, rerender } = render(<BrandLogo />);
     expect(markOf(container)).toHaveClass('size-7');

@@ -437,6 +437,12 @@
         "unit": "rem"
       }
     },
+    "action": {
+      "$value": {
+        "value": 0.875,
+        "unit": "rem"
+      }
+    },
     "sheet": {
       "$value": {
         "value": 1,

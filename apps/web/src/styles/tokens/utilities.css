@@ -800,3 +800,8 @@
   opacity: 1;
   box-shadow: 0 0 2.1rem color-mix(in oklab, var(--color-annotation-marker) 35%, transparent);
 }
+
+/* The logo's lettering over a picture: its brand strokes take the text color too (Owner 2026-12-30). */
+@utility brand-as-text {
+  --color-fg-brand: currentColor;
+}

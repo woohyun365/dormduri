@@ -141,6 +141,7 @@ const radiusSamples: Sample[] = [
   { token: 'radius-input', className: 'size-16 rounded-input border-2 border-stroke-neutral' },
   { token: 'radius-control', className: 'size-16 rounded-control border-2 border-stroke-neutral' },
   { token: 'radius-panel', className: 'size-16 rounded-panel border-2 border-stroke-neutral' },
+  { token: 'radius-action', className: 'size-16 rounded-action border-2 border-stroke-neutral' },
   { token: 'radius-sheet', className: 'size-16 rounded-sheet border-2 border-stroke-neutral' },
 ];
 

@@ -163,7 +163,7 @@ function MeasureReading() {
         ])}
       />
       <div className="flex flex-col gap-2.5">
-        <div className="min-h-control rounded-panel border border-stroke-subtle sm:w-40" />
+        <div className="min-h-control rounded-action border border-stroke-subtle sm:w-40" />
         <p className="text-body-sm">
           <WordsBar of={copy.appeal.once} />
         </p>

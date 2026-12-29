@@ -96,6 +96,7 @@
   --radius-input: 0.25rem;
   --radius-control: 0.5rem;
   --radius-panel: 0.75rem;
+  --radius-action: 0.875rem;
   --radius-sheet: 1rem;
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
