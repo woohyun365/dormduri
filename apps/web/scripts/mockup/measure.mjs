@@ -1,0 +1,224 @@
+/* global document, getComputedStyle, innerWidth, NodeFilter, scrollY */
+
+/**
+ * Reads the letters, fields, icons, images and lines of the open page with the values the browser computed. It runs inside
+ * the page (`page.evaluate(measureScreen)`), so it may not use anything outside its own body.
+ */
+export function measureScreen() {
+  const MIN_LINE_WIDTH = 60;
+  const MAX_LINE_HEIGHT = 3;
+  const BOX_DEPTH = 4;
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+
+  // The browser paints the colors one over the other on one pixel, so every CSS color form and alpha reads the same way.
+  function paint(colors) {
+    canvas.clearRect(0, 0, 1, 1);
+    for (const color of colors) {
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+    }
+    const [red, green, blue, alpha] = canvas.getImageData(0, 0, 1, 1).data;
+    const hex = [red, green, blue].map((value) => value.toString(16).padStart(2, '0')).join('');
+    return { hex: `#${hex}`, alpha: alpha / 255 };
+  }
+  function colorOf(value) {
+    if (!value || value === 'none') return 'none';
+    const { hex: painted, alpha } = paint([value]);
+    if (alpha === 0) return 'none';
+    // A see-through pixel comes back rounded, so its channels are read from the computed text when it holds them.
+    const channels = /^rgba\((\d+), (\d+), (\d+), [\d.]+\)$/u.exec(value)?.slice(1);
+    const hex = channels ? paint([`rgb(${channels.join(' ')})`]).hex : painted;
+    return alpha > 0.995 ? hex : `${hex}/${alpha.toFixed(2)}`;
+  }
+
+  const oneLine = (text) => (text ?? '').replace(/\s+/gu, ' ').trim();
+  const place = (rect) => ({
+    x: Math.round(rect.left),
+    y: Math.round(rect.top + scrollY),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+  });
+  function* upward(element) {
+    for (let node = element; node; node = node.parentElement) yield node;
+  }
+
+  function isShown(element) {
+    for (const node of upward(element)) {
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0')
+        return false;
+      if (style.clipPath === 'inset(50%)') return false;
+      // Text for screen readers only: a box of one pixel out of the flow.
+      if (style.position === 'absolute' && node.offsetWidth <= 1 && node.offsetHeight <= 1)
+        return false;
+    }
+    return true;
+  }
+
+  /** The color under the letters, or null over a picture, a gradient or a see-through element. */
+  function colorBehind(element) {
+    const layers = [];
+    let opaque = false;
+    for (const node of upward(element)) {
+      const style = getComputedStyle(node);
+      if (style.opacity !== '1') return null;
+      if (opaque) continue;
+      if (style.backgroundImage !== 'none') return null;
+      layers.unshift(style.backgroundColor);
+      opaque = paint([style.backgroundColor]).alpha > 0.995;
+    }
+    return paint(['#ffffff', ...layers]).hex;
+  }
+
+  /** The closest filled or bordered box around the element that is not the page itself. */
+  function boxOf(element) {
+    let depth = 0;
+    for (const node of upward(element)) {
+      if (node === document.body || depth === BOX_DEPTH) break;
+      depth += 1;
+      const style = getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      const fill = colorOf(style.backgroundColor);
+      const width = Number.parseFloat(style.borderTopWidth);
+      const bordered = width > 0 && Number.parseFloat(style.borderLeftWidth) > 0;
+      const borderColor = bordered ? colorOf(style.borderTopColor) : 'none';
+      // A border in the color of its own fill is not seen.
+      const seen = borderColor !== 'none' && borderColor !== fill;
+      if ((fill === 'none' && !seen) || rect.width >= innerWidth * 0.98) continue;
+      return {
+        fill,
+        radius: Math.min(999, Math.round(Number.parseFloat(style.borderTopLeftRadius) || 0)),
+        height: Math.round(rect.height),
+        width: Math.round(rect.width),
+        border: seen ? width : 0,
+        borderColor: seen ? borderColor : 'none',
+      };
+    }
+    return { fill: 'none', radius: 0, height: 0, width: 0, border: 0, borderColor: 'none' };
+  }
+
+  function lettersOf(element, color) {
+    const style = getComputedStyle(element);
+    return {
+      size: Number(Number.parseFloat(style.fontSize).toFixed(1)),
+      weight: Number(style.fontWeight),
+      color: colorOf(color ?? style.color),
+      behind: colorBehind(element),
+      press: element.closest('button, a, [role="button"], label') !== null,
+      box: boxOf(element),
+    };
+  }
+
+  function texts() {
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = oneLine(node.textContent);
+      const element = node.parentElement;
+      if (!text || element.closest('script, style, noscript, option, title')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rect = range.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2 || !isShown(element)) continue;
+      found.push({ kind: 'text', text, ...place(rect), ...lettersOf(element) });
+    }
+    return found;
+  }
+
+  // The place of the letters inside a field and not of the field, so that a mockup that draws the field as text has the same.
+  function placeInField(element) {
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const inset = (side) =>
+      Number.parseFloat(style[`border${side}Width`]) + Number.parseFloat(style[`padding${side}`]);
+    canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const { fontBoundingBoxAscent, fontBoundingBoxDescent } = canvas.measureText('가');
+    const letters = fontBoundingBoxAscent + fontBoundingBoxDescent;
+    const line = Number.parseFloat(style.lineHeight) || letters;
+    const above =
+      element.tagName === 'TEXTAREA'
+        ? inset('Top') + (line - letters) / 2
+        : (rect.height - letters) / 2;
+    const { x, y, width, height } = place(rect);
+    return { x: x + Math.round(inset('Left')), y: y + Math.round(above), width, height };
+  }
+
+  function textInField(element) {
+    if (element.tagName === 'SELECT') return oneLine(element.selectedOptions[0]?.textContent);
+    return element.type === 'password' ? '' : oneLine(element.value);
+  }
+
+  function fields() {
+    return [...document.querySelectorAll('input, textarea, select')]
+      .filter((element) => !/^(?:checkbox|radio|hidden)$/u.test(element.type) && isShown(element))
+      .map((element) => {
+        const hint = element.placeholder && !element.value;
+        return {
+          kind: 'input',
+          text: textInField(element) || element.placeholder || '[칸]',
+          ...placeInField(element),
+          ...lettersOf(element, hint ? getComputedStyle(element, '::placeholder').color : null),
+        };
+      })
+      .filter(({ width }) => width >= 24);
+  }
+
+  function pictures() {
+    return [...document.querySelectorAll('svg, img')]
+      .filter((element) => element.getBoundingClientRect().width >= 6 && isShown(element))
+      .map((element) => {
+        const around = oneLine(element.closest('button, a, label, li')?.textContent);
+        const label = (around || element.getAttribute('alt') || '').slice(0, 20);
+        const common = { text: label, ...place(element.getBoundingClientRect()) };
+        if (element.tagName === 'IMG')
+          return { kind: 'image', ...common, color: 'none', strokeWidth: 0 };
+        const shape = element.querySelector('path, circle, rect, line, polyline') ?? element;
+        const { stroke, fill, strokeWidth } = getComputedStyle(shape);
+        const drawn = stroke !== 'none';
+        return {
+          kind: 'icon',
+          ...common,
+          color: colorOf(drawn ? stroke : fill),
+          strokeWidth: drawn ? Number.parseFloat(strokeWidth) : 0,
+        };
+      });
+  }
+
+  // Dividers: a top or bottom border without side borders, or a flat box. Borders all around belong to boxOf.
+  function lines() {
+    const found = [];
+    const add = (rect, y, height, color) =>
+      found.push({
+        kind: 'line',
+        text: '',
+        ...place(rect),
+        y: Math.round(y + scrollY),
+        height,
+        color,
+        strokeWidth: 0,
+      });
+    for (const element of document.querySelectorAll('body *')) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width < MIN_LINE_WIDTH || element.closest('svg') || !isShown(element)) continue;
+      const style = getComputedStyle(element);
+      if (Number.parseFloat(style.borderLeftWidth) > 0) continue;
+      const top = Number.parseFloat(style.borderTopWidth);
+      const bottom = Number.parseFloat(style.borderBottomWidth);
+      const topColor = colorOf(style.borderTopColor);
+      const bottomColor = colorOf(style.borderBottomColor);
+      const fill = colorOf(style.backgroundColor);
+      if (top > 0 && topColor !== 'none') add(rect, rect.top, top, topColor);
+      if (bottom > 0 && bottomColor !== 'none') add(rect, rect.bottom, bottom, bottomColor);
+      if (
+        rect.height > 0 &&
+        rect.height <= MAX_LINE_HEIGHT &&
+        top + bottom === 0 &&
+        fill !== 'none'
+      )
+        add(rect, rect.top, Math.round(rect.height), fill);
+    }
+    return found;
+  }
+
+  return [...texts(), ...fields(), ...pictures(), ...lines()];
+}
