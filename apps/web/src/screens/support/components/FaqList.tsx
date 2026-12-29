@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Bar, Skeleton } from '@/screens/ui/feedback';
 import type { FaqEntry } from '../model/supportRows';
 
-const row = 'flex items-baseline gap-3.5 py-4 text-body lg:gap-5 lg:py-5.5';
+const row = 'flex items-baseline gap-2.5 py-4 text-body lg:gap-4 lg:py-5.5';
 const mark = 'w-4 shrink-0 font-bold';
 
 // Questions that open in place (details/summary, as the Landing FAQ), without lines or boxes: the mark before a question
@@ -39,7 +39,7 @@ export function FaqList({
           <summary className={`${row} cursor-pointer list-none focus-visible:focus-ring`}>
             <span
               aria-hidden="true"
-              className={`${mark} text-fg-subtle group-open/faq:text-fg-brand`}
+              className={`${mark} text-fg-subtle-large group-open/faq:text-fg-brand`}
             >
               Q
             </span>
@@ -47,7 +47,7 @@ export function FaqList({
               {item.question}
             </span>
           </summary>
-          <p className="-mt-1.5 pb-5 pl-7.5 text-body-lg text-fg-muted break-keep wrap-anywhere whitespace-pre-line lg:pl-9">
+          <p className="-mt-1.5 pb-5 pl-6.5 text-body-lg text-fg-muted break-keep wrap-anywhere whitespace-pre-line lg:pl-8">
             {item.answer}
           </p>
         </details>

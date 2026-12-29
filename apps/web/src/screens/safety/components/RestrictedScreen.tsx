@@ -76,11 +76,18 @@ export function RestrictedScreen({
           </p>
         ) : null
       }
-      title={shown ? (banned ? copy.banned : copy.suspended).title : copy.loadingTitle}
+      title={
+        shown ? (
+          <TitleLines of={(banned ? copy.banned : copy.suspended).title} />
+        ) : (
+          copy.loadingTitle
+        )
+      }
+      titleLines={2}
       reading={checking}
       description={
         shown ? (
-          <span className="block pt-2 break-keep text-fg-muted">
+          <span className="block pt-2 text-body-lg break-keep text-fg-muted">
             {banned ? (
               copy.banned.detail
             ) : shown.end ? (
@@ -132,6 +139,17 @@ export function RestrictedScreen({
   );
 }
 
+// The title in two lines, its last word on the second.
+function TitleLines({ of }: { of: string }) {
+  const last = of.lastIndexOf(' ');
+  return (
+    <>
+      {of.slice(0, last)} <br />
+      {of.slice(last + 1)}
+    </>
+  );
+}
+
 const factLabels = [copy.reason, copy.start, copy.basis];
 
 // The measure while it is read: its names and values blank, and the room of the way to appeal it.
@@ -168,7 +186,7 @@ function Measure({ measure }: { measure: Restriction }) {
 
 function MeasureFacts({ facts }: { facts: readonly (readonly [ReactNode, ReactNode])[] }) {
   return (
-    <dl className="flex flex-col gap-5.5 border-t border-stroke-subtle pt-6 text-body">
+    <dl className="flex flex-col gap-5.5 border-t border-stroke-subtle pt-7 text-body">
       {facts.map(([name, value], at) => (
         <div key={at} className="flex gap-4 sm:gap-6">
           <dt className="w-19 shrink-0 text-fg-quiet sm:w-30">{name}</dt>
@@ -212,7 +230,7 @@ function Appeal({ measure: { id, appeal, fromAppeal } }: { measure: Restriction 
       ) : fromAppeal ? (
         <p className="text-body-sm break-keep text-fg-quiet">{appealDecisionCopy.takesNone}</p>
       ) : (
-        <div className="flex flex-col items-start gap-3">
+        <div className="flex flex-col items-start gap-2.5">
           <Link
             href={serviceRoute(appealPath(id, 'SANCTION'))}
             className={`${tallPrimaryButton} sm:w-auto`}
@@ -236,13 +254,13 @@ function Ways() {
           href={serviceRoute(inquiryFormPath({ category: 'PRIVACY_REQUEST' }))}
           label={ways.privacy}
         />
+        <PlainRow href={serviceRoute(servicePaths.notices)} label={ways.notices} />
+        <PlainRow href={serviceRoute(servicePaths.faq)} label={ways.faq} />
         <PlainRow
           href={serviceRoute(servicePaths.withdrawalRequest)}
           label={ways.withdraw}
           tone="danger"
         />
-        <PlainRow href={serviceRoute(servicePaths.notices)} label={ways.notices} />
-        <PlainRow href={serviceRoute(servicePaths.faq)} label={ways.faq} />
       </PlainList>
     </PlainSection>
   );

@@ -31,7 +31,7 @@ export function PlainSection({
         className={
           titleHidden === true
             ? 'sr-only'
-            : `pb-1 text-body-sm font-semibold text-fg-quiet ${titleHidden ? 'lg:sr-only' : ''}`
+            : `text-body-sm font-semibold text-fg-quiet ${titleHidden ? 'lg:sr-only' : ''}`
         }
       >
         {title}
@@ -81,7 +81,12 @@ const valueTones = {
 export type PlainRowValueTone = keyof typeof valueTones;
 
 export const row = 'flex w-full items-center gap-3.5 text-left text-body';
-const heights = { usual: 'min-h-15', noted: 'min-h-15 py-3.5', dense: 'min-h-12.5' };
+const heights = {
+  usual: 'min-h-15',
+  noted: 'min-h-15 py-3.5',
+  dense: 'min-h-12.5',
+  denseNoted: 'min-h-15 py-2.75',
+};
 
 export function Parts({ label, note, value, valueTone = 'strong' }: Omit<PlainRowParts, 'dense'>) {
   return (
@@ -100,7 +105,7 @@ export function Parts({ label, note, value, valueTone = 'strong' }: Omit<PlainRo
 }
 
 export const heightOf = ({ note, dense }: Pick<PlainRowParts, 'note' | 'dense'>) =>
-  dense ? heights.dense : note ? heights.noted : heights.usual;
+  note ? heights[dense ? 'denseNoted' : 'noted'] : heights[dense ? 'dense' : 'usual'];
 
 export function PlainRow({
   href,

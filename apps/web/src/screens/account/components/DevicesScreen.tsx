@@ -86,7 +86,8 @@ export function DevicesScreen({
       current="devices"
       title={copy.title}
       // On a phone the list comes first (Owner 2026-12-28); a screen reader hears the line there too.
-      description={<span className="max-lg:sr-only">{copy.description}</span>}
+      description={copy.description}
+      descriptionShown="from-lg"
       unreadCount={unreadCount}
       palette={palette}
     >

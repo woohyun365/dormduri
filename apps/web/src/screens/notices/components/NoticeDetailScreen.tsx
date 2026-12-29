@@ -96,7 +96,7 @@ export function NoticeDetailScreen({
       ) : notice.status === 'ready' ? (
         <article className={text}>
           {notice.value.maintenance ? (
-            <p className="-mt-6 mb-2 flex flex-wrap gap-x-6 border-b border-stroke-subtle py-4.5 text-body">
+            <p className="-mt-6 mb-2 flex flex-wrap gap-x-6 border-b border-stroke-subtle py-3.5 text-body">
               <span className="text-fg-quiet">{maintenanceName}</span>{' '}
               <strong className="font-semibold">{notice.value.maintenance}</strong>
             </p>

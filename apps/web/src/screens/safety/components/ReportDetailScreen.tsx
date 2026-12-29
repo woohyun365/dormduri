@@ -93,7 +93,7 @@ function PartsReading() {
         {stageOrder.map((stage) => (
           <div key={stage} className="flex min-w-0 flex-1 flex-col gap-2.5">
             <Spot className="size-3" />
-            <span className="flex flex-col gap-0.5">
+            <span className="flex flex-col">
               <span className="text-body">
                 <Bar className="w-16" />
               </span>
@@ -192,7 +192,7 @@ function Stages({ report }: { report: ReportDetail }) {
                   />
                 ) : null}
               </span>
-              <span className="flex flex-col gap-0.5 pr-2">
+              <span className="flex flex-col pr-2">
                 <span
                   className={`text-body ${now ? 'font-bold' : at !== null ? 'font-medium' : 'text-fg-quiet'}`}
                 >

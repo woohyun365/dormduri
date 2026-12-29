@@ -56,6 +56,9 @@ const grounds: Partial<Record<ServicePageLayout, PageGround>> = {
   field: 'plain',
 };
 
+const descriptionPlaces = { always: '', 'from-lg': 'max-lg:sr-only', never: 'sr-only' };
+export type DescriptionShown = keyof typeof descriptionPlaces;
+
 /** The pages above this one, over the title, or for a page with none an arrow before it, back in history. */
 export type PageBack = boolean | readonly Crumb[];
 
@@ -72,7 +75,9 @@ export function ServicePage({
   titleSize = 'page',
   titleOnPhone = true,
   reading = false,
+  titleLines = 1,
   description,
+  descriptionShown = 'always',
   headerAction,
   wide = false,
   listPane,
@@ -102,7 +107,7 @@ export function ServicePage({
   eyebrow?: ReactNode;
   title: ReactNode;
   /**
-   * `record` is one step smaller, with the line under it, for a title someone wrote (an inquiry's subject) and not the
+   * `record` is one step smaller, for a title someone wrote (an inquiry's subject) and not the
    * page's own name.
    */
   titleSize?: 'page' | 'record';
@@ -113,7 +118,11 @@ export function ServicePage({
    * the title and for the line under it.
    */
   reading?: boolean;
+  /** How many lines the title takes, for its place while it is read. */
+  titleLines?: 1 | 2;
   description?: ReactNode;
+  /** Where the eye sees the line under the title; a screen reader hears it everywhere. */
+  descriptionShown?: DescriptionShown;
   /** One action beside the title (mark all read, write an inquiry). */
   headerAction?: ReactNode;
   /**
@@ -159,11 +168,13 @@ export function ServicePage({
               </div>
             ) : null}
             <PageTitleFocus value={focusTitle}>
-              <main className="flex flex-col gap-6">
+              <main
+                className={`flex flex-col ${layout === 'field' ? 'gap-7.5 lg:gap-8.5' : titleSize === 'record' ? 'gap-5' : 'gap-6'}`}
+              >
                 <div
                   className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-3 ${withMenu ? 'lg:pr-80' : ''} ${withMenu && wide ? 'max-lg:sr-only' : ''} ${titleOnPhone ? '' : 'max-md:sr-only'}`}
                 >
-                  <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex min-w-0 flex-col gap-2">
                     {eyebrow}
                     <div className="relative flex items-start">
                       {back === true ? (
@@ -180,6 +191,12 @@ export function ServicePage({
                           <>
                             <span className="sr-only">{title}</span>
                             <Bar className="w-56" />
+                            {titleLines === 2 ? (
+                              <>
+                                <br />
+                                <Bar className="w-56" />
+                              </>
+                            ) : null}
                           </>
                         ) : (
                           title
@@ -187,12 +204,12 @@ export function ServicePage({
                       </h1>
                     </div>
                     {reading ? (
-                      <div className={titleSize === 'record' ? 'text-body-sm' : 'text-body'}>
+                      <div className="text-body">
                         <Bar className="w-40" />
                       </div>
                     ) : description ? (
                       <p
-                        className={`${titleSize === 'record' ? 'text-body-sm' : 'text-body'} text-fg-quiet`}
+                        className={`text-body text-fg-quiet ${descriptionPlaces[descriptionShown]}`}
                       >
                         {description}
                       </p>

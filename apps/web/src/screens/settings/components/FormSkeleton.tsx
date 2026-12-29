@@ -29,7 +29,7 @@ export function StandingValue({ label, value }: { label: string; value: string }
 export function FormSkeleton({ rules, submit }: { rules: readonly string[]; submit: string }) {
   return (
     <Skeleton className="flex flex-col gap-7">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <div className={valueLine}>
           <Bar className="w-32" />
         </div>

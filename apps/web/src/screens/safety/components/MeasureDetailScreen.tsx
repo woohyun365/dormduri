@@ -95,17 +95,20 @@ function Parts({ measure }: { measure: MeasureDetail }) {
     <>
       <RecordPart>
         <h2 className="sr-only">{copy.content}</h2>
-        <Facts
-          facts={[
-            ...(measure.closure
-              ? [{ label: copy.closure, value: closureLine(measure.action, measure.closure) }]
-              : []),
-            { label: copy.reason, value: measureReasonLabels[measure.reason] },
-            { label: copy.scope, value: measure.scopeLabel },
-            { label: copy.period, value: measurePeriod(measure) },
-            { label: copy.basis, value: measure.basis },
-          ]}
-        />
+        {/* Alone in its box, so the first fact stands as near the line as in a part with a title. */}
+        <div>
+          <Facts
+            facts={[
+              ...(measure.closure
+                ? [{ label: copy.closure, value: closureLine(measure.action, measure.closure) }]
+                : []),
+              { label: copy.reason, value: measureReasonLabels[measure.reason] },
+              { label: copy.scope, value: measure.scopeLabel },
+              { label: copy.period, value: measurePeriod(measure) },
+              { label: copy.basis, value: measure.basis },
+            ]}
+          />
+        </div>
       </RecordPart>
       {measure.closure && !measure.appeal ? null : (
         <RecordPart>

@@ -74,7 +74,9 @@ export function InquiriesScreen({
           copy={inquiriesCopy}
           onMore={onMore}
         >
-          <InquiryRows rows={inquiries.value.rows} label={inquiriesCopy.title} />
+          <div className="max-md:-mt-3 lg:pt-5">
+            <InquiryRows rows={inquiries.value.rows} label={inquiriesCopy.title} />
+          </div>
         </MoreRows>
       )}
       {restricted ? null : (

@@ -133,7 +133,7 @@ export function AppealPart({
 }) {
   if (!appeal && !takesNone)
     return (
-      <div className="flex flex-col items-start gap-3 pt-3 first:pt-0">
+      <div className="flex flex-col items-start gap-2.5 pt-3 first:pt-0">
         <Heading className="sr-only">{appealCopy.title}</Heading>
         <Link href={serviceRoute(href)} className={tallQuietButton}>
           {appealCopy.write}

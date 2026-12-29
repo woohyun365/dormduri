@@ -25,7 +25,7 @@ export function PageTrail({ trail }: { trail: readonly Crumb[] }) {
           >
             {label}
           </UpLink>
-          <ChevronRight aria-hidden="true" className="mx-1 size-3.5 shrink-0" />
+          <ChevronRight aria-hidden="true" className="mx-1 size-4 shrink-0" />
         </Fragment>
       ))}
     </nav>

@@ -312,7 +312,7 @@ function Part({
 }) {
   return (
     <section
-      className={`flex flex-col ${titleShown ? '' : 'gap-3'} ${line ? 'border-t border-stroke-subtle pt-6' : ''}`}
+      className={`flex flex-col ${titleShown ? '' : 'gap-3'} ${line ? 'mt-1.5 border-t border-stroke-subtle pt-6' : ''}`}
     >
       <h2 className={titleShown ? 'text-body-sm font-semibold text-fg-quiet' : 'sr-only'}>
         {count === undefined ? title : `${title} ${count}`}

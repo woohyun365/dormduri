@@ -84,7 +84,7 @@ export function BlocksScreen({
             />
           ) : (
             <MoreRows hasMore={blocks.value.hasMore} more={more} copy={blocksCopy} onMore={onMore}>
-              <ul aria-label={blocksCopy.listName} className="flex flex-col">
+              <ul aria-label={blocksCopy.listName} className="flex flex-col max-md:-mt-1">
                 {blocks.value.rows.map((row) => (
                   <Block key={row.id} row={row} onAsk={() => onOpen?.(row.id)} />
                 ))}
@@ -128,8 +128,8 @@ const nameOf = (row: BlockRow) => row.displayName ?? blocksCopy.unknown;
 
 function Block({ row, onAsk }: { row: BlockRow; onAsk: () => void }) {
   return (
-    <li className="flex items-center gap-4 border-b border-stroke-subtle py-3.5 last:border-b-0">
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+    <li className="flex items-center gap-4 border-b border-stroke-subtle py-3 last:border-b-0">
+      <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body font-semibold wrap-anywhere">{nameOf(row)}</span>
         <span className="text-body-sm text-fg-quiet">
           {row.blockedAt}
