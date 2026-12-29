@@ -156,7 +156,7 @@ function OpenInquiryFlow(args: Parameters<typeof InquiryDetailScreen>[0]) {
         inquiry={{ status: 'ready', value: inquiry }}
         announcement={announcement}
       />
-      <div className="fixed right-2 bottom-2 z-70 flex gap-2">
+      <div className="fixed right-2 bottom-2 z-70 flex flex-col items-end gap-2">
         {(
           [
             ['답변이 옴', 'WAITING_USER'],
