@@ -116,6 +116,21 @@ describe('저절로 멎는 그림', () => {
     expect(before + runOut()).toBeLessThan(5000);
   });
 
+  it('화면이 따라오지 못하면 곧 멎고, 불러도 다시 움직이지 않는다', () => {
+    const slowly = () => {
+      const from = now;
+      while (frames.length > 0 && now - from < 20_000) {
+        now += 70;
+        frames.shift()!(now);
+      }
+      return now - from;
+    };
+    expect(slowly()).toBeLessThan(1000);
+
+    scene.stir();
+    expect(slowly()).toBeLessThan(200);
+  });
+
   it('멎은 뒤에도 바뀐 모습과 마우스는 따라가고 다시 멎는다', () => {
     runOut();
     drawArrays.mockClear();

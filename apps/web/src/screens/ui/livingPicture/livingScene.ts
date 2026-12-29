@@ -52,6 +52,8 @@ const quietFrame = 1000 / 31;
 // Low power mode's 30 a second stays.
 const slowFrame = 45;
 const slowFrames = 40;
+// A picture that moves in spells stands beside a form: a few slow frames and it rests for good, before typing lags.
+const slowFramesInSpells = 6;
 const coarserSteps = [1, 0.7, 0.5];
 // Where a still picture stands in its turn: no blink, the steam up.
 const stillTime = 0.5;
@@ -279,7 +281,7 @@ export function startLivingScene(options: LivingSceneOptions): LivingScene | nul
       box += boxRest * part;
       moving = true;
     }
-    if (over < overscan) {
+    if (over < overscan && !(spells && resting)) {
       over = still ? overscan : Math.min(overscan, over + (elapsed / 2000) * (overscan - 1));
       moving = true;
     }
@@ -339,9 +341,10 @@ export function startLivingScene(options: LivingSceneOptions): LivingScene | nul
   /** Coarser, then still, when the screen cannot keep up. */
   function watchPace(elapsed: number) {
     slow = elapsed > slowFrame ? slow + 1 : Math.max(0, slow - 2);
-    if (slow < slowFrames) return;
+    if (slow < (spells ? slowFramesInSpells : slowFrames)) return;
     slow = 0;
-    if (coarser < coarserSteps.length - 1) coarser += 1;
+    if (spells) resting = true;
+    else if (coarser < coarserSteps.length - 1) coarser += 1;
     else resting = true;
     changed = true;
   }
