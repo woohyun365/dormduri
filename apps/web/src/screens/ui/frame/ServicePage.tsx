@@ -220,35 +220,3 @@ export function ServicePage({
     </div>
   );
 }
-
-/** A titled part of a page (a list with its heading and an optional link to all of it). */
-export function PageSection({
-  title,
-  count,
-  action,
-  children,
-}: {
-  title: string;
-  /** How many the part holds, beside its title. */
-  count?: number;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-title-3 font-bold">
-          {title}
-          {count === undefined ? null : (
-            <>
-              {' '}
-              <span className="text-fg-brand">{count}</span>
-            </>
-          )}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}

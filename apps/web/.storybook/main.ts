@@ -54,7 +54,7 @@ const config: StorybookConfig = {
           'PasswordRules',
           'Tabs',
           'Feedback',
-          'ItemList',
+          'ListPane',
           'Dialogs',
           'ServicePage',
         ],
