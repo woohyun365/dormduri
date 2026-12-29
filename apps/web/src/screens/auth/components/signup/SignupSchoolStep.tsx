@@ -70,6 +70,7 @@ export function SignupSchoolStep({
       from={from}
       step={<SignupStepBar step="ACADEMIC_IDENTITY" />}
       back={{ label: flowMoveCopy.previous, onClick: onBack, disabled: submitting }}
+      room="choices"
     >
       <form
         method="post"
@@ -81,38 +82,40 @@ export function SignupSchoolStep({
         aria-busy={submitting ? 'true' : undefined}
         className={questionStack}
       >
-        <Select
-          look="line"
-          labelHidden
-          label={copy.collegeLabel}
-          placeholder={values.campus ? copy.collegePlaceholder : copy.collegeNeedsCampus}
-          sheetTitle={pickerCopy.title(copy.collegeLabel)}
-          closeLabel={pickerCopy.close}
-          error={errors.collegeCode}
-          options={collegeOptions(values.campus)}
-          value={values.collegeCode}
-          onChange={onCollegeChange}
-          disabled={submitting || values.campus === null}
-          fieldRef={collegeRef}
-        />
-        <Select
-          look="line"
-          labelHidden
-          label={copy.birthYearLabel}
-          placeholder={copy.birthYearPlaceholder}
-          sheetTitle={pickerCopy.title(copy.birthYearLabel)}
-          closeLabel={pickerCopy.close}
-          readHint={copy.birthYearHint}
-          error={errors.birthYear}
-          options={birthYearOptions(currentYear).map((year) => ({
-            value: String(year),
-            label: copy.birthYearOption(year),
-          }))}
-          value={values.birthYear === null ? null : String(values.birthYear)}
-          onChange={(year) => onBirthYearChange(Number(year))}
-          disabled={submitting}
-          fieldRef={birthYearRef}
-        />
+        <div className="flex flex-col">
+          <Select
+            look="row"
+            labelHidden
+            label={copy.collegeLabel}
+            placeholder={values.campus ? copy.collegePlaceholder : copy.collegeNeedsCampus}
+            sheetTitle={pickerCopy.title(copy.collegeLabel)}
+            closeLabel={pickerCopy.close}
+            error={errors.collegeCode}
+            options={collegeOptions(values.campus)}
+            value={values.collegeCode}
+            onChange={onCollegeChange}
+            disabled={submitting || values.campus === null}
+            fieldRef={collegeRef}
+          />
+          <Select
+            look="row"
+            labelHidden
+            label={copy.birthYearLabel}
+            placeholder={copy.birthYearPlaceholder}
+            sheetTitle={pickerCopy.title(copy.birthYearLabel)}
+            closeLabel={pickerCopy.close}
+            readHint={copy.birthYearHint}
+            error={errors.birthYear}
+            options={birthYearOptions(currentYear).map((year) => ({
+              value: String(year),
+              label: copy.birthYearOption(year),
+            }))}
+            value={values.birthYear === null ? null : String(values.birthYear)}
+            onChange={(year) => onBirthYearChange(Number(year))}
+            disabled={submitting}
+            fieldRef={birthYearRef}
+          />
+        </div>
         <div {...questionAction}>
           {result ? (
             <SubmitResultMessage

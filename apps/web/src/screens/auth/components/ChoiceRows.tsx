@@ -71,6 +71,7 @@ export function ChoiceRows<Value extends string>({
             {option.label}
             <Check
               aria-hidden="true"
+              strokeWidth={2.6}
               className="size-6.5 shrink-0 text-fg-subtle-large/45 peer-checked:text-fg-brand"
             />
           </label>
