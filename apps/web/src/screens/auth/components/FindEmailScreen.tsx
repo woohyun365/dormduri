@@ -39,7 +39,12 @@ export type FindEmailScreenProps = {
 // without a recovery address goes to the FAQ.
 export function FindEmailScreen({ found, palette = 'auto', ...steps }: FindEmailScreenProps) {
   return (
-    <AuthSplitFrame picture={found !== null} finished={found !== null} palette={palette}>
+    <AuthSplitFrame
+      picture={found !== null}
+      finished={found !== null}
+      step={steps.code.phase}
+      palette={palette}
+    >
       {found === null ? <CodeSteps {...steps} /> : <FoundStep loginEmail={found} />}
     </AuthSplitFrame>
   );
@@ -101,16 +106,24 @@ function CodeSteps({
   );
 }
 
-// The form is gone with the code, so the member arrives at the title, as at every step of the password reset.
+// The form is gone with the code, so the member arrives at the title, as at every step of the password reset. The address
+// is what they came for: it is the large words and the title the line over it (Owner 2026-12-29).
 function FoundStep({ loginEmail }: { loginEmail: string }) {
   const copy = findEmailCopy.found;
   const titleRef = useArrivalTitle(true);
   return (
-    <AuthQuestion titleRef={titleRef} title={copy.title} from="next">
-      <div className={plainStack}>
-        <p className="text-title-2 font-bold wrap-anywhere">
+    <AuthQuestion
+      titleRef={titleRef}
+      title={copy.title}
+      answered
+      from="next"
+      sub={
+        <p className="text-title-2 font-extrabold tracking-tight wrap-anywhere text-fg-neutral md:text-display-3">
           <span className="sr-only">{copy.label}</span> <span>{loginEmail}</span>
         </p>
+      }
+    >
+      <div className={plainStack}>
         <Link href="/login" className={tallPrimaryButton}>
           {copy.login}
         </Link>
