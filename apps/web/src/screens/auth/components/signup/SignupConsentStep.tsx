@@ -99,7 +99,7 @@ export function SignupConsentStep({
           className={questionStack}
         >
           <div className="flex flex-col">
-            <div className="border-b border-stroke-subtle pb-1">
+            <div className="border-b border-stroke-subtle pb-1 lg:pb-0">
               <Checkbox
                 look="round"
                 dense
@@ -176,22 +176,22 @@ export function SignupConsentStep({
 // The rows while the documents are read, as tall as they come, so what stands under them stays where it is.
 function ItemsSkeleton() {
   const copy = signupConsentCopy;
-  const line = (label: string) => (
-    <div className="flex min-h-target-primary items-center gap-3.5 py-1">
+  const line = (label: string, room = 'lg:min-h-14') => (
+    <div className={`flex min-h-target-primary items-center gap-3.5 py-1 ${room}`}>
       <Spot className="size-6.5" />
       <WordsBar of={label} />
     </div>
   );
   return (
-    <Skeleton className="text-body font-medium">
-      <div className="border-b border-stroke-subtle pb-1 text-title-3 font-bold">
-        {line(copy.all)}
+    <Skeleton className="text-body">
+      <div className="border-b border-stroke-subtle pb-1 text-title-3 font-bold lg:pb-0">
+        {line(copy.all, 'lg:min-h-17.5')}
       </div>
-      <div className="flex flex-col pt-1">
+      <div className="flex flex-col pt-1 lg:pt-2">
         {line(`${copy.required} ${copy.age}`)}
         {line(`${copy.required} ${copy.terms}`)}
         {line(`${copy.required} ${copy.collection}`)}
-        <p className={`${summaryText} font-normal`}>
+        <p className={`${summaryText}`}>
           <WordsBar of={copy.collectionSummary} />
         </p>
       </div>
@@ -220,7 +220,7 @@ function ConsentItems({
   const copy = signupConsentCopy;
   const id = useId();
   return (
-    <ul className="flex flex-col pt-1">
+    <ul className="flex flex-col pt-1 lg:pt-2">
       <li>
         <Checkbox
           look="round"
@@ -263,7 +263,7 @@ function ConsentItems({
             />
           }
         />
-        <p id={`${id}-collection`} className={`${summaryText} text-fg-muted`}>
+        <p id={`${id}-collection`} className={`${summaryText} text-fg-quiet`}>
           {copy.collectionSummary}
         </p>
       </li>
@@ -292,7 +292,7 @@ function ItemHead({
         className={`${viewWords} min-h-target-primary pl-2 focus-visible:focus-ring`}
       >
         {signupConsentCopy.view}
-        <ChevronRight aria-hidden="true" className="size-4" />
+        <ChevronRight aria-hidden="true" className="size-4.5 text-fg-subtle-large" />
         <span className="sr-only"> ({name})</span>
       </button>
     </div>
@@ -300,7 +300,7 @@ function ItemHead({
 }
 
 const policyRow =
-  'mt-2 flex min-h-target-primary w-full items-center gap-3.5 border-t border-stroke-subtle pt-1 text-left focus-visible:focus-ring';
+  'mt-2 flex min-h-target-primary w-full items-center gap-3.5 border-t border-stroke-subtle pt-1 text-left airy:mt-2.5 lg:min-h-14 lg:pt-0 lg:airy:mt-3.5 focus-visible:focus-ring';
 
 // The privacy policy under a line below the items: a row in their look with a document mark, named from 개인정보 처리방침 (LB-R1) and
 // with no checkbox, since the policy is told, not agreed to (Personal Information Protection Act 30). It opens in the
@@ -313,11 +313,11 @@ function PrivacyPolicyRow({ onRead }: { onRead?: () => void }) {
       <span className="flex size-6.5 shrink-0 items-center justify-center">
         <FileText aria-hidden="true" className="size-5 text-fg-muted" />
       </span>
-      <span className="min-w-0 flex-1 text-body font-medium">{copy.privacyTitle}</span>
+      <span className="min-w-0 flex-1 text-body">{copy.privacyTitle}</span>
       <span className={viewWords}>
         {copy.view}
         {after}
-        <ChevronRight aria-hidden="true" className="size-4" />
+        <ChevronRight aria-hidden="true" className="size-4.5 text-fg-subtle-large" />
       </span>
     </>
   );

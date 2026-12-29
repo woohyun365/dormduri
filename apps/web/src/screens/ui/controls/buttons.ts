@@ -34,4 +34,4 @@ export const tallQuietButton = `${tall} border border-transparent bg-control-fil
 
 // A link inside a sentence: underlined so it is told from the words around it without color.
 export const inlineLink =
-  'font-medium text-fg-brand underline underline-offset-4 focus-visible:focus-ring';
+  'font-semibold text-fg-brand underline underline-offset-4 focus-visible:focus-ring';

@@ -13,7 +13,7 @@ import type {
 } from '../model/loginForm';
 import type { LoginRouteStatus } from '../model/loginRouteStatus';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
-import { AuthQuestion, plainStack } from './AuthQuestion';
+import { AuthQuestion } from './AuthQuestion';
 import { AuthSplitFrame } from './AuthSplitFrame';
 import { quietTextLink, textLink } from './textLink';
 
@@ -114,114 +114,122 @@ export function LoginScreen({
   return (
     <AuthSplitFrame picture palette={palette}>
       <AuthQuestion title={loginCopy.title} room="login">
-        {/* POST, so that a submit no script handles never puts the password in the address. */}
-        <form
-          method="post"
-          noValidate
-          inert={preparing}
-          onSubmit={onSubmit}
-          aria-busy={pending ? 'true' : undefined}
-          className={plainStack}
-        >
-          {routeStatus && !uiError ? (
-            <Callout
-              tone="positive"
-              role="status"
-              title={routeStatus.title}
-              detail={routeStatus.message}
-            />
-          ) : null}
-          <p id={schoolEmailId} className="sr-only">
-            {loginCopy.description}
-          </p>
-          <FormField
-            look="line"
-            labelHidden
-            label={loginCopy.emailLabel}
-            type="email"
-            name="email"
-            inputMode="email"
-            autoComplete="username"
-            placeholder={loginCopy.emailLabel}
-            value={values.email}
-            onChange={onEmailChange}
-            error={fieldErrors.email}
-            disabled={pending}
-            inputRef={emailRef}
-            describedBy={schoolEmailId}
-          />
-          <FormField
-            look="line"
-            labelHidden
-            label={loginCopy.passwordLabel}
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            placeholder={loginCopy.passwordLabel}
-            value={values.password}
-            onChange={onPasswordChange}
-            error={fieldErrors.password}
-            disabled={pending}
-            inputRef={passwordRef}
-          />
-          <Checkbox
-            dense
-            label={loginCopy.keepSignedIn}
-            hint={loginCopy.keepSignedInHint}
-            checked={values.rememberMe}
-            onChange={onRememberMeChange}
-            disabled={pending}
-          />
-          {uiError ? (
-            <LoginResult
-              id={messageId}
-              focusRef={resultRef}
-              error={uiError}
-              holding={holding}
-              spokenTime={time.spoken}
-            />
-          ) : null}
-          <button
-            ref={submitRef}
-            type="submit"
-            disabled={pending || holding}
-            aria-describedby={holding && uiError ? messageId : undefined}
-            className={tallPrimaryButton}
+        <div className="flex flex-col gap-3 airy:gap-3.5 lg:gap-7.5">
+          {/* POST, so that a submit no script handles never puts the password in the address. */}
+          <form
+            method="post"
+            noValidate
+            inert={preparing}
+            onSubmit={onSubmit}
+            aria-busy={pending ? 'true' : undefined}
+            className="flex flex-col"
           >
-            {heldLabel ? (
-              <>
-                {heldLabel} · {loginCopy.remaining}{' '}
-                <span aria-hidden="true" className="tabular-nums">
-                  {time.visible}
-                </span>
-                <span className="sr-only">{time.spoken}</span>
-              </>
-            ) : (
-              loginCopy.submit
-            )}
-          </button>
-          <p role="status" className="sr-only">
-            {redirecting ? loginCopy.redirecting : submitting ? loginCopy.submitting : ''}
-          </p>
-        </form>
-        <div className="flex flex-col items-center gap-2 text-body-sm airy:gap-3">
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-            <Link href="/find-email" className={quietTextLink}>
-              {loginCopy.findEmail}
-            </Link>
-            <Link href="/password-reset" className={quietTextLink}>
-              {loginCopy.findPassword}
-            </Link>
-            <Link href="/support" className={quietTextLink}>
-              {loginCopy.helpCenter}
-            </Link>
+            <div className="flex flex-col gap-3 airy:gap-4.5 lg:gap-5.5">
+              {routeStatus && !uiError ? (
+                <Callout
+                  tone="positive"
+                  role="status"
+                  title={routeStatus.title}
+                  detail={routeStatus.message}
+                />
+              ) : null}
+              <p id={schoolEmailId} className="sr-only">
+                {loginCopy.description}
+              </p>
+              <FormField
+                look="line"
+                labelHidden
+                label={loginCopy.emailLabel}
+                type="email"
+                name="email"
+                inputMode="email"
+                autoComplete="username"
+                placeholder={loginCopy.emailLabel}
+                value={values.email}
+                onChange={onEmailChange}
+                error={fieldErrors.email}
+                disabled={pending}
+                inputRef={emailRef}
+                describedBy={schoolEmailId}
+              />
+              <FormField
+                look="line"
+                labelHidden
+                label={loginCopy.passwordLabel}
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                placeholder={loginCopy.passwordLabel}
+                value={values.password}
+                onChange={onPasswordChange}
+                error={fieldErrors.password}
+                disabled={pending}
+                inputRef={passwordRef}
+              />
+            </div>
+            <div className="mt-1 lg:mt-3.5">
+              <Checkbox
+                dense
+                label={loginCopy.keepSignedIn}
+                hint={loginCopy.keepSignedInHint}
+                checked={values.rememberMe}
+                onChange={onRememberMeChange}
+                disabled={pending}
+              />
+            </div>
+            <div className="mt-1.5 flex flex-col gap-3 airy:mt-3 lg:mt-7">
+              {uiError ? (
+                <LoginResult
+                  id={messageId}
+                  focusRef={resultRef}
+                  error={uiError}
+                  holding={holding}
+                  spokenTime={time.spoken}
+                />
+              ) : null}
+              <button
+                ref={submitRef}
+                type="submit"
+                disabled={pending || holding}
+                aria-describedby={holding && uiError ? messageId : undefined}
+                className={tallPrimaryButton}
+              >
+                {heldLabel ? (
+                  <>
+                    {heldLabel} · {loginCopy.remaining}{' '}
+                    <span aria-hidden="true" className="tabular-nums">
+                      {time.visible}
+                    </span>
+                    <span className="sr-only">{time.spoken}</span>
+                  </>
+                ) : (
+                  loginCopy.submit
+                )}
+              </button>
+            </div>
+            <p role="status" className="sr-only">
+              {redirecting ? loginCopy.redirecting : submitting ? loginCopy.submitting : ''}
+            </p>
+          </form>
+          <div className="flex flex-col items-center gap-2 text-body-sm airy:gap-2.5 lg:gap-5">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+              <Link href="/find-email" className={quietTextLink}>
+                {loginCopy.findEmail}
+              </Link>
+              <Link href="/password-reset" className={quietTextLink}>
+                {loginCopy.findPassword}
+              </Link>
+              <Link href="/support" className={quietTextLink}>
+                {loginCopy.helpCenter}
+              </Link>
+            </div>
+            <p className="text-fg-quiet">
+              {loginCopy.noAccount}{' '}
+              <Link href="/signup" className={textLink}>
+                {loginCopy.signup}
+              </Link>
+            </p>
           </div>
-          <p className="text-fg-muted">
-            {loginCopy.noAccount}{' '}
-            <Link href="/signup" className={textLink}>
-              {loginCopy.signup}
-            </Link>
-          </p>
         </div>
       </AuthQuestion>
     </AuthSplitFrame>

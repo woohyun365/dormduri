@@ -70,11 +70,12 @@ export function AuthQuestion({
           {icon}
         </button>
       )}
+      {/* Without a bar its room stays from lg, so a title stands at one height from flow to flow. */}
       {step ? (
         <div className="mt-3 w-full max-w-105 max-lg:airy:mt-4.5 lg:mt-6.5">{step}</div>
       ) : null}
       <main
-        className={`flex w-full max-w-105 flex-1 flex-col pt-2.5 max-md:airy:pt-5 md:flex-none md:pt-10 lg:flex-1 lg:justify-center lg:py-10 ${answerRooms[room]} ${from === 'next' ? 'question-next' : from === 'back' ? 'question-back' : ''}`}
+        className={`flex w-full max-w-105 flex-1 flex-col pt-2.5 max-md:airy:pt-5 md:flex-none md:pt-10 lg:flex-1 lg:justify-center lg:py-10 ${answerRooms[room]} ${from === 'next' ? 'question-next' : from === 'back' ? 'question-back' : ''} ${step ? '' : 'lg:pt-17.25'}`}
       >
         <div className="flex flex-col gap-2">
           <h1
@@ -92,7 +93,7 @@ export function AuthQuestion({
               </>
             )}
           </h1>
-          {sub ? <div className="text-body text-fg-muted">{sub}</div> : null}
+          {sub ? <div className="text-body text-fg-quiet">{sub}</div> : null}
         </div>
         {children}
       </main>
@@ -114,6 +115,3 @@ export const questionAction = {
   // The connection notice stands over it where the foot has no room (connection/useRoomUnderNotice.ts).
   'data-notice-over': '',
 } as const;
-
-/** The same on a screen that has the picture over it or no question: everything stands together. */
-export const plainStack = 'flex flex-col gap-3 airy:gap-4.5 lg:gap-5.5';

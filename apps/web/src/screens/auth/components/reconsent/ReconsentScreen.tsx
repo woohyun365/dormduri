@@ -89,7 +89,7 @@ export function ReconsentScreen({
         >
           {copy.title}
         </h1>
-        <p className="text-body text-fg-muted">{copy.description}</p>
+        <p className="text-body text-fg-quiet">{copy.description}</p>
       </div>
       <div className="flex flex-col gap-4">
         <LoadAnnouncement
@@ -258,7 +258,7 @@ function ConsentItem({
       <button
         type="button"
         onClick={onView}
-        className={`${wordButton} -mr-3 shrink-0 text-fg-muted`}
+        className={`${wordButton} -mr-3 shrink-0 text-fg-quiet`}
       >
         {copy.view}
         <span className="sr-only"> ({document.title})</span>
@@ -268,7 +268,7 @@ function ConsentItem({
 }
 
 const wordButton =
-  'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-bold focus-visible:focus-ring';
+  'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-semibold focus-visible:focus-ring';
 
 // The ways not to agree. Logging out takes no second press while it runs but keeps the focus; a logout
 // that failed says so over the two and keeps the button for another try. Leaving goes to the account deletion screen,
@@ -284,7 +284,7 @@ function OtherWays({ logout, onLogout }: { logout: ReconsentLogoutState; onLogou
           type="button"
           onClick={pending ? undefined : onLogout}
           aria-disabled={pending ? 'true' : undefined}
-          className={`${wordButton} text-fg-muted`}
+          className={`${wordButton} text-fg-quiet`}
         >
           {copy.logout}
         </button>

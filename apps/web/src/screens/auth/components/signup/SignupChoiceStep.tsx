@@ -106,7 +106,7 @@ function ChoiceStep<Value extends string>({
             error={error}
             firstRef={firstRef}
           />
-          <p id={`${id}-fixed`} className="text-body-sm text-fg-muted">
+          <p id={`${id}-fixed`} className="text-body-sm text-fg-quiet">
             {signupAcademicCopy.fixed}
           </p>
           <p role="status" className={note ? 'text-body font-medium' : 'sr-only'}>

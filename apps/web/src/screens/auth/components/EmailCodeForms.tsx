@@ -103,7 +103,7 @@ export function EmailRequestForm({
           disabled={pending}
           inputRef={emailRef}
         />
-        {hint ? <p className="text-body-sm text-fg-muted">{hint}</p> : null}
+        {hint ? <p className="text-body-sm text-fg-quiet">{hint}</p> : null}
       </div>
       <div {...questionAction}>
         <CodeNotice notice={code.notice} focusRef={noticeRef} />
@@ -198,7 +198,7 @@ export function CodeQuestion({
             inputRef={codeRef}
           />
           <div className="flex flex-col items-start text-body-sm">
-            <div className="flex flex-wrap items-center gap-x-1.5 text-fg-muted">
+            <div className="flex flex-wrap items-center gap-x-1.5 text-fg-quiet">
               {code.codeSecondsLeft > 0 ? (
                 <>
                   <span role="timer" aria-live="off" className="tabular-nums">
@@ -212,7 +212,7 @@ export function CodeQuestion({
                 onClick={resendHolds ? undefined : onRequestCode}
                 aria-disabled={resendHolds ? 'true' : undefined}
                 aria-describedby={waits ? `${id}-wait` : undefined}
-                className="min-h-target-primary font-medium text-fg-brand focus-visible:focus-ring aria-disabled:text-fg-muted"
+                className="min-h-target-primary font-semibold text-fg-brand focus-visible:focus-ring aria-disabled:text-fg-quiet"
               >
                 <WaitLabel label={copy.resend} seconds={code.requestWaitSeconds} />
               </button>
@@ -258,16 +258,16 @@ function DeliveryHelp({
 }: DeliveryHelpContent & { onReenterEmail: () => void; open?: boolean }) {
   const copy = emailCodeCopy.help;
   return (
-    <details open={open} className="group/help w-full">
-      <summary className="inline-flex min-h-target-primary cursor-pointer list-none items-center gap-1 font-medium focus-visible:focus-ring">
+    <details open={open} className="group/help w-full md:not-open:-mb-2.5">
+      <summary className="inline-flex min-h-target-primary cursor-pointer list-none items-center gap-1 font-semibold text-fg-muted focus-visible:focus-ring">
         {copy.title}
         <ChevronDown
           aria-hidden="true"
-          className="size-4 shrink-0 text-fg-muted group-open/help:rotate-180"
+          className="size-4 shrink-0 text-fg-subtle-large group-open/help:rotate-180"
         />
       </summary>
       <div className="flex flex-col items-start gap-2">
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-fg-muted">
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-fg-quiet">
           <li>{copy.spam}</li>
           <li>{copy.resend}</li>
           <li>{accountLine}</li>

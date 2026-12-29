@@ -52,7 +52,7 @@ export function ChoiceRows<Value extends string>({
         {options.map((option, at) => (
           <label
             key={option.value}
-            className="relative flex min-h-16 airy:min-h-17.75 items-center justify-between gap-3 border-b border-stroke-subtle text-title-3 font-bold has-checked:text-fg-brand has-focus-visible:focus-ring"
+            className="relative flex min-h-16 airy:min-h-17.75 items-center justify-between gap-3 border-b border-stroke-subtle text-title-3 font-semibold has-checked:text-fg-brand has-focus-visible:focus-ring"
           >
             <input
               ref={at === 0 ? firstRef : undefined}
