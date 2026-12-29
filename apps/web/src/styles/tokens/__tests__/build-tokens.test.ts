@@ -37,7 +37,9 @@ describe('token source and generated CSS', () => {
 
     expect(css).not.toContain('--primitive');
     expect(css).toMatch(/@theme \{\n[^}]*--color-layer-basement: #[0-9a-f]{6};/);
-    expect(css).toMatch(/@theme \{\n[^}]*--text-body: 1rem;\n {2}--text-body--line-height: 1\.6;/);
+    expect(css).toMatch(
+      /@theme \{\n[^}]*--text-body: 1\.0625rem;\n {2}--text-body--line-height: 1\.5;/,
+    );
     expect(css).toMatch(/@theme inline \{\n[^}]*--font-body: var\(--font-noto-sans-kr\), /);
     expect(css).toMatch(/:root \{\n[^}]*--focus-ring-width: 2px;/);
   });
@@ -72,6 +74,7 @@ describe('token source and generated CSS', () => {
 
     expect(steady.map(([name]) => name).sort()).toEqual([
       'spacing.$root',
+      'spacing.control',
       'spacing.gutter',
       'spacing.target-min',
       'spacing.target-primary',
@@ -461,6 +464,17 @@ describe('contrast pairs', () => {
     ['fg-on-inverse-muted', 'layer-notice', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
     ['fg-placeholder', 'placeholder-fill', 4.5],
+    // A field drawn as a face with no edge: its words, and the edges it takes when it is focused or invalid.
+    ...['fg-neutral', 'fg-muted', 'fg-placeholder'].map((fg): [string, string, number] => [
+      fg,
+      'control-fill',
+      4.5,
+    ]),
+    ...['stroke-focus', 'danger-stroke'].map((stroke): [string, string, number] => [
+      stroke,
+      'control-fill',
+      3,
+    ]),
     // Status roles: their text on every layer and on their own faint surface, body text on that surface,
     // the text on the danger fill, and the edges (an invalid field, a caution or success notice) against the page.
     ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
@@ -493,7 +507,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(61);
+    expect(pairs).toHaveLength(66);
   });
 
   it('computes the WCAG contrast ratio', () => {

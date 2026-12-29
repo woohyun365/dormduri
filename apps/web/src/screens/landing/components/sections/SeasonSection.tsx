@@ -17,7 +17,7 @@ export function SeasonSection() {
       className={`flex scroll-mt-16 flex-col justify-center living:film-open-sky ${targetSection} ${revealSection}`}
     >
       <div className={`${container} flex flex-col gap-8 py-section md:py-section-desktop`}>
-        <div className={`flex max-w-reading flex-col gap-4 ${soft}`}>
+        <div className={`flex max-w-180 flex-col gap-4 ${soft}`}>
           <p className="text-label font-bold text-fg-brand">{seasonExplain.eyebrow}</p>
           <h2
             id="tabs-season-title"
@@ -29,7 +29,7 @@ export function SeasonSection() {
         <div className={`${soft} ${softDelay[1]}`}>
           <SeasonYear />
         </div>
-        <p className="max-w-reading text-body-sm text-fg-muted break-keep">{seasonNotice.copy}</p>
+        <p className="max-w-180 text-body-sm text-fg-muted break-keep">{seasonNotice.copy}</p>
       </div>
     </section>
   );

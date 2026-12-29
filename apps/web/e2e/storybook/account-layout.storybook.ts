@@ -1,10 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { accountMenuCopy } from '@/screens/account/model/accountCopy';
 import { deleteCopy } from '@/screens/account/model/deleteCopy';
+import { nicknameCopy } from '@/screens/settings/model/settingsCopy';
 import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 
 // The account frame's layout across the screens a signed-in member moves between (Owner 2026-12-14 visual
 // review): the logo of the bar on top stays where it is from the arrival screen and the screen after leaving to the
-// account pages at every width, the arrival screen's revision band keeps each line on one line from lg, and on a
+// account pages and the exception screens at every width, the settings' menu and the title stand still from page to page
+// (Owner 2026-12-28), the arrival screen's revision band keeps each line on one line from lg, and on a
 // laptop's short screen the leave button, off in the season, is on the first screen. No class name or markup inside a
 // line is pinned: a line is a link of the band, and one line tall holds all its words together.
 async function openStory(page: Page, id: string) {
@@ -18,6 +21,8 @@ const BAR_STORIES = [
   'account-page-delete--done',
   'account-page-password-change--dark',
   'account-page-delete--dark',
+  'exception-page-not-found--dark',
+  'exception-page-route-error--dark',
 ];
 
 for (const viewport of [
@@ -45,6 +50,35 @@ for (const viewport of [
     const accountPage = lefts['account-page-password-change--dark'];
     for (const id of BAR_STORIES)
       expect(lefts[id], `${id} at ${viewport.width}px`).toBe(accountPage);
+  });
+}
+
+// The settings' pages beside the menu from lg, and the same pages under the way up below it. The hub has no way up.
+const MENU_STORIES = [
+  'account-page-password-change--dark',
+  'settings-page-recovery-email--registered',
+  'account-page-devices--dark',
+  'settings-page-about--default',
+  'account-page-delete--dark',
+];
+
+for (const width of [390, 768, 1024, 1280]) {
+  test(`the menu and the title stand at one place on the settings' pages at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const beside = width >= 1024;
+    const placeOf = async (id: string) => {
+      await openStory(page, id);
+      const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+      const menu = page.getByRole('navigation', { name: accountMenuCopy.name });
+      await expect(menu).toHaveCount(beside ? 1 : 0);
+      const list = beside ? await menu.boundingBox() : null;
+      return [title!.x, title!.y, list?.x, list?.y].map((at) => at && Math.round(at));
+    };
+    const place = await placeOf(MENU_STORIES[0]!);
+    for (const id of [...MENU_STORIES, ...(beside ? ['settings-page-hub--default'] : [])])
+      expect(await placeOf(id), id).toEqual(place);
   });
 }
 
@@ -171,3 +205,26 @@ test('each reason and answer of the question before leaving can be read at 320×
   await page.mouse.wheel(0, -1000);
   await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
 });
+
+// The large words on a line have no box to ring: the line's color says the focus, and a second line under it does where
+// the line is already in the danger color. In forced colors every edge has one color, so there an outline says it.
+for (const id of ['settings-page-nickname--typed', 'settings-page-nickname--taken']) {
+  test(`the keyboard's place shows on the line of ${id}`, async ({ page }) => {
+    await openStory(page, id);
+    const field = page.getByRole('textbox', { name: nicknameCopy.label });
+    const look = () =>
+      field.evaluate((element) => {
+        const { outlineStyle, outlineWidth, borderBottomColor, boxShadow } =
+          getComputedStyle(element);
+        return { outlineStyle, outlineWidth, borderBottomColor, boxShadow };
+      });
+    const idle = await look();
+    await field.focus();
+    await expect.poll(look).not.toEqual(idle);
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    const { outlineStyle, outlineWidth } = await look();
+    expect(outlineStyle).toBe('solid');
+    expect(parseFloat(outlineWidth)).toBeGreaterThanOrEqual(2);
+  });
+}

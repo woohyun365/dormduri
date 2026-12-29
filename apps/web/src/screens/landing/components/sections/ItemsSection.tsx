@@ -23,7 +23,7 @@ export function ItemsSection() {
         className="flex flex-col justify-center overflow-hidden py-section film-cards:sticky film-cards:top-0 film-cards:h-svh film-cards:pt-16 film-cards:pb-0"
       >
         <div className={`${container} text-center film-cards:sr-only`}>
-          <p className="mx-auto max-w-reading text-body-sm text-fg-muted break-keep">
+          <p className="mx-auto max-w-180 text-body-sm text-fg-muted break-keep">
             {luckStatement.body}
           </p>
         </div>

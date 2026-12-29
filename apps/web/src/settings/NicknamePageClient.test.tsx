@@ -32,7 +32,7 @@ const CHECK = 'POST /api/users/me/nickname/check';
 const available = ok({ result: 'AVAILABLE' });
 const noOp = { attempted: false, changed: false, noOpReason: null };
 
-const field = () => screen.getByRole('textbox', { name: '새 닉네임' });
+const field = () => screen.getByRole('textbox', { name: '닉네임' });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
 const dialog = () => screen.getByRole('alertdialog', { name: '닉네임을 바꿀까요?' });
@@ -41,16 +41,18 @@ const confirm = () => fireEvent.click(within(dialog()).getByRole('button', { nam
 async function open(replies: Parameters<typeof stubBff>[0]) {
   const calls = stubBff(replies);
   render(<NicknamePageClient />);
-  await screen.findByText('곰두리');
+  // The member is read: the form holds the nickname now, or the page says why it is held.
+  await vi.waitFor(() =>
+    expect(screen.queryByDisplayValue('곰두리') ?? screen.queryByText('곰두리')).not.toBeNull(),
+  );
   return calls;
 }
 
-/** Up to the open question: typed, checked, '바꾸기'. */
+/** Up to the open question: typed, and '바꾸기', which checks it first. */
 async function ask(value = '감자두리') {
   type(value);
-  press('중복 확인');
-  await screen.findByRole('button', { name: '확인 완료' });
   press('바꾸기');
+  await screen.findByRole('alertdialog');
 }
 
 // The nickname change (/me/nickname): the check before the question, the save, and what each refusal leaves.
@@ -62,14 +64,14 @@ describe('NicknamePageClient', () => {
     const calls = await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [available] });
 
     type('곰');
-    press('중복 확인');
+    press('바꾸기');
     expect(field()).toHaveAccessibleDescription(/2~8자를 써 주세요/);
     expect(field()).toHaveFocus();
     expect(calls).toHaveLength(1);
 
     type('감자두리');
-    press('중복 확인');
-    expect(await screen.findByRole('button', { name: '확인 완료' })).toBeInTheDocument();
+    press('바꾸기');
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(calls[1]).toEqual({ call: CHECK, body: { nickname: '감자두리' } });
   });
 
@@ -83,16 +85,14 @@ describe('NicknamePageClient', () => {
       await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [ok({ result: 'REJECTED', reason })] });
 
       type('감자두리');
-      press('중복 확인');
+      screen.getByRole('button', { name: '바꾸기' }).focus();
+      press('바꾸기');
 
       await vi.waitFor(() =>
         expect(field()).toHaveAccessibleDescription(expect.stringContaining(words)),
       );
       await vi.waitFor(() => expect(field()).toHaveFocus());
-      screen.getByRole('button', { name: '바꾸기' }).focus();
-      press('바꾸기');
       expect(screen.queryByRole('alertdialog')).toBeNull();
-      expect(field()).toHaveFocus();
     },
   );
 
@@ -104,29 +104,49 @@ describe('NicknamePageClient', () => {
     });
 
     type('감자두리');
-    press('중복 확인');
+    press('바꾸기');
     type('감자바우');
     answer(available);
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(screen.queryByRole('button', { name: '확인 완료' })).toBeNull();
-    press('바꾸기');
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(field()).toHaveAccessibleDescription(/중복 확인을 완료해 주세요/);
-    expect(field()).toHaveFocus();
+    expect(field()).toHaveValue('감자바우');
   });
 
-  it('asks for the check again after a checked nickname is typed over', async () => {
-    await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [available] });
+  it('shows on the button that the check runs and takes no second press meanwhile', async () => {
+    let answer = (_reply: ReturnType<typeof ok>) => {};
+    const calls = await open({
+      [ME]: [ok(makeCurrentUser())],
+      [CHECK]: [new Promise((resolve) => (answer = resolve))],
+    });
+    const submit = screen.getByRole('button', { name: '바꾸기' });
+
     type('감자두리');
-    press('중복 확인');
-    await screen.findByRole('button', { name: '확인 완료' });
-
-    type('감자바우');
-
-    expect(field()).toHaveAccessibleDescription(/다시 확인해 주세요/);
     press('바꾸기');
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    press('바꾸기');
+    answer(available);
+
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(submit).not.toHaveAttribute('aria-disabled');
+    expect(calls.filter(({ call }) => call === CHECK)).toHaveLength(1);
+  });
+
+  it('checks again the nickname typed after a question was put away', async () => {
+    const calls = await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [available, available] });
+    await ask();
+    fireEvent.click(within(dialog()).getByRole('button', { name: '취소' }));
+    await ask('감자바우');
+
+    expect(calls.at(-1)).toEqual({ call: CHECK, body: { nickname: '감자바우' } });
+    expect(dialog()).toHaveTextContent("'감자바우'로");
+  });
+
+  it('empties the field and keeps the focus in it', async () => {
+    await open({ [ME]: [ok(makeCurrentUser())] });
+    press('닉네임 지우기');
+    expect(field()).toHaveValue('');
+    expect(field()).toHaveFocus();
   });
 
   it.each([
@@ -135,11 +155,12 @@ describe('NicknamePageClient', () => {
   ])('says a check that %s could not be made and takes another try', async (_name, reply) => {
     await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [reply, available] });
     type('감자두리');
-    press('중복 확인');
+    press('바꾸기');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('닉네임을 확인하지 못했어요');
-    press('중복 확인');
-    expect(await screen.findByRole('button', { name: '확인 완료' })).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    press('바꾸기');
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('saves only after the question, shows the new nickname and moves the focus to the title', async () => {
@@ -184,7 +205,7 @@ describe('NicknamePageClient', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: '취소' }));
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(screen.getByRole('button', { name: '확인 완료' })).toBeInTheDocument();
+    expect(field()).toHaveValue('감자두리');
     expect(calls.some(({ call }) => call === SAVE)).toBe(false);
   });
 

@@ -4,7 +4,7 @@ export { Callout, CalloutSkeleton, FormMessage, type CalloutTone } from './Callo
 export { Checkbox } from './Checkbox';
 export { ChoiceGroup, type Choice } from './ChoiceGroup';
 export { FieldError } from './FieldError';
-export { FormField } from './FormField';
+export { FormField, type FieldLook } from './FormField';
 export { NewPasswordFields, type NewPasswordField } from './NewPasswordFields';
 export { PasswordRules } from './PasswordRules';
 export { Select } from './Select';

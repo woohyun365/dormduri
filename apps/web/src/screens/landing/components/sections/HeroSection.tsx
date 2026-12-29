@@ -46,7 +46,7 @@ export function HeroSection() {
             </span>
           </span>
         </h1>
-        <p className="max-w-reading text-body-sm text-fg-muted break-keep text-pretty">
+        <p className="max-w-180 text-body-sm text-fg-muted break-keep text-balance">
           {landingCopy.body}
         </p>
         {/* The question box, the sign-up action and the notices rise together, so nothing overlaps. */}

@@ -1,9 +1,9 @@
 import type { Route } from 'next';
 import type { MouseEventHandler, ReactNode } from 'react';
 import { HomeLink } from './HomeLink';
+import { serviceBarWidth } from './serviceBarWidth';
 
-/** The bar's one width, whatever the page under it is wide. The bands over and under the bar take it too. */
-export const serviceBarWidth = 'max-w-reading lg:max-w-246';
+export { serviceBarWidth };
 
 // The bar on top of the service's pages: the logo home on the left and, when the page gives them, the bar's links on
 // the right (entry B of the arrival screen: notifications and the help center, as on the right of a service's header).

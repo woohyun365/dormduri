@@ -1,10 +1,6 @@
 import { notificationKindLines } from '@web/screens/notifications/model/notificationCopy';
 import { restrictedCopy, withdrawalCopy } from '@web/screens/safety/model/restrictedCopy';
-import {
-  appealCopy,
-  measureLabels,
-  measureReasonLabels,
-} from '@web/screens/safety/model/safetyCopy';
+import { appealCopy, measureReasonLabels } from '@web/screens/safety/model/safetyCopy';
 import {
   appealDecisionCopy,
   inquiryDetailCopy,
@@ -58,10 +54,10 @@ test('a suspended member appeals and gets back in without a new login', async ({
   await loginOnScreen(page, member);
   await expectRestricted(page, restrictedCopy.suspended.title);
   const main = page.getByRole('main');
-  await expect(main).toContainText(measureLabels.SUSPENSION);
+  await expect(main).toContainText(restrictedCopy.badge.suspended);
   await expect(main).toContainText(measureReasonLabels.SPAM_OR_AD);
-  await expect(main.getByText(restrictedCopy.end, { exact: true })).toBeVisible();
-  await expect(main).not.toContainText(restrictedCopy.noEnd);
+  await expect(main).toContainText(restrictedCopy.suspended.until);
+  await expect(main).not.toContainText(restrictedCopy.suspended.openEnded);
   for (const path of ['/main', servicePaths.notifications, servicePaths.settings]) {
     await page.goto(path);
     await expectRestricted(page, restrictedCopy.suspended.title);
@@ -193,8 +189,8 @@ test('a banned member reads the result of an appeal sent by mail', async ({
   const main = page.getByRole('main');
   // The measure is read after the title, and only then can an end be missing from it.
   await expect(main).toContainText(measureReasonLabels.SPAM_OR_AD);
-  await expect(main.getByText(measureLabels.PERMANENT_BAN, { exact: true })).toBeVisible();
-  await expect(main.getByText(restrictedCopy.end, { exact: true })).toHaveCount(0);
+  await expect(main.getByText(restrictedCopy.badge.banned, { exact: true })).toBeVisible();
+  await expect(main).not.toContainText(restrictedCopy.suspended.until);
 
   await operator.getByRole('button', { name: /^메일 이의 적기: 영구 정지/u }).click();
   const mailed = operator.getByRole('dialog', { name: '메일 이의 적기' });

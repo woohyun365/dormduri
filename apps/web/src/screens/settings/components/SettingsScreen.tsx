@@ -1,21 +1,22 @@
+import { AccountMenu } from '@/screens/account';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { secondaryButton } from '@/screens/ui/controls';
 import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
+import { PlainSection } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
 import { settingsCopy } from '../model/settingsCopy';
-import { settingsSections, type SettingsAccount } from '../model/settingsRows';
-import { SettingsRows, SettingsSectionHeading } from './SettingsItem';
+import { settingsRows, thisDeviceRows, type SettingsAccount } from '../model/settingsRows';
+import { SettingsRows } from './SettingsItem';
 
 export type LogoutState = 'idle' | 'pending' | 'failed';
 
-// The settings hub (/settings) the bar's gear opens (Owner 2026-12-16), one column as narrow as the account card at every
-// width: the account pages' rows that left the arrival card, the legal documents and the service's
-// information as sections of one list (the profile, the blocks and the data request are the member's
-// hub's), and logging out at the end. The box of the member's values is blank while either read runs, and the others stand
-// from the start; a read that failed says so above the sections, and every row still opens its page.
+// The settings hub (/settings) the bar's gear opens (Owner 2026-12-28). Below lg it is the list of the settings' pages:
+// the account's, the legal documents and the service's information, then logging out and leaving the service. From lg
+// the settings' menu holds that list, and the page is the menu's first: the account's own values, the device in use and logging out,
+// which is nowhere else in the settings. A group with the member's values is blank while they are read, and the others
+// stand from the start; a read that failed says so above them, and every row still opens its page.
 export function SettingsScreen({
   account,
   unreadCount = 0,
@@ -32,45 +33,74 @@ export function SettingsScreen({
   palette?: AuthPalette;
 }) {
   const ready = account.status === 'ready' ? account.value : null;
-  const recovery = ready?.recoveryEmail;
-  // Both reads fill one box, so it is read until both have answered.
-  const status = recovery === 'loading' ? recovery : phaseOf(account);
+  // The reads fill one list, so it is read until all have answered.
+  const status =
+    ready?.recoveryEmail === 'loading' || ready?.devices === 'loading'
+      ? 'loading'
+      : phaseOf(account);
   const first = useFirstReading(status === 'loading');
   const pending = logout === 'pending';
+  const shown = account.status === 'loading' ? 'reading' : ready;
+  const rows = settingsRows(shown);
+  const thisDevice = thisDeviceRows(shown);
+  const read = [...rows.values, ...rows.pages, ...thisDevice];
   return (
     <ServicePage
-      layout="single"
+      layout="side"
+      menu={<AccountMenu current="account" />}
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
-      title={settingsCopy.title}
+      title={
+        <>
+          <span className="lg:hidden">{settingsCopy.title}</span>
+          <span className="hidden lg:inline">{settingsCopy.menuTitle}</span>
+        </>
+      }
     >
       <LoadStatus status={status} copy={settingsCopy.load} onRetry={onRetry} />
-      {settingsSections(account.status === 'loading' ? 'reading' : ready).map((section) => (
-        <section
-          key={section.key}
-          aria-labelledby={`settings-${section.key}`}
-          className="flex flex-col gap-2"
+      <div>
+        <PlainSection
+          id="settings-account"
+          title={settingsCopy.sections.account}
+          titleHidden="beside-menu"
         >
-          <SettingsSectionHeading id={`settings-${section.key}`}>
-            {section.heading}
-          </SettingsSectionHeading>
-          <SettingsRows rows={section.rows} first={first} />
-        </section>
-      ))}
-      <div className="flex flex-col gap-3 pt-2">
-        {logout === 'failed' ? <FormMessage>{settingsCopy.logoutFailed}</FormMessage> : null}
-        <button
-          type="button"
-          onClick={pending ? undefined : onLogout}
-          aria-disabled={pending ? 'true' : undefined}
-          className={`${secondaryButton} w-full`}
-        >
-          {settingsCopy.logout}
-        </button>
-        <p role="status" className="sr-only">
-          {pending ? settingsCopy.loggingOut : ''}
-        </p>
+          <SettingsRows rows={rows.values} readWith={read} first={first} valueTone="beside-menu" />
+          {thisDevice.length > 0 ? (
+            <div className="hidden lg:block">
+              <SettingsRows rows={thisDevice} readWith={read} first={first} />
+            </div>
+          ) : null}
+          <div className="lg:hidden">
+            <SettingsRows rows={rows.pages} readWith={read} first={first} valueTone="quiet" />
+          </div>
+        </PlainSection>
+        <div className="border-t border-stroke-subtle pt-6 pb-4 lg:hidden">
+          <PlainSection id="settings-info" title={settingsCopy.sections.info}>
+            <SettingsRows rows={rows.info} />
+          </PlainSection>
+        </div>
+        <div className="flex flex-col border-t border-stroke-subtle pt-6">
+          {logout === 'failed' ? (
+            <div className="pb-3">
+              <FormMessage>{settingsCopy.logoutFailed}</FormMessage>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={pending ? undefined : onLogout}
+            aria-disabled={pending ? 'true' : undefined}
+            className="flex min-h-15 items-center rounded-control text-left text-body font-medium focus-visible:focus-ring aria-disabled:text-fg-muted lg:min-h-target-primary lg:self-start lg:rounded-panel lg:border lg:border-transparent lg:bg-control-fill lg:px-6 lg:font-bold"
+          >
+            {settingsCopy.logout}
+          </button>
+          <p role="status" className="sr-only">
+            {pending ? settingsCopy.loggingOut : ''}
+          </p>
+          <div className="lg:hidden">
+            <SettingsRows rows={rows.leave} />
+          </div>
+        </div>
       </div>
     </ServicePage>
   );

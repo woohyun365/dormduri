@@ -19,6 +19,12 @@ vi.mock('next/image', () => ({
   }),
 }));
 
+const four = [1, 2, 3, 4].map((day) => ({
+  id: `n${day}`,
+  title: `공지 ${day}`,
+  publishedAt: `12월 ${day}일`,
+}));
+
 function CloseBand() {
   return (
     <button type="button" onClick={useFocusPageTitle()}>
@@ -49,35 +55,53 @@ describe('ArrivalScreen', () => {
     expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
 
-  // Owner 2026-12-12: the move-in picture framed on top of the card, decoration painted dark in both palettes, with
-  // the words on the card's own surface following the given palette.
-  it('frames the move-in picture over the words, dark in either palette', () => {
+  // Owner 2026-12-28: the move-in picture large, with no card around it or the words, decoration painted dark in both
+  // palettes; the words follow the given palette.
+  it('draws the move-in picture beside the words, dark in either palette', () => {
     const { container } = render(<ArrivalScreen palette="light" />);
 
-    const card = container.querySelector('main > section');
-    const frame = card?.querySelector('[data-palette="dark"]');
-    expect(frame?.querySelector('img')).toHaveAttribute('alt', '');
+    const picture = container.querySelector('main [data-palette="dark"]');
+    expect(picture?.querySelector('img')).toHaveAttribute('alt', '');
     // Drawn with the words, not a frame after them (fe.ds.picture-with-words).
-    expect(frame?.querySelector('img')).toHaveAttribute('decoding', 'sync');
-    expect(frame).not.toHaveTextContent(arrivalCopy.title);
-    expect(card).not.toHaveAttribute('data-palette');
-    expect(card).toHaveTextContent(arrivalCopy.title);
+    expect(picture?.querySelector('img')).toHaveAttribute('decoding', 'sync');
+    expect(picture).not.toHaveTextContent(arrivalCopy.title);
+    expect(screen.getByRole('main')).toHaveTextContent(arrivalCopy.title);
   });
 
-  // Owner 2026-12-16: the card holds the notices, and the bar opens the rest; the settings hub holds the account pages.
-  it('opens the notices from the card and the other service pages from the bar', () => {
-    const { container } = render(<ArrivalScreen unreadCount={3} />);
+  // Owner 2026-12-28: the three newest notices, each to its own page, and the way to all of them; the bar opens the rest.
+  it('opens the three newest notices and all of them, and the other service pages from the bar', () => {
+    const { container } = render(<ArrivalScreen unreadCount={3} notices={four} />);
 
-    const main = screen.getByRole('main');
+    expect(screen.getByRole('heading', { level: 2, name: '공지' })).toBeInTheDocument();
+    const notices = screen.getByRole('main');
     expect(
-      within(main)
+      within(notices)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/notices']);
+    ).toEqual(['/notices', '/notices/n1', '/notices/n2', '/notices/n3']);
+    expect(within(notices).getByRole('link', { name: arrivalCopy.allNotices })).toHaveTextContent(
+      arrivalCopy.all,
+    );
+    expect(within(notices).getByRole('link', { name: /공지 1/ })).toHaveTextContent('12월 1일');
     expect(
       [...container.querySelectorAll('header a')].map((link) => link.getAttribute('href')),
     ).toEqual([AUTH_ARRIVAL_PATH, '/notifications', '/support', '/me', '/settings']);
     expect(screen.getByRole('link', { name: '알림, 안 읽은 알림 3개' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['there is none', []],
+    ['they are read', null],
+    ['they could not be read', undefined],
+  ])('keeps only the way to all the notices while %s', (_, notices) => {
+    render(<ArrivalScreen notices={notices} />);
+
+    expect(
+      within(screen.getByRole('main'))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/notices']);
+    expect(within(screen.getByRole('main')).queryByRole('listitem')).toBeNull();
   });
 
   // The revision line of the landing above the bar when a public document has a version announced, none

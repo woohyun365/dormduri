@@ -31,7 +31,7 @@ export function Spot({ className }: { className: string }) {
 /** A button's box with its words still blank. */
 export function ButtonBar({ of }: { of: string }) {
   return (
-    <div className="flex min-h-target-primary items-center justify-center rounded-control border border-stroke-subtle bg-layer-default text-body font-medium">
+    <div className="flex min-h-control items-center justify-center rounded-control border border-stroke-subtle bg-layer-default text-body font-medium">
       <WordsBar of={of} />
     </div>
   );

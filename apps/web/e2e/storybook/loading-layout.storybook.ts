@@ -49,7 +49,7 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     ready: [
       'settings-page-profile--open',
       ['settings-page-profile--registered', 22],
-      'settings-page-profile--after-registration',
+      ['settings-page-profile--after-registration', 63],
     ],
   },
   {
@@ -91,16 +91,16 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
   {
     loading: 'safety-page-restricted--loading',
     ready: [
-      ['safety-page-restricted--suspended', 22],
-      ['safety-page-restricted--with-others', 160],
-      ['safety-page-restricted--from-appeal', 57],
+      ['safety-page-restricted--suspended', 26],
+      ['safety-page-restricted--with-others', 171],
+      ['safety-page-restricted--from-appeal', 65],
     ],
   },
   {
     loading: 'safety-page-restricted--checking',
     ready: [
-      ['safety-page-restricted--suspended', 56],
-      ['safety-page-restricted--banned', 55],
+      ['safety-page-restricted--suspended', 62],
+      ['safety-page-restricted--banned', 62],
     ],
   },
   {

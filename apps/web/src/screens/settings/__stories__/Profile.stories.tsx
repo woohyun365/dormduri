@@ -4,8 +4,7 @@ import '@/styles/authFont';
 import { ProfileScreen } from '../components/ProfileScreen';
 import type { ProfileAccount } from '../model/profileRows';
 
-// The member's own profile (Owner 2026-12-16), the account-level values and where the season
-// profile lives.
+// The member's own profile (Owner 2026-12-16): the account-level values as rows of a name and its value.
 const account: ProfileAccount = {
   nickname: '새벽의룸메',
   nicknameLock: { kind: 'open' },
@@ -26,7 +25,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '내 프로필(`/me/profile`). 표시 이름(닉네임, 변경 page로)과 학교·기본 정보(캠퍼스·성별은 고객센터 문의, 단과대·출생연도는 정책이 허용할 때 정정 page로)를 두고, 시즌 프로필은 시즌 화면에서 쓴다는 안내를 둡니다.',
+          '내 프로필(`/me/profile`). 이름과 값의 줄로 표시 이름(닉네임, 변경 page로)과 학교 정보(단과대·출생연도는 정책이 허용할 때 정정 page로)를 둡니다. 캠퍼스와 성별은 고객센터로 문의한다는 한 줄이 아래에 있습니다.',
       },
     },
   },

@@ -3,7 +3,7 @@ import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { NicknameScreen } from '../components/NicknameScreen';
 
-// The nickname change with its own check and one question before it (Owner 2026-12-16).
+// The nickname change: the check runs with '바꾸기', and one question stands before it (Owner 2026-12-28).
 const meta = {
   title: 'Settings/Page/Nickname',
   component: NicknameScreen,
@@ -13,17 +13,16 @@ const meta = {
     docs: {
       description: {
         component:
-          '닉네임 변경(`/me/nickname`). 지금 닉네임, 새 닉네임 칸 옆 중복 확인(가입과 같은 방식), 30일 규칙, 바꾸기 단추. 바꾸기는 확인을 통과한 닉네임만 받고, 새 닉네임과 30일 제한을 한 번 더 묻는 창을 연 뒤에 바꿉니다. 30일이 지나지 않았거나 시즌 등록 중이면 form 대신 이유와 날짜를 둡니다.',
+          '닉네임 변경(`/me/nickname`). 지금 닉네임이 칸 하나에 크게 있고 그 자리에서 고칩니다. 바꾸기가 중복 확인을 함께 하고, 통과하면 30일 제한을 한 번 더 묻는 창을 연 뒤에 바꿉니다. 거절은 칸 바로 아래에 있습니다. 30일이 지나지 않았거나 시즌 등록 중이면 고치는 칸 대신 이유와 날짜를 둡니다. 휴대전화에서는 단추가 화면 아래에 있습니다.',
       },
     },
   },
   args: {
     member: { status: 'ready', value: { nickname: '새벽의룸메', lock: { kind: 'open' } } },
-    value: '',
+    value: '새벽의룸메',
     check: { status: 'unchecked' },
     submit: { status: 'idle' },
     onChange: fn(),
-    onCheck: fn(),
     onSubmit: fn(),
     onConfirm: fn(),
     onCancel: fn(),
@@ -37,27 +36,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const typed = { value: '아침형인간' } as const;
-const passed = { ...typed, check: { status: 'available' } } as const;
 
-export const Empty: Story = { name: '빈 칸' };
-export const EmptyLight: Story = { name: '빈 칸 · light', args: { palette: 'light' } };
+export const Default: Story = { name: '기본' };
+export const DefaultLight: Story = { name: '기본 · light', args: { palette: 'light' } };
+export const Emptied: Story = { name: '지움', args: { value: '' } };
 export const Typed: Story = { name: '입력함', args: typed };
 export const Checking: Story = {
   name: '확인 중',
   args: { ...typed, check: { status: 'checking' } },
-};
-export const Available: Story = { name: '사용할 수 있음', args: passed };
-export const AvailableLight: Story = {
-  name: '사용할 수 있음 · light',
-  args: { ...passed, palette: 'light' },
-};
-export const Edited: Story = {
-  name: '확인 뒤 고침',
-  args: { value: '아침형인간2', check: { status: 'edited' } },
-};
-export const Required: Story = {
-  name: '확인 전에 바꾸기',
-  args: { ...typed, check: { status: 'required' } },
 };
 export const Format: Story = {
   name: '형식 오류',
@@ -81,19 +67,19 @@ export const CheckFailed: Story = {
 };
 export const Confirm: Story = {
   name: '바꿀지 묻는 창',
-  args: { ...passed, submit: { status: 'confirming' } },
+  args: { ...typed, submit: { status: 'confirming' } },
 };
 export const ConfirmLight: Story = {
   name: '바꿀지 묻는 창 · light',
-  args: { ...passed, submit: { status: 'confirming' }, palette: 'light' },
+  args: { ...typed, submit: { status: 'confirming' }, palette: 'light' },
 };
 export const Saving: Story = {
   name: '바꾸는 중',
-  args: { ...passed, submit: { status: 'saving' } },
+  args: { ...typed, submit: { status: 'saving' } },
 };
 export const Failed: Story = {
   name: '바꾸지 못함',
-  args: { ...passed, submit: { status: 'failed' } },
+  args: { ...typed, submit: { status: 'failed' } },
 };
 export const Saved: Story = {
   name: '바꿈',

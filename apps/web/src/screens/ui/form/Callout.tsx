@@ -60,7 +60,7 @@ export function Callout({
   focusRef?: Ref<HTMLDivElement>;
 }) {
   const { box, icon: Icon, iconTone } = look[tone];
-  // The lines start beside the icon even inside a centered card (the picture card of the arrival screen).
+  // The lines start beside the icon even inside centered words.
   return (
     <div
       id={id}

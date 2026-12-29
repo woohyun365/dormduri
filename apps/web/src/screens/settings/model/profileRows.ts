@@ -55,7 +55,7 @@ function blockNote(block: AcademicEditBlock): string {
 }
 
 // The page's sections: the name others see (the nickname, its own page), then the school and basic values. Campus
-// changes only on the operator's side (PM-R32) and gender has no page to change it, so both point to the help center;
+// changes only on the operator's side (PM-R32) and gender has no page to change it, which the page says under the rows;
 // college and birth year open their correction page while the
 // policy allows it (PM-R50~R54) and otherwise say why not. The season profile is not here (Owner 2026-12-16). While the
 // account is read the values and what depends on them are null, and after that failed (null) they are left out: the
@@ -90,13 +90,11 @@ export function profileSections(
           key: 'campus',
           label: rows.campus,
           value: read((values) => values.campus),
-          note: notes.askSupport,
         },
         {
           key: 'gender',
           label: rows.gender,
           value: read((values) => values.gender),
-          note: notes.askSupport,
         },
         {
           key: 'college',
@@ -113,10 +111,7 @@ export function profileSections(
           label: rows.birthYear,
           href: member?.birthYearBlock ? undefined : mePaths.birthYear,
           value: read((values) => birthYearText(values.birthYear)),
-          note: read(({ birthYearBlock }) =>
-            birthYearBlock ? blockNote(birthYearBlock) : notes.birthYearOpen,
-          ),
-          usualNote: notes.birthYearOpen,
+          note: member?.birthYearBlock ? blockNote(member.birthYearBlock) : undefined,
         },
       ],
     },

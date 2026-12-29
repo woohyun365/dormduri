@@ -1,6 +1,7 @@
 import { setTimeout } from 'node:timers/promises';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { connectionCopy } from '@/screens/ui/model/connectionCopy';
+import { nicknameCopy } from '@/screens/settings/model/settingsCopy';
 import { mePaths } from '@/screens/settings/model/settingsPaths';
 import { activityCopy } from '@/screens/ui/model/activityCopy';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
@@ -51,8 +52,9 @@ const memberName = (page: Page) => page.getByText(nickname).filter({ visible: tr
 
 test('연결이 잠시 끊겨도 화면이 그대로 있고 스스로 이어진다', async ({ page }) => {
   await connectionGoneFor(page, 2_000);
+  const asked = page.waitForRequest(RESOLVE);
   await page.goto(mePaths.hub);
-  await page.waitForRequest(RESOLVE);
+  await asked;
   await setTimeout(1_000);
   await expect(lostScreen(page)).toHaveCount(0);
   await expect(memberName(page)).toBeVisible();
@@ -60,8 +62,9 @@ test('연결이 잠시 끊겨도 화면이 그대로 있고 스스로 이어진�
 
 test('확인이 오래 걸려도 화면이 그대로 있다', async ({ page }) => {
   await checksTake(page, 4_500);
+  const asked = page.waitForRequest(RESOLVE);
   await page.goto(mePaths.hub);
-  await page.waitForRequest(RESOLVE);
+  await asked;
   await setTimeout(3_500);
   await expect(lostScreen(page)).toHaveCount(0);
   await expect(memberName(page)).toBeVisible();
@@ -106,10 +109,31 @@ test('낮은 창에서 알림 창을 열어도 안내가 창의 마지막 줄을
   await expect(page).toHaveURL(servicePaths.notifications);
 });
 
+test('휴대전화에서 화면 아래에 선 단추를 안내가 가리지 않는다', async ({ page, isMobile }) => {
+  test.skip(!isMobile, '단추가 화면 아래에 서는 것은 휴대전화뿐이다');
+  await page.route(RESOLVE, signedIn);
+  await page.goto(mePaths.hub);
+  await expect(memberName(page)).toBeVisible();
+  // The page opens with the values read a moment ago, and its own read gets no answer.
+  await page.route('**/api/users/me', (route) => route.abort('connectionfailed'));
+  for (const path of [mePaths.profile, mePaths.nickname]) {
+    await page.locator(`a[href="${path}"]`).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(path);
+  }
+  await expect(notice(page)).toBeVisible();
+
+  const submit = (await page.getByRole('button', { name: nicknameCopy.submit }).boundingBox())!;
+  // It stands at the bottom of the screen here, or the check sees nothing.
+  expect(submit.y + submit.height).toBeGreaterThan(page.viewportSize()!.height - 40);
+  const pill = (await page.locator('.notice > div').boundingBox())!;
+  expect(pill.y + pill.height).toBeLessThanOrEqual(submit.y);
+});
+
 test('기다림이 길어지면 안내가 뜨고, 연결되면 화면을 바꾸지 않고 사라진다', async ({ page }) => {
   await connectionGoneFor(page, 7_000);
+  const asked = page.waitForRequest(RESOLVE);
   await page.goto(mePaths.hub);
-  await page.waitForRequest(RESOLVE);
+  await asked;
   await expect(notice(page)).toBeVisible();
   await expect(memberName(page)).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('online')));

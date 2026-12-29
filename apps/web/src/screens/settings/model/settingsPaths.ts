@@ -4,8 +4,7 @@ import { servicePaths } from '../../ui/model/servicePaths';
 // in accountPaths.
 export const settingsPaths = {
   hub: servicePaths.settings,
-  about: '/settings/about',
-  licenses: '/settings/about/licenses',
+  about: servicePaths.about,
 } as const;
 
 // The member's own hub and the profile pages it opens (Owner 2026-12-16): the bar's person icon is the one way in

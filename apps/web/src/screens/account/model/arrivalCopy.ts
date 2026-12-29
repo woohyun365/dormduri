@@ -4,4 +4,7 @@
 export const arrivalCopy = {
   title: '서비스 준비 중이에요',
   description: '첫 시작까지 잠시만 기다려 주세요.',
+  /** The link to every notice; a screen reader hears of what. */
+  all: '모두 보기',
+  allNotices: '공지 모두 보기',
 } as const;

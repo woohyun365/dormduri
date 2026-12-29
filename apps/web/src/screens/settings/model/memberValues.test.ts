@@ -10,6 +10,8 @@ import {
   toSettingsAccount,
 } from './memberValues';
 import { profileSections } from './profileRows';
+import { settingsCopy } from './settingsCopy';
+import { settingsRows, thisDeviceRows } from './settingsRows';
 
 // What the pages say about the member, from the values GET /api/users/me answers.
 describe('member values', () => {
@@ -77,6 +79,28 @@ describe('member values', () => {
       birthYearBlock: null,
     });
     expect(collegeName('SAMCHEOK', 'CHUNCHEON_IT')).toBe('CHUNCHEON_IT');
+  });
+
+  it('counts the devices, names the one in use and leaves them out of the hub when they were not read', () => {
+    const device = (id: string, deviceName: string, current: boolean) => ({
+      id,
+      clientKind: 'WEB' as const,
+      deviceName,
+      createdAt: '2026-12-01T03:00:00.000Z',
+      lastUsedAt: '2026-12-01T03:00:00.000Z',
+      current,
+    });
+    const devices = [device('a', 'Safari · iOS', false), device('b', 'Chrome · macOS', true)];
+    const read = toSettingsAccount(makeCurrentUser(), undefined, devices);
+
+    expect(read.devices).toEqual({ count: 2, current: 'Chrome · macOS' });
+    expect(thisDeviceRows(read).map(({ value }) => value)).toEqual(['Chrome · macOS']);
+    expect(settingsRows(read).pages.at(-1)?.value).toBe(settingsCopy.values.devices(2));
+
+    const failed = toSettingsAccount(makeCurrentUser());
+    expect(thisDeviceRows(failed)).toEqual([]);
+    expect(settingsRows(failed).pages.at(-1)).toMatchObject({ value: undefined });
+    expect(thisDeviceRows('reading').map(({ value }) => value)).toEqual([null]);
   });
 
   it('opens a correction from the profile only while nothing holds the value', () => {

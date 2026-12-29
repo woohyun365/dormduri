@@ -29,12 +29,12 @@
               "hex": "#b0b5c9"
             }
           },
-          "320": {
+          "340": {
             "$value": {
               "colorSpace": "srgb",
-              "components": [0.6275, 0.651, 0.7373],
+              "components": [0.5098, 0.5373, 0.6314],
               "alpha": 1,
-              "hex": "#a0a6bc"
+              "hex": "#8289a1"
             }
           },
           "350": {
@@ -364,7 +364,10 @@
       "$value": "{primitive.color.dark.night.820}"
     },
     "fg-placeholder": {
-      "$value": "{primitive.color.dark.night.320}"
+      "$value": "{primitive.color.dark.night.340}"
+    },
+    "control-fill": {
+      "$value": "{primitive.color.dark.night.900}"
     },
     "window-close": {
       "$value": "{primitive.color.dark.red.300}"

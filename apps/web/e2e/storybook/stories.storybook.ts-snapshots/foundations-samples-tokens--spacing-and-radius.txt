@@ -3,7 +3,7 @@ spacing-gutter: 20px
 spacing-section: 40px
 spacing-section-desktop: 64px
 container-page: 1152px
-container-reading: 720px
+container-reading: 640px
 radius-input: 4px
 radius-control: 8px
 radius-panel: 12px

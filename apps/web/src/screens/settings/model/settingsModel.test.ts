@@ -4,7 +4,7 @@ import { informalSentences } from '@/screens/ui/test-support/userCopyChecks';
 import { buildVersion } from './buildVersion';
 import { meRows } from './meRows';
 import { aboutCopy, nicknameCopy, recoveryEmailCopy } from './settingsCopy';
-import { settingsSections } from './settingsRows';
+import { settingsRows, type SettingsRow } from './settingsRows';
 
 describe('buildVersion', () => {
   it('shows the first letters of the commit and words for a build of our own', () => {
@@ -27,22 +27,17 @@ describe('the member hub rows', () => {
 describe('the settings hub rows', () => {
   it('opens every page before the member is read and leaves only the value out', () => {
     const hrefs = (email: string | null) =>
-      settingsSections(email === null ? null : { email }).map((section) =>
-        section.rows.map((row) => row.href),
+      Object.values(settingsRows(email === null ? null : { email })).map((rows) =>
+        rows.map((row: SettingsRow) => row.href),
       );
     expect(hrefs(null)).toEqual([
-      [
-        undefined,
-        '/account/password',
-        '/settings/recovery-email',
-        '/account/devices',
-        '/account/delete',
-      ],
-      ['/terms', '/privacy'],
-      ['/settings/about'],
+      [undefined],
+      ['/account/password', '/settings/recovery-email', '/account/devices'],
+      ['/terms', '/privacy', '/settings/about'],
+      ['/account/delete'],
     ]);
     expect(hrefs('member@example.com')).toEqual(hrefs(null));
-    expect(settingsSections(null)[0]?.rows[0]?.value).toBeUndefined();
+    expect(settingsRows(null).values[0]?.value).toBeUndefined();
   });
 });
 

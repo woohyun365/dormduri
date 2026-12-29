@@ -10,10 +10,17 @@ import { withdrawalNotices } from '../../ui/model/withdrawalNotices';
 export const deleteCopy = {
   title: '탈퇴하기',
   factsTitle: '탈퇴하면 다음과 같이 처리합니다',
+  // What each line is about, and what the service does with it.
+  factNames: {
+    identity: '닉네임·프로필·생활 패턴',
+    chats: '주고받은 채팅',
+    records: '신고·분쟁 기록',
+    rejoin: '다시 가입할 때',
+  },
   facts: {
-    identity: withdrawalNotices.identity,
-    chats: "주고받은 채팅은 지우지 않으며, 상대에게는 '탈퇴한 사용자'로 표시됩니다.",
-    records: '신고·분쟁처럼 법령과 처리방침이 정한 사유가 있으면 필요한 기록을 따로 보관합니다.',
+    identity: '바로 알아볼 수 없게 처리합니다. 되돌릴 수 없습니다.',
+    chats: '지우지 않으며, 상대에게는 탈퇴한 사용자로 표시됩니다.',
+    records: '법령과 처리방침이 정한 사유가 있으면 따로 보관합니다.',
     rejoin: withdrawalNotices.rejoin,
   },
   seasonBlocked: {

@@ -15,6 +15,12 @@
   outline-offset: calc(var(--focus-ring-width) * -1);
 }
 
+/* The focus of a field drawn as one line whose line already has another color (danger): a second line right under it. A
+   forced color drops the shadow, so the field keeps an outline there (outline-hidden). */
+@utility focus-line {
+  box-shadow: 0 var(--focus-ring-width) 0 0 var(--band-focus-color, var(--color-stroke-focus));
+}
+
 /* A band whose surface can match stroke-focus (inverse, photo) sets the ring color for everything
    inside it. */
 @utility focus-on-inverse {
@@ -482,6 +488,13 @@
   /* Over the independent-service notice and the legal links: the height of that foot, two lines and the page's margin. */
   &[data-lifted] {
     bottom: 5.25rem;
+  }
+
+  /* Over the action that stands at the bottom of a phone (screens/ui/frame/BottomAction.tsx), where it is held there. */
+  body:has([data-bottom-action]) & {
+    @media (width < 48rem) and (height >= 37.5rem) {
+      bottom: 5.25rem;
+    }
   }
 
   /* Beside a picture panel, in the middle of the form's column, unless it would cover the column's last line there. */

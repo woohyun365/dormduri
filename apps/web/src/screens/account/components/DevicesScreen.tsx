@@ -3,21 +3,23 @@
 import type { AuthSessionDevice } from '@repo/account-contract';
 import { Monitor, Smartphone } from 'lucide-react';
 import { useEffect, useRef, type Ref } from 'react';
-import { dangerButton, primaryButton, secondaryButton } from '@/screens/ui/controls';
+import {
+  dangerButton,
+  quietButton,
+  secondaryAnswer,
+  tallPrimaryButton,
+  tallQuietButton,
+} from '@/screens/ui/controls';
 import { Bar, LoadAnnouncement, Skeleton, Spot } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
-import { FormColumn, formStack } from '@/screens/ui/frame';
+import { useFocusPageTitle } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { countOtherDevices, formatLastUsed, orderDevices, type DeviceList } from '../model/devices';
 import { devicesCopy } from '../model/devicesCopy';
-import { AccountFrame } from './AccountFrame';
-import { AccountMenu } from './AccountMenu';
+import { AccountFrame, accountForm } from './AccountFrame';
 
-const card = 'rounded-control border border-stroke-subtle bg-layer-default p-4';
-const cardTop = 'flex items-center gap-3';
-const cardIcon =
-  'flex size-10 shrink-0 items-center justify-center rounded-control bg-layer-floating text-fg-muted';
+const row = 'flex min-h-19 items-center gap-4';
 
 /** What the last logout from another device, or from every other device, left to say, over the list. */
 export type DevicesNotice =
@@ -53,7 +55,7 @@ export type DevicesScreenProps = {
 };
 
 // The devices signed in (frame K): this device first with its mark, then the others by their latest use, each
-// with its kind and last use in Korean time. Another device's login ends from its own row after a question in the row
+// with its kind as an icon and its last use in Korean time; a screen reader hears what the icon and the time say. Another device's login ends from its own row after a question in the row
 // (cancel, or log out in danger red: the other device has to log in again); this device ends by logging out, so it
 // has no button. Under the list, while another device is listed, every other device ends at once after the same kind of
 // question naming how many. The last logout's result stands over the list. Without the list the screen stops at
@@ -76,41 +78,42 @@ export function DevicesScreen({
   palette = 'auto',
 }: DevicesScreenProps) {
   const copy = devicesCopy;
-  const titleRef = useRef<HTMLHeadingElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
   useFocusRequest(focus, { notice: noticeRef });
 
   return (
     <AccountFrame
-      palette={palette}
-      back
-      menu={<AccountMenu current="devices" />}
+      current="devices"
+      title={copy.title}
+      // On a phone the list comes first (Owner 2026-12-28); a screen reader hears the line there too.
+      description={<span className="max-lg:sr-only">{copy.description}</span>}
       unreadCount={unreadCount}
+      palette={palette}
     >
-      <FormColumn titleRef={titleRef} title={copy.title} description={copy.description}>
-        <LoadAnnouncement
-          status={list.status}
-          words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
-        />
-        {list.status === 'ready' ? (
-          <div className={formStack}>
-            {notice ? <Notice notice={notice} focusRef={noticeRef} /> : null}
-            <ul aria-label={copy.listName} className="flex flex-col gap-3">
-              {orderDevices(list.devices).map((device) => (
-                <DeviceRow
-                  key={device.id}
-                  device={device}
-                  now={now}
-                  confirming={confirming === device.id}
-                  ending={ending === device.id}
-                  busy={othersQuestion === 'ending'}
-                  onAsk={() => onAsk(device.id)}
-                  onCancel={onCancel}
-                  onConfirm={() => onConfirm(device.id)}
-                />
-              ))}
-            </ul>
-            {countOtherDevices(list.devices) > 0 ? (
+      <LoadAnnouncement
+        status={list.status}
+        words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
+      />
+      {list.status === 'ready' ? (
+        <div className="flex flex-col gap-4">
+          {notice ? <Notice notice={notice} focusRef={noticeRef} /> : null}
+          <ul aria-label={copy.listName} className="flex flex-col">
+            {orderDevices(list.devices).map((device) => (
+              <DeviceRow
+                key={device.id}
+                device={device}
+                now={now}
+                confirming={confirming === device.id}
+                ending={ending === device.id}
+                busy={othersQuestion === 'ending'}
+                onAsk={() => onAsk(device.id)}
+                onCancel={onCancel}
+                onConfirm={() => onConfirm(device.id)}
+              />
+            ))}
+          </ul>
+          {countOtherDevices(list.devices) > 0 ? (
+            <div className="border-t border-stroke-subtle pt-6">
               <OthersLogout
                 count={countOtherDevices(list.devices)}
                 question={othersQuestion}
@@ -119,28 +122,36 @@ export function DevicesScreen({
                 onCancel={onCancel}
                 onConfirm={onConfirmOthers}
               />
-            ) : null}
-          </div>
-        ) : list.status === 'loading' ? (
-          <RowsSkeleton />
-        ) : (
-          <div className={formStack}>
-            <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
-            <button
-              type="button"
-              onClick={() => {
-                // The button goes away while the list loads; the title keeps the keyboard's place.
-                titleRef.current?.focus();
-                onRetry();
-              }}
-              className={primaryButton}
-            >
-              {copy.loadFailed.retry}
-            </button>
-          </div>
-        )}
-      </FormColumn>
+            </div>
+          ) : null}
+        </div>
+      ) : list.status === 'loading' ? (
+        <RowsSkeleton />
+      ) : (
+        <LoadFailed onRetry={onRetry} />
+      )}
     </AccountFrame>
+  );
+}
+
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const copy = devicesCopy.loadFailed;
+  const focusTitle = useFocusPageTitle();
+  return (
+    <div className={accountForm}>
+      <FormMessage detail={copy.detail}>{copy.title}</FormMessage>
+      <button
+        type="button"
+        onClick={() => {
+          // The button goes away while the list loads; the title keeps the keyboard's place.
+          focusTitle();
+          onRetry();
+        }}
+        className={tallPrimaryButton}
+      >
+        {copy.retry}
+      </button>
+    </div>
   );
 }
 
@@ -182,16 +193,16 @@ function Notice({ notice, focusRef }: { notice: DevicesNotice; focusRef: Ref<HTM
 /** Two devices' places while the list is read. */
 function RowsSkeleton() {
   return (
-    <Skeleton className="flex flex-col gap-3">
+    <Skeleton className="flex flex-col">
       {['w-36', 'w-28'].map((name) => (
-        <div key={name} className={`${card} ${cardTop}`}>
-          <Spot className="size-10" />
+        <div key={name} className={row}>
+          <Spot className="size-6" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="text-body">
               <Bar className={name} />
             </p>
             <p className="text-body-sm">
-              <Bar className="w-44" />
+              <Bar className="w-32" />
             </p>
           </div>
         </div>
@@ -227,22 +238,21 @@ function DeviceRow({
   const Icon = device.clientKind === 'WEB' ? Monitor : Smartphone;
 
   return (
-    <li className={`${card} flex flex-col gap-3`}>
-      <div className={cardTop}>
-        <span aria-hidden="true" className={cardIcon}>
-          <Icon className="size-5" />
-        </span>
+    <li>
+      <div className={row}>
+        <Icon aria-hidden="true" strokeWidth={1.8} className="size-6 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="flex flex-wrap items-center gap-2 text-body font-medium break-keep">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-body font-medium break-keep">
             {device.deviceName}
             {device.current ? (
-              <span className="rounded-full bg-brand-weak px-2 text-label font-medium text-fg-brand">
-                {copy.current}
-              </span>
+              <span className="text-body-sm text-fg-brand">{copy.current}</span>
             ) : null}
           </p>
           <p className="text-body-sm text-fg-muted">
-            {copy.kind[device.clientKind]} · {copy.lastUsed(formatLastUsed(device.lastUsedAt, now))}
+            <span className="sr-only">
+              {copy.kind[device.clientKind]} · {copy.lastUsed('')}
+            </span>
+            {formatLastUsed(device.lastUsedAt, now)}
           </p>
         </div>
         {device.current || confirming ? null : (
@@ -251,7 +261,7 @@ function DeviceRow({
             ref={askRef}
             onClick={busy ? undefined : onAsk}
             aria-disabled={busy ? 'true' : undefined}
-            className={secondaryButton}
+            className={`${quietButton} -mr-3 shrink-0 aria-disabled:text-fg-muted`}
           >
             {copy.logout} <span className="sr-only">({device.deviceName})</span>
           </button>
@@ -266,7 +276,7 @@ function DeviceRow({
           cancelRef={cancelRef}
           onCancel={onCancel}
           onConfirm={onConfirm}
-          className="border-t border-stroke-subtle pt-3"
+          className="pb-5 pl-10"
         />
       ) : null}
     </li>
@@ -302,7 +312,7 @@ function OthersLogout({
         ref={askRef}
         onClick={busy ? undefined : onAsk}
         aria-disabled={busy ? 'true' : undefined}
-        className={`${secondaryButton} w-full`}
+        className={`${tallQuietButton} w-full`}
       >
         {copy.logoutOthers}
       </button>
@@ -317,7 +327,6 @@ function OthersLogout({
       cancelRef={cancelRef}
       onCancel={onCancel}
       onConfirm={onConfirm}
-      className="rounded-control border border-stroke-subtle bg-layer-default p-4"
     />
   );
 }
@@ -332,7 +341,7 @@ function Question({
   cancelRef,
   onCancel,
   onConfirm,
-  className,
+  className = '',
 }: {
   title: string;
   body: string;
@@ -341,7 +350,7 @@ function Question({
   cancelRef: Ref<HTMLButtonElement>;
   onCancel: () => void;
   onConfirm: () => void;
-  className: string;
+  className?: string;
 }) {
   const locked = running !== null;
   return (
@@ -360,7 +369,7 @@ function Question({
           ref={cancelRef}
           onClick={locked ? undefined : onCancel}
           aria-disabled={locked ? 'true' : undefined}
-          className={`${secondaryButton} flex-1`}
+          className={`${secondaryAnswer} flex-1`}
         >
           {devicesCopy.cancel}
         </button>

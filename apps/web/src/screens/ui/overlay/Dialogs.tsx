@@ -16,6 +16,7 @@ export function QuestionDialog({
   onDismiss,
   actions,
   initialFocusRef,
+  childrenOff = false,
   children,
 }: {
   title: string;
@@ -24,6 +25,8 @@ export function QuestionDialog({
   actions: ReactNode;
   /** The answer that takes the focus on opening when `children` hold controls before it. */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** The controls of `children` are off: the part that scrolls takes the keyboard itself, so it can still be scrolled. */
+  childrenOff?: boolean;
   children?: ReactNode;
 }) {
   const id = useId();
@@ -48,7 +51,11 @@ export function QuestionDialog({
         }
       >
         {children ? (
-          <div className="relative min-h-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-1 short:overflow-visible on-side:overflow-y-auto on-side:pt-3">
+          <div
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            tabIndex={childrenOff ? 0 : undefined}
+            className="relative min-h-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-1 focus-visible:focus-ring-inset short:overflow-visible on-side:overflow-y-auto on-side:pt-3"
+          >
             {children}
           </div>
         ) : null}

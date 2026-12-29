@@ -63,6 +63,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 글자         | `fg-neutral`, `fg-muted`, `fg-brand`, `fg-on-brand`                | 본문 → 보조 글자, 강조 글자·링크, 주 행동 위 글자                           |
 | 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                       |
 | 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                        | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                  |
+| 옅은 control | `control-fill`                                                     | 선 없이 면으로 그리는 입력 칸과 회색 단추(회원 화면)                        |
 | 알림         | `unread-weak`, `mark-<뜻>`, `fg-on-mark-positive`                  | 안 읽은 알림의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자                |
 | 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                     |
 | 떠 있는 안내 | `layer-notice`                                                     | 어느 화면 위에나 뜨는 연결 안내의 면                                        |
@@ -73,7 +74,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
-- `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
+- `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림, 설정과 그 아래 화면, 도착, 재동의, 이용 제한, 없는 주소)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
 - `layer-notice`는 어두운 화면에서 아래 층보다 밝습니다. 그 위 글자는 `fg-on-inverse`와 `fg-on-inverse-muted`입니다.
 - `mark-<뜻>`은 알림 종류의 원 바탕이고 그림을 받치는 장식입니다. 문의 `inquiry`, 신고 `report`, 조치 `measure`, 풀림과 대화 `positive`, 닉네임·프로필
   `profile`입니다. 상태 역할의 옅은 면보다 진해 흰 바탕 위에서 원이 보입니다. 라이트의 안 읽은 줄 위에서는
@@ -103,6 +104,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-on-inverse`, `fg-on-inverse-muted` | `layer-inverse`, `layer-notice`   | 4.5:1 |
 | `fg-on-media`                          | `media-scrim`                     | 4.5:1 |
 | `fg-placeholder`                       | `placeholder-fill`                | 4.5:1 |
+| `fg-neutral`, `fg-muted`               | `control-fill`                    | 4.5:1 |
+| `fg-placeholder`                       | `control-fill`                    | 4.5:1 |
+| `stroke-focus`, `danger-stroke`        | `control-fill`                    | 3:1   |
 | `stroke-focus`                         | 네 층                             | 3:1   |
 | `brand-stroke`                         | `unread-weak`                     | 3:1   |
 | `stroke-neutral`, `brand-stroke`       | `layer-default`, `layer-basement` | 3:1   |
@@ -111,7 +115,10 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-on-danger`                         | `danger-solid`                    | 4.5:1 |
 | `<상태>-stroke`                        | `layer-default`, `layer-basement` | 3:1   |
 
-- `stroke-subtle`은 장식 구분선이라 기준이 없습니다. control 경계에는 `stroke-neutral`을 씁니다.
+- `stroke-subtle`은 장식 구분선이라 기준이 없습니다. 선으로 그리는 control의 경계에는 `stroke-neutral`을 씁니다. 흰 바탕(`layer-plain`) 위에서는
+  입력 칸(Owner 2026-12-29)과 회색 단추(`tallQuietButton`, Owner 2026-12-28)를 선 대신 `control-fill` 면으로 그릴 수 있습니다. 면과 바탕의
+  밝기 차이는 3:1보다 작으므로 칸은 위에 늘 보이는 이름표가, 단추는 그 글자가 자리와 뜻을 전합니다. focus에는 `stroke-focus`, 칸의 오류에는
+  `danger-stroke` 선을 보입니다. 이름표를 숨기는 칸은 선을 둡니다.
 - 그림·그라디언트·opacity·filter 위 글자는 axe가 판정하지 못하거나(incomplete) 잘못 판정합니다. 글자만 투명하게 한 캡처에서 글자
   상자 안 가장 불리한 픽셀(밝은 글자면 가장 밝은 픽셀)과 글자 색으로 대비를 재고, 배치·문구·그림 높이가 바뀌면 다시 잽니다. 그림 위
   scrim은 4.5:1을 넘는 가장 옅은 값으로 정합니다.
@@ -124,10 +131,11 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 | 단계                                  | px / 줄 간격                   | 쓰임                                                 |
 | ------------------------------------- | ------------------------------ | ---------------------------------------------------- |
-| `label`, `body-sm`                    | 13 / 1.5, 14 / 1.5             | 보조 설명, label, 작은 고지·표                       |
-| `body`                                | 16 / 1.6                       | 본문                                                 |
+| `label`, `body-sm`                    | 13 / 1.5, 15 / 1.5             | 안 읽어도 되는 글, 설명·날짜·작은 고지·표            |
+| `body`                                | 17 / 1.5                       | 본문, 줄 이름                                        |
 | `body-lg`                             | 17 / 1.75                      | 끝까지 읽는 긴 문서(법적 문서)의 본문                |
 | `title-3`, `title-2`, `title-1`       | 20 / 1.4, 24 / 1.35, 28 / 1.3  | section·card·page 제목                               |
+| `page`                                | 36 / 1.3                       | 768px부터의 회원 화면 제목(그보다 좁으면 `title-1`)  |
 | `display-3`, `display-2`, `display-1` | 32 / 1.25, 40 / 1.2, 48 / 1.15 | 랜딩 같은 큰 제목. weight 700이 단계에 들어 있습니다 |
 
 - 새 단계를 더하기보다 가까운 단계를 먼저 씁니다.
@@ -135,7 +143,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 ### 글꼴
 
 - `font-body`: Noto Sans KR → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 새 화면 root 요소에 겁니다. 큰 제목도 같은 글꼴입니다.
-- weight는 400·500·700(`font-normal`·`font-medium`·`font-bold`)만 씁니다. variable 한 벌이라 weight 수가 받는 파일 수와
+- weight는 400·500·700(`font-normal`·`font-medium`·`font-bold`)만 씁니다. 회원 화면의 제목(`ui/frame/pageTitleText`)만 800입니다(Owner 2026-12-28). variable 한 벌이라 weight 수가 받는 파일 수와
   무관합니다.
 - 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
   하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로
@@ -154,7 +162,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 화면 끝까지 그리는 page(`viewport-fit=cover`, Landing route)는 글·버튼 좌우 여백에 `px-gutter-safe`(gutter와 safe area
   inset 가운데 큰 값), 아래 끝에 `pb-safe-area`(home indicator 자리)를 씁니다. `env()`는 token 값이 될 수 없어 `utilities.css`의
   `@utility`로 둡니다. cover가 아니면 inset이 0이라 `px-gutter`와 같습니다.
-- 폭: `max-w-page`(1152px)는 page 본문, `max-w-content`(1080px)는 랜딩 section 안 내용, `max-w-reading`(720px)은 긴 글 읽기 폭입니다.
+- 폭: `max-w-page`(1152px)는 page 본문, `max-w-content`(1080px)는 랜딩 section 안 내용, `max-w-reading`(640px)은 회원 화면의 한 열과 긴 글 읽기 폭입니다. 랜딩의 글과 질문 칸은 `max-w-180`(720px)입니다.
 - 화면 위 창의 높이: `max-h-window`는 화면의 90%(md 이상 85%)이고 창이 서는 층의 남은 자리보다 크지 않습니다. 더 긴 내용은 창 안에서
   스크롤합니다. 상단 막대 아래에 매달린 창(종의 최근 알림)은 막대와 아래 여백을 뺀 `max-h-bar-window`입니다. `dvh`와 `min()`은 token 값이 될 수
   없어 둘 다 `utilities.css`의 `@utility`로 둡니다.
@@ -171,11 +179,13 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 ### 타깃·focus
 
 - 판정은 WCAG 2.2 AA입니다. 터치 타깃은 최소 24×24 CSS px(`target-min`, 2.5.8)이고, 주 행동은 돔두리 목표 44×44(`target-primary`,
-  2.5.5 AAA 값)입니다. 예: `min-h-target-min`, `size-target-primary`.
+  2.5.5 AAA 값)입니다. 예: `min-h-target-min`, `size-target-primary`. 입력 칸과 화면의 주요
+  단추는 54px 하나(`min-h-control`, Owner 2026-12-29)입니다.
 - focus 표시는 `focus-visible:focus-ring`으로 겁니다. `focus-ring`은 `stroke-focus` 색, 두께 2px, offset 2px의 outline입니다
   (돔두리 목표, 2.4.13 AAA 값). offset이 있어 ring은 층 배경 위에 그려지므로 층과의 대비(3:1)로 판정합니다. 반전 면·그림 위에서는
   `focus-on-inverse`·`focus-on-media`가 ring 색을 그 면 위 글자 색으로 바꿉니다. 화면 끝이나 창 테두리에 붙어 바깥 ring이 잘리는 면(창
-  안에서 스크롤하는 본문)은 ring을 안쪽에 그리는 `focus-visible:focus-ring-inset`을 씁니다. focus를 가리는 overflow·sticky 배치를 두지 않습니다.
+  안에서 스크롤하는 본문)은 ring을 안쪽에 그리는 `focus-visible:focus-ring-inset`을 씁니다. 밑줄 하나로 그린 칸은 그 줄이 focus 색이 되고, 오류로 줄이 빨간
+  동안에는 바로 아래에 한 줄을 더 긋는 `focus-visible:focus-line`을 씁니다. focus를 가리는 overflow·sticky 배치를 두지 않습니다.
 
 ### breakpoint와 reflow
 

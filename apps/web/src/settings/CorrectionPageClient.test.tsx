@@ -38,8 +38,8 @@ const saved = (academicIdentity: Parameters<typeof makeCurrentUser>[0] = {}) =>
   });
 
 const names = {
-  college: { label: '새 단과대', question: '단과대를 정정할까요?', now: 'IT대' },
-  birthYear: { label: '새 출생연도', question: '출생연도를 정정할까요?', now: '2004년' },
+  college: { label: '단과대', question: '단과대를 정정할까요?', now: 'IT대' },
+  birthYear: { label: '출생연도', question: '출생연도를 정정할까요?', now: '2004년' },
 } as const;
 type Field = keyof typeof names;
 
@@ -74,12 +74,15 @@ describe('CorrectionPageClient', () => {
   beforeEach(() => sessionIs('authenticated'));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('asks for a new value and for one that is not the value now before the question', async () => {
+  it('starts with the value now and asks for another one before the question', async () => {
     const calls = await open('college', { [ME]: [ok(makeCurrentUser())] });
 
+    expect(picker('college')).toHaveTextContent('IT대');
     submit();
-    expect(picker('college')).toHaveAccessibleDescription(/새 단과대를 선택해 주세요/);
+    expect(picker('college')).toHaveAccessibleDescription(/지금 단과대와 같아요/);
     expect(picker('college')).toHaveFocus();
+    pick('college', '간호대');
+    expect(picker('college')).not.toHaveAccessibleDescription(/지금 단과대와 같아요/);
     pick('college', 'IT대');
     submit();
     expect(picker('college')).toHaveAccessibleDescription(/지금 단과대와 같아요/);

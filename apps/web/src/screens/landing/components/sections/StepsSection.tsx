@@ -65,7 +65,9 @@ function Step({ step }: { step: FlowStepId }) {
           >
             {title}
           </h2>
-          <p className="text-body-sm whitespace-pre-line text-fg-muted break-keep">{body}</p>
+          <p className="text-body-sm text-balance whitespace-pre-line text-fg-muted break-keep">
+            {body}
+          </p>
         </div>
         <div className="film-phones film:max-lg:grid film:max-lg:flex-1 film:max-lg:items-start film:max-md:pt-6 film:md:max-lg:items-center lg:col-span-3">
           <StepScreens screens={stepScreens[step]} />

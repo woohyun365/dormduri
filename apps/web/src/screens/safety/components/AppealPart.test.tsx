@@ -28,8 +28,8 @@ const appealPart = () => {
   return { part, row: rows[0]! };
 };
 
-// The three pages lead to an appeal with one row of the app's lists, and the appeal written takes its place (Owner
-// PC9-Q46). Only a measure takes one appeal at most (docs/policies/incident-enforcement.md IE-R9).
+// The pages of a record lead to an appeal with one row of the app's lists and the restricted member's page with a button
+// (Owner 2026-12-28); the appeal written takes its place in a row on all three (Owner PC9-Q46). Only a measure takes one appeal at most (docs/policies/incident-enforcement.md IE-R9).
 describe('the appeal part', () => {
   it.each([
     [
@@ -44,12 +44,6 @@ describe('the appeal part', () => {
       '한 번만 신청 가능 · 7일 안에 결과 안내',
       `/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=${measureActive.id}`,
     ],
-    [
-      "the restricted member's page",
-      restrictedTo(restrictedSuspended),
-      '한 번만 신청 가능 · 7일 안에 결과 안내',
-      `/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=${restrictedSuspended.id}`,
-    ],
   ])('is one row that leads to the way to write one on %s', (_name, page, line, href) => {
     render(page);
     const { part, row } = appealPart();
@@ -61,6 +55,19 @@ describe('the appeal part', () => {
     expect(part).toHaveTextContent(new RegExp(`^이의 신청\\s*이의 신청하기\\s*${line}$`));
   });
 
+  it("is one button that leads to the way to write one on the restricted member's page", () => {
+    render(restrictedTo(restrictedSuspended));
+    const part = screen.getByRole('heading', { name: '이의 신청' }).closest('section')!;
+    expect(within(part).getAllByRole('link')).toHaveLength(1);
+    expect(within(part).getByRole('link', { name: '이의 신청하기' })).toHaveAttribute(
+      'href',
+      `/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=${restrictedSuspended.id}`,
+    );
+    expect(
+      within(part).getByText('한 번만 신청할 수 있고, 7일 안에 결과를 알려 드립니다.'),
+    ).toBeVisible();
+  });
+
   it.each([
     [
       "a report's page",
@@ -70,18 +77,24 @@ describe('the appeal part', () => {
       "a measure's page",
       <MeasureDetailScreen key="m" measure={ready(measureAppealed)} unreadCount={0} />,
     ],
-    [
-      "the restricted member's page",
-      restrictedTo({
-        ...restrictedSuspended,
-        appeal: { inquiryId: 'q5', sentAt: '12월 18일', state: 'reviewing' },
-      }),
-    ],
   ])('holds the appeal written in the same row on %s', (_name, page) => {
     render(page);
     const { row } = appealPart();
     expect(within(row).getByText('보낸 이의 신청')).toBeVisible();
     expect(row.querySelector('.lucide-scale')).not.toBeNull();
+    expect(screen.queryByText('이의 신청하기')).toBeNull();
+  });
+
+  it("gives the button's place to a row of the appeal written on the restricted member's page", () => {
+    render(
+      restrictedTo({
+        ...restrictedSuspended,
+        appeal: { inquiryId: 'q5', sentAt: '12월 18일', state: 'reviewing' },
+      }),
+    );
+    const { row } = appealPart();
+    expect(within(row).getByText('보낸 이의 신청')).toBeVisible();
+    expect(row).toHaveAttribute('href', '/support/inquiries/q5');
     expect(screen.queryByText('이의 신청하기')).toBeNull();
   });
 });

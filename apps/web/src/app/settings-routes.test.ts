@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // The settings and member routes on the new screen layer (fe.comp.route-entry-import-guard): `/settings`,
-// `/settings/recovery-email`, `/settings/about`, `/settings/about/licenses`, `/me`, `/me/profile`, `/me/nickname` and the two corrections. The
+// `/settings/recovery-email`, `/settings/about`, `/me`, `/me/profile`, `/me/nickname` and the two corrections. The
 // route files and their controllers (src/settings) reach the screens only through a public entry or @/screens/ui. The
 // screens lint blocks deep imports only inside src/screens, so this test reads the files outside it.
 const webSrc = path.join(process.cwd(), 'src');
@@ -34,13 +34,15 @@ const pages: Readonly<Record<string, string>> = {
   'app/settings/page.tsx': '@/settings/SettingsPageClient',
   'app/settings/recovery-email/page.tsx': '@/settings/RecoveryEmailPageClient',
   'app/settings/about/page.tsx': '@/settings/SignedInGate',
-  'app/settings/about/licenses/page.tsx': '@/settings/SignedInGate',
   'app/me/page.tsx': '@/settings/MePageClient',
   'app/me/profile/page.tsx': '@/settings/ProfilePageClient',
   'app/me/nickname/page.tsx': '@/settings/NicknamePageClient',
   'app/me/profile/college/page.tsx': '@/settings/CorrectionPageClient',
   'app/me/profile/birth-year/page.tsx': '@/settings/CorrectionPageClient',
 };
+
+// The licenses' old address: its list is on the service's information now (Owner 2026-12-28).
+const moved = 'app/settings/about/licenses/page.tsx';
 
 describe('settings and member routes on the new screen layer', () => {
   it('finds deep, relative and public imports of the screens', () => {
@@ -53,11 +55,16 @@ describe('settings and member routes on the new screen layer', () => {
   it('puts every page behind the signed-in gate of its controller', () => {
     const files = [...productFiles('app/settings'), ...productFiles('app/me')];
     expect(files.filter((file) => file.endsWith('/page.tsx')).sort()).toEqual(
-      Object.keys(pages).sort(),
+      [...Object.keys(pages), moved].sort(),
     );
     for (const [file, controller] of Object.entries(pages)) {
       expect([file, source(file)]).toEqual([file, expect.stringContaining(`from '${controller}'`)]);
     }
+  });
+
+  it('sends the old address of the licenses to the page that holds them, and draws nothing there', () => {
+    expect(source(moved)).toContain('redirect(settingsPaths.about)');
+    expect(source(moved)).not.toContain('Screen');
   });
 
   it('loads the auth font in both layouts', () => {

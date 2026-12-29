@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mePaths, settingsPaths } from '@/screens/settings/model/settingsPaths';
+import { mePaths } from '@/screens/settings/model/settingsPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
 
@@ -74,15 +74,15 @@ test.describe('윗 화면으로 가는 경로', () => {
   });
 
   test('경로의 앞 이름은 여러 단계를 한 번에 되돌린다', async ({ page }) => {
-    await page.goto(settingsPaths.hub);
-    await page.locator(`a[href="${settingsPaths.about}"]`).click();
-    await page.locator(`a[href="${settingsPaths.licenses}"]`).click();
-    await expect(page).toHaveURL(settingsPaths.licenses);
+    await page.goto(mePaths.hub);
+    await page.locator(`a[href="${mePaths.profile}"]`).click();
+    await page.locator(`a[href="${mePaths.college}"]`).click();
+    await expect(page).toHaveURL(mePaths.college);
 
-    await up(page, '설정').click();
-    await expect(page).toHaveURL(settingsPaths.hub);
+    await up(page, '내 정보').click();
+    await expect(page).toHaveURL(mePaths.hub);
     await page.goForward();
-    await expect(page).toHaveURL(settingsPaths.about);
+    await expect(page).toHaveURL(mePaths.profile);
   });
 
   test('새 탭으로 열면 보던 화면은 그대로다', async ({ page, context, isMobile }) => {

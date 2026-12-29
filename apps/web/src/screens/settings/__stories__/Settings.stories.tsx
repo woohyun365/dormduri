@@ -7,13 +7,12 @@ import '@/styles/authFont';
 import { SettingsScreen } from '../components/SettingsScreen';
 import type { SettingsAccount } from '../model/settingsRows';
 
-// The settings hub (/settings) the bar's gear opens (Owner 2026-12-16), one column at every width
-//, with the account rows that left the arrival card. Round 4: the profile, the
-// blocks and the data request moved to the member's hub, so the hub keeps the account, the legal documents and the
-// service's information.
+// The settings hub (/settings) the bar's gear opens (Owner 2026-12-28): the list of the settings' pages, and from lg the
+// first page of the settings' menu.
 const account: SettingsAccount = {
   email: 'student@kangwon.ac.kr',
   recoveryEmail: { kind: 'registered', address: 'roommate@gmail.com' },
+  devices: { count: 3, current: 'Chrome · macOS' },
 };
 
 const meta = {
@@ -25,7 +24,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '설정 hub(`/settings`). 상단 막대의 톱니가 열고, 계정·보안(로그인 이메일·비밀번호 변경·로그인한 기기·탈퇴하기), 약관·정책(이용약관·개인정보 처리방침), 정보(서비스 정보) 절과 로그아웃을 모든 창에서 한 열로 둡니다. 내 프로필·차단 관리·내 정보 열람·정정 요청은 막대 사람 아이콘의 내 정보에 있습니다.',
+          '설정 hub(`/settings`). 상단 막대의 톱니가 엽니다. 1024보다 좁으면 계정(로그인 이메일·비밀번호 변경·복구 이메일·로그인한 기기), 약관과 정보, 로그아웃과 탈퇴하기의 목록이고, 1024 이상이면 왼쪽 메뉴가 그 목록을 맡고 화면에는 계정 값과 로그아웃만 있습니다. 내 프로필·차단 관리·내 정보 열람·정정 요청은 막대 사람 아이콘의 내 정보에 있습니다.',
       },
     },
   },
@@ -55,7 +54,7 @@ export const NoRecoveryEmail: Story = {
   },
 };
 export const RecoveryEmailUnread: Story = {
-  name: '복구 이메일을 읽지 못함',
+  name: '복구 이메일과 기기를 읽지 못함',
   args: { account: { status: 'ready', value: { email: account.email } } },
 };
 export const Loading: Story = { name: '불러오는 중', args: { account: { status: 'loading' } } };

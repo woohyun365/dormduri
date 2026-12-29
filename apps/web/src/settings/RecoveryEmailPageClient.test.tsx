@@ -121,9 +121,11 @@ describe('RecoveryEmailPageClient', () => {
     await open({ [READ]: [none] });
     const menu = within(screen.getByRole('navigation', { name: accountMenuCopy.name }));
     expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      accountMenuCopy.account,
       accountMenuCopy.password,
       copy.title,
       accountMenuCopy.devices,
+      accountMenuCopy.about,
       accountMenuCopy.delete,
     ]);
     expect(menu.getByRole('link', { current: 'page' })).toHaveAccessibleName(copy.title);

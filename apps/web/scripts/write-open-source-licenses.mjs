@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Writes the list the page /settings/about/licenses draws (src/settings/server/openSourceLicenses.ts): every package the
+// Writes the list the page /settings/about draws (src/settings/server/openSourceLicenses.ts): every package the
 // web app's production dependencies install, one line per version, from pnpm's own license report. It runs before
 // `next build` and `next dev`, reads only the installed packages and fails rather than write an empty list.
 const webRoot = fileURLToPath(new URL('..', import.meta.url));

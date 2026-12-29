@@ -10,8 +10,10 @@ export const reconsentCopy = {
   title: '바뀐 약관을 확인해 주세요',
   description: '계속 이용하려면 다시 동의해 주세요.',
   appliesFrom: (date: string) => `${date}부터 적용`,
-  view: '내용 보기',
-  agree: (name: string) => `${name}에 동의합니다`,
+  view: '보기',
+  // A document's own name without the service's and without the word the sentence ends in: '돔두리 이용약관' and
+  // '개인정보 수집·이용 동의' both read as one sentence, and so does a kind that comes later.
+  agree: (name: string) => `${name.replace(/^돔두리 /, '').replace(/ 동의$/, '')}에 동의합니다`,
   submit: '동의하고 계속',
   submitting: '처리하고 있어요.',
   leaving: '동의했어요. 이동하고 있어요.',

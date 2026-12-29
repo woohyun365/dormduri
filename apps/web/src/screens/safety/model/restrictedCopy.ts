@@ -9,9 +9,10 @@ export const restrictedCopy = {
   loadingTitle: '정지 안내',
   suspended: {
     title: '계정 이용이 정지되었습니다',
-    until: (when: string) => `${when}까지 이용이 정지됩니다`,
-    openEnded: '정지 해제 시점은 운영팀 검토 후 안내해 드립니다',
-    detail: '정지 기간에는 룸메 찾기, 매칭, 채팅을 이용할 수 없습니다.',
+    // After the end, which stands before it in heavy words.
+    until: '까지 룸메 찾기, 매칭, 채팅을 이용할 수 없습니다.',
+    openEnded:
+      '정지 기간에는 룸메 찾기, 매칭, 채팅을 이용할 수 없습니다. 정지 해제 시점은 운영팀 검토 후 안내해 드립니다.',
   },
   banned: {
     title: '영구 이용 정지된 계정입니다',
@@ -19,15 +20,13 @@ export const restrictedCopy = {
   },
   badge: { suspended: '정지 중', banned: '영구 정지' },
   content: '조치 내용',
-  kind: '조치',
   reason: '이유',
   start: '시작',
-  end: '정지 해제',
-  noEnd: '검토 후 안내',
   basis: '근거',
   others: '함께 진행 중인 조치',
   // Where the appeal written stands; the row itself is appealCopy's (safetyCopy.ts).
   appeal: {
+    once: '한 번만 신청할 수 있고, 7일 안에 결과를 알려 드립니다.',
     reviewing: '7일 안에 결과를 알려 드립니다.',
     asked: '운영팀이 추가 확인을 요청했습니다. 이의 신청에서 답변해 주세요.',
     reviewed: '검토를 마쳤습니다. 결과는 이의 신청에서 확인해 주세요.',

@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useRef, type FormEvent, type Ref } from 'react';
-import { primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { primaryButton, secondaryButton, tallPrimaryButton } from '@/screens/ui/controls';
 import type { EmailCodeNotice, EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
@@ -37,10 +37,13 @@ export function EmailCodeForm({
   onVerifyCode,
   onCodeChange,
   locked = false,
+  look = 'box',
 }: {
   code: EmailCodeState;
   addressLabel: string;
   locked?: boolean;
+  /** `tall` in the settings, whose other fields and buttons are. */
+  look?: 'box' | 'tall';
 } & EmailCodeFormHandlers) {
   const codeRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -59,7 +62,11 @@ export function EmailCodeForm({
       aria-busy={pending ? 'true' : undefined}
       className={formStack}
     >
-      <AuthValue label={addressLabel} value={code.requestedEmail} />
+      <AuthValue
+        label={addressLabel}
+        value={code.requestedEmail}
+        look={look === 'tall' ? 'row' : 'box'}
+      />
       <FormField
         label={emailCodeCopy.codeLabel}
         name="code"
@@ -79,6 +86,7 @@ export function EmailCodeForm({
         }
         disabled={code.verifying || code.exhausted || locked}
         inputRef={codeRef}
+        look={look}
         trailing={
           <button
             type="button"
@@ -100,7 +108,7 @@ export function EmailCodeForm({
       <button
         type="submit"
         aria-disabled={verifyHolds ? 'true' : undefined}
-        className={primaryButton}
+        className={look === 'tall' ? tallPrimaryButton : primaryButton}
       >
         <WaitLabel label={emailCodeCopy.verify} seconds={code.verifyWaitSeconds} />
       </button>
