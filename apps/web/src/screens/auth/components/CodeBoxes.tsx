@@ -5,10 +5,10 @@ import { EMAIL_CODE_LENGTH } from '@/screens/ui/model/emailCode';
 const places = Array.from({ length: EMAIL_CODE_LENGTH }, (_, at) => at);
 
 // The code as one large box to a digit. One real field lies clear over the boxes, so paste, the phone's code suggestion
-// and deleting work as in any field; the boxes only draw what it holds. The box the next digit goes to takes the focus
-// color. While the code is wrong all of them are in the danger color and that box has a thicker line of the same; the next
-// digit typed takes the danger color away (Owner 2026-12-29: never two colors at once). While a code is checked the field
-// is read-only and not off, so a phone keeps its keyboard for another try.
+// and deleting work as in any field; the boxes only draw what it holds. The box of the last digit
+// typed takes the focus color, the first one while there is none. While the code is wrong every line is in the danger color
+// and as thin as ever; the next digit typed takes that away (Owner 2026-12-29). While a code is checked the field is
+// read-only and not off, so a phone keeps its keyboard for another try.
 export function CodeBoxes({
   id,
   label,
@@ -31,8 +31,8 @@ export function CodeBoxes({
   inputRef: Ref<HTMLInputElement>;
 }) {
   const errorId = `${id}-error`;
-  const next = Math.min(value.length, EMAIL_CODE_LENGTH - 1);
-  const nextBox = `${error ? 'focus-on-danger group-focus-within/code:focus-line' : 'group-focus-within/code:border-stroke-focus'} forced-colors:group-focus-within/code:border-b-4`;
+  const current = Math.max(value.length - 1, 0);
+  const currentBox = `${error ? '' : 'group-focus-within/code:border-stroke-focus'} forced-colors:group-focus-within/code:border-b-4`;
   return (
     <div className="flex flex-col gap-2">
       <div className="group/code relative">
@@ -40,7 +40,7 @@ export function CodeBoxes({
           {places.map((at) => (
             <span
               key={at}
-              className={`flex h-14.5 items-center justify-center border-b-2 text-title-1 font-bold tabular-nums md:h-16 ${disabled ? 'text-fg-muted' : 'text-fg-neutral'} ${error ? 'border-danger-stroke' : 'border-stroke-neutral'} ${at === next ? nextBox : ''}`}
+              className={`flex h-14.5 items-center justify-center border-b-2 text-title-1 font-bold tabular-nums md:h-16 ${disabled ? 'text-fg-muted' : 'text-fg-neutral'} ${error ? 'border-danger-stroke' : 'border-stroke-neutral'} ${at === current ? currentBox : ''}`}
             >
               {value[at] ?? ''}
             </span>

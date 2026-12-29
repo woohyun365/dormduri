@@ -17,7 +17,7 @@ export const fieldControl =
 // The looks of a one-line field. `tall` is the settings' pages' (Owner 2026-12-29): a faint face with no edge on a white
 // page, under a label that is always there; it has an edge only when it is focused or invalid, and in forced colors.
 // `line` is for a page that asks one thing: large words on a line, which takes the focus color instead of a ring, and
-// room for the control at its end. Its invalid line keeps the danger color and gets thicker with the focus.
+// room for the control at its end. Its invalid line stays as thin and in the danger color with the focus, where the text cursor says the place.
 export type FieldLook = 'box' | 'tall' | 'line';
 
 export const fieldLooks: Record<FieldLook, string> = {
@@ -34,7 +34,7 @@ export const fieldEdge = {
 // The hidden outline of a line's focus still shows in forced colors, where every edge has one color.
 export const lineEdge = {
   normal: `${fieldEdge.normal} focus-visible:outline-hidden`,
-  invalid: `${fieldEdge.invalid} focus-visible:focus-line focus-visible:outline-hidden`,
+  invalid: `${fieldEdge.invalid} focus-visible:outline-hidden`,
 };
 
 const lookEdge: Record<FieldLook, { readonly normal: string; readonly invalid: string }> = {

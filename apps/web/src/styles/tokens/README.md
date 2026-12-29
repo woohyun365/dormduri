@@ -192,7 +192,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   (돔두리 목표, 2.4.13 AAA 값). offset이 있어 ring은 층 배경 위에 그려지므로 층과의 대비(3:1)로 판정합니다. 반전 면·그림 위에서는
   `focus-on-inverse`·`focus-on-media`가 ring 색을 그 면 위 글자 색으로 바꿉니다. 화면 끝이나 창 테두리에 붙어 바깥 ring이 잘리는 면(창
   안에서 스크롤하는 본문)은 ring을 안쪽에 그리는 `focus-visible:focus-ring-inset`을 씁니다. 밑줄 하나로 그린 칸은 그 줄이 focus 색이 됩니다. 오류인 칸은
-  focus도 빨간색 하나입니다(`focus-on-danger`, Owner 2026-12-29). 빨간 선과 파란 선을 함께 긋지 않습니다. 밑줄 칸은 오류인 동안 `focus-visible:focus-line`으로 줄이 굵어집니다. focus를 가리는 overflow·sticky 배치를 두지 않습니다.
+  focus도 빨간색 하나입니다(`focus-on-danger`, Owner 2026-12-29). 빨간 선과 파란 선을 함께 긋지 않습니다. 밑줄 칸은 오류인 동안 초점이 있어도 줄이 굵어지지 않습니다. 자리는 글자
+  커서가, 고르는 칸은 화살표 색이 알려 줍니다. focus를 가리는 overflow·sticky 배치를 두지 않습니다.
 
 ### breakpoint와 reflow
 
