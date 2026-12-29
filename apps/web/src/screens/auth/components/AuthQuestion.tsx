@@ -55,7 +55,7 @@ export function AuthQuestion({
           aria-label={back.label}
           onClick={back.onClick}
           disabled={back.disabled}
-          className={`${arrow} disabled:text-fg-placeholder`}
+          className={`${arrow} disabled:text-fg-subtle`}
         >
           {icon}
         </button>

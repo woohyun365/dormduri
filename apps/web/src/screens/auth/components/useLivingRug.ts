@@ -15,17 +15,18 @@ const pace = 0.14;
  * Draws the split frame's picture alive over its image. The image is there first and stays: nothing starts, and the
  * drawing's code is not fetched, under reduced motion, on a device that saves data, and on a screen that has no picture
  * (a phone's sign-up questions). Without WebGL the image is what the visitor sees.
+ *
+ * It moves by itself for under five seconds, then rests, so the page needs no stop button (WCAG 2.2.2, Owner 2026-12-29).
+ * What the member does moves it again: the next `step` of a flow, a password field, the mouse.
  */
-export function useLivingRug(finished: boolean) {
+export function useLivingRug(finished: boolean, step?: string) {
   const pictureRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<LivingScene | null>(null);
   const [living, setLiving] = useState(false);
-  const [paused, setPaused] = useState(false);
   const still = usePrefersReducedMotion();
 
   const look = useEffectEvent(() => rugLook(passwordInHand(document.activeElement), finished));
-  const isPaused = useEffectEvent(() => paused);
 
   useEffect(() => {
     const picture = pictureRef.current;
@@ -49,7 +50,8 @@ export function useLivingRug(finished: boolean) {
         layouts: { wide: rugLayout, tall: rugLayout },
         flicker: true,
         still: false,
-        paused: isPaused(),
+        spells: true,
+        paused: false,
         look: look(),
         box: coveredHeight(from),
         onReady: () => setLiving(true),
@@ -105,7 +107,7 @@ export function useLivingRug(finished: boolean) {
   }, [still]);
 
   useEffect(() => sceneRef.current?.setLook(look(), pace), [finished]);
-  useEffect(() => sceneRef.current?.setPaused(paused), [paused]);
+  useEffect(() => sceneRef.current?.stir(), [finished, step]);
 
-  return { pictureRef, canvasRef, living, paused, togglePaused: () => setPaused(!paused) };
+  return { pictureRef, canvasRef, living };
 }

@@ -10,16 +10,19 @@ import { StepBar } from '../StepBar';
 // stays mounted from question to question, so only the column changes.
 export function PasswordResetFrame({
   complete = false,
+  step,
   palette,
   children,
 }: {
   /** The last screen. */
   complete?: boolean;
+  /** The flow's step: a new one moves the picture again. */
+  step?: string;
   palette?: AuthPalette;
   children: ReactNode;
 }) {
   return (
-    <AuthSplitFrame picture={complete} finished={complete} palette={palette}>
+    <AuthSplitFrame picture={complete} finished={complete} step={step} palette={palette}>
       {children}
     </AuthSplitFrame>
   );

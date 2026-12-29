@@ -3,7 +3,6 @@
 import { getImageProps } from 'next/image';
 import type { MouseEventHandler } from 'react';
 import { HomeLink } from '@/screens/ui/frame';
-import { PauseButton } from '@/screens/ui/livingPicture';
 import { serviceIntro } from '@/screens/ui/model/serviceIntro';
 import rugNotebookTall from './art/rug-notebook-tall.webp';
 import { useLivingRug } from './useLivingRug';
@@ -25,18 +24,21 @@ const NO_PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALA
 // the others it is not drawn and not fetched: only the source for lg and wider names it. Where it is drawn it is fetched
 // at once and drawn with the words, not a frame after them (fe.ds.picture-with-words).
 // Once the page stands a canvas over the image draws it alive (useLivingRug): the lamp, the steam, the eyes, closed while
-// a password is typed. The button that stops it stands in the picture's corner, only while there is something to stop.
+// a password is typed. It comes to rest by itself, so nothing stands on the picture to stop it.
 export function ArtPanel({
   band = false,
   finished = false,
+  step,
   onHomeClick,
 }: {
   band?: boolean;
   /** The last screen of a flow: morning light in the picture. */
   finished?: boolean;
+  /** Where in its flow the page is: a new step moves the picture again. */
+  step?: string;
   onHomeClick?: MouseEventHandler<HTMLAnchorElement>;
 }) {
-  const { pictureRef, canvasRef, living, paused, togglePaused } = useLivingRug(finished);
+  const { pictureRef, canvasRef, living } = useLivingRug(finished, step);
   const { srcSet, sizes } = getImageProps({
     src: rugNotebookTall,
     alt: '',
@@ -79,13 +81,6 @@ export function ArtPanel({
         </p>
         <p className="text-body text-fg-muted 2xl:text-title-3">{serviceIntro.body}</p>
       </div>
-      {living ? (
-        <PauseButton
-          paused={paused}
-          onToggle={togglePaused}
-          className="absolute right-4 bottom-4 lg:right-6 lg:bottom-6"
-        />
-      ) : null}
     </aside>
   );
 }

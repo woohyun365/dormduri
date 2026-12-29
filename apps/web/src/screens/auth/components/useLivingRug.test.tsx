@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormField } from '@/screens/ui/form';
 import type { LivingSceneOptions } from '@/screens/ui/livingPicture/livingScene';
 import { passwordVisibilityCopy } from '@/screens/ui/model/formCopy';
-import { motionCopy } from '@/screens/ui/model/motionCopy';
 import { ArtPanel } from './ArtPanel';
 
 // The picture's drawing is a stand-in (it is in landing/components/film/livingScene.test.tsx): what the auth screens ask
@@ -18,6 +17,7 @@ const scene = {
   setBox: vi.fn(),
   setPaused: vi.fn(),
   setVisible: vi.fn(),
+  stir: vi.fn(),
   sharpen: vi.fn(),
   destroy: vi.fn(),
 };
@@ -79,18 +79,18 @@ const lastEyes = () => {
 };
 
 describe('인증 화면의 살아 있는 그림', () => {
-  it('화면이 선 뒤에 시작하고, 그때부터 멈춤 버튼이 있다', async () => {
-    render(<ArtPanel band />);
+  // Nothing on the page stops the picture, so it has to come to rest by itself (WCAG 2.2.2).
+  it('화면이 선 뒤에 저절로 멎는 그림으로 시작하고, 단계가 바뀌면 다시 움직인다', async () => {
+    const { rerender } = render(<ArtPanel step="email" />);
     expect(start).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: motionCopy.pause })).not.toBeInTheDocument();
 
     await settle();
-    expect(start).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ spells: true }));
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(scene.stir).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: motionCopy.pause }));
-    expect(scene.setPaused).toHaveBeenLastCalledWith(true);
-    fireEvent.click(screen.getByRole('button', { name: motionCopy.play }));
-    expect(scene.setPaused).toHaveBeenLastCalledWith(false);
+    rerender(<ArtPanel step="consent" />);
+    expect(scene.stir).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -115,7 +115,7 @@ describe('인증 화면의 살아 있는 그림', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('WebGL이 없으면 멈춘 그림이고 멈춤 버튼도 없다', async () => {
+  it('WebGL이 없으면 멈춘 그림이다', async () => {
     start.mockReset().mockReturnValue(null);
     const { container } = render(<ArtPanel band />);
     await settle();

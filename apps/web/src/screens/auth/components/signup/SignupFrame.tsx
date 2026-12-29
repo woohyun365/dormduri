@@ -14,12 +14,15 @@ const stepLabels = SIGNUP_STEPS.map((step) => step.label);
 // column changes.
 export function SignupFrame({
   complete = false,
+  step,
   onHomeClick,
   palette,
   children,
 }: {
   /** The last screen. */
   complete?: boolean;
+  /** The flow's step: a new one moves the picture again. */
+  step?: string;
   /** Asks before leaving when something was typed. */
   onHomeClick?: MouseEventHandler<HTMLAnchorElement>;
   palette?: AuthPalette;
@@ -30,6 +33,7 @@ export function SignupFrame({
     <AuthSplitFrame
       picture={complete}
       finished={complete}
+      step={step}
       noticeLinksInNewTab
       onHomeClick={onHomeClick}
       palette={palette}

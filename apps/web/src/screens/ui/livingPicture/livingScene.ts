@@ -13,6 +13,8 @@ export interface LivingScene {
   /** The height from the canvas's top that the picture covers, in CSS pixels. */
   setBox(height: number): void;
   setPaused(paused: boolean): void;
+  /** Another spell, where the picture moves in `spells`; one under way goes on. */
+  stir(): void;
   setVisible(visible: boolean): void;
   /** Fetch the original file for the drawing: lit up, the page's smaller image shows its blocks. */
   sharpen(): void;
@@ -31,6 +33,8 @@ export interface LivingSceneOptions {
   flicker: boolean;
   /** Reduced motion: every change lands at once and nothing moves by itself. */
   still: boolean;
+  /** It moves by itself for a spell of under five seconds and rests until `stir`; without it, it never rests. */
+  spells?: boolean;
   paused: boolean;
   look: SceneLook;
   box: number;
@@ -51,6 +55,17 @@ const slowFrames = 40;
 const coarserSteps = [1, 0.7, 0.5];
 // Where a still picture stands in its turn: no blink, the steam up.
 const stillTime = 0.5;
+// A spell runs at full pace and slows to a rest: under the five seconds past which moving things need a stop button
+// (WCAG 2.2.2). It takes the picture's time on by 4 seconds, and no blink is under way at a multiple of that.
+const spellFull = 3200;
+const spellSlowing = 1600;
+const spellEnd = spellFull + spellSlowing;
+
+/** How far a spell has taken the picture's time, after `spent` of its own. */
+function spellTime(spent: number) {
+  const slowing = clamp((spent - spellFull) / spellSlowing);
+  return Math.min(spent, spellFull) + spellSlowing * (slowing - (slowing * slowing) / 2);
+}
 
 type LayoutPoint = Exclude<keyof SceneLayout, 'unit' | 'eyes'>;
 const layoutUniforms: Record<LayoutPoint, string> = {
@@ -112,7 +127,17 @@ function buildProgram(gl: WebGLRenderingContext) {
 
 /** Null where the browser has no WebGL of its own graphics chip; the page then keeps its image. */
 export function startLivingScene(options: LivingSceneOptions): LivingScene | null {
-  const { canvas, picture, originals, layouts, flicker, still, onReady, onLost } = options;
+  const {
+    canvas,
+    picture,
+    originals,
+    layouts,
+    flicker,
+    still,
+    spells = false,
+    onReady,
+    onLost,
+  } = options;
   // Software drawing would hold the page up: such a browser counts as having none.
   const context = canvas.getContext('webgl', {
     alpha: false,
@@ -154,6 +179,8 @@ export function startLivingScene(options: LivingSceneOptions): LivingScene | nul
   let slow = 0;
   let coarser = 0;
   let resting = still;
+  let spent = 0;
+  const moves = () => !resting && !paused && (!spells || spent < spellEnd);
   const pointer = { x: 0, y: 0, toX: 0, toY: 0 };
 
   const cut = () => (picture.naturalWidth > picture.naturalHeight ? 'wide' : 'tall');
@@ -259,6 +286,10 @@ export function startLivingScene(options: LivingSceneOptions): LivingScene | nul
     if (!resting && !paused) {
       pointer.x += (pointer.toX - pointer.x) * 0.05;
       pointer.y += (pointer.toY - pointer.y) * 0.05;
+      // Between spells the picture still leans after the mouse, and needs frames for that alone.
+      if (!moves() && Math.hypot(pointer.toX - pointer.x, pointer.toY - pointer.y) > 0.004) {
+        moving = true;
+      }
     }
     return moving;
   }
@@ -321,11 +352,16 @@ export function startLivingScene(options: LivingSceneOptions): LivingScene | nul
       last = 0;
       return;
     }
-    const elapsed = last ? Math.min(now - last, 100) : 1000 / 60;
-    if (last) watchPace(now - last);
+    const passed = last ? now - last : 1000 / 60;
+    const elapsed = Math.min(passed, 100);
+    if (last) watchPace(passed);
     last = now;
-    const alive = !resting && !paused;
-    if (alive) time += elapsed;
+    const alive = moves();
+    if (alive && spells) {
+      const before = spellTime(spent);
+      spent += passed;
+      time += spellTime(spent) - before;
+    } else if (alive) time += elapsed;
     const moving = ease(elapsed);
     if (moving || changed || (alive && now - drawn >= quietFrame - 4)) {
       changed = false;
@@ -350,6 +386,7 @@ export function startLivingScene(options: LivingSceneOptions): LivingScene | nul
     if (event.pointerType !== 'mouse') return;
     pointer.toX = (event.clientX / window.innerWidth) * 2 - 1;
     pointer.toY = (event.clientY / window.innerHeight) * 2 - 1;
+    if (spells) schedule();
   };
   const onPicture = () => void loadPicture();
   const lose = (event: Event) => {
@@ -375,6 +412,11 @@ export function startLivingScene(options: LivingSceneOptions): LivingScene | nul
     },
     setPaused(value) {
       paused = value;
+      schedule();
+    },
+    stir() {
+      if (!spells || spent < spellEnd) return;
+      spent = 0;
       schedule();
     },
     setVisible(value) {

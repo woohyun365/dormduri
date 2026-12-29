@@ -36,7 +36,11 @@ export default function SignupPageClient() {
   });
 
   return (
-    <SignupFrame complete={flow.state.currentStepId === 'COMPLETE'} onHomeClick={exit.onHomeClick}>
+    <SignupFrame
+      complete={flow.state.currentStepId === 'COMPLETE'}
+      step={flow.state.currentStepId}
+      onHomeClick={exit.onHomeClick}
+    >
       {flow.state.currentStepId === 'EMAIL_VERIFICATION' ? (
         <EmailStep
           flow={flow}
