@@ -125,6 +125,36 @@ describe('InquiryFormScreen', () => {
     expect(subject).toHaveAccessibleDescription('22 / 50자');
   });
 
+  it('takes 1,000 letters of an inquiry and 2,000 of an appeal, and counts them', () => {
+    const body = () => screen.getByRole('textbox', { name: copy.body });
+    const { unmount } = render(<InquiryFormScreen unreadCount={0} address={plain} />);
+    expect(body()).toHaveAttribute('maxlength', '1000');
+    fireEvent.change(body(), { target: { value: '가'.repeat(1_000) } });
+    expect(body()).toHaveAccessibleDescription('1,000 / 1,000자');
+    unmount();
+
+    render(<InquiryFormScreen unreadCount={0} address={{ ...plain, category: 'APPEAL' }} />);
+    expect(body()).toHaveAttribute('maxlength', '2000');
+    expect(body()).toHaveAccessibleDescription('0 / 2,000자');
+  });
+
+  it('does not send words longer than the kind takes, and says how many fit', () => {
+    const onSubmit = vi.fn();
+    render(
+      <InquiryFormScreen
+        unreadCount={0}
+        address={{ ...plain, category: 'BUG' }}
+        initial={{ subject: '제목', body: '가'.repeat(1_001) }}
+        onSubmit={onSubmit}
+      />,
+    );
+    send(copy.submit);
+    const body = screen.getByRole('textbox', { name: copy.body });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(body).toHaveFocus();
+    expect(body).toHaveAccessibleDescription('내용은 1,000자까지 쓸 수 있어요. 1,001 / 1,000자');
+  });
+
   it('keeps an older, longer subject whole, says from the start that it is too long, and sends it once it is shorter', () => {
     const onSubmit = vi.fn();
     const older = '가'.repeat(51);

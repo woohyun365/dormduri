@@ -21,7 +21,9 @@ import {
   appealChoices,
   asRestricted,
   inquiryKinds,
+  bodyLimit,
   inquiryLimits,
+  isBodyTooLong,
   isSubjectTooLong,
   missingInquiryFields,
   startInquiry,
@@ -183,11 +185,17 @@ export function InquiryFormScreen({
           label={copy.body}
           value={values.body}
           onChange={(value) => change({ body: value })}
-          maxLength={inquiryLimits.body}
+          maxLength={bodyLimit(values)}
           placeholder={copy.bodyPlaceholder}
           look="tall"
-          count={copy.bodyHint(values.body.length)}
-          error={errors.has('body') ? copy.bodyMissing : undefined}
+          count={copy.bodyHint(values.body.length, bodyLimit(values))}
+          error={
+            isBodyTooLong(values)
+              ? copy.bodyTooLong(bodyLimit(values))
+              : errors.has('body')
+                ? copy.bodyMissing
+                : undefined
+          }
           areaRef={bodyRef}
         />
         <Checkbox

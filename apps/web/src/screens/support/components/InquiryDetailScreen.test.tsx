@@ -124,6 +124,16 @@ describe('InquiryDetailScreen', () => {
     expect(onReply).toHaveBeenCalledWith('고마워요');
   });
 
+  it('counts an answer once it nears the 1,000 letters it takes', () => {
+    show(inquiry, { onReply: vi.fn() });
+    const box = screen.getByRole('textbox', { name: copy.reply });
+    expect(box).toHaveAttribute('maxlength', '1000');
+    fireEvent.change(box, { target: { value: '가'.repeat(899) } });
+    expect(box).not.toHaveAccessibleDescription();
+    fireEvent.change(box, { target: { value: '가'.repeat(900) } });
+    expect(box).toHaveAccessibleDescription('900 / 1,000자');
+  });
+
   it('locks the answer box of a closed inquiry in its place and leads to a new one', () => {
     show({ ...inquiry, status: 'CLOSED' });
     const answer = screen.getByRole('heading', { level: 2, name: copy.reply }).closest('section')!;

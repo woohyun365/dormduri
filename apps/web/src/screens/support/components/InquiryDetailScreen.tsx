@@ -34,6 +34,7 @@ import {
   appealCategoryLabels,
   inquiriesCopy,
   inquiryDetailCopy,
+  inquiryFormCopy,
   supportCategoryLabels,
   supportStatusLabels,
 } from '../model/supportCopy';
@@ -526,8 +527,13 @@ function Reply({
             setMissing(false);
           }}
           rows={4}
-          maxLength={inquiryLimits.body}
+          maxLength={inquiryLimits.reply}
           placeholder={copy.replyPlaceholder}
+          hint={
+            body.length < inquiryLimits.reply * 0.9
+              ? undefined
+              : inquiryFormCopy.bodyHint(body.length, inquiryLimits.reply)
+          }
           error={closed ? (again ?? copy.unsent).reason : missing ? copy.replyMissing : undefined}
           areaRef={boxRef}
           composer

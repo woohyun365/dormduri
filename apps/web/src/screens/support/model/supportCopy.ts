@@ -96,7 +96,9 @@ export const inquiryFormCopy = {
   subjectTooLong: '제목은 50자까지 쓸 수 있어요.',
   subjectMissing: '제목을 적어 주세요.',
   body: '내용',
-  bodyHint: (count: number) => `${count.toLocaleString('ko-KR')} / 4,000자`,
+  bodyHint: (count: number, limit: number) =>
+    `${count.toLocaleString('ko-KR')} / ${limit.toLocaleString('ko-KR')}자`,
+  bodyTooLong: (limit: number) => `내용은 ${limit.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`,
   bodyMissing: '내용을 적어 주세요.',
   bodyPlaceholder: '언제, 어떤 화면에서, 무엇이 있었는지 적어 주시면 더 빨리 확인할 수 있어요.',
   emailConsent: '답변이 오면 학교 이메일로도 알려 주세요',
