@@ -154,11 +154,15 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 ### 글꼴
 
 - `font-body`: Noto Sans KR → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 새 화면 root 요소에 겁니다. 큰 제목도 같은 글꼴입니다.
-- weight는 400·500·600·700(`font-normal`·`font-medium`·`font-semibold`·`font-bold`)을 씁니다. 회원 화면의 제목(`ui/frame/pageTitleText`)만 800입니다(Owner 2026-12-28). variable 한 벌이라 weight 수가 받는 파일 수와
-  무관합니다.
+- weight는 400·500·600·700(`font-normal`·`font-medium`·`font-semibold`·`font-bold`)을 씁니다. 800(`font-extrabold`)은 회원 화면의 제목(`ui/frame/pageTitleText`,
+  Owner 2026-12-28)과 제목처럼 큰 두 말(내 정보의 닉네임, 1024px보다 좁은 고객센터의 고른 질문 주제)에만 씁니다. variable 한 벌이라 weight 수가 받는
+  파일 수와 무관합니다.
 - 회원 화면의 굵기(Owner 2026-12-29): 600은 딸린 글이나 칸을 이끄는 이름과, 줄에서 먼저 읽히는 짧은 말입니다(둘째 줄이 있는 목록의 제목, 구역
-  이름, 칸 이름, 줄 끝의 값, 상태 말과 종류 말, 말풍선 위 이름, 작은 단추, 고르는 조각). 700은 스스로 제목이거나 지금 고른 것, 화면의 큰 단추입니다(`title-*` 제목,
-  제목으로만 읽는 공지 목록의 제목, 펼친 질문, 고른 메뉴와 탭). 한 줄짜리 줄의 이름과 닫힌 질문은 500, 고르지 않은 메뉴와 탭도 500입니다. 본문과 설명은 400입니다.
+  이름, 칸 이름, 줄 끝의 값, 상태 말(`StatusWord`)과 종류 말, 말풍선 위 이름, 작은 단추(`secondaryButton`), 고르는 조각). 700은 스스로 제목이거나 지금 고른 것,
+  큰 단추(`tall*Button`)입니다(`title-*` 제목, 제목으로만 읽는 공지 목록의 제목, 펼친 질문, 고른 메뉴와 탭). 한 줄짜리 줄의 이름과 닫힌 질문, 그 밖의 큰
+  단추(`primaryButton`·`dangerButton`·`secondaryAnswer`)는 500입니다. 본문과 설명은 400입니다.
+- 고르지 않은 것의 굵기는 자리마다 다릅니다. 고객센터의 메뉴(`ActivityMenu`)와 탭(`tabLine`)은 500, 설정의 왼쪽 메뉴(`AccountMenu`)는 400입니다. 고객센터 왼쪽의 질문
+  주제(`CategoryNav`)는 고른 것도 600이고 색으로 구분합니다. 여기에 적지 않은 자리의 굵기는 그 부품의 class가 정합니다.
 - 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
   하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로
   보이게 합니다. 기존 화면의 body 글꼴(Arial)과 `--font-sans`(Geist)는 그대로입니다.
