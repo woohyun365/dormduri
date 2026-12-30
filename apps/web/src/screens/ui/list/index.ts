@@ -12,3 +12,4 @@ export {
   type PlainRowValueTone,
 } from './PlainRows';
 export { useNextRowFocus } from './useNextRowFocus';
+export { useOpenAtLast } from './useOpenAtLast';

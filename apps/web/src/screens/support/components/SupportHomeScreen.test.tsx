@@ -100,6 +100,17 @@ describe('SupportHomeScreen', () => {
     expect(writeLink(supportCopy.write)).toBe('/support/inquiries/new');
   });
 
+  it('says that nothing was found in the line that was there before the search', () => {
+    render(<SupportHomeScreen viewer={member} faqs={ready} />);
+    const said = screen.getByRole('status');
+    expect(said).toBeEmptyDOMElement();
+    search('신청서');
+    expect(said).toHaveTextContent(faqCopy.found(1));
+    search('식당 차림표');
+    expect(screen.getByRole('status')).toBe(said);
+    expect(said).toHaveTextContent(faqCopy.none.title);
+  });
+
   it('leaves the search when a topic is picked', () => {
     const onTopic = vi.fn();
     render(<SupportHomeScreen viewer={member} faqs={ready} onTopic={onTopic} />);

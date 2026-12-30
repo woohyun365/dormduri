@@ -25,7 +25,7 @@ import { AppealDecisionNotice, appealDecisionCopy, inquiryFormPath } from '@/scr
 import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
 import { appealCopy, measureLabels, measureReasonLabels } from '../model/safetyCopy';
-import { AppealKnown } from './RecordParts';
+import { AppealKnown, appealWay } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -162,8 +162,8 @@ function MeasureReading() {
           <Bar key="value" className="w-40" />,
         ])}
       />
-      <div className="flex flex-col gap-2.5">
-        <div className="min-h-control rounded-action border border-stroke-subtle sm:w-40" />
+      <div className={appealWay}>
+        <div className="min-h-control w-full rounded-action border border-stroke-subtle sm:w-35" />
         <p className="text-body-sm">
           <WordsBar of={copy.appeal.once} />
         </p>
@@ -230,7 +230,7 @@ function Appeal({ measure: { id, appeal, fromAppeal } }: { measure: Restriction 
       ) : fromAppeal ? (
         <p className="text-body-sm break-keep text-fg-quiet">{appealDecisionCopy.takesNone}</p>
       ) : (
-        <div className="flex flex-col items-start gap-2.5">
+        <div className={appealWay}>
           <Link
             href={serviceRoute(appealPath(id, 'SANCTION'))}
             className={`${tallPrimaryButton} sm:w-auto`}

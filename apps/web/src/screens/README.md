@@ -125,7 +125,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   읽는 동안 같은 자리에서 글만 바뀝니다. 실패 안내는 그 위에, 누른 뒤의 초점은 새로 온 첫 줄에 둡니다(Owner 2026-12-29).
 - 탭: 보이는 목록을 바꾸는 글자 줄은 `ui/controls/tabLine.ts`의 `tabLine`·`tabLook` 하나입니다. 같은 화면 안에서 목록을 바꾸면 `Tabs`(tablist), 주소가 바뀌면 link 묶음(공지의
   `KindNav`)이고 모양은 같습니다. 고른 것은 굵기 700과 아래 선, 나머지는 500 `fg-quiet`입니다(Owner 2026-12-29).
-- 단추에 딸린 안내: 누르기 전에 알아야 하는 권리나 기한은 숨기지 않고 단추 아래에 `Info` 그림과 글 한 짝으로 둡니다(이의 신청의 `AppealKnown`, Owner 2026-12-29).
+- 단추에 딸린 안내: 누르기 전에 알아야 하는 권리나 기한은 숨기지 않고 `Info` 그림과 글 한 짝으로 둡니다. 한 줄에 들어가는 폭(`sm`)부터는 단추 옆, 휴대전화는 단추 아래입니다(이의 신청의 `appealWay`와 `AppealKnown`, Owner 2026-12-29).
 - 입력 칸: 회원 화면의 form은 `FormField`의 `look="tall"`(선 없는 회색 칸)입니다. 선은 초점과 오류에만 있습니다([token](../styles/tokens/README.md)). 값 하나를 바꾸는
   화면(`field`)과 한 화면에 한 가지를 묻는 인증 화면(로그인·가입·찾기)의 칸은 큰 글자와 밑줄 하나로 된 `look="line"`이고, 높이는 어느 화면에서나 54px, `md`부터 60px입니다(Owner 2026-12-30).
   여러 줄 칸은 `TextAreaField`이고(모양은 회색 칸 하나) 쓴 만큼 늘며 크기를 끄는 손잡이가 없습니다. 쓴 글자 수는 이름 줄 끝의 `count`입니다. 몇 가지 가운데 하나를 고르는 칸은 `ChoiceGroup`의 `look="chips"`입니다. 고른 것만 브랜드 색이고
@@ -214,6 +214,16 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   적혔는지 봅니다. 새 화면은 그 표에 더합니다. 새로 읽지 못했을 때와 다시 불러오는 동안
   안내와 앞 값이 함께 남는지도 그 표의 화면마다 봅니다. 지우는 때, 다른 회원에게 보이지 않는 것, 확인 전의 누름도 이 test가 봅니다. `usePageRead`를 거치지 않고
   `afterSkeleton`을 쓰는 읽기는 기억을 쓰거나 그 까닭을 적습니다. 장면마다 빈 자리가 없는 것은 `e2e/reopened-pages.spec.ts`가 봅니다.
+
+## 대화를 여는 자리
+
+글이 차례로 쌓이는 화면(문의 상세, 나중의 채팅)은 마지막 글에서 엽니다
+([fe.state.talk-opens-last](../../../../docs/architecture/decisions/fe.md#festatetalk-opens-last)).
+
+- `@/screens/ui/list`의 `useOpenAtLast(talk, last, topFirst)`를 씁니다. `talk`는 글을 읽은 뒤의 id이고 읽는 동안은 `null`입니다. `last`는 마지막 글, `topFirst`는 맨 위에 먼저 읽을 것이
+  있는지입니다. 글이 처음 놓일 때의 `topFirst`로 한 번만 정합니다. 그 뒤에 맨 위의 것이 없어지거나 새 글이 와도 스크롤하지 않습니다.
+- 글에는 `scroll-mt-*`로 위 여백을 둡니다. 화면 위에 붙는 막대가 있으면 그 높이도 이 여백이나 page의 `scroll-padding`에 넣습니다.
+- 지키는 검사: `e2e/inquiry-opening.spec.ts`(실제 이동, 다시 열기, 바뀌는 장면), `e2e/storybook/inquiry-thread.storybook.ts`(폭별 자리와 예외).
 
 ## 연결이 느리거나 끊길 때
 

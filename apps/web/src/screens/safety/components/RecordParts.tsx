@@ -102,7 +102,11 @@ export function toSentAppeal(appeal: AppealLink | null): SentAppeal | null {
   };
 }
 
-// What to know before an appeal is written, under its button and always in sight: only one can be written about a measure.
+/** The button that writes an appeal with what to know before it: beside it where both fit in a line, under it on a phone. */
+export const appealWay =
+  'flex flex-col items-start gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3.5';
+
+// What to know before an appeal is written, always in sight with its button: only one can be written about a measure.
 // The mark ties the words to the button (Owner 2026-12-29).
 export function AppealKnown({ children }: { children: string }) {
   return (
@@ -126,14 +130,14 @@ export function AppealPart({
   heading?: 'h2' | 'h3';
   appeal: SentAppeal | null;
   takesNone?: boolean;
-  /** What to know before writing one, under the button. */
+  /** What to know before writing one, with the button. */
   line: string;
   /** The new inquiry of the appeal kind about this record. */
   href: string;
 }) {
   if (!appeal && !takesNone)
     return (
-      <div className="flex flex-col items-start gap-2.5 pt-3 first:pt-0">
+      <div className={`${appealWay} pt-3 first:pt-0`}>
         <Heading className="sr-only">{appealCopy.title}</Heading>
         <Link href={serviceRoute(href)} className={tallQuietButton}>
           {appealCopy.write}
