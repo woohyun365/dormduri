@@ -29,7 +29,7 @@ src/screens/
 - 한 기능 안에서만 쓰는 부품은 그 기능의 `components/`에 둡니다. 두 번째 기능이 같은 부품을 쓰게 되면 `ui/`로 옮기고 두 기능이
   `@/screens/ui/...`로 import합니다. 두 기능의 `model/`이 같은 순수 규칙이나 문구를 함께 써야 하면 `ui/model/`에 둡니다.
   `ui/model/`도 `model/` 경계 규칙을 받습니다.
-- `src/screens` root에는 README만 둡니다.
+- `src/screens` root에는 이 README와 시안 안내([mockup-guide.md](./mockup-guide.md))만 둡니다.
 - test는 그 source 옆에 `<source>.test.ts(x)`로 둡니다(예: `LandingScreen.test.tsx`). 여러 source를 함께 보는 test는 그 source들의
   가장 가까운 공통 디렉터리에 둡니다. 계층 전체 lint 규칙 test는 app 정적 계약이라 `apps/web/test/architecture/`에 있습니다
   (저장소 test 배치는 [Web infra CI/test/config 기준](../../../../docs/architecture/frontend/web-infra-ci-test-config.md#테스트-경계)).
@@ -289,6 +289,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 고를 시안은 기본 story를 바꾸지 않는 비교 story로 보입니다. 비교안도 기본안과 같은 검사(대비, axe, motion 줄이기)를 통과한 뒤
   보입니다. 고른 뒤에는 고르지 않은 시안·story·arg·utility를 같은 변경에서 지웁니다. 시안을 여러 회차에 걸쳐 explore branch에서
   탐색했다면 이 "같은 변경"은 그 branch의 정리 commit입니다([시각 탐색 branch](../../../../docs/development/agent-workflows/visual-design/design-task-orchestration.md#시각-탐색-branch)).
+- HTML로 만든 시안은 [시안을 만들고 넘기고 견주는 방법](./mockup-guide.md)을 따릅니다. 고른 뒤 story로 먼저 옮기고, 화면을 보이기 전에
+  시안과 값으로 견줍니다(Owner 2026-12-30).
 - 시안 코드도 처음부터 `src/screens/<기능>/` 아래에 두고 이 문서의 lint·token 규칙을 지킵니다. 그러면 고른 시안을 제품 route로
   올릴 때 구조를 다시 짜지 않습니다.
 - MDX 문서는 `*.mdx` 파일이고 `.storybook/main.ts`의 stories glob에 그 경로를 더합니다. Storybook은
