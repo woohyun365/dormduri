@@ -251,7 +251,7 @@ overrides:
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.9
   '@swc/cli>minimatch': 11.0.23
   '@nestjs/cli>minimatch': 11.0.27
-  nx>minimatch: 11.0.23
+  nx>minimatch: 11.0.28
   '@sentry/bundler-plugins>rollup': '-'
   '@sentry/bundler-plugins>webpack': '-'
 
@@ -6543,6 +6543,10 @@ packages:
 
   minimatch@11.0.27:
     resolution: {integrity: sha512-HQaSFmoT5Cy7s1cXEk2XeYHHywac41rzs7TKboATQgUyaXmgEt+V+MEBknUdMkDTSaEdjUm4UPmOCrWUafR9/Q==}
+    engines: {node: 20 || >=22}
+
+  minimatch@11.0.28:
+    resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -13874,6 +13878,11 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.13
       brace-expansion: 5.1.6
 
+  minimatch@11.0.28:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.13
+      brace-expansion: 5.1.6
+
   minimatch@3.1.5:
     dependencies:
       brace-expansion: 1.1.21
@@ -14042,7 +14051,7 @@ snapshots:
       json5: 2.2.3
       jsonc-parser: 3.3.1
       lines-and-columns: 2.0.3
-      minimatch: 11.0.23
+      minimatch: 11.0.28
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0
