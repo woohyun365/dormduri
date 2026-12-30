@@ -71,14 +71,21 @@ export function measureScreen() {
     return paint(['#ffffff', ...layers]).hex;
   }
 
+  /** A border as it is seen: a transparent side counts as none. */
+  function borderOf(style, side) {
+    const color = colorOf(style[`border${side}Color`]);
+    const width = color === 'none' ? 0 : Number.parseFloat(style[`border${side}Width`]);
+    return { width, color: width > 0 ? color : 'none' };
+  }
+
   /** The fill, border and shape of the element itself, or null when it draws none. */
   function ownBox(element) {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
     const fill = colorOf(style.backgroundColor);
-    const width = Number.parseFloat(style.borderTopWidth);
-    const bordered = width > 0 && Number.parseFloat(style.borderLeftWidth) > 0;
-    const borderColor = bordered ? colorOf(style.borderTopColor) : 'none';
+    const top = borderOf(style, 'Top');
+    const bordered = top.width > 0 && borderOf(style, 'Left').width > 0;
+    const { width, color: borderColor } = bordered ? top : { width: 0, color: 'none' };
     // A border in the color of its own fill is not seen.
     const seen = borderColor !== 'none' && borderColor !== fill;
     if (fill === 'none' && !seen) return null;
@@ -198,8 +205,8 @@ export function measureScreen() {
   // in `width` and the thickness in `height`, also for a line that runs down (`column`).
   function lines() {
     const found = [];
-    const add = (kind, x, y, width, height, color) => {
-      if (width < MIN_LINE_LENGTH || height <= 0 || color === 'none') return;
+    const add = (kind, x, y, width, height, color, behind) => {
+      if (width < MIN_LINE_LENGTH || height <= 0 || color === 'none' || color === behind) return;
       const at = { x: Math.round(x), y: Math.round(y + scrollY), width: Math.round(width), height };
       found.push({ kind, text: '', ...at, color, strokeWidth: 0 });
     };
@@ -207,18 +214,27 @@ export function measureScreen() {
       if (element.closest('svg') || !isShown(element)) continue;
       const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      const thick = (side) => Number.parseFloat(style[`border${side}Width`]);
-      const color = (side) => colorOf(style[`border${side}Color`]);
-      if (thick('Top') > 0 && thick('Left') > 0) continue;
-      add('line', left, top, width, thick('Top'), color('Top'));
-      add('line', left, bottom, width, thick('Bottom'), color('Bottom'));
-      add('column', left, top, height, thick('Left'), color('Left'));
-      add('column', right, top, height, thick('Right'), color('Right'));
-      if (['Top', 'Right', 'Bottom', 'Left'].some((side) => thick(side) > 0)) continue;
+      const [topSide, rightSide, bottomSide, leftSide] = ['Top', 'Right', 'Bottom', 'Left'].map(
+        (side) => borderOf(style, side),
+      );
+      if (topSide.width > 0 && leftSide.width > 0) continue;
+      const sides = [
+        ['line', left, top, width, topSide],
+        ['line', left, bottom, width, bottomSide],
+        ['column', left, top, height, leftSide],
+        ['column', right, top, height, rightSide],
+      ].filter(([, , , , side]) => side.width > 0);
+      // A line in the color it lies on is not seen.
+      for (const [kind, x, y, length, side] of sides)
+        add(kind, x, y, length, side.width, side.color, colorBehind(element));
+      if (sides.length > 0) continue;
       const fill = colorOf(style.backgroundColor);
-      if (height <= MAX_LINE_THICKNESS) add('line', left, top, width, Math.round(height), fill);
+      if (fill === 'none') continue;
+      const behind = colorBehind(element.parentElement);
+      if (height <= MAX_LINE_THICKNESS)
+        add('line', left, top, width, Math.round(height), fill, behind);
       else if (width <= MAX_LINE_THICKNESS)
-        add('column', left, top, height, Math.round(width), fill);
+        add('column', left, top, height, Math.round(width), fill, behind);
     }
     return found;
   }

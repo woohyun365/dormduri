@@ -10,6 +10,7 @@ import {
   type Config,
   type LetterItem,
   type MarkItem,
+  type ScreenItem,
   type ShapeItem,
 } from '../../scripts/mockup/diff.mjs';
 import { mayHoldResults, reportPage, reportText } from '../../scripts/mockup/report.mjs';
@@ -153,7 +154,7 @@ describe('differences', () => {
     ]);
     // The one in its place pairs first, in its color or in another one.
     const wide = { ...line, x: 0, width: 390 };
-    const missing = ['[선]', '시안에만', '1px #10131f', '없음'];
+    const missing = ['[선]', '시안에만', '두께 1, 폭 390, 색 #10131f, 왼쪽 0', '없음'];
     expect(brief(compareScreens([wide, line], [line]))).toEqual([missing]);
     expect(brief(compareScreens([wide, line], [{ ...line, color: '#474c5e' }]))).toEqual([
       ['[선]', '색', '#10131f', '#474c5e'],
@@ -163,8 +164,8 @@ describe('differences', () => {
 
   it('names what is on one side only', () => {
     expect(brief(compareScreens([letters('도움말')], [letters('고객센터')]))).toEqual([
-      ['도움말', '시안에만', '17/400', '없음'],
-      ['고객센터', '실제에만', '없음', '17/400'],
+      ['도움말', '시안에만', '17/400 #10131f, 왼쪽 20', '없음'],
+      ['고객센터', '실제에만', '없음', '17/400 #10131f, 왼쪽 20'],
     ]);
   });
 
@@ -179,8 +180,114 @@ describe('differences', () => {
     ]);
     const line = shape('line', { height: 1, color: '#e1e4ee' });
     expect(brief(compareScreens([line, { ...line, y: 90 }], [line]))).toEqual([
-      ['[선]', '시안에만', '1px #e1e4ee', '없음'],
+      ['[선]', '시안에만', '두께 1, 폭 24, 색 #e1e4ee, 왼쪽 20', '없음'],
     ]);
+  });
+});
+
+// The table of src/screens/mockup-guide.md: every value it names for a kind, with a change that is a difference.
+const box = { ...button, border: 1, borderColor: '#868c9f' };
+const thinLine = { height: 1, width: 300 };
+const documented: [string, ScreenItem, Record<string, Partial<ScreenItem>>][] = [
+  [
+    'a text',
+    letters('제목'),
+    {
+      크기: { size: 15 },
+      굵기: { weight: 700 },
+      색: { color: '#474c5e' },
+      왼쪽: { x: 40 },
+      위쪽: { y: 40 },
+      바탕: { behind: '#f5f6fb' },
+    },
+  ],
+  [
+    'the box around a text',
+    letters('보내기', { box }),
+    {
+      바탕: { box: { ...box, fill: '#ffffff' } },
+      테두리: { box: { ...box, border: 2 } },
+      '테두리 색': { box: { ...box, borderColor: '#b3261e' } },
+      모서리: { box: { ...box, radius: 12 } },
+      폭: { box: { ...box, width: 300 } },
+      높이: { box: { ...box, height: 48 } },
+    },
+  ],
+  [
+    'an icon',
+    shape('icon'),
+    {
+      '그림 크기': { width: 20 },
+      '그림 선 굵기': { strokeWidth: 1.5 },
+      색: { color: '#474c5e' },
+      왼쪽: { x: 40 },
+    },
+  ],
+  ['a picture', shape('image'), { 폭: { width: 40 }, 높이: { height: 40 }, 왼쪽: { x: 40 } }],
+  [
+    'a line',
+    shape('line', thinLine),
+    { 두께: { height: 2 }, 폭: { width: 200 }, 색: { color: '#474c5e' }, 왼쪽: { x: 40 } },
+  ],
+  [
+    'a line that runs down',
+    shape('column', thinLine),
+    { 두께: { height: 2 }, 색: { color: '#474c5e' }, 왼쪽: { x: 40 } },
+  ],
+  [
+    'a small shape',
+    mark({ radius: 4 }),
+    {
+      바탕: { box: { ...mark({ radius: 4 }).box, fill: '#4353ff' } },
+      테두리: { box: { ...mark({ radius: 4 }).box, border: 2 } },
+      '테두리 색': { box: { ...mark({ radius: 4 }).box, borderColor: '#b3261e' } },
+      모서리: { box: { ...mark({ radius: 4 }).box, radius: 8 } },
+      폭: { box: { ...mark({ radius: 4 }).box, width: 26 } },
+      높이: { box: { ...mark({ radius: 4 }).box, height: 26 } },
+      왼쪽: { x: 40 },
+    },
+  ],
+];
+
+describe.each(documented)('the documented values of %s', (_, item, changes) => {
+  const change = (props: string[]): ScreenItem => {
+    const changed = props.map((prop) => changes[prop] ?? {});
+    const boxes = props.flatMap((prop) => {
+      const next = changes[prop];
+      return next && 'box' in next && next.box ? [next.box] : [];
+    });
+    const base = item.box;
+    // Two changes of one box: each value from the change that makes it differ.
+    const merged = base && {
+      ...base,
+      ...Object.fromEntries(
+        boxes.flatMap((next) =>
+          Object.entries(next).filter(([key, value]) => base[key as keyof typeof base] !== value),
+        ),
+      ),
+    };
+    return Object.assign({}, item, ...changed, merged && { box: merged }) as ScreenItem;
+  };
+  const found = (props: string[]) =>
+    compareScreens([item], [change(props)])
+      .map(({ prop }) => prop)
+      .sort();
+  const props = Object.keys(changes);
+
+  it('are each named', () => {
+    for (const prop of props) expect(found([prop])).toEqual([prop]);
+  });
+
+  it('are both named when two differ at once, so that an answer to one does not hide the other', () => {
+    for (const first of props)
+      for (const second of props.filter((prop) => prop > first))
+        expect(found([first, second])).toEqual([first, second].sort());
+  });
+
+  // Of a text on one side only the row holds its style and left edge, and not what is around it.
+  it.skipIf(item.kind === 'text')('are all in the row of a shape on one side only', () => {
+    const only = (shown: ScreenItem) => compareScreens([shown], [])[0]?.mock;
+    for (const prop of props) expect(only(change([prop])), prop).not.toBe(only(item));
   });
 });
 
@@ -201,7 +308,7 @@ describe('shapes without letters', () => {
       ['[표시]', '높이', 22, 23],
     ]);
     expect(brief(compareScreens([mark()], []))).toEqual([
-      ['[표시]', '시안에만', '22px none', '없음'],
+      ['[표시]', '시안에만', '22×22px none, 테두리 1 #868c9f, 모서리 0, 왼쪽 20', '없음'],
     ]);
   });
 
@@ -218,7 +325,7 @@ describe('shapes without letters', () => {
       ['[세로선]', '왼쪽', 20, 60],
     ]);
     expect(brief(compareScreens([column], []))).toEqual([
-      ['[세로선]', '시안에만', '1px #10131f', '없음'],
+      ['[세로선]', '시안에만', '두께 1, 색 #10131f, 왼쪽 20', '없음'],
     ]);
   });
 
