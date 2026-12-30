@@ -11,7 +11,7 @@ import { test } from 'vitest';
 // unavailable pages show the Web's public inquiry address.
 const htmlDir = resolve(import.meta.dirname, '../ingress/html');
 // Every page has the Web exception screens' logo bar, whose logo links home; the pages that can pass on a reload
-// add the '다시 시도' pill, a link to the same address.
+// add the '다시 시도' button, a link to the same address.
 const pages = {
   'coming-soon.html': { links: ['/'] },
   'maintenance.html': { links: ['/'] },
@@ -48,7 +48,7 @@ const linksOf = (html) =>
     .map((tag) => tag.attributes.find((attr) => attr.name === 'href')?.value);
 
 // The pages may use only what is listed here, and nothing listed asks the browser for anything: no script, no other
-// file, no at-rule but the color-scheme query, no fetching attribute or CSS function. The images are inline PNG or WebP
+// file, no at-rule but the color-scheme query and the two widths, no fetching attribute or CSS function. The images are inline PNG or WebP
 // in <img src>; an <a href> is navigation, judged by the link rule. To use another element, attribute or CSS function,
 // first check that it fetches nothing, then add it here.
 const allowedElements = new Set([
@@ -80,8 +80,9 @@ const allowedCssFunctions = new Set([
   ...['rgb', 'rgba', 'radial-gradient', 'linear-gradient', 'calc', 'min', 'max', 'clamp', 'var'],
 ]);
 const inlineImage = /^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+=*$/u;
-// The one at-rule: the dark palette for a dark OS setting, as the Web screens follow it (data-palette auto).
-const allowedAtRule = /^@media\s*\(prefers-color-scheme:\s*dark\)$/u;
+// The at-rules, all as the Web screens have them: the dark palette for a dark OS setting (data-palette auto) and the
+// widths where their sizes change (md 48rem, lg 64rem).
+const allowedAtRule = /^@media\s*\((?:prefers-color-scheme:\s*dark|min-width:\s*(?:48|64)rem)\)$/u;
 
 function disallowed(html) {
   const found = [];
@@ -118,6 +119,9 @@ test('the allowlist check finds each kind of fetch or script and passes a self-c
     '<style>@font-face { font-family: X; }</style>',
     '<style>@media print { .a { color: red } }</style>',
     '<style>@media (prefers-color-scheme: dark) and (min-width: 1px) { .a { color: red } }</style>',
+    '<style>@media (min-width: 40rem) { .a { color: red } }</style>',
+    '<style>@media (min-width: 48rem) and (hover: hover) { .a { color: red } }</style>',
+    '<style>@media (min-width: 48rem) { .a { background: url(/bg.png) } }</style>',
     '<img src="data:image/gif;base64,AA==" alt="">',
     '<img src="data:image/webp;base64,AA==" srcset="/x.webp 2x" alt="">',
     '<style>.a { background-image: image-set("/bg.png" 1x); }</style>',
@@ -143,6 +147,7 @@ test('the allowlist check finds each kind of fetch or script and passes a self-c
   }
   const selfContained =
     '<style>.a { background: radial-gradient(rgb(1 2 3 / 20%), transparent) }' +
+    '@media (min-width: 48rem) { .a { top: 0 } } @media (min-width: 64rem) { .a { top: 1px } }' +
     '@media (prefers-color-scheme: dark) { .a { color: rgb(1 2 3) } }</style>' +
     '<img src="data:image/png;base64,AA==" alt=""><img src="data:image/webp;base64,AA==" alt="">' +
     '<header><svg role="img" aria-label="a > b"><g fill="none">' +
@@ -281,7 +286,7 @@ function webPalettes(css) {
 
 // The dark palette is the color-scheme query at the end of the style; the rest of the style is the light one.
 function splitDarkQuery(style) {
-  const start = style.indexOf('@media');
+  const start = style.search(/@media\s*\(prefers-color-scheme:\s*dark\)/u);
   assert.ok(start >= 0, 'the dark color-scheme query');
   let depth = 0;
   let end = style.indexOf('{', start);
