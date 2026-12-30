@@ -50,26 +50,26 @@ export function NoticeBand({
           <span className="flex min-w-0 flex-col break-keep md:flex-row md:items-baseline md:gap-x-3">
             <span className="flex flex-wrap items-baseline gap-x-2 text-label md:contents">
               <span
-                className={`shrink-0 font-bold ${
+                className={`shrink-0 font-semibold ${
                   noticeTone(notice.severity) === 'danger' ? 'text-fg-danger' : 'text-fg-caution'
                 }`}
               >
                 {noticeSeverityLabels[notice.severity]}
               </span>{' '}
               {notice.maintenance ? (
-                <span className="text-fg-muted md:order-last md:shrink-0">
+                <span className="text-fg-quiet md:order-last md:shrink-0">
                   {notice.maintenance}
                 </span>
               ) : null}
             </span>{' '}
             <span className="min-w-0 text-body-sm font-medium wrap-anywhere">{notice.title}</span>
           </span>
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-subtle-large" />
         </Link>
         {more > 0 ? (
           <Link
             href={serviceRoute(servicePaths.notices)}
-            className="relative inline-flex min-h-target-primary shrink-0 items-center rounded-control text-label whitespace-nowrap text-fg-muted underline underline-offset-4 focus-visible:focus-ring"
+            className="relative inline-flex min-h-target-primary shrink-0 items-center rounded-control text-label whitespace-nowrap text-fg-quiet underline underline-offset-4 focus-visible:focus-ring"
           >
             {noticeBandCopy.others(more)}
             <span className="sr-only">, {noticeBandCopy.toList}</span>

@@ -267,14 +267,14 @@ function RequestStep({
         disabled={requesting}
       />
       {view.replacing ? (
-        <p className="text-body-sm text-fg-muted">{copy.replace.note}</p>
+        <p className="text-body-sm text-fg-quiet">{copy.replace.note}</p>
       ) : (
         <div className="flex flex-col gap-3 border-t border-stroke-subtle pt-5">
           <p className="text-body-sm font-medium">{copy.consent.title}</p>
           <dl className="flex flex-col gap-1 text-body-sm">
             {copy.consent.items.map(([term, detail]) => (
               <div key={term} className="flex gap-3">
-                <dt className="w-16 shrink-0 text-fg-muted">{term}</dt>
+                <dt className="w-16 shrink-0 text-fg-quiet">{term}</dt>
                 <dd className="break-keep">{detail}</dd>
               </div>
             ))}

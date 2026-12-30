@@ -136,7 +136,7 @@ export function DeleteAccountScreen({
             {facts.map((key) => (
               <div key={key} className="flex flex-col gap-1 lg:flex-row lg:gap-6">
                 <dt className="font-bold lg:w-47.5 lg:shrink-0">{copy.factNames[key]}</dt>
-                <dd>{copy.facts[key]}</dd>
+                <dd className="text-fg-muted">{copy.facts[key]}</dd>
               </div>
             ))}
           </dl>
@@ -304,7 +304,7 @@ export function DeleteAccountDoneScreen({
             {copy.title}
           </h1>
           <p className="text-body break-keep">{copy.description}</p>
-          <p className="text-body-sm text-fg-muted break-keep">
+          <p className="text-body-sm text-fg-quiet break-keep">
             {copy.facts.map((fact) => (
               <span key={fact} className="block">
                 {fact}

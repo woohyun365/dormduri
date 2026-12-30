@@ -126,7 +126,7 @@ export const sentLines = sentList.map((notification) => ({
     count: 1,
     report:
       notification.target.type === 'REPORT'
-        ? { targetType: 'PROFILE', targetLabel: '바쁜 수달님' }
+        ? { targetType: 'PROFILE', targetNickname: '바쁜 수달', targetWithdrawn: false }
         : null,
   },
 }));

@@ -11,6 +11,10 @@
     "layer-floating": {
       "$value": "{primitive.color.ink.0}"
     },
+    "layer-bubble": {
+      "$description": "A small bubble that says why a row is locked. In the dark it is lighter than every layer under it.",
+      "$value": "{primitive.color.ink.0}"
+    },
     "layer-plain": {
       "$value": "{primitive.color.ink.0}",
       "$description": "The page of a screen whose parts stand without boxes (the notifications): white, and in the dark palette the same as layer-basement."
@@ -20,6 +24,10 @@
     },
     "fg-muted": {
       "$value": "{primitive.color.ink.700}"
+    },
+    "fg-quiet": {
+      "$value": "{primitive.color.ink.600}",
+      "$description": "Words that go with others: a description, a date, a trail, a section's name, a count, a menu's other ways. The dark palette gives it the value of fg-muted."
     },
     "fg-brand": {
       "$value": "{primitive.color.ultramarine.500}"
@@ -115,8 +123,13 @@
     "placeholder-fill": {
       "$value": "{primitive.color.ink.150}"
     },
-    "fg-placeholder": {
-      "$value": "{primitive.color.ink.600}"
+    "fg-subtle": {
+      "$description": "Faint words smaller than 24px that a page can do without: the hint inside a field.",
+      "$value": "{primitive.color.ink.550}"
+    },
+    "fg-subtle-large": {
+      "$description": "The same words from 24px (title-2) up, and the small pictures beside words. It meets 3:1, not 4.5:1.",
+      "$value": "{primitive.color.ink.450}"
     },
     "control-fill": {
       "$value": "{primitive.color.ink.25}",

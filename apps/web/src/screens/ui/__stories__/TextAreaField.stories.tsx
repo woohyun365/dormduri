@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { ArrowUp } from 'lucide-react';
 import { useState } from 'react';
-import { primaryButton } from '../controls/buttons';
 import { TextAreaField } from '../form';
 import { inAuthRoot } from './authRootDecorator';
 
@@ -34,8 +34,12 @@ function AreaStates() {
         label="추가 문의"
         placeholder="더 궁금한 점을 적어 주세요."
         action={
-          <button type="button" className={`${primaryButton} px-6`}>
-            보내기
+          <button
+            type="button"
+            className="inline-flex size-target-primary items-center justify-center rounded-full border-2 border-transparent bg-brand-solid bg-clip-padding text-fg-on-brand focus-visible:focus-ring"
+          >
+            <ArrowUp aria-hidden="true" className="size-5 shrink-0" />
+            <span className="sr-only">보내기</span>
           </button>
         }
       />
@@ -51,7 +55,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '여러 줄 입력 칸(FormField와 같은 모양): 이름 아래 칸, 쓴 만큼 늘다가 정한 높이부터 스크롤, 칸 아래 오류와 오른쪽 글자 수. 꺼진 칸은 고칠 수 없습니다. 보내기 단추가 함께 있는 칸은 휴대폰에서 한 줄로 시작하고 단추가 옆에, 그보다 넓은 화면에서는 큰 칸 아래에 있습니다.',
+          '여러 줄 입력 칸(FormField와 같은 모양): 이름 아래 칸, 쓴 만큼 늘다가 정한 높이부터 스크롤, 칸 아래 오류와 오른쪽 글자 수. 꺼진 칸은 고칠 수 없습니다. 보내기 단추가 함께 있는 칸은 어느 폭에서나 한 줄로 시작하고 둥근 단추가 칸 안 오른쪽 아래에 있습니다.',
       },
     },
   },

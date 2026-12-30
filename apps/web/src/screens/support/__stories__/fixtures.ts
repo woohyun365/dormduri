@@ -122,6 +122,39 @@ export const resolvedInquiry: InquiryDetail = {
     },
   ],
 };
+/** Ten messages back and forth, still open to a follow-up. */
+export const grownInquiry: InquiryDetail = {
+  ...resolvedInquiry,
+  messages: [
+    ...resolvedInquiry.messages,
+    { id: 'm5', sender: 'USER', at: '12월 13일 오후 6:12', body: '바꿨어요. 고맙습니다.' },
+    {
+      id: 'm6',
+      sender: 'USER',
+      at: '12월 14일 오전 10:03',
+      body: '그런데 신청서를 다시 열어 보니 취침 시각이 예전 값으로 보여요. 저장은 됐다고 나왔는데 제가 뭘 잘못한 걸까요?',
+    },
+    {
+      id: 'm7',
+      sender: 'OPERATOR',
+      at: '12월 14일 오전 11:26',
+      body: '불편을 드려 죄송해요. 저장된 값을 확인해 보니 바꾸신 시각으로 들어가 있어요.\n화면을 새로 고친 뒤에도 예전 값이 보이면, 쓰고 계신 기기와 브라우저 이름을 알려 주세요.',
+    },
+    {
+      id: 'm8',
+      sender: 'USER',
+      at: '12월 14일 오후 12:40',
+      body: '새로 고치니까 제대로 보여요. 매칭에도 바꾼 시각이 쓰이나요?',
+    },
+    {
+      id: 'm9',
+      sender: 'OPERATOR',
+      at: '12월 14일 오후 2:15',
+      body: '네, 신청 기간이 끝날 때의 답을 써요. 그 전까지는 몇 번이든 다시 고칠 수 있어요.',
+    },
+    { id: 'm10', sender: 'USER', at: '12월 14일 오후 2:31', body: '알겠습니다.' },
+  ],
+};
 /** Closed after a long answer and a follow-up that ends in an address without a space. */
 export const longInquiry: InquiryDetail = {
   ...waitingInquiry,

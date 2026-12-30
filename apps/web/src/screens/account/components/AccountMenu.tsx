@@ -49,5 +49,5 @@ export function AccountMenu({ current }: { current: AccountMenuPage }) {
 
 function tone(page: AccountMenuPage, here: boolean): string {
   if (here) return 'font-bold text-fg-neutral';
-  return page === 'delete' ? 'text-fg-danger' : 'text-fg-muted hover:text-fg-neutral';
+  return page === 'delete' ? 'text-fg-danger' : 'text-fg-quiet hover:text-fg-neutral';
 }

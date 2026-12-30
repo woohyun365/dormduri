@@ -4,6 +4,7 @@ import {
   reportDetailResponseSchema,
   reportListResponseSchema,
   safetyRecordSummarySchema,
+  type ReportListItem,
 } from '@repo/safety-contract';
 import request from 'supertest';
 import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
@@ -128,7 +129,8 @@ describe('member safety records integration', () => {
     const received = await detail();
     expect(received).toMatchObject({
       status: 'RECEIVED',
-      targetLabel: '지우님',
+      targetNickname: '지우',
+      targetWithdrawn: false,
       receivedAt: at(1).toISOString(),
       reviewStartedAt: null,
       closedAt: null,
@@ -173,7 +175,7 @@ describe('member safety records integration', () => {
     }
   });
 
-  it('저장한 닉네임이 없으면 시즌 닉네임을, 시즌 기록도 없으면 대체 문구를 보이고, 탈퇴한 상대는 저장한 닉네임도 보이지 않는다', async () => {
+  it('저장한 닉네임이 없으면 시즌 닉네임을, 시즌 기록도 없으면 닉네임을 비우고, 탈퇴한 상대는 저장한 닉네임도 보이지 않는다', async () => {
     const unnamed = {
       targetSnapshot: { targetKind: 'MATCH_REQUEST' },
       targetType: 'MATCH_REQUEST',
@@ -193,25 +195,29 @@ describe('member safety records integration', () => {
       ['gone-account', { targetUserId: 'user-that-is-gone' }],
     ];
     for (const [index, [id, data]] of reports.entries()) await seedReport(id, at(9 - index), data);
-    const labels = async () => {
+    const shown = ({ targetNickname, targetWithdrawn }: ReportListItem) =>
+      targetWithdrawn ? { targetNickname, withdrawn: true } : targetNickname;
+    const names = async () => {
       const list = reportListResponseSchema.parse((await get('/api/reports')).body);
       const details = await Promise.all(
         reports.map(async ([id]) => {
           const response = await get(`/api/reports/${id}`);
-          return reportDetailResponseSchema.parse(response.body).report.targetLabel;
+          const { report } = reportDetailResponseSchema.parse(response.body);
+          return shown(report);
         }),
       );
-      expect(list.items.map(({ targetLabel }) => targetLabel)).toEqual(details);
+      expect(list.items.map(shown)).toEqual(details);
       return details;
     };
 
-    expect(await labels()).toEqual(['지우님', '다른이님', '매칭 요청 상대', '탈퇴한 사용자']);
+    const left = { targetNickname: null, withdrawn: true };
+    expect(await names()).toEqual(['지우', '다른이', null, left]);
 
     await prisma.userAccount.update({
       where: { id: 'other-user' },
       data: { deletedAt: await prisma.getDatabaseNow() },
     });
-    expect(new Set(await labels())).toEqual(new Set(['탈퇴한 사용자']));
+    expect(await names()).toEqual([left, left, left, left]);
   });
 
   it('신고인은 상대가 받은 조치를, 피신고인은 신고인을 보지 못한다', async () => {

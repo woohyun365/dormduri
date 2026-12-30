@@ -20,7 +20,10 @@ export async function consumeAcademicCollegeChangeAllowanceTx(
   client: AcademicIdentityAllowanceClient,
   input: ConsumeAcademicCollegeAllowanceInput,
 ) {
-  const academicYear = await resolveCurrentOrUpcomingAcademicYear(client, input);
+  const academicYear = await findCurrentOrUpcomingAcademicYear(client, input);
+  if (academicYear === null) {
+    throw currentUserErrors.academicCorrectionCycleUnavailable();
+  }
   const allowance = await client.userAcademicIdentityChangeAllowance.findUnique({
     where: { userId: input.userId },
     select: {
@@ -35,7 +38,7 @@ export async function consumeAcademicCollegeChangeAllowanceTx(
       academicYear,
       resetReason: allowance ? 'ACADEMIC_CYCLE_ROLLOVER' : 'INITIAL_CYCLE_ALLOWANCE',
     });
-  } else if (allowance.collegeChangeRemaining <= 0) {
+  } else if (isCollegeChangeUsed(allowance, academicYear)) {
     throw currentUserErrors.academicCollegeChangeAllowanceExhausted();
   }
 
@@ -53,6 +56,14 @@ export async function consumeAcademicCollegeChangeAllowanceTx(
   if (updateResult.count !== 1) {
     throw currentUserErrors.academicCollegeChangeAllowanceExhausted();
   }
+}
+
+/** Whether the college change of `academicYear` is gone. No row, or one of another year, still has its change. */
+export function isCollegeChangeUsed(
+  allowance: { academicYear: number; collegeChangeRemaining: number } | null,
+  academicYear: number,
+): boolean {
+  return allowance?.academicYear === academicYear && allowance.collegeChangeRemaining <= 0;
 }
 
 async function rolloverAcademicCollegeAllowance(
@@ -79,10 +90,11 @@ async function rolloverAcademicCollegeAllowance(
   });
 }
 
-async function resolveCurrentOrUpcomingAcademicYear(
-  client: AcademicIdentityAllowanceClient,
-  input: ConsumeAcademicCollegeAllowanceInput,
-) {
+/** The year whose college change counts now: the campus's current season, else its next one, else none. */
+export async function findCurrentOrUpcomingAcademicYear(
+  client: Pick<AcademicIdentityAllowanceClient, 'season'>,
+  input: Pick<ConsumeAcademicCollegeAllowanceInput, 'campus' | 'now'>,
+): Promise<number | null> {
   const today = new Date(`${formatKstDate(input.now)}T00:00:00.000Z`);
   const currentSeason = await client.season.findFirst({
     where: {
@@ -111,9 +123,5 @@ async function resolveCurrentOrUpcomingAcademicYear(
     },
   });
 
-  if (!upcomingSeason) {
-    throw currentUserErrors.academicCorrectionCycleUnavailable();
-  }
-
-  return upcomingSeason.academicYear;
+  return upcomingSeason?.academicYear ?? null;
 }

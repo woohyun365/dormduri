@@ -61,6 +61,7 @@ export function RestrictedPage({
   eyebrow,
   title,
   reading,
+  titleLines,
   description,
   palette = 'auto',
   children,
@@ -71,9 +72,10 @@ export function RestrictedPage({
   back?: PageBack;
   /** The state over the title. */
   eyebrow?: ReactNode;
-  title: string;
-  /** The title is still being read (ServicePage). */
+  title: ReactNode;
+  /** The title is still being read (ServicePage), and the lines it takes. */
   reading?: boolean;
+  titleLines?: 1 | 2;
   description?: ReactNode;
   palette?: AuthPalette;
   children: ReactNode;
@@ -88,6 +90,7 @@ export function RestrictedPage({
       palette={palette}
       title={title}
       reading={reading}
+      titleLines={titleLines}
       description={description}
     >
       <LogoutProgress logout={bar.logout} />

@@ -18,7 +18,8 @@ Safety domain의 contract library(`type:contract`, `scope:safety`)입니다. 회
 - 조치 상세의 이의 칸은 최종 결정이 난 뒤에만 `appealDecision`(결과와 시각)을, 이의의 결정으로 생긴 조치의 상세는 `fromAppealDecision: true`를 싣습니다. 둘 다 운영자가 결정하기 전에는 응답에 없습니다. 운영자의 이유는
   없습니다.
 - 사용자 Web은 응답을 strict schema로 읽고 배포는 API가 먼저입니다. 칸이나 값을 더할 때는 그 값을 받는 Web을 먼저 배포한 뒤 API가
-  냅니다. 줄일 때는 API가 이미 내지 않는 값만 지웁니다.
+  냅니다. 줄일 때는 API가 이미 내지 않는 값만 지웁니다. 사용자 release 선언 전에는 Owner가 확인한 변경만 API와 Web을 한 번에 바꿀 수 있습니다. 그
+  PR에는 배포하는 동안 열리지 않는 화면과 되돌리는 순서를 적습니다.
 - 두 목록 query의 시즌 거름은 `seasonId`(시즌 하나)와 `seasonScope=OUTSIDE_SEASON`(기록 요약의 시즌 밖 줄) 가운데 하나만 받습니다.
   함께 보내면 거절합니다. 기록 요약의 수는 끝난 신고와 끝난 조치만 셉니다.
 

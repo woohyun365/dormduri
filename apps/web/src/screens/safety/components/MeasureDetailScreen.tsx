@@ -1,9 +1,8 @@
 'use client';
 
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { LoadStatus, StatusBadge, useFirstReading } from '@/screens/ui/feedback';
+import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
-import { PageSection } from '@/screens/ui/frame';
 import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
@@ -13,14 +12,20 @@ import {
   measureDetailCopy,
   measureLabels,
   measureReasonLabels,
-  recordsCopy,
 } from '../model/safetyCopy';
 import type { MeasureDetail, RecordRead } from '../model/safetyRows';
-import { AppealPart, Facts, FactsSkeleton, RecordMissing, toSentAppeal } from './RecordParts';
-import { measurePeriod, measureState } from './RecordsScreen';
+import {
+  AppealPart,
+  Facts,
+  FactsSkeleton,
+  RecordMissing,
+  RecordPart,
+  toSentAppeal,
+} from './RecordParts';
+import { measurePeriod, MeasureState } from './RecordsScreen';
 
 // One measure on the member (/account/records/measures/[id], Owner OUX-Q27), where its row and its notification open.
-// It shows what the measure limits, why, for how long and the policy it rests on, and nothing of the reporter, the
+// Under its name stands when it ends. It shows what the measure limits, why, for how long and the policy it rests on, and nothing of the reporter, the
 // report's words or how the measure was weighed (docs/policies/incident-enforcement.md 상세/Support). The appeal is
 // here: the appeal written as an inquiry with its state, or the way to write one. A measure the member cannot see
 // reads as not found.
@@ -58,12 +63,10 @@ export function MeasureDetailScreen({
       reading={first}
       description={
         detail ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone={detail.active ? 'caution' : 'neutral'}>
-              {measureState(detail)}
-            </StatusBadge>
-            <span>{measurePeriod(detail)}</span>
-          </span>
+          <>
+            <MeasureState measure={detail} /> ·{' '}
+            {detail.active && detail.end ? copy.ends(detail.end) : measurePeriod(detail)}
+          </>
         ) : undefined
       }
     >
@@ -73,9 +76,9 @@ export function MeasureDetailScreen({
         missing={copy.missing.title}
         onRetry={onRetry}
       >
-        <PageSection title={copy.content}>
-          <FactsSkeleton labels={[copy.reason, copy.scope, copy.period, copy.season, copy.basis]} />
-        </PageSection>
+        <RecordPart>
+          <FactsSkeleton labels={[copy.reason, copy.scope, copy.period, copy.basis]} />
+        </RecordPart>
       </LoadStatus>
       {measure.status === 'missing' ? (
         <RecordMissing copy={copy.missing} />
@@ -90,27 +93,33 @@ function Parts({ measure }: { measure: MeasureDetail }) {
   const copy = measureDetailCopy;
   return (
     <>
-      <PageSection title={copy.content}>
-        <Facts
-          facts={[
-            ...(measure.closure
-              ? [{ label: copy.closure, value: closureLine(measure.action, measure.closure) }]
-              : []),
-            { label: copy.reason, value: measureReasonLabels[measure.reason] },
-            { label: copy.scope, value: measure.scopeLabel },
-            { label: copy.period, value: measurePeriod(measure) },
-            { label: copy.season, value: measure.seasonLabel ?? recordsCopy.noSeason },
-            { label: copy.basis, value: measure.basis },
-          ]}
-        />
-      </PageSection>
+      <RecordPart>
+        <h2 className="sr-only">{copy.content}</h2>
+        {/* Alone in its box, so the first fact stands as near the line as in a part with a title. */}
+        <div>
+          <Facts
+            facts={[
+              ...(measure.closure
+                ? [{ label: copy.closure, value: closureLine(measure.action, measure.closure) }]
+                : []),
+              { label: copy.reason, value: measureReasonLabels[measure.reason] },
+              { label: copy.scope, value: measure.scopeLabel },
+              { label: copy.period, value: measurePeriod(measure) },
+              { label: copy.basis, value: measure.basis },
+            ]}
+          />
+        </div>
+      </RecordPart>
       {measure.closure && !measure.appeal ? null : (
-        <AppealPart
-          appeal={toSentAppeal(measure.appeal)}
-          takesNone={measure.fromAppeal}
-          line={appealCopy.once}
-          href={appealPath(measure.id, measureAppealKind(measure.action))}
-        />
+        <RecordPart>
+          <AppealPart
+            heading="h2"
+            appeal={toSentAppeal(measure.appeal)}
+            takesNone={measure.fromAppeal}
+            line={appealCopy.once}
+            href={appealPath(measure.id, measureAppealKind(measure.action))}
+          />
+        </RecordPart>
       )}
     </>
   );

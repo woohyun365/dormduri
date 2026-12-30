@@ -1,8 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Inbox } from 'lucide-react';
 import { secondaryButton } from '../controls';
-import { EmptyState, LoadStatus, StatusBadge, WaitingMark } from '../feedback';
-import { ListSkeleton } from '../list';
+import {
+  Bar,
+  EmptyState,
+  LoadStatus,
+  Skeleton,
+  StatusBadge,
+  WaitingMark,
+  WordsBar,
+} from '../feedback';
+import { BlankPlainRow, PlainList } from '../list';
 import { loadCopy } from '../model/loadCopy';
 import { inAuthRoot } from './authRootDecorator';
 
@@ -30,7 +38,16 @@ function FeedbackStates() {
         }
       />
       <LoadStatus status="loading" copy={copy}>
-        <ListSkeleton rows={2} meta trailing />
+        <Skeleton>
+          <PlainList>
+            <BlankPlainRow
+              label={<WordsBar of="닉네임" />}
+              value={<Bar className="w-24" />}
+              opens
+            />
+            <BlankPlainRow label={<WordsBar of="캠퍼스" />} value={<Bar className="w-24" />} />
+          </PlainList>
+        </Skeleton>
       </LoadStatus>
       <LoadStatus status="loading" copy={copy}>
         <WaitingMark />

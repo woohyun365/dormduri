@@ -18,10 +18,9 @@ async function readRecord(
   if (isReport) {
     const answer = await safetyApi.report(id, signal);
     if (!answer.ok) return answer;
-    const { targetType, targetLabel } = answer.data.report;
     return {
       ok: true,
-      data: { title: reportTitle(targetType, targetLabel), path: reportPath(id) },
+      data: { title: reportTitle(answer.data.report), path: reportPath(id) },
     };
   }
   const answer = await safetyApi.measure(id, signal);
