@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
+import { barRoom } from '@/screens/ui/frame/barRoom';
 import { inquiryDetailCopy } from '../model/supportCopy';
 
 type Place = 'above' | 'below' | 'seen';
@@ -11,10 +12,6 @@ const onResize = (look: () => void) => {
   window.addEventListener('resize', look);
   return () => window.removeEventListener('resize', look);
 };
-// What lies under the service's bar is not on the screen (the room of `service-bar`, styles/tokens/utilities.css). A low
-// screen, as of a phone that is turned, has none.
-const barRoom = () =>
-  Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
 
 // The way to the first answer that came while its place was off the screen, at the edge it lies beyond. An answer that has
 // been on the screen once needs none again.

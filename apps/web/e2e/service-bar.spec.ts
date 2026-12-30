@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { faqQuestionPath, servicePaths } from '@/screens/ui/model/servicePaths';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { faqQuestionPath, inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
 
 // The bar that stays at the top while the page scrolls (fe.ds.member-bar), between pages and at the places a page is
@@ -18,6 +18,27 @@ const faq = {
     question: `질문 ${index}`,
     answer: '첫 줄\n둘째 줄',
   })),
+};
+
+const at = '2026-12-20T00:00:00.000Z';
+const ticket = {
+  category: 'ACCOUNT',
+  status: 'WAITING_USER',
+  relatedEntityId: null,
+  appealCategory: null,
+  emailReplyConsent: false,
+  lastMessageAt: at,
+  closedAt: null,
+  createdAt: at,
+  updatedAt: at,
+};
+const tickets = {
+  items: Array.from({ length: 30 }, (_, index) => ({
+    ...ticket,
+    id: `t${index}`,
+    subject: `문의 ${index}`,
+  })),
+  pageInfo: { hasNextPage: false, nextCursor: null },
 };
 
 async function watchFrames(page: Page) {
@@ -47,6 +68,7 @@ test.beforeEach(async ({ context, baseURL }) => {
     route.fulfill({ json: { status: 'authenticated', user: makeCurrentUser().user } }),
   );
   await context.route('**/api/support/faq*', (route) => route.fulfill({ json: faq }));
+  await context.route('**/api/support/tickets*', (route) => route.fulfill({ json: tickets }));
 });
 
 test('내린 화면에서 막대로 옮기면 새 화면은 첫 장면부터 맨 위이고, 뒤로 가면 보던 자리다', async ({
@@ -56,9 +78,9 @@ test('내린 화면에서 막대로 옮기면 새 화면은 첫 장면부터 맨
   // The page it moves to is long from its first frame, as this tab has read it: a shorter one has no place but its top.
   await page.goto(servicePaths.support);
   await expect(page.locator('main details').first()).toBeVisible();
-  await page.locator(`main a[href="${servicePaths.faq}"]`).click();
-  await expect(page).toHaveURL(servicePaths.faq);
-  await expect(page.locator('main details')).toHaveCount(30);
+  await page.locator(`nav a[href="${servicePaths.inquiries}"]`).click();
+  await expect(page).toHaveURL(servicePaths.inquiries);
+  await expect(page.locator(`main a[href="${inquiryPath('t29')}"]`)).toBeVisible();
   await scrollTo(page, 700);
 
   await page.locator(`header a[href="${servicePaths.support}"]`).click();
@@ -77,22 +99,49 @@ test('내린 화면에서 막대로 옮기면 새 화면은 첫 장면부터 맨
   expect(all.filter(({ bar }) => bar !== 0)).toEqual([]);
 
   await page.goBack();
-  await expect(page).toHaveURL(servicePaths.faq);
+  await expect(page).toHaveURL(servicePaths.inquiries);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(700);
 });
+
+// Its own gap and no more: the bar's room is not counted twice.
+async function expectUnderBar(page: Page, place: Locator) {
+  const gap = async () =>
+    (await place.evaluate((element) => element.getBoundingClientRect().top)) -
+    (await page
+      .locator('header')
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().bottom));
+  await expect.poll(gap).toBeLessThanOrEqual(28);
+  expect(await gap()).toBeGreaterThanOrEqual(8);
+}
 
 test('질문의 주소를 열면 그 질문이 막대 바로 아래에 선다', async ({ page }) => {
   await page.goto(faqQuestionPath('q15'));
   const opened = page.locator('details[open]');
   await expect(opened).toHaveCount(1);
-  const bar = () =>
-    page
-      .locator('header')
-      .first()
-      .evaluate((element) => element.getBoundingClientRect().bottom);
-  const gap = async () =>
-    (await opened.evaluate((element) => element.getBoundingClientRect().top)) - (await bar());
-  // Its own gap and no more: the bar's room is not counted twice.
-  await expect.poll(gap).toBeLessThanOrEqual(28);
-  expect(await gap()).toBeGreaterThanOrEqual(8);
+  await expectUnderBar(page, opened);
 });
+
+// A talk opens at its last message, and one longer than the screen at that message's start (fe.state.talk-opens-last).
+for (const [name, query] of [
+  ['문의의 주소로', ''],
+  ['보낸 뒤의 주소로', '?sent=1'],
+] as const) {
+  test(`${name} 열면 화면보다 긴 마지막 글의 첫 줄이 막대 바로 아래에 선다`, async ({ page }) => {
+    const messages = Array.from({ length: 4 }, (_, index) => ({
+      id: `m${index}`,
+      ticketId: 't1',
+      senderType: index % 2 === 0 ? 'USER' : 'OPERATOR',
+      createdAt: at,
+      body: Array.from({ length: 60 }, (_line, line) => `${index}번 글 ${line}째 줄`).join('\n'),
+    }));
+    await page.route('**/api/support/tickets/t1', (route) =>
+      route.fulfill({ json: { ticket: { ...ticket, id: 't1', subject: '문의 1' }, messages } }),
+    );
+    await page.goto(`${inquiryPath('t1')}${query}`);
+    const last = page.getByRole('listitem').filter({ hasText: '3번 글 0째 줄' });
+    await expect(last).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expectUnderBar(page, last);
+  });
+}

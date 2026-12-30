@@ -86,7 +86,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   넘기는 폭 class를 그대로 씁니다.
 - 붙는 막대: 화면을 내려도 막대는 맨 위에 붙어 있습니다(Owner 2026-12-30). 막대 위의 개정 안내 띠와 아래의 공지 띠는 함께 올라갑니다. 높이가 480px(글자를 키우면
   그만큼 더)보다 낮은 창과 인쇄에서는 붙지 않습니다. 막대가 가리는 자리는 page의 `scroll-padding` 하나(`utilities.css`의 `service-bar`)가 비워 두므로 화면은 막대 높이를 따로
-  더하지 않고, `scroll-mt-*`에는 자기 여백만 적습니다. 화면 위쪽에 `fixed`로 띄우는 것은 `bar-stays:`로 막대 아래에 둡니다. 로고만 있는 `LogoBar`는 붙지 않습니다.
+  더하지 않고, `scroll-mt-*`에는 자기 여백만 적습니다. 화면 위쪽에 `fixed`로 띄우는 것은 `bar-stays:`로 막대 아래에 두고, 칸 위로 열 수 있는 것은 그 자리에서 `barRoom()`(`ui/frame/barRoom.ts`)을 뺍니다. 로고만 있는 `LogoBar`는 붙지 않습니다.
 - 아이콘: 회원 화면은 `barActions`에 `ActivityBarLinks`를 두고, 아이콘이 여는 화면이나 그 아래 화면이면 `current`를 줍니다. 아이콘을 더하거나 빼려면 화면이 아니라
   `ActivityBarLinks`를 고칩니다.
 - 종: 1024px부터는 누르면 화면을 옮기지 않고 그 아래에 최근 알림 창을 엽니다(Owner 2026-12-28). 그보다 좁은 화면과 알림함에서는 알림함으로 가는 link입니다. 창의
@@ -226,7 +226,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 
 - `@/screens/ui/list`의 `useOpenAtLast(talk, last, topFirst)`를 씁니다. `talk`는 글을 읽은 뒤의 id이고 읽는 동안은 `null`입니다. `last`는 마지막 글, `topFirst`는 맨 위에 먼저 읽을 것이
   있는지입니다. 글이 처음 놓일 때의 `topFirst`로 한 번만 정합니다. 그 뒤에 맨 위의 것이 없어지거나 새 글이 와도 스크롤하지 않습니다.
-- 글에는 `scroll-mt-*`로 위 여백을 둡니다. 화면 위에 붙는 막대가 있으면 그 높이도 이 여백이나 page의 `scroll-padding`에 넣습니다.
+- 글에는 `scroll-mt-*`로 자기 위 여백만 둡니다. 화면 위에 붙는 막대의 높이는 page의 `scroll-padding`이 비워 둡니다([회원 머리](#회원-머리)).
 - 지키는 검사: `e2e/inquiry-opening.spec.ts`(실제 이동, 다시 열기, 바뀌는 장면), `e2e/storybook/inquiry-thread.storybook.ts`(폭별 자리와 예외).
 
 ## 연결이 느리거나 끊길 때

@@ -60,8 +60,10 @@ for (const id of PAGES) {
           await new Promise(requestAnimationFrame);
           const box = stop.getBoundingClientRect();
           const edge = bar.getBoundingClientRect();
+          // Of a box of several lines the browser brings the line to write on only, so its upper edge may stand under the bar.
+          const room = stop instanceof HTMLTextAreaElement ? box.height / 2 : 0;
           // Above the bar is the revision notice, at the page's top only.
-          if (box.bottom > edge.top && box.top < edge.bottom) hidden.push(stop.textContent);
+          if (box.bottom > edge.top && box.top + room < edge.bottom) hidden.push(stop.textContent);
         }
         return hidden;
       });
@@ -194,3 +196,21 @@ test('on a phone the arrows of the revision notice stand over the close button o
   expect(close).toBeDefined();
   expect(await ends('#storybook-root aside a > svg')).toEqual([close, close]);
 });
+
+// In a low window a list opens over its field when it has more room there, and the bar takes a part of that room.
+for (const lower of [0, 60]) {
+  test(`the list of a drawn select never opens under the bar, its field ${lower}px lower`, async ({
+    page,
+  }) => {
+    await open(page, 'settings-page-college--default', 1280);
+    await page.addStyleTag({ content: `main { padding-top: ${lower}px }` });
+    await page.getByRole('combobox').click();
+    const list = page.getByRole('listbox');
+    await expect(list).toBeVisible();
+    const field = (await page.getByRole('combobox').boundingBox())!;
+    const box = (await list.boundingBox())!;
+    expect(box.y < field.y).toBe(lower > 0);
+    const bar = (await page.locator('#storybook-root header').first().boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  });
+}
