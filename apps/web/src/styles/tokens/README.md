@@ -188,7 +188,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   안에서 스크롤하는 본문)은 ring을 안쪽에 그리는 `focus-visible:focus-ring-inset`을 씁니다. 밑줄 하나로 그린 칸은 그 줄이 focus 색이 되고, 오류로 줄이 빨간
   동안에는 바로 아래에 한 줄을 더 긋는 `focus-visible:focus-line`을 씁니다. focus를 가리는 overflow 배치를 두지 않습니다. 위에
   붙는 막대를 두면 그 높이만큼 page의 `scroll-padding`을 주어 옮긴 focus가 막대 아래에 서게 하고, 막대 안의 link에는 같은 크기의 음수
-  `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`).
+  `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
+  걸칠 수 있고, 완전히 가리지 않으므로 그대로 둡니다(Owner 2026-12-30).
 
 ### breakpoint와 reflow
 
