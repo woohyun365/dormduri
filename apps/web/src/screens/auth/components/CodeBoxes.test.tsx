@@ -33,4 +33,25 @@ describe('CodeBoxes', () => {
     expect(blue('12')).toEqual([1]);
     expect(blue('123456')).toEqual([5]);
   });
+
+  it('틀린 동안에는 초점이 있는 첫 칸에 글자 커서를 그린다', () => {
+    const carets = (value: string, error?: string) =>
+      [
+        ...render(
+          <CodeBoxes
+            id="code"
+            label="인증 코드"
+            value={value}
+            onChange={() => {}}
+            error={error}
+            readOnly={false}
+            disabled={false}
+            inputRef={createRef()}
+          />,
+        ).container.querySelectorAll('[aria-hidden="true"] > span'),
+      ].flatMap((box, at) => (box.querySelector('[data-caret]') ? [at] : []));
+    expect(carets('', '인증 코드가 맞지 않아요.')).toEqual([0]);
+    expect(carets('')).toEqual([]);
+    expect(carets('12')).toEqual([]);
+  });
 });

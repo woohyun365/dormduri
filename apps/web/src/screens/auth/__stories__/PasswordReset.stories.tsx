@@ -130,7 +130,7 @@ export const EmailCodeWrong: Story = {
   name: '1 학교 이메일 · 코드 틀림',
   args: {
     children: emailStep({
-      code: { ...codeAsked, code: '123456', codeError: emailCodeCopy.codeInvalid },
+      code: { ...codeAsked, code: '', codeError: emailCodeCopy.codeInvalid },
     }),
   },
 };

@@ -687,6 +687,25 @@ describe('SignupPageClient', () => {
       expect(mockSignup.mock.lastCall?.[0].nickname).toBe('옥수수');
     });
 
+    it('asks again for a nickname the submit was refused for, after a look at the step before', async () => {
+      render(<SignupPageClient />);
+      await toSchool();
+      await fillSchool();
+      await submitSignup({
+        success: false,
+        code: 'AUTH_NICKNAME_ALREADY_TAKEN',
+        fieldErrors: { nickname: signupCredentialsCopy.nicknameTaken },
+      });
+      expect(mockNickname).toHaveBeenCalledTimes(1);
+
+      await press(signupFlowCopy.previous);
+      await screen.findByLabelText(signupConsentCopy.all);
+      await press(signupFlowCopy.next);
+      expect(field(signupCredentialsCopy.nicknameLabel)).toHaveValue(NICKNAME);
+      await press(signupFlowCopy.next);
+      expect(mockNickname).toHaveBeenCalledTimes(2);
+    });
+
     it('takes the member back to a password the service refused, with its reason at the field', async () => {
       const reason = '다른 비밀번호를 입력해주세요.';
       render(<SignupPageClient />);

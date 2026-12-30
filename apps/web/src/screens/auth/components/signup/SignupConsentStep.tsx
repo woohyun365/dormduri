@@ -284,12 +284,12 @@ function ItemHead({
   onView: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center justify-between gap-2 large-text:flex-wrap">
       {checkbox}
       <button
         type="button"
         onClick={onView}
-        className={`${viewWords} min-h-target-primary pl-2 focus-visible:focus-ring`}
+        className={`${viewWords} ml-auto min-h-target-primary pl-2 focus-visible:focus-ring`}
       >
         {signupConsentCopy.view}
         <ChevronRight aria-hidden="true" className="size-4.5 text-fg-subtle-large" />
@@ -300,7 +300,7 @@ function ItemHead({
 }
 
 const policyRow =
-  'mt-2 flex min-h-target-primary w-full items-center gap-3.5 border-t border-stroke-subtle pt-1 text-left airy:mt-2.5 lg:airy:min-h-14 lg:airy:pt-0 lg:airy:mt-3.5 focus-visible:focus-ring';
+  'mt-2 flex min-h-target-primary w-full items-center gap-3.5 border-t border-stroke-subtle pt-1 text-left airy:mt-2.5 lg:airy:min-h-14 lg:airy:pt-0 lg:airy:mt-3.5 large-text:flex-wrap focus-visible:focus-ring';
 
 // The privacy policy under a line below the items: a row in their look with a document mark, named from 개인정보 처리방침 (LB-R1) and
 // with no checkbox, since the policy is told, not agreed to (Personal Information Protection Act 30). It opens in the
@@ -313,8 +313,8 @@ function PrivacyPolicyRow({ onRead }: { onRead?: () => void }) {
       <span className="flex size-6.5 shrink-0 items-center justify-center">
         <FileText aria-hidden="true" className="size-5 text-fg-muted" />
       </span>
-      <span className="min-w-0 flex-1 text-body">{copy.privacyTitle}</span>
-      <span className={viewWords}>
+      <span className="min-w-min flex-1 text-body">{copy.privacyTitle}</span>
+      <span className={`${viewWords} ml-auto`}>
         {copy.view}
         {after}
         <ChevronRight aria-hidden="true" className="size-4.5 text-fg-subtle-large" />

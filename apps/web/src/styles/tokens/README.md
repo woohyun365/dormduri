@@ -211,7 +211,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   `focus-on-inverse`·`focus-on-media`가 ring 색을 그 면 위 글자 색으로 바꿉니다. 화면 끝이나 창 테두리에 붙어 바깥 ring이 잘리는 면(창
   안에서 스크롤하는 본문)은 ring을 안쪽에 그리는 `focus-visible:focus-ring-inset`을 씁니다. 밑줄 하나로 그린 칸은 그 줄이 focus 색이 됩니다. 오류인 칸은
   focus도 빨간색 하나입니다(`focus-on-danger`, Owner 2026-12-29). 빨간 선과 파란 선을 함께 긋지 않습니다. 밑줄 칸은 오류인 동안 초점이 있어도 줄이 굵어지지 않습니다. 자리는 글자
-  커서가, 고르는 칸은 화살표 색이 알려 줍니다. focus를 가리는 overflow·sticky 배치를 두지 않습니다.
+  커서가, 고르는 칸은 화살표 색이 알려 줍니다. 진짜 칸이 안 보이는 인증 코드는 적을 자리에 커서를 그립니다. focus를 가리는 overflow·sticky 배치를 두지 않습니다.
 
 ### breakpoint와 reflow
 

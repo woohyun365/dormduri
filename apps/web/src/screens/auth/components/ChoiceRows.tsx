@@ -4,14 +4,16 @@ import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, type Ref } from 'react';
 import type { Choice } from '@/screens/ui/form/ChoiceGroup';
 import { FieldError } from '@/screens/ui/form/FieldError';
+import { isHandPress } from './handPress';
 
 /** How long a pressed choice shows as picked before the next question comes. */
 const PICK_SHOWN_MS = 220;
 
 // The choices that answer a question, one to a row (Owner 2026-12-28): native radios, so the arrow keys move the choice
 // and a screen reader hears a group named by the question. The radio lies clear over its whole row. Pressing it picks the
-// row and goes on (`onPress`); a choice moved by the keyboard or set by a screen reader is a click with no press
-// (`detail` 0) and stays, as the member may still be going over them, and '다음' goes on.
+// row and goes on (`onPress`); a choice moved by the keyboard or set by a screen reader (`isHandPress`) stays, as the
+// member may still be going over them, and '다음' goes on. In forced colors, where the faint check of a row not picked
+// would look like the picked one's, that row has none.
 export function ChoiceRows<Value extends string>({
   labelledBy,
   options,
@@ -37,6 +39,7 @@ export function ChoiceRows<Value extends string>({
   const id = useId();
   const errorId = `${id}-error`;
   const pressRef = useRef<number>(undefined);
+  const downRef = useRef<PointerEvent | null>(null);
   useEffect(() => () => window.clearTimeout(pressRef.current), []);
   return (
     <div
@@ -61,8 +64,16 @@ export function ChoiceRows<Value extends string>({
               value={option.value}
               checked={option.value === value}
               onChange={() => onChange(option.value)}
+              onPointerDown={(event) => {
+                downRef.current = event.nativeEvent;
+              }}
+              onPointerCancel={() => {
+                downRef.current = null;
+              }}
               onClick={(event) => {
-                if (event.detail === 0) return;
+                const down = downRef.current;
+                downRef.current = null;
+                if (!isHandPress(down, event.nativeEvent)) return;
                 window.clearTimeout(pressRef.current);
                 pressRef.current = window.setTimeout(() => onPress(option.value), PICK_SHOWN_MS);
               }}
@@ -72,7 +83,7 @@ export function ChoiceRows<Value extends string>({
             <Check
               aria-hidden="true"
               strokeWidth={2.6}
-              className="size-6.5 shrink-0 text-fg-subtle-large/45 peer-checked:text-fg-brand"
+              className="size-6.5 shrink-0 text-fg-subtle-large/45 peer-checked:text-fg-brand forced-colors:invisible forced-colors:peer-checked:visible"
             />
           </label>
         ))}

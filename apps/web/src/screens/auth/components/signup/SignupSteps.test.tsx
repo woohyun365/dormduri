@@ -266,6 +266,25 @@ describe('SignupCampusStep and SignupGenderStep', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  // A screen reader's double tap is a whole press of a pointer that has no size.
+  it('waits for the button after a double tap of a screen reader', () => {
+    vi.useFakeTimers();
+    const { onChange, onNext } = show();
+    fireEvent(
+      campus('CHUNCHEON'),
+      Object.assign(new MouseEvent('pointerdown', { bubbles: true }), {
+        pointerType: 'mouse',
+        width: 0,
+        height: 0,
+        pressure: 0,
+      }),
+    );
+    fireEvent.click(campus('CHUNCHEON'), { detail: 1 });
+    act(() => void vi.runAllTimers());
+    expect(onChange).toHaveBeenCalledWith('CHUNCHEON');
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
   // Matching is not served there yet, and the line that says so would leave with the question (Owner 2026-12-29).
   it.each(CAMPUS_OPTIONS.filter((option) => option.value !== 'CHUNCHEON'))(
     'stays at a pressed $label until the button',

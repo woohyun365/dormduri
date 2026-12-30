@@ -245,7 +245,7 @@ function ConsentItem({
   const copy = reconsentCopy;
   const { document } = consent;
   return (
-    <li className="flex items-center justify-between gap-3">
+    <li className="flex items-center justify-between gap-3 large-text:flex-wrap">
       <Checkbox
         look="round"
         label={copy.agree(document.title)}
@@ -258,7 +258,7 @@ function ConsentItem({
       <button
         type="button"
         onClick={onView}
-        className={`${wordButton} -mr-3 shrink-0 text-fg-quiet`}
+        className={`${wordButton} -mr-3 ml-auto shrink-0 text-fg-quiet`}
       >
         {copy.view}
         <span className="sr-only"> ({document.title})</span>

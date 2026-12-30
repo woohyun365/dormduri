@@ -88,3 +88,53 @@ for (const id of QUESTIONS) {
     expect(await pastTheSide(page)).toBeLessThanOrEqual(0);
   });
 }
+
+// Forced colors take the fills away and draw every word and icon in one color.
+test.describe('in forced colors', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(PHONES[0]!);
+    await page.emulateMedia({ forcedColors: 'active' });
+  });
+
+  test('only the row picked has a check, and the bars tell how far signup is', async ({ page }) => {
+    await openStory(page, 'auth-page-signup--campus-outside');
+    const rows = await page
+      .getByRole('radiogroup')
+      .locator('label')
+      .evaluateAll((all) =>
+        all.map((row) => ({
+          picked: row.querySelector('input')!.checked,
+          check: getComputedStyle(row.querySelector('svg')!).visibility === 'visible',
+        })),
+      );
+    expect(rows.filter(({ picked }) => picked)).toHaveLength(1);
+    expect(rows.map(({ check }) => check)).toEqual(rows.map(({ picked }) => picked));
+
+    const bars = await page
+      .getByRole('listitem')
+      .filter({ has: page.locator('.sr-only') })
+      .evaluateAll((all) =>
+        all.map((bar) => [
+          bar.getAttribute('aria-current'),
+          parseFloat(getComputedStyle(bar).borderTopWidth),
+        ]),
+      );
+    const now = bars.findIndex(([current]) => current === 'step');
+    expect(now).toBeGreaterThan(0);
+    expect(bars.map(([, line]) => line)).toEqual(bars.map((_, at) => (at <= now ? 3 : 1)));
+  });
+});
+
+// The field itself is not seen, and while the code is wrong its box keeps the line of the others.
+for (const forcedColors of ['none', 'active'] as const) {
+  test(`a wrong code shows where to type (forced colors: ${forcedColors})`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors });
+    await openStory(page, 'auth-page-signup--email-code-wrong');
+    const caret = page.locator('[data-caret]');
+    const field = page.getByRole('textbox');
+    await field.focus();
+    await expect(caret).toBeVisible();
+    await field.blur();
+    await expect(caret).toBeHidden();
+  });
+}

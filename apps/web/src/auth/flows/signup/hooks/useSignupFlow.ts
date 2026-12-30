@@ -95,7 +95,8 @@ export function useSignupFlow({
   const [consent, setConsent] = useState<SignupConsent>(EMPTY_SIGNUP_CONSENT);
   const [account, setAccount] = useState<SignupAccountData>(EMPTY_SIGNUP_ACCOUNT);
   const submitWait = useSubmitWait();
-  // The nickname the service said is free, so a member who comes back to it unchanged is not made to ask again.
+  // The nickname the service said is free, so a member who comes back to it unchanged is not made to ask again. A later
+  // refusal takes it away.
   const [checkedNickname, setCheckedNickname] = useState<string | null>(null);
   // The side the shown step was reached from: back from a later one, or on from the one before; null at the start.
   const [place, setPlace] = useState<{ step: SignupStepId; from: QuestionSide }>({
@@ -110,6 +111,7 @@ export function useSignupFlow({
   const expireEmailProof = useCallback(() => {
     setConsent(EMPTY_SIGNUP_CONSENT);
     setAccount(EMPTY_SIGNUP_ACCOUNT);
+    setCheckedNickname(null);
     dispatch({ type: 'EMAIL_PROOF_EXPIRED' });
   }, []);
 
@@ -202,6 +204,7 @@ export function useSignupFlow({
       return null;
     }
     if (isSubmitFailure(failure)) submitWait.start(failure);
+    if (failure.kind === 'field_error' && failure.fieldErrors.nickname) setCheckedNickname(null);
     dispatch({ type: 'SUBMIT_FAILED', failure });
     return failure;
   };

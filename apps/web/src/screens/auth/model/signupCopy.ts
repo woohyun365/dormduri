@@ -4,6 +4,7 @@ import {
   PASSWORD_MIN_LENGTH,
 } from '@repo/account-contract';
 import { requestCopy } from '../../ui/model/requestCopy';
+import { flowMoveCopy } from './frameCopy';
 import type { QuestionTitle } from './question';
 import { MAX_SIGNUP_AGE_YEARS, MIN_SIGNUP_AGE_YEARS } from './signupAccount';
 
@@ -15,7 +16,7 @@ const NICKNAME_LENGTH = `${DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH}~${DISPLAY_IDENT
 
 export const signupFlowCopy = {
   steps: '회원가입 진행 단계',
-  previous: '이전',
+  previous: flowMoveCopy.previous,
   next: '다음',
 } as const;
 

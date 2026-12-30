@@ -72,7 +72,9 @@ function Nickname({
   });
 
   const goNext = async () => {
-    const result = nickname.state.status === 'available' ? 'available' : await nickname.validate();
+    const passed = nickname.state.status === 'available';
+    if (!passed) keepCheckedNickname(null);
+    const result = passed ? 'available' : await nickname.validate();
     if (result === 'available') onNext();
     else if (result === 'expired') flow.expireEmailProof();
     else if (result === 'rejected') askFocus('nickname');
