@@ -9,11 +9,12 @@ export const NOTIFICATION_LINE_TARGET_TYPES = [
 ] as const satisfies readonly NotificationTargetType[];
 
 const lineCountSchema = z.number().int().min(1);
-// What the member reported and whom, as their own report list names it. The kind stays a string: with a copy of the kinds
+// What the member reported and whom, with the same data as their own report list. The kind stays a string: with a copy of the kinds
 // here, a Web built before a new one would refuse the list.
 const lineReportShape = {
   targetType: z.string().trim().min(1).max(64),
-  targetLabel: z.string().trim().min(1).max(80),
+  targetNickname: z.string().trim().min(1).max(80).nullable(),
+  targetWithdrawn: z.boolean(),
 };
 
 // What the inbox says of a line beside its newest notification. `count` is how many notifications of the newest one's kind

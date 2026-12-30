@@ -5,7 +5,7 @@ export const controlButton =
   'inline-flex min-h-target-primary items-center rounded-control border border-stroke-neutral bg-layer-default px-4 text-body-sm font-medium hover:bg-brand-weak focus-visible:focus-ring';
 
 export const quietButton =
-  'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-medium underline-offset-4 hover:underline focus-visible:focus-ring';
+  'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-semibold underline-offset-4 hover:underline focus-visible:focus-ring';
 
 // The one action a form exists for (log in, continue, save). A button that holds only while its own request runs
 // uses aria-disabled instead of disabled (this look and the next), so it keeps the keyboard focus.
@@ -13,11 +13,11 @@ export const primaryButton =
   'inline-flex min-h-control w-full items-center justify-center gap-2 rounded-control bg-brand-solid px-4 text-body font-medium text-fg-on-brand focus-visible:focus-ring disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
 
 const secondary =
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-control border border-stroke-neutral bg-layer-default px-4 font-medium text-fg-neutral focus-visible:focus-ring disabled:text-fg-muted aria-disabled:text-fg-muted';
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-control border border-stroke-neutral bg-layer-default px-4 text-fg-neutral focus-visible:focus-ring disabled:text-fg-muted aria-disabled:text-fg-muted';
 // Another way on beside the primary action (sign up from login, log out).
-export const secondaryButton = `${secondary} min-h-target-primary text-body-sm`;
+export const secondaryButton = `${secondary} min-h-target-primary text-body-sm font-semibold`;
 // The other answer of a question ('취소'), as tall as the primary or danger button it stands with.
-export const secondaryAnswer = `${secondary} min-h-control text-body`;
+export const secondaryAnswer = `${secondary} min-h-control text-body font-medium`;
 
 // An action that cannot be undone (leaving the service, ending another device's login).
 export const dangerButton =

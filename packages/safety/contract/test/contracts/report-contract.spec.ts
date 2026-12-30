@@ -114,7 +114,8 @@ describe('report shared contract', () => {
           {
             id: 'report-1',
             targetType: 'PROFILE',
-            targetLabel: '지우님',
+            targetNickname: '지우',
+            targetWithdrawn: false,
             reason: 'FALSE_PROFILE',
             receivedAt: serverTime,
             status: 'RECEIVED',
@@ -125,7 +126,7 @@ describe('report shared contract', () => {
         ],
         pageInfo: { hasNextPage: false, nextCursor: null },
       }),
-    ).toMatchObject({ items: [{ targetLabel: '지우님', status: 'RECEIVED' }] });
+    ).toMatchObject({ items: [{ targetNickname: '지우', status: 'RECEIVED' }] });
 
     expect(() =>
       reportListResponseSchema.parse({
@@ -133,7 +134,8 @@ describe('report shared contract', () => {
           {
             id: 'report-1',
             targetType: 'PROFILE',
-            targetLabel: '지우님',
+            targetNickname: '지우',
+            targetWithdrawn: false,
             reason: 'FALSE_PROFILE',
             receivedAt: serverTime,
             status: 'RECEIVED',

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { BlockRow } from '../model/safetyRows';
@@ -17,40 +17,39 @@ const list = (rows: readonly BlockRow[], props: Props = {}, hasMore = false) => 
 );
 
 describe('BlocksScreen', () => {
-  it('opens a card on its reason and asks before unblocking', () => {
+  it('asks over the page before unblocking, with the reason the member left', () => {
     const onOpen = vi.fn();
     const onConfirm = vi.fn();
     const rows = [row('b1', { note: '요청을 계속 보냄' }), row('b2', { displayName: null })];
     const { rerender } = render(list(rows, { onOpen, onConfirm }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.queryByText('요청을 계속 보냄')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /회원 b1/ }));
-    expect(onOpen).toHaveBeenCalledWith('b1');
+    fireEvent.click(screen.getByRole('button', { name: '차단 해제: 회원 b1' }));
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith('b1');
 
     rerender(list(rows, { onOpen, onConfirm, opened: 'b1' }));
-    expect(screen.getByText('요청을 계속 보냄')).toBeVisible();
-    expect(screen.getByRole('group', { name: '차단을 해제할까요?' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: /차단 해제: 회원 b1/ }));
+    const question = within(screen.getByRole('alertdialog', { name: '차단을 해제할까요?' }));
+    expect(question.getByText('요청을 계속 보냄')).toBeInTheDocument();
+    fireEvent.click(question.getByRole('button', { name: '차단 해제: 회원 b1' }));
     expect(onConfirm).toHaveBeenCalledExactlyOnceWith('b1');
-
-    rerender(list(rows, { opened: 'b2' }));
-    expect(screen.getByRole('button', { name: /^더 이상 볼 수 없는 회원/ })).toBeVisible();
-    expect(screen.getByText('남긴 이유가 없어요')).toBeVisible();
   });
 
-  it('gives the focus back to the card on 취소, and leaves it where another card was opened', () => {
-    const rows = [row('b1'), row('b2')];
-    const onClose = vi.fn();
-    const { rerender } = render(list(rows, { opened: 'b1', onClose }));
-    const cancel = screen.getByRole('button', { name: '취소' });
-    cancel.focus();
-    fireEvent.click(cancel);
-    expect(onClose).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: /^회원 b1/ })).toHaveFocus();
+  it('has no line for a reason the member did not leave, and names one who cannot be seen', () => {
+    render(list([row('b2', { displayName: null })], { opened: 'b2' }));
+    const question = within(screen.getByRole('alertdialog'));
+    expect(question.queryByText('차단 이유')).toBeNull();
+    expect(
+      question.getByRole('button', { name: '차단 해제: 더 이상 볼 수 없는 회원' }),
+    ).toBeInTheDocument();
+  });
 
-    const other = screen.getByRole('button', { name: /^회원 b2/ });
-    other.focus();
-    rerender(list(rows, { opened: 'b2' }));
-    expect(other).toHaveFocus();
+  it('puts the question away on 취소 and on Esc', () => {
+    const onClose = vi.fn();
+    render(list([row('b1')], { opened: 'b1', onClose }));
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    fireEvent(screen.getByRole('alertdialog'), new Event('cancel', { cancelable: true }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it('takes no press on the question while the unblocking runs', () => {
@@ -60,6 +59,7 @@ describe('BlocksScreen', () => {
     const running = screen.getByRole('button', { name: /해제하는 중/ });
     fireEvent.click(running);
     fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    fireEvent(screen.getByRole('alertdialog'), new Event('cancel', { cancelable: true }));
     expect(running).toBeEnabled();
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();

@@ -7,11 +7,11 @@ import { ReportDetailScreen } from './ReportDetailScreen';
 const report: ReportDetail = {
   id: 'r3',
   targetType: 'MATCH_REQUEST',
-  targetLabel: '푸른고래님',
+  targetNickname: '푸른고래',
+  targetWithdrawn: false,
   reason: 'HATE_OR_DISCRIMINATION',
   receivedAt: '11월 28일',
   stage: 'IN_REVIEW',
-  seasonLabel: '2027학년도 1학기 시즌',
   detail: null,
   block: 'none',
   stages: { RECEIVED: '11월 28일', IN_REVIEW: '11월 29일', RESOLVED: null },
@@ -34,7 +34,6 @@ const measure: MeasureDetail = {
   start: '12월 10일',
   end: '12월 24일',
   active: true,
-  seasonLabel: '2027학년도 1학기 시즌',
   basis: '광고성 요청을 반복하면 그 시즌 매칭을 2주 제한해요.',
   appeal: null,
 };
@@ -51,7 +50,7 @@ describe('ReportDetailScreen', () => {
     const steps = screen.getAllByRole('listitem').filter((item) => item.closest('ol'));
     expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, 'step', null]);
     expect(steps[2]).toHaveTextContent('아직이에요');
-    expect(screen.queryByText('처리 결과')).toBeNull();
+    expect(screen.queryByText(/조치했습니다|조치는 하지 않았습니다/)).toBeNull();
     expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
     expect(screen.getByText('남긴 설명이 없어요')).toBeVisible();
   });
@@ -60,15 +59,22 @@ describe('ReportDetailScreen', () => {
     render(<ReportDetailScreen report={ready(report)} unreadCount={0} />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: '매칭 요청 · 푸른고래님 신고' }),
+      screen.getByRole('heading', { level: 1, name: '푸른고래님 매칭 요청 신고' }),
     ).toBeVisible();
     expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
       '신고한 것',
-      '사유',
-      '내가 쓴 설명',
-      '함께 한 차단',
-      '시즌',
+      '이유',
+      '내용',
     ]);
+    expect(screen.getByText('매칭 요청 · 푸른고래님')).toBeVisible();
+  });
+
+  it.each([
+    ['done', '차단했어요'],
+    ['failed', '차단하지 못했어요'],
+  ] as const)('says what came of a block asked with the report (%s)', (block, words) => {
+    render(<ReportDetailScreen report={ready({ ...report, block })} unreadCount={0} />);
+    expect(screen.getByText('함께 한 차단').nextElementSibling).toHaveTextContent(words);
   });
 
   it('leaves out the review of a report resolved without one', () => {
@@ -119,6 +125,21 @@ describe('ReportDetailScreen', () => {
 });
 
 describe('MeasureDetailScreen', () => {
+  it.each([
+    ['its end', {}, '진행 중 · 12월 24일에 풀립니다'],
+    ['its start when it has no end', { end: null }, '진행 중 · 12월 10일부터'],
+    ['its period once it is over', { active: false }, '끝남 · 12월 10일 ~ 12월 24일'],
+  ])('says under its name %s', (_what, patch, words) => {
+    render(<MeasureDetailScreen measure={ready({ ...measure, ...patch })} unreadCount={0} />);
+    expect(screen.getByRole('heading', { level: 1 }).closest('main')).toHaveTextContent(words);
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      '사유',
+      '범위',
+      '기간',
+      '근거',
+    ]);
+  });
+
   it.each([
     ['CONTENT_RESTRICTION', 'SANCTION'],
     ['CONTENT_HIDDEN', 'TEMPORARY_RESTRICTION'],

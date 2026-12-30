@@ -66,10 +66,8 @@ export function useInbox(
   // A mark that failed here may have reached the service, and what came on its line meanwhile may be counted wrong: only the
   // service knows both.
   useEffect(() => {
-    if (!readFailed) return;
-    readAgain();
-    feed?.refreshCount();
-  }, [readFailed, feed]);
+    if (readFailed) readAgain();
+  }, [readFailed]);
 
   async function read(id: string) {
     setReadFailed(undefined);
@@ -84,6 +82,8 @@ export function useInbox(
       }
       return feed?.refreshCount();
     }
+    // The count outlives this list (the window under the bell closes when its row is pressed), so it is read again from here.
+    feed?.refreshCount();
     setReadHere((current) => new Set([...current].filter((read) => read !== id)));
     if (!answer || !sendAway(answer)) setReadFailed(id);
   }

@@ -14,41 +14,45 @@ const answerWithin = '보통 하루 안에 답변드려요.';
 // the address for the rest). The home and the FAQ open without a login (Owner OUX-Q13); the inquiry pages need one.
 export const supportCopy = {
   title: '고객센터',
-  // For someone not logged in, who has no 문의하기 button at the title.
+  // For a screen reader, to someone not logged in.
   description: '자주 묻는 질문을 먼저 확인하고, 해결되지 않으면 문의를 남겨 주세요.',
   write: '문의하기',
-  faq: '자주 묻는 질문',
-  faqAll: '전체 보기',
   faqEmpty: {
     title: '아직 올라온 질문이 없어요',
     detail: '궁금한 점은 문의로 남겨 주세요.',
   },
   categoriesName: '질문 분류',
-  mine: '내 문의',
-  mineAll: '전체 보기',
   mineEmpty: {
     title: '남긴 문의가 없어요',
     detail: '문의를 남기면 답변과 진행 상태를 여기서 볼 수 있어요.',
   },
   waysToWrite: {
     title: '찾는 답이 없나요?',
-    name: '문의하는 방법',
     login: '로그인하고 문의하기',
+    // For a screen reader, with that way.
     loginDetail: '답변을 알림과 내 문의에서 볼 수 있어요.',
     mail: '메일로 문의하기',
     mailDetail: '로그인할 수 없으면 메일을 보내 주세요.',
     addressLabel: '문의 메일',
     mailReply: `답변은 보내 주신 메일 주소로 드려요. ${answerWithin}`,
   },
-  lastMessage: (when: string) => `마지막 글 ${when}`,
+  // For a screen reader, before the time on an inquiry's row.
+  lastMessage: '마지막 글',
   faqLoad: loadCopy('자주 묻는 질문을'),
-  mineLoad: loadCopy('내 문의를'),
 } as const;
 
-// The FAQ page (/support/faq): every question by its kind, and the way to write when none answers.
+// Finding a question on that home, by its words or its topic (/support/faq?category=, /support/faq/[id]).
 export const faqCopy = {
-  title: '자주 묻는 질문',
   all: '전체',
+  closeTopics: '닫기',
+  search: '질문 찾기',
+  searchPlaceholder: '무엇이든 찾아보세요',
+  clearSearch: '찾는 말 지우기',
+  found: (count: number) => `질문 ${count}개를 찾았어요.`,
+  none: {
+    title: '찾는 질문이 없어요',
+    detail: '다른 낱말로 찾거나 문의를 남겨 주세요.',
+  },
   categoryEmpty: {
     title: '이 분류에는 아직 질문이 없어요',
     detail: '다른 분류를 보거나 문의를 남겨 주세요.',
@@ -83,20 +87,18 @@ export const inquiryFormCopy = {
   },
   // The appeal of a measure is one (IE-R9); a report's result is appealed as before.
   appealOnce: '이의 신청은 조치마다 한 번만 할 수 있습니다.',
-  category: '문의 분류',
-  categoryPlaceholder: '분류 고르기',
+  category: '무엇에 대한 문의인가요?',
   categoryMissing: '문의 분류를 골라 주세요.',
   appealCategory: '이의 신청 종류',
-  appealCategoryPlaceholder: '종류 고르기',
   appealCategoryMissing: '이의 신청 종류를 골라 주세요.',
-  pickerTitle: (label: string) => `${label} 선택`,
-  pickerClose: '닫기',
   subject: '제목',
   subjectHint: (count: number) => `${count} / 50자`,
   subjectTooLong: '제목은 50자까지 쓸 수 있어요.',
   subjectMissing: '제목을 적어 주세요.',
   body: '내용',
-  bodyHint: (count: number) => `${count.toLocaleString('ko-KR')} / 4,000자`,
+  bodyHint: (count: number, limit: number) =>
+    `${count.toLocaleString('ko-KR')} / ${limit.toLocaleString('ko-KR')}자`,
+  bodyTooLong: (limit: number) => `내용은 ${limit.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`,
   bodyMissing: '내용을 적어 주세요.',
   bodyPlaceholder: '언제, 어떤 화면에서, 무엇이 있었는지 적어 주시면 더 빨리 확인할 수 있어요.',
   emailConsent: '답변이 오면 학교 이메일로도 알려 주세요',

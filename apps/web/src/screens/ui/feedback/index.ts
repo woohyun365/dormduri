@@ -4,5 +4,6 @@ export { EmptyState } from './EmptyState';
 export { LoadAnnouncement, LoadStatus } from './LoadStatus';
 export { Bar, ButtonBar, Skeleton, Spot, WordsBar } from './Skeleton';
 export { StatusBadge, type BadgeTone } from './StatusBadge';
+export { StatusWord } from './StatusWord';
 export { useFirstReading } from './useFirstReading';
 export { WaitingMark } from './WaitingMark';

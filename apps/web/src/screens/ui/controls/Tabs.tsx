@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { tabLine, tabLook } from './tabLine';
 
 export type TabItem = {
   id: string;
@@ -53,7 +54,7 @@ export function Tabs({
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" aria-label={label} className="flex gap-1 border-b border-stroke-subtle">
+      <div role="tablist" aria-label={label} className={tabLine}>
         {items.map((item, index) => {
           const on = item.id === selected;
           return (
@@ -70,9 +71,7 @@ export function Tabs({
               tabIndex={on ? 0 : -1}
               onClick={() => select(item.id)}
               onKeyDown={(event) => move(event, index)}
-              className={`-mb-px inline-flex min-h-target-primary items-center gap-2 border-b-2 px-3 text-body-sm font-medium focus-visible:focus-ring ${
-                on ? 'border-fg-neutral text-fg-neutral' : 'border-transparent text-fg-muted'
-              }`}
+              className={tabLook(on)}
             >
               {item.label}
               {item.count === undefined ? null : (

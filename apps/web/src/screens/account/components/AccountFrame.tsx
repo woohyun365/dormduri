@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import type { AuthPalette } from '@/screens/ui/form';
-import { ServicePage } from '@/screens/ui/frame';
+import { ServicePage, type DescriptionShown } from '@/screens/ui/frame';
 import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { AccountMenu, type AccountMenuPage } from './AccountMenu';
 
@@ -13,6 +13,7 @@ export function AccountFrame({
   current,
   title,
   description,
+  descriptionShown,
   unreadCount,
   palette,
   children,
@@ -21,6 +22,7 @@ export function AccountFrame({
   current: AccountMenuPage;
   title: ReactNode;
   description?: ReactNode;
+  descriptionShown?: DescriptionShown;
   /** The unread notifications the bar's bell shows. */
   unreadCount?: number;
   palette?: AuthPalette;
@@ -35,6 +37,7 @@ export function AccountFrame({
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       title={title}
       description={description}
+      descriptionShown={descriptionShown}
       palette={palette}
     >
       {children}

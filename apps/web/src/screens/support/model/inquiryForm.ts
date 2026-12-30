@@ -1,8 +1,10 @@
 import {
   SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE,
   SUPPORT_APPEAL_DECISION_FINAL_CODE,
+  SUPPORT_MESSAGE_MAX_LENGTH,
   SUPPORT_SUBJECT_MAX_LENGTH,
   supportAppealCategorySchema,
+  supportBodyMaxLength,
   supportTicketCategorySchema,
   supportTicketRateLimitErrorSchema,
   type CreateSupportTicketRequest,
@@ -12,7 +14,8 @@ import {
 import type { InquiryAddress } from './inquiryAddress';
 
 // The inquiry form's values and its checks before sending, the same limits as the create contract
-// (packages/shared/src/support/contract.ts: subject 1~50, body 1~4,000 after trimming, an appeal kind for APPEAL).
+// (packages/shared/src/support/contract.ts: subject 1~50, body 1~1,000 or an appeal's 1~2,000 after trimming, an appeal
+// kind for APPEAL).
 export type InquiryValues = {
   readonly category: SupportTicketCategory | null;
   readonly appealCategory: SupportAppealCategory | null;
@@ -23,7 +26,15 @@ export type InquiryValues = {
 
 export type InquiryField = 'category' | 'appealCategory' | 'subject' | 'body';
 
-export const inquiryLimits = { subject: SUPPORT_SUBJECT_MAX_LENGTH, body: 4_000 } as const;
+/** `reply` is for what follows an inquiry, whatever its kind; a new inquiry's text has `bodyLimit`. */
+export const inquiryLimits = {
+  subject: SUPPORT_SUBJECT_MAX_LENGTH,
+  reply: SUPPORT_MESSAGE_MAX_LENGTH,
+} as const;
+
+/** How long a new inquiry's text may be: an appeal has more room, as one against a measure takes no second message. */
+export const bodyLimit = ({ category }: Pick<InquiryValues, 'category'>) =>
+  supportBodyMaxLength(category);
 
 /**
  * The appeal kinds the form offers. An address that names a record with its kind fixes that kind, as the record's page
@@ -73,6 +84,11 @@ export function isSubjectTooLong(subject: string): boolean {
   return subject.length > inquiryLimits.subject;
 }
 
+/** Words written while the form still had an appeal's room, before the session said the member writes another kind. */
+export function isBodyTooLong(values: Pick<InquiryValues, 'category' | 'body'>): boolean {
+  return values.body.length > bodyLimit(values);
+}
+
 /** The fields that block sending, in the form's order (the first one takes the focus). */
 export function missingInquiryFields(values: InquiryValues): readonly InquiryField[] {
   const missing: InquiryField[] = [];
@@ -81,7 +97,7 @@ export function missingInquiryFields(values: InquiryValues): readonly InquiryFie
     missing.push('appealCategory');
   if (values.subject.trim().length === 0 || isSubjectTooLong(values.subject))
     missing.push('subject');
-  if (values.body.trim().length === 0) missing.push('body');
+  if (values.body.trim().length === 0 || isBodyTooLong(values)) missing.push('body');
   return missing;
 }
 

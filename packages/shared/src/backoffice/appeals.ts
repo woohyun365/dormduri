@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   supportAppealCategorySchema,
   supportAppealOutcomeSchema,
-  supportMessageBodySchema,
+  supportOperatorBodySchema,
   supportSubjectSchema,
   supportTicketPageInfoSchema,
   supportTicketStatusSchema,
@@ -94,7 +94,7 @@ export const backofficeMailedAppealRequestSchema = z.strictObject({
   }),
   email: z.string().trim().min(3).max(320),
   subject: supportSubjectSchema,
-  body: supportMessageBodySchema,
+  body: supportOperatorBodySchema,
 });
 export const backofficeMailedAppealResponseSchema = z.strictObject({
   ticketId: memberServiceIdSchema,

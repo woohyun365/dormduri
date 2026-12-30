@@ -74,7 +74,7 @@ function Row({
           {name ? <strong className="font-bold">{name}</strong> : null}
           {rest}
         </span>
-        <span className={`text-body-sm ${unread ? 'font-bold text-fg-brand' : 'text-fg-muted'}`}>
+        <span className={`text-body-sm ${unread ? 'font-bold text-fg-brand' : 'text-fg-quiet'}`}>
           {/* Who it is from is only read out; a member is in the sentence. */}
           {sender && !fromMember ? <span className="sr-only">{sender} · </span> : null}
           {at}

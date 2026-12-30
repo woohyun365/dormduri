@@ -70,6 +70,29 @@ describe('support shared/API contract', () => {
     expect(accepts('가'.repeat(51))).toBe(false);
   });
 
+  it('회원이 새로 쓰는 내용은 1,000자, 이의 신청은 2,000자, 운영자 답변은 4,000자까지다', () => {
+    const words = (length: number) => '가'.repeat(length);
+    const inquiry = { category: 'PRIVACY_REQUEST', subject: '제목' };
+    const appeal = {
+      category: 'APPEAL',
+      appealCategory: 'SANCTION',
+      subject: '이의',
+      relatedEntityId: 'sanction.1',
+    };
+    const limits = [
+      [createSupportTicketRequestSchema, inquiry, 1_000],
+      [createSupportTicketRequestSchema, appeal, 2_000],
+      [appendSupportTicketMessageRequestSchema, {}, 1_000],
+      [replySupportTicketRequestSchema, {}, 4_000],
+    ] as const;
+
+    for (const [schema, rest, limit] of limits) {
+      expect(schema.safeParse({ ...rest, body: ` ${words(limit)} ` }).success).toBe(true);
+      const longer = schema.safeParse({ ...rest, body: words(limit + 1) });
+      expect(longer.error?.issues.map(({ path }) => path)).toEqual([['body']]);
+    }
+  });
+
   it.each(['SANCTION', 'TEMPORARY_RESTRICTION'])(
     '%s 이의는 조치 고지를 relatedEntityId로 가리켜야 한다',
     (appealCategory) => {

@@ -7,10 +7,11 @@ import {
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
+import { supportCategoryLabels, supportCopy } from '@/screens/support/model/supportCopy';
+import { faqCategoryPath } from '@/screens/ui/model/servicePaths';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import { NotificationFeedContext } from '@/notifications/NotificationFeedProvider';
-import FaqPageClient from './FaqPageClient';
 import InquiriesPageClient from './InquiriesPageClient';
 import InquiryDetailPageClient from './InquiryDetailPageClient';
 import NewInquiryPageClient from './NewInquiryPageClient';
@@ -50,7 +51,6 @@ const checking = (lastRestriction?: Session['restriction']) =>
 const suspended = { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' } as const;
 
 const FAQ = 'GET /api/support/faq';
-const LATEST = 'GET /api/support/tickets?limit=3';
 const LIST = 'GET /api/support/tickets';
 const CREATE = 'POST /api/support/tickets';
 const DETAIL = 'GET /api/support/tickets/t1';
@@ -93,7 +93,8 @@ const message = (id: string, body: string) => ({
 const appealedReport = {
   id: 'r3',
   targetType: 'PROFILE',
-  targetLabel: '룸메 후보',
+  targetNickname: '룸메',
+  targetWithdrawn: false,
   reason: 'OTHER',
   receivedAt: '2026-12-18T03:00:00.000Z',
   status: 'RESOLVED',
@@ -122,74 +123,87 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the help center home', () => {
-  it("shows a member the FAQ and their latest inquiries, and a visitor's login the way to write", async () => {
-    stubBff({ [FAQ]: [faqs, faqs], [LATEST]: [page(['t1'])] });
-    const { unmount } = render(<SupportHomePageClient mayBeSignedIn />);
-    expect(await screen.findByRole('link', { name: /문의 t1/ })).toHaveAttribute(
-      'href',
-      '/support/inquiries/t1',
-    );
-    unmount();
-
-    sessionIs('unauthenticated');
-    render(<SupportHomePageClient mayBeSignedIn={false} />);
-    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
-    expect(screen.getByRole('link', { name: /로그인하고 문의하기/ })).toHaveAttribute(
-      'href',
+  // The home reads the questions alone: the member's own inquiries are a page of their own.
+  it.each<[string, () => void, boolean, string, string | null]>([
+    ['a member', () => sessionIs('authenticated'), true, '문의하기', '/support/inquiries/new'],
+    [
+      'a visitor',
+      () => sessionIs('unauthenticated'),
+      false,
+      '로그인하고 문의하기',
       '/login?next=%2Fsupport%2Finquiries%2Fnew',
-    );
-    expect(screen.getByText('메일로 문의하기')).toBeVisible();
-    expect(mockReplace).not.toHaveBeenCalled();
-  });
+    ],
+    [
+      'a member who owes a reconsent',
+      () => sessionIs('authenticated', true),
+      true,
+      '문의하기',
+      '/support/inquiries/new',
+    ],
+  ])(
+    'leads %s to the way to write, and reads no inquiry',
+    async (who, session, cookie, name, href) => {
+      session();
+      const calls = stubBff({ [FAQ]: [faqs] });
+      render(<SupportHomePageClient mayBeSignedIn={cookie} />);
+      expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+      // Whom the writing page is no use to also has the address to write to.
+      expect(screen.queryAllByText('메일로 문의하기')).toHaveLength(who === 'a member' ? 0 : 1);
+      expect(calls.map(({ call }) => call)).toEqual([FAQ]);
+      expect(mockReplace).not.toHaveBeenCalled();
+    },
+  );
 
-  it('waits as the page the login cookie says until the session check answers', () => {
+  it('waits as the page the login cookie says until the session check answers', async () => {
     sessionIs('loading');
     const calls = stubBff({ [FAQ]: [faqs, faqs] });
     const { unmount } = render(<SupportHomePageClient mayBeSignedIn />);
-    expect(screen.getByRole('heading', { name: '내 문의' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '문의하기' })).toBeInTheDocument();
+    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
     unmount();
 
     render(<SupportHomePageClient mayBeSignedIn={false} />);
-    expect(screen.queryByRole('heading', { name: '내 문의' })).toBeNull();
+    expect(screen.getByRole('link', { name: '로그인하고 문의하기' })).toBeInTheDocument();
     expect(calls.map(({ call }) => call)).toEqual([FAQ, FAQ]);
-  });
-
-  it('keeps the page and reads no inquiries while the check has not answered', async () => {
-    sessionIs('loading');
-    const calls = stubBff({ [FAQ]: [faqs] });
-    render(<SupportHomePageClient mayBeSignedIn />);
-    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(calls.map(({ call }) => call)).toEqual([FAQ]);
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('turns into the signed-out page when the session ended under it', async () => {
-    stubBff({
-      [FAQ]: [faqs],
-      [LATEST]: [refused(401, 'AUTH_SESSION_INVALID')],
-      [SESSION]: [signedOutAnswer],
-    });
-    render(<SupportHomePageClient mayBeSignedIn />);
-    expect(await screen.findByRole('link', { name: /로그인하고 문의하기/ })).toBeVisible();
-    expect(mockReplace).not.toHaveBeenCalled();
+  it('comes back from the login to the topic or the question of its address', () => {
+    sessionIs('unauthenticated');
+    stubBff({ [FAQ]: [faqs, faqs] });
+    const login = () => {
+      const href = screen.getByRole('link', { name: '로그인' }).getAttribute('href') ?? '';
+      return new URL(href, 'https://web.test').searchParams.get('next');
+    };
+    const { unmount } = render(<SupportHomePageClient category="SEASON" mayBeSignedIn={false} />);
+    expect(login()).toBe('/support/faq?category=SEASON');
+    unmount();
+    render(<SupportHomePageClient openId="f1" mayBeSignedIn={false} />);
+    expect(login()).toBe('/support/faq/f1');
   });
 
-  it('reads no inquiry for a member who owes a reconsent and keeps the address to write to', async () => {
-    sessionIs('authenticated', true);
-    const calls = stubBff({ [FAQ]: [faqs] });
-    render(<SupportHomePageClient mayBeSignedIn />);
-    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
-    expect(screen.getByText('메일로 문의하기')).toBeVisible();
-    expect(screen.queryByRole('link', { name: /로그인하고 문의하기/ })).toBeNull();
-    expect(calls.map(({ call }) => call)).toEqual([FAQ]);
-    expect(mockReplace).not.toHaveBeenCalled();
+  // Next.js drops a move made while the browser goes back, as the phone's list of topics does when it closes.
+  it('goes to a topic picked from the list only once the list has gone back over its entry', async () => {
+    sessionIs('unauthenticated');
+    stubBff({ [FAQ]: [faqs] });
+    render(<SupportHomePageClient mayBeSignedIn={false} />);
+    await screen.findByText('고칠 수 있나요?');
+    fireEvent.click(screen.getByRole('combobox', { name: supportCopy.categoriesName }));
+    // The list's own history entry.
+    await act(async () => {});
+    fireEvent.click(await screen.findByRole('option', { name: supportCategoryLabels.SEASON }));
+    expect(mockPush).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledExactlyOnceWith(faqCategoryPath('SEASON')),
+    );
   });
 
   it('reads the FAQ again after a failed read', async () => {
     sessionIs('unauthenticated');
     stubBff({ [FAQ]: [refused(500, 'X'), faqs] });
-    render(<FaqPageClient mayBeSignedIn={false} />);
+    render(<SupportHomePageClient mayBeSignedIn={false} />);
     fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
     expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
   });
@@ -397,7 +411,7 @@ describe('one inquiry', () => {
 
   // The record is read once the inquiry was: its box stays blank, the kind it already knows included, until then.
   it.each([
-    ['the record', ok({ report: appealedReport }), '프로필 · 룸메 후보 신고'],
+    ['the record', ok({ report: appealedReport }), '프로필 · 룸메님 신고'],
     ['only its kind when that read fails', refused(500, 'X'), '신고 처리 결과'],
   ])('shows nothing of what an appeal is about until it can show %s', async (_name, last, text) => {
     const appeal = {
@@ -440,8 +454,8 @@ describe('one inquiry', () => {
     render(<InquiryDetailPageClient id="t1" justSent={false} />);
     const list = await screen.findByRole('list', { name: '이의 신청한 신고 결과' });
     expect(list).toHaveTextContent('신고 처리 결과');
-    expect(list).not.toHaveTextContent('프로필 · 룸메 후보 신고');
-    await waitFor(() => expect(list).toHaveTextContent('프로필 · 룸메 후보 신고'), {
+    expect(list).not.toHaveTextContent('프로필 · 룸메님 신고');
+    await waitFor(() => expect(list).toHaveTextContent('프로필 · 룸메님 신고'), {
       timeout: 3_000,
     });
     // No failure is said: it was asked again until it was answered.
@@ -601,28 +615,28 @@ describe("a restricted member's inquiries", () => {
     expect(screen.queryByRole('link', { name: /알림/ })).toBeNull();
   };
 
-  it('opens the help center with their inquiries and no way to write from it', async () => {
-    const calls = stubBff({ [FAQ]: [faqs], [LATEST]: [page(['t1'])] });
+  it('opens the help center with no way to write from it, and reads no inquiry for it', async () => {
+    const calls = stubBff({ [FAQ]: [faqs] });
     render(<SupportHomePageClient mayBeSignedIn />);
-    expect(await screen.findByRole('link', { name: /문의 t1/ })).toBeVisible();
+    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
     expectRestrictedFrame();
-    expect(calls.map(({ call }) => call).sort()).toEqual([FAQ, LATEST]);
+    expect(calls.map(({ call }) => call)).toEqual([FAQ]);
     expect(screen.queryByText(/해결되지 않으면 문의를 남겨 주세요/)).toBeNull();
     expect(screen.queryByRole('link', { name: '문의하기' })).toBeNull();
+    expect(screen.queryByText('찾는 답이 없나요?')).toBeNull();
   });
 
   // The service refuses the notifications of a restricted member, so no page of theirs starts to follow them.
   it.each([
     ['the help center', <SupportHomePageClient key="home" mayBeSignedIn />],
-    ['the FAQ', <FaqPageClient key="faq" category={null} openId={null} mayBeSignedIn />],
+    ['a question', <SupportHomePageClient key="faq" openId="f1" mayBeSignedIn />],
     ['the inquiries', <InquiriesPageClient key="list" />],
     ['the form', <NewInquiryPageClient key="form" query={{ category: 'PRIVACY_REQUEST' }} />],
     ['one inquiry', <InquiryDetailPageClient key="one" id="t1" justSent={false} />],
   ])('does not follow the notifications on %s', async (_name, shown) => {
     const load = vi.fn(() => new Promise<never>(() => undefined));
     const follow = () => <NotificationFeedContext value={load}>{shown}</NotificationFeedContext>;
-    const stub = () =>
-      stubBff({ [FAQ]: [faqs], [LATEST]: [page([])], [LIST]: [page([])], [DETAIL]: [detail()] });
+    const stub = () => stubBff({ [FAQ]: [faqs], [LIST]: [page([])], [DETAIL]: [detail()] });
     stub();
     const { unmount } = render(follow());
     expectRestrictedFrame();
@@ -639,7 +653,7 @@ describe("a restricted member's inquiries", () => {
   // The page before this one knew of the restriction, so this one starts in its frame.
   it.each([
     ['the help center', <SupportHomePageClient key="home" mayBeSignedIn />],
-    ['the FAQ', <FaqPageClient key="faq" category={null} openId={null} mayBeSignedIn />],
+    ['a question', <SupportHomePageClient key="faq" openId="f1" mayBeSignedIn />],
     ['the inquiries', <InquiriesPageClient key="list" />],
     ['the form', <NewInquiryPageClient key="form" query={{ category: 'PRIVACY_REQUEST' }} />],
     ['one inquiry', <InquiryDetailPageClient key="one" id="t1" justSent={false} />],
@@ -683,11 +697,13 @@ describe("a restricted member's inquiries", () => {
     checking();
     const { rerender } = render(<NewInquiryPageClient query={{}} />);
     fireEvent.click(button('문의 보내기'));
-    expect(screen.getByRole('combobox', { name: '문의 분류' })).toBeInvalid();
+    const kinds = () => screen.getByRole('radiogroup', { name: '무엇에 대한 문의인가요?' });
+    expect(kinds()).toHaveAccessibleDescription('문의 분류를 골라 주세요.');
     sessionIs('authenticated', true, suspended);
     rerender(<NewInquiryPageClient query={{}} />);
-    expect(screen.getByRole('combobox', { name: '문의 분류' })).toHaveTextContent('개인정보');
-    expect(screen.getByRole('combobox', { name: '문의 분류' })).not.toBeInvalid();
+    expect(screen.getByRole('radio', { name: '개인정보 요청' })).toBeChecked();
+    expect(kinds()).not.toHaveAccessibleDescription();
+    expect(screen.queryByText('문의 분류를 골라 주세요.')).toBeNull();
   });
 
   it('lists them without the notification count', async () => {
@@ -703,7 +719,10 @@ describe("a restricted member's inquiries", () => {
     const calls = stubBff({ [CREATE]: [ok({ ticket: ticket('t1') })] });
     render(<NewInquiryPageClient query={{ category: 'SEASON' }} />);
     expectRestrictedFrame();
-    expect(screen.getByRole('combobox', { name: '문의 분류' })).toHaveTextContent('개인정보');
+    expect(screen.getAllByRole('radio').map((kind) => kind.closest('label')?.textContent)).toEqual([
+      '개인정보 요청',
+    ]);
+    expect(screen.getByRole('radio', { name: '개인정보 요청' })).toBeChecked();
     fireEvent.change(screen.getByRole('textbox', { name: '제목' }), { target: { value: '제목' } });
     fireEvent.change(screen.getByRole('textbox', { name: '내용' }), { target: { value: '본문' } });
     fireEvent.click(button('문의 보내기'));

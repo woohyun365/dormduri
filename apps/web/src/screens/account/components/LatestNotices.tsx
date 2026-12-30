@@ -25,7 +25,7 @@ export function LatestNotices({ notices }: { notices?: readonly LatestNotice[] |
         <Link
           href={serviceRoute(servicePaths.notices)}
           aria-label={arrivalCopy.allNotices}
-          className="-mr-2 inline-flex min-h-target-primary items-center rounded-control px-2 text-body-sm font-bold text-fg-muted focus-visible:focus-ring"
+          className="-mr-2 inline-flex min-h-target-primary items-center rounded-control px-2 text-body-sm font-semibold text-fg-quiet focus-visible:focus-ring"
         >
           {arrivalCopy.all}
         </Link>
@@ -50,7 +50,7 @@ export function LatestNotices({ notices }: { notices?: readonly LatestNotice[] |
                 className={`${row} rounded-control focus-visible:focus-ring`}
               >
                 <span className="min-w-0 flex-1 wrap-anywhere">{notice.title}</span>
-                <span className="shrink-0 text-body-sm font-normal text-fg-muted">
+                <span className="shrink-0 text-body-sm font-normal text-fg-quiet">
                   {notice.publishedAt}
                 </span>
               </Link>

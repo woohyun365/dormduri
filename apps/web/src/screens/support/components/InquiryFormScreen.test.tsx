@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { InquiryAddress } from '../model/inquiryAddress';
 import { inquiryFormCopy } from '../model/supportCopy';
@@ -12,6 +12,7 @@ const reportAppeal: InquiryAddress = {
   related: 'r3',
 };
 const copy = inquiryFormCopy;
+const kinds = (name: string) => screen.getByRole('radiogroup', { name });
 const send = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 // An appeal is the same form opened with its record in the address (Owner OUX-Q3): the kind is fixed, and an appeal
@@ -22,19 +23,19 @@ describe('InquiryFormScreen', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: copy.appealTitle })).toBeInTheDocument();
     expect(screen.getByText(copy.appealDescription.report)).toBeVisible();
-    expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
-      '신고 처리 결과',
+    expect(within(kinds(copy.appealCategory)).getByRole('radio', { checked: true })).toBe(
+      screen.getByRole('radio', { name: '신고 처리 결과' }),
     );
-    expect(screen.queryByRole('combobox', { name: copy.category })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: copy.category })).toBeNull();
   });
 
   it('leaves the kind of an appeal against a measure to the member', () => {
     render(<InquiryFormScreen unreadCount={0} address={{ ...reportAppeal, appeal: null }} />);
 
     expect(screen.getByText(copy.appealDescription.measure, { exact: false })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
-      copy.appealCategoryPlaceholder,
-    );
+    const choices = within(kinds(copy.appealCategory)).getAllByRole('radio');
+    expect(choices.length).toBeGreaterThan(1);
+    for (const choice of choices) expect(choice).not.toBeChecked();
   });
 
   it('tells a restricted member neither when the answer comes nor of the notices, which do not open for them', () => {
@@ -60,7 +61,8 @@ describe('InquiryFormScreen', () => {
     for (const words of [copy.categoryMissing, copy.subjectMissing, copy.bodyMissing]) {
       expect(screen.getByText(words)).toBeVisible();
     }
-    expect(screen.getByRole('combobox', { name: copy.category })).toHaveFocus();
+    expect(kinds(copy.category)).toHaveAccessibleDescription(copy.categoryMissing);
+    expect(within(kinds(copy.category)).getAllByRole('radio')[0]).toHaveFocus();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -121,6 +123,36 @@ describe('InquiryFormScreen', () => {
     expect(subject).toHaveAttribute('maxlength', '50');
     fireEvent.change(subject, { target: { value: '가'.repeat(22) } });
     expect(subject).toHaveAccessibleDescription('22 / 50자');
+  });
+
+  it('takes 1,000 letters of an inquiry and 2,000 of an appeal, and counts them', () => {
+    const body = () => screen.getByRole('textbox', { name: copy.body });
+    const { unmount } = render(<InquiryFormScreen unreadCount={0} address={plain} />);
+    expect(body()).toHaveAttribute('maxlength', '1000');
+    fireEvent.change(body(), { target: { value: '가'.repeat(1_000) } });
+    expect(body()).toHaveAccessibleDescription('1,000 / 1,000자');
+    unmount();
+
+    render(<InquiryFormScreen unreadCount={0} address={{ ...plain, category: 'APPEAL' }} />);
+    expect(body()).toHaveAttribute('maxlength', '2000');
+    expect(body()).toHaveAccessibleDescription('0 / 2,000자');
+  });
+
+  it('does not send words longer than the kind takes, and says how many fit', () => {
+    const onSubmit = vi.fn();
+    render(
+      <InquiryFormScreen
+        unreadCount={0}
+        address={{ ...plain, category: 'BUG' }}
+        initial={{ subject: '제목', body: '가'.repeat(1_001) }}
+        onSubmit={onSubmit}
+      />,
+    );
+    send(copy.submit);
+    const body = screen.getByRole('textbox', { name: copy.body });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(body).toHaveFocus();
+    expect(body).toHaveAccessibleDescription('내용은 1,000자까지 쓸 수 있어요. 1,001 / 1,000자');
   });
 
   it('keeps an older, longer subject whole, says from the start that it is too long, and sends it once it is shorter', () => {

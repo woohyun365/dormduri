@@ -41,6 +41,21 @@ for (const viewport of PHONES) {
       expect(close!.x + close!.width).toBeLessThanOrEqual(viewport.width);
     });
 
+    test('the way up over a title stays within the screen', async ({ page }) => {
+      for (const id of [
+        'settings-page-nickname--default',
+        'safety-page-reportdetail--received',
+        'support-page-inquirydetail--resolved',
+      ]) {
+        await openStory(page, id);
+        const trail = page.getByRole('navigation', { name: '현재 위치' });
+        await expect(trail).toBeVisible();
+        const [wide, room] = await trail.evaluate((nav) => [nav.scrollWidth, nav.clientWidth]);
+        expect(wide, id).toBeLessThanOrEqual(room!);
+        expect(await pageOverflow(page), id).toBeLessThanOrEqual(0);
+      }
+    });
+
     test('the notice window leaves most of its height to the text', async ({ page }) => {
       // The second of two: its row has all three buttons.
       await openStory(page, 'notices-page-onpages--arrival-window-second');

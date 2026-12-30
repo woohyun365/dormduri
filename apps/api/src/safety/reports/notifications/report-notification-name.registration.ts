@@ -5,7 +5,7 @@ import {
   type NotificationReportRef,
   type NotificationSubjectReaderRegistry,
 } from '#engagement/notifications/application/ports/notification-subject-reader.port.js';
-import { toReportTargetLabel } from '../presenters/report.presenter.js';
+import { toReportTargetPerson } from '../presenters/report.presenter.js';
 import { ReportTargetNameQuery } from '../queries/report-target-name.query.js';
 import { ReportRepository } from '../repositories/report.repository.js';
 
@@ -36,10 +36,7 @@ export class ReportNotificationNameRegistration implements OnModuleInit {
     const own = records.filter((record) => asked.has(`${record.reporterUserId} ${record.id}`));
     const names = await this.targetNameQuery.findByReport(own);
     return new Map(
-      own.map(({ id, targetType }) => [
-        id,
-        { targetType, targetLabel: toReportTargetLabel(targetType, names.get(id)) },
-      ]),
+      own.map(({ id, targetType }) => [id, { targetType, ...toReportTargetPerson(names.get(id)) }]),
     );
   }
 }

@@ -29,7 +29,14 @@ export function noticePath(id: string) {
   return `${servicePaths.notices}/${encodeURIComponent(id)}`;
 }
 
-// One question of the FAQ (Owner OUX-Q28): the FAQ page of its kind opens with that question open, so a notice or an
+/** The help center with the questions of one topic, or with none the help center itself, which shows them all. */
+export function faqCategoryPath(category: string | null) {
+  return category === null
+    ? servicePaths.support
+    : `${servicePaths.faq}?${new URLSearchParams({ category }).toString()}`;
+}
+
+// One question of the FAQ (Owner OUX-Q28): the help center opens at its topic with that question open, so a notice or an
 // answer can send a member to it.
 export function faqQuestionPath(articleId: string) {
   return `${servicePaths.faq}/${encodeURIComponent(articleId)}`;

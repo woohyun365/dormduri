@@ -13,7 +13,8 @@ const at = (day: number) => `2026-12-${String(day).padStart(2, '0')}T03:00:00.00
 const report = (id: string, day: number): ReportListItem => ({
   id,
   targetType: 'PROFILE',
-  targetLabel: '프로필',
+  targetNickname: '푸른고래',
+  targetWithdrawn: false,
   reason: 'OTHER',
   receivedAt: at(day),
   status: 'RESOLVED',

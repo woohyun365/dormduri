@@ -13,6 +13,7 @@ import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
 import { inquiryDetailCopy } from '../model/supportCopy';
 import type { InquiryAnnouncement, InquiryDetail } from '../model/supportRows';
 import {
+  grownInquiry,
   arrivedAnswer,
   closedInquiry,
   inquiries,
@@ -65,6 +66,10 @@ export const Open: Story = {
 export const Resolved: Story = {
   name: '답변 완료',
   args: { inquiry: { status: 'ready', value: resolvedInquiry } },
+};
+export const GrownThread: Story = {
+  name: '답변 완료 · 대화가 길게 쌓임',
+  args: { inquiry: { status: 'ready', value: grownInquiry } },
 };
 export const OlderSubject: Story = {
   name: '옛 긴 제목 · 답변 없이 추가 문의만',
