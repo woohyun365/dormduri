@@ -86,10 +86,17 @@ export const listReportsQuerySchema = z
   })
   .superRefine(refuseSeasonIdWithSeasonScope);
 
+// Whom a report is about, as plain data: the nickname kept when it was made, or none, and whether that member has left. The
+// words around it ('님', what stands in for a nickname) are the page's.
+const reportTargetPersonShape = {
+  targetNickname: z.string().trim().min(1).max(80).nullable(),
+  targetWithdrawn: z.boolean(),
+};
+
 export const reportListItemSchema = z.strictObject({
   id: z.string().min(1),
   targetType: reportTargetTypeSchema,
-  targetLabel: z.string().trim().min(1).max(80),
+  ...reportTargetPersonShape,
   reason: reportReasonSchema,
   receivedAt: isoDateTimeStringSchema,
   status: reportMemberStatusSchema,
@@ -120,7 +127,7 @@ export const reportSubmissionSchema = z.strictObject({
 export const reportDetailSchema = z.strictObject({
   id: z.string().min(1),
   targetType: reportTargetTypeSchema,
-  targetLabel: z.string().trim().min(1).max(80),
+  ...reportTargetPersonShape,
   reason: reportReasonSchema,
   receivedAt: isoDateTimeStringSchema,
   status: reportMemberStatusSchema,
@@ -149,6 +156,7 @@ export type CreateReportResponse = z.infer<typeof createReportResponseSchema>;
 export type ReportRateLimitError = z.infer<typeof reportRateLimitErrorSchema>;
 export type ListReportsQuery = z.infer<typeof listReportsQuerySchema>;
 export type ReportListItem = z.infer<typeof reportListItemSchema>;
+export type ReportTargetPerson = Pick<ReportListItem, 'targetNickname' | 'targetWithdrawn'>;
 export type ReportListResponse = z.infer<typeof reportListResponseSchema>;
 export type ReportMemberStatus = z.infer<typeof reportMemberStatusSchema>;
 export type ReportMemberOutcome = z.infer<typeof reportMemberOutcomeSchema>;

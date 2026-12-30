@@ -12,7 +12,6 @@ const row = (id: string, title: string, over: Partial<NoticeRow> = {}): NoticeRo
   summary: `${title} 요약`,
   severity: 'WARNING',
   publishedAt: '12월 14일',
-  until: null,
   maintenance: null,
   ...over,
 });

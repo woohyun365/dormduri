@@ -29,10 +29,25 @@ import { listKeyMove, placeList, type ListPlace } from './selectList';
 const field = {
   box: 'flex min-h-control w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0',
   line: `flex items-center justify-between gap-3 text-left ${fieldLooks.line}`,
+  // The words of what the page shows, as large as a title, with the arrow after them (the topics of the help center).
+  title:
+    'flex min-h-target-primary max-w-full items-center gap-1.5 rounded-control text-left text-title-2 font-extrabold focus-visible:focus-ring',
+};
+const chevrons = {
+  box: 'size-4 text-fg-muted',
+  line: 'size-6 text-fg-muted',
+  title: 'size-5.5 text-fg-quiet',
 };
 const fieldEdges = {
   box: { ...fieldEdge, opened: 'border-stroke-focus' },
   line: { ...lineEdge, opened: 'border-stroke-focus outline-hidden' },
+  title: { normal: '', opened: '', invalid: '' },
+};
+// The words while nothing is picked, as faint as the hint inside a field of the same letter size.
+const unpickedWords = {
+  box: 'text-fg-subtle',
+  line: 'font-medium text-fg-subtle-large',
+  title: 'font-medium text-fg-subtle-large',
 };
 
 type ListProps<Value extends string> = {
@@ -75,7 +90,7 @@ export function Select<Value extends string>({
   onChange: (value: Value) => void;
   disabled?: boolean;
   fieldRef?: Ref<HTMLButtonElement>;
-  look?: 'box' | 'line';
+  look?: keyof typeof field;
   /** The page's title names the field to the eye; a screen reader still hears the label. */
   labelHidden?: boolean;
   /** The words of a value that is no longer among the options (a college closed to new picks). */
@@ -148,7 +163,7 @@ export function Select<Value extends string>({
       <label
         id={labelId}
         htmlFor={id}
-        className={labelHidden ? 'sr-only' : 'text-body-sm font-medium'}
+        className={labelHidden ? 'sr-only' : 'text-body-sm font-semibold'}
       >
         {label}
       </label>
@@ -167,12 +182,14 @@ export function Select<Value extends string>({
           disabled={disabled}
           onClick={() => (opened === null ? open() : close())}
           onKeyDown={onKeyDown}
-          className={`${field[look]} ${fieldEdges[look][error ? 'invalid' : opened !== null ? 'opened' : 'normal']} ${picked < 0 && !unlisted ? 'text-fg-placeholder' : 'text-fg-neutral disabled:text-fg-muted'}`}
+          className={`${field[look]} ${fieldEdges[look][error ? 'invalid' : opened !== null ? 'opened' : 'normal']} text-fg-neutral disabled:text-fg-muted`}
         >
-          {options[picked]?.label ?? unlisted ?? placeholder}
+          {options[picked]?.label ?? unlisted ?? (
+            <span className={unpickedWords[look]}>{placeholder}</span>
+          )}
           <ChevronDown
             aria-hidden="true"
-            className={`${look === 'line' ? 'size-6' : 'size-4'} shrink-0 text-fg-muted ${opened !== null ? 'rotate-180' : ''}`}
+            className={`${chevrons[look]} shrink-0 ${opened !== null ? 'rotate-180' : ''}`}
           />
         </button>
         {opened === 'list' ? (
@@ -181,7 +198,7 @@ export function Select<Value extends string>({
       </div>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
       {hint ? (
-        <p id={`${id}-hint`} className="text-body-sm text-fg-muted">
+        <p id={`${id}-hint`} className="text-body-sm text-fg-quiet">
           {hint}
         </p>
       ) : null}

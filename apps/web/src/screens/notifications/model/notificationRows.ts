@@ -118,9 +118,7 @@ export function toNotificationRow(
     ...row,
     sender: sender.displayName,
     fromMember: sender.type === 'USER' || undefined,
-    subject: line?.report
-      ? reportTitle(line.report.targetType, line.report.targetLabel)
-      : (subject ?? undefined),
+    subject: line?.report ? reportTitle(line.report) : (subject ?? undefined),
     count: line && line.count > 1 ? line.count : undefined,
     nickname: notification.kind === 'NICKNAME_RESTORED' ? notification.payload.nickname : undefined,
     path: pathOf(notification),

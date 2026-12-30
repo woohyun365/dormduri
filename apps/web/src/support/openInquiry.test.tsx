@@ -299,7 +299,8 @@ describe('an inquiry left open', () => {
           report: {
             id: 'r1',
             targetType: 'PROFILE',
-            targetLabel: '룸메 후보',
+            targetNickname: '룸메 후보',
+            targetWithdrawn: false,
             reason: 'OTHER',
             receivedAt: at(0),
             status: 'RESOLVED',

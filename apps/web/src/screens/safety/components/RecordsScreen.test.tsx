@@ -12,7 +12,8 @@ import { RecordsScreen } from './RecordsScreen';
 const report = (id: string, stage: ReportRow['stage']): ReportRow => ({
   id,
   targetType: 'PROFILE',
-  targetLabel: `프로필 ${id}`,
+  targetNickname: `회원 ${id}`,
+  targetWithdrawn: false,
   reason: 'FALSE_PROFILE',
   receivedAt: '12월 9일',
   stage,
@@ -23,7 +24,6 @@ const ended = (id: string): EndedRecord => ({ kind: 'report', row: report(id, 'R
 const season = (key: string, patch: Partial<SeasonRecords> = {}): SeasonRecords => ({
   key,
   label: `${key} 시즌`,
-  startsOpen: false,
   reportCount: 1,
   measureCount: 0,
   records: null,
@@ -32,10 +32,10 @@ const season = (key: string, patch: Partial<SeasonRecords> = {}): SeasonRecords 
 
 const ready = (value: SafetyRecords) => ({ status: 'ready', value }) as const;
 
-// What is still going on stands on top and the ended records fold by season, the newest open; a season's list is
+// What is still going on stands on top and the ended records fold by season; a season's list is
 // read when its line opens, and every row opens its own page (Owner OUX-Q25~Q27).
 describe('RecordsScreen', () => {
-  it('puts the open reports on top and opens only the newest season', () => {
+  it('puts the open reports on top and folds every season', () => {
     render(
       <RecordsScreen
         records={ready({
@@ -43,7 +43,6 @@ describe('RecordsScreen', () => {
           openReports: [report('r5', 'RECEIVED')],
           seasons: [
             season('now', {
-              startsOpen: true,
               records: {
                 status: 'ready',
                 value: { rows: [ended('r3')], hasMore: false, more: 'idle' },
@@ -57,19 +56,20 @@ describe('RecordsScreen', () => {
       />,
     );
 
-    expect(screen.getByRole('link', { name: /프로필 r5/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /회원 r5님 프로필/ })).toHaveAttribute(
       'href',
       '/account/records/reports/r5',
     );
-    expect(screen.getByRole('button', { name: /now 시즌/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(screen.getByRole('link', { name: /프로필 r3/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: /before 시즌/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    const now = screen.getByRole('button', { name: /now 시즌/ });
+    const before = screen.getByRole('button', { name: /before 시즌/ });
+    expect(now).toHaveAttribute('aria-expanded', 'false');
+    expect(before).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: /회원 r3님/ })).toBeNull();
+
+    fireEvent.click(now);
+    expect(now).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: /회원 r3님 프로필/ })).toBeVisible();
+    expect(before).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('reads a folded season once when its line opens, and again from a failed read', () => {
@@ -116,7 +116,6 @@ describe('RecordsScreen', () => {
           openReports: [],
           seasons: [
             season('now', {
-              startsOpen: true,
               records: { status: 'ready', value: { rows: [ended('r3')], hasMore: true, more } },
             }),
           ],
@@ -126,6 +125,7 @@ describe('RecordsScreen', () => {
       />
     );
     const { rerender } = render(show('idle'));
+    fireEvent.click(screen.getByRole('button', { name: /now 시즌/ }));
 
     fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     expect(onMoreSeason).toHaveBeenCalledWith('now');

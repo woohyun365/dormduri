@@ -674,23 +674,28 @@ describe('Social-safety report intake integration', () => {
           request(httpServer).get(path).set('Authorization', authorization).expect(200);
         const list = reportListResponseSchema.parse((await read('/api/reports')).body);
         const detail = reportDetailResponseSchema.parse((await read(`/api/reports/${id}`)).body);
-        return [...list.items.map(({ targetLabel }) => targetLabel), detail.report.targetLabel];
+        return [...list.items, detail.report].map(({ targetNickname, targetWithdrawn }) => ({
+          targetNickname,
+          targetWithdrawn,
+        }));
       };
 
-      expect(await shownNames()).toEqual(['타겟님', '타겟님']);
+      const named = { targetNickname: '타겟', targetWithdrawn: false };
+      expect(await shownNames()).toEqual([named, named]);
 
       // An operator who replaces the nickname rewrites the season's copy too.
       await prisma.seasonParticipantProfile.update({
         where: { participantId: 'target-participant' },
         data: { nicknameSnapshot: '임시이름', nicknameNormalizedSnapshot: '임시이름' },
       });
-      expect(await shownNames()).toEqual(['타겟님', '타겟님']);
+      expect(await shownNames()).toEqual([named, named]);
 
       await prisma.userAccount.update({
         where: { id: 'target-user' },
         data: { deletedAt: await prisma.getDatabaseNow() },
       });
-      expect(await shownNames()).toEqual(['탈퇴한 사용자', '탈퇴한 사용자']);
+      const left = { targetNickname: null, targetWithdrawn: true };
+      expect(await shownNames()).toEqual([left, left]);
 
       const sent = [
         ...(await prisma.userNotification.findMany()),

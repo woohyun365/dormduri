@@ -115,7 +115,10 @@ describe('알림 응답', () => {
         items: [item],
         pageInfo: { hasNextPage: false, nextCursor: null },
       }).success;
-    const line = { count: 2, report: { targetType: 'PROFILE', targetLabel: '바쁜 수달님' } };
+    const line = {
+      count: 2,
+      report: { targetType: 'PROFILE', targetNickname: '바쁜 수달', targetWithdrawn: false },
+    };
     const item = { ...sentSamples.REPORT_RECEIVED, line };
 
     expect(accepts(item)).toBe(true);
@@ -124,6 +127,7 @@ describe('알림 응답', () => {
       { ...line, count: 0 },
       { ...line, reporterUserId: 'user-1' },
       { ...line, report: { ...line.report, targetUserId: 'user-2' } },
+      { ...line, report: { targetType: 'PROFILE', targetLabel: '바쁜 수달님' } },
     ]) {
       expect([broken, accepts({ ...item, line: broken })]).toEqual([broken, false]);
     }

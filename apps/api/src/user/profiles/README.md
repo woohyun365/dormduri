@@ -41,7 +41,9 @@ The product boundary is:
 - `current-user/`: current-user route, facade, read model query/presenter (the account row read is `accounts/records/user-with-display-identity.*`), composition of the
   season status port's answer with the identity edit reasons, and the update-current-user orchestration (`user-update-owner.ts`).
 - `identity/display/`: live display identity, nickname format/moderation/cooldown, edit-unavailable reasons, display nickname update.
-- `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance, use of the birth-year correction an operator opened (`docs/policies/profile-model.md` PM-R51).
+- `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance, use of the birth-year correction an operator opened (`docs/policies/profile-model.md` PM-R51),
+  and why neither can change now (`academic-identity-edit.query.ts`). That query answers the current-user screen by the rules the save uses and writes nothing. Under the season lock it
+  answers that reason alone and reads no more; `canEditAcademicIdentity` is false only when both the college and the birth year are closed.
 - `identity/audit/`: display/academic identity change audit append/query helpers.
 - `identity/retention/`: nickname/academic identity audit archive handlers and their registration.
 - `ports/`: season ports that matching implements, which answer in current-user vocabulary and carry no season row, and the nickname measure

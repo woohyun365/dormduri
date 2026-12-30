@@ -80,7 +80,7 @@ export function ArrivalScreen({
             >
               {arrivalCopy.title}
             </h1>
-            <p className="text-body text-fg-muted break-keep">{arrivalCopy.description}</p>
+            <p className="text-body text-fg-quiet break-keep">{arrivalCopy.description}</p>
           </div>
         </div>
         <div className="max-md:px-gutter">

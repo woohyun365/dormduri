@@ -1,12 +1,11 @@
 'use client';
 
 import { BellOff } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Tabs } from '@/screens/ui/controls';
-import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadAnnouncement, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
-import { FormMessage, type AuthPalette } from '@/screens/ui/form';
+import type { AuthPalette } from '@/screens/ui/form';
+import { MoreRows } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage } from '@/screens/ui/nav';
 import { notificationCopy } from '../model/notificationCopy';
@@ -165,8 +164,7 @@ function ListPanel({
   );
 }
 
-// The more button goes away with the last page, so the first row the next page brought takes the focus. A row that
-// came on its own at the top never does.
+// The rows read so far. A row that came on its own at the top never takes the focus.
 function Pages({
   page,
   more,
@@ -178,24 +176,12 @@ function Pages({
   more: InboxList['more'];
   onMore?: () => void;
 } & RowReading) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const lastBefore = useRef<string | null>(null);
-  const { rows, hasMore } = page;
-  useLayoutEffect(() => {
-    if (lastBefore.current === null || more === 'pending') return;
-    const next = rows.findIndex(({ id }) => id === lastBefore.current) + 1;
-    lastBefore.current = null;
-    if (more === 'idle' && next > 0) {
-      listRef.current?.querySelectorAll<HTMLElement>('li > a, li > button')[next]?.focus();
-    }
-  }, [more, rows]);
-  const pending = more === 'pending';
   return (
-    <div className="flex flex-col gap-4">
-      <div ref={listRef} className="flex flex-col gap-6">
-        {byDay(rows).map((group) => (
+    <MoreRows hasMore={page.hasMore} more={more} copy={notificationCopy} onMore={onMore}>
+      <div className="flex flex-col gap-6">
+        {byDay(page.rows).map((group) => (
           <section key={group.day} className="flex flex-col gap-2">
-            <h2 className="text-body-sm font-medium text-fg-muted">
+            <h2 className="text-body-sm font-semibold text-fg-quiet">
               {notificationCopy.days[group.day]}
             </h2>
             <NotificationRows
@@ -207,28 +193,6 @@ function Pages({
           </section>
         ))}
       </div>
-      {more === 'failed' ? (
-        <FormMessage detail={notificationCopy.moreFailed.detail}>
-          {notificationCopy.moreFailed.title}
-        </FormMessage>
-      ) : null}
-      {hasMore ? (
-        <button
-          type="button"
-          onClick={
-            pending
-              ? undefined
-              : () => {
-                  lastBefore.current = rows.at(-1)?.id ?? null;
-                  onMore?.();
-                }
-          }
-          aria-disabled={pending ? 'true' : undefined}
-          className={`${secondaryButton} self-center`}
-        >
-          {pending ? notificationCopy.loadingMore : notificationCopy.more}
-        </button>
-      ) : null}
-    </div>
+    </MoreRows>
   );
 }

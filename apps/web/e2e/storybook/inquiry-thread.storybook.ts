@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   arrivedAnswer,
+  grownInquiry,
   inquiries,
   longInquiry,
   olderInquiry,
@@ -99,9 +100,8 @@ test('each message keeps an edge in forced colors', async ({ page }) => {
   }
 });
 
-// The box for a follow-up (Owner 2026-12-26 PC9-Q50, PC9-Q51): on a phone it starts at one line with the send button
-// beside it, grows with what is written and scrolls inside from about seven lines; from sm it stays the large box with the
-// button under it. One box and one button serve both, so turning the phone keeps the words and the focus.
+// The box for a follow-up (Owner 2026-12-26 PC9-Q50, on every width since 2026-12-29): it starts at one line with the send
+// button inside its right end, grows with what is written and scrolls inside from about seven lines.
 const OPEN = 'support-page-inquirydetail--resolved';
 
 async function composer(page: Page) {
@@ -119,19 +119,34 @@ async function composer(page: Page) {
   return { box, send, places };
 }
 
-for (const width of [320, 390]) {
-  test(`the follow-up box grows from one line beside its button at ${width}px`, async ({
+for (const width of [320, 390, 834, 1280]) {
+  test(`the follow-up box grows from one line with its button inside at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
     await openStory(page, OPEN);
     const { box, send, places } = await composer(page);
     const bottom = ({ y, height }: { y: number; height: number }) => Math.round(y + height);
+    // The button stands in the end of the box, over none of its words.
+    const inside = async () => {
+      const { box: area, send: button } = await places();
+      const wordsEnd = await box.evaluate(
+        (element) =>
+          element.getBoundingClientRect().right -
+          parseFloat(getComputedStyle(element).paddingRight),
+      );
+      expect(button.x).toBeGreaterThanOrEqual(wordsEnd);
+      expect(button.x + button.width).toBeLessThanOrEqual(area.x + area.width);
+      expect(button.y).toBeGreaterThanOrEqual(area.y);
+      const under = bottom(area) - bottom(button);
+      expect(under).toBeGreaterThanOrEqual(0);
+      expect(under).toBeLessThanOrEqual(8);
+    };
 
     const empty = await places();
-    expect(empty.box.height).toBeLessThanOrEqual(48);
+    expect(empty.box.height).toBe(54);
     expect([empty.send.width, empty.send.height]).toEqual([44, 44]);
-    expect(empty.send.x).toBeGreaterThanOrEqual(empty.box.x + empty.box.width);
+    await inside();
 
     await box.pressSequentially('첫 줄');
     await box.press('Enter');
@@ -139,12 +154,12 @@ for (const width of [320, 390]) {
     await expect(box).toHaveValue('첫 줄\n둘째 줄');
     const two = await places();
     expect(two.box.height).toBeGreaterThan(empty.box.height);
-    expect(bottom(two.send)).toBe(bottom(two.box));
+    await inside();
 
     await box.fill(Array.from({ length: 20 }, (_, index) => `${index + 1}번째 줄`).join('\n'));
     const long = await places();
-    expect(long.box.height).toBeLessThanOrEqual(200);
-    expect(bottom(long.send)).toBe(bottom(long.box));
+    expect(long.box.height).toBeLessThanOrEqual(208);
+    await inside();
     expect(await box.evaluate((area) => area.scrollHeight > area.clientHeight)).toBe(true);
 
     await box.fill('');
@@ -159,7 +174,7 @@ for (const width of [320, 390]) {
   });
 }
 
-test('the follow-up box stays large on a laptop, and turning a phone keeps the words and the focus', async ({
+test('the follow-up box keeps its look, its words and the focus as the page gets wider', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
@@ -171,10 +186,56 @@ test('the follow-up box stays large on a laptop, and turning a phone keeps the w
   await expect(box).toHaveValue('쓰던 글');
   await expect(box).toBeFocused();
   const { box: area, send } = await places();
-  expect(area.height).toBeGreaterThanOrEqual(144);
-  expect(send.y).toBeGreaterThanOrEqual(area.y + area.height);
-  expect(Math.round(send.x + send.width)).toBe(Math.round(area.x + area.width));
+  expect(area.height).toBe(54);
+  expect(send.y).toBeGreaterThanOrEqual(area.y);
+  expect(send.y + send.height).toBeLessThanOrEqual(area.y + area.height);
+  expect(send.x + send.width).toBeLessThanOrEqual(area.x + area.width);
 });
+
+// A talk longer than the screen opens at its last message, as a chat does (Owner 2026-12-30). A last message that is on the
+// screen anyway leaves the page at its top, and so does what stands at the top to be read first: an appeal's decision.
+const pageTop = (page: Page) => page.evaluate(() => window.scrollY);
+
+for (const { width, height } of [
+  { width: 390, height: 844 },
+  { width: 834, height: 1112 },
+  { width: 1280, height: 800 },
+]) {
+  test(`a long talk opens at its last message at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openStory(page, 'support-page-inquirydetail--grown-thread');
+    await expect(bubble(page, grownInquiry.messages.at(-1)!.body)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('textbox', { name: inquiryDetailCopy.reply })).toBeInViewport({
+      ratio: 1,
+    });
+    // Only the page moves: the reading still starts at the title.
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  });
+}
+
+test('a last message with more under it than the screen holds opens at its start', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await openStory(page, 'support-page-inquirydetail--grown-thread');
+  const last = page.getByRole('listitem').last();
+  await expect.poll(() => pageTop(page)).toBeGreaterThan(0);
+  const start = await last.evaluate((element) => element.getBoundingClientRect().top);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(start).toBeLessThan(40);
+});
+
+for (const [name, id, height] of [
+  ['a talk whose last message is on the screen', 'support-page-inquirydetail--resolved', 1400],
+  ['a decided appeal', 'support-page-inquirydetail--appeal-upheld', 300],
+] as const) {
+  test(`${name} opens at its top`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    await openStory(page, id);
+    await expect(page.getByRole('listitem').last()).toBeAttached();
+    expect(await pageTop(page)).toBe(0);
+  });
+}
 
 // An answer to an inquiry left open (#1557, Owner 2026-12-26 ILM-Q1): it joins the thread above the box. No browser keeps a
 // box being written in where it is when something comes above it, and on a phone it would go under the keyboard, so the
@@ -238,6 +299,7 @@ test('an answer below the screen has a button that leads to it and then goes awa
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await openStory(page, LIVE);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.getByRole('button', { name: '답변이 옴', exact: true }).click();
   await expect(bubble(page, arrivedAnswer)).not.toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);

@@ -23,7 +23,6 @@ export const noticesCopy = {
     detail: '다른 종류를 고르거나 전체 공지를 보세요.',
     action: '전체 공지 보기',
   },
-  until: (label: string) => `${label}까지`,
   more: '더 보기',
   loadingMore: '불러오는 중',
   moreFailed: {
@@ -32,15 +31,16 @@ export const noticesCopy = {
   },
 } as const;
 
-/** The maintenance's time, in the list and the notice. */
-export const maintenanceTime = (label: string) => `점검 시간 ${label}`;
+export const maintenanceName = '점검 시간';
+
+/** The maintenance's time as one line, in the window. */
+export const maintenanceTime = (label: string) => `${maintenanceName} ${label}`;
 
 export const noticeDetailCopy = {
   back: '공지사항',
   title: '공지',
   published: (label: string) => `${label} 게시`,
   updated: (label: string) => `${label}에 고쳤어요.`,
-  until: (label: string) => `${label}까지 보여요`,
   load: loadCopy('공지를'),
   missing: {
     title: '공지를 찾을 수 없어요',

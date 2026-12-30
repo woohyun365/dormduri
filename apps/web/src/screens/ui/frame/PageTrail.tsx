@@ -1,6 +1,5 @@
 import type { Route } from 'next';
 import { ChevronRight } from 'lucide-react';
-import { Fragment } from 'react';
 import { UpLink } from '../controls/UpLink';
 import { activityCopy } from '../model/activityCopy';
 
@@ -8,16 +7,16 @@ import { activityCopy } from '../model/activityCopy';
 export type Crumb = { readonly href: Route; readonly label: string };
 
 // The pages above this one over its title, the nearest last and each followed by a mark, as the title itself is where
-// they lead ('설정 › 서비스 정보 ›', Owner 2026-12-26). One line at every width: it holds page names only, never a
-// title a member wrote.
+// they lead ('설정 › 서비스 정보 ›', Owner 2026-12-26). It holds page names only, never a title a member wrote, so it
+// is one line at every width; only where large text leaves no room does a name go under the one before it, with its mark.
 export function PageTrail({ trail }: { trail: readonly Crumb[] }) {
   return (
     <nav
       aria-label={activityCopy.trail}
-      className="-mt-3 -mb-5 flex items-center text-body-sm whitespace-nowrap text-fg-muted"
+      className="-mt-3 -mb-5 flex flex-wrap items-center text-body-sm whitespace-nowrap text-fg-quiet"
     >
       {trail.map(({ href, label }, at) => (
-        <Fragment key={href}>
+        <span key={href} className="inline-flex items-center">
           <UpLink
             href={href}
             between={trail.slice(at + 1).map((crumb) => crumb.href)}
@@ -25,8 +24,8 @@ export function PageTrail({ trail }: { trail: readonly Crumb[] }) {
           >
             {label}
           </UpLink>
-          <ChevronRight aria-hidden="true" className="mx-1 size-3.5 shrink-0" />
-        </Fragment>
+          <ChevronRight aria-hidden="true" className="mx-1 size-4 shrink-0" />
+        </span>
       ))}
     </nav>
   );

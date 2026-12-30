@@ -1,7 +1,6 @@
-// Public entry of the help center screens: the home, the FAQ, the member's inquiries, writing one (and an appeal)
+// Public entry of the help center screens: the home with its questions, the member's inquiries, writing one (and an appeal)
 // and one inquiry, and the model their controller (src/support) maps the answers with.
 export { AppealDecisionNotice } from './components/AppealDecisionNotice';
-export { FaqScreen } from './components/FaqScreen';
 export { InquiriesScreen, type MoreRead } from './components/InquiriesScreen';
 export {
   InquiryDetailScreen,

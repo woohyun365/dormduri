@@ -52,6 +52,22 @@
             "hex": "#868c9f"
           }
         },
+        "450": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.4824, 0.5098, 0.5922],
+            "alpha": 1,
+            "hex": "#7b8297"
+          }
+        },
+        "550": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.4157, 0.4392, 0.5176],
+            "alpha": 1,
+            "hex": "#6a7084"
+          }
+        },
         "600": {
           "$value": {
             "colorSpace": "srgb",

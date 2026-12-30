@@ -1,4 +1,5 @@
 import { accountPaths } from '../../ui/model/accountPaths';
+import type { RowLock } from '../../ui/model/lockedRow';
 import { settingsCopy } from './settingsCopy';
 import { settingsPaths } from './settingsPaths';
 
@@ -25,16 +26,14 @@ export type SettingsRow = {
   readonly href?: string;
   /** The value now, read from the service; null keeps its place while it is read, absent without one. */
   readonly value?: string | null;
-  /** A line about the row, or why it cannot change now; null while that is read. */
-  readonly note?: string | null;
-  /** The note most members have, whose room is kept while theirs is read. */
-  readonly usualNote?: string;
+  /** Why the value cannot change now, which the row says when it is pressed. */
+  readonly lock?: RowLock;
   readonly tone?: 'danger';
 };
 
 /** Whether nothing of the row is still being read. */
 export function isRead(row: SettingsRow): boolean {
-  return row.value !== null && row.note !== null;
+  return row.value !== null;
 }
 
 // 'YYYY-MM-DD' as '12월 30일'.

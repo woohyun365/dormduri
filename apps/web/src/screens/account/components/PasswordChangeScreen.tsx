@@ -323,13 +323,13 @@ function SwitchWay({
   onPress: () => void;
 }) {
   return (
-    <p className="text-body-sm text-fg-muted">
+    <p className="text-body-sm text-fg-quiet">
       {before}
       <button
         type="button"
         onClick={holding ? undefined : onPress}
         aria-disabled={holding ? 'true' : undefined}
-        className={`${inlineLink} text-left`}
+        className={`${inlineLink} text-left font-semibold`}
       >
         {action}
       </button>

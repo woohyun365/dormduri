@@ -9,6 +9,11 @@ import type { NoticeDetail, NoticePage, NoticeRow } from './noticeRows';
 const time = { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' } as const;
 const monthAndDay = { month: 'long', day: 'numeric' } as const;
 const year = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric' });
+const month = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: 'long',
+});
 const range = {
   thisYear: new Intl.DateTimeFormat('ko-KR', { ...monthAndDay, ...time }),
   otherYear: new Intl.DateTimeFormat('ko-KR', { year: 'numeric', ...monthAndDay, ...time }),
@@ -29,14 +34,16 @@ export function toNoticeRow(notice: GlobalNoticePreview, now: Date): NoticeRow {
     summary: notice.summary,
     severity: notice.severity,
     publishedAt: formatDay(notice.publishedAt, now),
-    until: notice.expiresAt === null ? null : formatDayAndTime(notice.expiresAt, now),
     maintenance: formatMaintenance(notice.maintenanceStartsAt, notice.maintenanceEndsAt, now),
   };
 }
 
 export function toNoticePage(answer: GlobalNoticeListResponse, now: Date): NoticePage {
   return {
-    rows: answer.items.map((notice) => toNoticeRow(notice, now)),
+    rows: answer.items.map((notice) => ({
+      ...toNoticeRow(notice, now),
+      month: month.format(new Date(notice.publishedAt)),
+    })),
     hasMore: answer.pageInfo.nextCursor !== null,
   };
 }

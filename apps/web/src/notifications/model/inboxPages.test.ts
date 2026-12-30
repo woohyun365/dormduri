@@ -96,7 +96,7 @@ describe('the inbox pages', () => {
         occurredAt: item(5).createdAt,
       },
     };
-    const report = { targetType: 'PROFILE', targetLabel: '바쁜 수달님' };
+    const report = { targetType: 'PROFILE', targetNickname: '바쁜 수달', targetWithdrawn: false };
     const readRow = { readAt: item(4).createdAt };
     // A report whose name no row has.
     expect(needsReread(lines([]), received)).toBe(true);

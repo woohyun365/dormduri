@@ -9,8 +9,6 @@ export type NoticeRow = {
   readonly severity: NoticeSeverity;
   /** The label of the day it was published. */
   readonly publishedAt: string;
-  /** The label of the time it stops showing; none for a notice without an end. */
-  readonly until: string | null;
   /** The label of the maintenance's start and end; none outside a maintenance notice. */
   readonly maintenance: string | null;
 };
@@ -24,11 +22,30 @@ export type NoticeDetail = NoticeRow & {
 /** A notice of the window with its text, or null when it could not be read. */
 export type WindowNotice = NoticeRow & { readonly body: string | null };
 
+/** A notice in the list, under the month it was published in. */
+export type ListedNotice = NoticeRow & {
+  /** The label of that month, always with its year. */
+  readonly month: string;
+};
+
 /** The notices, a page at a time (the list contract's cursor). */
 export type NoticePage = {
-  readonly rows: readonly NoticeRow[];
+  readonly rows: readonly ListedNotice[];
   readonly hasMore: boolean;
 };
+
+/** The listed notices under their months, in the order the service gives them. */
+export function byMonth(
+  rows: readonly ListedNotice[],
+): readonly { readonly month: string; readonly rows: readonly ListedNotice[] }[] {
+  const months = new Map<string, ListedNotice[]>();
+  for (const row of rows) {
+    const listed = months.get(row.month);
+    if (listed) listed.push(row);
+    else months.set(row.month, [row]);
+  }
+  return [...months].map(([month, listed]) => ({ month, rows: listed }));
+}
 
 /** The kinds in the order of the links over the list. */
 export const noticeSeverities = noticeSeveritySchema.options;
