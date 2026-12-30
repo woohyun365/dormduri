@@ -541,6 +541,15 @@ describe('contrast pairs', () => {
     },
   );
 
+  it.each(palettes)('keeps the words on the drawn letter readable in palette %s', (palette) => {
+    const tokens = loadTokens(tokensDir, { palette });
+    for (const words of ['fg-on-letter', 'fg-on-letter-muted']) {
+      expect(
+        contrastRatio(colorOf(tokens, words), colorOf(tokens, 'letter-paper')),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it.each(palettes)('keeps every color opaque in palette %s', (palette) => {
     const colors = [...loadTokens(tokensDir, { palette }).values()].filter(
       (token) => token.type === 'color',

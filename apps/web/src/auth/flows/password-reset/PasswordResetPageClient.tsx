@@ -25,7 +25,7 @@ export default function PasswordResetPageClient() {
   );
 
   return (
-    <PasswordResetFrame>
+    <PasswordResetFrame complete={step.id === 'complete'} step={step.id}>
       {step.id === 'email' ? (
         <EmailStep
           flow={flow}

@@ -19,6 +19,7 @@ export function NewPasswordFields({
   passwordRef,
   passwordConfirmRef,
   look,
+  labelsHidden = false,
 }: {
   copy: Readonly<
     Record<'label' | 'placeholder' | 'confirmLabel' | 'confirmPlaceholder', string>
@@ -34,6 +35,8 @@ export function NewPasswordFields({
   passwordRef: Ref<HTMLInputElement>;
   passwordConfirmRef: Ref<HTMLInputElement>;
   look?: FieldLook;
+  /** The page's title and the placeholders name the fields to the eye. */
+  labelsHidden?: boolean;
 }) {
   const rulesId = useId();
   return (
@@ -52,28 +55,32 @@ export function NewPasswordFields({
         disabled={disabled}
         inputRef={passwordRef}
         look={look}
+        labelHidden={labelsHidden}
       />
-      <FormField
-        label={copy.confirmLabel}
-        type="password"
-        name="passwordConfirm"
-        autoComplete="new-password"
-        placeholder={copy.confirmPlaceholder}
-        value={values.passwordConfirm}
-        onChange={(value) => onChange('passwordConfirm', value)}
-        error={errors.passwordConfirm}
-        disabled={disabled}
-        inputRef={passwordConfirmRef}
-        look={look}
-      />
-      <PasswordRules
-        id={rulesId}
-        states={passwordRuleStates({
-          password: values.password,
-          email,
-          confirmPassword: values.passwordConfirm,
-        })}
-      />
+      <div className={look === 'line' ? 'flex flex-col gap-4' : 'contents'}>
+        <FormField
+          label={copy.confirmLabel}
+          type="password"
+          name="passwordConfirm"
+          autoComplete="new-password"
+          placeholder={copy.confirmPlaceholder}
+          value={values.passwordConfirm}
+          onChange={(value) => onChange('passwordConfirm', value)}
+          error={errors.passwordConfirm}
+          disabled={disabled}
+          inputRef={passwordConfirmRef}
+          look={look}
+          labelHidden={labelsHidden}
+        />
+        <PasswordRules
+          id={rulesId}
+          states={passwordRuleStates({
+            password: values.password,
+            email,
+            confirmPassword: values.passwordConfirm,
+          })}
+        />
+      </div>
     </>
   );
 }

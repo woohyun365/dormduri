@@ -12,7 +12,7 @@ function ValueStates() {
       <AuthValue
         label={signupEmailCopy.verifiedEmail}
         value="a-long-school-address.student@kangwon.ac.kr"
-        badge={signupEmailCopy.verifiedBadge}
+        badge="인증 완료"
       />
     </div>
   );

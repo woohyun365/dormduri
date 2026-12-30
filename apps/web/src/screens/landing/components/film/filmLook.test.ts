@@ -39,6 +39,11 @@ describe('nightLook', () => {
     expect(nightLook({ ...top, passing: 1, before: 0.05 }).dim).toBeCloseTo(0.62);
   });
 
+  it('is dark enough behind the cards for the line under them to be read over the lit bears', () => {
+    expect(nightLook({ ...top, items: 0.5, itemsPinned: true }).dim).toBeCloseTo(0.48);
+    expect(nightLook({ ...top, items: 0.5 }).dim).toBeCloseTo(0.48);
+  });
+
   it('gives the words of the room their shade back as the room leaves', () => {
     const standing = nightLook({ ...top, before: 1, room: 'wakeTime' });
     const leaving = nightLook({ ...top, before: 1, room: 'wakeTime', passing: 1 });

@@ -12,7 +12,7 @@ export type Choice<Value extends string> = { readonly value: Value; readonly lab
 // choices than fit a row (what an inquiry is about, Owner 2026-12-28): the picked one takes the brand's faint face and
 // color, and forced colors, which take both away, show the radio. Where the answer is optional, pressing the picked one again takes it back (`onClear`).
 const looks = {
-  edge: 'flex-1 rounded-control bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium',
+  edge: 'flex-1 rounded-control bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium has-focus-visible:focus-ring has-focus-visible:outline-offset-0',
   chips:
     'rounded-panel bg-control-fill px-4 text-body font-semibold text-fg-muted has-checked:bg-brand-weak has-checked:text-fg-brand has-focus-visible:focus-ring',
 };
@@ -76,7 +76,7 @@ export function ChoiceGroup<Value extends string>({
         {options.map((option, at) => (
           <label
             key={option.value}
-            className={`flex min-h-target-primary cursor-pointer items-center gap-2 border ${looks[look]} ${error ? 'border-danger-stroke' : look === 'chips' ? 'border-transparent' : 'border-stroke-neutral'}`}
+            className={`flex min-h-target-primary cursor-pointer items-center gap-2 border ${looks[look]} ${error ? 'border-danger-stroke focus-on-danger' : look === 'chips' ? 'border-transparent' : 'border-stroke-neutral'}`}
           >
             <input
               ref={at === 0 ? firstRef : undefined}
@@ -96,7 +96,7 @@ export function ChoiceGroup<Value extends string>({
               className={
                 look === 'chips'
                   ? 'sr-only forced-colors:not-sr-only'
-                  : 'size-4 shrink-0 appearance-none rounded-full border border-stroke-neutral bg-layer-default checked:border-4 checked:border-brand-solid focus-visible:focus-ring'
+                  : 'size-4 shrink-0 appearance-none rounded-full border border-stroke-neutral bg-layer-default checked:border-4 checked:border-brand-solid focus-visible:outline-hidden'
               }
             />
             {option.label}

@@ -71,6 +71,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 말풍선       | `layer-bubble`                                                     | 막힌 줄의 이유를 말하는 작은 말풍선의 면                                                             |
 | 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                                                 |
 | 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`                   | 그림 위 scrim과 글자, 빈 자리의 면(막대의 바탕). 이 면에는 글자를 두지 않습니다                      |
+| 편지         | `letter-paper`, `letter-shade`, `fg-on-letter(-muted)`             | 찾은 이메일을 적는 편지의 종이와 그림자, 그 위 글자(두 문맥에서 같습니다)                            |
 | 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다                          |
 | 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자                                |
 
@@ -111,6 +112,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-on-annotation`                               | `annotation-marker`               | 4.5:1 |
 | `fg-on-inverse`, `fg-on-inverse-muted`           | `layer-inverse`, `layer-notice`   | 4.5:1 |
 | `fg-on-media`                                    | `media-scrim`                     | 4.5:1 |
+| `fg-on-letter`, `fg-on-letter-muted`             | `letter-paper`                    | 4.5:1 |
 | `fg-neutral`, `fg-brand`                         | `layer-bubble`                    | 4.5:1 |
 | `stroke-focus`                                   | `layer-bubble`                    | 3:1   |
 | `fg-subtle`                                      | `layer-default`, `layer-plain`    | 4.5:1 |
@@ -155,7 +157,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 - `font-body`: Noto Sans KR → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 새 화면 root 요소에 겁니다. 큰 제목도 같은 글꼴입니다.
 - weight는 400·500·600·700(`font-normal`·`font-medium`·`font-semibold`·`font-bold`)을 씁니다. 800(`font-extrabold`)은 회원 화면의 제목(`ui/frame/pageTitleText`,
-  Owner 2026-12-28)과 제목처럼 큰 두 말(내 정보의 닉네임, 1024px보다 좁은 고객센터의 고른 질문 주제)에만 씁니다. variable 한 벌이라 weight 수가 받는
+  Owner 2026-12-28)과 제목처럼 큰 세 말(내 정보의 닉네임, 1024px보다 좁은 고객센터의 고른 질문 주제, 편지에 적은 찾은 이메일)에만 씁니다. variable 한 벌이라 weight 수가 받는
   파일 수와 무관합니다.
 - 회원 화면의 굵기(Owner 2026-12-29): 600은 딸린 글이나 칸을 이끄는 이름과, 줄에서 먼저 읽히는 짧은 말입니다(둘째 줄이 있는 목록의 제목, 구역
   이름, 칸 이름, 줄 끝의 값, 상태 말(`StatusWord`)과 종류 말, 말풍선 위 이름, 작은 단추(`secondaryButton`), 고르는 조각). 700은 스스로 제목이거나 지금 고른 것,
@@ -163,6 +165,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   단추(`primaryButton`·`dangerButton`·`secondaryAnswer`)는 500입니다. 본문과 설명은 400입니다.
 - 고르지 않은 것의 굵기는 자리마다 다릅니다. 고객센터의 메뉴(`ActivityMenu`)와 탭(`tabLine`)은 500, 설정의 왼쪽 메뉴(`AccountMenu`)는 400입니다. 고객센터 왼쪽의 질문
   주제(`CategoryNav`)는 고른 것도 600이고 색으로 구분합니다. 여기에 적지 않은 자리의 굵기는 그 부품의 class가 정합니다.
+- 인증 화면은 묻는 것 하나가 크게 서서 위의 줄 이름 규칙과 다릅니다. 고르는 줄(`ChoiceRows`, `Select look="row"`), 혼자 서는 글자 link(`textLink`)와 지킨 비밀번호
+  규칙(`PasswordRules`)은 600, 6자리 코드(`CodeBoxes`)와 동의 화면의 '모두' 줄은 700입니다. 동그란 체크의 항목 이름은 400이고, 아래에 설명이 딸리면 600입니다.
 - 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
   하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로
   보이게 합니다. 기존 화면의 body 글꼴(Arial)과 `--font-sans`(Geist)는 그대로입니다.
@@ -185,15 +189,18 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   스크롤합니다. 상단 막대 아래에 매달린 창(종의 최근 알림)은 막대와 아래 여백을 뺀 `max-h-bar-window`입니다. `dvh`와 `min()`은 token 값이 될 수
   없어 둘 다 `utilities.css`의 `@utility`로 둡니다.
 - 낮은 화면: `short:`는 높이 320px 이하(400% 확대한 화면, 작은 휴대폰을 눕힌 화면)입니다. 화면 위 창의 여백과 머리줄을 줄이는 데만 씁니다.
+- 한 화면에 한 가지를 묻는 화면: `airy:`는 높이 720px 이상입니다. 그보다 낮으면 간격을 줄여, 주소 줄이 보이는 휴대폰(390×664)에서도 단추와 약관 link가
+  첫 화면에 듭니다. `low:`는 높이 600px 이하로, 위쪽 그림이 좁은 띠가 되는 화면입니다. 띠에서 그림을 잡는 자리는 `band-picture`, 다음과 앞 질문이
+  들어오는 움직임은 `question-next`·`question-back`입니다.
 - 눕힌 휴대폰: `on-side:`는 높이 216~480px에 폭 560px 이상인 화면입니다. 고를 것이 있는 확인 창에만 씁니다. 창을 넓히고 여백을 줄여, 두
   단추를 나란히 두고 고를 것을 두 칸씩 둡니다. `short:`와 겹치는 높이에서는 `on-side:`가 이기고, 창 위의 여백을 더 줄입니다.
 - 붙는 막대: `bar-stays:`는 높이 480px(30rem) 이상인 화면입니다. 서비스 화면의 막대가 위에 붙는 때와 같습니다.
 - 큰 글자: `large-text:`는 화면 폭이 글자 크기의 17.5배보다 좁을 때(휴대폰에서 글자 설정을 크게 키운 화면)입니다. `data-spacing="steady"`를
   단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
-- radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-sheet`(16px). 둥근
+- radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30), `rounded-sheet`(16px). 둥근
   pill은 `rounded-full`입니다. 한 줄이면 알약이고 늘어나면 모서리만 둥근 추가 문의 칸은 `rounded-composer`(누르는 칸 높이의 절반)입니다.
 - 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
-  `text-lift`·`text-glow`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
+  `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus
 
@@ -203,8 +210,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - focus 표시는 `focus-visible:focus-ring`으로 겁니다. `focus-ring`은 `stroke-focus` 색, 두께 2px, offset 2px의 outline입니다
   (돔두리 목표, 2.4.13 AAA 값). offset이 있어 ring은 층 배경 위에 그려지므로 층과의 대비(3:1)로 판정합니다. 반전 면·그림 위에서는
   `focus-on-inverse`·`focus-on-media`가 ring 색을 그 면 위 글자 색으로 바꿉니다. 화면 끝이나 창 테두리에 붙어 바깥 ring이 잘리는 면(창
-  안에서 스크롤하는 본문)은 ring을 안쪽에 그리는 `focus-visible:focus-ring-inset`을 씁니다. 밑줄 하나로 그린 칸은 그 줄이 focus 색이 되고, 오류로 줄이 빨간
-  동안에는 바로 아래에 한 줄을 더 긋는 `focus-visible:focus-line`을 씁니다. focus를 가리는 overflow 배치를 두지 않습니다. 위에
+  안에서 스크롤하는 본문)은 ring을 안쪽에 그리는 `focus-visible:focus-ring-inset`을 씁니다. 밑줄 하나로 그린 칸은 그 줄이 focus 색이 됩니다. 오류인 칸은
+  focus도 빨간색 하나입니다(`focus-on-danger`, Owner 2026-12-29). 빨간 선과 파란 선을 함께 긋지 않습니다. 밑줄 칸은 오류인 동안 초점이 있어도 줄이 굵어지지 않습니다. 자리는 글자
+  커서가, 고르는 칸은 화살표 색이 알려 줍니다. 진짜 칸이 안 보이는 인증 코드는 적을 자리에 커서를 그립니다. focus를 가리는 overflow 배치를 두지 않습니다. 위에
   붙는 막대를 두면 그 높이만큼 page의 `scroll-padding`을 주어 옮긴 focus가 막대 아래에 서게 하고, 막대 안의 link에는 같은 크기의 음수
   `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
   걸칠 수 있고, 여러 줄 칸은 어느 browser나 글을 쓸 줄만 옮겨 칸의 위쪽이 막대에 걸칠 수 있습니다. 완전히 가리지 않으므로 그대로 둡니다(Owner

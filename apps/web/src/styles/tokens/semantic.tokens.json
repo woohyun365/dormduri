@@ -120,6 +120,20 @@
     "fg-on-media": {
       "$value": "{primitive.color.ink.0}"
     },
+    "letter-paper": {
+      "$description": "The paper of the drawn letter (the email found). The same in both palettes, as the picture is.",
+      "$value": "{primitive.color.paper.100}"
+    },
+    "fg-on-letter": {
+      "$value": "{primitive.color.ink.950}"
+    },
+    "fg-on-letter-muted": {
+      "$value": "{primitive.color.paper.700}"
+    },
+    "letter-shade": {
+      "$description": "The shadow the letter throws on the page. In the dark it is a glow, as black would not show.",
+      "$value": "{primitive.color.ultramarine.950}"
+    },
     "placeholder-fill": {
       "$value": "{primitive.color.ink.150}"
     },
@@ -420,6 +434,12 @@
     "panel": {
       "$value": {
         "value": 0.75,
+        "unit": "rem"
+      }
+    },
+    "action": {
+      "$value": {
+        "value": 0.875,
         "unit": "rem"
       }
     },

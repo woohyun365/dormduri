@@ -5,15 +5,22 @@ import type { FocusRequest } from '../model/focusRequest';
 
 /**
  * The title of a flow's step. A member who arrives from another step starts at the top of the page with the focus on
- * the title, so a screen reader reads the new step; the first step of a fresh page takes no focus.
+ * the title, so a screen reader reads the new step; the first step of a fresh page takes no focus. A step that asks for
+ * one thing to type gives its field: with a mouse the focus goes there, ready to type. On a touch screen it stays on the
+ * title, as a focused field would open the keyboard over the question.
  */
-export function useArrivalTitle(arrived: boolean): RefObject<HTMLHeadingElement | null> {
+export function useArrivalTitle(
+  arrived: boolean,
+  fieldRef?: RefObject<HTMLElement | null>,
+): RefObject<HTMLHeadingElement | null> {
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const arrivedOnMount = useRef(arrived);
+  const onMount = useRef({ arrived, fieldRef });
   useEffect(() => {
-    if (!arrivedOnMount.current) return;
+    if (!onMount.current.arrived) return;
     window.scrollTo(0, 0);
-    titleRef.current?.focus({ preventScroll: true });
+    const field = onMount.current.fieldRef?.current;
+    const types = field && window.matchMedia?.('(pointer: fine)').matches;
+    (types ? field : titleRef.current)?.focus({ preventScroll: true });
   }, []);
   return titleRef;
 }

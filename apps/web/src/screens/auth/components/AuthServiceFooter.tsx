@@ -11,9 +11,9 @@ const newTabProps = { target: '_blank', rel: 'noopener' } as const;
 export function AuthServiceFooter({ linksInNewTab = false }: { linksInNewTab?: boolean }) {
   const linkProps = linksInNewTab ? newTabProps : {};
   return (
-    <div className="flex flex-col items-center gap-1 text-center text-label text-fg-muted">
+    <div className="flex flex-col items-center gap-1 text-center text-label text-fg-quiet">
       <p>{serviceIndependentNotice}</p>
-      <nav aria-label={legalLinkCopy.name} className="flex gap-4">
+      <nav aria-label={legalLinkCopy.name} className="flex gap-4.5">
         <Link
           href={legalDocumentPaths.TERMS_OF_SERVICE}
           {...linkProps}
@@ -25,7 +25,7 @@ export function AuthServiceFooter({ linksInNewTab = false }: { linksInNewTab?: b
         <Link
           href={legalDocumentPaths.PRIVACY_POLICY}
           {...linkProps}
-          className="inline-flex min-h-target-min items-center font-bold underline-offset-4 hover:underline focus-visible:focus-ring"
+          className="inline-flex min-h-target-min items-center font-bold text-fg-neutral underline-offset-4 hover:underline focus-visible:focus-ring"
         >
           {legalLinkCopy.privacy}
           {linksInNewTab ? <span className="sr-only"> ({legalLinkCopy.newTab})</span> : null}

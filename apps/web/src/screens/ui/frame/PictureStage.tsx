@@ -40,4 +40,4 @@ export const pictureStagePage = 'flex flex-1 justify-center px-gutter py-9 lg:py
 
 /** The way on under the words. */
 export const pictureStageAction =
-  'mt-5 inline-flex min-h-control items-center justify-center rounded-panel bg-brand-solid px-6 text-body font-bold text-fg-on-brand focus-visible:focus-ring';
+  'mt-5 inline-flex min-h-control items-center justify-center rounded-action bg-brand-solid px-6 text-body font-bold text-fg-on-brand focus-visible:focus-ring';

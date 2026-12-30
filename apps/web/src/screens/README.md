@@ -131,10 +131,10 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   `KindNav`)이고 모양은 같습니다. 고른 것은 굵기 700과 아래 선, 나머지는 500 `fg-quiet`입니다(Owner 2026-12-29).
 - 단추에 딸린 안내: 누르기 전에 알아야 하는 권리나 기한은 숨기지 않고 `Info` 그림과 글 한 짝으로 둡니다. 한 줄에 들어가는 폭(`sm`)부터는 단추 옆, 휴대전화는 단추 아래입니다(이의 신청의 `appealWay`와 `AppealKnown`, Owner 2026-12-29).
 - 입력 칸: 회원 화면의 form은 `FormField`의 `look="tall"`(선 없는 회색 칸)입니다. 선은 초점과 오류에만 있습니다([token](../styles/tokens/README.md)). 값 하나를 바꾸는
-  화면(`field`)의 칸은 큰 글자와 밑줄 하나로 된 `look="line"`이고, 인증 화면은 기본 모양을 씁니다.
+  화면(`field`)과 한 화면에 한 가지를 묻는 인증 화면(로그인·가입·찾기)의 칸은 큰 글자와 밑줄 하나로 된 `look="line"`이고, 높이는 어느 화면에서나 54px, `md`부터 60px입니다(Owner 2026-12-30).
   여러 줄 칸은 `TextAreaField`이고(모양은 회색 칸 하나) 쓴 만큼 늘며 크기를 끄는 손잡이가 없습니다. 쓴 글자 수는 이름 줄 끝의 `count`입니다. 몇 가지 가운데 하나를 고르는 칸은 `ChoiceGroup`의 `look="chips"`입니다. 고른 것만 브랜드 색이고
   검은 바탕을 쓰지 않습니다(Owner 2026-12-28).
-- 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
+- 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 큰 단추의 모서리는 어느 화면에서나 `rounded-action`입니다(Owner 2026-12-30). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
   `BottomAction`이 화면 아래에 둡니다.
 - 큰 그림 하나로 끝나는 화면(없는 주소, 탈퇴를 마친 화면)은 `ui/frame/PictureStage`입니다.
 - 보이는 글: 제목과 줄 이름이 말하는 것을 다시 설명하지 않습니다. 맥락을 알리는 글이 필요하면 `sr-only`로 화면 읽기 프로그램에만 둡니다(Owner 2026-12-29).
@@ -241,6 +241,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 안내는 root layout의 `connection/ConnectionWatch.tsx` 하나입니다. 5초를 넘기면 화면 아래에 뜨고, 30초를 넘기면 '다시 시도' 단추가 생기고, 연결되면 사라집니다. 문구는
   `@/screens/ui/model/connectionCopy`, 모양은 `@/screens/ui/connection`에 있습니다.
 - 안내는 화면을 밀지 않고 위에 뜹니다. 아래에 꼭 보여야 하는 줄(독립 운영 고지와 약관 link)이 있는 화면은 그 줄에 `data-notice-floor`를 걸면, 자리가 있을 때 안내가 그 위에 섭니다.
+  그 줄 바로 위에 단추가 붙어 있는 화면은 단추를 싼 상자에 `data-notice-over`를 걸면 단추 위의 빈자리에 섭니다.
   그 밖에는 page 끝에 여백이 생겨 마지막 줄을 안내 위로 올려 볼 수 있습니다. 그림 면과 나란한 열은 `data-notice-column`을 걸어 그 열 가운데에 둡니다.
   휴대전화에서 화면 아래에 선 단추(`ui/frame`의 `BottomAction`)가 있으면 안내는 그 단추 위에 섭니다.
   종이 여는 알림 창처럼 화면 아래 끝까지 닿을 수 있는 떠 있는 창은 안내(`z-50`)보다 위(`z-60`)에 둡니다. 그 창을 품은 막대도 `z-60`입니다.
@@ -258,12 +259,25 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 큰 그림: `<img>`에 `decoding="sync"`와 `fetchPriority="high"`를 줍니다. `next/image`의 `Image`는 기본이 `async`라 저장된 그림도 한 장면 늦으므로,
   `getImageProps`로 주소를 얻어 직접 그립니다. 카드 그림은 `ui/frame/PictureCard`가 합니다.
 - 어떤 폭에서만 보이는 그림: `<picture>`의 `<source media>`에만 주소를 두고 `<img>`에는 빈 그림을 둡니다. 보이지 않는 폭에서 받지 않습니다(`auth/components/ArtPanel`).
+  같은 그림이 화면마다 다른 폭으로 서면 `sizes`에 그 폭을 적어 맞는 크기를 받습니다.
 - 글 옆의 작은 그림(알림 줄의 종류 그림): 보이는 크기의 세 배를 넘는 webp 파일을 `<img>`에 바로 주고 `decoding="sync"`를 줍니다. 몇 KB라 크기를 고르는 `next/image`가
   줄일 것이 없습니다. 자리와 바탕색을 그림 없이도 그려, 늦게 와도 글이 움직이지 않습니다.
 - 스크롤해야 보이는 그림은 `next/image` 기본대로 둡니다.
-- 로고: 곰은 전역 style의 `brand-mark`(어두운 면은 `brand-mark-on-dark`)이고 `BrandLogo`가 씁니다. 화면이 로고 파일을 따로 읽지 않습니다. `ui/brand/art`의 원본을
+- 로고: 곰은 전역 style의 `brand-mark`(어두운 면은 `brand-mark-on-dark`)이고 `BrandLogo`가 씁니다. 그림 위에 놓이는 로고는 `tone="picture"`로 글자까지 모두 흰색입니다(Owner 2026-12-30). 화면이 로고 파일을 따로 읽지 않습니다. `ui/brand/art`의 원본을
   바꾸면 `apps/web`에서 `node scripts/build-brand-mark.mjs`로 style을 다시 만듭니다. `src/styles/brandMark.test.ts`가 원본과 견줍니다.
 - 확인: 화면 배율 2로 봅니다. 배율 1에서는 거의 드러나지 않습니다.
+
+### 살아 있는 그림
+
+랜딩과 인증 화면의 그림은 `@/screens/ui/livingPicture` 하나로 움직입니다([fe.ds.living-picture](../../../../docs/architecture/decisions/fe.md#fedsliving-picture)). 화면은
+어느 그림이고 언제 무엇이 달라지는지만 정합니다.
+
+- 멈춘 `<img>`가 먼저 서고, 그 위에 겹친 canvas가 첫 장면을 그린 뒤 나타납니다. 그리는 code(`livingScene`)는 공개 entry에 없습니다. `whenQuiet` 안에서
+  `loadLivingScene`으로 받아 화면의 script를 늘리지 않습니다.
+- 멈춘 그림만으로도 화면이 온전해야 합니다. WebGL이 없는 기기와 motion 줄이기에서 보이는 것이 그 화면입니다.
+- 등불·눈·김의 자리는 원본 그림의 화소 좌표(`SceneLayout`)입니다. 그림을 바꾸면 다시 잽니다. 그림에 없는 것은 `nowhere`입니다.
+- 계속 움직이는 그림이 있는 화면에는 멈춤 버튼(`PauseButton`)을 하나 둡니다. 할 일을 하러 온 화면에는 버튼을 두지 않고 `spells`로 그립니다. 한 번에
+  5초를 넘지 않고 저절로 멎으며(WCAG 2.2.2), 회원이 무엇을 했을 때만 `stir()`로 다시 움직입니다(Owner 2026-12-29). 보이지 않는 그림은 `setVisible(false)`로 쉬게 합니다.
 
 ## 뒤로 가기
 

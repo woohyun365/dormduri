@@ -15,10 +15,14 @@
       "@web/screens/account/model/passwordChangeCopy": [
         "../apps/web/src/screens/account/model/passwordChangeCopy.ts"
       ],
+      "@web/screens/auth/model/codeStepCopy": [
+        "../apps/web/src/screens/auth/model/codeStepCopy.ts"
+      ],
       "@web/screens/auth/model/loginCopy": ["../apps/web/src/screens/auth/model/loginCopy.ts"],
       "@web/screens/auth/model/passwordResetCopy": [
         "../apps/web/src/screens/auth/model/passwordResetCopy.ts"
       ],
+      "@web/screens/auth/model/question": ["../apps/web/src/screens/auth/model/question.ts"],
       "@web/screens/auth/model/reconsentCopy": [
         "../apps/web/src/screens/auth/model/reconsentCopy.ts"
       ],

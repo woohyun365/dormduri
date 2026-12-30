@@ -30,6 +30,8 @@ import { listKeyMove, placeList, type ListPlace } from './selectList';
 const field = {
   box: 'flex min-h-control w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0',
   line: `flex items-center justify-between gap-3 text-left ${fieldLooks.line}`,
+  // A row of its own among the rows of a question (the college and the birth year), as tall as a row of the campuses.
+  row: 'flex min-h-16 airy:min-h-17.75 w-full min-w-0 items-center justify-between gap-3 border-b text-left text-title-3 font-semibold',
   // The words of what the page shows, as large as a title, with the arrow after them (the topics of the help center).
   title:
     'flex min-h-target-primary max-w-full items-center gap-1.5 rounded-control text-left text-title-2 font-extrabold focus-visible:focus-ring',
@@ -37,17 +39,26 @@ const field = {
 const chevrons = {
   box: 'size-4 text-fg-muted',
   line: 'size-6 text-fg-muted',
+  row: 'size-5.5 text-fg-subtle-large',
   title: 'size-5.5 text-fg-quiet',
 };
 const fieldEdges = {
   box: { ...fieldEdge, opened: 'border-stroke-focus' },
   line: { ...lineEdge, opened: 'border-stroke-focus outline-hidden' },
+  row: {
+    normal: 'border-stroke-subtle focus-visible:focus-ring',
+    opened: 'border-stroke-focus outline-hidden',
+    invalid: lineEdge.invalid,
+  },
   title: { normal: '', opened: '', invalid: '' },
 };
+// An invalid line looks the same with the focus and has no text cursor, so for the keyboard its arrow says the place.
+const invalidArrow = 'group-focus-visible/select:text-fg-danger';
 // The words while nothing is picked, as faint as the hint inside a field of the same letter size.
 const unpickedWords = {
   box: 'text-fg-subtle',
   line: 'font-medium text-fg-subtle-large',
+  row: 'font-medium text-fg-subtle',
   title: 'font-medium text-fg-subtle-large',
 };
 
@@ -183,14 +194,14 @@ export function Select<Value extends string>({
           disabled={disabled}
           onClick={() => (opened === null ? open() : close())}
           onKeyDown={onKeyDown}
-          className={`${field[look]} ${fieldEdges[look][error ? 'invalid' : opened !== null ? 'opened' : 'normal']} text-fg-neutral disabled:text-fg-muted`}
+          className={`group/select ${field[look]} ${fieldEdges[look][error ? 'invalid' : opened !== null ? 'opened' : 'normal']} text-fg-neutral disabled:text-fg-muted`}
         >
           {options[picked]?.label ?? unlisted ?? (
             <span className={unpickedWords[look]}>{placeholder}</span>
           )}
           <ChevronDown
             aria-hidden="true"
-            className={`${chevrons[look]} shrink-0 ${opened !== null ? 'rotate-180' : ''}`}
+            className={`${chevrons[look]} ${error && (look === 'line' || look === 'row') ? invalidArrow : ''} shrink-0 ${opened !== null ? 'rotate-180' : ''}`}
           />
         </button>
         {opened === 'list' ? (

@@ -1,15 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { clamp, pointInBox, usePrefersReducedMotion } from '@/screens/ui/livingPicture';
 import { landingCopy, luckStatement, roomCopy } from '../../model/landingCopy';
 import { roomHabits, type RoomHabitId } from '../../model/roomHabits';
-import { clamp } from '../film/filmLook';
 import { PauseToggle, useFilmWatch, useLandingMotion } from '../film/LandingMotion';
-import { pointInBox, sceneLayouts } from '../film/sceneLayouts';
+import { sceneLayouts } from '../film/sceneLayouts';
 import { wideNightMedia } from '../sceneArt';
 import { RoomPicture } from '../ScenePicture';
 import { container, targetSection } from '../sectionStyles';
-import { usePrefersReducedMotion } from '../useReducedMotion';
 
 const eachHabit = 4200;
 // The answers hang this far over the middle of a head, in the night picture's own pixels.

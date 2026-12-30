@@ -12,6 +12,7 @@ import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import { codeStepCopy } from '@/screens/auth/model/codeStepCopy';
 import { sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
 import {
   newPasswordCopy,
@@ -19,6 +20,7 @@ import {
   passwordResetCompleteCopy,
   passwordResetEmailCopy,
 } from '@/screens/auth/model/passwordResetCopy';
+import { questionName } from '@/screens/auth/model/question';
 import { requestCopy } from '@/screens/ui/model/requestCopy';
 import PasswordResetPageClient from '../PasswordResetPageClient';
 
@@ -77,9 +79,9 @@ async function askForCode(email = EMAIL) {
   await press(emailCodeCopy.request);
 }
 
+// The last digit sends the code.
 async function enterCode(code = '123456') {
-  type(emailCodeCopy.codeLabel, code);
-  await press(emailCodeCopy.verify);
+  await act(async () => type(emailCodeCopy.codeLabel, code));
 }
 
 async function toNewPassword() {
@@ -111,13 +113,13 @@ describe('PasswordResetPageClient', () => {
 
   it('sets a new password through the two steps and leads to the login', async () => {
     render(<PasswordResetPageClient />);
-    expect(title()).toHaveTextContent(passwordResetEmailCopy.title);
+    expect(title()).toHaveTextContent(questionName(passwordResetEmailCopy.title));
     expect(document.body).toHaveFocus();
 
     await toNewPassword();
     expect(mockSendCode).toHaveBeenCalledWith(EMAIL);
     expect(mockVerifyCode).toHaveBeenCalledWith(EMAIL, '123456');
-    expect(title()).toHaveTextContent(newPasswordCopy.title);
+    expect(title()).toHaveTextContent(questionName(newPasswordCopy.title));
     expect(title()).toHaveFocus();
     expect(screen.getByText(EMAIL)).toBeInTheDocument();
 
@@ -137,7 +139,7 @@ describe('PasswordResetPageClient', () => {
       render(<PasswordResetPageClient />);
       await askForCode();
 
-      expect(screen.getByText(passwordResetEmailCopy.requestedAddress)).toBeInTheDocument();
+      expect(screen.getByText(codeStepCopy.requestedAddress)).toBeInTheDocument();
       expect(screen.getByText(EMAIL)).toBeInTheDocument();
       expect(screen.getByText(passwordResetEmailCopy.helpUnregistered)).toBeInTheDocument();
       expect(field(emailCodeCopy.codeLabel)).toHaveFocus();
@@ -147,14 +149,14 @@ describe('PasswordResetPageClient', () => {
       render(<PasswordResetPageClient />);
       await askForCode();
 
-      const resend = button(new RegExp(`^${emailCodeCopy.resend}`));
+      const resend = button(new RegExp(`^${codeStepCopy.resend}`));
       expect(resend).toHaveAttribute('aria-disabled', 'true');
       expect(resend).toHaveTextContent(`${CODE_RESEND_WAIT_SECONDS}초`);
       fireEvent.click(resend);
       expect(mockSendCode).toHaveBeenCalledTimes(1);
 
       act(() => void vi.advanceTimersByTime(CODE_RESEND_WAIT_SECONDS * 1000));
-      await press(emailCodeCopy.resend);
+      await press(codeStepCopy.resend);
       expect(mockSendCode).toHaveBeenCalledTimes(2);
       expect(screen.getByText(emailCodeCopy.notice['requested-again'].title)).toBeInTheDocument();
     });
@@ -188,7 +190,9 @@ describe('PasswordResetPageClient', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         emailCodeCopy.notice['attempts-exhausted'].title,
       );
-      await press(emailCodeCopy.verify);
+      expect(field(emailCodeCopy.codeLabel)).toHaveValue('');
+      await enterCode();
+      await press(codeStepCopy.verify);
       expect(mockVerifyCode).toHaveBeenCalledTimes(AUTH_VERIFICATION_CODE_MAX_ATTEMPTS);
     });
 
@@ -200,7 +204,7 @@ describe('PasswordResetPageClient', () => {
       expect(screen.getByText(emailCodeCopy.codeExpired)).toBeInTheDocument();
       await enterCode();
       expect(mockVerifyCode).not.toHaveBeenCalled();
-      expect(title()).toHaveTextContent(passwordResetEmailCopy.codeTitle);
+      expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
     });
 
     it('drops an answer that comes after the member went back to the address', async () => {
@@ -212,7 +216,7 @@ describe('PasswordResetPageClient', () => {
       fireEvent.click(button(emailCodeCopy.help.reenter));
       await act(async () => answer({ success: true }));
 
-      expect(title()).toHaveTextContent(passwordResetEmailCopy.title);
+      expect(title()).toHaveTextContent(questionName(passwordResetEmailCopy.title));
       expect(field(emailCodeCopy.emailLabel)).toHaveValue(EMAIL);
     });
   });
@@ -255,7 +259,7 @@ describe('PasswordResetPageClient', () => {
       await submitPassword();
 
       expect(mockReset).not.toHaveBeenCalled();
-      expect(title()).toHaveTextContent(passwordResetEmailCopy.title);
+      expect(title()).toHaveTextContent(questionName(passwordResetEmailCopy.title));
       expect(screen.getByRole('alert')).toHaveTextContent(passwordResetEmailCopy.restart.title);
       expect(screen.getByRole('alert')).toHaveFocus();
       expect(field(emailCodeCopy.emailLabel)).toHaveValue(EMAIL);

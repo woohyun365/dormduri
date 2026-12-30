@@ -23,7 +23,7 @@ export function LegalDocumentWindow({
       closeLabel={legalDocumentWindowCopy.close}
       onDismiss={onClose}
     >
-      <p className="mt-2 text-body text-fg-muted">
+      <p className="mt-2 text-body text-fg-quiet">
         {legalDocumentCopy.effectiveOn(formatLegalDate(document.effectiveAt))}
       </p>
       <div className="mt-7 space-y-7">

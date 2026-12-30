@@ -23,33 +23,22 @@ function ChoiceStates() {
         onChange={ignore}
       />
       <Checkbox label={signupConsentCopy.terms} checked={false} onChange={ignore} disabled />
+      <ChoiceGroup label="성별" options={GENDER_OPTIONS} value={gender} onChange={setGender} />
       <ChoiceGroup
-        label={signupAcademicCopy.genderLabel}
-        options={GENDER_OPTIONS}
-        value={gender}
-        onChange={setGender}
-      />
-      <ChoiceGroup
-        label={signupAcademicCopy.campusLabel}
+        label="캠퍼스"
         options={CAMPUS_OPTIONS}
         value="SAMCHEOK"
         onChange={ignore}
         note={<Callout tone="caution" title={signupAcademicCopy.outsideChuncheon('삼척캠퍼스')} />}
       />
       <ChoiceGroup
-        label={signupAcademicCopy.campusLabel}
+        label="캠퍼스"
         options={CAMPUS_OPTIONS}
         value={null}
         onChange={ignore}
         error={signupAcademicCopy.campusRequired}
       />
-      <ChoiceGroup
-        label={signupAcademicCopy.genderLabel}
-        options={GENDER_OPTIONS}
-        value="F"
-        onChange={ignore}
-        disabled
-      />
+      <ChoiceGroup label="성별" options={GENDER_OPTIONS} value="F" onChange={ignore} disabled />
     </div>
   );
 }

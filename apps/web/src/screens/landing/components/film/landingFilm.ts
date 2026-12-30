@@ -1,3 +1,4 @@
+import { savesData, whenQuiet } from '@/screens/ui/livingPicture';
 import type { RoomHabitId } from '../../model/roomHabits';
 import { heroNight } from '../sceneArt';
 import { clamp, nightLook, restingLook, smooth, stepLook } from './filmLook';
@@ -46,28 +47,6 @@ export function scrollToRun(part: Element, run: number, behavior: ScrollBehavior
   const top = part.getBoundingClientRect().top + window.scrollY;
   window.scrollTo({ top: top + run * (part.clientHeight - stage.clientHeight), behavior });
   return true;
-}
-
-const savesData = () =>
-  (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-
-// After the page's own loading, when the browser has a moment: the first screen's image and text never
-// wait for the scene.
-function whenQuiet(run: () => void) {
-  let ended = false;
-  const start = () => {
-    const go = () => {
-      if (!ended) run();
-    };
-    if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 2000 });
-    else setTimeout(go, 300);
-  };
-  if (document.readyState === 'complete') start();
-  else window.addEventListener('load', start, { once: true });
-  return () => {
-    ended = true;
-    window.removeEventListener('load', start);
-  };
 }
 
 /** How long, in ms, a stage stays open against a scroll that was under way when the focus came. */

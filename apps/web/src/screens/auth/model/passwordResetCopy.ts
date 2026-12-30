@@ -1,6 +1,7 @@
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@repo/account-contract';
+import { PASSWORD_MIN_LENGTH } from '@repo/account-contract';
 import { loginCopy } from './loginCopy';
 import { requestCopy } from '../../ui/model/requestCopy';
+import type { QuestionTitle } from './question';
 
 // The words of the password reset (src/screens/auth/README.md). Sentences the old reset flow showed keep their words;
 // the school-email code's own words are emailCodeCopy's, the password rules' are the shared form's
@@ -10,13 +11,9 @@ export const PASSWORD_RESET_STEPS = ['학교 이메일 인증', '새 비밀번�
 
 export const passwordResetEmailCopy = {
   steps: '비밀번호 재설정 진행 단계',
-  title: '학교 이메일 확인',
-  codeTitle: '인증 코드 확인',
-  requestedAddress: '요청한 주소',
+  title: ['학교 이메일을', '알려 주세요'] satisfies QuestionTitle,
   // In the mail help: why a code may not come, said of any address and not of the typed one.
   helpUnregistered: `가입한 적이 없는 이메일이면 코드가 오지 않아요. 아래 ${loginCopy.signup}를 이용해요.`,
-  backToLogin: '로그인으로 돌아가기',
-  noAccount: '아직 계정이 없다면',
   // The one name of the signup action across screens (fe.ds.copy-style).
   signup: loginCopy.signup,
   restart: {
@@ -26,13 +23,14 @@ export const passwordResetEmailCopy = {
 } as const;
 
 export const newPasswordCopy = {
-  title: '새 비밀번호 만들기',
+  title: ['새 비밀번호를', '만들어 주세요'] satisfies QuestionTitle,
   label: '새 비밀번호',
-  hint: '기존과 다른 비밀번호를 입력해요.',
-  placeholder: `${PASSWORD_MIN_LENGTH}~${PASSWORD_MAX_LENGTH}자 입력`,
+  // Read with the title; the service tells a repeated password at the field.
+  different: '기존과 다른 비밀번호를 입력해요.',
+  placeholder: `${PASSWORD_MIN_LENGTH}자 이상`,
   confirmLabel: '비밀번호 확인',
-  confirmPlaceholder: '비밀번호를 다시 입력해 주세요',
-  submit: '새 비밀번호 저장',
+  confirmPlaceholder: '한 번 더',
+  submit: '저장',
   submitting: '새 비밀번호를 저장하고 있어요.',
   throttledSubmit: '비밀번호 변경 제한 중',
 } as const;
