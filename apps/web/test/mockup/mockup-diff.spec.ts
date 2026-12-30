@@ -308,7 +308,12 @@ describe('shapes without letters', () => {
       ['[표시]', '높이', 22, 23],
     ]);
     expect(brief(compareScreens([mark()], []))).toEqual([
-      ['[표시]', '시안에만', '22×22px none, 테두리 1 #868c9f, 모서리 0, 왼쪽 20', '없음'],
+      [
+        '[표시]',
+        '시안에만',
+        '바탕 none, 테두리 1, 테두리 색 #868c9f, 모서리 0, 폭 22, 높이 22, 왼쪽 20',
+        '없음',
+      ],
     ]);
   });
 
@@ -333,6 +338,156 @@ describe('shapes without letters', () => {
     const ground = (color: string) => [shape('ground', { color })];
     expect(brief(compareScreens(ground('#ffffff'), ground('#f5f6fb')))).toEqual([
       ['[바탕]', '색', '#ffffff', '#f5f6fb'],
+    ]);
+  });
+});
+
+// Screens made from a seed: a list whose rows hold a text of their own, a text every row has, a check box and an icon that
+// name their row or do not, and a line. What moved or came in must not turn into a difference of something else.
+describe.each(Array.from({ length: 60 }, (_, seed) => seed))('a made screen %i', (seed) => {
+  const next = (() => {
+    let state = seed * 7919 + 17;
+    return (limit: number) => {
+      state = (state * 48271) % 2147483647;
+      return state % limit;
+    };
+  })();
+  const pick = <T>(items: T[]) => items[next(items.length)] as T;
+  const step = pick([32, 44, 56, 72]);
+  const isNamed = next(2) === 0;
+  const names = ['이메일', '전화', '문자', '알림', '공지', '자주 묻는 질문', '내 문의'].slice(
+    0,
+    3 + next(5),
+  );
+  type Row = { name: string; items: ScreenItem[] };
+  const list: Row[] = names.map((name) => ({
+    name,
+    items: [
+      letters(name, { x: 60 }),
+      letters('보기', { x: 260, size: 14 }),
+      { ...mark({ fill: pick(['none', '#4353ff']) }), text: isNamed ? name : '' },
+      shape('icon', { x: 320, text: isNamed ? name : '', color: pick(['#10131f', '#b3261e']) }),
+      shape('line', { width: 300, height: 1, strokeWidth: 0, color: pick(['#dfe2ec', '#474c5e']) }),
+    ],
+  }));
+  const screen = (rows: Row[], top: number): ScreenItem[] =>
+    rows.flatMap(({ items }, row) => items.map((item) => ({ ...item, y: top + row * step })));
+  const mock = screen(list, 400);
+  const top = 400 + next(600) - 300;
+  const placeOnly = ['위쪽', '간격'];
+  const rowsOf = (real: ScreenItem[]) =>
+    brief(compareScreens(mock, real)).filter(([, prop]) => !placeOnly.includes(String(prop)));
+
+  it('has no difference but its place when all of it moved', () => {
+    expect(rowsOf(screen(list, top))).toEqual([]);
+  });
+
+  it('names what came in, and nothing else', () => {
+    const at = next(list.length + 1);
+    const added: Row = {
+      name: '새 줄',
+      items: (list[0] as Row).items.map((item) => ({
+        ...item,
+        text: item.text === names[0] ? '새 줄' : item.text,
+      })),
+    };
+    const found = rowsOf(screen([...list.slice(0, at), added, ...list.slice(at)], top));
+    const label = isNamed ? ' 새 줄' : '';
+    expect(found.map(([text, prop]) => `${text} ${prop}`).sort()).toEqual(
+      ['새 줄', '보기', `[표시]${label}`, `[그림]${label}`, '[선]']
+        .map((text) => `${text} 실제에만`)
+        .sort(),
+    );
+  });
+
+  it('names what is gone, and nothing else', () => {
+    const at = next(list.length);
+    const found = rowsOf(screen(list.toSpliced(at, 1), top));
+    const label = isNamed ? ` ${names[at]}` : '';
+    expect(found.map(([text, prop]) => `${text} ${prop}`).sort()).toEqual(
+      [String(names[at]), '보기', `[표시]${label}`, `[그림]${label}`, '[선]']
+        .map((text) => `${text} 시안에만`)
+        .sort(),
+    );
+  });
+
+  it('names the one value that differs, at its own row', () => {
+    const at = next(list.length);
+    const changed = (kind: ScreenItem['kind'], change: (item: ScreenItem) => ScreenItem) =>
+      rowsOf(
+        screen(
+          list.map((row, i) =>
+            i === at
+              ? {
+                  ...row,
+                  items: row.items.map((item) => (item.kind === kind ? change(item) : item)),
+                }
+              : row,
+          ),
+          top,
+        ),
+      );
+    const label = isNamed ? ` ${names[at]}` : '';
+    const teal = (item: ScreenItem) => ({ ...item, color: '#0f766e' }) as ScreenItem;
+    expect(changed('icon', teal).map((row) => [row[0], row[1], row[3]])).toEqual([
+      [`[그림]${label}`, '색', '#0f766e'],
+    ]);
+    expect(changed('line', teal).map((row) => [row[0], row[1], row[3]])).toEqual([
+      ['[선]', '색', '#0f766e'],
+    ]);
+    const filled = (item: ScreenItem) =>
+      ({ ...item, box: { ...item.box, fill: '#0f766e' } }) as ScreenItem;
+    expect(changed('mark', filled).map((row) => [row[0], row[1], row[3]])).toEqual([
+      [`[표시]${label}`, '바탕', '#0f766e'],
+    ]);
+  });
+});
+
+describe('what stands in a text', () => {
+  const icon = (text: string, y: number, change: Partial<ShapeItem> = {}) =>
+    shape('icon', { text, y, ...change });
+
+  it('never pairs the shapes of two different texts', () => {
+    const mock = [icon('내 문의', 500), icon('탈퇴하기', 556)];
+    const real = [icon('내 문의', 470), icon('공지', 526), icon('탈퇴 요청', 582)];
+    expect(brief(compareScreens(mock, real)).map(([text, prop]) => [text, prop])).toEqual([
+      ['[그림] 탈퇴하기', '시안에만'],
+      ['[그림] 공지', '실제에만'],
+      ['[그림] 탈퇴 요청', '실제에만'],
+    ]);
+  });
+
+  it('pairs a shape whose text holds the other one, and one without a text by its place', () => {
+    const red = { color: '#b3261e' };
+    expect(brief(compareScreens([icon('내 문의', 500)], [icon('내 문의 3건', 510, red)]))).toEqual([
+      ['[그림] 내 문의', '색', '#10131f', '#b3261e'],
+    ]);
+    expect(brief(compareScreens([icon('', 500)], [icon('내 문의', 500, red)]))).toEqual([
+      ['[그림]', '색', '#10131f', '#b3261e'],
+    ]);
+  });
+
+  it('names the fill under a part of a sentence', () => {
+    const marked = { ...noBox, fill: '#fff3c4', height: 20, width: 30 };
+    const sentence = (box: typeof noBox) => [
+      letters('이번 시즌은', { width: 80 }),
+      letters('7일', {
+        x: 104,
+        width: 30,
+        box,
+        behind: box.fill === 'none' ? '#ffffff' : box.fill,
+      }),
+      letters('남았어요', { x: 138, width: 60 }),
+    ];
+    expect(compareScreens(sentence(marked), sentence(marked))).toEqual([]);
+    expect(
+      brief(compareScreens(sentence(marked), sentence({ ...marked, fill: '#e6ebff' }))),
+    ).toEqual([['7일', '바탕', '#fff3c4', '#e6ebff']]);
+    expect(brief(compareScreens(sentence(marked), sentence(noBox)))).toContainEqual([
+      '7일',
+      '시안에만',
+      '17/400 #10131f, 왼쪽 104, 바탕 #fff3c4',
+      '없음',
     ]);
   });
 });

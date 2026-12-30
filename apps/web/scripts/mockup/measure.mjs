@@ -86,8 +86,9 @@ export function measureScreen() {
     const top = borderOf(style, 'Top');
     const bordered = top.width > 0 && borderOf(style, 'Left').width > 0;
     const { width, color: borderColor } = bordered ? top : { width: 0, color: 'none' };
-    // A border in the color of its own fill is not seen.
-    const seen = borderColor !== 'none' && borderColor !== fill;
+    // A border in the color it lies on is not seen: its own fill, or without one what is behind.
+    const under = () => (fill === 'none' ? colorBehind(element) : fill);
+    const seen = borderColor !== 'none' && borderColor !== under();
     if (fill === 'none' && !seen) return null;
     const corner = Number.parseFloat(style.borderTopLeftRadius) || 0;
     const radius = style.borderTopLeftRadius.endsWith('%') ? (corner / 100) * rect.height : corner;

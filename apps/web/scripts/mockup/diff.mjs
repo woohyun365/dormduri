@@ -61,58 +61,107 @@ function continues(last, item) {
     near(last.y, item.y, SAME_LINE) &&
     item.x >= last.x &&
     gap < JOIN_GAP &&
-    ['size', 'weight', 'color'].every((key) => last[key] === item[key])
+    ['size', 'weight', 'color', 'behind'].every((key) => last[key] === item[key]) &&
+    sameBox(last.box, item.box)
   );
 }
 
-/** Pairs equal texts; a text that is there twice goes to the one closest in size and place. */
+const sameBox = (a = {}, b = {}) => Object.keys({ ...a, ...b }).every((key) => a[key] === b[key]);
+
+/**
+ * Pairs equal texts. A text that is on each side once is the same text wherever it stands. One that is there more often goes
+ * to the closest in size and place, after the place is moved by as much as the texts around it moved.
+ */
 export function pairTexts(mock, real) {
-  const free = new Set(real);
-  const pairs = [];
-  const onlyMock = [];
-  for (const item of mock) {
-    const same = [...free].filter((other) => sameText(other.text) === sameText(item.text));
-    const best = closest(same, (other) => textCost(item, other));
-    if (!best) {
-      onlyMock.push(item);
-      continue;
-    }
-    free.delete(best);
-    pairs.push({ mock: item, real: best });
+  const groups = Map.groupBy(mock, ({ text }) => sameText(text));
+  const others = Map.groupBy(real, ({ text }) => sameText(text));
+  const found = new Map();
+  for (const [text, [first, ...more]] of groups) {
+    const same = others.get(text) ?? [];
+    if (more.length === 0 && same.length === 1) found.set(first, same[0]);
   }
-  return { pairs, onlyMock, onlyReal: [...free] };
+  const anchors = [...found].map(([one, other]) => ({ mock: one, real: other }));
+  for (const [text, items] of groups) {
+    const same = others.get(text) ?? [];
+    if (same.length === 0 || found.has(items[0])) continue;
+    const place = placeOn(anchors, topOf(same) - topOf(items));
+    const cost = (a, b) => {
+      const { far, doubt } = place(a, b);
+      return Math.abs(a.size - b.size) * 30 + Math.abs(a.x - b.x) * 0.4 + far * 0.3 + doubt;
+    };
+    for (const [one, other] of closestPairs(items, same, cost)) found.set(one, other);
+  }
+  const taken = new Set(found.values());
+  return {
+    pairs: mock
+      .filter((item) => found.has(item))
+      .map((item) => ({ mock: item, real: found.get(item) })),
+    onlyMock: mock.filter((item) => !found.has(item)),
+    onlyReal: real.filter((item) => !taken.has(item)),
+  };
 }
 
-const textCost = (a, b) =>
-  Math.abs(a.size - b.size) * 30 + Math.abs(a.x - b.x) * 0.4 + Math.abs(a.y - b.y) * 0.3;
+const topOf = (items) => Math.min(...items.map(({ y }) => y));
+
+/**
+ * How far an item is from the place it should have on the other screen: the paired text next to it tells how far down the
+ * page that part moved (`fallback` when no text is paired). An item far from every paired text may stand by a text that is
+ * gone, so it comes after one at the same place that has its own text beside it.
+ */
+function placeOn(pairs, fallback = 0) {
+  const away = ({ mock }, item) => Math.abs(mock.y - item.y) + Math.abs(mock.x - item.x) * 0.1;
+  return (item, other) => {
+    const next = closest(pairs, (pair) => away(pair, item));
+    const moved = next ? next.real.y - next.mock.y : fallback;
+    return {
+      far: Math.abs(item.y + moved - other.y),
+      doubt: next ? Math.min(away(next, item), 100) * 0.05 : 0,
+    };
+  };
+}
 
 function closest(items, cost) {
   return items.reduce((best, item) => (best && cost(best) <= cost(item) ? best : item), undefined);
 }
 
+/** Pairs each item with one of the others, the closest pair of all first. */
+function closestPairs(items, others, cost, allowed = () => true) {
+  const candidates = items.flatMap((item) =>
+    others
+      .filter((other) => allowed(item, other))
+      .map((other) => ({ item, other, cost: cost(item, other) })),
+  );
+  const taken = new Set();
+  return candidates
+    .sort((a, b) => a.cost - b.cost)
+    .filter(({ item, other }) => {
+      if (taken.has(item) || taken.has(other)) return false;
+      taken.add(item).add(other);
+      return true;
+    })
+    .map(({ item, other }) => [item, other]);
+}
+
 /** Every difference of the two screens as `{ text, prop, mock, real, note? }`. */
 export function compareScreens(mock, real) {
+  const letters = pairTexts(joinPieces(mock.filter(isLetters)), joinPieces(real.filter(isLetters)));
+  const place = placeOn(letters.pairs);
   return [
-    ...compareLetters(joinPieces(mock.filter(isLetters)), joinPieces(real.filter(isLetters))),
-    ...compareShapes(mock, real, 'icon'),
-    ...compareShapes(mock, real, 'image'),
-    ...compareShapes(mock, real, 'line'),
-    ...compareShapes(mock, real, 'column'),
-    ...compareMarks(mock, real),
-    ...compareShapes(mock, real, 'ground'),
+    ...compareLetters(letters),
+    ...Object.keys(SHAPES).flatMap((kind) => compareShapes(mock, real, kind, place)),
   ];
 }
 
-const letterStyle = ({ size, weight, color, x }) => `${size}/${weight} ${color}, 왼쪽 ${x}`;
+const letterStyle = ({ size, weight, color, x, box }) =>
+  `${size}/${weight} ${color}, 왼쪽 ${x}${box.fill === 'none' ? '' : `, 바탕 ${box.fill}`}`;
 
-function compareLetters(mock, real) {
-  const { pairs, onlyMock, onlyReal } = pairTexts(mock, real);
+function compareLetters({ pairs, onlyMock, onlyReal }) {
   return [
     ...onlyMock.map((item) => row(item.text, ONLY_MOCK, letterStyle(item), '없음')),
     ...onlyReal.map((item) => row(item.text, ONLY_REAL, '없음', letterStyle(item))),
     ...pairs.flatMap((pair, i) => [
       ...comparePair(pair),
-      ...compareBox(pair, TOLERANCE),
+      ...compareBox(pair),
       ...compareGap(pairs, i),
     ]),
     ...compareBands(pairs),
@@ -131,7 +180,7 @@ function comparePair({ mock, real }) {
 }
 
 // The filled or bordered box around the text: a button, a field, a panel.
-function compareBox({ mock: { text, box: mock }, real: { box: real } }, room) {
+function compareBox({ mock: { text, box: mock }, real: { box: real } }) {
   const rows = [];
   if (mock.fill !== real.fill) rows.push(row(text, '바탕', mock.fill, real.fill));
   if (mock.border !== real.border) rows.push(row(text, '테두리', mock.border, real.border));
@@ -140,8 +189,9 @@ function compareBox({ mock: { text, box: mock }, real: { box: real } }, room) {
   if (!mock.height || !real.height) return rows;
   if (!(isPill(mock) && isPill(real)) && !near(mock.radius, real.radius, TOLERANCE.radius))
     rows.push(row(text, '모서리', mock.radius, real.radius));
-  if (!near(mock.width, real.width, room.width)) rows.push(row(text, '폭', mock.width, real.width));
-  if (!near(mock.height, real.height, room.height))
+  if (!near(mock.width, real.width, TOLERANCE.width))
+    rows.push(row(text, '폭', mock.width, real.width));
+  if (!near(mock.height, real.height, TOLERANCE.height))
     rows.push(row(text, '높이', mock.height, real.height));
   return rows;
 }
@@ -176,13 +226,16 @@ function compareGap(pairs, index) {
   return [{ ...row(mock.text, GAP, ...gaps), note: `'${above.mock.text.slice(0, 12)}'에서` }];
 }
 
-// How each shape without letters pairs and what it can differ in: `[prop, value, room]`. Color and left edge come on top.
+const boxValue = (key) => (item) => item.box[key];
+// What each shape without letters can differ in: `[prop, value, room]`. The left edge comes on top.
+const COLOR = ['색', ({ color }) => color];
 const SHAPES = {
   icon: {
     name: '그림',
     values: [
-      ['그림 크기', ({ width }) => width, 0],
-      ['그림 선 굵기', ({ strokeWidth }) => strokeWidth, 0],
+      ['그림 크기', ({ width }) => width],
+      ['그림 선 굵기', ({ strokeWidth }) => strokeWidth],
+      COLOR,
     ],
   },
   image: {
@@ -195,93 +248,80 @@ const SHAPES = {
   line: {
     name: '선',
     values: [
-      ['두께', ({ height }) => height, 0],
+      ['두께', ({ height }) => height],
       ['폭', ({ width }) => width, TOLERANCE.width],
+      COLOR,
     ],
   },
-  column: { name: '세로선', values: [['두께', ({ height }) => height, 0]] },
-  ground: { name: '바탕', values: [] },
+  column: { name: '세로선', values: [['두께', ({ height }) => height], COLOR] },
+  // Check boxes, dots and the round grounds of icons: one px counts.
+  mark: {
+    name: '표시',
+    values: [
+      ['바탕', boxValue('fill')],
+      ['테두리', boxValue('border')],
+      ['테두리 색', boxValue('borderColor')],
+      ['모서리', boxValue('radius'), TOLERANCE.radius],
+      ['폭', boxValue('width')],
+      ['높이', boxValue('height')],
+    ],
+    alike: (prop, a, b) => prop === '모서리' && isPill(a.box) && isPill(b.box),
+  },
+  ground: { name: '바탕', values: [COLOR] },
 };
-const labelOf = (name, { text }) => (text ? `[${name}] ${text}` : `[${name}]`);
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const inReach = (item) => (other) =>
-  near(item.x, other.x, SHAPE_REACH.x) && near(item.y, other.y, SHAPE_REACH.y);
 
-// Check boxes, dots and the round grounds of icons: a small box without letters pairs with the closest one, and one px counts.
-function compareMarks(mockItems, realItems) {
-  const isMark = ({ kind }) => kind === 'mark';
-  const free = new Set(realItems.filter(isMark));
-  const label = (item) => labelOf('표시', item);
-  const describe = ({ x, box }) =>
-    `${box.width}×${box.height}px ${box.fill}, 테두리 ${box.border} ${box.borderColor}, 모서리 ${box.radius}, 왼쪽 ${x}`;
-  const rows = [];
-  for (const item of mockItems.filter(isMark)) {
-    const best = closest([...free].filter(inReach(item)), (other) => distance(item, other));
-    if (!best) {
-      rows.push(row(label(item), ONLY_MOCK, describe(item), '없음'));
-      continue;
-    }
-    free.delete(best);
-    if (!near(item.x, best.x, TOLERANCE.left)) rows.push(row(label(item), '왼쪽', item.x, best.x));
-    rows.push(
-      ...compareBox(
-        { mock: { text: label(item), box: item.box }, real: best },
-        { width: 0, height: 0 },
-      ),
-    );
-  }
-  for (const item of free) rows.push(row(label(item), ONLY_REAL, '없음', describe(item)));
-  return rows;
-}
-
-// Icons, images and lines have no text to pair by. Those at the same left edge pair first: with all values equal, then in
-// another color. Then the moved ones pair the same way, and at last each with the closest one left in its column. The rounds
-// only choose the pairs: every pair names all that differs, so an answer to one value does not hide another. What stays over
-// is on one side only. Their place down the page follows the texts and is not compared.
-function compareShapes(mockItems, realItems, kind) {
-  const { name, values } = SHAPES[kind];
+// Icons, images, lines and marks pair by the text they stand in: the same text first, then a text that holds the other. Two
+// different texts never pair. Those without a text pair by their place, moved by as much as the text next to them moved, and
+// those that are left by their values and then by what is near. The rounds only choose the pairs: every pair names all that
+// differs, so an answer to one value does not hide another. Their place down the page is not compared.
+function compareShapes(mockItems, realItems, kind, place) {
+  const { name, values, alike = () => false } = SHAPES[kind];
   const left = new Set(mockItems.filter((item) => item.kind === kind));
   const free = new Set(realItems.filter((item) => item.kind === kind));
   const pairs = [];
+
+  const cost = (a, b) => {
+    const { far, doubt } = place(a, b);
+    return Math.hypot(a.x - b.x, far) + Math.abs(a.width - b.width) * 0.1 + doubt;
+  };
   const take = (allowed) => {
-    for (const item of [...left]) {
-      const best = closest(
-        [...free].filter((other) => allowed(item, other)),
-        (other) => distance(item, other),
-      );
-      if (!best) continue;
-      free.delete(best);
-      left.delete(item);
-      pairs.push([item, best]);
+    for (const [a, b] of closestPairs([...left], [...free], cost, allowed)) {
+      left.delete(a);
+      free.delete(b);
+      pairs.push([a, b]);
     }
   };
-  // The length of a line is its place too: a moved line may be another one.
-  const same = (a, b) =>
-    values.every(
-      ([prop, value, room]) => (kind === 'line' && prop === '폭') || near(value(a), value(b), room),
-    );
-  const sameColor = (a, b) => a.color === b.color;
-  const inPlace = (a, b) =>
-    near(a.x, b.x, TOLERANCE.left) && near(a.width, b.width, TOLERANCE.width);
-  take((a, b) => same(a, b) && sameColor(a, b) && inPlace(a, b));
-  take((a, b) => same(a, b) && inPlace(a, b));
-  take((a, b) => same(a, b) && sameColor(a, b));
-  take(same);
-  take((a, b) => inReach(a)(b));
+  const differs = ([prop, value, room = 0], a, b) => {
+    const [one, other] = [value(a), value(b)];
+    if (alike(prop, a, b)) return false;
+    return typeof one === 'number' ? !near(one, other, room) : one !== other;
+  };
+  const same = (a, b) => !values.some((value) => differs(value, a, b));
+  const inColumn = (a, b) => near(a.x, b.x, SHAPE_REACH.x);
+  const inReach = (a, b) => inColumn(a, b) && place(a, b).far <= SHAPE_REACH.y;
+  const inPlace = (a, b) => near(a.x, b.x, TOLERANCE.left) && place(a, b).far <= TOLERANCE.gap;
+  const sameLabel = (a, b) => a.text !== '' && sameText(a.text) === sameText(b.text);
+  const related = (a, b) => {
+    const [one, other] = [sameText(a.text), sameText(b.text)];
+    return one.includes(other) || other.includes(one);
+  };
+  const labelled = (a, b) => a.text !== '' && b.text !== '' && related(a, b);
 
-  const label = (item) => labelOf(name, item);
+  take((a, b) => sameLabel(a, b) && inColumn(a, b));
+  take((a, b) => sameLabel(a, b) && same(a, b));
+  take((a, b) => labelled(a, b) && inReach(a, b));
+  take((a, b) => related(a, b) && inPlace(a, b));
+  take((a, b) => related(a, b) && same(a, b));
+  take((a, b) => related(a, b) && inReach(a, b));
+
+  const label = ({ text }) => (text ? `[${name}] ${text}` : `[${name}]`);
   const describe = (item) =>
-    [
-      ...values.map(([prop, value]) => `${prop} ${value(item)}`),
-      `색 ${item.color}`,
-      `왼쪽 ${item.x}`,
-    ].join(', ');
+    [...values.map(([prop, value]) => `${prop} ${value(item)}`), `왼쪽 ${item.x}`].join(', ');
   return [
     ...pairs.flatMap(([a, b]) => [
       ...values
-        .filter(([, value, room]) => !near(value(a), value(b), room))
+        .filter((value) => differs(value, a, b))
         .map(([prop, value]) => row(label(a), prop, value(a), value(b))),
-      ...(sameColor(a, b) ? [] : [row(label(a), '색', a.color, b.color)]),
       ...(near(a.x, b.x, TOLERANCE.left) ? [] : [row(label(a), '왼쪽', a.x, b.x)]),
     ]),
     ...[...left].map((item) => row(label(item), ONLY_MOCK, describe(item), '없음')),
