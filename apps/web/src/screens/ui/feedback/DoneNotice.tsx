@@ -40,7 +40,7 @@ export function DoneNotice({
           onClick={onDismiss}
           onPointerEnter={(event) => event.pointerType === 'mouse' && onHold(true)}
           onPointerLeave={(event) => event.pointerType === 'mouse' && onHold(false)}
-          className="pointer-events-auto flex max-w-full items-center gap-2 rounded-window bg-layer-floating py-3 pr-5 pl-3.5 text-body-sm font-semibold text-fg-neutral depth-notice"
+          className="pointer-events-auto flex max-w-full items-center gap-2 rounded-window bg-layer-floating py-3 pr-5 pl-3.5 text-body-sm font-semibold text-fg-neutral depth-notice forced-colors:border"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

@@ -284,9 +284,11 @@ function Options<Value extends string>({
     }
     const top = option.offsetTop;
     const bottom = top + option.offsetHeight;
+    // Over the part of the window's list that fades while more follows (its scroll padding).
+    const inView =
+      list.clientHeight - (parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0);
     if (top < list.scrollTop) list.scrollTop = top;
-    else if (bottom > list.scrollTop + list.clientHeight)
-      list.scrollTop = bottom - list.clientHeight;
+    else if (bottom > list.scrollTop + inView) list.scrollTop = bottom - inView;
   }, [active, listRef, style]);
 
   const onClick = (event: MouseEvent<HTMLUListElement>) => {

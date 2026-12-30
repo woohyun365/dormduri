@@ -7,10 +7,11 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 // rendered while open. A window that can be long (a document, a list of choices) keeps itself within the layer and
 // scrolls its own content under its title and close control; the layer scrolls only what still does not fit, such as a
 // question on a very short screen. It stands in the middle of the screen at every width (Owner 2026-12-29) in the box of
-// `windowBox`; the room around it is for the press outside, and a low screen gives most of that to the window. A window to
-// read takes the whole screen of a phone instead (`fillsPhone`).
+// `windowBox`, whose edge shows only where forced colors take the faces away; the room around it is for the press outside,
+// and a low screen gives most of that to the window. A window to read takes the whole screen of a phone instead
+// (`fillsPhone`).
 export const windowBox =
-  'my-auto flex w-full max-w-87.5 flex-col overflow-hidden rounded-window bg-layer-floating on-floating';
+  'my-auto flex w-full max-w-87.5 flex-col overflow-hidden rounded-window bg-layer-floating on-floating forced-colors:border';
 
 export function ModalLayer({
   role,

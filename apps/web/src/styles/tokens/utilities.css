@@ -411,6 +411,8 @@
   --around: --spacing(24);
   --room: calc(min(--spacing(153), 100dvh - var(--around)) - --spacing(18));
   max-height: var(--room);
+  /* The row the keyboard is on stays over what fade-more takes. */
+  scroll-padding-bottom: --spacing(7);
 
   @variant short {
     --around: --spacing(8);

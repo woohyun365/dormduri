@@ -91,6 +91,20 @@ describe('token source and generated CSS', () => {
     );
   });
 
+  it('keeps every corner at its 100% size with steady spacing, so a corner does not cut the words and buttons in it', () => {
+    const corners = (input: Record<string, string>) =>
+      [...loadTokens(tokensDir, input).values()]
+        .filter(({ path: name }) => name.startsWith('radius.'))
+        .map(({ path: name, value }) => [name, value as { value: number; unit: string }] as const);
+    const scaled = corners({}).filter(([, { unit }]) => unit === 'rem');
+
+    expect(scaled.map(([name]) => name)).toContain('radius.window');
+    const steady = new Map(corners({ spacing: 'steady' }));
+    for (const [name, { value }] of scaled) {
+      expect(steady.get(name), name).toEqual({ value: value * 16, unit: 'px' });
+    }
+  });
+
   it('emits the light and dark palette contexts as data-palette overrides', () => {
     const css = buildTokenCss(tokensDir);
 

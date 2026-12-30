@@ -28,7 +28,9 @@ const look: Record<CalloutTone, { box: string; icon: LucideIcon; iconTone: strin
   },
 };
 
-const frame = 'flex items-start gap-3 rounded-sheet px-4.5 py-4 text-left text-body-sm';
+// The edge shows only where forced colors take the faint face away.
+const frame =
+  'flex items-start gap-3 rounded-sheet px-4.5 py-4 text-left text-body-sm forced-colors:border';
 
 /** The box while what it says is read, as large as with these words. */
 export function CalloutSkeleton({ tone, title }: { tone: CalloutTone; title: string }) {

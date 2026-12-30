@@ -123,7 +123,7 @@ export function NoticeWindow({
         </div>
         {/* With large text the row keeps closer to the edges, and on a phone its buttons to their words, so that going back and
             on stay side by side. */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stroke-subtle px-5 py-3 short:py-1 large-text:px-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stroke-subtle px-5 py-3 short:py-1 large-text:px-2.5 large-text:py-2">
           <button
             type="button"
             onClick={() => hide(notice.id)}
@@ -136,7 +136,7 @@ export function NoticeWindow({
               <button
                 type="button"
                 onClick={() => setIndex((current) => current - 1)}
-                className={`${tallQuietButton} shrink-0 max-md:px-4`}
+                className={`${tallQuietButton} shrink-0 max-md:px-4 large-text:px-3`}
               >
                 {copy.previous}
               </button>
@@ -147,7 +147,7 @@ export function NoticeWindow({
                 ref={forward}
                 type="button"
                 onClick={last ? close : () => setIndex((current) => current + 1)}
-                className={`${tallPrimaryButton} max-md:px-4`}
+                className={`${tallPrimaryButton} max-md:px-4 large-text:px-3`}
               >
                 {last ? copy.close : copy.next}
               </button>

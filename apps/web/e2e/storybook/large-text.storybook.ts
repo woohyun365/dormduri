@@ -117,6 +117,37 @@ for (const viewport of PHONES) {
       }
     });
 
+    test('a question over the screen shows every word and both answers', async ({ page }) => {
+      for (const id of [
+        'account-page-devices--confirm',
+        'account-page-devices--others-confirm',
+        'auth-page-signup--exit-confirm',
+        'safety-page-blocks--asking',
+        'settings-page-college--confirm',
+        'settings-page-recovery-email--confirm-delete',
+      ]) {
+        await openStory(page, id);
+        const question = page.getByRole('alertdialog');
+        await expect(question, id).toBeVisible();
+        // A question longer than a small phone scrolls as a whole, never to the side.
+        expect(await question.evaluate((layer) => layer.scrollWidth - layer.clientWidth), id).toBe(
+          0,
+        );
+        for (const words of await question.locator('h2, p:not(.sr-only), button').all()) {
+          await words.scrollIntoViewIfNeeded();
+          await expect(words, id).toBeInViewport({ ratio: 1 });
+          expect(await words.evaluate((box) => box.scrollWidth - box.clientWidth), id).toBe(0);
+        }
+        // Side by side or one under the other, the answers are as wide as each other.
+        const answers = question.locator('.answer-row').getByRole('button');
+        const [keep, go] = [
+          (await answers.first().boundingBox())!,
+          (await answers.last().boundingBox())!,
+        ];
+        expect(Math.abs(keep.width - go.width), id).toBeLessThanOrEqual(0.5);
+      }
+    });
+
     test('the notice window leaves most of its height to the text', async ({ page }) => {
       // The second of two: its row has all three buttons.
       await openStory(page, 'notices-page-onpages--arrival-window-second');
@@ -134,6 +165,39 @@ for (const viewport of PHONES) {
       for (const button of await notice.getByRole('button').all()) {
         await expect(button).toBeInViewport({ ratio: 1 });
       }
+    });
+
+    test('the corners of the notice window cut no button or its focus ring', async ({ page }) => {
+      await openStory(page, 'notices-page-onpages--arrival-window-second');
+      const notice = page.getByRole('dialog');
+      await expect(notice.getByRole('region')).toBeVisible();
+      const over = await notice.evaluate((layer) => {
+        const box = layer.firstElementChild!;
+        const [frame, corner] = [
+          box.getBoundingClientRect(),
+          parseFloat(getComputedStyle(box).borderTopLeftRadius),
+        ];
+        const RING = 4;
+        // How far the ring's round corner goes past the window's at each of the four, for every button.
+        return [...box.querySelectorAll('button')].flatMap((button) => {
+          const own = button.getBoundingClientRect();
+          const round = Math.min(
+            parseFloat(getComputedStyle(button).borderTopLeftRadius),
+            own.height / 2,
+          );
+          const sides = [own.left - frame.left, frame.right - own.right];
+          const ends = [own.top - frame.top, frame.bottom - own.bottom];
+          return sides.flatMap((side) =>
+            ends.map((end) => {
+              const [x, y] = [corner - (side + round), corner - (end + round)];
+              const past = Math.hypot(Math.max(x, 0), Math.max(y, 0)) + round + RING - corner;
+              return Math.max(RING - side, RING - end, x > 0 && y > 0 ? past : -1);
+            }),
+          );
+        });
+      });
+      expect(over.length).toBeGreaterThan(0);
+      expect(Math.max(...over)).toBeLessThanOrEqual(0.5);
     });
   });
 }

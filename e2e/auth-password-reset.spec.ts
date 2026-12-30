@@ -56,7 +56,9 @@ test.describe('Auth password reset journeys', () => {
 
     await page.getByRole('link', { name: passwordResetCompleteCopy.login }).click();
     await expect(page).toHaveURL(/\/login\?reset=success$/u);
-    await expect(page.getByText(loginCopy.passwordResetComplete.title)).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: loginCopy.passwordResetComplete.title }),
+    ).toBeVisible();
 
     await page
       .getByRole('textbox', { name: loginCopy.emailLabel, exact: true })

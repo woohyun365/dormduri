@@ -142,6 +142,14 @@
   [data-spacing='steady'] {
     --spacing: 4px;
     --spacing-gutter: 20px;
+
+    --radius-input: 4px;
+    --radius-control: 8px;
+    --radius-panel: 12px;
+    --radius-action: 14px;
+    --radius-sheet: 16px;
+    --radius-window: 24px;
+
     --spacing-target-min: 24px;
     --spacing-target-primary: 44px;
     --spacing-control: 54px;

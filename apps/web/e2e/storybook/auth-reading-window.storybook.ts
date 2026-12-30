@@ -127,7 +127,11 @@ for (const viewport of [
     });
     const window = (await dialog.locator('> *').boundingBox())!;
     expect(window.height).toBeLessThanOrEqual(viewport.height * 0.9 + 1);
-    expect(Math.abs(window.x * 2 + window.width - viewport.width)).toBeLessThanOrEqual(2);
+    // The layer it stands on leaves the page the room of its scrollbar, where a scrollbar takes room.
+    const layer = (await dialog.boundingBox())!;
+    expect(Math.abs(window.x * 2 + window.width - (layer.x * 2 + layer.width))).toBeLessThanOrEqual(
+      2,
+    );
     expect(Math.abs(window.y * 2 + window.height - viewport.height)).toBeLessThanOrEqual(2);
     await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByRole('button')).toBeInViewport({ ratio: 1 });
@@ -151,5 +155,45 @@ for (const viewport of [
     await expect(last).toBeInViewport({ ratio: 1 });
     await expect.poll(fade).toBe('none');
     await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+// The row the keyboard is on is read whole: it stands over the part of the list that fades while more follows.
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 390, height: 480 },
+  { width: 667, height: 331 },
+  ENLARGED,
+]) {
+  test(`no row the keyboard comes to fades in the select window at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openStory(page, 'auth-components-select--dark');
+    await page.getByRole('combobox').first().click();
+    const list = page.getByRole('dialog').getByRole('listbox');
+    const rows = await list.getByRole('option').count();
+    const place = () =>
+      list.evaluate((element) => {
+        const row = document.getElementById(element.getAttribute('aria-activedescendant')!)!;
+        const [box, own] = [element.getBoundingClientRect(), row.getBoundingClientRect()];
+        const fades = getComputedStyle(element).maskImage !== 'none';
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return {
+          over: own.top - box.top,
+          // The last 28px of the list.
+          under: box.bottom - own.bottom - (fades ? 1.75 * rem : 0),
+        };
+      });
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      for (let step = 1; step < rows; step += 1) {
+        await page.keyboard.press(key);
+        // The fade follows the scroll in the next frame.
+        await expect
+          .poll(async () => (await place()).under, { message: `${key} ${step}` })
+          .toBeGreaterThanOrEqual(-0.5);
+        expect((await place()).over, `${key} ${step}`).toBeGreaterThanOrEqual(-0.5);
+      }
+    }
   });
 }

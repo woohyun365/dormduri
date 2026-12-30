@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // A list that may turn out empty is left blank while it is read (fe.ds.loading-skeleton, Owner 2026-12-28): bars of rows
-// turning into a dashed box with other words is what this keeps out. A screen that draws both is named here with the reason.
+// turning into an empty state with other words is what this keeps out. A screen that draws both is named here with the reason.
 const screens = join(import.meta.dirname, '../..');
 const ROWS = /<(?:[A-Z]\w*)?Skeleton\b|<BlankPlainRow\b/;
 const BOTH: Record<string, string> = {

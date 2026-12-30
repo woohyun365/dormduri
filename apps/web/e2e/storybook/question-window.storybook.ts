@@ -72,3 +72,79 @@ for (const { name, title, opener } of QUESTIONS) {
     }
   });
 }
+
+// Its answer needs more than half of a narrow phone's window: there the two stand one under the other.
+const LONG_ANSWER = 'account-page-devices--others-confirm';
+// Every question of the member pages (Owner 2026-12-29).
+const WINDOWS = [
+  'account-page-devices--confirm',
+  LONG_ANSWER,
+  'account-page-delete--confirming',
+  'auth-page-signup--exit-confirm',
+  'safety-page-blocks--asking',
+  'settings-page-birthyear--confirm',
+  'settings-page-college--confirm',
+  'settings-page-nickname--confirm',
+  'settings-page-recovery-email--confirm-delete',
+];
+
+async function openQuestion(page: Page, id: string) {
+  await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+  const question = page.getByRole('alertdialog');
+  await expect(question, id).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  return question;
+}
+
+for (const viewport of [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`a question stands in the middle with two answers alike at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    for (const id of WINDOWS) {
+      const question = await openQuestion(page, id);
+      const window = (await question.locator('> *').boundingBox())!;
+      // The layer it stands on leaves the page the room of its scrollbar, where a scrollbar takes room.
+      const layer = (await question.boundingBox())!;
+      expect(
+        Math.abs(window.x * 2 + window.width - (layer.x * 2 + layer.width)),
+        id,
+      ).toBeLessThanOrEqual(2);
+      expect(Math.abs(window.y * 2 + window.height - viewport.height), id).toBeLessThanOrEqual(2);
+      const answers = question.locator('.answer-row').getByRole('button');
+      await expect(answers, id).toHaveCount(2);
+      const [keep, go] = [
+        (await answers.first().boundingBox())!,
+        (await answers.last().boundingBox())!,
+      ];
+      if (viewport.width < 390 && id === LONG_ANSWER) {
+        expect(go.y, id).toBeGreaterThan(keep.y + keep.height);
+      } else {
+        expect(Math.abs(keep.y - go.y), id).toBeLessThanOrEqual(0.5);
+        expect(go.x, id).toBeGreaterThan(keep.x + keep.width);
+      }
+      expect(Math.abs(keep.height - go.height), id).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(keep.width - go.width), id).toBeLessThanOrEqual(0.5);
+      expect(keep.height, id).toBeGreaterThanOrEqual(44);
+    }
+  });
+}
+
+// Forced colors draw every face alike, so a window would run into the page behind it.
+test('a window keeps an edge in forced colors', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ forcedColors: 'active' });
+  const question = await openQuestion(page, 'account-page-devices--confirm');
+  const edge = () =>
+    question.locator('> *').evaluate((box) => {
+      const { borderTopStyle, borderTopWidth } = getComputedStyle(box);
+      return `${borderTopStyle} ${borderTopWidth}`;
+    });
+  expect(await edge()).toBe('solid 1px');
+  await page.emulateMedia({ forcedColors: 'none' });
+  expect(await edge()).toBe('solid 0px');
+});
