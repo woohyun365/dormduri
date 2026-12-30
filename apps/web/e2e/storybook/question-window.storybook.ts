@@ -148,3 +148,29 @@ test('a window keeps an edge in forced colors', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'none' });
   expect(await edge()).toBe('solid 0px');
 });
+
+// A 1280×1024 screen enlarged to 400% (WCAG 1.4.10). A second row of buttons would leave the text one line.
+test('the notice window keeps its buttons in one row and half of itself for the text at 320×256', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.goto('/iframe.html?id=notices-page-onpages--arrival-window-second&viewMode=story');
+  const notice = page.getByRole('dialog');
+  const text = notice.getByRole('region');
+  await expect(text).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const [textHeight, windowHeight] = await text.evaluate((box) => [
+    box.getBoundingClientRect().height,
+    box.parentElement!.getBoundingClientRect().height,
+  ]);
+  expect(textHeight! / windowHeight!).toBeGreaterThanOrEqual(0.48);
+  // The close control on top, then the three of the row.
+  const middles = [];
+  for (const button of (await notice.getByRole('button').all()).slice(1)) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const own = (await button.boundingBox())!;
+    middles.push(own.y + own.height / 2);
+  }
+  expect(middles).toHaveLength(3);
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
+});

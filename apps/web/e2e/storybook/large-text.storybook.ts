@@ -177,9 +177,12 @@ for (const viewport of PHONES) {
           box.getBoundingClientRect(),
           parseFloat(getComputedStyle(box).borderTopLeftRadius),
         ];
-        const RING = 4;
-        // How far the ring's round corner goes past the window's at each of the four, for every button.
+        // How far the focus ring's round corner goes past the window's at each of the four, for every button.
         return [...box.querySelectorAll('button')].flatMap((button) => {
+          button.focus();
+          const { outlineStyle, outlineOffset, outlineWidth } = getComputedStyle(button);
+          if (outlineStyle !== 'solid') return [Infinity];
+          const ring = Math.max(0, parseFloat(outlineOffset) + parseFloat(outlineWidth));
           const own = button.getBoundingClientRect();
           const round = Math.min(
             parseFloat(getComputedStyle(button).borderTopLeftRadius),
@@ -190,8 +193,8 @@ for (const viewport of PHONES) {
           return sides.flatMap((side) =>
             ends.map((end) => {
               const [x, y] = [corner - (side + round), corner - (end + round)];
-              const past = Math.hypot(Math.max(x, 0), Math.max(y, 0)) + round + RING - corner;
-              return Math.max(RING - side, RING - end, x > 0 && y > 0 ? past : -1);
+              const past = Math.hypot(Math.max(x, 0), Math.max(y, 0)) + round + ring - corner;
+              return Math.max(ring - side, ring - end, x > 0 && y > 0 ? past : -1);
             }),
           );
         });

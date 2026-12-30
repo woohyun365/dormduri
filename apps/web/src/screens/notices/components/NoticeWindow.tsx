@@ -70,7 +70,7 @@ export function NoticeWindow({
       initialFocusRef={forward}
     >
       <div className={`${windowBox} notice-window-height md:max-w-120`}>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-stroke-subtle bg-control-fill py-2 pr-2 pl-5 short:py-0">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-stroke-subtle bg-control-fill py-2 pr-2 pl-5 short:py-0.5">
           <p id={`${id}-place`} className="flex flex-wrap items-baseline gap-x-2.5">
             <span className="text-body-sm font-semibold text-fg-danger">{copy.kind}</span>{' '}
             {shown.length > 1 ? (
@@ -83,7 +83,8 @@ export function NoticeWindow({
             type="button"
             aria-label={copy.closeWindow}
             onClick={close}
-            className="flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+            // On a low screen it stands at the window's edge, which would cut a ring around it.
+            className="flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring short:focus-visible:focus-ring-inset"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
@@ -122,21 +123,22 @@ export function NoticeWindow({
           </div>
         </div>
         {/* With large text the row keeps closer to the edges, and on a phone its buttons to their words, so that going back and
-            on stay side by side. */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stroke-subtle px-5 py-3 short:py-1 large-text:px-2.5 large-text:py-2">
+            on stay side by side. A desktop screen enlarged to 400% (short and narrow) does the same with all three, or a second
+            row would leave the text one line. */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stroke-subtle px-5 py-3 short:py-1 large-text:px-2.5 large-text:py-2 short:max-[24rem]:gap-1 short:max-[24rem]:px-2">
           <button
             type="button"
             onClick={() => hide(notice.id)}
-            className={`${quietButton} -ml-3 text-fg-quiet large-text:ml-0`}
+            className={`${quietButton} -ml-3 text-fg-quiet large-text:ml-0 short:max-[24rem]:ml-0 short:max-[24rem]:px-2`}
           >
             {copy.hide}
           </button>
-          <div className="ml-auto flex flex-wrap justify-end gap-2 large-text:gap-1">
+          <div className="ml-auto flex flex-wrap justify-end gap-2 large-text:gap-1 short:max-[24rem]:gap-1">
             {index > 0 ? (
               <button
                 type="button"
                 onClick={() => setIndex((current) => current - 1)}
-                className={`${tallQuietButton} shrink-0 max-md:px-4 large-text:px-3`}
+                className={`${tallQuietButton} shrink-0 max-md:px-4 large-text:px-3 short:max-[24rem]:px-2.5`}
               >
                 {copy.previous}
               </button>
@@ -147,7 +149,7 @@ export function NoticeWindow({
                 ref={forward}
                 type="button"
                 onClick={last ? close : () => setIndex((current) => current + 1)}
-                className={`${tallPrimaryButton} max-md:px-4 large-text:px-3`}
+                className={`${tallPrimaryButton} max-md:px-4 large-text:px-3 short:max-[24rem]:px-2.5`}
               >
                 {last ? copy.close : copy.next}
               </button>
