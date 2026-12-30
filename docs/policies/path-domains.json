@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-30",
-    "basis": "#1626"
+    "basis": "#1636"
   },
   "productRoots": [
     "apps/**",
@@ -630,6 +630,17 @@
     {
       "globs": ["infra/load-test/**"],
       "reason": "일회용 부하 시험 환경(운영 host에 싣지 않음)"
+    },
+    {
+      "globs": ["apps/web/scripts/build-brand-mark.mjs"],
+      "reason": "로고 곰을 style 파일로 만드는, 손으로 돌리는 도구. build와 image의 실행 경로에 쓰지 않는다"
+    },
+    {
+      "globs": [
+        "apps/web/scripts/write-open-source-licenses.mjs",
+        "apps/web/scripts/write-open-source-licenses.d.mts"
+      ],
+      "reason": "설치된 production 의존의 라이선스 목록을 build 앞에서 쓰는 script"
     },
     {
       "globs": ["apps/web/scripts/mockup/**"],

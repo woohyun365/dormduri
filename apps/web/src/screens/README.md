@@ -132,7 +132,12 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   검은 바탕을 쓰지 않습니다(Owner 2026-12-28).
 - 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
   `BottomAction`이 화면 아래에 둡니다.
-- 큰 그림 하나로 끝나는 화면(없는 주소, 탈퇴를 마친 화면)은 `ui/frame/PictureStage`입니다.
+- 이름과 설명의 줄: 무엇이 어떻게 되는지 알리는 글(탈퇴하기, 탈퇴 요청)은 상자 없이 `ui/list`의 `FactRows`입니다. `lg`부터 이름 옆에,
+  그보다 좁으면 이름 아래에 설명이 옵니다(Owner 2026-12-30).
+- 큰 그림 하나로 끝나는 화면(없는 주소, 오류 둘, 탈퇴를 마친 화면)은 `ui/frame/PictureStage`입니다. `md`부터는 막대 아래
+  남는 높이를 위 2, 아래 3으로 나눠 가운데보다 조금 위에 두고, 휴대전화는 위쪽에서 시작합니다. 창이 낮으면 위 여백 36px을 지키고
+  스크롤합니다. 서버가 직접 보여 주는 [정적 안내 화면](../../../../infra/user-host/README.md#정적-안내-화면) 다섯도 같은 모양이라 함께
+  고칩니다(Owner 2026-12-30).
 - 보이는 글: 제목과 줄 이름이 말하는 것을 다시 설명하지 않습니다. 맥락을 알리는 글이 필요하면 `sr-only`로 화면 읽기 프로그램에만 둡니다(Owner 2026-12-29).
 
 ## 불러오는 동안
@@ -249,10 +254,11 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 ## 그림
 
 처음 보이는 자리의 그림은 글자와 같은 장면에 나와야 합니다([fe.ds.picture-with-words](../../../../docs/architecture/decisions/fe.md#fedspicture-with-words)). 한
-장면 늦으면 새로고침과 화면 이동마다 깜빡입니다.
+장면 늦으면 첫 방문과 새로고침마다 깜빡입니다.
 
 - 큰 그림: `<img>`에 `decoding="sync"`와 `fetchPriority="high"`를 줍니다. `next/image`의 `Image`는 기본이 `async`라 저장된 그림도 한 장면 늦으므로,
-  `getImageProps`로 주소를 얻어 직접 그립니다. 카드 그림은 `ui/frame/PictureCard`가 합니다.
+  `getImageProps`로 주소를 얻어 직접 그립니다. 큰 그림 하나로 끝나는 화면은 `ui/frame/PictureStage`가 하고, 오류 화면은 파일 주소를
+  그대로 넘깁니다.
 - 어떤 폭에서만 보이는 그림: `<picture>`의 `<source media>`에만 주소를 두고 `<img>`에는 빈 그림을 둡니다. 보이지 않는 폭에서 받지 않습니다(`auth/components/ArtPanel`).
 - 글 옆의 작은 그림(알림 줄의 종류 그림): 보이는 크기의 세 배를 넘는 webp 파일을 `<img>`에 바로 주고 `decoding="sync"`를 줍니다. 몇 KB라 크기를 고르는 `next/image`가
   줄일 것이 없습니다. 자리와 바탕색을 그림 없이도 그려, 늦게 와도 글이 움직이지 않습니다.

@@ -52,15 +52,24 @@ export const restrictedCopy = {
 
 export const withdrawalCopy = {
   title: '탈퇴 요청',
+  // What each line is about, and what happens to it (Owner 2026-12-30). Signing up again differs by the restriction
+  // (`suspended`, `banned`), so it is not among the facts that stand for both.
+  factNames: {
+    review: '처리 기한',
+    identity: withdrawalNotices.identityName,
+    records: '제재 기록·이의 신청',
+    signUpAgain: '다시 가입',
+    rejoin: '이어지는 기록',
+  },
   facts: {
     review:
-      '운영팀이 확인하고 10일 안에 처리하거나, 바로 처리할 수 없으면 처리 예정일을 알려 드립니다.',
+      '운영팀이 확인하고 10일 안에 처리합니다. 바로 처리할 수 없으면 처리 예정일을 알려 드립니다.',
     identity: withdrawalNotices.identity,
-    records: '제재 기록과 이의 신청은 처리방침이 정한 기간 동안 따로 보관합니다.',
+    records: '처리방침이 정한 기간 동안 따로 보관합니다.',
     rejoin: withdrawalNotices.rejoin,
   },
-  suspended: '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없습니다',
-  banned: '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없습니다',
+  suspended: '정지 기간에는 같은 학교 이메일로 할 수 없습니다.',
+  banned: '탈퇴한 날부터 3년 동안 같은 학교 이메일로 할 수 없습니다.',
   agree: '위 내용을 확인했습니다',
   agreeMissing: '내용을 확인한 뒤 체크해 주세요.',
   submit: '탈퇴 요청 보내기',

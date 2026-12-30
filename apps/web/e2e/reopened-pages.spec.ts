@@ -176,10 +176,10 @@ test.describe('고르는 목록을 펼친 채 다른 화면으로 보내질 때'
   }
 
   // The check says signed in, and then the page's own read is refused.
-  for (const [what, status, body, to] of [
-    ['접속이 끝났으면 로그인', 401, {}, /\/login/],
-    ['재동의가 필요하면 재동의', 403, { code: AUTH_RECONSENT_REQUIRED_CODE }, /\/reconsent/],
-    ['정지되었으면 이용 제한', 403, { code: AUTH_ACCOUNT_RESTRICTED_CODE }, /\/restricted/],
+  for (const [what, status, code, to] of [
+    ['접속이 끝났으면 로그인', 401, null, /\/login/],
+    ['재동의가 필요하면 재동의', 403, AUTH_RECONSENT_REQUIRED_CODE, /\/reconsent/],
+    ['정지되었으면 이용 제한', 403, AUTH_ACCOUNT_RESTRICTED_CODE, /\/restricted/],
   ] as const) {
     test(`단과대 고치기에서 읽기가 거부되고 ${what} 화면이 열린다`, async ({ page, context }) => {
       await page.goto(mePaths.hub);
@@ -187,7 +187,10 @@ test.describe('고르는 목록을 펼친 채 다른 화면으로 보내질 때'
       await context.route('**/api/users/me', async (route) => {
         await setTimeout(1_500);
         if (status === 401) await answerSession(context, { status: 'unauthenticated' });
-        await route.fulfill({ status, json: body }).catch(() => undefined);
+        // The restriction's own page asks the session again and sends a member it calls unrestricted away.
+        if (code === AUTH_ACCOUNT_RESTRICTED_CODE)
+          await answerSession(context, { ...session, restriction: { status: 'BANNED' } });
+        await route.fulfill({ status, json: code ? { code } : {} }).catch(() => undefined);
       });
       await moveTo(page, mePaths.college);
       await expect(page).toHaveURL(mePaths.college);

@@ -23,6 +23,7 @@ import {
   ServiceBar,
   stagePictureSizes,
 } from '@/screens/ui/frame';
+import { FactRows } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import { QuestionDialog, useBackDismiss } from '@/screens/ui/overlay';
@@ -58,7 +59,10 @@ export type DeleteAccountScreenProps = {
 };
 
 // What the service does after leaving, what it is about on the left and what happens to it on the right (Owner 2026-12-28).
-const facts = ['identity', 'chats', 'records', 'rejoin'] as const;
+const facts = (['identity', 'chats', 'records', 'rejoin'] as const).map((key) => ({
+  name: deleteCopy.factNames[key],
+  fact: deleteCopy.facts[key],
+}));
 
 const reasons = accountDeletionReasonSchema.options.map((value) => ({
   value,
@@ -132,14 +136,7 @@ export function DeleteAccountScreen({
           <h2 id={factsId} className="sr-only">
             {copy.factsTitle}
           </h2>
-          <dl className="flex flex-col gap-4.5 text-body break-keep">
-            {facts.map((key) => (
-              <div key={key} className="flex flex-col gap-1 lg:flex-row lg:gap-6">
-                <dt className="font-bold lg:w-47.5 lg:shrink-0">{copy.factNames[key]}</dt>
-                <dd className="text-fg-muted">{copy.facts[key]}</dd>
-              </div>
-            ))}
-          </dl>
+          <FactRows rows={facts} />
         </section>
         <div className="border-t border-stroke-subtle pt-7">
           <div className={accountForm}>

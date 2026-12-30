@@ -249,11 +249,12 @@ describe('the withdrawal request', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: '위 내용을 확인했습니다' }));
 
   it.each([
-    ['a suspended', suspended, '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없습니다'],
-    ['a banned', banned, '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없습니다'],
+    ['a suspended', suspended, '정지 기간에는 같은 학교 이메일로 할 수 없습니다.'],
+    ['a banned', banned, '탈퇴한 날부터 3년 동안 같은 학교 이메일로 할 수 없습니다.'],
   ] as const)('tells %s member what stays after it', (_name, restriction, words) => {
     sessionIs('authenticated', restriction);
     render(<WithdrawalRequestPageClient />);
+    expect(screen.getByText('다시 가입')).toBeVisible();
     expect(screen.getByText(words)).toBeVisible();
     expect(hrefOf(/정지 안내/)).toBe('/restricted');
   });
@@ -318,7 +319,8 @@ describe('the withdrawal request', () => {
     expect(screen.getByRole('heading', { level: 1, name: '탈퇴 요청' })).toBeVisible();
     expect(screen.queryByText('조치 내용을 불러오고 있어요.')).toBeNull();
     expect(await screen.findByText('조치 내용을 불러오고 있어요.')).toBeInTheDocument();
-    expect(screen.queryByText(/다시 가입할 수 없습니다/)).toBeNull();
+    expect(screen.queryByText('다시 가입')).toBeNull();
+    expect(screen.queryByText(/같은 학교 이메일로/)).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('button', { name: '탈퇴 요청 보내기' })).toBeNull();
     fireEvent.click(button('로그아웃'));

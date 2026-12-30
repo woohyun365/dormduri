@@ -1,5 +1,6 @@
 // Public entry of the list pieces the service pages share: the rows with no box around them, their places while
 // they are read, the way to more of them, where the keyboard goes when they come and the list beside a detail page.
+export { FactRows, type FactRow } from './FactRows';
 export { ListPane } from './ListPane';
 export { LockedRow } from './LockedRow';
 export { MoreRows } from './MoreRows';
