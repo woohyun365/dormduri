@@ -263,13 +263,20 @@ describe('the withdrawal request', () => {
     sessionIs('authenticated', suspended);
     const calls = stubBff({ [CREATE]: [ok({ ticket: ticketOf('t1') })] });
     render(<WithdrawalRequestPageClient />);
+    // Until the box is ticked the button is off, and only a screen reader is told why (Owner 2026-12-31).
+    const submit = button('탈퇴 요청 보내기');
+    const reason = '위 내용을 확인하고 체크하면 보낼 수 있어요.';
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveAccessibleDescription(reason);
     send();
-    expect(screen.getByText('내용을 확인한 뒤 체크해 주세요.')).toBeVisible();
     expect(screen.getByRole('checkbox')).toHaveFocus();
+    expect(screen.getByText(reason)).toHaveClass('sr-only');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(calls).toEqual([]);
 
     agree();
-    expect(screen.queryByText('내용을 확인한 뒤 체크해 주세요.')).toBeNull();
+    expect(submit).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByText(reason)).toBeNull();
     send();
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/support/inquiries/t1?sent=1'),

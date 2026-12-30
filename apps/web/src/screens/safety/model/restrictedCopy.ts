@@ -71,7 +71,8 @@ export const withdrawalCopy = {
   suspended: '정지 기간에는 같은 학교 이메일로 할 수 없습니다.',
   banned: '탈퇴한 날부터 3년 동안 같은 학교 이메일로 할 수 없습니다.',
   agree: '위 내용을 확인했습니다',
-  agreeMissing: '내용을 확인한 뒤 체크해 주세요.',
+  // Why the button is off, told to a screen reader alone.
+  agreeReason: '위 내용을 확인하고 체크하면 보낼 수 있어요.',
   submit: '탈퇴 요청 보내기',
   submitting: '보내는 중',
   // What the request says in the inquiry it makes; the operators and the member both read it there.

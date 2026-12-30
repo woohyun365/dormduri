@@ -46,11 +46,11 @@ function Facts({ restriction }: { restriction: AccountRestriction['status'] | nu
 
 // Asking the operators to delete a suspended or banned account (/restricted/withdrawal), in the lines of leaving by oneself
 // (Owner 2026-12-30): what happens, what the restriction keeps doing afterwards, and under a thin line one box before the
-// button. It is sent as an inquiry of the personal data
-// kind, which the operators act on (docs/policies/incident-enforcement.md IE-R8). Sending is never held: without the box
-// the reason stands under it and the box takes the focus. What the restriction keeps doing differs for a banned member,
-// so until it is known that line and the box are not there, and a box ticked under one restriction's words does not count
-// for the other's.
+// button. It is sent as an inquiry of the personal data kind, which the operators act on
+// (docs/policies/incident-enforcement.md IE-R8). The button is off until the box is ticked, and no words on the screen say
+// why (Owner 2026-12-31): the reason is for a screen reader, and pressed then the button moves the focus to the box. What
+// the restriction keeps doing differs for a banned member, so until it is known that line and the box are not there, and
+// a box ticked under one restriction's words does not count for the other's.
 export function WithdrawalRequestScreen({
   restriction,
   bar,
@@ -71,10 +71,9 @@ export function WithdrawalRequestScreen({
   palette?: AuthPalette;
 }) {
   const [agreedTo, setAgreedTo] = useState(startChecked ? restriction : null);
-  const [missing, setMissing] = useState(false);
   const boxRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
-  const missingId = useId();
+  const reasonId = useId();
   useFocusRequest(focus, { result: resultRef });
   const pending = submit.status === 'pending';
 
@@ -82,12 +81,8 @@ export function WithdrawalRequestScreen({
 
   function send() {
     if (pending) return;
-    if (!checked) {
-      setMissing(true);
-      boxRef.current?.focus();
-      return;
-    }
-    onSubmit?.();
+    if (checked) onSubmit?.();
+    else boxRef.current?.focus();
   }
 
   return (
@@ -120,27 +115,26 @@ export function WithdrawalRequestScreen({
           ) : null}
           <Facts restriction={restriction} />
           <div className="flex flex-col gap-4 border-t border-stroke-subtle pt-6">
-            <div className="flex flex-col gap-2">
-              <Checkbox
-                look="plain"
-                label={copy.agree}
-                checked={checked}
-                onChange={(on) => {
-                  setAgreedTo(on ? restriction : null);
-                  setMissing(false);
-                }}
-                describedBy={missing ? missingId : undefined}
-                inputRef={boxRef}
-              />
-              {missing ? <FormMessage id={missingId}>{copy.agreeMissing}</FormMessage> : null}
-            </div>
+            <Checkbox
+              look="plain"
+              label={copy.agree}
+              checked={checked}
+              onChange={(on) => setAgreedTo(on ? restriction : null)}
+              inputRef={boxRef}
+            />
             <button
               type="submit"
               aria-disabled={pending || !checked ? 'true' : undefined}
+              aria-describedby={checked ? undefined : reasonId}
               className={`${tallDangerButton} max-w-110`}
             >
               {pending ? copy.submitting : copy.submit}
             </button>
+            {checked ? null : (
+              <p id={reasonId} className="sr-only">
+                {copy.agreeReason}
+              </p>
+            )}
           </div>
         </form>
       )}
