@@ -333,6 +333,11 @@
    the place of where both hold. */
 @custom-variant on-side (@media (min-width: 35rem) and (min-height: 13.5rem) and (max-height: 30rem));
 
+/* A desktop screen enlarged to 400% (1280x1024 becomes 320x256): low as `short` and as narrow as a phone. What stands in one
+   row there keeps closer together, as a second row would take the room of the text. Before `large-text`, which takes
+   its place where both hold. */
+@custom-variant enlarged (@media (max-width: 24rem) and (max-height: 20rem));
+
 /* Large text on a phone: with the browser's text at 200% a 390px screen is only 12rem wide, and every space, icon and
    button counted in rem doubles with the words and pushes them out. Inside data-spacing="steady" (the spacing context of
    knu.resolver.json, under the same width) the words still grow and the rest keeps the size it has at 100%. No phone is
