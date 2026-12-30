@@ -21,7 +21,7 @@ export function ServiceBar({
   return (
     <header
       data-spacing="steady"
-      className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
+      className="service-bar border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
     >
       <div
         className={`mx-auto flex h-14 w-full items-center justify-between gap-3 ${serviceBarWidth}`}

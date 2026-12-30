@@ -26,6 +26,14 @@ describe('placeList', () => {
     expect(148 + place.maxHeight).toBeLessThan(390);
   });
 
+  it('counts no room under the bar that stays on top of the page', () => {
+    const low = { fieldTop: 222, fieldBottom: 280, viewportHeight: 500, contentHeight: 600 };
+    expect(placeList(low).above).toBe(true);
+    expect(placeList({ ...low, coveredTop: 64 }).above).toBe(false);
+    const lower = { ...low, fieldTop: 282, fieldBottom: 340, coveredTop: 64 };
+    expect(placeList(lower)).toEqual({ above: true, maxHeight: 282 - 64 - 8 });
+  });
+
   it('never has a negative height for a field scrolled out of the window', () => {
     expect(
       placeList({ fieldTop: -90, fieldBottom: -42, viewportHeight: 20, contentHeight: 600 })

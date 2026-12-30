@@ -29,7 +29,7 @@ src/screens/
 - 한 기능 안에서만 쓰는 부품은 그 기능의 `components/`에 둡니다. 두 번째 기능이 같은 부품을 쓰게 되면 `ui/`로 옮기고 두 기능이
   `@/screens/ui/...`로 import합니다. 두 기능의 `model/`이 같은 순수 규칙이나 문구를 함께 써야 하면 `ui/model/`에 둡니다.
   `ui/model/`도 `model/` 경계 규칙을 받습니다.
-- `src/screens` root에는 README만 둡니다.
+- `src/screens` root에는 이 README와 시안 안내([mockup-guide.md](./mockup-guide.md))만 둡니다.
 - test는 그 source 옆에 `<source>.test.ts(x)`로 둡니다(예: `LandingScreen.test.tsx`). 여러 source를 함께 보는 test는 그 source들의
   가장 가까운 공통 디렉터리에 둡니다. 계층 전체 lint 규칙 test는 app 정적 계약이라 `apps/web/test/architecture/`에 있습니다
   (저장소 test 배치는 [Web infra CI/test/config 기준](../../../../docs/architecture/frontend/web-infra-ci-test-config.md#테스트-경계)).
@@ -84,6 +84,9 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   따로 그리지 않습니다.
 - 폭: 막대의 폭은 `ui/frame/serviceBarWidth.ts` 하나이고 `ServiceBar`와 없는 주소·오류 화면의 `LogoBar`가 씁니다. 본문이 좁거나 넓어도 막대는 그대로입니다. 막대 위아래의 띠(`aboveBar`, `topNotice`)는 frame이
   넘기는 폭 class를 그대로 씁니다.
+- 붙는 막대: 화면을 내려도 막대는 맨 위에 붙어 있습니다(Owner 2026-12-30). 막대 위의 개정 안내 띠와 아래의 공지 띠는 함께 올라갑니다. 높이가 480px(글자를 키우면
+  그만큼 더)보다 낮은 창과 인쇄에서는 붙지 않습니다. 막대가 가리는 자리는 page의 `scroll-padding` 하나(`utilities.css`의 `service-bar`)가 비워 두므로 화면은 막대 높이를 따로
+  더하지 않고, `scroll-mt-*`에는 자기 여백만 적습니다. 화면 위쪽에 `fixed`로 띄우는 것은 `bar-stays:`로 막대 아래에 두고, 칸 위로 열 수 있는 것은 그 자리에서 `barRoom()`(`ui/frame/barRoom.ts`)을 뺍니다. 로고만 있는 `LogoBar`는 붙지 않습니다.
 - 아이콘: 회원 화면은 `barActions`에 `ActivityBarLinks`를 두고, 아이콘이 여는 화면이나 그 아래 화면이면 `current`를 줍니다. 아이콘을 더하거나 빼려면 화면이 아니라
   `ActivityBarLinks`를 고칩니다.
 - 종: 1024px부터는 누르면 화면을 옮기지 않고 그 아래에 최근 알림 창을 엽니다(Owner 2026-12-28). 그보다 좁은 화면과 알림함에서는 알림함으로 가는 link입니다. 창의
@@ -98,7 +101,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   `duringLoginChange`로 감쌉니다([Web auth](../auth/README.md#ownership)).
 - 검사: `e2e/storybook/member-bar.storybook.ts`가 page마다 story 하나를 네 폭에서 열어 로고와 아이콘 자리를 내 정보 화면과 견줍니다. story를 build에서 읽으므로
   새 화면은 page story를 두면 저절로 듭니다. 첫 story는 로그인한 회원의 것으로 둡니다. 아이콘 넷이 없으면 실패합니다. 다른 머리를 쓰는 기능이나 아이콘을 두지
-  않는 화면을 새로 만들 때만 그 목록에 이유와 함께 더합니다.
+  않는 화면을 새로 만들 때만 그 목록에 이유와 함께 더합니다. 붙는 것과 초점이 막대에 가리지 않는 것은 `e2e/storybook/service-bar.storybook.ts`, 화면을 옮길 때와
+  주소로 열 때의 자리는 `e2e/service-bar.spec.ts`가 봅니다.
 
 ## 회원 화면의 틀
 
@@ -222,7 +226,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 
 - `@/screens/ui/list`의 `useOpenAtLast(talk, last, topFirst)`를 씁니다. `talk`는 글을 읽은 뒤의 id이고 읽는 동안은 `null`입니다. `last`는 마지막 글, `topFirst`는 맨 위에 먼저 읽을 것이
   있는지입니다. 글이 처음 놓일 때의 `topFirst`로 한 번만 정합니다. 그 뒤에 맨 위의 것이 없어지거나 새 글이 와도 스크롤하지 않습니다.
-- 글에는 `scroll-mt-*`로 위 여백을 둡니다. 화면 위에 붙는 막대가 있으면 그 높이도 이 여백이나 page의 `scroll-padding`에 넣습니다.
+- 글에는 `scroll-mt-*`로 자기 위 여백만 둡니다. 화면 위에 붙는 막대의 높이는 page의 `scroll-padding`이 비워 둡니다([회원 머리](#회원-머리)).
 - 지키는 검사: `e2e/inquiry-opening.spec.ts`(실제 이동, 다시 열기, 바뀌는 장면), `e2e/storybook/inquiry-thread.storybook.ts`(폭별 자리와 예외).
 
 ## 연결이 느리거나 끊길 때
@@ -240,7 +244,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   그 줄 바로 위에 단추가 붙어 있는 화면은 단추를 싼 상자에 `data-notice-over`를 걸면 단추 위의 빈자리에 섭니다.
   그 밖에는 page 끝에 여백이 생겨 마지막 줄을 안내 위로 올려 볼 수 있습니다. 그림 면과 나란한 열은 `data-notice-column`을 걸어 그 열 가운데에 둡니다.
   휴대전화에서 화면 아래에 선 단추(`ui/frame`의 `BottomAction`)가 있으면 안내는 그 단추 위에 섭니다.
-  종이 여는 알림 창처럼 화면 아래 끝까지 닿을 수 있는 떠 있는 창은 안내(`z-50`)보다 위(`z-60`)에 둡니다.
+  종이 여는 알림 창처럼 화면 아래 끝까지 닿을 수 있는 떠 있는 창은 안내(`z-50`)보다 위(`z-60`)에 둡니다. 그 창을 품은 막대도 `z-60`입니다.
 - 서비스가 거부한 답(권한, 없는 기록, 서버 오류)은 다시 묻지 않습니다. 화면의 실패 안내와 다시 불러오기가 받습니다.
 - 저장·보내기·탈퇴처럼 바꾸는 요청은 저절로 다시 보내지 않습니다. 적은 글을 남기고 누른 자리에서 실패를 알립니다.
 - 지키는 검사: `connection/connection.imports.test.ts`가 안내가 layout 한 곳뿐이고 다시 하는 loop를 쓰는 자리가 정해진 곳뿐인지 봅니다. 다시 하기를
@@ -303,6 +307,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 고를 시안은 기본 story를 바꾸지 않는 비교 story로 보입니다. 비교안도 기본안과 같은 검사(대비, axe, motion 줄이기)를 통과한 뒤
   보입니다. 고른 뒤에는 고르지 않은 시안·story·arg·utility를 같은 변경에서 지웁니다. 시안을 여러 회차에 걸쳐 explore branch에서
   탐색했다면 이 "같은 변경"은 그 branch의 정리 commit입니다([시각 탐색 branch](../../../../docs/development/agent-workflows/visual-design/design-task-orchestration.md#시각-탐색-branch)).
+- HTML로 만든 시안은 [시안을 만들고 넘기고 견주는 방법](./mockup-guide.md)을 따릅니다. 고른 뒤 story로 먼저 옮기고, 화면을 보이기 전에
+  시안과 값으로 견줍니다(Owner 2026-12-30).
 - 시안 코드도 처음부터 `src/screens/<기능>/` 아래에 두고 이 문서의 lint·token 규칙을 지킵니다. 그러면 고른 시안을 제품 route로
   올릴 때 구조를 다시 짜지 않습니다.
 - MDX 문서는 `*.mdx` 파일이고 `.storybook/main.ts`의 stories glob에 그 경로를 더합니다. Storybook은

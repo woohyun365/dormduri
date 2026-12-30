@@ -194,6 +194,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   들어오는 움직임은 `question-next`·`question-back`입니다.
 - 눕힌 휴대폰: `on-side:`는 높이 216~480px에 폭 560px 이상인 화면입니다. 고를 것이 있는 확인 창에만 씁니다. 창을 넓히고 여백을 줄여, 두
   단추를 나란히 두고 고를 것을 두 칸씩 둡니다. `short:`와 겹치는 높이에서는 `on-side:`가 이기고, 창 위의 여백을 더 줄입니다.
+- 붙는 막대: `bar-stays:`는 높이 480px(30rem) 이상인 화면입니다. 서비스 화면의 막대가 위에 붙는 때와 같습니다.
 - 큰 글자: `large-text:`는 화면 폭이 글자 크기의 17.5배보다 좁을 때(휴대폰에서 글자 설정을 크게 키운 화면)입니다. `data-spacing="steady"`를
   단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30), `rounded-sheet`(16px). 둥근
@@ -211,7 +212,11 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   `focus-on-inverse`·`focus-on-media`가 ring 색을 그 면 위 글자 색으로 바꿉니다. 화면 끝이나 창 테두리에 붙어 바깥 ring이 잘리는 면(창
   안에서 스크롤하는 본문)은 ring을 안쪽에 그리는 `focus-visible:focus-ring-inset`을 씁니다. 밑줄 하나로 그린 칸은 그 줄이 focus 색이 됩니다. 오류인 칸은
   focus도 빨간색 하나입니다(`focus-on-danger`, Owner 2026-12-29). 빨간 선과 파란 선을 함께 긋지 않습니다. 밑줄 칸은 오류인 동안 초점이 있어도 줄이 굵어지지 않습니다. 자리는 글자
-  커서가, 고르는 칸은 화살표 색이 알려 줍니다. 진짜 칸이 안 보이는 인증 코드는 적을 자리에 커서를 그립니다. focus를 가리는 overflow·sticky 배치를 두지 않습니다.
+  커서가, 고르는 칸은 화살표 색이 알려 줍니다. 진짜 칸이 안 보이는 인증 코드는 적을 자리에 커서를 그립니다. focus를 가리는 overflow 배치를 두지 않습니다. 위에
+  붙는 막대를 두면 그 높이만큼 page의 `scroll-padding`을 주어 옮긴 focus가 막대 아래에 서게 하고, 막대 안의 link에는 같은 크기의 음수
+  `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
+  걸칠 수 있고, 여러 줄 칸은 어느 browser나 글을 쓸 줄만 옮겨 칸의 위쪽이 막대에 걸칠 수 있습니다. 완전히 가리지 않으므로 그대로 둡니다(Owner
+  2026-12-30).
 
 ### breakpoint와 reflow
 
