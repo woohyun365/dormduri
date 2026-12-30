@@ -15,22 +15,24 @@ export interface ListPlace {
 
 /**
  * Where the list beside a field opens: under it, or above it when the list does not fit under it and there is more
- * room above, and no taller than the room on that side.
+ * room above, and no taller than the room on that side. What the page's bar covers of the window's top is no room.
  */
 export function placeList({
   fieldTop,
   fieldBottom,
   viewportHeight,
   contentHeight,
+  coveredTop = 0,
 }: {
   fieldTop: number;
   fieldBottom: number;
   viewportHeight: number;
   contentHeight: number;
+  coveredTop?: number;
 }): ListPlace {
   const wanted = Math.min(contentHeight, LIST_MAX_HEIGHT);
   const below = viewportHeight - fieldBottom - LIST_MARGIN;
-  const roomAbove = fieldTop - LIST_MARGIN;
+  const roomAbove = fieldTop - coveredTop - LIST_MARGIN;
   const above = below < wanted && roomAbove > below;
   return {
     above,

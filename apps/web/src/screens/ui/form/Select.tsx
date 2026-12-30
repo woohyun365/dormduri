@@ -16,6 +16,7 @@ import {
   type Ref,
   type RefObject,
 } from 'react';
+import { barRoom } from '../frame/barRoom';
 import { ModalLayer, useBackDismiss } from '../overlay';
 import type { Choice } from './ChoiceGroup';
 import { FieldError } from './FieldError';
@@ -322,6 +323,7 @@ function SelectList<Value extends string>({
         fieldBottom: box.bottom,
         viewportHeight: window.innerHeight,
         contentHeight: element.scrollHeight + edges,
+        coveredTop: barRoom(),
       });
       setPlace((current) =>
         current?.above === next.above && current.maxHeight === next.maxHeight ? current : next,

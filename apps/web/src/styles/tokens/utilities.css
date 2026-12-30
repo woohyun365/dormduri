@@ -345,6 +345,37 @@
   }
 }
 
+/* The bar on top of the service's pages (screens/ui/frame/ServiceBar.tsx) stays at the top of the screen while the page
+   scrolls under it (Owner 2026-12-30), on a screen of 30rem (480px) or more in height. */
+@custom-variant bar-stays (@media screen and (min-height: 30rem));
+
+/* Over the notice of a poor connection (z-50), as the bar holds the window of its bell. */
+@utility service-bar {
+  @variant bar-stays {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+
+    /* The room kept under the bar (below) is not for what stands in the bar: its links would move the page on focus. */
+    & :is(a, button):not([role='dialog'] *) {
+      scroll-margin-top: --spacing(-16);
+    }
+  }
+}
+
+/* Whatever the page is moved to (the focus, an address with #, scrollIntoView) comes to stand under the bar, with room for a
+   focus ring. The one place for it: a part adds only the gap it wants of its own. */
+:root:has(.service-bar) {
+  @variant bar-stays {
+    scroll-padding-top: --spacing(16);
+
+    /* The bar keeps its size there (data-spacing="steady"), and so does its room. */
+    @variant large-text {
+      scroll-padding-top: 64px;
+    }
+  }
+}
+
 /* The tallest a window under the service bar gets: it hangs from the bar's end and leaves a little room below. */
 @utility max-h-bar-window {
   max-height: calc(100dvh - --spacing(22));
@@ -558,6 +589,17 @@
 
 ::view-transition {
   pointer-events: none;
+}
+
+/* The picture of the main part lies over the whole page, so it is cut where the service's bar stays (service-bar). */
+:root:has(.service-bar)::view-transition {
+  @variant bar-stays {
+    clip-path: inset(calc(--spacing(14) + 1px) 0 0);
+
+    @variant large-text {
+      clip-path: inset(57px 0 0);
+    }
+  }
 }
 
 ::view-transition-group(*),

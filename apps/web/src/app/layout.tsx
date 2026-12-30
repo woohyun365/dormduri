@@ -27,7 +27,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className={fontVariablesClassName}>
+    // The attribute has Next.js open a page at its top at once, past the smooth scroll of globals.css.
+    <html lang="ko" data-scroll-behavior="smooth" className={fontVariablesClassName}>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <NotificationFeedProvider>{children}</NotificationFeedProvider>
         <ConnectionWatch />
