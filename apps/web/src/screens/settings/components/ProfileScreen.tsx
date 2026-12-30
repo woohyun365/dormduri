@@ -36,7 +36,7 @@ export function ProfileScreen({
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={profileCopy.title}
     >
-      <LoadStatus status={phaseOf(account)} copy={profileCopy.load} onRetry={onRetry} />
+      <LoadStatus rowsStand status={phaseOf(account)} copy={profileCopy.load} onRetry={onRetry} />
       <div className="lg:pt-2">
         {profileSections(values).map((section) => (
           <PlainSection

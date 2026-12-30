@@ -169,12 +169,12 @@ describe('LoginPageClient', () => {
   it('shows the password-reset notice only for reset=success', () => {
     resetStatus = 'success';
     const { unmount } = render(<LoginPageClient />);
-    expect(screen.getByText(loginCopy.passwordResetComplete.title)).toBeInTheDocument();
+    expect(screen.getByText(loginCopy.passwordResetComplete.description)).toBeInTheDocument();
     unmount();
 
     resetStatus = 'unknown';
     render(<LoginPageClient />);
-    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
+    expect(screen.queryByText(loginCopy.passwordResetComplete.description)).toBeNull();
   });
 
   it('checks empty fields on submit, moves focus to the first and does not call login', async () => {

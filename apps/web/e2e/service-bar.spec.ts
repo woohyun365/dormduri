@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { blocksCopy } from '@/screens/safety/model/safetyCopy';
 import { faqQuestionPath, inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
 
@@ -145,3 +146,46 @@ for (const [name, query] of [
     await expectUnderBar(page, last);
   });
 }
+
+// The bar and the notice of what is done have the same z-index, so the later one in the document is on top.
+test('내린 화면에서 끝났다는 안내가 붙어 있는 막대 위에 보이고 눌러 치울 수 있다', async ({
+  page,
+}) => {
+  await page.route('**/api/blocks*', (route) =>
+    route.fulfill({
+      json: {
+        items: Array.from({ length: 20 }, (_, index) => ({
+          id: `b${index}`,
+          blockedUserId: `u${index}`,
+          blockedAt: at,
+          note: null,
+          visibility: 'VISIBLE',
+          displayName: `룸메${index}`,
+        })),
+        pageInfo: { hasNextPage: false, nextCursor: null },
+        emptyState: null,
+        serverTime: at,
+      },
+    }),
+  );
+  await page.route('**/api/blocks/u19', (route) =>
+    route.fulfill({ json: { deleted: true, listMetadata: { serverTime: at } } }),
+  );
+  await page.goto(servicePaths.blocks);
+  await page.getByRole('button', { name: /룸메19$/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: blocksCopy.unblock }).click();
+  const words = blocksCopy.unblocked('룸메19');
+  await expect(page.getByRole('status').filter({ hasText: words })).toHaveCount(1);
+  await scrollTo(page, 300);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+
+  const notice = page.getByText(words).filter({ visible: true }).last();
+  const pill = (await notice.boundingBox())!;
+  const bar = (await page.locator('header').first().boundingBox())!;
+  // They stand over each other here, or the check sees nothing.
+  expect(bar.y).toBe(0);
+  expect(pill.y).toBeLessThan(bar.height);
+  // By itself it goes only after five seconds.
+  await page.mouse.click(pill.x + pill.width / 2, Math.min(pill.y + pill.height, bar.height) - 2);
+  await expect(notice).toBeHidden({ timeout: 1_500 });
+});

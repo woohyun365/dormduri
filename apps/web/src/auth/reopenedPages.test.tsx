@@ -8,6 +8,7 @@ import { accountApi, authApi } from '@/auth/api';
 import { cutSessionCheck } from '@/auth/api/session-check';
 import { dropMemory } from '@/auth/pageMemory';
 import AccountDevicesPageClient from '@/auth/flows/account-devices/AccountDevicesPageClient';
+import { expectDone } from '@/done/test-support/expectDone';
 import NoticeDetailPageClient from '@/notices/NoticeDetailPageClient';
 import NoticesPageClient from '@/notices/NoticesPageClient';
 import type { NotificationFeed } from '@/notifications/feed/notificationFeed';
@@ -1028,7 +1029,7 @@ describe('a block taken off under a failure', () => {
     const answer = await unblockingFirst(['a', 'b'], null);
     bff.instead(LIST, () => blocks(['b']));
     answer();
-    expect(await screen.findByText(blocksCopy.unblocked('회원 a'))).toBeVisible();
+    await expectDone(blocksCopy.unblocked('회원 a'));
     await waitFor(() => expect(screen.queryByText(failure)).toBeNull());
     expect(shows('회원 b')).toBe(true);
   });
@@ -1046,7 +1047,7 @@ describe('a block taken off under a failure', () => {
     answer();
     await settle();
     await settle();
-    expect(shows(blocksCopy.unblocked('회원 a'))).toBe(true);
+    await expectDone(blocksCopy.unblocked('회원 a'));
     expect(blanks()).toEqual([]);
     read.resolve();
     await waitFor(() => expect(shows('회원 b')).toBe(true));

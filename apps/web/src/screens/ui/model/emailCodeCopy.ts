@@ -14,6 +14,7 @@ export const emailCodeCopy = {
   codeLabel: '인증 코드',
   codePlaceholder: `${EMAIL_CODE_LENGTH}자리 인증 코드`,
   resend: '재전송',
+  requestedAgain: '새 인증 코드를 요청했어요',
   // Why the resend button holds, for a screen reader; the button shows the time left.
   resendWait: (time: string) => `${time} 뒤에 다시 보낼 수 있어요.`,
   verify: '인증 확인',
@@ -44,10 +45,6 @@ export const emailCodeCopy = {
     'attempts-exhausted': {
       title: '인증 코드를 다시 받아 주세요',
       detail: '새 코드로 다시 인증해 주세요.',
-    },
-    'requested-again': {
-      title: '새 인증 코드를 요청했어요',
-      detail: null,
     },
   } satisfies Record<EmailCodeNotice, { title: string; detail: string | null }>,
 } as const;

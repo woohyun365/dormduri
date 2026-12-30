@@ -1,7 +1,6 @@
 'use client';
 
 import type { SupportTicketCategory } from '@repo/shared/support';
-import { CircleHelp, SearchX } from 'lucide-react';
 import { useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
@@ -113,8 +112,7 @@ export function SupportHomeScreen({
               </p>
               {shown.length === 0 ? (
                 <EmptyState
-                  plain
-                  icon={searching ? SearchX : CircleHelp}
+                  picture={searching ? 'magnifier' : 'tray'}
                   title={empty.title}
                   description={empty.detail}
                 />

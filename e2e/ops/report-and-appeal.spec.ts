@@ -98,7 +98,9 @@ test('a report ends in a warning, and the warned member appeals it', async ({
   await receiver.getByLabel(inquiryFormCopy.subject, { exact: true }).fill(APPEAL.subject);
   await receiver.getByLabel(inquiryFormCopy.body, { exact: true }).fill(APPEAL.body);
   await receiver.getByRole('button', { name: inquiryFormCopy.appealSubmit, exact: true }).click();
-  await expect(receiver.getByText(inquiryDetailCopy.appealSent)).toBeVisible();
+  await expect(
+    receiver.getByRole('status').filter({ hasText: inquiryDetailCopy.sent.appeal }),
+  ).toBeVisible();
   const appealId = new URL(receiver.url()).pathname.split('/').at(-1)!;
 
   await decideAppeal(operator, appealId, 'UPHELD', ANSWER);

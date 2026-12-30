@@ -34,7 +34,7 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
   보이고, 회원 모두가 여는 화면은 보통 틀로 시작합니다.
 - 정지된 회원의 탈퇴는 요청입니다(IE-R8). 화면은 개인정보 요청 문의를 하나 만들고 그 문의를 엽니다. 계정을 바로 지우지 않습니다.
 - 차단 관리는 20개씩 읽고, 줄마다 '차단 해제' 단추를 둡니다. 누르면 창이 적어 둔 이유와 함께 해제할지 묻습니다. 적지 않았으면 이유 줄이 없습니다(Owner 2026-12-29).
-  해제는 한 번에 하나만 합니다. 그동안 창은 열린 채 단추와 Esc를 받지 않고, 끝나면 닫힙니다. 결과는 목록 위에 남습니다.
+  해제는 한 번에 하나만 합니다. 그동안 창은 열린 채 단추와 Esc를 받지 않고, 끝나면 닫힙니다. 해제했다는 말은 알약이 하고, 하지 못했다는 말은 목록 위에 남습니다.
   더 이상 볼 수 없는 회원은 이름 없이 남습니다.
 
 ## 화면
@@ -44,7 +44,7 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 | `components/RecordsScreen.tsx`           | 기록: 진행 중인 것, 시즌마다 한 줄로 접은 지난 기록                       |
 | `components/ReportDetailScreen.tsx`      | 신고 하나: 단계, 결과, 이의, 내가 보낸 내용                               |
 | `components/MeasureDetailScreen.tsx`     | 조치 하나: 기간, 사유, 근거, 이의                                         |
-| `components/BlocksScreen.tsx`            | 차단 목록: 줄마다 해제, 확인 창, 결과                                     |
+| `components/BlocksScreen.tsx`            | 차단 목록: 줄마다 해제, 확인 창, 실패                                     |
 | `components/RestrictedScreen.tsx`        | 정지 안내: 조치 내용, 이의 신청, 지금 할 수 있는 일                       |
 | `components/WithdrawalRequestScreen.tsx` | 정지된 회원의 탈퇴 요청: 확인할 내용, 동의, 보내기                        |
 | `components/RecordParts.tsx`             | 두 상세의 칸(이름과 값, 이의 신청), '찾을 수 없음'                        |
@@ -53,7 +53,7 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 | `model/recordNames.ts`                   | 기록의 줄과 상세의 제목, 그 아래 한 줄                                    |
 | `model/seasonRecords.ts`                 | 시즌 줄, 두 목록을 한 순서로 합치기, 다음에 읽을 목록 고르기              |
 
-- 해제로 누른 단추가 사라지면 초점은 결과 알림으로 가고, 창을 닫으면 그 단추로 돌아옵니다.
+- 해제하면 알약이 알리고 초점은 화면 제목으로, 실패하면 그 이유로 갑니다. 창을 닫으면 누른 단추로 돌아옵니다.
 
 ## controller
 

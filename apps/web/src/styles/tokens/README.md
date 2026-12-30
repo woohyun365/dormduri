@@ -64,7 +64,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 옅은 글자    | `fg-subtle`, `fg-subtle-large`                                     | 입력 안내처럼 없어도 되는 글자. `-large`는 24px(`title-2`)부터의 글자와 글자 옆 작은 그림에만 씁니다 |
 | 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                                                |
 | 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                        | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                                           |
-| 옅은 control | `control-fill`                                                     | 선 없이 면으로 그리는 입력 칸과 회색 단추(회원 화면)                                                 |
+| 옅은 control | `control-fill`, `control-fill-floating`                            | 선 없이 면으로 그리는 입력 칸과 회색 단추(회원 화면), 창 안의 같은 면                                |
 | 알림         | `unread-weak`, `mark-<뜻>`, `fg-on-mark-positive`                  | 안 읽은 알림의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자                                         |
 | 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                                              |
 | 떠 있는 안내 | `layer-notice`                                                     | 어느 화면 위에나 뜨는 연결 안내의 면                                                                 |
@@ -84,6 +84,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
 - `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림, 설정과 그 아래 화면, 도착, 재동의, 이용 제한, 없는 주소)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
 - `layer-bubble`은 라이트에서 흰색이고 어두운 화면에서 아래 층보다 밝습니다(Owner 2026-12-29).
+- 창과 펼친 목록(`layer-floating`) 안의 회색 면은 `control-fill-floating`입니다. 어두운 화면에서 `control-fill`은 창보다 어두워 구멍처럼 보입니다(Owner 2026-12-29). 창의 상자에 `on-floating`을
+  걸면 그 안의 `bg-control-fill`이 이 값이 되므로 부품은 class를 바꾸지 않습니다.
 - `layer-notice`는 어두운 화면에서 아래 층보다 밝습니다. 그 위 글자는 `fg-on-inverse`와 `fg-on-inverse-muted`입니다.
 - `mark-<뜻>`은 알림 종류의 원 바탕이고 그림을 받치는 장식입니다. 문의 `inquiry`, 신고 `report`, 조치 `measure`, 풀림과 대화 `positive`, 닉네임·프로필
   `profile`입니다. 상태 역할의 옅은 면보다 진해 흰 바탕 위에서 원이 보입니다. 라이트의 안 읽은 줄 위에서는
@@ -92,8 +94,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   함께 바뀝니다.
 - 상태 역할은 인증 화면이 처음 보이며 더했습니다. `<상태>`는 막는 상태 `danger`(칸 오류·요청 실패), 막지 않는 주의 `caution`, 통과한
   확인 `positive`입니다. 글자·옅은 면·경계는 셋 모두, solid는 `danger`만 있습니다. 다른 상태의 solid가 필요한 화면이 대비 짝과
-  함께 더합니다. 신호등 채도를 피하고, 상태는 색만으로 전하지 않고 글·아이콘을 함께 둡니다. 예외는 주의·성공 알림 상자의 경계
-  (`caution-stroke`·`positive-stroke`)로, 한눈에 주의·완료로 읽히도록 선명한 색입니다(Owner 2026-12-12). `danger-solid`·`fg-on-danger`는
+  함께 더합니다. 신호등 채도를 피하고, 상태는 색만으로 전하지 않고 글·아이콘을 함께 둡니다. 알림 상자에는
+  경계가 없고 옅은 면과 그림으로 뜻을 전합니다(Owner 2026-12-29). `caution-stroke`·`positive-stroke`는 상태 표시(`StatusBadge`)의 경계입니다. `danger-solid`·`fg-on-danger`는
   두 문맥에서 같습니다.
 - OS 색 설정 따름: 인증·계정·설정·내 정보·고객센터·공지 화면 root는 `data-palette="auto"`와 `scheme-light-dark`(`color-scheme: light dark`)를 겁니다. CSS
   media 조건이라 script 없이 첫 그림부터 설정을 따르고, native control(select·scrollbar)도 같은 판입니다. auto는 page root와, page 밖 root layout에
@@ -120,6 +122,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-neutral`, `fg-muted`, `fg-quiet`             | `control-fill`                    | 4.5:1 |
 | `fg-subtle`                                      | `control-fill`                    | 4.5:1 |
 | `stroke-focus`, `danger-stroke`                  | `control-fill`                    | 3:1   |
+| `fg-neutral`, `fg-muted`, `fg-quiet`             | `control-fill-floating`           | 4.5:1 |
+| `fg-danger`                                      | `control-fill-floating`           | 4.5:1 |
+| `stroke-focus`                                   | `control-fill-floating`           | 3:1   |
 | `stroke-focus`                                   | 네 층                             | 3:1   |
 | `brand-stroke`                                   | `unread-weak`                     | 3:1   |
 | `stroke-neutral`, `brand-stroke`                 | `layer-default`, `layer-basement` | 3:1   |
@@ -128,8 +133,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-on-danger`                                   | `danger-solid`                    | 4.5:1 |
 | `<상태>-stroke`                                  | `layer-default`, `layer-basement` | 3:1   |
 
-- `stroke-subtle`은 장식 구분선이라 기준이 없습니다. 선으로 그리는 control의 경계에는 `stroke-neutral`을 씁니다. 흰 바탕(`layer-plain`) 위에서는
-  입력 칸(Owner 2026-12-29)과 회색 단추(`tallQuietButton`, Owner 2026-12-28)를 선 대신 `control-fill` 면으로 그릴 수 있습니다. 면과 바탕의
+- `stroke-subtle`은 장식 구분선이라 기준이 없습니다. 선으로 그리는 control의 경계에는 `stroke-neutral`을 씁니다. 흰 바탕(`layer-plain`) 위의
+  입력 칸은 선 대신 `control-fill` 면으로 그릴 수 있고(Owner 2026-12-29), 주 행동 곁의 단추는 모두 선 없이 그 면입니다(Owner 2026-12-29). 면과 바탕의
   밝기 차이는 3:1보다 작으므로 칸은 위에 늘 보이는 이름표가, 단추는 그 글자가 자리와 뜻을 전합니다. focus에는 `stroke-focus`, 칸의 오류에는
   `danger-stroke` 선을 보입니다. 이름표를 숨기는 칸은 선을 둡니다.
 - 그림·그라디언트·opacity·filter 위 글자는 axe가 판정하지 못하거나(incomplete) 잘못 판정합니다. 글자만 투명하게 한 캡처에서 글자
@@ -161,8 +166,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   파일 수와 무관합니다.
 - 회원 화면의 굵기(Owner 2026-12-29): 600은 딸린 글이나 칸을 이끄는 이름과, 줄에서 먼저 읽히는 짧은 말입니다(둘째 줄이 있는 목록의 제목, 구역
   이름, 칸 이름, 줄 끝의 값, 상태 말(`StatusWord`)과 종류 말, 말풍선 위 이름, 작은 단추(`secondaryButton`), 고르는 조각). 700은 스스로 제목이거나 지금 고른 것,
-  큰 단추(`tall*Button`)입니다(`title-*` 제목, 제목으로만 읽는 공지 목록의 제목, 펼친 질문, 고른 메뉴와 탭). 한 줄짜리 줄의 이름과 닫힌 질문, 그 밖의 큰
-  단추(`primaryButton`·`dangerButton`·`secondaryAnswer`)는 500입니다. 본문과 설명은 400입니다.
+  큰 단추(`tall*Button`)입니다(`title-*` 제목, 제목으로만 읽는 공지 목록의 제목, 펼친 질문, 고른 메뉴와 탭). 한 줄짜리 줄의 이름과 닫힌 질문, `dangerButton`은
+  500입니다. 본문과 설명은 400입니다.
 - 고르지 않은 것의 굵기는 자리마다 다릅니다. 고객센터의 메뉴(`ActivityMenu`)와 탭(`tabLine`)은 500, 설정의 왼쪽 메뉴(`AccountMenu`)는 400입니다. 고객센터 왼쪽의 질문
   주제(`CategoryNav`)는 고른 것도 600이고 색으로 구분합니다. 여기에 적지 않은 자리의 굵기는 그 부품의 class가 정합니다.
 - 인증 화면은 묻는 것 하나가 크게 서서 위의 줄 이름 규칙과 다릅니다. 고르는 줄(`ChoiceRows`, `Select look="row"`), 혼자 서는 글자 link(`textLink`)와 지킨 비밀번호
@@ -185,7 +190,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   inset 가운데 큰 값), 아래 끝에 `pb-safe-area`(home indicator 자리)를 씁니다. `env()`는 token 값이 될 수 없어 `utilities.css`의
   `@utility`로 둡니다. cover가 아니면 inset이 0이라 `px-gutter`와 같습니다.
 - 폭: `max-w-page`(1152px)는 page 본문, `max-w-content`(1080px)는 랜딩 section 안 내용, `max-w-reading`(640px)은 회원 화면의 한 열과 긴 글 읽기 폭입니다. 랜딩의 글과 질문 칸은 `max-w-180`(720px)입니다.
-- 화면 위 창의 높이: `max-h-window`는 화면의 90%(md 이상 85%)이고 창이 서는 층의 남은 자리보다 크지 않습니다. 더 긴 내용은 창 안에서
+- 화면 위 창의 높이: `max-h-window`는 화면의 85%이고 창이 서는 층의 남은 자리보다 크지 않습니다. 글을 읽는 창이
+  md부터 씁니다. 고르는 창(612px)과 중요 공지 창(640px, `notice-window-height`)은 화면 높이에서 96px을 뺀 값도 넘지 않습니다(Owner 2026-12-29). 더 긴 내용은 창 안에서
   스크롤합니다. 상단 막대 아래에 매달린 창(종의 최근 알림)은 막대와 아래 여백을 뺀 `max-h-bar-window`입니다. `dvh`와 `min()`은 token 값이 될 수
   없어 둘 다 `utilities.css`의 `@utility`로 둡니다.
 - 낮은 화면: `short:`는 높이 320px 이하(400% 확대한 화면, 작은 휴대폰을 눕힌 화면)입니다. 화면 위 창의 여백과 머리줄을 줄이는 데만 씁니다.
@@ -197,7 +203,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 붙는 막대: `bar-stays:`는 높이 480px(30rem) 이상인 화면입니다. 서비스 화면의 막대가 위에 붙는 때와 같습니다.
 - 큰 글자: `large-text:`는 화면 폭이 글자 크기의 17.5배보다 좁을 때(휴대폰에서 글자 설정을 크게 키운 화면)입니다. `data-spacing="steady"`를
   단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
-- radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30), `rounded-sheet`(16px). 둥근
+- radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30),
+  `rounded-sheet`(16px), 화면 가운데에 서는 창의 `rounded-window`(24px, Owner 2026-12-29). 둥근
   pill은 `rounded-full`입니다. 한 줄이면 알약이고 늘어나면 모서리만 둥근 추가 문의 칸은 `rounded-composer`(누르는 칸 높이의 절반)입니다.
 - 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.

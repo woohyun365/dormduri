@@ -3,6 +3,7 @@ import { createRootMetadata } from './metadata';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { Toaster } from 'sonner';
 import { ConnectionWatch } from '@/connection/ConnectionWatch';
+import { DoneWatch } from '@/done/DoneWatch';
 import { NotificationFeedProvider } from '@/notifications/NotificationFeedProvider';
 import { WebVitalsReporter } from '@/observability/web-vitals/WebVitalsReporter';
 import { fontVariablesClassName } from '@/styles/fonts';
@@ -32,6 +33,7 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <NotificationFeedProvider>{children}</NotificationFeedProvider>
         <ConnectionWatch />
+        <DoneWatch />
         <Toaster position="top-center" richColors closeButton duration={3000} />
         {process.env.NODE_ENV !== 'production' ? <WebVitalsReporter /> : null}
       </body>

@@ -58,28 +58,6 @@ function renderScreen(props: Partial<DevicesScreenProps> = {}) {
   return { ...view, ...handlers };
 }
 
-// The same screen with other props, for a rerender.
-function screenWith(props: Partial<DevicesScreenProps>) {
-  return (
-    <DevicesScreen
-      list={{ status: 'ready', devices }}
-      now={new Date('2026-12-10T03:00:00Z')}
-      confirming={null}
-      ending={null}
-      othersQuestion="closed"
-      notice={null}
-      focus={null}
-      onAsk={vi.fn()}
-      onCancel={vi.fn()}
-      onConfirm={vi.fn()}
-      onRetry={vi.fn()}
-      onAskOthers={vi.fn()}
-      onConfirmOthers={vi.fn()}
-      {...props}
-    />
-  );
-}
-
 const rows = () =>
   within(screen.getByRole('list', { name: devicesCopy.listName })).getAllByRole('listitem');
 
@@ -106,7 +84,7 @@ describe('DevicesScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks in the row before ending another device, with the focus on its cancel button', () => {
+  it('asks in a window before ending another device, with the focus on its cancel button', () => {
     const { onAsk, onConfirm, onCancel, rerender } = renderScreen();
     fireEvent.click(screen.getByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` }));
     expect(onAsk).toHaveBeenCalledWith('safari');
@@ -128,7 +106,7 @@ describe('DevicesScreen', () => {
         onConfirmOthers={vi.fn()}
       />,
     );
-    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
+    const question = screen.getByRole('alertdialog', { name: devicesCopy.confirmTitle });
     expect(question).toHaveTextContent(devicesCopy.confirmBody('Safari · iOS'));
     expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
     fireEvent.click(within(question).getByRole('button', { name: devicesCopy.logout }));
@@ -139,7 +117,7 @@ describe('DevicesScreen', () => {
 
   it('takes no second press while the logout runs', () => {
     const { onConfirm } = renderScreen({ confirming: 'safari', ending: 'safari' });
-    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
+    const question = screen.getByRole('alertdialog', { name: devicesCopy.confirmTitle });
     const logout = within(question).getByRole('button', { name: devicesCopy.logout });
 
     expect(logout).toHaveAttribute('aria-disabled', 'true');
@@ -151,11 +129,7 @@ describe('DevicesScreen', () => {
     );
   });
 
-  it('says which device logged out, or that it was gone already, or that it failed', () => {
-    renderScreen({ notice: { kind: 'ended', device: 'Safari · iOS' } });
-    expect(screen.getByText(devicesCopy.loggedOut('Safari · iOS'))).toBeInTheDocument();
-    cleanup();
-
+  it('says over the list that a device was gone already, or that its logout failed', () => {
     renderScreen({ notice: { kind: 'gone' } });
     expect(screen.getByText(devicesCopy.gone)).toBeInTheDocument();
     cleanup();
@@ -204,8 +178,7 @@ describe('DevicesScreen', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: devicesCopy.logoutOthers })).toBeNull();
-    const question = screen.getByRole('group', { name: devicesCopy.othersConfirmTitle });
+    const question = screen.getByRole('alertdialog', { name: devicesCopy.othersConfirmTitle });
     expect(question).toHaveTextContent(devicesCopy.othersConfirmBody(2));
     expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
     fireEvent.click(within(question).getByRole('button', { name: devicesCopy.othersConfirm }));
@@ -215,14 +188,16 @@ describe('DevicesScreen', () => {
   });
 
   it('brings the focus back to the button when the question about every other device closes', () => {
-    const { rerender } = renderScreen({ othersQuestion: 'asking' });
-    rerender(
+    const { rerender } = renderScreen();
+    // The window gives the focus back to what had it when it opened.
+    screen.getByRole('button', { name: devicesCopy.logoutOthers }).focus();
+    const others = (othersQuestion: 'asking' | 'closed') => (
       <DevicesScreen
         list={{ status: 'ready', devices }}
         now={new Date('2026-12-10T03:00:00Z')}
         confirming={null}
         ending={null}
-        othersQuestion="closed"
+        othersQuestion={othersQuestion}
         notice={null}
         focus={null}
         onAsk={vi.fn()}
@@ -231,15 +206,18 @@ describe('DevicesScreen', () => {
         onRetry={vi.fn()}
         onAskOthers={vi.fn()}
         onConfirmOthers={vi.fn()}
-      />,
+      />
     );
+    rerender(others('asking'));
+    expect(screen.getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
+    rerender(others('closed'));
 
     expect(screen.getByRole('button', { name: devicesCopy.logoutOthers })).toHaveFocus();
   });
 
   it('takes no second press while every other device logs out', () => {
     const { onConfirmOthers, onCancel } = renderScreen({ othersQuestion: 'ending' });
-    const question = screen.getByRole('group', { name: devicesCopy.othersConfirmTitle });
+    const question = screen.getByRole('alertdialog', { name: devicesCopy.othersConfirmTitle });
     const confirm = within(question).getByRole('button', { name: devicesCopy.othersConfirm });
     const cancel = within(question).getByRole('button', { name: devicesCopy.cancel });
 
@@ -251,38 +229,12 @@ describe('DevicesScreen', () => {
     expect(screen.getByText(devicesCopy.loggingOutOthers)).toHaveAttribute('role', 'status');
   });
 
-  it('says how many other devices logged out, or that none was left', () => {
+  it('says over the list that no other device was left to log out', () => {
     renderScreen({
       list: { status: 'ready', devices: devices.filter((d) => d.current) },
-      notice: { kind: 'ended-others', count: 2 },
-    });
-    expect(screen.getByRole('status')).toHaveTextContent(devicesCopy.loggedOutOthers(2));
-    cleanup();
-
-    renderScreen({
-      list: { status: 'ready', devices: devices.filter((d) => d.current) },
-      notice: { kind: 'ended-others', count: 0 },
+      notice: { kind: 'none' },
     });
     expect(screen.getByRole('status')).toHaveTextContent(devicesCopy.noOthers);
-  });
-
-  it('keeps the focus on the row question that opens as the question about every other device closes', () => {
-    const { rerender } = renderScreen({ othersQuestion: 'asking' });
-
-    rerender(screenWith({ confirming: 'safari', othersQuestion: 'closed' }));
-
-    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
-    expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
-  });
-
-  it('keeps the focus on the question of a row above that opens as the question of a row below closes', () => {
-    const { rerender } = renderScreen({ confirming: 'unknown' });
-
-    rerender(screenWith({ confirming: 'safari' }));
-
-    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
-    expect(question).toHaveTextContent(devicesCopy.confirmBody('Safari · iOS'));
-    expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
   });
 
   it('shows the other logout taking no press while one logout runs', () => {

@@ -1,6 +1,5 @@
 'use client';
 
-import { Inbox } from 'lucide-react';
 import Link from 'next/link';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { secondaryButton, tallPrimaryButton } from '@/screens/ui/controls/buttons';
@@ -55,8 +54,7 @@ export function InquiriesScreen({
       </LoadStatus>
       {inquiries.status !== 'ready' ? null : inquiries.value.rows.length === 0 ? (
         <EmptyState
-          plain
-          icon={Inbox}
+          picture="envelope"
           title={supportCopy.mineEmpty.title}
           description={supportCopy.mineEmpty.detail}
           action={

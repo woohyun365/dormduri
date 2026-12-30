@@ -485,6 +485,13 @@ describe('contrast pairs', () => {
       'control-fill',
       3,
     ]),
+    // The same face inside a window: the words of its buttons and head, the kind of a critical notice, and the focus.
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-danger'].map((fg): [string, string, number] => [
+      fg,
+      'control-fill-floating',
+      4.5,
+    ]),
+    ['stroke-focus', 'control-fill-floating', 3],
     // Status roles: their text on every layer and on their own faint surface, body text on that surface,
     // the text on the danger fill, and the edges (an invalid field, a caution or success notice) against the page.
     ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
@@ -517,7 +524,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(79);
+    expect(pairs).toHaveLength(84);
   });
 
   it('computes the WCAG contrast ratio', () => {

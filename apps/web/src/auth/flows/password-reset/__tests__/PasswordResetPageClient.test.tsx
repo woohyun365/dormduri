@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lastDone } from '@/done/doneNotice';
 import {
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_RESET_RESTART_REQUIRED_CODE,
@@ -158,7 +159,8 @@ describe('PasswordResetPageClient', () => {
       act(() => void vi.advanceTimersByTime(CODE_RESEND_WAIT_SECONDS * 1000));
       await press(codeStepCopy.resend);
       expect(mockSendCode).toHaveBeenCalledTimes(2);
-      expect(screen.getByText(emailCodeCopy.notice['requested-again'].title)).toBeInTheDocument();
+      expect(lastDone()?.words).toBe(emailCodeCopy.requestedAgain);
+      expect(field(emailCodeCopy.codeLabel)).toHaveFocus();
     });
 
     it('counts down the time the service asks to wait on the button', async () => {

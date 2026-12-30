@@ -106,26 +106,50 @@ for (const id of STORIES) {
   });
 }
 
-// The list a phone opens from the bottom is a window over the screen too: the same part of the screen, its title and
-// close button in view.
-for (const viewport of [{ width: 390, height: 844 }, { width: 390, height: 480 }, ENLARGED]) {
+// The list a phone opens is a window in the middle of the screen (Owner 2026-12-29): its title and close button stay in view
+// and only the choices scroll. While more follow the last row fades; at the end the last choice is whole and nothing fades.
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 390, height: 480 },
+  { width: 667, height: 331 },
+  ENLARGED,
+]) {
   const size = `${viewport.width}×${viewport.height}`;
 
-  test(`the select sheet stays within the window's height at ${size}`, async ({ page }) => {
+  test(`the select window stays within the screen and shows its last choice at ${size}`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
     await openStory(page, 'auth-components-select--dark');
     await page.getByRole('combobox').first().click();
     const dialog = page.getByRole('dialog', {
       name: pickerCopy.title(signupAcademicCopy.collegeLabel),
     });
-    const window = await dialog.locator('> *').boundingBox();
-    expect(window!.height).toBeLessThanOrEqual(viewport.height * 0.9 + 1);
+    const window = (await dialog.locator('> *').boundingBox())!;
+    expect(window.height).toBeLessThanOrEqual(viewport.height * 0.9 + 1);
+    expect(Math.abs(window.x * 2 + window.width - viewport.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(window.y * 2 + window.height - viewport.height)).toBeLessThanOrEqual(2);
     await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByRole('button')).toBeInViewport({ ratio: 1 });
     const list = dialog.getByRole('listbox');
+    const fade = () => list.evaluate((element) => getComputedStyle(element).maskImage);
     expect(
       await list.evaluate((element) => element.scrollHeight - element.clientHeight),
     ).toBeGreaterThan(0);
     expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+    await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
+    expect(await fade()).not.toBe('none');
+
+    // By the keyboard and by scrolling alike.
+    const last = list.getByRole('option').last();
+    await page.keyboard.press('End');
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect.poll(fade).toBe('none');
+    await page.keyboard.press('Home');
+    await expect.poll(fade).not.toBe('none');
+    await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect.poll(fade).toBe('none');
+    await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
   });
 }

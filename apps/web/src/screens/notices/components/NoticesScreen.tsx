@@ -2,7 +2,6 @@
 
 import type { LegalRevisionNotice } from '@repo/legal-contract';
 import type { NoticeSeverity } from '@repo/shared/notices';
-import { Megaphone } from 'lucide-react';
 import Link from 'next/link';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
@@ -91,15 +90,13 @@ export function NoticesScreen({
             </MoreRows>
           ) : listed === null ? (
             <EmptyState
-              plain
-              icon={Megaphone}
+              picture="megaphone"
               title={noticesCopy.empty.title}
               description={noticesCopy.empty.detail}
             />
           ) : (
             <EmptyState
-              plain
-              icon={Megaphone}
+              picture="megaphone"
               title={noticesCopy.emptyKind.title}
               description={noticesCopy.emptyKind.detail}
               action={

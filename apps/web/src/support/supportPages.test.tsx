@@ -6,6 +6,8 @@ import {
 } from '@repo/shared/support';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lastDone } from '@/done/doneNotice';
+import { expectDone } from '@/done/test-support/expectDone';
 import { useAuthSession } from '@/auth/hooks';
 import { supportCategoryLabels, supportCopy } from '@/screens/support/model/supportCopy';
 import { faqCategoryPath } from '@/screens/ui/model/servicePaths';
@@ -258,6 +260,13 @@ describe('writing an inquiry', () => {
       emailReplyConsent: false,
       sourceFaqArticleId: 'f1',
     });
+  });
+
+  it('says over the next page that it was sent, and a screen reader what comes next', async () => {
+    stubBff({ [CREATE]: [ok({ ticket: ticket('t1') })] });
+    render(<NewInquiryPageClient query={query} />);
+    fill();
+    await expectDone('문의를 보냈어요', '답변이 오면 알림으로 알려 드려요.');
   });
 
   it('keeps the address through the login and the reconsent', () => {
@@ -728,6 +737,7 @@ describe("a restricted member's inquiries", () => {
     fireEvent.click(button('문의 보내기'));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/support/inquiries/t1?sent=1'));
     expect(calls[0]?.body).toMatchObject({ category: 'PRIVACY_REQUEST' });
+    await expectDone('문의를 보냈어요');
   });
 
   it.each(['SUPPORT_TICKET_CATEGORY_RESTRICTED', 'AUTH_ACCOUNT_RESTRICTED'])(
@@ -814,12 +824,14 @@ describe("a restricted member's inquiries", () => {
     },
   );
 
-  it('shows one inquiry with the answers and the restricted sent line', async () => {
+  it('shows one inquiry with the answers, and no sent line of a restricted member', async () => {
     stubBff({ [DETAIL]: [detail()] });
     render(<InquiryDetailPageClient id="t1" justSent />);
     expect(await screen.findByText('처음 글')).toBeVisible();
     expectRestrictedFrame();
-    expect(screen.getByText('문의를 보냈어요.')).toBeVisible();
+    // The notice came when it was sent; the address read again says nothing of it.
+    expect(lastDone()).toBeNull();
+    expect(screen.queryByText(/문의를 보냈어요/)).toBeNull();
     expect(screen.getByRole('textbox', { name: '추가 문의' })).toBeEnabled();
   });
 });

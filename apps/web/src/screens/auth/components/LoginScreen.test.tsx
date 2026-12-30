@@ -222,12 +222,10 @@ describe('LoginScreen', () => {
     const routeStatus = mapLoginRouteStatus('success');
     const { rerender } = render(<LoginScreen {...props({ routeStatus })} />);
 
-    const notice = screen
-      .getByText(loginCopy.passwordResetComplete.title)
-      .closest('[role="status"]');
-    expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.title);
-    expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.description);
-    expect(notice?.closest('form')).toBeInTheDocument();
+    // That it was changed is the notice's to say (src/done); what is left to do stands here.
+    const next = screen.getByText(loginCopy.passwordResetComplete.description);
+    expect(next.closest('form')).toBeInTheDocument();
+    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
 
     rerender(
       <LoginScreen
@@ -237,7 +235,7 @@ describe('LoginScreen', () => {
         })}
       />,
     );
-    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
+    expect(screen.queryByText(loginCopy.passwordResetComplete.description)).toBeNull();
   });
 
   // The server's first HTML is this screen before any script listens to it: a submit then would be the browser's

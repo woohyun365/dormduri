@@ -3,7 +3,7 @@
 import { type LegalDocumentResponse, type LegalPendingConsent } from '@repo/legal-contract';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
-import { Bar, LoadAnnouncement, Skeleton } from '@/screens/ui/feedback';
+import { Bar, LoadAnnouncement, LoadFailure, Skeleton } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { formStack } from '@/screens/ui/frame';
 import { pageTitleText } from '@/screens/ui/frame/pageTitleText';
@@ -180,20 +180,14 @@ export function ReconsentScreen({
                 <OwedPlaces line={(width) => <Bar className={width} />} />
               </Skeleton>
             ) : (
-              <div className={formStack}>
-                <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // The button goes away while the list loads; the title keeps the keyboard's place.
-                    titleRef.current?.focus();
-                    onRetry();
-                  }}
-                  className={tallPrimaryButton}
-                >
-                  {copy.loadFailed.retry}
-                </button>
-              </div>
+              <LoadFailure
+                copy={copy.loadFailed}
+                onRetry={() => {
+                  // The button goes away while the list loads; the title keeps the keyboard's place.
+                  titleRef.current?.focus();
+                  onRetry();
+                }}
+              />
             )}
           </div>
         </div>

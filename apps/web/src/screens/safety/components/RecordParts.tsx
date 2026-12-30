@@ -1,4 +1,4 @@
-import { Info, SearchX } from 'lucide-react';
+import { Info } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { secondaryButton, tallQuietButton } from '@/screens/ui/controls/buttons';
@@ -177,8 +177,6 @@ export function RecordMissing({
 }) {
   return (
     <EmptyState
-      plain
-      icon={SearchX}
       title={copy.title}
       description={copy.detail}
       action={

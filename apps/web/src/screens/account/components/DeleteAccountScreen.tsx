@@ -2,7 +2,7 @@
 
 import { accountDeletionReasonSchema, type AccountDeletionReason } from '@repo/account-contract';
 import { useEffect, useId, useRef } from 'react';
-import { dangerButton, secondaryAnswer, tallDangerButton } from '@/screens/ui/controls';
+import { tallDangerButton } from '@/screens/ui/controls';
 import {
   authRootProps,
   Callout,
@@ -65,7 +65,7 @@ const reasons = accountDeletionReasonSchema.options.map((value) => ({
   label: deleteCopy.reason.options[value],
 }));
 
-// Leaving the service (frame K): what the service does afterwards in its own voice (Owner 2026-12-09), then the
+// Leaving the service: what the service does afterwards in its own voice (Owner 2026-12-09), then the
 // password again and the danger button. A wrong password says so at the field. A member in the current season is told
 // in a box over the facts, one line each, why they cannot leave now and when they can; the field and the button are
 // off then (Owner 2026-12-09). The button asks once more in a window before anything is sent (Owner 2026-12-26), and
@@ -220,43 +220,20 @@ function DeleteConfirmDialog({
   onCancel: () => void;
 }) {
   const copy = deleteCopy.confirm;
-  const cancel = submitting ? () => undefined : onCancel;
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useBackDismiss(cancel);
+  useBackDismiss(submitting ? () => undefined : onCancel);
   return (
     <QuestionDialog
       title={copy.title}
       description={copy.detail}
-      onDismiss={cancel}
-      initialFocusRef={cancelRef}
-      childrenOff={submitting}
-      actions={
-        <>
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={cancel}
-            aria-disabled={submitting ? 'true' : undefined}
-            className={`${secondaryAnswer} on-side:min-h-target-primary on-side:flex-1 md:flex-1`}
-          >
-            {copy.cancel}
-          </button>
-          <button
-            type="button"
-            onClick={submitting ? undefined : onConfirm}
-            aria-disabled={submitting ? 'true' : undefined}
-            className={`${dangerButton} on-side:min-h-target-primary on-side:flex-1 md:flex-1`}
-          >
-            {copy.submit}
-          </button>
-          <p role="status" className="sr-only">
-            {submitting ? deleteCopy.submitting : ''}
-          </p>
-        </>
-      }
+      cancel={copy.cancel}
+      confirm={copy.submit}
+      danger
+      running={submitting ? deleteCopy.submitting : null}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
     >
       <ChoiceGroup
-        stacked
+        look="rows"
         label={deleteCopy.reason.label}
         readHint={deleteCopy.reason.clearHint}
         options={reasons}

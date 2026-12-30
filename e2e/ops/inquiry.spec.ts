@@ -70,7 +70,9 @@ test('an answered inquiry reaches the member in the open inbox, and after a lost
     (response) => new URL(response.url()).pathname === '/api/notifications/read-target',
   );
   await page.getByRole('button', { name: inquiryFormCopy.submit, exact: true }).click();
-  await expect(page.getByText(inquiryDetailCopy.sent)).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: inquiryDetailCopy.sent.inquiry }),
+  ).toBeVisible();
   expect((await seen).ok()).toBe(true);
   const inquiryId = new URL(page.url()).pathname.split('/').at(-1)!;
   await page.goto(servicePaths.inquiries);

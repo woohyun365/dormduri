@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { makeCurrentUser } from '@/test/current-user';
+import { expectDone } from '@/done/test-support/expectDone';
 import CorrectionPageClient from './CorrectionPageClient';
 import { offline, ok, refused, stubBff } from './test-support/memberPage';
 
@@ -101,7 +102,7 @@ describe('CorrectionPageClient', () => {
     expect(calls).toHaveLength(1);
     confirm('college');
 
-    expect(await screen.findByText('단과대를 정정했어요.')).toBeInTheDocument();
+    await expectDone('단과대를 정정했어요');
     expect(calls.at(-1)).toEqual({
       call: SAVE,
       body: { academicIdentity: { collegeCode: 'CHUNCHEON_NURSING', birthYear: 2004 } },
@@ -122,7 +123,7 @@ describe('CorrectionPageClient', () => {
     submit();
     confirm('birthYear');
 
-    expect(await screen.findByText('출생연도를 정정했어요.')).toBeInTheDocument();
+    await expectDone('출생연도를 정정했어요');
     expect(calls.at(-1)?.body).toEqual({
       academicIdentity: { collegeCode: 'CHUNCHEON_NURSING', birthYear: 2005 },
     });

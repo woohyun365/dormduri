@@ -3,12 +3,15 @@
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import { useRef, useState } from 'react';
 import { useFocusRequests } from '@/auth/hooks';
+import { sayDone } from '@/done/doneNotice';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   mapNicknameSaveRefusal,
   mePaths,
+  monthDay,
   nextNicknameChange,
   nicknameCheckOutcome,
+  nicknameCopy,
   nicknameLock,
   NicknameScreen,
   type NicknameCheck,
@@ -77,7 +80,9 @@ export default function NicknamePageClient() {
       const { currentUser } = answer.data;
       const changedAt = currentUser.displayIdentity.nicknameChangedAt ?? new Date().toISOString();
       setValues(currentUser);
-      setSubmit({ status: 'saved', nextChange: nextNicknameChange(changedAt) });
+      const nextChange = nextNicknameChange(changedAt);
+      setSubmit({ status: 'saved', nextChange });
+      sayDone(nicknameCopy.saved.title, nicknameCopy.saved.detail(monthDay(nextChange)));
       return;
     }
     if (answer && sendAway(answer)) return;

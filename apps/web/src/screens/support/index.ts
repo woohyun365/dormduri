@@ -24,6 +24,7 @@ export {
   type AddressQuery,
 } from './model/inquiryAddress';
 export { mapInquiryRefusal, toCreateRequest } from './model/inquiryForm';
+export { inquirySent } from './model/inquirySent';
 export { inquiryNews, toInquiryDetail, toInquiryRows } from './model/supportAnswers';
 export { appealDecisionCopy, supportStatusLabels } from './model/supportCopy';
 export {

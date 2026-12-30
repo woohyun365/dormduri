@@ -2,17 +2,11 @@
 
 import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import {
-  primaryButton,
-  secondaryAnswer,
-  tallPrimaryButton,
-  tallQuietButton,
-  UpLink,
-} from '@/screens/ui/controls';
+import { tallPrimaryButton, tallQuietButton, UpLink } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Select, type AuthPalette, type Choice } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
-import { BottomAction, ServicePage } from '@/screens/ui/frame';
+import { BottomAction, ServicePage, TitleFocus } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { pickerCopy } from '@/screens/ui/model/formCopy';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
@@ -113,7 +107,7 @@ export function CorrectionScreen({
       {member.status !== 'ready' ? null : submit.status === 'saved' ? (
         <>
           <StandingValue label={copy.current} value={member.value.current} />
-          <OutcomeCallout tone="positive" role="status" title={copy.saved} />
+          <TitleFocus />
           <UpLink href={mePaths.profile} className={`${tallQuietButton} w-full`}>
             {shared.backToProfile}
           </UpLink>
@@ -144,7 +138,7 @@ export function CorrectionScreen({
               label={copy.label}
               placeholder={copy.placeholder}
               unlisted={member.value.current}
-              sheetTitle={pickerCopy.title(copy.label)}
+              windowTitle={pickerCopy.title(copy.label)}
               closeLabel={pickerCopy.close}
               error={error ? copy[error] : undefined}
               options={options}
@@ -167,30 +161,11 @@ export function CorrectionScreen({
         <QuestionDialog
           title={copy.confirm.title}
           description={copy.confirm.detail(picked)}
-          onDismiss={saving ? () => undefined : onCancel}
-          actions={
-            <>
-              <button
-                type="button"
-                onClick={saving ? undefined : onCancel}
-                aria-disabled={saving ? 'true' : undefined}
-                className={`${secondaryAnswer} md:flex-1`}
-              >
-                {shared.cancel}
-              </button>
-              <button
-                type="button"
-                onClick={saving ? undefined : onConfirm}
-                aria-disabled={saving ? 'true' : undefined}
-                className={`${primaryButton} md:flex-1`}
-              >
-                {shared.submit}
-              </button>
-              <p role="status" className="sr-only">
-                {saving ? shared.saving : ''}
-              </p>
-            </>
-          }
+          cancel={shared.cancel}
+          confirm={shared.submit}
+          running={saving ? shared.saving : null}
+          onCancel={onCancel}
+          onConfirm={onConfirm}
         />
       ) : null}
     </ServicePage>

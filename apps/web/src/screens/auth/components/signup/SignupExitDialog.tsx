@@ -1,6 +1,5 @@
 'use client';
 
-import { dangerButton, secondaryAnswer } from '@/screens/ui/controls';
 import { signupExitCopy } from '../../model/signupCopy';
 import { QuestionDialog } from '@/screens/ui/overlay';
 
@@ -12,17 +11,11 @@ export function SignupExitDialog({ onStay, onLeave }: { onStay: () => void; onLe
     <QuestionDialog
       title={copy.title}
       description={copy.description}
-      onDismiss={onStay}
-      actions={
-        <>
-          <button type="button" onClick={onStay} className={`${secondaryAnswer} md:flex-1`}>
-            {copy.stay}
-          </button>
-          <button type="button" onClick={onLeave} className={`${dangerButton} md:flex-1`}>
-            {copy.leave}
-          </button>
-        </>
-      }
+      cancel={copy.stay}
+      confirm={copy.leave}
+      danger
+      onCancel={onStay}
+      onConfirm={onLeave}
     />
   );
 }

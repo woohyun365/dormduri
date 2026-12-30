@@ -86,7 +86,7 @@ export const nicknameCopy = {
     cancel: '취소',
   },
   saved: {
-    title: '닉네임을 바꿨어요.',
+    title: '닉네임을 바꿨어요',
     detail: (date: string) => `${date}부터 다시 바꿀 수 있어요.`,
   },
   backToProfile: '내 프로필로',
@@ -143,7 +143,7 @@ export const correctionCopy = {
       detail: (next: string) =>
         `'${next}'${withRo(next)} 정정하면 이번 학년도에는 다시 정정할 수 없어요.`,
     },
-    saved: '단과대를 정정했어요.',
+    saved: '단과대를 정정했어요',
   },
   birthYear: {
     title: '출생연도 정정',
@@ -158,7 +158,7 @@ export const correctionCopy = {
       detail: (next: string) =>
         `${next}으로 정정해요. 첫 시즌 등록 뒤에 다시 바꾸려면 고객센터에 문의해야 해요.`,
     },
-    saved: '출생연도를 정정했어요.',
+    saved: '출생연도를 정정했어요',
   },
   blocked: {
     CURRENT_SEASON_REGISTRATION_LOCK: {
@@ -209,8 +209,8 @@ export const recoveryEmailCopy = {
     inUse: '다른 계정에서 복구 이메일로 쓰고 있는 주소예요. 다른 주소를 적어 주세요.',
   },
   registered: {
-    saved: '복구 이메일을 등록했어요.',
-    replaced: '복구 이메일을 바꿨어요.',
+    saved: '복구 이메일을 등록했어요',
+    replaced: '복구 이메일을 바꿨어요',
     change: '다른 주소로 바꾸기',
     delete: '복구 이메일 지우기',
   },
@@ -228,7 +228,7 @@ export const recoveryEmailCopy = {
     deleting: '지우고 있어요.',
     failed: '지우지 못했어요. 다시 눌러 주세요.',
   },
-  deleted: '복구 이메일을 지웠어요.',
+  deleted: '복구 이메일을 지웠어요',
 } as const;
 
 // The service's own information: the version and the open source licenses the built service carries.

@@ -29,13 +29,13 @@ const show = (value: InquiryDetail, props: Props = {}) =>
   render(<InquiryDetailScreen inquiry={{ status: 'ready', value }} unreadCount={0} {...props} />);
 
 describe('InquiryDetailScreen', () => {
-  it('says when an appeal sent right now gets its result, and an inquiry that it was sent', () => {
+  it('says when an appeal sent right now gets its result, and how an inquiry gets its answer', () => {
     const { unmount } = show(appeal, { justSent: true });
-    expect(screen.getByText(copy.appealSent)).toBeVisible();
+    expect(screen.getByText(copy.next.appeal)).toBeVisible();
     unmount();
 
     show(inquiry, { justSent: true });
-    expect(screen.getByText(copy.sent)).toBeVisible();
+    expect(screen.getByText(copy.next.inquiry)).toBeVisible();
   });
 
   // support-communication.md SC-R8: the first message is the inquiry, and what came after it has a box of its own.
@@ -78,7 +78,7 @@ describe('InquiryDetailScreen', () => {
 
   it('drops the sent line once the inquiry moved on', () => {
     show({ ...inquiry, status: 'WAITING_USER' }, { justSent: true });
-    expect(screen.queryByText(copy.sent)).toBeNull();
+    expect(screen.queryByText(copy.next.inquiry)).toBeNull();
   });
 
   it('names the record an appeal is about with the way to it, and only its kind when it cannot be read', () => {

@@ -3,39 +3,39 @@ import type { ReactNode, Ref } from 'react';
 import { Skeleton, Spot, WordsBar } from '../feedback/Skeleton';
 
 // A notice box in the shadcn Alert shape: an icon, a title line, an optional second line.
-// What to press stands outside the box, never in it (Owner 2026-12-22). The tone is in the icon and, for danger, the title's color, never in color alone: each tone has its
-// own icon (danger a circled mark, caution a triangle, positive a check, info an i).
-// A caution or a success (positive) also has a bright edge with a faint halo of the same color, so it reads as
-// a caution or as done at a glance (Owner 2026-12-12): a changed password shows in this box above the form.
+// What to press stands outside the box, never in it (Owner 2026-12-22). It is a faint face without an edge or a halo (Owner
+// 2026-12-29, instead of the bright edge of 2026-12-12). The tone is in the icon and, for danger, the title's color, never
+// in color alone: each tone has its own icon (danger a circled mark, caution a triangle, positive a check, info an i).
+// That something is done is told by the notice at the top of the window instead (feedback/DoneNotice.tsx).
 export type CalloutTone = 'danger' | 'caution' | 'positive' | 'info';
 
 const look: Record<CalloutTone, { box: string; icon: LucideIcon; iconTone: string }> = {
   danger: { box: 'bg-danger-weak', icon: CircleAlert, iconTone: 'text-fg-danger' },
   caution: {
-    box: 'border border-caution-stroke bg-caution-weak ring-3 ring-caution-stroke/20',
+    box: 'bg-caution-weak',
     icon: TriangleAlert,
     iconTone: 'text-fg-caution',
   },
   positive: {
-    box: 'border border-positive-stroke bg-positive-weak ring-3 ring-positive-stroke/20',
+    box: 'bg-positive-weak',
     icon: CircleCheck,
     iconTone: 'text-fg-positive',
   },
   info: {
-    box: 'border border-stroke-subtle bg-layer-default',
+    box: 'bg-control-fill',
     icon: Info,
     iconTone: 'text-fg-muted',
   },
 };
 
-const frame = 'flex items-start gap-3 rounded-control px-4 py-3 text-left text-body-sm';
+const frame = 'flex items-start gap-3 rounded-sheet px-4.5 py-4 text-left text-body-sm';
 
 /** The box while what it says is read, as large as with these words. */
 export function CalloutSkeleton({ tone, title }: { tone: CalloutTone; title: string }) {
   return (
     <Skeleton className={`${frame} ${look[tone].box}`}>
-      <Spot className="mt-0.5 size-4" />
-      <p className="min-w-0 font-medium">
+      <Spot className="mt-px size-5" />
+      <p className="min-w-0 font-semibold">
         <WordsBar of={title} />
       </p>
     </Skeleton>
@@ -69,9 +69,9 @@ export function Callout({
       tabIndex={focusRef ? -1 : undefined}
       className={`${frame} focus:outline-none ${box}`}
     >
-      <Icon aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${iconTone}`} />
+      <Icon aria-hidden="true" className={`mt-px size-5 shrink-0 ${iconTone}`} />
       <div className="flex min-w-0 flex-col gap-1">
-        <p className={`font-medium ${tone === 'danger' ? 'text-fg-danger' : ''}`}>{title}</p>
+        <p className={`font-semibold ${tone === 'danger' ? 'text-fg-danger' : ''}`}>{title}</p>
         {detail ? <div>{detail}</div> : null}
       </div>
     </div>

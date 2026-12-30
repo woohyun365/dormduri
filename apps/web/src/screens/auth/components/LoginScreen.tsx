@@ -54,8 +54,8 @@ export type LoginScreenProps = {
 // try again a little later and rests the button for the service's short wait without a count (Owner
 // 2026-12-12). A suspended or banned account (told only after the right password, by an API that makes no restricted
 // session) says so with the inquiry address, in the same box as a failed login. A server or network failure keeps what was typed and the button stays
-// on for another try. The changed-password notice shows in the success box above the form (Owner
-// 2026-12-12). Under the button only links follow, find password and the help center first and signup last, so that a
+// on for another try. After a password change what is left to do stands above the form as words, and that it was changed is
+// the notice's to say (src/done, Owner 2026-12-29). Under the button only links follow, find password and the help center first and signup last, so that a
 // tap that misses the button does not open signup (Owner 2026-12-21). The independent-service notice and the legal
 // links sit under the column.
 export function LoginScreen({
@@ -126,12 +126,7 @@ export function LoginScreen({
           >
             <div className="flex flex-col gap-3 max-lg:airy:gap-4.5 lg:airy:gap-5.5">
               {routeStatus && !uiError ? (
-                <Callout
-                  tone="positive"
-                  role="status"
-                  title={routeStatus.title}
-                  detail={routeStatus.message}
-                />
+                <p className="text-body-sm text-fg-quiet">{routeStatus.message}</p>
               ) : null}
               <p id={schoolEmailId} className="sr-only">
                 {loginCopy.description}
