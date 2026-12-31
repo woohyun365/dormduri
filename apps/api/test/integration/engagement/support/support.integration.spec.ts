@@ -304,6 +304,87 @@ describe('Support integration', () => {
       ).body as SupportTicketListResponseBody;
       expect(list.items).toHaveLength(3);
     });
+
+    it('영구정지된 회원도 이의를 보내고, 결정이 나오기 전까지만 글을 더하며, 결정은 본인만 읽는다', async () => {
+      const [token, others] = [
+        await issueAccessToken('user-a', 'user-a@kangwon.ac.kr'),
+        await issueAccessToken('user-b', 'user-b@kangwon.ac.kr'),
+      ];
+      const notice = await warn('warning-banned', 'user-a');
+      await admin.userAccount.update({ where: { id: 'user-a' }, data: { status: 'BANNED' } });
+      const { ticket } = (await appeal(token, notice).expect(201))
+        .body as SupportTicketResponseBody;
+      const path = `/api/support/tickets/${ticket.id}`;
+      const as = (reader: string, call: request.Test) =>
+        call
+          .set('Authorization', `Bearer ${reader}`)
+          .set(AUTH_RESTRICTED_SESSION_HEADER, AUTH_RESTRICTED_SESSION_ACCEPTED);
+      const add = (body: string) =>
+        as(token, request(httpServer()).post(`${path}/messages`)).send({ body });
+
+      await add('결정 전에 더한 글').expect(201);
+      await upholdAsOperator(ticket.id);
+
+      expect((await add('결정 뒤에 더한 글').expect(409)).body).toMatchObject({
+        code: 'SUPPORT_TICKET_CLOSED',
+      });
+      const detail = (await as(token, request(httpServer()).get(path)).expect(200))
+        .body as SupportTicketDetailResponseBody;
+      expect(detail).toMatchObject({
+        ticket: { status: 'CLOSED', appealDecision: { outcome: 'UPHELD' } },
+      });
+      expect(detail.messages.map((message) => [message.senderType, message.body])).toEqual([
+        ['USER', '문의 본문'],
+        ['USER', '결정 전에 더한 글'],
+        ['OPERATOR', '검토 결과 조치를 유지합니다.'],
+      ]);
+      await as(others, request(httpServer()).get(path)).expect(404);
+    });
+
+    it('신고 결과의 이의는 본인이 한 신고만 가리키고, 조치의 이의와 달리 다시 보낼 수 있다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const now = await suite.prisma.getDatabaseNow();
+      for (const [id, reporterUserId, targetUserId] of [
+        ['report-own', 'user-a', 'user-b'],
+        ['report-other', 'user-b', 'user-a'],
+      ] as const) {
+        await admin.reportCase.create({
+          data: {
+            id,
+            reporterUserId,
+            targetType: 'PROFILE',
+            targetId: targetUserId,
+            targetUserId,
+            reason: 'OTHER',
+            riskTier: 'LOW',
+            status: 'RESOLVED',
+            resolution: 'NO_ACTION',
+            reviewStartedAt: now,
+            falseReportDisclaimerAcceptedAt: now,
+            targetSnapshot: {},
+            receivedAt: now,
+            closedAt: now,
+            createdAt: now,
+          },
+        });
+      }
+      const appealResult = (relatedEntityId?: string) =>
+        createTicket(token, {
+          category: 'APPEAL',
+          appealCategory: 'REPORT_RESULT',
+          relatedEntityId,
+        });
+
+      await appealResult().expect(400);
+      for (const id of ['report-other', 'report-missing']) {
+        expect((await appealResult(id).expect(404)).body, id).toMatchObject({
+          code: 'SUPPORT_RELATED_REPORT_NOT_FOUND',
+        });
+      }
+      await appealResult('report-own').expect(201);
+      await appealResult('report-own').expect(201);
+      expect(await suite.prisma.supportTicket.count()).toBe(2);
+    });
   });
 
   it('user preflight 후 operator가 ticket을 close하면 stale append는 최신 status로 fail-closed 한다', async () => {
