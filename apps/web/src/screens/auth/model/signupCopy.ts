@@ -127,8 +127,8 @@ export const signupAcademicCopy = {
 export const signupResultCopy = {
   network: { title: '가입을 완료하지 못했어요', detail: requestCopy.network },
   server: { title: '가입을 완료하지 못했어요', detail: requestCopy.retryLater },
-  capacity: { title: '가입이 잠시 지연되고 있어요.', detail: requestCopy.retryLater },
-  throttled: { title: '가입 요청이 반복되어 가입이 제한됐어요.', detail: null },
+  capacity: { title: '가입이 잠시 지연되고 있어요', detail: requestCopy.retryLater },
+  throttled: { title: '가입 요청이 반복되어 가입이 제한됐어요', detail: null },
 } as const;
 
 export const signupExitCopy = {

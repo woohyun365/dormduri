@@ -177,6 +177,7 @@ export function RecordMissing({
 }) {
   return (
     <EmptyState
+      picture="document"
       title={copy.title}
       description={copy.detail}
       action={

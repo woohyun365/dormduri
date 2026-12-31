@@ -23,7 +23,7 @@ export const reconsentCopy = {
       : '문서에 동의하면 계속할 수 있어요.',
   logout: '로그아웃',
   loggingOut: '로그아웃하고 있어요.',
-  logoutFailed: '잠시 후 다시 로그아웃해 주세요.',
+  logoutFailed: { title: '로그아웃하지 못했어요', detail: '잠시 후 다시 로그아웃해 주세요.' },
   withdraw: '탈퇴하기',
   loading: { title: '동의할 문서를 불러오고 있어요.' },
   slow: '동의할 문서를 불러오는 데 시간이 걸리고 있어요.',
@@ -45,5 +45,5 @@ export const reconsentResultCopy = {
   network: { title: '동의를 기록하지 못했어요', detail: requestCopy.network },
   server: { title: '동의를 기록하지 못했어요', detail: requestCopy.retryLater },
   capacity: { title: '동의를 기록하지 못했어요', detail: requestCopy.retryLater },
-  throttled: { title: '요청이 반복되어 잠시 제한됐어요.', detail: null },
+  throttled: { title: '요청이 반복되어 잠시 제한됐어요', detail: null },
 } as const;

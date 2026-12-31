@@ -11,6 +11,7 @@ import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
 } from '#platform/background-jobs/background-job-metrics.service.js';
+import { retryDelayMs } from '#platform/background-jobs/retry-delay.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   REALTIME_DISPATCHER_CONFIG_PORT,
@@ -18,6 +19,7 @@ import {
   type RealtimeDispatcherConfigPort,
   type RealtimeDispatchMetricsPort,
 } from '#platform/realtime/realtime.tokens.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import { ChatRealtimeOutboxRepository } from '../outbox/chat-realtime-outbox.repository.js';
 import { ChatRealtimeMetricsService } from './chat-realtime.metrics.js';
 import { ChatRealtimePublisher } from './chat-realtime-publisher.js';
@@ -153,7 +155,7 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
           this.metrics.recordPublishFailure('chat');
           failedCount += 1;
           this.logger.warn(
-            `[ChatRealtimeDispatcher] publish failed eventId=${event.id} eventType=${event.eventType} attempts=${event.publishAttempts} errorType=${toErrorLogType(error)}`,
+            `[ChatRealtimeDispatcher] publish failed eventId=${event.id} eventType=${event.eventType} attempts=${event.publishAttempts} errorType=${errorType(error)}`,
           );
         }
       }
@@ -198,24 +200,20 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
       return false;
     } catch (error) {
       this.chatMetrics.recordOutboxPruneFailure({ now });
-      this.logger.warn(`[ChatRealtimeDispatcher] prune failed errorType=${toErrorLogType(error)}`);
+      this.logger.warn(`[ChatRealtimeDispatcher] prune failed errorType=${errorType(error)}`);
       return true;
     }
   }
 
   private resolveRetryDelayMs(publishAttempts: number) {
-    const exponent = Math.max(0, Math.min(publishAttempts - 1, 8));
-    return Math.min(
-      this.settings.dispatcherRetryMaxMs,
-      this.settings.dispatcherRetryBaseMs * 2 ** exponent,
-    );
+    return retryDelayMs(publishAttempts, {
+      baseMs: this.settings.dispatcherRetryBaseMs,
+      maxMs: this.settings.dispatcherRetryMaxMs,
+      maxDoublings: 8,
+    });
   }
 }
 
 function toErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
-}
-
-function toErrorLogType(error: unknown) {
-  return error instanceof Error ? error.name : typeof error;
 }

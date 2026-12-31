@@ -12,6 +12,8 @@ import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
 } from '#platform/background-jobs/background-job-metrics.service.js';
+import { retryDelayMs as doublingDelayMs } from '#platform/background-jobs/retry-delay.js';
+import { runWithTimeLimit } from '#platform/background-jobs/time-limit.js';
 import {
   findActiveMemberEmail,
   isMemberRestricted,
@@ -28,6 +30,7 @@ import {
   recordDomainMetricSafely,
   type DomainMetricsPort,
 } from '#platform/observability/metrics/domain-metrics.port.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import { NOTIFICATION_ENFORCEMENT_MAILS } from '../application/ports/notification-enforcement-mail.port.js';
 import { NOTIFICATION_MAIL_CHOICES } from '../application/ports/notification-mail-choice.port.js';
 import notificationDispatcherConfig from '../config/notification-dispatcher.config.js';
@@ -133,7 +136,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       },
     ).catch((error) => {
       this.logger.warn(
-        `[NotificationMailDispatcher] dispatch tick failed errorType=${toErrorType(error)}`,
+        `[NotificationMailDispatcher] dispatch tick failed errorType=${errorType(error)}`,
       );
     });
   }
@@ -269,24 +272,16 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     }
   }
 
-  private async sendWithTimeout(message: NotificationMailMessage): Promise<MailSendReceipt> {
+  private sendWithTimeout(message: NotificationMailMessage): Promise<MailSendReceipt> {
     // A shorter configured lease shortens the wait too, so a whole batch still ends inside it.
     const timeoutMs = Math.min(
       NOTIFICATION_MAIL_SEND_TIMEOUT_MS,
       Math.floor(this.settings.dispatcherClaimLeaseMs / (NOTIFICATION_MAIL_BATCH_SIZE + 1)),
     );
-    let timeout: NodeJS.Timeout | undefined;
-    try {
-      return await Promise.race([
-        this.sender.send(message),
-        new Promise<never>((_resolve, reject) => {
-          timeout = setTimeout(() => reject(new NotificationMailTimeoutError()), timeoutMs);
-          timeout.unref?.();
-        }),
-      ]);
-    } finally {
-      clearTimeout(timeout);
-    }
+    return runWithTimeLimit((abortSignal) => this.sender.send({ ...message, abortSignal }), {
+      timeoutMs,
+      onTimeout: () => new NotificationMailTimeoutError(),
+    });
   }
 
   private async handleFailure(
@@ -304,7 +299,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       });
     }
     this.logger.warn(
-      `[NotificationMailDispatcher] send ${outcome} eventId=${event.id} attempts=${event.sendAttempts} errorType=${toErrorType(error)} category=${errorCategory(error)} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
+      `[NotificationMailDispatcher] send ${outcome} eventId=${event.id} attempts=${event.sendAttempts} errorType=${errorType(error)} category=${errorCategory(error)} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
     );
     return outcome;
   }
@@ -318,10 +313,10 @@ class NotificationMailTimeoutError extends Error {
 }
 
 export function retryDelayMs(attempts: number): number {
-  return Math.min(
-    NOTIFICATION_MAIL_RETRY_MAX_MS,
-    NOTIFICATION_MAIL_RETRY_BASE_MS * 2 ** Math.max(0, attempts - 1),
-  );
+  return doublingDelayMs(attempts, {
+    baseMs: NOTIFICATION_MAIL_RETRY_BASE_MS,
+    maxMs: NOTIFICATION_MAIL_RETRY_MAX_MS,
+  });
 }
 
 function errorCategory(error: unknown): string {
@@ -329,8 +324,4 @@ function errorCategory(error: unknown): string {
     return 'TIMEOUT';
   }
   return isEmailProviderCategorizedError(error) ? error.providerErrorCategory : 'UNKNOWN';
-}
-
-function toErrorType(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
 }

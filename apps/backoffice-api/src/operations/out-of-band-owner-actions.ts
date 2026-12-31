@@ -1,6 +1,7 @@
 import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
 import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
+import { errorName } from '#platform/observability/error-name.js';
 
 export const OUT_OF_BAND_OWNER_ACTIONS_INTERVAL_MS = 60 * 1_000;
 
@@ -27,7 +28,7 @@ export class OutOfBandOwnerActions {
     } catch (error) {
       // The driver message can carry connection details, so only the error type is logged.
       this.logger.event('error', 'backoffice_out_of_band_owner_actions_failed', {
-        error: error instanceof Error ? error.name : 'UnknownError',
+        error: errorName(error),
       });
       throw error;
     }

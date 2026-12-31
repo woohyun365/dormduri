@@ -32,7 +32,7 @@ function AreaStates() {
       <Area label="문의 내용" initial="보낸 문의는 고칠 수 없어요." disabled />
       <Area
         label="추가 문의"
-        placeholder="더 궁금한 점을 적어 주세요."
+        placeholder="더 궁금한 점을 적어 주세요"
         action={
           <button
             type="button"

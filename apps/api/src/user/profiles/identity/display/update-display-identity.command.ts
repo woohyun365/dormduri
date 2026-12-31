@@ -14,7 +14,7 @@ import {
   applyDisplayIdentityNicknamePolicyForUser,
   parseDisplayIdentityNicknameForUser,
 } from './display-identity-nickname-user-error.js';
-import type { ReplacedNicknamePolicy } from './replaced-nickname.policy.js';
+import type { ReplacedNicknamePolicy } from './replaced-nickname-policy.service.js';
 
 export interface UpdateDisplayIdentityCommandDeps {
   identityEditLock: IdentityEditLockPort;

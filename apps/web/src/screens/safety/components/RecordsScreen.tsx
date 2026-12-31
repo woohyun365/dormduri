@@ -93,7 +93,13 @@ function Parts({
   const { activeMeasures, openReports, seasons } = records;
   const id = useId();
   if (activeMeasures.length === 0 && openReports.length === 0 && seasons.length === 0)
-    return <EmptyState title={recordsCopy.empty.title} description={recordsCopy.empty.detail} />;
+    return (
+      <EmptyState
+        picture="shield"
+        title={recordsCopy.empty.title}
+        description={recordsCopy.empty.detail}
+      />
+    );
   return (
     <div className="lg:pt-4">
       {activeMeasures.length > 0 ? (

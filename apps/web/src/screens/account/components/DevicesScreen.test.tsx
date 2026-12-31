@@ -129,7 +129,7 @@ describe('DevicesScreen', () => {
     );
   });
 
-  it('says over the list that a device was gone already, or that its logout failed', () => {
+  it('says over the list that a device was gone already, and says that a logout failed', () => {
     renderScreen({ notice: { kind: 'gone' } });
     expect(screen.getByText(devicesCopy.gone)).toBeInTheDocument();
     cleanup();
@@ -250,5 +250,17 @@ describe('DevicesScreen', () => {
     expect(row).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(row);
     expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  it('says a failed sign-out under the row it was pressed in, and one of them all right over its button', () => {
+    renderScreen({ notice: { kind: 'failed', id: 'unknown' } });
+    expect(within(rows()[2]!).getByRole('alert')).toHaveTextContent(devicesCopy.logoutFailed.title);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    cleanup();
+
+    renderScreen({ notice: { kind: 'failed' } });
+    expect(screen.getByRole('alert').nextElementSibling).toBe(
+      screen.getByRole('button', { name: devicesCopy.logoutOthers }),
+    );
   });
 });

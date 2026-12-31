@@ -13,6 +13,7 @@ import {
   drainBackgroundJob,
   runBackgroundJobTick,
 } from '#platform/background-jobs/background-job-metrics.service.js';
+import { runWithTimeLimit } from '#platform/background-jobs/time-limit.js';
 import authConfig from '../config/auth.config.js';
 import { isLegalRevisionNoticeLive } from '#compliance/legal/queries/legal-revision-notice.query.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
@@ -26,6 +27,7 @@ import {
   formatSesProviderErrorFields,
   isEmailProviderCategorizedError,
 } from '#platform/mail/ses-email-error.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import { AuthMailEnvelopeReader } from './auth-mail-envelope-reader.service.js';
 import type { AuthMailEnvelope } from './auth-mail-envelope.types.js';
 import {
@@ -99,9 +101,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           return 'succeeded';
         },
       ).catch((error) => {
-        this.logger.warn(
-          `[AuthMailDispatcher] dispatch tick failed errorType=${toErrorType(error)}`,
-        );
+        this.logger.warn(`[AuthMailDispatcher] dispatch tick failed errorType=${errorType(error)}`);
       });
     }, this.settings.mailDispatcherIntervalMs);
     this.interval.unref?.();
@@ -234,7 +234,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       result.failedCount += 1;
       this.recordDispatchMetric('failed');
       this.logger.warn(
-        `[AuthMailDispatcher] invalid envelope eventId=${event.id} errorType=${toErrorType(error)}`,
+        `[AuthMailDispatcher] invalid envelope eventId=${event.id} errorType=${errorType(error)}`,
       );
       return;
     }
@@ -283,7 +283,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       this.logger.warn(
         // The outbox row keeps the bounded category only; the provider error name, HTTP status and a fixed hint (no
         // provider text, AU-R38) go to this log line (docs/runbooks/auth-session.md Auth mail delivery).
-        `[AuthMailDispatcher] provider send failed eventId=${event.id} outcome=${status} errorType=${toErrorType(error)} category=${category} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
+        `[AuthMailDispatcher] provider send failed eventId=${event.id} outcome=${status} errorType=${errorType(error)} category=${category} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
       );
     }
   }
@@ -316,9 +316,12 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     const record = (outcome: 'accepted' | 'failed' | 'unknown') =>
       this.metrics?.recordSendDuration(outcome, (performance.now() - startedAt) / 1_000);
     try {
-      const receipt = await withTimeout(
-        this.sendPayload(eventId, payload),
-        this.settings.mailSendTimeoutMs,
+      const receipt = await runWithTimeLimit(
+        (abortSignal) => this.sendPayload(eventId, payload, abortSignal),
+        {
+          timeoutMs: this.settings.mailSendTimeoutMs,
+          onTimeout: () => new AuthMailProviderTimeoutError(),
+        },
       );
       record('accepted');
       return receipt;
@@ -328,7 +331,15 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     }
   }
 
-  private sendPayload(eventId: string, payload: AuthMailEnvelope): Promise<EmailSendReceipt> {
+  /**
+   * A code mail is cut off at the time limit: its code no longer works then, and the member asks for a new one. The two
+   * notices are never sent again, so they get no signal and a slow one can still arrive.
+   */
+  private sendPayload(
+    eventId: string,
+    payload: AuthMailEnvelope,
+    abortSignal: AbortSignal,
+  ): Promise<EmailSendReceipt> {
     switch (payload.mailKind) {
       case 'SIGNUP_VERIFICATION':
         return this.emailSender.sendVerificationCode({
@@ -336,6 +347,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'PASSWORD_RESET_VERIFICATION':
         return this.emailSender.sendPasswordResetCode({
@@ -343,6 +355,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'PASSWORD_CHANGE_VERIFICATION':
         return this.emailSender.sendPasswordChangeCode({
@@ -350,6 +363,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'RECOVERY_EMAIL_VERIFICATION':
         return this.emailSender.sendRecoveryEmailCode({
@@ -357,6 +371,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'FIND_EMAIL_VERIFICATION':
         return this.emailSender.sendFindEmailCode({
@@ -364,6 +379,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'PASSWORD_CHANGED':
         return this.emailSender.sendPasswordChanged({
@@ -428,23 +444,6 @@ class AuthMailProviderTimeoutError extends Error {
   }
 }
 
-async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
-  let timeout: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      operation,
-      new Promise<never>((_resolve, reject) => {
-        timeout = setTimeout(() => reject(new AuthMailProviderTimeoutError()), timeoutMs);
-        timeout.unref?.();
-      }),
-    ]);
-  } finally {
-    if (timeout) {
-      clearTimeout(timeout);
-    }
-  }
-}
-
 function isAmbiguousDelivery(error: unknown): boolean {
   if (error instanceof AuthMailProviderTimeoutError) {
     return true;
@@ -473,8 +472,4 @@ function emptyResult(): AuthMailDispatchResult {
     unknownCount: 0,
     supersededCount: 0,
   };
-}
-
-function toErrorType(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
 }

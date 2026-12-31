@@ -4,6 +4,7 @@
 // ends every session, discards the verification code mails that had not gone out and runs the retention sweep until
 // no row is due. It prints one JSON line of counts and never an account id.
 import { readFileSync } from 'node:fs';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import {
   describeRuntimeEnvironmentPreparationFailure,
   prepareRuntimeEnvironment,
@@ -23,10 +24,6 @@ const EXIT_INPUT = 65;
 
 function writeLine(stream: NodeJS.WriteStream, value: Record<string, unknown>) {
   stream.write(`${JSON.stringify(value)}\n`);
-}
-
-function errorType(error: unknown) {
-  return error instanceof Error ? error.name : typeof error;
 }
 
 function readAccounts(argv: readonly string[]): RestoreReplayAccount[] | null {

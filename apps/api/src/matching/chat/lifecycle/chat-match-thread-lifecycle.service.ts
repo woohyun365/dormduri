@@ -23,7 +23,7 @@ import {
 } from '../application/ports/chat-match-thread-lifecycle.port.js';
 import { createChatUserContextService } from '../application/chat-user-context.service.js';
 import { resolveDirectThreadReopenStaticDecision } from '../policies/chat-direct-thread-reopen-policy.js';
-import { createChatThreadSupportOwner } from '../policies/chat-thread-policy.js';
+import { createChatThreadSupportOwner } from '../application/chat-thread-support.evaluator.js';
 import { threadSelect, type ThreadRecord } from '../persistence/chat-thread.select.js';
 import { toConversationThreadLifecycleTransitionMetadata } from '../lifecycle-events/conversation-thread-lifecycle-event.transition.js';
 import {

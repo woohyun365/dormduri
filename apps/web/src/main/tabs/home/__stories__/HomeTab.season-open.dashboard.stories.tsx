@@ -8,7 +8,7 @@ import {
 import { homeStoryScenarios } from './home-story-scenarios';
 
 const meta = {
-  title: 'Main/HomeTab/Season Open/Dashboard',
+  title: 'Old/Main/HomeTab/Season Open/Dashboard',
   component: HomeTabStorySurface,
   parameters: {
     docs: {

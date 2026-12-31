@@ -82,6 +82,38 @@ for (const width of [390, 768, 1024, 1280]) {
   });
 }
 
+// The help center's lists stand right of their title. What stands in place of the whole list has nothing left of it, so it
+// is in the middle of the page, and so is the ring that waits for it (Owner 2026-12-31).
+for (const width of [1024, 1280, 1440]) {
+  test(`what stands in place of a help center list is in the middle of the page at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const list of ['safety-page-records', 'support-page-inquiries'])
+      for (const state of ['empty', 'unavailable', 'loading']) {
+        await openStory(page, `${list}--${state}`);
+        const main = (await page.getByRole('main').boundingBox())!;
+        const mark = page.getByRole('main').locator('img, [data-skeleton="ring"]').first();
+        await expect(mark).toBeAttached();
+        const box = (await mark.boundingBox())!;
+        expect(
+          Math.abs(box.x + box.width / 2 - (main.x + main.width / 2)),
+          `${list}--${state}`,
+        ).toBeLessThanOrEqual(1);
+      }
+  });
+
+  test(`a help center list with rows keeps its place at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const id of ['safety-page-records--default', 'support-page-inquiries--list']) {
+      await openStory(page, id);
+      const main = (await page.getByRole('main').boundingBox())!;
+      const list = (await page.getByRole('main').getByRole('list').last().boundingBox())!;
+      expect(Math.round(list.x - main.x), id).toBe(264);
+    }
+  });
+}
+
 for (const viewport of [
   { width: 1024, height: 768 },
   { width: 1280, height: 800 },

@@ -1,7 +1,7 @@
 import { AccountMenu } from '@/screens/account';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
-import { FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { ResultNote, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { PlainSection } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
@@ -83,7 +83,11 @@ export function SettingsScreen({
         <div className="flex flex-col border-t border-stroke-subtle pt-6">
           {logout === 'failed' ? (
             <div className="pb-3">
-              <FormMessage>{settingsCopy.logoutFailed}</FormMessage>
+              <ResultNote
+                tone="danger"
+                title={settingsCopy.logoutFailed.title}
+                detail={settingsCopy.logoutFailed.detail}
+              />
             </div>
           ) : null}
           <button

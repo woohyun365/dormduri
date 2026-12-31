@@ -22,6 +22,10 @@ describe('metric label policy', () => {
     );
   });
 
+  it('rejects the trace number of a request as a label name', () => {
+    expect(() => assertNoForbiddenMetricLabelNames(['route', 'traceId'])).toThrow(/traceId/);
+  });
+
   it('normalizes request labels into bounded values', () => {
     expect(normalizeMetricMethod('post')).toBe('POST');
     expect(normalizeMetricMethod('GET /raw')).toBe('GETRAW');

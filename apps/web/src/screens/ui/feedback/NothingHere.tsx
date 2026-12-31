@@ -3,6 +3,7 @@ import { pictures, type PictureName } from './pictures';
 
 // What a page with nothing on it says, in the middle: a picture, a line, more words, and what to press. The empty state and
 // the failed read share it. The picture is drawn with the words, not after them (fe.ds.picture-with-words).
+// `data-instead` tells a page whose list stands right of its title that this is in the list's place (frame/ServicePage.tsx).
 export function NothingHere({
   picture,
   large = false,
@@ -22,6 +23,7 @@ export function NothingHere({
   const side = large ? 92 : 84;
   return (
     <div
+      data-instead=""
       className={`flex flex-col items-center ${large ? 'gap-5' : 'gap-6'} px-6 py-12 text-center break-keep`}
     >
       <div role={role} className="flex flex-col items-center">

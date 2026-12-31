@@ -6,6 +6,7 @@ import {
   DOMAIN_METRICS_PORT,
   type DomainMetricsPort,
 } from '#platform/observability/metrics/domain-metrics.port.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import legalConfig from '../config/legal.config.js';
 import { toLegalVersion, type LegalVersion } from '../domain/legal-version.js';
 import { legalErrors } from '../errors/legal.errors.js';
@@ -80,13 +81,12 @@ class LegalDatabaseReadTimeout extends Error {
 
 /** Error class and its code (a Prisma code or a SQLSTATE) only: a driver message can carry query values. */
 function describeReadFailure(error: unknown): { errorType: string; errorCode: string } {
-  const errorType = error instanceof Error ? error.name : typeof error;
   const code =
     error !== null && typeof error === 'object' && 'code' in error
       ? (error as { code?: unknown }).code
       : undefined;
   return {
-    errorType,
+    errorType: errorType(error),
     errorCode: typeof code === 'string' && /^[A-Z0-9]{4,8}$/u.test(code) ? code : 'none',
   };
 }

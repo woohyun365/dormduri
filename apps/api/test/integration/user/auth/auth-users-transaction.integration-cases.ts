@@ -29,7 +29,7 @@ import { createUserUpdateOwner } from '#user/profiles/current-user/user-update-o
 import { DisplayIdentityNicknamePolicyService } from '#user/profiles/identity/display/display-identity-nickname-policy.service.js';
 import { DisplayIdentityRepository } from '#user/profiles/identity/display/display-identity.repository.js';
 import { CurrentUserService } from '#user/profiles/current-user/current-user.service.js';
-import { ReplacedNicknamePolicy } from '#user/profiles/identity/display/replaced-nickname.policy.js';
+import { ReplacedNicknamePolicy } from '#user/profiles/identity/display/replaced-nickname-policy.service.js';
 import { IdentityEditLockRegistry } from '#user/profiles/ports/identity-edit-lock.port.js';
 import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/current-user';
 import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';

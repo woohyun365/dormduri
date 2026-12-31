@@ -8,7 +8,7 @@ import {
 } from './home-story-renderer';
 
 const meta = {
-  title: 'Main/HomeTab/System/Fallback',
+  title: 'Old/Main/HomeTab/System/Fallback',
   component: HomeTabStorySurface,
   parameters: {
     docs: {

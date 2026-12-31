@@ -1,4 +1,5 @@
 import { getDatabaseTableMaintenanceStats } from '@repo/database/sql';
+import { errorName } from './error-name.js';
 import type { BackofficeRuntimePrisma } from '../database/backoffice-prisma.js';
 import type { BackofficeLogger } from './backoffice-logger.js';
 import type { BackofficeMetrics } from './backoffice-metrics.js';
@@ -51,7 +52,7 @@ export class BackofficeTableStats {
     } catch (error) {
       // The driver message can carry connection details, so only the error type is logged.
       this.logger.event('error', 'backoffice_table_stats_failed', {
-        error: error instanceof Error ? error.name : 'UnknownError',
+        error: errorName(error),
       });
       throw error;
     }

@@ -330,7 +330,7 @@ describe('RecoveryEmailPageClient', () => {
     type(copy.replace.label, NEW);
     press(copy.request);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted.title);
     await expectFocus(consent);
     expect(screen.queryByText(OLD)).toBeNull();
     expect(field(copy.label)).toHaveValue(NEW);
@@ -354,7 +354,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
     await enterCode();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted.title);
     await expectFocus(consent);
     expect(consent()).not.toBeChecked();
     expect(screen.queryByText(OLD)).toBeNull();
@@ -378,7 +378,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
     await enterCode();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted.title);
     await expectFocus(consent);
     expect(consent()).not.toBeChecked();
     expect(screen.queryByText(OLD)).toBeNull();
@@ -427,7 +427,7 @@ describe('RecoveryEmailPageClient', () => {
     type(copy.replace.label, NEW);
     press(copy.request);
     await enterCode();
-    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.deleted.title);
 
     cleanup();
     render(<RecoveryEmailPageClient />);
@@ -467,7 +467,7 @@ describe('RecoveryEmailPageClient', () => {
     await open({ [READ]: [kept()], [DELETE]: [offline, sent] }, copy.registered.delete);
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
-    expect(await screen.findByRole('alert')).toHaveTextContent(copy.deleteConfirm.failed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.deleteConfirm.failed.title);
     await expectFocus(() => screen.getByRole('alert'));
     expect(screen.getByText(OLD)).toBeInTheDocument();
 
