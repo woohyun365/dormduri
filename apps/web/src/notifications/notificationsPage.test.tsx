@@ -397,7 +397,7 @@ describe('the unread count in the bar', () => {
     [
       'a page the server draws',
       <SignedInGate key="about" path={settingsPaths.about}>
-        <AboutScreen version="1.0.0" licenses={[]} />
+        <AboutScreen version="1.0.0" />
       </SignedInGate>,
     ],
   ])('reaches %s', async (_name, element) => {

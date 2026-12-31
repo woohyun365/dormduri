@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-31",
-    "basis": "#1644"
+    "date": "2027-01-01",
+    "basis": "#1651"
   },
   "productRoots": [
     "apps/**",
@@ -654,7 +654,7 @@
         "apps/web/scripts/write-open-source-licenses.mjs",
         "apps/web/scripts/write-open-source-licenses.d.mts"
       ],
-      "reason": "설치된 production 의존의 라이선스 목록을 build 앞에서 쓰는 script"
+      "reason": "브라우저로 나가는 package의 고지 파일을 build 뒤에 쓰고, 그때 읽은 browser source map을 지우는 script"
     },
     {
       "globs": ["apps/web/scripts/mockup/**"],
