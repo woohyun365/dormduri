@@ -1,8 +1,8 @@
 # Security and privacy 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-14
-**확인 근거**: [#289](https://github.com/woohyun365/dormduri/issues/289)의 2026-11-02 Web 단계 처리자 범위 결정 댓글(data-privacy-secret의 `sec.privacy.landing-visit-analytics`: Landing 방문 통계 도입, 처리방침 공개 근거, 코드 자리), [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(trust-authz-model의 `sec.trust.db-privilege-audit`: grant 표 하나와 앱 append-only 감사·pgAudit), [#869의 log 보존 결정 댓글](https://github.com/woohyun365/dormduri/issues/869#issuecomment-6718939243)(data-privacy-secret의 `sec.privacy.log-retention`: log 종류별 보존과 IP 가림, 통신비밀보호법 적용 시점), [#869의 접속 log 필드 결정 댓글](https://github.com/woohyun365/dormduri/issues/869#issuecomment-6719267639)(같은 항목의 `OO-R1`), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(trust-authz-model의 `sec.trust.db-privilege-audit`: 관리자 감사의 폐기 주체 `backoffice_retention`, data-privacy-secret의 `sec.privacy.log-retention`: 백오피스 앱 감사 3년과 pgAudit·SSM 기록 2년, 2026-11-12·21), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(trust-authz-model의 `sec.trust.authz-model/backoffice`·`sec.trust.admin-authentication`·`sec.trust.separation-of-duties`와 `sec.trust.db-privilege-audit`의 감사 시각, 2026-11-04·12·21), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(trust-authz-model의 `sec.trust.separation-of-duties`: 법적 문서 승인과 승인 종류마다의 비활성화 거부, 2026-11-25), [#1258의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1258#issuecomment-7879116843)(trust-authz-model의 `sec.trust.authz-model/backoffice`: 운영 역할 둘과 열람 감사·대량 열람 경보, 2026-12-14)
+**확인일**: 2026-12-31
+**확인 근거**: [#289](https://github.com/woohyun365/dormduri/issues/289)의 2026-11-02 Web 단계 처리자 범위 결정 댓글(data-privacy-secret의 `sec.privacy.landing-visit-analytics`: Landing 방문 통계 도입, 처리방침 공개 근거, 코드 자리), [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(trust-authz-model의 `sec.trust.db-privilege-audit`: grant 표 하나와 앱 append-only 감사·pgAudit), [#869의 log 보존 결정 댓글](https://github.com/woohyun365/dormduri/issues/869#issuecomment-6718939243)(data-privacy-secret의 `sec.privacy.log-retention`: log 종류별 보존과 IP 가림, 통신비밀보호법 적용 시점), [#869의 접속 log 필드 결정 댓글](https://github.com/woohyun365/dormduri/issues/869#issuecomment-6719267639)(같은 항목의 `OO-R1`), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(trust-authz-model의 `sec.trust.db-privilege-audit`: 관리자 감사의 폐기 주체 `backoffice_retention`, data-privacy-secret의 `sec.privacy.log-retention`: 백오피스 앱 감사 3년과 pgAudit·SSM 기록 2년, 2026-11-12·21), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(trust-authz-model의 `sec.trust.authz-model/backoffice`·`sec.trust.admin-authentication`·`sec.trust.separation-of-duties`와 `sec.trust.db-privilege-audit`의 감사 시각, 2026-11-04·12·21), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(trust-authz-model의 `sec.trust.separation-of-duties`: 법적 문서 승인과 승인 종류마다의 비활성화 거부, 2026-11-25), [#1258의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1258#issuecomment-7879116843)(trust-authz-model의 `sec.trust.authz-model/backoffice`: 운영 역할 둘과 열람 감사·대량 열람 경보, 2026-12-14), [#1639의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1639#issuecomment-8254370941)(data-privacy-secret의 `sec.privacy.product-metrics`, 2026-12-31)
 **근거**: [공개 법적 문서 seed](../../../apps/api/prisma/seed-data/reference/legal-document-seed-data.js), [Web 운영 관측성 경계](../frontend/web-observability.md), [지금 운영 환경](../../../infra/README.md#production-environment), [Domain/SWE/Web/security-privacy pack](../../development/agent-workflows/domain/swe-web/security-privacy.md)
 
 `Domain/SWE/Web/security-privacy` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -138,6 +138,23 @@ DB 계정·grant는 [Database operator scripts](../../../infra/database/README.m
   막힌다), Cloudflare가 수집 항목·보존·처리 위치를 바꿀 때, 실제 사용자 공개 전 법률·개인정보 전문가 검토 결과가 나올 때, 로그인
   뒤 화면이 Landing에서 client 이동으로 열릴 때
 - 출처: #289, #290, Owner 확인 2026-10-30(도입)·2026-11-02(처리방침 공개 근거, 코드 자리)
+- pack 결정: 없음
+
+#### sec.privacy.product-metrics
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 제품 분석은 합계로만 세고 제품 DB에 둔다. 회원마다 두는 값은 가입 경로 하나이고 1년 뒤나 탈퇴 때 지운다. 시행 중인 처리방침의 보유기간 표에
+  가입 경로와 서비스 이용 통계가 있을 때만 세며, 그 시행일보다 앞의 기록은 세지 않는다. 사람이 켜는 설정은 없다. 받은 주소, 광고 click 값, 등록하지 않은
+  이름표는 분류 이름으로만 바꾸고 원문을 log·counter·오류 기록에 남기지 않는다. 회원이 멈춰 달라고 하면 가입 경로를 지우고 통계에서 뺀다. 규칙은
+  [operational-observability.md OO-R6](../../policies/operational-observability.md)과
+  [data-retention.md DR-R29·DR-R30](../../policies/data-retention.md)이다
+- 근거: 홍보와 계속 이용을 보는 데 회원별 기록이 필요하지 않다. 처리방침이 켜므로 고지 없는 처리가 생기지 않고, 뒤의 판이 행을 빼면 스스로 멈춘다. 수집이
+  밖으로 나가지 않아 위탁과 국외 이전이 늘지 않는다. 이미 센 합계는 회원을 가리키지 않아 되돌릴 수 없지만, 지울 개인정보도 남지 않는다
+- 기각한 대안: 외부 분석 도구(회원 행동이 밖으로 나가고 사람을 구별하는 번호가 생김), 켜는 환경 변수나 시행일 상수(잊거나 시행 전에 켜질 수 있음), 회원별 행동
+  기록(합계에 필요하지 않음), 동의 받기(동의서를 바꾸지 않고 처리방침에 근거를 적기로 함)
+- 재검토 조건: 성별이나 생활 습관처럼 회원 값으로 나눈 수가 필요할 때, 광고 도구를 붙일 때, 처리방침의 두 행이나 세는 수의 표를 바꿀 때
+- 출처: #1639, Owner 확인 2026-12-31
 - pack 결정: 없음
 
 #### sec.privacy.log-retention

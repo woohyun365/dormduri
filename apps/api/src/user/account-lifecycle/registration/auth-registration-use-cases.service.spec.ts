@@ -1,3 +1,4 @@
+import { UNKNOWN_ENTRY_SOURCE } from '@repo/product-metrics-contract';
 import { LegalDocumentKind } from '@repo/legal-contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
@@ -50,6 +51,7 @@ describe('AuthRegistrationUseCases', () => {
   const signupSubmissionAdmission = { consume: vi.fn() };
   const securityEvents = { recordInTransaction: vi.fn() };
   const rejoin = { carryOverTx: vi.fn() };
+  const signupSources = { record: vi.fn() };
   const useCases = new AuthRegistrationUseCases(
     prisma as never,
     verificationService as never,
@@ -61,6 +63,7 @@ describe('AuthRegistrationUseCases', () => {
     signupSubmissionAdmission as never,
     securityEvents as never,
     rejoin as never,
+    signupSources as never,
   );
   const input = {
     email: 'test@kangwon.ac.kr',
@@ -187,5 +190,27 @@ describe('AuthRegistrationUseCases', () => {
         userAgent: 'vitest',
       }),
     );
+  });
+
+  it('가입이 끝난 뒤에만 그 회원의 가입 경로를 넘기고, 받지 못한 경로는 알 수 없음이다', async () => {
+    const requestContext = { requestIp: '127.0.0.1', userAgent: 'vitest' };
+    const source = { channel: 'SEARCH', entryPage: 'NOTICE', linkId: null } as const;
+    userCreate.mockResolvedValue({
+      id: 'user-1',
+      email: 'test@kangwon.ac.kr',
+      gender: 'M',
+      campus: 'CHUNCHEON',
+      displayIdentity: { nickname: '테스터' },
+    });
+
+    await useCases.signup(input, null, requestContext, source);
+    await useCases.signup(input, null, requestContext);
+    prisma.runSerializableTransaction.mockRejectedValue(new Error('commit failed'));
+    await expect(useCases.signup(input, null, requestContext, source)).rejects.toThrow();
+
+    expect(signupSources.record.mock.calls).toEqual([
+      [{ userId: 'user-1', source }],
+      [{ userId: 'user-1', source: UNKNOWN_ENTRY_SOURCE }],
+    ]);
   });
 });

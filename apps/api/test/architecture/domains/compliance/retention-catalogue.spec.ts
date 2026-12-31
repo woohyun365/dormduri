@@ -5,6 +5,7 @@ import { userAccountDisposalTask } from '#user/account-lifecycle/retention/user-
 import { AuthRetentionDisposalTasks } from '#user/auth/operations/cleanup/auth-retention-disposal.tasks.js';
 import { SAFETY_RECORD_DISPOSAL_TASKS } from '#safety/retention/safety-record-disposal.tasks.js';
 import { memberFeedbackDisposalTask } from '#engagement/member-feedback/retention/member-feedback-disposal.task.js';
+import { PRODUCT_METRICS_DISPOSAL_TASKS } from '#engagement/product-metrics/retention/product-metrics-disposal.tasks.js';
 import { userNotificationDisposalTask } from '#engagement/notifications/retention/user-notification-disposal.task.js';
 import { userBlockDisposalTask } from '#safety/blocks/retention/user-block-disposal.task.js';
 import { SUPPORT_TICKET_DISPOSAL_TASKS } from '#engagement/support/retention/support-ticket-disposal.tasks.js';
@@ -457,6 +458,7 @@ describe('retention catalogue', () => {
       userBlockDisposalTask,
       userNotificationDisposalTask,
       memberFeedbackDisposalTask,
+      ...PRODUCT_METRICS_DISPOSAL_TASKS,
       userAccountDisposalTask,
     ].map((task) => task.name);
 

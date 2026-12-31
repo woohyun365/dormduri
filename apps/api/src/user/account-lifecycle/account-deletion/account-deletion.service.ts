@@ -16,6 +16,7 @@ import { AccountLifecycleMetricsService } from '../observability/account-lifecyc
 import { RegistrationBlockSourceRegistry } from '../ports/account-deletion-hold-source.port.js';
 import { AccountDeletionReasonRegistry } from '../ports/account-deletion-reason.port.js';
 import { AccountDeletionSeasonRegistry } from '../ports/account-deletion-season.port.js';
+import { SignupSourceEraseRegistry } from '../ports/signup-source.port.js';
 import { AccountRejoinService } from '../rejoin/account-rejoin.service.js';
 import { AccountDeletionHoldSourcesQuery } from './account-deletion-hold-sources.query.js';
 import {
@@ -39,6 +40,7 @@ export class AccountDeletionService {
     holdSources: AccountDeletionHoldSourcesQuery,
     registrationBlockSource: RegistrationBlockSourceRegistry,
     rejoin: AccountRejoinService,
+    signupSource: SignupSourceEraseRegistry,
     private readonly reasons: AccountDeletionReasonRegistry,
     private readonly metrics: AccountLifecycleMetricsService,
   ) {
@@ -53,6 +55,7 @@ export class AccountDeletionService {
       holdSources,
       registrationBlockSource,
       rejoin,
+      signupSource,
     });
   }
 

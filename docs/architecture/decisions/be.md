@@ -2,7 +2,7 @@
 
 **상태**: owner-confirmed
 **확인일**: 2026-12-31
-**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16), [#1375의 백오피스 층 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8110976279)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 층 전체와 공용 판정 code, 2026-12-27), [#1375의 기준선 삭제 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8114101565)(domain-model-invariant의 `be.domain.owner-unit/user-account` 기준선과 도구 삭제·남은 공개 entry, 2026-12-27), [#1643](https://github.com/woohyun365/dormduri/issues/1643) 본문의 할 일(`be.domain.one-judgment`, `be.arch.pure-policy`, `be.arch.backoffice-write`, `be.arch.patterns-not-used`, `be.bg.retry-and-time-limit`, 2026-12-31)
+**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16), [#1375의 백오피스 층 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8110976279)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 층 전체와 공용 판정 code, 2026-12-27), [#1375의 기준선 삭제 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8114101565)(domain-model-invariant의 `be.domain.owner-unit/user-account` 기준선과 도구 삭제·남은 공개 entry, 2026-12-27), [#1643](https://github.com/woohyun365/dormduri/issues/1643) 본문의 할 일(`be.domain.one-judgment`, `be.arch.pure-policy`, `be.arch.backoffice-write`, `be.arch.patterns-not-used`, `be.bg.retry-and-time-limit`, 2026-12-31), [#1639의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1639#issuecomment-8254370941)(background-integration-performance의 `be.bg.product-metrics-closing`: 세는 회원과 기간의 뜻, 2026-12-31)
 **근거**: [API 모듈 경계](../../../apps/api/README.md#9-모듈-경계), [platform/http](../../../apps/api/src/platform/http/README.md), [백오피스 API](../../../apps/backoffice-api/README.md), [platform/observability](../../../apps/api/src/platform/observability/README.md), [Domain/SWE/Web/BE pack](../../development/agent-workflows/domain/swe-web/be.md)
 
 `Domain/SWE/Web/BE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -60,7 +60,7 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
 - 상태: validated
 - 고른 선택지: 업무 capability 단위. 사용자 API(`apps/api`)는 한 process 안에서 업무 context 일곱과 app으로 나누고 한 방향 층으로 둔다(아래 →
   위): `platform` ← `compliance`(legal·retention·privacy) ← `moderation` ← `user`(accounts·auth·profiles·account-lifecycle·members·
-  identity) ← `engagement`(notifications·notices·support·member-feedback) ← `matching`(seasons·season-participants·roommate-search·matches·chat·
+  identity) ← `engagement`(notifications·notices·support·member-feedback·product-metrics) ← `matching`(seasons·season-participants·roommate-search·matches·chat·
   dormitories·home·public-profiles·bookmarks) ← `safety`(blocks·reports·enforcements) ← `app`(조립). User 관련 기능은 user context 하나가 소유하고 다른 context는 공개
   entry로 읽는다. 위 context는 아래 context의 공개 entry만 import하고, 거꾸로 필요한 호출은 아래 context가 정의한 port를 위 context가
   구현해 등록한다. user 안 module은 `accounts` ← `auth`·`profiles` ← `members`이고 `account-lifecycle`(가입·탈퇴를 묶음)이 맨 위다. `members`는 다른
@@ -291,6 +291,21 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 - 재검토 조건: 백오피스 API instance가 둘 이상으로 늘 때, 정리할 행이 batch 한도(단계당 500행 × 200회)를 넘을 때, 작업 종류가 늘 때
 - 출처: #958, Owner 확인 2026-11-21(실행 위치)
 - pack 결정: [be.bg.job-runner](../../development/agent-workflows/domain/swe-web/be.md#bebgjob-runner)
+
+#### be.bg.product-metrics-closing
+
+- 판정: Infer
+- 상태: provisional
+- 고른 선택지: 끝난 기간을 한 번 세어 굳힌다. 방문·가입 화면 열기·학교 이메일 인증은 신호를 받을 때 그날 합계에 더하고, 나머지는 하루나 한 주가 끝나고
+  1시간 뒤 사용자 API의 예약 작업(`productMetricPeriods`)이 제품 DB의 기록에서 센다. 기간 행과 합계를 transaction 하나에 쓰고, 기간 행이 이미 있으면
+  아무것도 쓰지 않는다. 빠진 기간은 최근 12주 안에서만 채운다. 위 context의 기록은 그 context가 원천 port를 구현해 수나 회원 id로 넘긴다
+- 근거: 탈퇴가 회원의 캠퍼스와 가입 경로를 지우고 접속 기록은 90일 뒤 지우므로, 볼 때마다 다시 세면 지난 주의 수가 줄어든다. 한 주에 한 번이라 회원
+  수천 명의 id를 메모리에서 견주어도 요청 처리에 영향이 작다. 기간 행이 '0'과 '세지 않음'을 가른다. 세는 방식을 바꾸는 비용은 새 지표 이름 하나다
+- 기각한 대안: 화면을 열 때마다 원천 table을 집계(지난 수가 바뀌고 백오피스 role에 회원 table 읽기가 늘어남), 일이 생길 때마다 그 transaction에서 더하기
+  (가입·신고·차단의 쓰기가 합계 행에서 서로 기다림), Prometheus counter(15일 보존이고 재시작 때 끊김), 외부 분석 도구(회원 행동이 밖으로 나감)
+- 재검토 조건: 한 주를 세는 시간이 예약 작업의 간격에 가까워질 때, 하루보다 짧은 기간을 봐야 할 때
+- 출처: #1639
+- pack 결정: 없음
 
 #### be.bg.retry-and-time-limit
 
