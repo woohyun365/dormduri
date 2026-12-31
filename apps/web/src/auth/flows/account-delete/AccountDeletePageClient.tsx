@@ -67,7 +67,7 @@ export default function AccountDeletePageClient() {
   const leaving = page.view === 'none';
 
   function handleSubmit() {
-    if (submitting || blocked) return;
+    if (submitting || blocked || synthetic) return;
     if (!password) {
       setError(deleteCopy.passwordEmpty);
       askFocus('password');
@@ -87,7 +87,6 @@ export default function AccountDeletePageClient() {
   async function handleConfirm() {
     if (submitting || leaving) return;
     setFailure(null);
-    setSynthetic(false);
     setSubmitting(true);
     session.cancel();
     const failed = await send();
@@ -140,7 +139,6 @@ export default function AccountDeletePageClient() {
         setPassword(value);
         setError(undefined);
         setFailure(null);
-        setSynthetic(false);
       }}
       onSubmit={handleSubmit}
       onReasonChange={setReason}
