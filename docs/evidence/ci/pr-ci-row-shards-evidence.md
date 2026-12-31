@@ -240,6 +240,10 @@ wall 12.4분, job 분 115.5입니다.
   돌아 행이 runner를 최대 124초와 145초 기다린 run입니다. 13분은 그대로 두고, 그 뒤에 시작한 run 가운데 모든 행이 성공하고 22행의
   runner 대기가 모두 30초 이하인 첫 셋으로 다시 재기로 했습니다. 조건을 정한 뒤 돌린 run은 셋이고 셋 모두 조건에 맞았습니다.
 - 조건을 좁히지 않고 성공한 다섯 번을 모두 넣으면 wall 중앙값은 791초(13.2분)로 13분을 넘습니다. Job 분 중앙값은 똑같이 142입니다.
+- 표본으로 정한 값을 적은 뒤의 run
+  [53012400718](https://github.com/woohyun365/dormduri/actions/runs/53012400718)은 표본에 넣지 않았습니다. 모든 행이 성공했고 wall은
+  784초, job 분은 143입니다. 행이 runner를 최대 167초 기다렸습니다. 통과 수는 합쳐 돈 `dev` commit의 run
+  [53011017116](https://github.com/woohyun365/dormduri/actions/runs/53011017116)과 모두 같습니다.
 - 첫 run의 실패는 이 변경이 더한 test가 library build가 없는 행에서 e2e test 파일을 읽으려다 멈춘 것이라 고쳤고, 넷째 run의 실패는 해가
   바뀌면 깨지는 회원 Web test로 이 변경과 관계가 없습니다.
 - 대기는 job의 `started_at`과 `created_at` 차이입니다. 첫 표본에서는 행이 아닌 `CI summary` job이 49초를 기다렸고, 이 시간은 wall에
