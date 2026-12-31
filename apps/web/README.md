@@ -41,7 +41,7 @@ pnpm web:check
 | e2e typecheck        | `pnpm e2e:typecheck`                                      | `pnpm e2e:typecheck:prepared`             |
 | unit                 | `pnpm web:test`                                           | `pnpm web:test:prepared`                  |
 | build                | `pnpm web:build`                                          | `pnpm web:build:prepared`                 |
-| browser smoke        | `pnpm web:e2e`                                            | `pnpm web:e2e:prepared`                   |
+| browser smoke        | `pnpm web:e2e`                                            | `ci:e2e:shard`(행 둘이 반씩)              |
 | Storybook static     | `pnpm web:storybook:build`                                | 관련 변경에서 `ci:storybook:build`        |
 | Storybook story 검사 | static build 뒤 `pnpm --dir apps/web ci:storybook:visual` | 관련 변경에서 `ci:storybook:visual:shard` |
 

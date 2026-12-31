@@ -160,7 +160,7 @@ Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared bui
 | Cross-app e2e      | `pnpm e2e:test`                       | `pnpm e2e:test`(`e2e`·`e2e-operations` 행이 조각 하나씩) |
 | Web unit           | `pnpm web:test`                       | `pnpm web:test:prepared`                                 |
 | Web build          | `pnpm web:build`                      | `pnpm web:build:prepared`                                |
-| Web browser smoke  | `pnpm web:e2e`                        | `pnpm web:e2e:prepared`(행 둘이 반씩)                    |
+| Web browser smoke  | `pnpm web:e2e`                        | `ci:e2e:shard`(행 둘이 반씩)                             |
 | Storybook static   | `pnpm web:storybook:build`            | Storybook 변경일 때 `ci:storybook:build`                 |
 
 API Integration의 local/full command는 suite별 UUID PostgreSQL schema와 fork process isolation을 전제로 worker 2를
