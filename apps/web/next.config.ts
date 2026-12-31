@@ -20,7 +20,9 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   output: 'standalone',
   reactCompiler: reactCompilerOptions,
-  productionBrowserSourceMaps: sentryBuild.sourceMapsEnabled,
+  // scripts/write-open-source-licenses.mjs reads the packages in the browser's files from these maps right after the
+  // build, and takes the maps out again unless the gate above (sourceMapsEnabled) is open.
+  productionBrowserSourceMaps: true,
   typescript: {
     tsconfigPath: 'tsconfig.product.json',
   },

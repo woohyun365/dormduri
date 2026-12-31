@@ -41,7 +41,11 @@ describe('nightLook', () => {
 
   it('is dark enough behind the cards for the line under them to be read over the lit bears', () => {
     expect(nightLook({ ...top, items: 0.5, itemsPinned: true }).dim).toBeCloseTo(0.48);
-    expect(nightLook({ ...top, items: 0.5 }).dim).toBeCloseTo(0.48);
+    expect(nightLook({ ...top, items: 0.5 }).dim).toBeCloseTo(0.62);
+  });
+
+  it('is that dark on a phone from where the words over the cards come in', () => {
+    expect(nightLook({ ...top, items: 0.06 }).dim).toBeCloseTo(0.62);
   });
 
   it('gives the words of the room their shade back as the room leaves', () => {
@@ -76,15 +80,27 @@ describe('stepLook', () => {
   it('stands one step alone where a link stops', () => {
     for (const at of [0, 1, 2]) {
       const looks = [0, 1, 2].map((index) => stepLook(stepRest(at), index));
-      looks.forEach(({ say, in: entered, out }, index) => {
-        const seen = entered * (1 - out);
-        expect(say, `step ${index} at ${at}`).toBeCloseTo(index === at ? 1 : 0);
-        expect(seen, `step ${index} at ${at}`).toBeCloseTo(index === at ? 1 : 0);
-      });
+      expect(looks.map(({ place }) => place)).toEqual(
+        [0, 1, 2].map((index) => (index < at ? 'behind' : index === at ? 'here' : 'ahead')),
+      );
     }
   });
 
   it('keeps the last step to the end of the stage', () => {
-    expect(stepLook(1, 2)).toMatchObject({ say: 1, in: 1, out: 0 });
+    expect(stepLook(1, 2)).toMatchObject({ place: 'here' });
+  });
+
+  it('has one step here at most wherever the scroll stops, and none before the first comes in', () => {
+    const here = (progress: number) =>
+      [0, 1, 2].filter((index) => stepLook(progress, index).place === 'here');
+    expect(here(0)).toEqual([]);
+    const seen = Array.from({ length: 191 }, (_, stop) => here(0.05 + stop * 0.005));
+    for (const steps of seen) expect(steps).toHaveLength(1);
+    expect([...new Set(seen.flat())]).toEqual([0, 1, 2]);
+  });
+
+  it('turns the phones with the scroll while their step lasts', () => {
+    expect(stepLook(stepRest(1), 1).turn).toBeCloseTo(0.45);
+    expect(stepLook(stepRest(1) + 0.05, 1).turn).toBeGreaterThan(0.6);
   });
 });

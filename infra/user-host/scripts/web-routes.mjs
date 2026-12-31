@@ -48,7 +48,6 @@ export const OPENED_PAGES = Object.freeze([
   '/restricted/withdrawal',
   '/settings',
   '/settings/about',
-  '/settings/about/licenses',
   '/settings/recovery-email',
   '/signup',
   '/support',

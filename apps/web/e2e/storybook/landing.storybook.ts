@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { heroAsk, pairSheets } from '@/screens/landing/model/landingCopy';
 import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy';
 import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 
@@ -89,5 +90,154 @@ test.describe('Landing revision band', () => {
     const weightOf = (link: typeof privacy) =>
       link.evaluate((element) => Number(getComputedStyle(element).fontWeight));
     expect(await weightOf(privacy)).toBeGreaterThan(await weightOf(terms));
+  });
+});
+
+// The three steps lie on one another on their pinned stage: wherever the scroll stops and however it gets there, one
+// step at most is on the screen (Owner 2026-12-31).
+test.describe('Landing steps', () => {
+  test('shows one step at a time at every stop, in quick passes and back', async ({ page }) => {
+    await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
+    await expect(page.locator('body')).toHaveClass(/sb-show-main/);
+    await expect(page.locator('[data-film-step]')).toHaveCount(3);
+
+    // Around the two borders, then back: how far the stage has run, and the step that is there.
+    const stops = [
+      [0.2, 0],
+      [0.4, 0],
+      [0.41, 1],
+      [0.69, 1],
+      [0.7, 2],
+      [1, 2],
+      [0.69, 1],
+      [0.4, 0],
+    ] as const;
+    const seen = await page.evaluate(async (places) => {
+      const part = document.querySelector<HTMLElement>('[data-film="steps"]')!;
+      const stage = part.querySelector<HTMLElement>('[data-film-stage]')!;
+      const steps = [...part.querySelectorAll('[data-film-step]')].map((step) => [
+        ...step.querySelectorAll('.film-words, .film-phones'),
+      ]);
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const go = (run: number) =>
+        window.scrollTo({
+          top:
+            part.getBoundingClientRect().top +
+            window.scrollY +
+            run * (part.clientHeight - stage.clientHeight),
+          behavior: 'instant',
+        });
+      const shown = () =>
+        steps.map((parts) => parts.map((element) => Number(getComputedStyle(element).opacity)));
+      const alone = (there: number) =>
+        shown().every((parts, step) => parts.every((value) => value === (step === there ? 1 : 0)));
+      const settle = async (there: number) => {
+        const until = performance.now() + 1500;
+        while (performance.now() < until && !alone(there)) await sleep(20);
+      };
+      const count = () => shown().filter((parts) => parts.some((value) => value > 0.01)).length;
+
+      go(0.2);
+      await settle(0);
+      let running = true;
+      let together = 0;
+      const sample = () => {
+        if (count() > 1) together += 1;
+        if (running) requestAnimationFrame(sample);
+      };
+      sample();
+      const stops: { run: number; opacities: number[][] }[] = [];
+      for (const [run, there] of places) {
+        go(run);
+        await settle(there);
+        stops.push({ run, opacities: shown() });
+      }
+      for (const wait of [16, 60, 130]) {
+        for (const run of [0.2, 0.55, 0.9, 0.2, 0.42, 0.39]) {
+          go(run);
+          await sleep(wait);
+        }
+      }
+      running = false;
+      return { pinned: getComputedStyle(stage).position, stops, together };
+    }, stops);
+
+    expect(seen.pinned).toBe('sticky');
+    expect(seen.stops).toEqual(
+      stops.map(([run, there]) => ({
+        run,
+        opacities: [0, 1, 2].map((step) => (step === there ? [1, 1] : [0, 0])),
+      })),
+    );
+    expect(seen.together).toBe(0);
+  });
+
+  test('brings the step a question of the first screen goes to, alone and with the focus', async ({
+    page,
+  }) => {
+    // The box types one question after another; the third is the first that a step answers. Each letter waits
+    // for the page to be painted, so a low window and timers ten times as fast bring it there soon.
+    const screen = page.viewportSize()!;
+    await page.setViewportSize({ width: screen.width, height: 200 });
+    await page.addInitScript(() => {
+      const wait = window.setTimeout.bind(window);
+      window.setTimeout = ((run: () => void, ms = 0) =>
+        wait(run, ms / 10)) as typeof window.setTimeout;
+    });
+    await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
+    await expect(page.locator('[data-film-step]')).toHaveCount(3);
+    const { question } = heroAsk.items[2];
+    // The focus holds the question, so the page itself gives it the moment the question is there.
+    await page.evaluate(async (asked) => {
+      const box = () =>
+        [...document.querySelectorAll('button')].find((button) =>
+          button.textContent.includes(asked),
+        );
+      while (!box()) await new Promise((done) => requestAnimationFrame(done));
+      box()!.focus();
+    }, question);
+    await page.setViewportSize(screen);
+    await expect(page.getByRole('button', { name: question })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const step = page.locator('[data-film-step]').first();
+    await expect(step).toBeFocused();
+    await expect(step).toHaveAttribute('data-film-step', 'here');
+    await expect(step.locator('.film-words')).toHaveCSS('opacity', '1');
+    await expect(step.locator('.film-words')).toBeInViewport({ ratio: 1 });
+    for (const other of [1, 2]) {
+      const words = page.locator('[data-film-step]').nth(other).locator('.film-words');
+      await expect(words).toHaveCSS('opacity', '0');
+    }
+  });
+
+  test('leaves the cards apart where the keyboard finds their button, at any window height', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'the cards lie side by side on a wide window only');
+    await page.setViewportSize({ width: 1280, height: 760 });
+    await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
+    const part = page.locator('[data-film="items"]');
+    await expect(part.getByRole('button', { name: pairSheets.join })).toBeAttached();
+
+    // The page stops at whole pixels, so the place is a hair before or past its share of the stage.
+    for (const height of [760, 766]) {
+      await page.setViewportSize({ width: 1280, height });
+      const at = await part.evaluate(async (element) => {
+        const button = element.querySelector('button')!;
+        const stage = element.querySelector('[data-film-stage]')!;
+        const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+        button.blur();
+        const top = element.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: top - 100, behavior: 'instant' });
+        await sleep(600);
+        button.focus();
+        await sleep(600);
+        return -element.getBoundingClientRect().top / (element.clientHeight - stage.clientHeight);
+      });
+      expect(at).toBeCloseTo(0.6, 2);
+      await expect(part.locator('[data-film-stage] button').first()).toHaveText(pairSheets.join);
+    }
   });
 });

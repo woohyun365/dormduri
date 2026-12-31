@@ -321,7 +321,7 @@ describe('writing an inquiry', () => {
     await waitFor(() => expect(reason).toHaveFocus());
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), { timeout: 3000 });
     expect(button('문의 보내기')).not.toHaveAttribute('aria-disabled');
-    expect(button('문의 보내기')).toHaveFocus();
+    await waitFor(() => expect(button('문의 보내기')).toHaveFocus());
   });
 
   it.each([
@@ -400,7 +400,7 @@ describe('one inquiry', () => {
     await waitFor(() => expect(reason).toHaveFocus());
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), { timeout: 3000 });
     expect(button('보내기')).not.toHaveAttribute('aria-disabled');
-    expect(button('보내기')).toHaveFocus();
+    await waitFor(() => expect(button('보내기')).toHaveFocus());
   });
 
   it.each([

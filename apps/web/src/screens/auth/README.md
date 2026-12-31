@@ -186,7 +186,7 @@ props로 넘깁니다.
 
 - 문구는 기능별 `model/*Copy.ts` 상수이고 말투는 [fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)을 따릅니다.
   처리 용량 초과(503)는 API 문장의 '비밀번호 처리' 대신 그 화면의 행동
-  이름으로 말합니다('로그인이 잠시 지연되고 있어요.'·'가입이 잠시 지연되고 있어요.', Owner 2026-12-12). test와 story는 문구를 글자로 되풀이하지 않고 이 상수를
+  이름으로 말합니다('로그인이 잠시 지연되고 있어요'·'가입이 잠시 지연되고 있어요', Owner 2026-12-12). test와 story는 문구를 글자로 되풀이하지 않고 이 상수를
   가져옵니다.
 - 가입 행동의 이름은 서비스 전체에서 하나("학교 이메일로 시작하기")입니다.
 - 독립 서비스 고지와 문의 주소는 [`../ui/model/serviceNotices.ts`](../ui/model/serviceNotices.ts) 원본을 import합니다

@@ -44,7 +44,7 @@ export function nightLook(at: NightProgress): SceneLook {
   const before = smooth(0, 0.05, at.before) * (1 - smooth(0.8, 0.97, at.before));
   const items = at.itemsPinned
     ? smooth(0, 0.05, at.items) * (1 - smooth(0.93, 1, at.items))
-    : smooth(0.05, 0.2, at.items) * (1 - smooth(0.85, 1, at.items));
+    : smooth(0, 0.06, at.items) * (1 - smooth(0.85, 1, at.items));
   const steps = at.stepsSeen ? at.steps : 0;
   const room = at.room && { scrim: 0.55, ...roomLooks[at.room] };
   return {
@@ -53,7 +53,7 @@ export function nightLook(at: NightProgress): SceneLook {
     // The room is lit while it stands; as it leaves, its words cross the window and need their shade.
     scrim: room ? room.scrim + (1 - room.scrim) * at.passing : 1 + before * 0.2,
     // The line under the cards crosses the lit bears on a narrow phone: any lighter and it falls under 4.5:1.
-    dim: before * 0.62 + items * 0.48,
+    dim: before * 0.62 + items * (at.itemsPinned ? 0.48 : 0.62),
     cloud: at.stepsSeen ? 0 : at.passing,
     zoom: steps === null ? 0 : smooth(0, 0.13, steps),
     sky: steps === null ? smooth(0, 0.12, at.stepsEnter) : smooth(0.06, 0.13, steps),
@@ -61,31 +61,24 @@ export function nightLook(at: NightProgress): SceneLook {
 }
 
 export interface StepLook {
-  /** The step's words. */
-  say: number;
-  /** Its phones coming in, and leaving. */
-  in: number;
-  out: number;
-  /** How far the phones have turned toward the reader. */
+  /** Whether the step is still to come, on the screen or gone. One step at most is here. */
+  place: 'ahead' | 'here' | 'behind';
+  /** How far its phones have turned toward the reader. */
   turn: number;
 }
 
 const stepsStart = 0.12;
 const stepsLength = 0.86;
+/** The first step comes in just after the stage has stopped. */
+const firstStep = 0.045;
 
 /** One of the three steps while their stage is pinned, `progress` 0 to 1 over the whole stage. */
 export function stepLook(progress: number, index: number, count = 3): StepLook {
-  const place = clamp((progress - stepsStart) / stepsLength) * count - index;
-  const first = index === 0;
-  const last = index === count - 1;
+  const run = clamp((progress - stepsStart) / stepsLength) * count;
+  const here = progress < firstStep ? -1 : Math.min(count - 1, Math.floor(run));
   return {
-    say:
-      smooth(0.02, 0.07, progress) *
-      (first ? 1 : smooth(-0.1, 0.08, place)) *
-      (last ? 1 : 1 - smooth(0.84, 0.96, place)),
-    in: first ? smooth(0.03, 0.1, progress) : smooth(-0.14, 0.12, place),
-    out: last ? 0 : smooth(0.86, 1.06, place),
-    turn: clamp(place),
+    place: index > here ? 'ahead' : index < here ? 'behind' : 'here',
+    turn: clamp(run - index),
   };
 }
 

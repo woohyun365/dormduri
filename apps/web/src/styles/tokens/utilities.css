@@ -845,22 +845,47 @@
   }
 }
 
-/* A step's words and its two phones on the pinned stage: the words rise in, the phones come up from below tilted, turn
-   to the reader while the step lasts, and leave upward. */
+/* A step's words and its two phones on the pinned stage. The scroll only says which step is here (data-film-step); the
+   change itself runs to its end in its own time, wherever the scroll stops: the step that was here goes first, and the
+   next one waits for it. While a step lasts its phones turn to the reader with the scroll. */
+@utility film-step-part {
+  @variant film {
+    transition-property: opacity, translate, rotate;
+    transition-duration: var(--duration-fade);
+    transition-delay: calc(var(--duration-fade) / 2);
+    transition-timing-function: var(--ease-emphasized);
+
+    &:is([data-film-step='ahead'] *, [data-film-step='behind'] *) {
+      transition-duration: calc(var(--duration-fade) / 2);
+      transition-delay: 0s;
+      transition-timing-function: var(--ease-standard);
+    }
+  }
+}
+
 @utility film-words {
   @variant film {
-    opacity: var(--film-say, 1);
-    translate: 0 calc((1 - var(--film-say, 1)) * 1.875rem);
+    &:is([data-film-step='ahead'] *) {
+      opacity: 0;
+      translate: 0 1.5rem;
+    }
+
+    &:is([data-film-step='behind'] *) {
+      opacity: 0;
+      translate: 0 -1rem;
+    }
   }
 }
 
 @utility film-phones {
   @variant film {
-    opacity: calc(var(--film-in, 1) * (1 - var(--film-out, 0)));
-
     /* On the row itself: perspective reaches an element's own children only. */
     & > * {
       perspective: 100rem;
+    }
+
+    &:is([data-film-step='ahead'] *, [data-film-step='behind'] *) {
+      opacity: 0;
     }
   }
 }
@@ -870,21 +895,22 @@
     --film-side: 1;
     --film-late: 0;
     width: min(43vw, 13.75rem, (100svh - 22rem) * 0.45);
-    transform: translate3d(
-        0,
-        calc(
-          (1 - var(--film-in, 1)) * (7.5rem + var(--film-late) * 5.6rem) - var(--film-out, 0) *
-            5.6rem
-        ),
-        calc((1 - var(--film-late)) * 1.875rem)
-      )
-      rotateY(calc(var(--film-side) * (16deg - var(--film-turn, 1) * 8deg)))
-      rotateX(calc((1 - var(--film-in, 1)) * 18deg));
-    will-change: transform;
+    transform: translateZ(calc((1 - var(--film-late)) * 1.875rem))
+      rotateY(calc(var(--film-side) * (16deg - var(--film-turn, 1) * 8deg)));
+    will-change: transform, translate;
 
     &:nth-child(2) {
       --film-side: -1;
       --film-late: 1;
+    }
+
+    &:is([data-film-step='ahead'] *) {
+      translate: 0 calc(2.5rem + var(--film-late) * 2rem);
+      rotate: x 12deg;
+    }
+
+    &:is([data-film-step='behind'] *) {
+      translate: 0 -2rem;
     }
 
     @variant lg {
