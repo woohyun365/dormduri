@@ -141,6 +141,15 @@ describe('PublicProfileCompatibility contract', () => {
     ).toBe(false);
   });
 
+  it('TOMBSTONE detail은 이유만 있어도, 전에 보내던 글이 함께 있어도 읽는다', () => {
+    const { reason, displayName } = tombstoneFixture.tombstone;
+    expect(publicProfileSchema.safeParse(tombstoneFixture).success).toBe(true);
+    expect(
+      publicProfileSchema.safeParse({ ...tombstoneFixture, tombstone: { reason, displayName } })
+        .success,
+    ).toBe(true);
+  });
+
   it('TOMBSTONE detail에는 compatibility를 허용하지 않는다', () => {
     expect(
       publicProfileSchema.safeParse({

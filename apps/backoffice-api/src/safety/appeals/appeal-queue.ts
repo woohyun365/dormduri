@@ -1,10 +1,9 @@
 import type { Prisma } from '@repo/database/client';
-import {
-  APPEAL_DUE_DAYS,
-  type BackofficeAppealQueueQuery,
-  type BackofficeAppealQueueResponse,
+import type {
+  BackofficeAppealQueueQuery,
+  BackofficeAppealQueueResponse,
 } from '@repo/shared/backoffice';
-import type { SupportAppealCategory } from '@repo/shared/support';
+import { APPEAL_DUE_DAYS, type SupportAppealCategory } from '@repo/shared/support';
 import { OPEN_SUPPORT_TICKET_STATUSES } from '@repo/support-data-access';
 import { z } from 'zod';
 import { BackofficeApiError } from '#platform/http/api-error.js';

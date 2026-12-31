@@ -178,6 +178,12 @@ describe('season participation shared contract', () => {
       }),
     ).toMatchObject({ detailState: 'EMPTY' });
     expect(
+      seasonParticipationContract.previousSeasonProfileResponseSchema.parse({
+        detailState: 'EMPTY',
+        reason: 'NO_PREVIOUS_SEASON_PROFILE',
+      }),
+    ).toEqual({ detailState: 'EMPTY', reason: 'NO_PREVIOUS_SEASON_PROFILE' });
+    expect(
       seasonParticipationContract.previousSeasonProfileResponseSchema.safeParse({
         ...previousProfile,
         draftWritable: true,

@@ -1,4 +1,4 @@
-import type { ReportTargetType } from '@repo/safety-contract';
+import type { ReportReason, ReportTargetType } from '@repo/safety-contract';
 
 export const reportTargetLabels: Record<ReportTargetType, string> = {
   PROFILE: '프로필',
@@ -6,6 +6,18 @@ export const reportTargetLabels: Record<ReportTargetType, string> = {
   CHAT_THREAD: '대화',
   CHAT_MESSAGE: '대화 메시지',
   SUPPORT_TICKET: '문의',
+};
+
+/** Why a report was made: the same names where the member picks one and where the record shows it. */
+export const reportReasonLabels: Record<ReportReason, string> = {
+  SEXUAL_HARASSMENT: '성희롱·성적 불쾌감',
+  THREAT: '협박·위협',
+  PERSONAL_INFO_EXPOSURE: '개인정보 노출',
+  GENDER_IMPERSONATION: '성별 사칭',
+  FALSE_PROFILE: '허위 프로필',
+  SPAM_OR_AD: '스팸·광고',
+  HATE_OR_DISCRIMINATION: '혐오·차별 표현',
+  OTHER: '기타',
 };
 
 /** What a report is about, as the service sends it: its kind and whom, with no words around the nickname. */

@@ -1,3 +1,4 @@
+import { previousSeasonProfileEmptyMessages } from '@/main/model/profileUnavailableCopy';
 import { DetailRow, EmptyDetailCard } from '../sections/activity/ActivityDetailRows';
 import {
   buildPublicProfileIdentityRows,
@@ -116,7 +117,7 @@ export function PreviousSeasonProfileDetailContent({
 
   const profile = state.data;
   if (profile.detailState === 'EMPTY') {
-    return <EmptyDetailCard message={profile.message} />;
+    return <EmptyDetailCard message={previousSeasonProfileEmptyMessages[profile.reason]} />;
   }
 
   const seasonRows: HomeProfileDisplayRow[] = [

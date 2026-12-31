@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  PRIVACY_REQUEST_DUE_DAYS,
   replySupportTicketRequestSchema,
   resolveSupportTicketRequestSchema,
   supportAppealCategorySchema,
@@ -220,9 +221,6 @@ export const auditEventsQuerySchema = z
 export const auditReviewRequestSchema = z.strictObject({
   note: z.string().trim().min(1).max(500).optional(),
 });
-
-/** Days a privacy request may take from the day it was received (support ticket category `PRIVACY_REQUEST`). */
-export const PRIVACY_REQUEST_DUE_DAYS = 10;
 
 /**
  * Support ticket queue. The wait is the time since the last message. The appeal kind narrows appeals only, and the

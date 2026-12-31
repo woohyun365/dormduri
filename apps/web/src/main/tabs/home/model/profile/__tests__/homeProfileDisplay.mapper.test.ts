@@ -56,7 +56,7 @@ describe('home profile detail display mappers', () => {
     );
     expect(resolvePublicProfileTitle(tombstone, '대체 이름')).toBe('상대 프로필');
     expect(resolvePublicProfileIntro(tombstone)).toBe(
-      '현재는 상대 프로필 상세 정보를 볼 수 없어요.',
+      '이 상세 프로필 진입 경로가 더 이상 유효하지 않습니다.',
     );
     expect(buildPublicProfileLifestyleRows(tombstone)).toEqual([]);
   });
