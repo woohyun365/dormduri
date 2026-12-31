@@ -5,7 +5,12 @@ export {
   readMeasureAppeals,
   recordMailedMeasureAppeal,
 } from './appeal.js';
-export { isOpenSupportTicket, type OpenSupportTicketQuery } from './open-ticket.js';
+export {
+  moveOpenSupportTickets,
+  readOpenSupportTickets,
+  type OpenSupportTicket,
+  type OpenSupportTicketsQuery,
+} from './open-ticket.js';
 export {
   decideSupportAppeal,
   resolveSupportTicket,
@@ -28,3 +33,9 @@ export {
   type OperatorReplyStatus,
   type OperatorResolveStatus,
 } from './ticket-status.js';
+export {
+  judgeWithdrawalRequest,
+  type WithdrawalRequestFacts,
+  type WithdrawalRequestVerdict,
+  type WithdrawalRun,
+} from './withdrawal-request-policy.js';

@@ -8,8 +8,16 @@ import {
   type BackofficeSupportTicketCommandResponse,
   type BackofficeSupportTicketReplyRequest,
   type BackofficeSupportTicketResolveRequest,
+  type RestrictedWithdrawalRequest,
+  type RestrictedWithdrawalState,
 } from '@repo/shared/backoffice';
+import { SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID } from '@repo/shared/support';
 import { postBff, readBff } from '@/client/bff-client';
+import { withReauthentication } from '@/client/passkeys';
+import {
+  RestrictedWithdrawalDialog,
+  WITHDRAWAL_REQUESTED,
+} from '@/screens/measures/RestrictedWithdrawalDialog';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { SelectField, TextAreaField } from '@/ui/fields';
@@ -50,6 +58,8 @@ import { useTicketWatch } from './useTicketWatch';
 
 type NextStatus = NonNullable<BackofficeSupportTicketReplyRequest['status']>;
 type ResolveStatus = NonNullable<BackofficeSupportTicketResolveRequest['status']>;
+/** What goes out over the inquiry: the last path of its request, or the withdrawal the member asks for in it. */
+type Act = 'replies' | 'resolve' | 'withdrawal';
 
 const NEXT_STATUS: Record<NextStatus, { readonly option: string; readonly effect: string }> = {
   WAITING_USER: {
@@ -79,12 +89,17 @@ const DONE_WITHOUT_REPLY: Record<ResolveStatus, string> = {
 const CHANGED_SINCE = {
   replies: '문의에 새 내용이 있어 보내지 않았습니다. 바뀐 내용을 확인하세요.',
   resolve: '문의에 새 내용이 있어 처리하지 않았습니다. 바뀐 내용을 확인하세요.',
+  withdrawal: '문의에 새 내용이 있어 실행하지 않았습니다. 바뀐 내용을 확인하세요.',
 };
 const CHANGED_BUT_UNREAD = {
   replies: '문의에 새 내용이 있어 보내지 않았습니다. 새 내용을 읽지 못했으니 새로고침을 누르세요.',
   resolve:
     '문의에 새 내용이 있어 처리하지 않았습니다. 새 내용을 읽지 못했으니 새로고침을 누르세요.',
+  withdrawal: '실행하지 않았습니다. 문의를 다시 읽지 못했으니 새로고침을 누르세요.',
 };
+/** The inquiry is as the operator read it, so the refusal is about the member. */
+const WITHDRAWAL_REFUSED =
+  '실행하지 않았습니다. 이미 실행했거나 이용 제한이 풀렸습니다. 회원의 제재 이력을 확인하세요.';
 const WATCH_FAILING = '새 글을 확인하지 못하고 있습니다. 새로고침을 누르세요.';
 
 /** A change the screen drew on its own and the operator did not go to yet. */
@@ -117,12 +132,15 @@ export function TicketScreen({
   detail,
   canReply,
   canDecideAppeal,
+  canRunWithdrawal = false,
   operatorName,
 }: {
   readonly detail: TicketDetail;
   readonly canReply: boolean;
   /** An appeal against a measure ends on its own screen, which asks for this. */
   readonly canDecideAppeal: boolean;
+  /** Runs the withdrawal a restricted member asks for in the inquiry (incident-enforcement.md IE-R8). */
+  readonly canRunWithdrawal?: boolean;
   readonly operatorName: string;
 }) {
   const router = useRouter();
@@ -141,7 +159,11 @@ export function TicketScreen({
   // Numbered, so the same words are read out again.
   const [told, setTold] = useState({ turn: 0, text: '' });
   const [message, setMessage] = useState<ResultMessage | null>(null);
-  const [closing, setClosing] = useState<'replies' | 'resolve' | null>(null);
+  /** The card that says the message: the answer's, or the withdrawal's. */
+  const [messageOf, setMessageOf] = useState<Act>('replies');
+  const [closing, setClosing] = useState<Exclude<Act, 'withdrawal'> | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawalRun, setWithdrawalRun] = useState(false);
   const [closingFailure, setClosingFailure] = useState<ResultMessage | null>(null);
   // An answer empties or removes its own form: focus goes to the result (design guide ④).
   const resultRef = useRef<HTMLDivElement>(null);
@@ -166,6 +188,13 @@ export function TicketScreen({
   const typed = body.trim();
   const answerable = canReply && !closed;
   const decidedApart = MEASURE_APPEAL_CATEGORIES.some((kind) => kind === ticket.appealCategory);
+  const saysWithdrawal = messageOf === 'withdrawal' && message !== null;
+  const withdrawable =
+    canRunWithdrawal &&
+    !withdrawalRun &&
+    ticket.relatedEntityId === SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID &&
+    !closed &&
+    ticket.status !== 'RESOLVED';
   const leaveDialog = useLeaveGuard(canReply && typed !== '', UNSENT);
 
   // A message drawn above the answer that is being written leaves it where it was on the screen.
@@ -181,7 +210,7 @@ export function TicketScreen({
   const watch = useTicketWatch({
     ticketId,
     shownAt: ticket.statusChangedAt,
-    paused: pending || closing !== null || closed,
+    paused: pending || closing !== null || withdrawing || closed,
     onNewer: (newer) => take(newer, 'by itself'),
   });
 
@@ -257,16 +286,18 @@ export function TicketScreen({
   }
 
   /** Over a change the operator did not go to, a press only says so, and the next one goes on. */
-  function heldBack(path: 'replies' | 'resolve'): boolean {
+  function heldBack(act: Act): boolean {
     if (!unseen) return false;
     setUnseen(null);
     setClosing(null);
+    setWithdrawing(false);
     focusResult.current = true;
-    setMessage(failureText(CHANGED_SINCE[path]));
+    setMessageOf(act);
+    setMessage(failureText(CHANGED_SINCE[act]));
     return true;
   }
 
-  function begin(path: 'replies' | 'resolve', status: NextStatus) {
+  function begin(path: Exclude<Act, 'withdrawal'>, status: NextStatus) {
     if (heldBack(path)) return;
     if (status === 'CLOSED') {
       setClosingFailure(null);
@@ -276,10 +307,11 @@ export function TicketScreen({
     }
   }
 
-  async function send(path: 'replies' | 'resolve', status: NextStatus) {
+  async function send(path: Exclude<Act, 'withdrawal'>, status: NextStatus) {
     // The page can also be read again under an open confirmation.
     if (pending || heldBack(path)) return;
     setBusy('sending');
+    setMessageOf(path);
     setMessage(null);
     setClosingFailure(null);
     const seen = { status, expectedStatusChangedAt: ticket.statusChangedAt };
@@ -329,6 +361,58 @@ export function TicketScreen({
     setMessage(
       success(path === 'replies' ? DONE[status] : DONE_WITHOUT_REPLY[status as ResolveStatus]),
     );
+  }
+
+  /** Runs the withdrawal over the inquiry as it was read: one the member wrote to since, or took back, is refused. */
+  async function runWithdrawal(reason: string) {
+    if (pending || heldBack('withdrawal')) return;
+    setBusy('sending');
+    setMessageOf('withdrawal');
+    setMessage(null);
+    setClosingFailure(null);
+    const request: RestrictedWithdrawalRequest = {
+      ticketId: ticket.id,
+      expectedStatusChangedAt: ticket.statusChangedAt,
+      reason,
+    };
+    const result = await withReauthentication(() =>
+      postBff<RestrictedWithdrawalState>(
+        `/api/users/${ticket.requesterUserId}/restricted-withdrawal`,
+        request,
+      ),
+    );
+    if (!result.ok && result.code !== 'conflict') {
+      setBusy(null);
+      setClosingFailure(failure(result.code));
+      return;
+    }
+    setWithdrawing(false);
+    if (!result.ok) {
+      setUnseen(null);
+      const outcome = await readAgain();
+      focusResult.current = true;
+      setMessage(
+        failureText(
+          outcome === 'newer'
+            ? CHANGED_SINCE.withdrawal
+            : outcome === 'failed'
+              ? CHANGED_BUT_UNREAD.withdrawal
+              : WITHDRAWAL_REFUSED,
+        ),
+      );
+      return;
+    }
+    setBusy(null);
+    // The run moved the inquiry to its own time and left its status.
+    const { requestedAt } = result.data;
+    noteOwnTicketChange(ticket.id, requestedAt);
+    setChange({
+      state: { status: ticket.status, closedAt: ticket.closedAt, statusChangedAt: requestedAt },
+      sent: pendingChange(read, change)?.sent ?? [],
+    });
+    setWithdrawalRun(true);
+    focusResult.current = true;
+    setMessage(success(WITHDRAWAL_REQUESTED));
   }
 
   const headNote = readFailed ? READ_FAILED : watch.failing ? WATCH_FAILING : null;
@@ -424,7 +508,7 @@ export function TicketScreen({
       ) : null}
       {canReply ? (
         <Card id="ticket-answer" title="답변">
-          {message ? (
+          {message && !saysWithdrawal ? (
             <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
               {message.text}
             </Notice>
@@ -528,6 +612,38 @@ export function TicketScreen({
             </>
           ) : null}
         </Card>
+      ) : null}
+      {withdrawable || saysWithdrawal ? (
+        <Card id="ticket-withdrawal" title="회원 탈퇴 실행">
+          {saysWithdrawal ? (
+            <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
+              {message.text}
+            </Notice>
+          ) : null}
+          {withdrawable ? (
+            <Button
+              tone="danger"
+              className="self-start"
+              disabled={pending}
+              onClick={() => {
+                if (heldBack('withdrawal')) return;
+                setClosingFailure(null);
+                setWithdrawing(true);
+              }}
+            >
+              탈퇴 실행하기
+            </Button>
+          ) : null}
+        </Card>
+      ) : null}
+      {withdrawing ? (
+        <RestrictedWithdrawalDialog
+          by="inquiry"
+          pending={pending}
+          failure={closingFailure}
+          onConfirm={(reason) => void runWithdrawal(reason)}
+          onClose={() => setWithdrawing(false)}
+        />
       ) : null}
       {closing ? (
         <Overlay

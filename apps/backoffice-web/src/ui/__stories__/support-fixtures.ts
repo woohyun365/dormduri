@@ -3,6 +3,7 @@ import type {
   BackofficeSupportTicketQueueResponse,
   SessionInfoResponse,
 } from '@repo/shared/backoffice';
+import { SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID } from '@repo/shared/support';
 import type { ActiveSession } from '../../server/session';
 import { activeOwner } from './fixtures';
 
@@ -173,6 +174,21 @@ export const ticketPrivacy: TicketDetail = {
       operatorDisplayName: null,
       body: '예전에 올린 프로필 사진이 남아 있는지 확인하고 지워 주세요.',
       createdAt: '2026-11-19T02:00:00.000Z',
+    },
+  ],
+};
+
+/** The withdrawal a restricted member asks for signed in (support-communication.md SC-R4). */
+export const ticketWithdrawal: TicketDetail = {
+  ticket: {
+    ...ticketPrivacy.ticket,
+    subject: '탈퇴 요청',
+    relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+  },
+  messages: [
+    {
+      ...ticketPrivacy.messages[0]!,
+      body: '계정 탈퇴를 요청합니다. 탈퇴 전 안내를 모두 확인했습니다.',
     },
   ],
 };

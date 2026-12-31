@@ -841,10 +841,16 @@ describe('backoffice sanctions', () => {
           },
         })
       ).id;
-    const send = (ticketId: string) =>
-      post(`/users/${target.userId}/restricted-withdrawal`, { ticketId, reason: WHY });
+    const send = async (ticketId: string) => {
+      const read = await data.db.supportTicket.findUnique({ where: { id: ticketId } });
+      return post(`/users/${target.userId}/restricted-withdrawal`, {
+        ticketId,
+        expectedStatusChangedAt: (read?.statusChangedAt ?? new Date()).toISOString(),
+        reason: WHY,
+      });
+    };
     const own = await ticket({ status: 'WAITING_OPERATOR' });
-    await send(own).expect(409);
+    expect((await send(own)).status).toBe(409);
     await suspendedSince(target, 1, null);
 
     for (const [what, id] of [
@@ -861,7 +867,7 @@ describe('backoffice sanctions', () => {
     expect(await data.db.safetyRetentionRequest.count(asked)).toBe(0);
     expect(await data.db.adminAuditEvent.count({ where: { targetId: target.userId } })).toBe(0);
 
-    await send(own).expect(200);
+    expect((await send(own)).status).toBe(200);
 
     expect(await data.db.safetyRetentionRequest.findMany(asked)).toMatchObject([
       { kind: 'ACCOUNT_DELETION', skippedAt: null },
@@ -870,6 +876,91 @@ describe('backoffice sanctions', () => {
     expect(await data.db.supportTicket.findUniqueOrThrow({ where: { id: own } })).toMatchObject({
       status: 'WAITING_OPERATOR',
       closedAt: null,
+    });
+  });
+
+  describe('a withdrawal request the member can still write to or take back', () => {
+    const asked = async () => {
+      const target = await participant();
+      await suspendedSince(target, 1, null);
+      const request = () =>
+        data.db.supportTicket.create({
+          data: {
+            requesterUserId: target.userId,
+            category: 'PRIVACY_REQUEST',
+            subject: 'a request',
+            relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+          },
+        });
+      const run = (ground: object) =>
+        post(`/users/${target.userId}/restricted-withdrawal`, { ...ground, reason: WHY });
+      const runOn = ({ id, statusChangedAt }: { id: string; statusChangedAt: Date }) =>
+        run({ ticketId: id, expectedStatusChangedAt: statusChangedAt.toISOString() });
+      const waiting = () =>
+        data.db.safetyRetentionRequest.count({ where: { targetUserId: target.userId } });
+      const now = (id: string) => data.db.supportTicket.findUniqueOrThrow({ where: { id } });
+      return { target, request, run, runOn, waiting, now };
+    };
+
+    it('is not run over a message the operator did not read', async () => {
+      const { request, runOn, waiting, now } = await asked();
+      const read = await request();
+      await data.db.supportTicket.update({
+        where: { id: read.id },
+        data: {
+          status: 'WAITING_OPERATOR',
+          statusChangedAt: new Date(read.statusChangedAt.getTime() + 1),
+        },
+      });
+
+      await runOn(read).expect(409);
+      expect(await waiting()).toBe(0);
+      await runOn(await now(read.id)).expect(200);
+      expect(await waiting()).toBe(1);
+    });
+
+    it.each(['the request', 'an email'] as const)(
+      'moves the time of every open request when it is run on %s, and leaves their status',
+      async (ground) => {
+        const { target, request, run, runOn, now } = await asked();
+        const [first, second] = [await request(), await request()];
+        const ended = await data.db.supportTicket.update({
+          where: { id: (await request()).id },
+          data: { status: 'CLOSED', closedAt: new Date() },
+        });
+
+        const answer = await (ground === 'an email'
+          ? run({ email: `${target.userId}@school.test` })
+          : runOn(first));
+
+        expect(answer.status).toBe(200);
+        const { requestedAt } = restrictedWithdrawalStateSchema.parse(answer.body);
+        for (const read of [first, second]) {
+          const moved = await now(read.id);
+          expect(moved.status).toBe('OPEN');
+          expect(moved.statusChangedAt.toISOString()).toBe(requestedAt);
+          expect(moved.statusChangedAt.getTime()).toBeGreaterThan(read.statusChangedAt.getTime());
+        }
+        expect((await now(ended.id)).statusChangedAt).toEqual(ended.statusChangedAt);
+      },
+    );
+
+    it('is run or taken back, never both, when the two come together', async () => {
+      for (let round = 0; round < 6; round += 1) {
+        const { request, runOn, waiting, now } = await asked();
+        const read = await request();
+        // What the member's cancel writes: the request closes only as it was read (apps/api withdrawal-request).
+        const [answer, taken] = await Promise.all([
+          runOn(read),
+          data.db.supportTicket.updateMany({
+            where: { id: read.id, status: read.status, statusChangedAt: read.statusChangedAt },
+            data: { status: 'CLOSED', closedAt: new Date(), statusChangedAt: new Date() },
+          }),
+        ]);
+        expect([answer.status, taken.count]).toEqual(answer.status === 200 ? [200, 0] : [409, 1]);
+        expect(await waiting()).toBe(taken.count === 1 ? 0 : 1);
+        expect((await now(read.id)).status).toBe(taken.count === 1 ? 'CLOSED' : 'OPEN');
+      }
     });
   });
 
