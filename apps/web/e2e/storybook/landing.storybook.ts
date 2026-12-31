@@ -129,12 +129,19 @@ test.describe('Landing steps', () => {
         steps.map((parts) => parts.map((element) => Number(getComputedStyle(element).opacity)));
       const alone = (there: number) =>
         shown().every((parts, step) => parts.every((value) => value === (step === there ? 1 : 0)));
-      // Where the step stays the same it is alone before the scroll is painted, so what is read is of a later frame.
+      // Where the step stays the same it is alone before the scroll is painted, so what is read is of a later frame. The
+      // step changes over some frames: a machine that paints few of them a second gets its ten, however long they take.
       const settle = async (there: number) => {
         await frame();
         await frame();
         const until = performance.now() + 1500;
-        while (performance.now() < until && !alone(there)) await sleep(20);
+        for (
+          let frames = 0;
+          !alone(there) && (frames < 10 || performance.now() < until);
+          frames += 1
+        ) {
+          await frame();
+        }
       };
       const count = () => shown().filter((parts) => parts.some((value) => value > 0.01)).length;
 
