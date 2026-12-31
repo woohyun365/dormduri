@@ -6,11 +6,11 @@ import type {
   RetentionRequestListQuery,
   RetentionRequestRejectRequest,
 } from '@repo/shared/backoffice';
+import { APPROVAL_REQUEST_TTL_MS } from '#operator/access-control/approval/approval-policy.js';
 import {
-  APPROVAL_REQUEST_TTL_MS,
-  decideApproval,
-} from '#operator/access-control/approval/approval-policy.js';
-import { effectiveStatusFilter } from '#operator/access-control/approval/approval-requests.service.js';
+  ApprovalRequestFlow,
+  effectiveStatusFilter,
+} from '#operator/access-control/approval/approval-request-flow.js';
 import { RETENTION_APPROVER_ROLES } from '#operator/access-control/permissions.js';
 import type { RoleAssignmentStore } from '#operator/access-control/roles/role-assignment.store.js';
 import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
@@ -52,11 +52,12 @@ import {
 
 /**
  * Requests to open retained data or to place, continue or release a hold, and their decisions (OA-R9, OA-R11). A request
- * carries codes, ids and an evidence document number only. Deciding follows the role requests: a digest of what the
- * approver saw, one conditional UPDATE, and the single-approver exception, which takes the evidence document number in
- * place of a written reason. An approved hold request is carried out after the decision has committed.
+ * carries codes, ids and an evidence document number only. How a request leaves PENDING is the shared approval flow; its
+ * single-approver exception takes the evidence document number in place of a written reason. An approved hold request is carried out after the decision has committed.
  */
 export class RetentionRequestsService {
+  private readonly flow: ApprovalRequestFlow<RetentionRequestRow>;
+
   constructor(
     private readonly prisma: BackofficeRuntimePrisma,
     private readonly audit: AdminAuditWriter,
@@ -67,7 +68,16 @@ export class RetentionRequestsService {
     private readonly holdExecutions: HoldExecutions,
     private readonly metrics: BackofficeMetrics,
     private readonly clock: Clock,
-  ) {}
+  ) {
+    this.flow = new ApprovalRequestFlow(prisma, audit, {
+      find: (tx, approvalRequestId) => this.find(tx, approvalRequestId),
+      // Each closes the requests of its own kind, with the record of that kind.
+      closeExpired: async (approvalRequestId) => {
+        await denials.closeExpired(approvalRequestId);
+        await holdExecutions.closeExpired(approvalRequestId);
+      },
+    });
+  }
 
   async list(query: RetentionRequestListQuery) {
     const now = this.clock.now();
@@ -199,45 +209,28 @@ export class RetentionRequestsService {
     input: RetentionRequestApproveRequest,
   ) {
     const now = this.clock.now();
-    await this.closeExpired(approvalRequestId);
-    const { hold, selfApproved } = await this.prisma.serializable(async (tx) => {
-      const request = await this.loadPending(tx, approvalRequestId, input.contentDigest);
-      const decision = decideApproval({
-        decision: 'approve',
-        requesterId: request.requestedByAccountId,
-        deciderId: session.accountId,
-        activeApproverIds: await this.roles.activeApprovers(tx, RETENTION_APPROVER_ROLES),
-        reason: requestContent(request).evidenceDocumentNumber,
-      });
-      if (!decision.allowed) {
-        throw new BackofficeApiError('permission_denied', decision.reason);
-      }
-      // The end was ahead when the request was made; one that came while it waited would keep nothing.
-      if (request.retentionHoldUntil !== null && request.retentionHoldUntil <= now) {
-        throw new BackofficeApiError('conflict', 'the hold would end before its approval');
-      }
-      await this.decide(tx, request, {
-        status: 'APPROVED',
-        decidedByAccountId: session.accountId,
-        closedAt: now,
-        selfApproved: decision.selfApproved,
-      });
-      await this.audit.record(tx, {
-        ...adminActor({ ...session, requestId }),
-        action: 'RETENTION_REQUEST_APPROVE',
-        targetType: 'ADMIN_APPROVAL_REQUEST',
-        targetId: request.id,
-        approvalRequestId: request.id,
-        result: 'SUCCEEDED',
-        selfApproved: decision.selfApproved,
-        metadata: { evidenceDocumentNumber: request.evidenceDocumentNumber },
-      });
-      return { hold: isHoldKind(request.kind), selfApproved: decision.selfApproved };
-    });
+    const { request, selfApproved } = await this.flow.approve(
+      { session, requestId, approvalRequestId, now },
+      input,
+      {
+        approvers: (tx) => this.roles.activeApprovers(tx, RETENTION_APPROVER_ROLES),
+        soleApproverReason: (request) => requestContent(request).evidenceDocumentNumber,
+        prepare: (_tx, { retentionHoldUntil }) => {
+          // The end was ahead when the request was made; one that came while it waited would keep nothing.
+          if (retentionHoldUntil !== null && retentionHoldUntil <= now) {
+            throw new BackofficeApiError('conflict', 'the hold would end before its approval');
+          }
+        },
+        carryOut: (_tx, { evidenceDocumentNumber }) => ({
+          audit: { action: 'RETENTION_REQUEST_APPROVE', metadata: { evidenceDocumentNumber } },
+          done: null,
+        }),
+      },
+    );
     if (selfApproved) {
       this.metrics.securityEvent('self_approval');
     }
-    if (hold) {
+    if (isHoldKind(request.kind)) {
       await this.holdExecutions.afterApproval(approvalRequestId, { ...session, requestId });
     }
     return this.detail(approvalRequestId);
@@ -250,61 +243,29 @@ export class RetentionRequestsService {
     input: RetentionRequestRejectRequest,
   ) {
     const now = this.clock.now();
-    await this.closeExpired(approvalRequestId);
-    const auditEventId = await this.prisma.serializable(async (tx) => {
-      const request = await this.loadPending(tx, approvalRequestId, input.contentDigest);
-      const decision = decideApproval({
-        decision: 'reject',
-        requesterId: request.requestedByAccountId,
-        deciderId: session.accountId,
-        activeApproverIds: [],
-        reason: input.reason,
-      });
-      if (!decision.allowed) {
-        throw new BackofficeApiError('permission_denied', decision.reason);
-      }
-      await this.decide(tx, request, {
-        status: 'REJECTED',
-        decidedByAccountId: session.accountId,
-        closedAt: now,
-        decisionReason: input.reason,
-      });
-      return this.audit.record(tx, {
-        ...adminActor({ ...session, requestId }),
-        action: 'RETENTION_REQUEST_REJECT',
-        targetType: 'ADMIN_APPROVAL_REQUEST',
-        targetId: request.id,
-        approvalRequestId: request.id,
-        result: 'SUCCEEDED',
-        reason: input.reason,
-      });
-    });
+    const { auditEventId } = await this.flow.reject(
+      { session, requestId, approvalRequestId, now },
+      input,
+      () => ({ audit: { action: 'RETENTION_REQUEST_REJECT' }, done: null }),
+    );
     await this.denials.pair(auditEventId);
     return this.detail(approvalRequestId);
   }
 
-  /** The requester withdraws a request that waits for its decision; nobody else can. */
+  /** The requester withdraws a request that waits for its decision; a hold request also needs the permission for holds. */
   async cancel(session: AdminRequestSession, requestId: string, approvalRequestId: string) {
     const now = this.clock.now();
-    await this.closeExpired(approvalRequestId);
-    const auditEventId = await this.prisma.$transaction(async (tx) => {
-      const request = await this.find(tx, approvalRequestId);
-      if (request.requestedByAccountId !== session.accountId) {
-        throw new BackofficeApiError('permission_denied', 'only the requester cancels a request');
-      }
-      if (isHoldKind(request.kind)) {
-        requireHoldPermission(session);
-      }
-      await this.decide(tx, request, { status: 'CANCELLED', closedAt: now });
-      return this.audit.record(tx, {
-        ...adminActor({ ...session, requestId }),
-        action: 'RETENTION_REQUEST_CANCEL',
-        targetType: 'ADMIN_APPROVAL_REQUEST',
-        targetId: request.id,
-        approvalRequestId: request.id,
-        result: 'SUCCEEDED',
-      });
-    });
+    const { auditEventId } = await this.flow.cancel(
+      { session, requestId, approvalRequestId, now },
+      {
+        permit: (request) => {
+          if (isHoldKind(request.kind)) {
+            requireHoldPermission(session);
+          }
+        },
+        carryOut: () => ({ audit: { action: 'RETENTION_REQUEST_CANCEL' }, done: null }),
+      },
+    );
     await this.denials.pair(auditEventId);
     return this.detail(approvalRequestId);
   }
@@ -375,55 +336,6 @@ export class RetentionRequestsService {
       throw new BackofficeApiError('not_found');
     }
     return request;
-  }
-
-  private async loadPending(
-    tx: BackofficeTransaction,
-    approvalRequestId: string,
-    contentDigest: string,
-  ): Promise<RetentionRequestRow> {
-    const request = await this.find(tx, approvalRequestId);
-    if (request.status !== 'PENDING') {
-      throw new BackofficeApiError('conflict', 'the request is closed');
-    }
-    if (request.contentDigest !== contentDigest) {
-      throw new BackofficeApiError('conflict', 'the request content changed');
-    }
-    const requester = await tx.adminAccount.findUnique({
-      where: { id: request.requestedByAccountId },
-      select: { status: true },
-    });
-    if (requester?.status !== 'ACTIVE') {
-      throw new BackofficeApiError('conflict', 'the requester is not active');
-    }
-    return request;
-  }
-
-  /** A request past its seven days is closed before anyone decides it, with the record of its kind. */
-  private async closeExpired(approvalRequestId: string): Promise<void> {
-    await this.denials.closeExpired(approvalRequestId);
-    await this.holdExecutions.closeExpired(approvalRequestId);
-  }
-
-  /** Leaves PENDING once: the UPDATE names the status and the digest the decision was made on. */
-  private async decide(
-    tx: BackofficeTransaction,
-    request: RetentionRequestRow,
-    data: {
-      status: 'APPROVED' | 'REJECTED' | 'CANCELLED';
-      closedAt: Date;
-      decidedByAccountId?: string;
-      decisionReason?: string;
-      selfApproved?: boolean;
-    },
-  ): Promise<void> {
-    const decided = await tx.adminApprovalRequest.updateMany({
-      where: { id: request.id, status: 'PENDING', contentDigest: request.contentDigest },
-      data,
-    });
-    if (decided.count !== 1) {
-      throw new BackofficeApiError('conflict', 'the request was already decided');
-    }
   }
 }
 

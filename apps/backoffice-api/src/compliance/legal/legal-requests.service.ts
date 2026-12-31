@@ -11,11 +11,11 @@ import type {
 } from '@repo/shared/backoffice';
 import { type LegalDocumentSection } from '@repo/legal-contract';
 import { compareLegalSections } from '@repo/legal-util';
+import { APPROVAL_REQUEST_TTL_MS } from '#operator/access-control/approval/approval-policy.js';
 import {
-  APPROVAL_REQUEST_TTL_MS,
-  decideApproval,
-} from '#operator/access-control/approval/approval-policy.js';
-import { effectiveStatusFilter } from '#operator/access-control/approval/approval-requests.service.js';
+  ApprovalRequestFlow,
+  effectiveStatusFilter,
+} from '#operator/access-control/approval/approval-request-flow.js';
 import { LEGAL_APPROVER_ROLES } from '#operator/access-control/permissions.js';
 import type { RoleAssignmentStore } from '#operator/access-control/roles/role-assignment.store.js';
 import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
@@ -27,10 +27,7 @@ import { transactionNow } from '#platform/database/transaction-now.js';
 import { BackofficeApiError } from '#platform/http/api-error.js';
 import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
 import type { AdminRequestSession } from '#platform/http/request-context.js';
-import type {
-  BackofficeMetrics,
-  LegalDecision,
-} from '#platform/observability/backoffice-metrics.js';
+import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { addMs, type Clock } from '#platform/time/clock.js';
 import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
 import { checkLegalPublication, checkLegalWithdrawal } from './legal-publication-policy.js';
@@ -62,22 +59,30 @@ import {
 import { expireLegalRequests } from './legal-request-expiry.js';
 
 /**
- * Legal publish and withdraw requests and their decisions. An approval runs
- * in one serializable transaction under a per-kind advisory lock: the request's conditional UPDATE,
- * the decision checks, the version INSERT or the withdrawal UPDATE, the draft status and the audit row
- * all commit together or not at all; a rejection writes the request, the draft and the audit row the
- * same way without the lock. Publication facts (notice start, withdrawal time, the KST approval date)
+ * Legal publish and withdraw requests and their decisions. How a request leaves PENDING is the shared
+ * approval flow; what it changes is here. An approval runs in the flow's serializable transaction under
+ * a per-kind advisory lock: the request's conditional UPDATE, the decision checks, the version INSERT or
+ * the withdrawal UPDATE, the draft status and the audit row all commit together or not at all; a
+ * rejection writes the request, the draft and the audit row the same way without the lock. Publication facts (notice start, withdrawal time, the KST approval date)
  * use the database clock that public reading also uses; request expiry uses the app clock like the
  * role requests.
  */
 export class LegalRequestsService {
+  private readonly flow: ApprovalRequestFlow<RequestRow>;
+
   constructor(
     private readonly prisma: BackofficeRuntimePrisma,
     private readonly audit: AdminAuditWriter,
     private readonly roles: RoleAssignmentStore,
     private readonly metrics: BackofficeMetrics,
     private readonly clock: Clock,
-  ) {}
+  ) {
+    this.flow = new ApprovalRequestFlow(prisma, audit, {
+      find: (tx, approvalRequestId) => this.findRequest(tx, approvalRequestId),
+      closeExpired: (approvalRequestId, now) =>
+        expireLegalRequests(prisma, { requestId: approvalRequestId }, now),
+    });
+  }
 
   /** Every kind's versions, newest effective date first, with their state as of the database clock. */
   async documents() {
@@ -270,76 +275,40 @@ export class LegalRequestsService {
     input: LegalRequestApproveRequest,
   ) {
     const now = this.clock.now();
-    await expireLegalRequests(this.prisma, { requestId: approvalRequestId }, now);
-    const outcome = await this.prisma.serializable(async (tx) => {
-      const request = await this.loadPending(tx, approvalRequestId, input.contentDigest, now);
-      const kind = await this.lockKind(tx, request);
-      const decision = decideApproval({
-        decision: 'approve',
-        requesterId: request.requestedByAccountId,
-        deciderId: session.accountId,
-        activeApproverIds: await this.roles.activeApprovers(tx, LEGAL_APPROVER_ROLES),
-        reason: input.reason,
-      });
-      if (!decision.allowed) {
-        throw new BackofficeApiError(
-          decision.reason === 'reason_required' ? 'invalid_request' : 'permission_denied',
-          decision.reason,
-        );
-      }
-      const databaseNow = await transactionNow(tx);
-      const decided = await tx.adminApprovalRequest.updateMany({
-        where: { id: request.id, status: 'PENDING', contentDigest: input.contentDigest },
-        data: {
-          status: 'APPROVED',
-          decidedByAccountId: session.accountId,
-          closedAt: now,
-          decisionReason: input.reason ?? null,
-          selfApproved: decision.selfApproved,
-        },
-      });
-      if (decided.count !== 1) {
-        throw new BackofficeApiError('conflict', 'the request was already decided');
-      }
-      const actor = adminActor({ ...session, requestId });
-      const version =
-        request.kind === 'LEGAL_PUBLISH'
-          ? await this.publish(tx, request, session.accountId, decision.selfApproved, databaseNow)
+    const outcome = await this.flow.approve({ session, requestId, approvalRequestId, now }, input, {
+      approvers: (tx) => this.roles.activeApprovers(tx, LEGAL_APPROVER_ROLES),
+      prepare: (tx, request) => this.lockKind(tx, request),
+      carryOut: async (tx, request, selfApproved) => {
+        const databaseNow = await transactionNow(tx);
+        const publishing = request.kind === 'LEGAL_PUBLISH';
+        const version = publishing
+          ? await this.publish(tx, request, session.accountId, selfApproved, databaseNow)
           : await this.withdraw(tx, request, databaseNow);
-      await this.audit.record(tx, {
-        ...actor,
-        action:
-          request.kind === 'LEGAL_PUBLISH' ? 'LEGAL_PUBLISH_APPROVE' : 'LEGAL_WITHDRAW_APPROVE',
-        targetType: 'LEGAL_DOCUMENT_VERSION',
-        targetId: version.id,
-        approvalRequestId: request.id,
-        result: 'SUCCEEDED',
-        selfApproved: decision.selfApproved,
-        reason: input.reason ?? null,
-        metadata: {
-          kind,
-          noticeClass: version.noticeClass,
-          effectiveDate: toVersionKey(version.effectiveDate),
-          draftId: request.targetLegalDraftId,
-        },
-      });
-      const metric: LegalDecision =
-        request.kind === 'LEGAL_PUBLISH' ? 'publish_approved' : 'withdraw_approved';
-      return {
-        request: await this.findRequest(tx, request.id),
-        version,
-        selfApproved: decision.selfApproved,
-        decision: metric,
-      };
+        return {
+          audit: {
+            action: publishing ? 'LEGAL_PUBLISH_APPROVE' : 'LEGAL_WITHDRAW_APPROVE',
+            target: { type: 'LEGAL_DOCUMENT_VERSION', id: version.id },
+            metadata: {
+              kind: version.kind,
+              noticeClass: version.noticeClass,
+              effectiveDate: toVersionKey(version.effectiveDate),
+              draftId: request.targetLegalDraftId,
+            },
+          },
+          done: version,
+        };
+      },
     });
-    this.metrics.legalDecision(outcome.version.kind, outcome.version.noticeClass, outcome.decision);
+    const { request, done: version } = outcome;
+    this.metrics.legalDecision(
+      version.kind,
+      version.noticeClass,
+      request.kind === 'LEGAL_PUBLISH' ? 'publish_approved' : 'withdraw_approved',
+    );
     if (outcome.selfApproved) {
       this.metrics.securityEvent('self_approval');
     }
-    return {
-      request: serializeRequest(outcome.request, now),
-      version: serializeVersion(outcome.version),
-    };
+    return { request: serializeRequest(request, now), version: serializeVersion(version) };
   }
 
   async reject(
@@ -349,84 +318,50 @@ export class LegalRequestsService {
     input: LegalRequestRejectRequest,
   ) {
     const now = this.clock.now();
-    await expireLegalRequests(this.prisma, { requestId: approvalRequestId }, now);
-    const outcome = await this.prisma.serializable(async (tx) => {
-      const request = await this.loadPending(tx, approvalRequestId, input.contentDigest, now);
-      const decision = decideApproval({
-        decision: 'reject',
-        requesterId: request.requestedByAccountId,
-        deciderId: session.accountId,
-        activeApproverIds: [],
-        reason: input.reason,
-      });
-      if (!decision.allowed) {
-        throw new BackofficeApiError('permission_denied', decision.reason);
-      }
-      const decided = await tx.adminApprovalRequest.updateMany({
-        where: { id: request.id, status: 'PENDING', contentDigest: input.contentDigest },
-        data: {
-          status: 'REJECTED',
-          decidedByAccountId: session.accountId,
-          closedAt: now,
-          decisionReason: input.reason,
-        },
-      });
-      if (decided.count !== 1) {
-        throw new BackofficeApiError('conflict', 'the request was already decided');
-      }
-      const target = await this.releaseTarget(tx, request);
-      await this.audit.record(tx, {
-        ...adminActor({ ...session, requestId }),
-        action: request.kind === 'LEGAL_PUBLISH' ? 'LEGAL_PUBLISH_REJECT' : 'LEGAL_WITHDRAW_REJECT',
-        targetType:
-          request.kind === 'LEGAL_PUBLISH' ? 'LEGAL_DOCUMENT_DRAFT' : 'LEGAL_DOCUMENT_VERSION',
-        targetId: target.id,
-        approvalRequestId: request.id,
-        result: 'SUCCEEDED',
-        reason: input.reason,
-        metadata: { kind: target.kind, noticeClass: target.noticeClass },
-      });
-      return { request: await this.findRequest(tx, request.id), target };
-    });
-    this.metrics.legalDecision(
-      outcome.target.kind,
-      outcome.target.noticeClass,
-      outcome.request.kind === 'LEGAL_PUBLISH' ? 'publish_rejected' : 'withdraw_rejected',
+    const { request, done: target } = await this.flow.reject(
+      { session, requestId, approvalRequestId, now },
+      input,
+      async (tx, request) => {
+        const released = await this.releaseTarget(tx, request);
+        return {
+          audit: {
+            action:
+              request.kind === 'LEGAL_PUBLISH' ? 'LEGAL_PUBLISH_REJECT' : 'LEGAL_WITHDRAW_REJECT',
+            target: released.audited,
+            metadata: { kind: released.kind, noticeClass: released.noticeClass },
+          },
+          done: released,
+        };
+      },
     );
-    return { request: serializeRequest(outcome.request, now), version: null };
+    this.metrics.legalDecision(
+      target.kind,
+      target.noticeClass,
+      request.kind === 'LEGAL_PUBLISH' ? 'publish_rejected' : 'withdraw_rejected',
+    );
+    return { request: serializeRequest(request, now), version: null };
   }
 
   /** The requester cancels their own request; a cancelled publish request returns its draft to editing. */
   async cancel(session: AdminRequestSession, requestId: string, approvalRequestId: string) {
     const now = this.clock.now();
-    const row = await this.prisma.$transaction(async (tx) => {
-      const request = await this.findRequest(tx, approvalRequestId);
-      const cancelled = await tx.adminApprovalRequest.updateMany({
-        where: {
-          id: approvalRequestId,
-          kind: LEGAL_REQUEST_KINDS,
-          status: 'PENDING',
-          requestedByAccountId: session.accountId,
+    const { request } = await this.flow.cancel(
+      { session, requestId, approvalRequestId, now },
+      {
+        carryOut: async (tx, request) => {
+          const released = await this.releaseTarget(tx, request);
+          return {
+            audit: {
+              action: 'LEGAL_REQUEST_CANCEL',
+              target: released.audited,
+              metadata: { kind: released.kind },
+            },
+            done: null,
+          };
         },
-        data: { status: 'CANCELLED', closedAt: now },
-      });
-      if (cancelled.count !== 1) {
-        throw new BackofficeApiError('not_found');
-      }
-      const target = await this.releaseTarget(tx, request);
-      await this.audit.record(tx, {
-        ...adminActor({ ...session, requestId }),
-        action: 'LEGAL_REQUEST_CANCEL',
-        targetType:
-          request.kind === 'LEGAL_PUBLISH' ? 'LEGAL_DOCUMENT_DRAFT' : 'LEGAL_DOCUMENT_VERSION',
-        targetId: target.id,
-        approvalRequestId,
-        result: 'SUCCEEDED',
-        metadata: { kind: target.kind },
-      });
-      return this.findRequest(tx, approvalRequestId);
-    });
-    return serializeRequest(row, now);
+      },
+    );
+    return serializeRequest(request, now);
   }
 
   /** The checks a publish decision runs, as of `now` (the transaction's database time). */
@@ -544,7 +479,10 @@ export class LegalRequestsService {
     return this.findVersion(tx, version.id);
   }
 
-  /** A closed publish request returns its draft to editing; a withdrawal leaves the version as it is. */
+  /**
+   * A closed publish request returns its draft to editing; a withdrawal leaves the version as it is. The answer names the
+   * draft or the version for the audit row.
+   */
   private async releaseTarget(tx: BackofficeTransaction, request: RequestRow) {
     if (request.kind === 'LEGAL_PUBLISH') {
       const draft = await this.findDraft(tx, request.targetLegalDraftId);
@@ -552,10 +490,18 @@ export class LegalRequestsService {
         where: { id: draft.id, status: 'PENDING_APPROVAL' },
         data: { status: 'EDITING' },
       });
-      return { id: draft.id, kind: draft.kind, noticeClass: draft.noticeClass };
+      return {
+        audited: { type: 'LEGAL_DOCUMENT_DRAFT', id: draft.id } as const,
+        kind: draft.kind,
+        noticeClass: draft.noticeClass,
+      };
     }
     const version = await this.findVersion(tx, request.targetLegalVersionId);
-    return { id: version.id, kind: version.kind, noticeClass: version.noticeClass };
+    return {
+      audited: { type: 'LEGAL_DOCUMENT_VERSION', id: version.id } as const,
+      kind: version.kind,
+      noticeClass: version.noticeClass,
+    };
   }
 
   /**
@@ -564,44 +510,12 @@ export class LegalRequestsService {
    * serialization conflict with the approval that committed first makes `serializable()` run it again
    * on a fresh snapshot, whose checks then see that approval.
    */
-  private async lockKind(tx: BackofficeTransaction, request: RequestRow) {
+  private async lockKind(tx: BackofficeTransaction, request: RequestRow): Promise<void> {
     const kind =
       request.kind === 'LEGAL_PUBLISH'
         ? (await this.findDraft(tx, request.targetLegalDraftId)).kind
         : (await this.findVersion(tx, request.targetLegalVersionId)).kind;
     await tx.$queryRawTyped(acquireTransactionAdvisoryLock('legal_document_kind', kind));
-    return kind;
-  }
-
-  /**
-   * A pending legal request past its expiry was closed as EXPIRED, and its draft returned to editing,
-   * just before the decision's transaction (so no transaction waits on another connection); the
-   * decision then gets a conflict. Another digest is a conflict too.
-   */
-  private async loadPending(
-    tx: BackofficeTransaction,
-    approvalRequestId: string,
-    contentDigest: string,
-    now: Date,
-  ): Promise<RequestRow> {
-    const request = await this.findRequest(tx, approvalRequestId);
-    if (request.status !== 'PENDING') {
-      throw new BackofficeApiError('conflict', 'the request is closed');
-    }
-    if (request.expiresAt.getTime() <= now.getTime()) {
-      throw new BackofficeApiError('conflict', 'the request expired');
-    }
-    if (request.contentDigest !== contentDigest) {
-      throw new BackofficeApiError('conflict', 'the request content changed');
-    }
-    const requester = await tx.adminAccount.findUnique({
-      where: { id: request.requestedByAccountId },
-      select: { status: true },
-    });
-    if (requester?.status !== 'ACTIVE') {
-      throw new BackofficeApiError('conflict', 'the requester is not active');
-    }
-    return request;
   }
 
   private async findRequest(tx: BackofficeTransaction, approvalRequestId: string) {
