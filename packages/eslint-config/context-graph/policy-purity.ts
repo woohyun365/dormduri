@@ -9,7 +9,7 @@ import ts from 'typescript';
 // A type taken from an app file is not looked into, so a database client type received that way is left to the review.
 // The reason is in the decision record docs/architecture/decisions/be.md (be.arch.pure-policy).
 
-const POLICY_NAME = /[.-]policy\.ts$/;
+const POLICY_NAME = /(?:^|[/.-])policy\.ts$/;
 const TEST_NAME = /\.(?:spec|test)\.ts$/;
 /** A path under src/. A `*-policy.service.ts` is a provider that applies a policy, so its name leaves it out. */
 export function isPolicyFile(path: string) {

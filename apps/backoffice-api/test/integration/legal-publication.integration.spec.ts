@@ -775,9 +775,9 @@ describe('backoffice legal publication (OA-R9)', () => {
     expect(otherKind.status).toBe(400);
     expect(otherKind.body.error.code).toBe('invalid_request');
 
-    // The requester cancels a waiting request once; a closed request is no longer theirs to cancel.
+    // The requester cancels a waiting request once; a closed request cannot be cancelled again.
     await cancel(request).expect(200);
-    await cancel(request).expect(404);
+    await cancel(request).expect(409);
     expect(await draftStatus(waiting.id)).toBe('EDITING');
   });
 
