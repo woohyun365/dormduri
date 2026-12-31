@@ -339,6 +339,42 @@ describe('NotificationOutboxDispatcherService', () => {
     });
   });
 
+  it.each([
+    [1, 60_000, 1_000],
+    [6, 60_000, 32_000],
+    [7, 60_000, 60_000],
+    [9, 3_600_000, 256_000],
+    [20, 3_600_000, 256_000],
+  ])(
+    '%i번째 시도가 실패하면(상한 %ims) %ims 뒤에 다시 시도한다',
+    async (publishAttempts, dispatcherRetryMaxMs, delayMs) => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { dispatcher, prisma, publisher } = createFixture(false, undefined, {
+        dispatcherRetryMaxMs,
+      });
+      const claimedAt = new Date('2026-06-02T00:00:00.000Z');
+      prisma.$queryRawTyped.mockResolvedValueOnce([
+        {
+          id: 'notification-event-1',
+          notificationId: 'notification-1',
+          createdAt: claimedAt,
+          publishAttempts,
+        },
+      ]);
+      publisher.publishNotificationCreated.mockImplementationOnce(() => {
+        throw new Error('socket publish failed');
+      });
+      try {
+        await expect(dispatcher.dispatchOnce()).resolves.toMatchObject({ failedCount: 1 });
+        expect(prisma.notificationOutboxEvent.update.mock.calls).toMatchObject([
+          [{ data: { availableAt: new Date(claimedAt.getTime() + delayMs) } }],
+        ]);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
+
   it('unsafe payload는 publisher 호출 없이 failed/backoff로 전이한다', async () => {
     const metrics = new RealtimeMetricsService();
     const prisma = createPrismaMock({

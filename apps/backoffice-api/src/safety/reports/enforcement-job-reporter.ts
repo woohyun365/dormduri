@@ -3,6 +3,7 @@ import type {
   BackofficeMetrics,
   EnforcementJobName,
 } from '#platform/observability/backoffice-metrics.js';
+import { errorName } from '#platform/observability/error-name.js';
 
 /** Runs one item of a job. A failure is counted and the job goes on with the next item. */
 type AttemptItem = (item: () => Promise<void>) => Promise<void>;
@@ -20,8 +21,7 @@ export class EnforcementJobReporter {
   /** `work` returns the database time it started from. */
   async run(job: EnforcementJobName, work: (attempt: AttemptItem) => Promise<Date>): Promise<void> {
     const errors: string[] = [];
-    const record = (error: unknown) =>
-      errors.push(error instanceof Error ? error.name : 'UnknownError');
+    const record = (error: unknown) => errors.push(errorName(error));
     let startedAt: Date | null = null;
     try {
       startedAt = await work((item) => item().catch((error: unknown) => void record(error)));

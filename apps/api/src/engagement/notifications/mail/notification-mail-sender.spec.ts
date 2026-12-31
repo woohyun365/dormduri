@@ -42,6 +42,21 @@ describe('알림 메일 발송', () => {
     ]);
   });
 
+  it('끊는 신호를 SES client까지 넘긴다', async () => {
+    const send = vi.fn((_command: SendEmailCommand, _options?: { abortSignal: AbortSignal }) =>
+      Promise.resolve({ MessageId: 'provider-1', $metadata: {} }),
+    );
+    const settings = {
+      provider: 'ses',
+      ses: { region: 'ap-northeast-2', fromEmail: 'no-reply@example.com' },
+    } as unknown as ConfigType<typeof emailConfig>;
+    const abortSignal = new AbortController().signal;
+
+    await new SesNotificationMailSender(settings, { send }).send({ ...message, abortSignal });
+
+    expect(send.mock.calls[0]![1]?.abortSignal).toBe(abortSignal);
+  });
+
   it('stub은 주소를 log에 남기지 않는다', async () => {
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 

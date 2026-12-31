@@ -42,30 +42,35 @@ export class SesEmailSenderService implements EmailSender {
   async sendVerificationCode(input: VerificationCodeMailInput): Promise<EmailSendReceipt> {
     return this.sendEmail(
       buildVerificationCodeEmailInput(input, resolveSesEmailConfig(this.settings)),
+      input.abortSignal,
     );
   }
 
   async sendPasswordResetCode(input: PasswordResetMailInput): Promise<EmailSendReceipt> {
     return this.sendEmail(
       buildPasswordResetEmailInput(input, resolveSesEmailConfig(this.settings)),
+      input.abortSignal,
     );
   }
 
   async sendPasswordChangeCode(input: PasswordChangeCodeMailInput): Promise<EmailSendReceipt> {
     return this.sendEmail(
       buildPasswordChangeCodeEmailInput(input, resolveSesEmailConfig(this.settings)),
+      input.abortSignal,
     );
   }
 
   async sendRecoveryEmailCode(input: RecoveryEmailCodeMailInput): Promise<EmailSendReceipt> {
     return this.sendEmail(
       buildRecoveryEmailCodeEmailInput(input, resolveSesEmailConfig(this.settings)),
+      input.abortSignal,
     );
   }
 
   async sendFindEmailCode(input: FindEmailCodeMailInput): Promise<EmailSendReceipt> {
     return this.sendEmail(
       buildFindEmailCodeEmailInput(input, resolveSesEmailConfig(this.settings)),
+      input.abortSignal,
     );
   }
 
@@ -81,8 +86,11 @@ export class SesEmailSenderService implements EmailSender {
     );
   }
 
-  private sendEmail(commandInput: SendEmailCommandInput): Promise<EmailSendReceipt> {
-    return this.transport.send(commandInput);
+  private sendEmail(
+    commandInput: SendEmailCommandInput,
+    abortSignal?: AbortSignal,
+  ): Promise<EmailSendReceipt> {
+    return this.transport.send(commandInput, abortSignal);
   }
 }
 

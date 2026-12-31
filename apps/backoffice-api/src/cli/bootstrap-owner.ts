@@ -9,6 +9,7 @@ import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
 import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { SystemClock } from '#platform/time/clock.js';
+import { errorName } from '#platform/observability/error-name.js';
 
 /**
  * One-off `bootstrap-owner` (operator-access.md OA-R10), run by the Owner through SSM Run Command:
@@ -58,7 +59,7 @@ async function main(): Promise<number> {
       return 2;
     }
     process.stderr.write(
-      `${JSON.stringify({ event: 'backoffice_bootstrap_owner_failed', errorName: error instanceof Error ? error.name : 'UnknownError' })}\n`,
+      `${JSON.stringify({ event: 'backoffice_bootstrap_owner_failed', errorName: errorName(error) })}\n`,
     );
     return 1;
   } finally {

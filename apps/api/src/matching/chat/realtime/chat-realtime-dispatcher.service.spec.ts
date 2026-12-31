@@ -32,6 +32,7 @@ function createDispatcher(input: {
   publisherBound?: boolean;
   publishRejects?: Error;
   dispatcherEnabled?: boolean;
+  retryMaxMs?: number;
   backgroundJobMetrics?: {
     recordSucceeded: ReturnType<typeof vi.fn>;
     recordFailed: ReturnType<typeof vi.fn>;
@@ -64,7 +65,7 @@ function createDispatcher(input: {
     dispatcherBatchSize: 50,
     dispatcherClaimLeaseMs: 30_000,
     dispatcherRetryBaseMs: 1_000,
-    dispatcherRetryMaxMs: 60_000,
+    dispatcherRetryMaxMs: input.retryMaxMs ?? 60_000,
     messageUserLimit: 30,
     messageUserWindowMs: 60_000,
     messagePairLimit: 20,
@@ -416,6 +417,32 @@ describe('ChatRealtimeDispatcherService', () => {
       loggerSpy.mockRestore();
     }
   });
+
+  it.each([
+    [1, 60_000, 1_000],
+    [6, 60_000, 32_000],
+    [7, 60_000, 60_000],
+    [9, 3_600_000, 256_000],
+    [20, 3_600_000, 256_000],
+  ])(
+    '%i번째 시도가 실패하면(상한 %ims) %ims 뒤에 다시 시도한다',
+    async (publishAttempts, retryMaxMs, delayMs) => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { dispatcher, prisma } = createDispatcher({
+        queryRows: [[createClaimedEvent({ publishAttempts })], [], [{ deletedCount: 0 }]],
+        publishRejects: new Error('socket publish failed'),
+        retryMaxMs,
+      });
+      try {
+        await expect(dispatcher.dispatchOnce(now)).resolves.toMatchObject({ failedCount: 1 });
+        expect(prisma.chatRealtimeOutboxEvent.update.mock.calls).toMatchObject([
+          [{ data: { availableAt: new Date(now.getTime() + delayMs) } }],
+        ]);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 
   it('replay window prune은 dispatcher가 주기적으로 호출하고 너무 잦은 delete를 피한다', async () => {
     const { dispatcher, prisma, chatMetrics } = createDispatcher({
