@@ -7,7 +7,7 @@ import type {
   PromotionLink,
   PromotionLinkResponse,
 } from '@repo/product-metrics-contract';
-import { postBff } from '@/client/bff-client';
+import { mayBeDone, postBff } from '@/client/bff-client';
 import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
 import { linkAddress } from './promotion-link-address';
 
@@ -36,11 +36,14 @@ export function usePromotionLinks() {
     const result = await postBff<PromotionLinkResponse>('/api/promotion-links', body);
     setPending(false);
     if (!result.ok) {
-      return setPanelMessage(
+      setPanelMessage(
         result.code === 'conflict'
           ? failureText('이미 쓴 이름입니다. 링크에 붙는 이름을 바꾸세요.')
           : failure(result.code),
       );
+      // The link may be made and only the answer lost: the list behind the panel says so.
+      if (mayBeDone(result.code)) router.refresh();
+      return;
     }
     setMessage(null);
     setPanel({ kind: 'shown', link: result.data.link });

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readQr } from '@/test/read-qr';
@@ -128,7 +128,7 @@ describe('홍보 링크', () => {
     const user = show(true, noPromotionLinks);
     await fillNew(user);
     expect(await screen.findByText('링크를 만들었습니다.')).toBeInTheDocument();
-    expect(readShownQr('기숙사 포스터 링크의 QR')).toBe(SIGNUP_ADDRESS);
+    await waitFor(() => expect(readShownQr('기숙사 포스터 링크의 QR')).toBe(SIGNUP_ADDRESS));
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('/api/promotion-links');
     expect(JSON.parse(String(init!.body))).toEqual({
@@ -148,6 +148,26 @@ describe('홍보 링크', () => {
     expect(screen.getByLabelText('링크에 붙는 이름')).toHaveValue('dorm');
     expect(router.refresh).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['is lost', () => Promise.reject(new TypeError('offline')), 1],
+    [
+      'does not say whether it was made',
+      async () => respond(502, { error: { code: 'upstream_unavailable' } }),
+      1,
+    ],
+    ['refuses it', async () => respond(400, { error: { code: 'invalid_request' } }), 0],
+  ])(
+    'keeps the form when the answer %s, and reads the list again when the link may be there',
+    async (_name, answer, reads) => {
+      fetchMock.mockImplementationOnce(answer);
+      const user = show();
+      await fillNew(user);
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(screen.getByLabelText('링크에 붙는 이름')).toHaveValue('dorm');
+      expect(router.refresh).toHaveBeenCalledTimes(reads);
+    },
+  );
 
   it('ends a link after a confirmation, and has nothing to end on an ended one', async () => {
     fetchMock.mockResolvedValueOnce(
