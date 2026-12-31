@@ -23,6 +23,8 @@ import { AccountRejoinService } from './rejoin/account-rejoin.service.js';
 import { AccountIdentifierSourceRegistration } from './retention/account-identifier-source.registration.js';
 import { AccountLifecycleRetentionTargetRegistration } from './retention/account-lifecycle-retention-targets.js';
 import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.service.js';
+import { WithdrawalRequestController } from './withdrawal-request/withdrawal-request.controller.js';
+import { WithdrawalRequestService } from './withdrawal-request/withdrawal-request.service.js';
 
 // Top account module: signup, account deletion and the synthetic account commands orchestrate the owner modules below it (accounts,
 // auth, profiles, retention) in one transaction. Nothing below imports this module.
@@ -38,7 +40,7 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
       ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS,
     ),
   ],
-  controllers: [RegistrationController, AccountDeletionController],
+  controllers: [RegistrationController, AccountDeletionController, WithdrawalRequestController],
   providers: [
     ACCOUNT_DELETION_HOLD_SOURCES_QUERY_PROVIDER,
     AccountDeletionService,
@@ -52,6 +54,7 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
     SignupNicknameValidationQuery,
     SignupSubmissionAdmissionService,
     SyntheticAccountService,
+    WithdrawalRequestService,
   ],
   exports: [AccountDeletionHoldSourcesQuery, AccountDeletionService, SyntheticAccountService],
 })

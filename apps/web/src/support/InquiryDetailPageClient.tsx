@@ -31,6 +31,7 @@ import { supportApi } from './api/supportApi';
 import { carryInquiry } from './carriedInquiry';
 import { useOpenInquiry } from './hooks/useOpenInquiry';
 import { useSendLimit } from './hooks/useSendLimit';
+import { useWithdrawalCancel } from './hooks/useWithdrawalCancel';
 
 const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailResponse => ({
   ...read,
@@ -40,13 +41,19 @@ const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailRespon
 const canCarryOn = ({ category, appealCategory }: SupportTicketResponse, restricted: boolean) =>
   !isEnforcementAppealCategory(appealCategory) && (!restricted || category === 'PRIVACY_REQUEST');
 
+const isWithdrawalRequest = ({ relatedEntityId }: SupportTicketResponse) =>
+  relatedEntityId === SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID;
+
+const canTakeBack = (ticket: SupportTicketResponse) =>
+  isWithdrawalRequest(ticket) && ticket.status !== 'CLOSED' && ticket.status !== 'RESOLVED';
+
 // A withdrawal request says it is one, and only a suspended or banned member asks for one; a member whose restriction is
 // over withdraws on the account's own page.
 function withdrawalWay(
-  { relatedEntityId }: SupportTicketResponse,
+  ticket: SupportTicketResponse,
   restricted: boolean,
 ): WithdrawalWay | undefined {
-  if (relatedEntityId !== SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID) return undefined;
+  if (!isWithdrawalRequest(ticket)) return undefined;
   return restricted
     ? { kind: 'request', path: servicePaths.withdrawalRequest }
     : { kind: 'delete', path: accountPaths.delete };
@@ -56,7 +63,8 @@ function withdrawalWay(
 // closed while the page was open refuses the answer, so the page reads it again and shows it closed, with what the
 // member wrote still in the box; from there it goes on in a new inquiry of the same kind and subject, unless it is an
 // appeal against a measure, which takes one only (IE-R9), or of a kind a suspended or banned member cannot write. A closed
-// withdrawal request leads to the withdrawal instead (`withdrawalWay`). A not-found one
+// withdrawal request leads to the withdrawal instead (`withdrawalWay`), and an open one can be taken back until the
+// operators run it (`useWithdrawalCancel`), whether or not the restriction is over. A not-found one
 // (deleted, or another member's) reads as missing. An appeal's record is read beside it. While the page is open the
 // operators' answers and the inquiry's state appear in their place (useOpenInquiry).
 export default function InquiryDetailPageClient({
@@ -86,6 +94,26 @@ export default function InquiryDetailPageClient({
   const [mail, setMail] = useState<MailChange>('idle');
   const { focus, askFocus } = useFocusRequests<InquiryFocusTarget>();
 
+  const cancel = useWithdrawalCancel({
+    whileSending,
+    sendAway,
+    onClosed: async (taken) => {
+      if (!(await showLatest())) {
+        if (!taken) return false;
+        change(closedNow);
+      }
+      askFocus('lastMessage');
+      return true;
+    },
+  });
+
+  /** Reads the inquiry again after it was closed under the page; false when it could not be read. */
+  async function showLatest(): Promise<boolean> {
+    const latest = await supportApi.inquiry(id).catch(() => null);
+    if (latest?.ok) show(latest.data);
+    return latest?.ok === true;
+  }
+
   async function handleReply(body: string) {
     limit.clear();
     setReply('pending');
@@ -101,9 +129,7 @@ export default function InquiryDetailPageClient({
     }
     if (answer && sendAway(answer)) return;
     if (answer?.code === 'SUPPORT_TICKET_CLOSED') {
-      const latest = await supportApi.inquiry(id).catch(() => null);
-      if (latest?.ok) show(latest.data);
-      else change(closedNow);
+      if (!(await showLatest())) change(closedNow);
       setReply('idle');
       askFocus('closed');
       return;
@@ -158,6 +184,7 @@ export default function InquiryDetailPageClient({
         mail={mail}
         focus={focus}
         withdrawal={ticket ? withdrawalWay(ticket, restricted !== undefined) : undefined}
+        cancel={ticket && canTakeBack(ticket) ? cancel : undefined}
         onReply={(body) => void handleReply(body)}
         onCarryOn={
           ticket && canCarryOn(ticket, restricted !== undefined)

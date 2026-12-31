@@ -331,38 +331,10 @@ it('puts another measure in the place of one, by the steps as if it had not been
 });
 
 describe('the withdrawal of a member under a measure', () => {
-  it('sends the request the member made signed in', async () => {
-    await show(openEndedMeasures, { account: SUSPENDED });
-    await press('탈퇴 실행하기');
-    expect(screen.getByRole('button', { name: '탈퇴 실행' })).toBeDisabled();
-    await type('문의 id', ' ticket-withdrawal-1 ');
-    await type('이유(필수)', '12월 24일에 받은 요청');
-    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
-    await press('탈퇴 실행');
-    expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent(
-      '적은 문의가 이 회원의 열린 탈퇴 요청이 아니거나',
-    );
-    expect(calls()[1]).toEqual([
-      `/api/users/${MEMBER_ID}/restricted-withdrawal`,
-      { ticketId: 'ticket-withdrawal-1', reason: '12월 24일에 받은 요청' },
-    ]);
-  });
-
-  it('never sends what was written for the other way of asking', async () => {
-    await show(openEndedMeasures, { account: SUSPENDED });
-    await press('탈퇴 실행하기');
-    await type('문의 id', 'ticket-withdrawal-1');
-    await type('이유(필수)', '12월 24일에 받은 요청');
-    await choose('요청을 받은 곳', 'email');
-    expect(screen.getByLabelText('요청 메일을 보낸 주소')).toHaveValue('');
-    expect(screen.queryByLabelText('문의 id')).toBeNull();
-    expect(screen.getByRole('button', { name: '탈퇴 실행' })).toBeDisabled();
-  });
-
   it('sends the address the request came from, and waits', async () => {
     await show(openEndedMeasures, { account: SUSPENDED });
     await press('탈퇴 실행하기');
-    await choose('요청을 받은 곳', 'email');
+    expect(screen.getByRole('button', { name: '탈퇴 실행' })).toBeDisabled();
     await type('요청 메일을 보낸 주소', 'member-one@example.test');
     await type('이유(필수)', '12월 22일에 받은 요청');
     fetchMock.mockResolvedValueOnce(
@@ -376,6 +348,18 @@ describe('the withdrawal of a member under a measure', () => {
     ]);
     expect(screen.getByText(/처리를 기다립니다/u)).toBeVisible();
     expect(screen.queryByRole('button', { name: /실행하기/u })).toBeNull();
+  });
+
+  it('says what may be wrong with the address when it is refused, and stays open', async () => {
+    await show(openEndedMeasures, { account: SUSPENDED });
+    await press('탈퇴 실행하기');
+    await type('요청 메일을 보낸 주소', 'someone-else@example.test');
+    await type('이유(필수)', '12월 22일에 받은 요청');
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    await press('탈퇴 실행');
+    expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent(
+      '적은 주소가 학교 이메일과 다르거나',
+    );
   });
 
   it('is not offered for a member who can sign in', async () => {

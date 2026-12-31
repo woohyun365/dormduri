@@ -24,6 +24,7 @@ import { AuthPasswordHashPolicy } from '../credentials/password-hashing/auth-pas
 import { AuthPasswordHashMetricsService } from '../credentials/password-hashing/auth-password-hash-metrics.service.js';
 import { PasswordHashAdmissionService } from '../credentials/password-hashing/password-hash-admission.service.js';
 import { AuthPasswordPolicyService } from '../credentials/password-policy/auth-password-policy.service.js';
+import { AccountPasswordAdmission } from '../credentials/account-password-admission.service.js';
 import { ChangePasswordAdmissionService } from '../credentials/change-password-admission.service.js';
 import { AuthLoginMetricsService } from '../login-attempts/auth-login-metrics.service.js';
 import { AuthLoginThrottlerGuard } from '../login-attempts/network-throttle/auth-login-throttler.guard.js';
@@ -113,6 +114,7 @@ export const AUTH_CREDENTIAL_PROVIDERS: Provider[] = [
   AuthPasswordHashMetricsService,
   AuthPasswordPolicyService,
   PasswordHashAdmissionService,
+  AccountPasswordAdmission,
   ChangePasswordAdmissionService,
 ];
 

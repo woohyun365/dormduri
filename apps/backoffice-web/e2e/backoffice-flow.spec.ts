@@ -703,6 +703,43 @@ test('the owner changes a first FAQ article, and writes, publishes and takes dow
   await expect(articles).toContainText('매칭을 취소할 수 있나요?');
 });
 
+test('the owner reads the product metrics, and makes a promotion link and ends it', async () => {
+  const { page } = owner;
+  const menu = page.getByRole('navigation', { name: '백오피스 메뉴' });
+  const links = page.getByRole('region', { name: '만든 링크' });
+
+  // Nothing is counted in this database yet: the page still answers for every period and campus.
+  await menu.getByRole('link', { name: '제품 분석', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '제품 분석' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: '기간' })
+    .getByRole('link', { name: '이번 시즌', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/insights\/metrics\?range=SEASON$/u);
+  await expect(page.getByRole('region', { name: '세는 방법' })).toBeVisible();
+  await accessible(page);
+
+  await menu.getByRole('link', { name: '홍보 링크', exact: true }).click();
+  await expect(page.getByText('만든 홍보 링크가 없습니다.')).toBeVisible();
+  await page.getByRole('button', { name: '링크 만들기' }).click();
+  await page.getByLabel('이름', { exact: true }).fill('기숙사 포스터');
+  await page.getByLabel('경로', { exact: true }).selectOption({ label: '포스터·전단' });
+  await page.getByLabel('열릴 화면', { exact: true }).selectOption({ value: 'SIGNUP' });
+  await page.getByLabel('링크에 붙는 이름', { exact: true }).fill('dorm');
+  await page.getByRole('button', { name: '만들기', exact: true }).click();
+  const made = page.getByRole('dialog', { name: '기숙사 포스터' });
+  await expect(made.getByRole('img', { name: '기숙사 포스터 링크의 QR' })).toBeVisible();
+  await accessible(page);
+
+  await made.getByRole('button', { name: '링크 끝내기' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '링크 끝내기' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: "'기숙사 포스터' 링크를 끝냈습니다." }),
+  ).toBeFocused();
+  await expect(links.getByRole('row').filter({ hasText: '기숙사 포스터' })).toContainText('끝냄');
+  await accessible(page);
+});
+
 test('the owner answers and closes member inquiries, and reads one again only when it moved', async () => {
   const { page } = owner;
   const inquiry = await createMemberInquiry('결과 화면이 비어 있어요', '매칭 결과가 안 보입니다.');
@@ -1327,7 +1364,6 @@ test('the case handling operator changes the measures of the member, asks for a 
   // Only the school email of the account asks for its withdrawal, and one request waits at a time.
   await page.getByRole('button', { name: '탈퇴 실행하기' }).click();
   const withdrawal = page.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
-  await withdrawal.getByLabel('요청을 받은 곳').selectOption({ label: '학교 이메일' });
   await withdrawal.getByLabel('요청 메일을 보낸 주소').fill('someone-else@example.test');
   await withdrawal.getByLabel('이유(필수)').fill('e2e 확인');
   await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();
@@ -1939,6 +1975,8 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/notices/:id/publish',
       '/api/notices/:id/published',
       '/api/notices/:id/withdraw',
+      '/api/promotion-links',
+      '/api/promotion-links/:id/end',
       '/api/reports/:id/decision',
       '/api/reports/:id/review-start',
       '/api/sanctions',

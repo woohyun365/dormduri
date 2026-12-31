@@ -6,6 +6,19 @@ import { DAY_MS } from '#platform/time/clock.js';
 /** A request waits seven days for a decision, then expires (OA-R9). */
 export const APPROVAL_REQUEST_TTL_MS = 7 * DAY_MS;
 
+/**
+ * The status a request has now. One past its expiry is closed in the database only when someone next acts on it, so lists
+ * show it as EXPIRED before that, and nobody decides or cancels a request this does not call PENDING (README §4).
+ */
+export function shownStatus<Status extends string>(
+  row: { readonly status: Status; readonly expiresAt: Date },
+  now: Date,
+): Status | 'EXPIRED' {
+  return row.status === 'PENDING' && row.expiresAt.getTime() <= now.getTime()
+    ? 'EXPIRED'
+    : row.status;
+}
+
 const DATABASE_ROLES: ReadonlySet<string> = new Set(Object.values(AdminRole));
 
 /**

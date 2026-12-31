@@ -1,11 +1,13 @@
 // A small API that the Sentry recording spec runs in its own process, loaded like the production image:
 // `node --import instrument sentry-probe-app`. It listens on a random port and takes commands over IPC.
 import {
+  Body,
   Controller,
   Get,
   Module,
   Param,
   Post,
+  Query,
   type MiddlewareConsumer,
   type NestModule,
 } from '@nestjs/common';
@@ -46,6 +48,13 @@ class ProbeController {
   failure(@Param('memberId') memberId: string) {
     const password = `secret-local-${memberId}`;
     throw new TypeError(`member@example.com ${password}`);
+  }
+
+  /** Reads a password as the withdrawal request does; the failure quotes it, as a careless error would. */
+  @Post('withdrawals')
+  withdrawal(@Body() { password }: { password: string }, @Query('fails') fails?: string) {
+    if (fails) throw new TypeError(`cannot check ${password}`);
+    return { ok: password.length > 0 };
   }
 }
 

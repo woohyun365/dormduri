@@ -209,7 +209,10 @@ describe('RetentionRequestsScreen decision', () => {
     fetchMock.mockResolvedValueOnce(respond(500, { error: { code: 'internal_error' } }));
     await userEvent.click(screen.getByRole('button', { name: '승인' }));
     await screen.findByRole('alert');
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith(
+      `/retention/requests?request=${disclosureRequest.id}`,
+      { scroll: false },
+    );
     other.rerender(view({ ...disclosureRequest, status: 'EXPIRED' }, 'approver'));
     expect(screen.getByRole('alert')).toHaveTextContent(/^처리하지 못했습니다\./u);
   });

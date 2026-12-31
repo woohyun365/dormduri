@@ -304,7 +304,7 @@ describe('AccountDeletePageClient', () => {
     expect(screen.getByRole('button', { name: deleteCopy.submit })).toBeDisabled();
   });
 
-  it('says an operator check account cannot leave, keeping the field and the button on (403)', async () => {
+  it('says an operator check account cannot leave and turns the field and the button off (403)', async () => {
     mockDelete.mockResolvedValue({
       ok: false,
       status: 403,
@@ -317,13 +317,8 @@ describe('AccountDeletePageClient', () => {
     const box = screen.getByRole('alert');
     expect(box).toHaveTextContent(deleteCopy.synthetic.title);
     expect(box).toHaveFocus();
-    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeEnabled();
-    expect(screen.getByRole('button', { name: deleteCopy.submit })).toBeEnabled();
-
-    fireEvent.change(screen.getByLabelText(deleteCopy.passwordLabel), {
-      target: { value: 'another-password' },
-    });
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeDisabled();
+    expect(screen.getByRole('button', { name: deleteCopy.submit })).toBeDisabled();
   });
 
   it('says it is done when an earlier request already removed the account', async () => {

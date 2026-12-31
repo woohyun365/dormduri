@@ -107,7 +107,7 @@ describe('support shared/API contract', () => {
     },
   );
 
-  it('탈퇴 요청 표시는 개인정보 요청에만 붙는다', () => {
+  it('일반 문의 만들기는 탈퇴 요청 표시를 어느 분류로도 받지 않는다', () => {
     const request = {
       subject: '탈퇴 요청',
       body: '탈퇴를 요청합니다.',
@@ -115,10 +115,14 @@ describe('support shared/API contract', () => {
     };
 
     expect(
-      createSupportTicketRequestSchema.safeParse({ ...request, category: 'PRIVACY_REQUEST' })
-        .success,
+      createSupportTicketRequestSchema.safeParse({
+        ...request,
+        category: 'PRIVACY_REQUEST',
+        relatedEntityId: null,
+      }).success,
     ).toBe(true);
     for (const other of [
+      { category: 'PRIVACY_REQUEST' },
       { category: 'ACCOUNT' },
       { category: 'APPEAL', appealCategory: 'SANCTION' },
     ]) {

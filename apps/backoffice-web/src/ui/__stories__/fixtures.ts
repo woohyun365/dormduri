@@ -43,6 +43,8 @@ const OWNER_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:support:read',
   'admin:support:reply',
   'admin:feedback:read',
+  'admin:metrics:read',
+  'admin:promotion-link:write',
 ];
 
 const ownerSession: SessionInfoResponse = {

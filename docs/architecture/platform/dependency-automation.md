@@ -281,8 +281,10 @@ Hosted provider나 한 manager를 중단할 때 기본 branch 설정에 owner가
 - Hosted App permission·event·retention 범위가 승인 baseline을 벗어난다.
 - Dashboard 수동 승인 비용이 반복적으로 실제 update 가치보다 커진다.
 - Renovate가 한 ecosystem의 PR을 두 주기 넘게 만들지 못한다.
-- 같은 package의 security PR이 일주일에 두 번 넘게 merge되거나, 자동 merge된 PR이 `dev`를 깬다. 그 group의 자동 merge를
-  끄고, 열린 그 group PR에 걸린 GitHub 자동 merge도 끈다.
+- 같은 package의 security PR이 일주일에 두 번 넘게 merge되거나, 자동 merge된 PR의 갱신 자체가 `dev`를 깬다. 그 group의
+  자동 merge를 끄고, 열린 그 group PR에 걸린 GitHub 자동 merge도 끈다. 갱신은 멀쩡한데 다른 PR과 합쳐져 깨진 것이면 끄지
+  않고 작은 수정 PR로 고친다. 어느 쪽인지는 그 실패를 맡은 세션이 가린다([`dev` push CI
+  실패](../../development/github/branch-and-pr-strategy.md#dev-push-ci-실패)).
 - Bot PR 하나가 merge까지 rebase로 CI를 세 번 넘게 다시 돌거나 생성부터 merge까지 일주일을 넘긴다.
 - pnpm catalog 또는 lockfile update semantics가 변경된다.
 - Renovate가 root `packageManager`와 CI `pnpm/action-setup` `version` 입력을 한 `pnpm-package-manager` branch로 묶지

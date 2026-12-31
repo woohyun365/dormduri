@@ -50,6 +50,7 @@ const bodies: Record<string, unknown> = {
   'realtime/connection-failures/route.ts': { reason: 'CONNECT_TIMEOUT' },
   'users/me/nickname/check/route.ts': { nickname: '새이름' },
   'users/me/onboarding/route.ts': { noticeKey: SERVICE_INTRO_NOTICE_KEY },
+  'users/me/withdrawal-request/route.ts': { password: 'entered-again-1' },
 };
 
 describe('writes that refuse another origin', () => {

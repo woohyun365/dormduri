@@ -78,9 +78,9 @@ const reasons = accountDeletionReasonSchema.options.map((value) => ({
 // screen say why, a screen reader is told, and pressed then it moves the focus to the box. A wrong password says so at the
 // field. Everything else the service answered stands right over the button. A member in the current season reads there, one
 // line each, why they cannot leave now and when they can; the box, the field and the button are
-// off then (Owner 2026-12-09). The button asks once more in a window before anything is sent (Owner 2026-12-26), and
-// there why the member leaves, which they may skip (Owner 2026-12-27). The reconsent gate lets this page through
-// (AU-R156), so a member who owes consent can leave instead.
+// off then (Owner 2026-12-09), as they are for an operator's check account (Owner 2026-12-31). The button asks once more in
+// a window before anything is sent (Owner 2026-12-26), and there why the member leaves, which they may skip (Owner
+// 2026-12-27). The reconsent gate lets this page through (AU-R156), so a member who owes consent can leave instead.
 export function DeleteAccountScreen({
   password,
   error,
@@ -119,6 +119,8 @@ export function DeleteAccountScreen({
   const resultId = useId();
   // Off while the question is open too: the answer is there now, not here.
   const holding = confirming || submitting || (result !== null && result.waitSeconds > 0);
+  const refusal = blocked ? copy.seasonBlocked : synthetic ? copy.synthetic : null;
+  const off = refusal !== null;
 
   return (
     <AccountFrame current="delete" title={copy.title} unreadCount={unreadCount} palette={palette}>
@@ -128,9 +130,9 @@ export function DeleteAccountScreen({
         aria-busy={submitting ? 'true' : undefined}
         onSubmit={(event) => {
           event.preventDefault();
-          if (holding || blocked) return;
-          if (checked) onSubmit();
-          else boxRef.current?.focus();
+          if (off || confirming || submitting) return;
+          if (!checked) boxRef.current?.focus();
+          else if (!holding) onSubmit();
         }}
         className="flex flex-col gap-7"
       >
@@ -147,7 +149,7 @@ export function DeleteAccountScreen({
               label={copy.agree}
               checked={checked}
               onChange={setChecked}
-              disabled={blocked || submitting}
+              disabled={off || submitting}
               inputRef={boxRef}
             />
             <FormField
@@ -158,17 +160,17 @@ export function DeleteAccountScreen({
               value={password}
               onChange={onChange}
               error={error}
-              disabled={blocked || submitting}
+              disabled={off || submitting}
               inputRef={passwordRef}
               look="tall"
             />
-            {blocked || synthetic ? (
+            {refusal ? (
               <ResultNote
                 id={resultId}
                 tone="danger"
                 focusRef={blocked ? blockedRef : resultRef}
-                title={(blocked ? copy.seasonBlocked : copy.synthetic).title}
-                detail={(blocked ? copy.seasonBlocked : copy.synthetic).detail}
+                title={refusal.title}
+                detail={refusal.detail}
               />
             ) : null}
             {result ? (
@@ -182,15 +184,9 @@ export function DeleteAccountScreen({
             <button
               ref={submitRef}
               type="submit"
-              disabled={blocked}
-              aria-disabled={!blocked && (holding || !checked) ? 'true' : undefined}
-              aria-describedby={
-                !blocked && !checked
-                  ? reasonId
-                  : blocked || result || synthetic
-                    ? resultId
-                    : undefined
-              }
+              disabled={off}
+              aria-disabled={!off && (holding || !checked) ? 'true' : undefined}
+              aria-describedby={!off && !checked ? reasonId : off || result ? resultId : undefined}
               className={tallDangerButton}
             >
               {result?.kind === 'throttled' ? (

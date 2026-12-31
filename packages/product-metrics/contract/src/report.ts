@@ -37,43 +37,58 @@ const cohortWeeksSchema = z.array(
 export const productMetricsResponseSchema = z.strictObject({
   range: productMetricsRangeSchema,
   campus: campusSchema.nullable(),
-  /** The first day the service counts on, or null while no privacy policy version in force lets it count. */
+  /** The first Korean day that has a counted period, or null before it. */
   countingSince: daySchema.nullable(),
-  /** The ended Korean days of the range, both counted. Null while no day has ended. */
+  /**
+   * The ended Korean days of the range, from the first to the last, never before `countingSince`. Null while none has ended
+   * and, for a season, while no season has started its matching or the season had ended before the counting began.
+   */
   days: z
     .strictObject({
       startsOn: daySchema,
       endsOn: daySchema,
-      /** Days of the range left out of the sums because they were not counted. */
-      visitDaysNotCounted: countSchema,
-      signupDaysNotCounted: countSchema,
+      /** Days left out of `steps` and `channels`, because their visits or their signups were not counted. */
+      daysNotCounted: countSchema,
     })
     .refine(({ startsOn, endsOn }) => startsOn <= endsOn, {
       path: ['endsOn'],
       message: 'a range ends on or after the day it starts',
     })
     .nullable(),
-  /** Sums of the days above. */
+  /** Sums of the days above that were counted. All four are of the same days. */
   steps: z.strictObject({
     visited: countSchema,
     signupOpened: countSchema,
     schoolEmailVerified: countSchema,
     signedUp: countSchema,
   }),
+  /**
+   * The sums of as many days of the range before: the days right before it, or for a season the days from the start of the
+   * matching of the season before. A sum is null when one of those days was not counted.
+   */
+  previousSteps: z.strictObject({
+    visited: countSchema.nullable(),
+    signedUp: countSchema.nullable(),
+  }),
   channels: z.array(
     z.strictObject({
       channel: entryChannelSchema,
       visited: countSchema,
       signedUp: countSchema,
-      /** Of the signup weeks in the range that are four weeks old. Null while there is none. */
+      /** Of the signup weeks whose fourth week after is a week below. Null while there is none. */
       stayedAfterFourWeeks: cohortShareSchema.nullable(),
     }),
   ),
-  /** Ended weeks, the oldest first. */
+  /** Ended weeks, the oldest first. The first is the first whole week that could be counted. */
   weeks: z.array(
     z.strictObject({
       startsOn: daySchema,
+      /** Of all campuses. Null when one of the seven days was not counted. */
+      visited: countSchema.nullable(),
+      signedUp: countSchema.nullable(),
       active: countSchema.nullable(),
+      /** The members who signed up four weeks before this week, and how many of them came back in it. */
+      stayedAfterFourWeeks: cohortShareSchema.nullable(),
       /** The same week of the season before, counted from the week the matching started. Null without a campus. */
       previousSeasonActive: countSchema.nullable(),
       withdrew: countSchema.nullable(),
@@ -81,7 +96,9 @@ export const productMetricsResponseSchema = z.strictObject({
       blocked: countSchema.nullable(),
     }),
   ),
+  /** The signup weeks of the range that have signups, the oldest first. */
   signupCohorts: z.array(z.strictObject({ weekStartsOn: daySchema, weeks: cohortWeeksSchema })),
+  /** Every season that was followed, whatever the range is, the newest first. */
   seasonCohorts: z.array(
     z.strictObject({
       seasonId: z.string().min(1),

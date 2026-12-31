@@ -35,8 +35,10 @@ export const promotionLinkSchema = z.strictObject({
 });
 export type PromotionLink = z.infer<typeof promotionLinkSchema>;
 
-/** The counts are the sums of all counted days that have ended. */
+/** Both counts of a link are the sums of the same ended days, the ones whose visits and signups were counted. */
 export const promotionLinkListResponseSchema = z.strictObject({
+  /** The ended days since the oldest link that were not, or since the counting began. */
+  daysNotCounted: countSchema,
   links: z.array(
     z.strictObject({ link: promotionLinkSchema, visited: countSchema, signedUp: countSchema }),
   ),

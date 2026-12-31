@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { within } from 'storybook/test';
+import { getRouter } from '@storybook/nextjs-vite/navigation.mock';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { expect, waitFor, within } from 'storybook/test';
 import { answerBff, bffFailure } from '../../../ui/__stories__/bff-stub';
 import {
   OWNER_ID,
@@ -103,6 +105,32 @@ export const Conflict: Story = {
     await context.canvas.findByText(
       '이미 처리됐거나 지금 상태에서는 할 수 없는 작업입니다. 화면을 새로 고쳐 확인하세요.',
     );
+  },
+};
+
+/** The page read again: the request someone else rejected first. */
+function ClosedOnceReadAgain(args: ComponentProps<typeof AccessScreen>) {
+  const [readAgain, setReadAgain] = useState(false);
+  useEffect(() => {
+    getRouter().refresh.mockImplementation(() => setReadAgain(true));
+  }, []);
+  const closed = {
+    ...other,
+    status: 'REJECTED',
+    decidedByAccountId: other.targetAccountId,
+    closedAt: '2026-11-24T09:58:12+09:00',
+  } as const;
+  return <AccessScreen {...args} requests={[args.requests[0]!, readAgain ? closed : other]} />;
+}
+
+/** Someone else decided first: the request shows as it is now, and the refusal stays where the decision was. */
+export const DecidedElsewhere: Story = {
+  args: { status: null, nextPage: null },
+  render: (args) => <ClosedOnceReadAgain {...args} />,
+  beforeEach: Conflict.beforeEach,
+  play: async (context) => {
+    await Conflict.play!(context);
+    await waitFor(() => expect(context.canvas.queryByRole('button', { name: '승인' })).toBeNull());
   },
 };
 

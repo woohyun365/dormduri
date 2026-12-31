@@ -46,7 +46,7 @@ export const SupportMessageSenderType = supportMessageSenderTypeSchema.enum;
 
 /**
  * What a restricted member's withdrawal request points at (support-communication SC-R4): a `PRIVACY_REQUEST` ticket
- * with this `relatedEntityId`. No other category takes the value.
+ * with this `relatedEntityId`. Only the withdrawal request route writes the value.
  */
 export const SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID = 'account-withdrawal';
 
@@ -132,14 +132,11 @@ function requireTicketRelations(
     });
   }
 
-  if (
-    value.relatedEntityId === SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID &&
-    value.category !== SupportTicketCategory.PRIVACY_REQUEST
-  ) {
+  if (value.relatedEntityId === SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID) {
     ctx.addIssue({
       code: 'custom',
       path: ['relatedEntityId'],
-      message: 'a withdrawal request is a PRIVACY_REQUEST',
+      message: 'a withdrawal request is sent to its own route, which checks the password',
     });
   }
 }

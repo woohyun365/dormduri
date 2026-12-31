@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 의견 건수, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 의견 건수, 제품 분석 보고서와 홍보 링크, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
 열기·보존 걸기와 풀기, 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
@@ -17,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17), 회원 의견의 기간과 건수(§18)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17), 회원 의견의 기간과 건수(§18), 제품 분석 합계와 홍보 링크(§19)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -63,6 +63,7 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
 | `src/compliance/retention`                          | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람·보존 요청과 결정, 한 번 열기, 보존 반영과 목록, 거부·실패의 열람 기록 짝(§12)                                                          |
 | `src/engagement/faq`                                | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
 | `src/engagement/member-feedback`                    | 회원 의견의 끝난 기간별 건수와 적은 수 합치기(§18)                                                                                                                                |
+| `src/engagement/product-metrics`                    | 제품 분석 보고서와 홍보 링크의 목록·만들기·끝내기(§19)                                                                                                                            |
 | `src/moderation`                                    | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
 | `src/safety/reports`                                | 신고 목록·상세·검토 시작·결정, 끝난 정지 풀기와 임시조치 글 삭제 주기 작업(§15)                                                                                                   |
 | `src/safety/sanctions`                              | 회원별 제재 이력과 전 계정의 제재 이력, 단계 제안, 신고 없는 조치·취소·변경, 가린 글 복원, 이용이 제한된 회원의 탈퇴 요청(§16)                                                    |
@@ -121,9 +122,14 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
   같은 table의 법적 문서 요청은 `/legal/requests`(§8), 보존 정보 열람·보존 요청은 `/retention/requests`(§12)만 다룬다. 결정자는 요청자와 달라야 하고, 승인 권한을 가진 활성 계정이
   요청자 하나뿐일 때만 사유를 적어 자기 요청을 승인할 수 있다(`OA-R9`). 그 수는 결정 때 센다. 승인자는 화면에서 본 내용
   digest를 보내고, 결정은 digest와 대기 상태를 조건으로 한 UPDATE라 한 번만 된다. 요청은 7일 뒤 만료되고, 목록은 기한이
-  지난 대기 요청을 결정 시도 전에도 `EXPIRED`로 보인다. 마지막 승인 계정의 owner 역할 회수와 비활성화는 거부한다. 역할 변경,
+  지난 대기 요청을 결정·취소 시도 전에도 `EXPIRED`로 보인다. 취소는 요청자만 하고 다른 운영자의 요청이면 `permission_denied`다. 기한이 지난 요청의
+  승인·거절·취소는 먼저 만료로 닫고, 이미 닫힌 요청의 것과 같이 `conflict`로 답한다. 마지막 승인 계정의 owner 역할 회수와 비활성화는 거부한다. 역할 변경,
   법적 문서(§8), 보존 정보 열람·보존(§12) 가운데 어느 종류든 그 종류의 승인 계정을 요청자 하나만 남기는 비활성화도 거부하고, 그 승인 역할(owner·`LEGAL_APPROVER`)은
   승인 요청으로 먼저 회수한다(owner 역할은 대상 운영자도 결정할 수 있다). DB CHECK가 상태·결정자·자기 승인 표시의 짝을 지킨다.
+- 승인 요청 세 종류(역할, 법적 문서, 보존 정보)가 대기를 떠나는 일은 `src/operator/access-control/approval/approval-request-flow.ts` 하나가
+  한다. 요청을 읽고, 기한이 지났으면 결정의 transaction을 열기 전에 닫고, 요청자·내용 digest·승인자 수를 본 뒤 조건부 UPDATE와 감사 행을
+  쓴다. 그 transaction 안에서 함께 할 일(역할 부여, 판 게시, 초안 상태)과 종류마다 다른 조건은 각 종류의 service가 넘긴다. 새 종류는 자기
+  service에서 이 흐름을 부르고, 흐름에 종류를 가르는 분기를 더하지 않는다.
 - 감사 목록과 승인 요청 목록은 최신순이고 한 번에 `limit`(최대 100)행이다. 다음 page는 응답 `nextPage`의 마지막 행 시각과
   id(`beforeTime`·`beforeId`)로 받는다. 한 transaction의 감사 행은 시각이 같아 id가 순서를 정한다.
 - 첫 owner는 `bootstrap-owner` 명령이 만든다(`OA-R10`). 활성 계정이 하나라도 있으면 거부하고, 15분 동안 한 번 쓰는 등록
@@ -233,7 +239,7 @@ pnpm backoffice-api:test:integration:prepared
   빠지지 않는다.
 - 요청: 게시 요청 digest는 그 판 번호의 초안 내용 digest(공유 `legalContentDigestInput`의 sha256)이고, 철회 요청 digest는 대상
   판의 digest다. 요청은 7일 뒤 만료된다. 거절·취소된 게시 요청의 초안은 같은 transaction에서, 만료된 요청의 초안은 다음 저장·
-  요청·결정 시도 때 편집 중으로 돌아간다. 관리자 기록 정리가 오래 만료된 대기 요청 행을 지운 초안도 다음 저장·요청 때 편집 중으로
+  요청·결정·취소 시도 때 편집 중으로 돌아간다. 관리자 기록 정리가 오래 만료된 대기 요청 행을 지운 초안도 다음 저장·요청 때 편집 중으로
   돌아간다. 읽기와 목록 filter는 그 전에도 만료된 요청을 `EXPIRED`, 그 초안을 편집 중으로 본다.
   요청 상세의 검사 결과(`check`)는 아직 결정할 수 있는 요청에만 있고, 닫힌 요청은 대상을 지금 상태로 보인다.
 - 결정: 승인은 serializable transaction 안에서 kind마다 advisory lock을 잡고 요청의 조건부 UPDATE, 검사
@@ -536,8 +542,9 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
     그대로인지(`KEPT_ORIGINAL_TAKEN`)를 알린다. 둘 다 맞으면 회원이 새로 정한 것으로 답한다. 닉네임 조치가 아니거나 탈퇴한 회원이면 null이다.
 - 회원 알림: 취소와 복원은 `ENFORCEMENT_LIFTED`를 남긴다. 닉네임은 `NICKNAME_ENFORCED`와 `NICKNAME_RESTORED`다. 변경은 새 조치의 고지를 남기고, 그 변경으로 계정을 다시 쓸 수 있게 됐으면 `ENFORCEMENT_LIFTED`도 남긴다.
   메일은 계정을 다시 쓸 수 있게 됐을 때만 간다(`NI-R17`).
-- 탈퇴 실행: 근거는 `ticketId`와 `email` 가운데 하나다. `ticketId`는 그 회원이 로그인해 보낸 탈퇴 요청 문의이고 해결되거나 닫히지 않았을 때만 받는다(`@repo/support-data-access`의
-  `isOpenSupportTicket`). `email`은 회원이 메일을 보낸 주소이고 그 계정의 학교 메일일 때만 받으며, 저장·감사·log에 남기지 않는다. 이 API는 요청 행만 쓰고, 사용자 API의 정리 작업이
+- 탈퇴 실행: 근거는 `ticketId`와 `email` 가운데 하나다. `ticketId`는 그 회원이 로그인해 보낸 탈퇴 요청 문의이고 해결되거나 닫히지 않았으며, 운영자가 읽은 시각(`expectedStatusChangedAt`)에서
+  바뀌지 않았을 때만 받는다. 판정은 회원의 철회와 함께 쓰는 `@repo/support-data-access`의 `judgeWithdrawalRequest`가 한다. 실행은 어느 근거든 같은 transaction에서 그 회원의 열린 탈퇴 요청 문의의
+  시각을 모두 옮긴다. 철회는 읽은 시각 그대로인 문의만 닫으므로 둘 가운데 먼저 끝난 것만 이긴다. `email`은 회원이 메일을 보낸 주소이고 그 계정의 학교 메일일 때만 받으며, 저장·감사·log에 남기지 않는다. 이 API는 요청 행만 쓰고, 사용자 API의 정리 작업이
   시즌 참여를 철회한 뒤 탈퇴시킨다([account-lifecycle README](../api/src/user/account-lifecycle/README.md)). 처리하지 못한 이유와 시각은 이력에 보인다. 기다리는 요청이 있으면 `conflict`다.
 - 함께 쓰는 함수: `applySanctionRevocation`·`applySanctionReplacement`·`applyContentRestoration`(`sanction-commands.ts`)은 감사 행을 쓴 transaction 안에서 불리고 알림을 쓰지 않고
   돌려준다. 다른 결정이 자기 transaction에서 부르고 자기 알림과 함께 쓴다.
@@ -581,3 +588,27 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
   - 5건 미만인 보기는 `smallChoicesTotal` 하나로 합친다. 그 합도 5건 미만이면 남은 보기 가운데 가장 적은 것을 더 넣는다.
   - 합치기 전 수는 응답에도 log에도 담지 않는다.
 - 설문·질문·보기는 짧은 code로 준다. 이름은 화면이 붙인다.
+
+## 19. 제품 분석과 홍보 링크
+
+무엇을 어떻게 세는지의 원본은 [operational-observability.md](../../docs/policies/operational-observability.md) `OO-R6`이고, 세는 일은 [사용자 API](../api/src/engagement/product-metrics/README.md)가 한다. 이 API(`src/engagement/product-metrics`)는
+저장된 합계를 읽어 보고서로 만들고 홍보 링크를 만들고 끝낸다. 화면은 [백오피스 Web §19](../backoffice-web/README.md#19-제품-분석과-홍보-링크)다.
+
+- 권한: 읽기(`GET /product-metrics`, `GET /promotion-links`)는 `admin:metrics:read`, 쓰기(`POST /promotion-links`, `POST /promotion-links/:linkId/end`)는
+  `admin:promotion-link:write`이고 둘 다 owner만 갖는다. 회원을 가리키는 값이 없어 열람 감사가 없다. 가입 경로(`SignupAttribution`)는 읽지 못한다.
+- 순수 규칙 둘이 보고서를 정한다. `report-plan-policy.ts`는 어느 날과 주를 볼지, `report-policy.ts`는 저장된 합계가 무엇을 뜻하는지다. 비율은 응답에 없고 화면이 계약의
+  `productMetricRate`로만 만든다.
+  - `최근 4주`·`최근 12주`는 마지막으로 끝난 날까지 28일·84일이다. 자정이 지나고 어제를 아직 세지 않은 동안은 그저께까지 본다. 처음 센 날보다 앞은 자른다.
+  - 방문과 가입은 따로 세므로 하루의 한쪽만 빠질 수 있다. 기간의 합(단계, 경로)은 둘을 모두 센 날만 더하고, 뺀 날수를 `daysNotCounted`로 알린다. 그래서 비율의 두 수는 늘 같은
+    날의 것이다. 주마다의 수는 견주는 짝이 없어 지표마다 따로 본다.
+  - `이번 시즌`은 같은 학년도와 학기의 캠퍼스 시즌 가운데 가장 이른 매칭 시작부터 가장 늦은 끝까지다.
+  - 앞 기간은 같은 날수다. 하루라도 세지 않은 날이 있으면 null이고 견주지 않는다.
+  - 주는 월요일부터 일요일까지 모두 끝난 것만 담는다. 세지 않은 주는 null이고, 센 주에 행이 없으면 0이다.
+  - 캠퍼스를 고르면 활성 회원과 남은 회원만 바뀐다. 지난 시즌의 같은 주는 캠퍼스를 고른 때만 있다.
+  - 시즌에 등록한 회원은 주마다 늘 수 있어, 시즌 묶음은 주마다 그 주까지의 등록 수를 함께 담는다.
+  - '4주 뒤 남은 회원'은 보고서의 주가 가입 뒤 네 번째 주인 회원의 합이다.
+- 홍보 링크는 이름표 셋(`utm_source`·`utm_medium`·`utm_campaign`)으로 찾으므로 만든 뒤에 고치거나 지우지 않는다. 끝낸 링크를 포함해 같은 이름표가 있으면 `conflict`다.
+  끝낸 링크로 온 방문도 센다. 목록의 수는 가장 오래된 링크를 만든 날부터 마지막으로 끝난 날까지의 합이고, 보고서처럼 방문과 가입을 모두 센 날만 더한다.
+- 홍보 링크 목록에는 쪽 나누기와 상한이 없다. owner가 이름을 적어 하나씩 만드는 기록이라 수가 적고, 화면이 가장 많은 방문에 견준 막대를 그려 모두를 한 번에 읽는다.
+- 만들기와 끝내기는 한 함수를 지난다. 쓴 시각은 transaction의 DB 시각이고, 감사 행(`PROMOTION_LINK_CREATE`·`PROMOTION_LINK_END`, 대상 `PROMOTION_LINK`)이 같은
+  transaction에 있다. 감사에는 경로와 열릴 화면만 더 적고 링크 이름은 적지 않는다.
