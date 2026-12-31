@@ -775,8 +775,12 @@ test('a suite whose output has no test count that is read is unclear (OSS-RL P14
     ],
     'R14-1: a suite without a test count',
   );
-  assert.match(result.suites[0].detail, /^before and after: the output has no test count/u);
-  assert.match(result.suites[0].detail, /spec reporter of node.+Vitest.+"tests": false/u);
+  const detail = (id) => result.suites.find((suite) => suite.id === id).detail;
+  assert.match(detail('guard'), /^before and after: the output has no test count/u);
+  assert.match(detail('guard'), /spec reporter of node.+Vitest.+"tests": false/u);
+  // TAP is what tests print, so the field is not the way out (OSS-RL P17 R17-2).
+  assert.match(detail('fewer-tap'), /spec reporter of node.+Vitest/u);
+  assert.doesNotMatch(detail('fewer-tap'), /"tests": false/u);
   assert.equal(result.summary.unclear, 13);
   assert.equal(ended.code, 1);
 });
@@ -870,6 +874,204 @@ test('the default output of Vitest is counted, and a run that found no file is u
       [4, 2],
     ],
   );
+});
+
+// The count of a suite is that of one runner. Results the output has beside it, of a second runner or in a form that is not
+// read, were not in it: a test file of them went and the suite looked whole (OSS-RL P17 R17-1 to R17-3). The lines are
+// those Vitest 5.1.2 and Playwright 1.66.1 print.
+const VITEST = (tests) =>
+  ` Test Files  1 passed (1)\n      Tests  ${tests} passed (${tests})\n   Start at  21:39:48\n`;
+const INDENTED = NODE_COUNT.replace(/^.*$/gmu, '  $& ');
+const VITEST_NO_FILE = 'No test files found, exiting with code 0\n\nfilter: none/\n';
+const PLAYWRIGHT = (tests) =>
+  `\nRunning ${tests} tests using 2 workers\n\n  ✓  1 pw/a.pw.mjs:2:1 › a one (1ms)\n\n  ${tests} passed (1.1s)\n`;
+const REPORT_FILE = {
+  junit: 'JUNIT report written to /tmp/vt/junit/output.xml',
+  json: 'JSON report written to /tmp/vt/json/output.json',
+  blob: 'blob report written to /tmp/vt/blob/blob.json',
+};
+const detailsOf = ({ suites }) => Object.fromEntries(suites.map(({ id, detail }) => [id, detail]));
+
+test('a suite that runs a second test runner is unclear, not the same (OSS-RL P17 R17-1)', async () => {
+  // The first command keeps its file, the second one loses test/label.test.mjs. The quotes keep the glob for node.
+  const both = (first, second) => ['sh', '-c', `${first}; ${second}`];
+  const node = (reporter, files) =>
+    `'${process.execPath}' --test --test-reporter=${reporter} ${files}`;
+  const kept = node('spec', 'test/kept.test.mjs');
+  const lost = (reporter) => node(reporter, "'test/[l]*.test.mjs'");
+  const ended = await run(fixture(), {
+    changes: [{ delete: 'test/label.test.mjs' }, { delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'spec-tap', command: both(kept, lost('tap')) },
+      { id: 'tap-spec', command: both(lost('tap'), kept) },
+      { id: 'spec-dot', command: both(kept, lost('dot')) },
+      { id: 'spec-junit', command: both(kept, lost('junit')) },
+      // The dot reporter prints a cross for a test that failed.
+      {
+        id: 'spec-dot-cross',
+        command: PRINTS(`${NODE_COUNT}\n..X.`, `${NODE_COUNT}\n..X`),
+      },
+      {
+        id: 'spec-vitest',
+        command: PRINTS(`${NODE_COUNT}\n${VITEST(4)}`, `${NODE_COUNT}\n${VITEST(2)}`),
+      },
+      {
+        id: 'vitest-spec',
+        command: PRINTS(`${VITEST(4)}${NODE_COUNT}`, `${VITEST(2)}${NODE_COUNT}`),
+      },
+      // The count of node is read from a summary with blanks around it too.
+      {
+        id: 'indented-spec-vitest',
+        command: PRINTS(`${INDENTED}\n${VITEST(4)}`, `${INDENTED}\n${VITEST(2)}`),
+      },
+      { id: 'vitest-vitest', command: PRINTS(VITEST(4) + VITEST(2), VITEST(2) + VITEST(2)) },
+      {
+        id: 'spec-playwright',
+        command: PRINTS(`${NODE_COUNT}\n${PLAYWRIGHT(4)}`, `${NODE_COUNT}\n${PLAYWRIGHT(2)}`),
+      },
+      ...Object.entries(REPORT_FILE).map(([name, line]) => ({
+        id: `spec-vitest-${name}`,
+        command: PRINTS(`${NODE_COUNT}\n${line}`, `${NODE_COUNT}\n${line}`),
+      })),
+      // Two outputs of the spec reporter are counted together.
+      { id: 'spec-spec', command: both(kept, lost('spec')) },
+    ],
+  });
+  const result = probe(ended);
+  assert.deepEqual(
+    statuses(result),
+    [
+      ...['spec-tap', 'tap-spec', 'spec-dot', 'spec-junit', 'spec-dot-cross'],
+      ...['spec-vitest', 'vitest-spec', 'indented-spec-vitest', 'vitest-vitest', 'spec-playwright'],
+      ...['spec-vitest-junit', 'spec-vitest-json', 'spec-vitest-blob'],
+    ]
+      .map((id) => [id, 'unclear'])
+      .concat([['spec-spec', 'fewer']]),
+    'R17-1: a suite that runs two test runners',
+  );
+  const details = detailsOf(result);
+  assert.match(details['spec-tap'], /^before: TAP; after: TAP\b/u);
+  assert.match(details['spec-dot'], /^before: dot\b/u);
+  assert.match(details['vitest-vitest'], /^before: more than one test runner; after: more than/u);
+  for (const { id, detail = '' } of result.suites.slice(0, -1)) {
+    assert.match(detail, /each runner a suite of its own.+spec reporter of node.+Vitest/u, id);
+    assert.doesNotMatch(detail, /"tests": false/u, id);
+  }
+  assert.equal(ended.code, 1);
+});
+
+test('`tests: false` does not make a suite that runs tests the same (OSS-RL P17 R17-2)', async () => {
+  const said = (id, command) => ({ id, tests: false, command });
+  const printed = {
+    'vitest-no-file': VITEST_NO_FILE,
+    'vitest-no-file-color': '\u001b[31mNo test files found, exiting with code 0\u001b[39m\n',
+    ...Object.fromEntries(
+      Object.entries(REPORT_FILE).map(([name, line]) => [`vitest-${name}`, line]),
+    ),
+    // Each line alone: the failures reporter has no start line, and a run in which no test passed has no such summary.
+    'playwright-start': '\nRunning 4 tests using 2 workers\n',
+    'playwright-start-one': '\nRunning 1 test using 1 worker\n',
+    'playwright-start-shard': '\nRunning 4 tests using 2 workers, shard 1 of 2\n',
+    'playwright-summary-ms': '  4 passed (336ms)\n',
+    'playwright-summary-s': '  4 passed (1.1s)\n',
+    'playwright-summary-m': '  1 failed\n  4 passed (2.3m)\n',
+    'playwright-summary-h': '  4 passed (1.0h)\n',
+  };
+  const ended = await run(fixture(), {
+    changes: [{ delete: 'test/label.test.mjs' }, { delete: 'docs/unused.md' }],
+    suites: [
+      ...['tap', 'junit'].flatMap((name) => [
+        said(`fewer-${name}`, REPORTED(name, 'test/*.test.mjs')),
+        said(`glob-${name}`, REPORTED(name, 'none/*.test.mjs')),
+      ]),
+      ...Object.entries(printed).map(([id, text]) => said(id, PRINTS(text, text))),
+    ],
+  });
+  const result = probe(ended);
+  const ids = ['fewer-tap', 'glob-tap', 'fewer-junit', 'glob-junit', ...Object.keys(printed)];
+  assert.deepEqual(
+    statuses(result),
+    ids.map((id) => [id, 'unclear']),
+    'R17-2: `tests: false` on a suite that runs tests',
+  );
+  for (const { id, detail = '' } of result.suites) {
+    assert.match(detail, /spec reporter of node.+Vitest/u, id);
+    assert.doesNotMatch(detail, /"tests": false/u, id);
+  }
+  assert.equal(ended.code, 1);
+});
+
+test('a command that runs no test stays the same with `tests: false`, whatever it prints (OSS-RL P17 R17-2)', async () => {
+  const said = (id, command) => ({ id, tests: false, command });
+  const same = {
+    dots: '.....',
+    crosses: '..X..',
+    // What other tools say in words close to those of a test runner.
+    passed: '4 passed',
+    'passed-time': '4 passed (1.1s)',
+    'passed-blanks': '  4 passed',
+    'passed-more': '  4 passed (1.1s) of 5',
+    running: 'Running 4 tests',
+    'running-more': 'Running 4 tests using 2 workers each',
+    'running-in-line': 'now Running 4 tests using 2 workers',
+    tap: 'see TAP version 13',
+    'tap-more': 'TAP version 13 is read',
+    report: 'lint report written to out.json',
+    'no-files': 'No test files found in packages/x',
+    xml: '  <testsuites>',
+    'xml-name': '<testsuitesOf name="a">',
+    // The count of Vitest is read, and these lines are no summary of node beside it.
+    'vitest-says': `${VITEST(4)}see ℹ tests 4`,
+    'vitest-says-more': `${VITEST(4)}ℹ tests 4 of 5`,
+  };
+  const root = fixture();
+  const suites = Object.entries(same).map(([id, text]) => said(id, PRINTS(text, text)));
+  const clean = await run(root, { changes: [{ delete: 'docs/unused.md' }], suites });
+  assert.deepEqual(
+    statuses(probe(clean)),
+    Object.keys(same).map((id) => [id, 'same']),
+    'R17-2: a guard',
+  );
+  assert.equal(clean.code, 0, clean.stdout);
+  // A failure that is new says more than results that are not counted.
+  const breaks = (text) => [
+    process.execPath,
+    '-e',
+    `console.log(${JSON.stringify(text)}); require('node:fs').readFileSync('docs/unused.md');`,
+  ];
+  const broken = await run(root, {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [said('dots', breaks('...')), said('tap', breaks('TAP version 13'))],
+  });
+  assert.deepEqual(statuses(probe(broken)), [
+    ['dots', 'broken'],
+    ['tap', 'broken'],
+  ]);
+});
+
+test('a suite that failed before as well says first how its results can be read (OSS-RL P17 R17-3)', async () => {
+  const root = fixture({
+    'test/fails.test.mjs': "import test from 'node:test';\ntest('f', () => { throw 1; });\n",
+  });
+  const ended = await run(root, {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'tap', command: REPORTED('tap', 'test/*.test.mjs') },
+      { id: 'guard', tests: false, command: [process.execPath, '-e', 'process.exit(1)'] },
+    ],
+  });
+  const result = probe(ended);
+  assert.deepEqual(statuses(result), [
+    ['tap', 'unclear'],
+    ['guard', 'unclear'],
+  ]);
+  const { tap, guard } = detailsOf(result);
+  assert.match(
+    tap,
+    /^before: TAP; after: TAP\b.+spec reporter of node.+; both runs failed and the one before/u,
+    'R17-3: the way out comes first',
+  );
+  assert.match(guard, /^both runs failed and the one before/u);
 });
 
 test('a value of `tests` other than false is an input error (OSS-RL P14 R14-1)', async () => {

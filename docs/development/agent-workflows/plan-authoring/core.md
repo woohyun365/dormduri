@@ -259,6 +259,10 @@ blocking 여부와 `GO`/`NO-GO` disposition입니다. Trigger가 생기기 전�
 의미 검토의 범위를 좁히는 데 씁니다. 사례와 도구표는
 [plan 영향 목록 누락](../../troubleshooting/tooling/agent-plan-impact-inventory-misses.md)에 있습니다.
 
+절차나 규칙을 적은 문서를 고치는 plan은 낱말 검색에 더해 상황 표를 만듭니다. 독자가 만나는 상황마다 한 줄로, 고친 뒤 할 일과 그것을
+적은 자리(문서와 절)를 모두 적고, 자리마다 할 일이 같은지 원문과 견줍니다. 옛 규칙을 다른 낱말로 적은 자리는 낱말 검색에 걸리지
+않습니다.
+
 파일이나 디렉터리를 지우거나 옮기는 plan은 승격하기 전에 그 삭제·이동을 원형으로 돌려 봅니다.
 `node scripts/htyc.mjs common:prototype-probe --spec <JSON> --out <새 디렉터리>`가 지금 tree(commit 안 된 변경 포함)의 격리 사본
 둘을 만들고 그중 하나에 spec의 삭제·이동을 함께 적용합니다. Spec의 suite를 두 사본에서 돌려 새로 실패한 test와 줄어든 test
@@ -266,7 +270,8 @@ blocking 여부와 `GO`/`NO-GO` disposition입니다. Trigger가 생기기 전�
 바꾼 사본의 index는 `git mv`·`git rm`을 한 상태라서 `git ls-files`로 목록을 읽는 suite도 commit 뒤의 목록을 봅니다. 원래 checkout은
 읽기만 합니다. 다만 `--link-node-modules`로 이은 package 디렉터리에 suite가 스스로 쓰는 것(cache 등)은 원본에 남습니다. 모든 suite가
 전과 같고 남은 줄이 없을 때만 exit 0이고 결과는 `probe.json`에 남습니다. 바꾸기 전에 통과한 test가 하나도 없는 suite와 바꾸기 전에도
-어디에도 없던 낱말은 아무것도 보이지 못하므로 exit 1입니다. Spec 형식과 suite 판정은
+어디에도 없던 낱말은 아무것도 보이지 못하므로 exit 1입니다. Test를 돌리지 않는 명령이라 `tests: false`로 적은 suite는 예외이고,
+두 사본의 exit만 견줍니다. Spec 형식과 suite 판정은
 [`prototype-probe`](../../../../scripts/agents/common/prototype-probe.mjs) 상단 주석이 소유합니다. 옮긴 문서 자신의 상대 링크가 새
 자리에서 깨지는지와 Markdown 밖의 상대 경로(import 등)는 세지 않으므로, 그것을 보는 test를 suite에 넣습니다.
 

@@ -1364,7 +1364,6 @@ test('the case handling operator changes the measures of the member, asks for a 
   // Only the school email of the account asks for its withdrawal, and one request waits at a time.
   await page.getByRole('button', { name: '탈퇴 실행하기' }).click();
   const withdrawal = page.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
-  await withdrawal.getByLabel('요청을 받은 곳').selectOption({ label: '학교 이메일' });
   await withdrawal.getByLabel('요청 메일을 보낸 주소').fill('someone-else@example.test');
   await withdrawal.getByLabel('이유(필수)').fill('e2e 확인');
   await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();

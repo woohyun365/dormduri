@@ -5,10 +5,12 @@ import type {
   RequestAccountDeletion,
 } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
+import type { WithdrawalRun } from '@repo/support-data-access';
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { AuthAddressRecordEraser } from '../../auth/application/auth-address-record-eraser.service.js';
 import { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
+import { AccountPasswordAdmission } from '../../auth/credentials/account-password-admission.service.js';
 import { PrismaService, RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import { AccountIdentifierSourceRegistry } from '#compliance/retention/retained-identities/account-identifier-source.port.js';
 import { leavesWithdrawalRecords } from '#compliance/retention/account-carryovers/withdrawal-records-effective-at.js';
@@ -30,8 +32,8 @@ export class AccountDeletionService {
   private readonly deletionOwner;
 
   constructor(
-    prisma: PrismaService,
-    retentionWorkerPrisma: RetentionWorkerPrismaService,
+    private readonly prisma: PrismaService,
+    private readonly retentionWorkerPrisma: RetentionWorkerPrismaService,
     season: AccountDeletionSeasonRegistry,
     passwordVerifier: AuthPasswordVerifier,
     addressRecordEraser: AuthAddressRecordEraser,
@@ -40,6 +42,7 @@ export class AccountDeletionService {
     holdSources: AccountDeletionHoldSourcesQuery,
     registrationBlockSource: RegistrationBlockSourceRegistry,
     rejoin: AccountRejoinService,
+    private readonly passwordAdmission: AccountPasswordAdmission,
     signupSource: SignupSourceEraseRegistry,
     private readonly reasons: AccountDeletionReasonRegistry,
     private readonly metrics: AccountLifecycleMetricsService,
@@ -63,6 +66,7 @@ export class AccountDeletionService {
     authUser: AuthenticatedUserContext,
     input: RequestAccountDeletion,
   ): Promise<AccountDeletionRequestAccepted> {
+    await this.passwordAdmission.assertAllowed(authUser.id);
     const accepted = await this.deletionOwner.requestAccountDeletion(authUser.id, input);
     if (leavesWithdrawalRecords(new Date(accepted.deletedAt))) {
       await this.countReason(input.reason ?? null);
@@ -96,5 +100,22 @@ export class AccountDeletionService {
     input: { userId: string; withdrawnAt: Date; operatorAuditEventId: string },
   ): Promise<void> {
     return this.deletionOwner.withdrawByOperatorTx(tx, input);
+  }
+
+  /**
+   * Where the withdrawal an operator runs stands. The waiting run is read before the account: a run that is done goes in
+   * the transaction that withdraws the account, so one of the two reads always meets it.
+   */
+  async readWithdrawalRun(userId: string): Promise<WithdrawalRun> {
+    const waiting = await this.retentionWorkerPrisma.safetyRetentionRequest.findFirst({
+      where: { kind: 'ACCOUNT_DELETION', targetUserId: userId, skippedAt: null },
+      select: { id: true },
+    });
+    if (waiting) return 'WAITING';
+    const account = await this.prisma.userAccount.findUnique({
+      where: { id: userId },
+      select: { deletedAt: true },
+    });
+    return account && account.deletedAt === null ? 'NONE' : 'DONE';
   }
 }

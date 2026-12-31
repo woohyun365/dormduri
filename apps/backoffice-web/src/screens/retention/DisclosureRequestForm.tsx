@@ -17,7 +17,7 @@ import {
   RETENTION_REASON_LABELS,
 } from '@/ui/labels';
 import { Notice } from '@/ui/Notice';
-import { failureText, useFailure, type ResultMessage } from '@/ui/result-message';
+import { useFailure, type ResultMessage } from '@/ui/result-message';
 import { refusal, type PickedTargets } from './picked-targets';
 
 const REASONS = Object.keys(RETENTION_REASON_LABELS) as RetentionAccessReason[];
@@ -46,19 +46,17 @@ export function DisclosureRequestForm({
 }) {
   const failure = useFailure();
   const [reason, setReason] = useState<RetentionAccessReason | ''>('');
+  const [chosen, setChosen] = useState<readonly RetainedIdentityItem[]>([]);
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const { identities, vaultObjects } = picked;
   const refused = refusal(picked);
+  const items = ITEMS.filter((item) => chosen.includes(item));
+  const nothingToOpen = identities.length > 0 && items.length === 0;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (refused || !reason) return;
+    if (refused || !reason || nothingToOpen) return;
     const form = new FormData(event.currentTarget);
-    const items = ITEMS.filter((item) => form.get(item) === 'on');
-    if (identities.length && !items.length) {
-      setMessage(failureText('열람할 항목을 하나 이상 고르세요.'));
-      return;
-    }
     const request: RetentionRequestCreate = {
       kind: 'RETENTION_DISCLOSURE',
       reason,
@@ -115,7 +113,17 @@ export function DisclosureRequestForm({
           <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1.5">
             {ITEMS.map((item) => (
               <label key={item} className="flex items-center gap-2 text-body text-fg-label">
-                <input type="checkbox" name={item} className="size-4 focus-ring" />
+                <input
+                  type="checkbox"
+                  name={item}
+                  className="size-4 focus-ring"
+                  checked={chosen.includes(item)}
+                  onChange={({ target }) =>
+                    setChosen((now) =>
+                      target.checked ? [...now, item] : now.filter((other) => other !== item),
+                    )
+                  }
+                />
                 {RETAINED_IDENTITY_ITEM_LABELS[item]}
               </label>
             ))}
@@ -133,7 +141,11 @@ export function DisclosureRequestForm({
           {message.text}
         </Notice>
       ) : null}
-      <Button type="submit" className="self-start" disabled={pending || refused !== null}>
+      <Button
+        type="submit"
+        className="self-start"
+        disabled={pending || refused !== null || nothingToOpen}
+      >
         {pending ? '요청하는 중' : '열람 요청 보내기'}
       </Button>
     </form>

@@ -16,7 +16,12 @@ import type {
   SanctionReplaceRequest,
 } from '@repo/shared/backoffice';
 import { SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID } from '@repo/shared/support';
-import { isOpenSupportTicket } from '@repo/support-data-access';
+import {
+  judgeWithdrawalRequest,
+  moveOpenSupportTickets,
+  readOpenSupportTickets,
+  type OpenSupportTicket,
+} from '@repo/support-data-access';
 import { isRecentlyReauthenticated } from '#operator/admin-identity/session/session-policy.js';
 import {
   adminActor,
@@ -251,7 +256,7 @@ export class SanctionsService {
   requestWithdrawal(
     session: AdminRequestSession,
     userId: string,
-    { reason, ...asked }: RestrictedWithdrawalRequest,
+    asked: RestrictedWithdrawalRequest,
     requestId: string,
   ): Promise<RestrictedWithdrawalState> {
     return this.run(
@@ -261,28 +266,37 @@ export class SanctionsService {
         action: 'USER_WITHDRAWAL_REQUEST',
         targetType: 'USER_ACCOUNT',
         targetId: userId,
-        reason,
+        reason: asked.reason,
       },
       async (tx, { operatorAuditEventId, now }) => {
         const member = await readMemberStanding(tx, userId, now);
         if (!member) throw new BackofficeApiError('not_found');
-        const askedByMember =
-          'ticketId' in asked
-            ? await isOpenSupportTicket(tx, {
-                ticketId: asked.ticketId,
-                requesterUserId: userId,
-                category: 'PRIVACY_REQUEST',
-                relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
-              })
-            : member.ownsEmail(asked.email);
-        if (!member.restricted || member.synthetic || !askedByMember) {
+        const requests = await readOpenSupportTickets(tx, {
+          requesterUserId: userId,
+          category: 'PRIVACY_REQUEST',
+          relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+        });
+        const waiting = await tx.safetyRetentionRequest.count({
+          where: { kind: 'ACCOUNT_DELETION', targetUserId: userId, skippedAt: null },
+        });
+        const verdict = judgeWithdrawalRequest({
+          ...groundOf(asked, requests, member),
+          run: waiting > 0 ? 'WAITING' : 'NONE',
+        });
+        if (!member.restricted || member.synthetic || verdict !== 'ALLOWED') {
           throw new BackofficeApiError(
             'conflict',
-            'only a restricted member is withdrawn, asked for in their open withdrawal request or from the school email of the account',
+            'only a restricted member is withdrawn, asked for in their open withdrawal request as the operator read it or from the school email of the account',
           );
         }
-        await requestMemberWithdrawal(tx, { targetUserId: userId, operatorAuditEventId, now });
-        return { requestedAt: now.toISOString(), skipped: null };
+        // Every open request moves, whatever the member asked with: one the member takes back meanwhile is not closed.
+        const requestedAt = await moveOpenSupportTickets(tx, requests, now);
+        await requestMemberWithdrawal(tx, {
+          targetUserId: userId,
+          operatorAuditEventId,
+          now: requestedAt,
+        });
+        return { requestedAt: requestedAt.toISOString(), skipped: null };
       },
     );
   }
@@ -321,6 +335,21 @@ export class SanctionsService {
       })
       .catch(refuseMeasure);
   }
+}
+
+/** What the operator runs the withdrawal on: the request as they read it, or the address the member wrote from. */
+function groundOf(
+  asked: RestrictedWithdrawalRequest,
+  requests: readonly OpenSupportTicket[],
+  member: { ownsEmail(email: string): boolean },
+) {
+  if ('email' in asked) return { asked: member.ownsEmail(asked.email), movedSinceRead: false };
+  const request = requests.find(({ id }) => id === asked.ticketId);
+  return {
+    asked: request !== undefined,
+    movedSinceRead:
+      request?.statusChangedAt.getTime() !== new Date(asked.expectedStatusChangedAt).getTime(),
+  };
 }
 
 /** Fixed facts only: what the operator wrote stays on the measure (operator-access.md OA-R7). */

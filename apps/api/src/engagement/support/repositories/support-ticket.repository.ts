@@ -4,7 +4,11 @@ import type { SupportTicketStatus } from '@repo/shared/support';
 import type { Prisma } from '@repo/database/client';
 import type { SupportMessageSenderType, SupportTicketCategory } from '@repo/database/enums';
 import { closeIdleSupportTickets } from '@repo/database/sql';
-import { cameFromAppealDecision, nextStatusChangedAt } from '@repo/support-data-access';
+import {
+  cameFromAppealDecision,
+  nextStatusChangedAt,
+  type OpenSupportTicket,
+} from '@repo/support-data-access';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import type { SupportTicketCursor } from '../queries/support-ticket-list.cursor.js';
 
@@ -315,6 +319,25 @@ export class SupportTicketRepository {
       },
       select: supportTicketSelect,
     });
+  }
+
+  /** Closes the ticket with a last message only while it is as it was read; false when it moved since. */
+  async closeAsRead(input: {
+    client: SupportTicketRepositoryClient;
+    ticket: OpenSupportTicket;
+    now: Date;
+  }): Promise<boolean> {
+    const { count } = await input.client.supportTicket.updateMany({
+      where: { ...input.ticket },
+      data: {
+        status: 'CLOSED',
+        statusChangedAt: nextStatusChangedAt(input.ticket.statusChangedAt, input.now),
+        lastMessageAt: input.now,
+        closedAt: input.now,
+        updatedAt: input.now,
+      },
+    });
+    return count === 1;
   }
 
   /**

@@ -8,6 +8,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -379,6 +380,57 @@ test('an edit in a library the list by hand left out is linted once its own libr
     lint().map(({ sensor, result, detail }) => [sensor, result, detail]),
     [['sensor.lint', 'skipped', 'prerequisite packages/profile/contract/dist']],
   );
+});
+
+// OSS-RL P17 R17-5: another process builds a prerequisite again while tsc runs, and tsc reports the moment it was gone as
+// an error of the edited file. The stub tsc does both; one workspace for each kind of prerequisite.
+test('a typecheck that fails while a prerequisite was built again is skipped (OSS-RL P17 R17-5)', async (t) => {
+  const says = `echo "src/a.ts(1,1): error TS2307: Cannot find module"; exit 2`;
+  const cases = {
+    'gone at the end': [`rm -r "$BUILT"; ${says}`, 'skipped'],
+    'built again': [`rm -r "$BUILT"; mkdir "$BUILT"; ${says}`, 'skipped'],
+    // Each half of the state alone: a file that comes in the same directory, a new directory with the old time.
+    'a file more': [`echo x > "$BUILT/a.js"; ${says}`, 'skipped'],
+    'built again, the old time': [
+      `mv "$BUILT" "$BUILT.old"; mkdir "$BUILT"; touch -r "$BUILT.old" "$BUILT"; rm -r "$BUILT.old"; ${says}`,
+      'skipped',
+    ],
+    'built again, no type error': ['rm -r "$BUILT"; mkdir "$BUILT"; echo crash; exit 3', 'skipped'],
+    'built again, tsc passes': ['rm -r "$BUILT"; mkdir "$BUILT"; exit 0', 'pass'],
+    untouched: [says, 'fail'],
+    // A limit: only the directory itself is looked at.
+    'a file inside changed': [`echo x > "$BUILT/in/a.js"; ${says}`, 'fail'],
+  };
+  const r = await repo(t);
+  const ofKind = (end) =>
+    r.module.EDIT_SENSOR_WORKSPACES.flatMap(({ dir, prerequisites }) =>
+      prerequisites.filter((path) => path.endsWith(end)).map((path) => ({ dir, path })),
+    )[0];
+  const kinds = ['/dist', '/.next/types', '/generated/prisma'].map(ofKind);
+  assert.ok(kinds.every(Boolean), 'a workspace for each kind of prerequisite');
+  for (const { dir, path } of kinds)
+    for (const [name, [script, expected]] of Object.entries(cases)) {
+      mkdirSync(join(r.root, path, 'in'), { recursive: true });
+      utimesSync(join(r.root, path), 1_600_000_000, 1_600_000_000);
+      r.write('node_modules/.bin/tsc', `#!/bin/sh\n${script}\n`);
+      const file = `${dir}/src/a.ts`;
+      const context = {
+        root: r.root,
+        files: [file],
+        deadline: Date.now() + 20000,
+        env: { BUILT: join(r.root, path) },
+      };
+      const targets = { include: ['apps/**', 'packages/**'], exclude: [] };
+      const rows = r.module.EDIT_SENSOR_RUNNERS['sensor.typecheck'].끝(context, { targets });
+      const where = `R17-5: ${path}: ${name}`;
+      assert.deepEqual(
+        rows.map((row) => [row.result, row.file, row.workspace]),
+        [[expected, file, dir]],
+        where,
+      );
+      if (expected === 'skipped')
+        assert.equal(rows[0].detail, `prerequisite changed ${path}`, where);
+    }
 });
 
 // RED 3: the end check gives feedback once; stop_hook_active records only; a child's edits are not the Parent's.

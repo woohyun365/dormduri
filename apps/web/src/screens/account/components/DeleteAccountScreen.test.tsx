@@ -100,14 +100,28 @@ describe('DeleteAccountScreen', () => {
   });
 
   it('says the box is why it is off when the box is cleared after a failure', () => {
-    renderScreen({ synthetic: true });
-    expect(submitButton()).toHaveAccessibleDescription(
-      `${deleteCopy.synthetic.title} ${deleteCopy.synthetic.detail}`,
+    renderScreen({ result: { kind: 'server', waitSeconds: 0 } });
+    expect(submitButton()).toHaveAttribute(
+      'aria-describedby',
+      screen.getByRole('alert').getAttribute('id'),
     );
 
     fireEvent.click(screen.getByRole('checkbox', { name: deleteCopy.agree }));
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
     expect(submitButton()).toHaveAccessibleDescription(deleteCopy.agreeReason);
+  });
+
+  it('moves the focus to the cleared box, not to the wait, when it is pressed while a limit runs', () => {
+    const { onSubmit } = renderScreen({ result: { kind: 'throttled', waitSeconds: 42 } });
+    const box = screen.getByRole('checkbox', { name: deleteCopy.agree });
+    const button = screen.getByRole('button', { name: new RegExp(deleteCopy.submit) });
+
+    fireEvent.click(button);
+    expect(box).not.toHaveFocus();
+    fireEvent.click(box);
+    fireEvent.click(button);
+    expect(box).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('gives the focus to the button when a limit ends and its words leave with it', () => {
@@ -174,19 +188,20 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('an operator check account (403) is told at the button, the field and the button stay on', () => {
+  it('an operator check account (403) is told at the button, the box, the field and the button off', () => {
     const { onSubmit } = renderScreen({ synthetic: true });
 
     const box = screen.getByRole('alert');
     expect(box).toHaveTextContent(deleteCopy.synthetic.title);
     expect(box).toHaveTextContent(deleteCopy.synthetic.detail);
-    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeEnabled();
-    expect(submitButton()).toBeEnabled();
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeDisabled();
+    expect(submitButton()).toBeDisabled();
     expect(submitButton()).toHaveAccessibleDescription(
       `${deleteCopy.synthetic.title} ${deleteCopy.synthetic.detail}`,
     );
     fireEvent.click(submitButton());
-    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('asks once more in a window, whose two buttons answer it', () => {

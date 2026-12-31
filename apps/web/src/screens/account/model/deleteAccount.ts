@@ -8,9 +8,9 @@ import { isRestrictedRefusal, isSignedOutRefusal, type AccountRefusal } from './
  * 2026-12-09), on the screen that says the account is gone (`gone`: an earlier request already removed it, or the
  * service accepted this one and only its answer was not the contract, when the BFF clears the cookies all the same),
  * at the login screen (`signed-out`), at the restriction's page because a suspended or banned member asks the operators
- * instead (`restricted`, AU-R164), with a box that says an operator's check account cannot leave (`synthetic`, 403,
- * Owner 2026-12-16; the field and the button stay as they are), or on the screen for another try. The reconsent gate lets this request through
- * (AU-R156), so a reconsent refusal is a server failure here.
+ * instead (`restricted`, AU-R164), before the words that say an operator's check account cannot leave, with the field
+ * and the button off (`synthetic`, 403, Owner 2026-12-31), or on the screen for another try. The reconsent gate lets
+ * this request through (AU-R156), so a reconsent refusal is a server failure here.
  */
 export type DeleteAccountFailure =
   | SubmitFailure

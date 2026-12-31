@@ -50,7 +50,8 @@ const banned = { status: 'BANNED' } as const;
 
 const ACTIVE = 'GET /api/enforcements?status=ACTIVE&limit=50';
 const MEASURE = 'GET /api/enforcements/sanction.e1';
-const CREATE = 'POST /api/support/tickets';
+const REQUEST = 'POST /api/users/me/withdrawal-request';
+const PASSWORD = 'entered-again-1';
 const LOGOUT = 'POST /api/auth/logout';
 const CHECK = 'POST /api/auth/session/resolve';
 const signedIn = {
@@ -268,6 +269,8 @@ describe('the withdrawal request', () => {
   const send = () => fireEvent.click(button('탈퇴 요청 보내기'));
   const agree = () =>
     fireEvent.click(screen.getByRole('checkbox', { name: '위 내용을 확인했습니다' }));
+  const field = () => screen.getByLabelText('비밀번호');
+  const enter = (value = PASSWORD) => fireEvent.change(field(), { target: { value } });
 
   it.each([
     ['a suspended', suspended],
@@ -281,9 +284,9 @@ describe('the withdrawal request', () => {
     expect(hrefOf(/정지 안내/)).toBe('/restricted');
   });
 
-  it('is sent only after the box, as a privacy request that says it is a withdrawal', async () => {
+  it('is sent only after the box, with the password alone', async () => {
     sessionIs('authenticated', suspended);
-    const calls = stubBff({ [CREATE]: [ok({ ticket: ticketOf('t1') })] });
+    const calls = stubBff({ [REQUEST]: [ok({ ticketId: 't1' })] });
     render(<WithdrawalRequestPageClient />);
     // Until the box is ticked the button is off, and only a screen reader is told why (Owner 2026-12-31).
     const submit = button('탈퇴 요청 보내기');
@@ -296,6 +299,7 @@ describe('the withdrawal request', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(calls).toEqual([]);
 
+    enter();
     agree();
     expect(submit).not.toHaveAttribute('aria-disabled');
     expect(screen.queryByText(reason)).toBeNull();
@@ -303,18 +307,7 @@ describe('the withdrawal request', () => {
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/support/inquiries/t1?sent=1'),
     );
-    expect(calls).toEqual([
-      {
-        call: CREATE,
-        body: {
-          category: 'PRIVACY_REQUEST',
-          relatedEntityId: 'account-withdrawal',
-          subject: '탈퇴 요청',
-          body: '계정 탈퇴를 요청합니다. 탈퇴 전 안내를 모두 확인했습니다.',
-          emailReplyConsent: false,
-        },
-      },
-    ]);
+    expect(calls).toEqual([{ call: REQUEST, body: { password: PASSWORD } }]);
   });
 
   it.each([
@@ -329,8 +322,9 @@ describe('the withdrawal request', () => {
     ],
   ])('says why it was not sent and keeps the box (%#)', async (reply, words) => {
     sessionIs('authenticated', suspended);
-    stubBff({ [CREATE]: [reply] });
+    stubBff({ [REQUEST]: [reply] });
     render(<WithdrawalRequestPageClient />);
+    enter();
     agree();
     send();
     const reason = await screen.findByRole('alert');
@@ -340,12 +334,48 @@ describe('the withdrawal request', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
+  it('asks for the password at its field, and says there that it is wrong', async () => {
+    sessionIs('authenticated', suspended);
+    const calls = stubBff({ [REQUEST]: [refused(400, 'ACCOUNT_DELETION_PASSWORD_MISMATCH')] });
+    render(<WithdrawalRequestPageClient />);
+    agree();
+    send();
+    await waitFor(() => expect(field()).toHaveFocus());
+    expect(field()).toHaveAccessibleDescription('비밀번호를 입력해 주세요.');
+    expect(calls).toEqual([]);
+
+    enter();
+    expect(field()).not.toHaveAttribute('aria-invalid', 'true');
+    button('탈퇴 요청 보내기').focus();
+    send();
+    await waitFor(() => expect(field()).toHaveAccessibleDescription('비밀번호가 일치하지 않아요.'));
+    expect(field()).toHaveFocus();
+    expect(field()).toHaveValue(PASSWORD);
+    expect(button('탈퇴 요청 보내기')).not.toHaveAttribute('aria-disabled');
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('holds the button over the limit of tries at the password too', async () => {
+    sessionIs('authenticated', suspended);
+    stubBff({
+      [REQUEST]: [
+        { status: 429, body: { code: 'AUTH_ACCOUNT_PASSWORD_THROTTLED', retryAfterSeconds: 90 } },
+      ],
+    });
+    render(<WithdrawalRequestPageClient />);
+    enter();
+    agree();
+    send();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/부터 다시 보낼 수 있어요/);
+    expect(button('탈퇴 요청 보내기')).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('holds the button over the limit until its time, and then lets it go by itself', async () => {
     vi.useFakeTimers({ now: new Date('2026-12-21T12:00:00.000Z') });
     try {
       sessionIs('authenticated', suspended);
       const calls = stubBff({
-        [CREATE]: [
+        [REQUEST]: [
           {
             status: 429,
             body: { code: 'SUPPORT_TICKET_RATE_LIMITED', retryAt: '2026-12-21T12:09:30.000Z' },
@@ -353,6 +383,7 @@ describe('the withdrawal request', () => {
         ],
       });
       render(<WithdrawalRequestPageClient />);
+      enter();
       agree();
       send();
       await act(async () => vi.advanceTimersByTimeAsync(0));
@@ -398,9 +429,10 @@ describe('the withdrawal request', () => {
     const answered = Promise.withResolvers<ReturnType<typeof ok>>();
     const calls = stubBff({
       [CHECK]: [answered.promise],
-      [CREATE]: [ok({ ticket: ticketOf('t1') })],
+      [REQUEST]: [ok({ ticketId: 't1' })],
     });
     render(<WithdrawalRequestPageClient />);
+    enter();
     agree();
     send();
     expect(await screen.findByRole('button', { name: '보내는 중' })).toBeVisible();
@@ -410,7 +442,7 @@ describe('the withdrawal request', () => {
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/support/inquiries/t1?sent=1'),
     );
-    expect(calls.map(({ call }) => call)).toEqual([CHECK, CREATE]);
+    expect(calls.map(({ call }) => call)).toEqual([CHECK, REQUEST]);
   });
 
   it.each([
@@ -420,6 +452,7 @@ describe('the withdrawal request', () => {
     checking();
     const calls = stubBff({ [CHECK]: [ok(answer)] });
     render(<WithdrawalRequestPageClient />);
+    enter();
     agree();
     send();
     await waitFor(() => expect(sessionCheckRuns()).toBe(false));
@@ -432,6 +465,7 @@ describe('the withdrawal request', () => {
     checking();
     const calls = stubBff({ [CHECK]: [offline] });
     render(<WithdrawalRequestPageClient />);
+    enter();
     agree();
     send();
     expect(await screen.findByRole('alert')).toHaveTextContent(/네트워크를 확인한 뒤/);
@@ -479,10 +513,14 @@ describe('a logout before the check answered', () => {
 });
 
 describe('a restriction that ended while its page stood open', () => {
-  it('leaves for the arrival screen when the service asks for the reconsent', async () => {
+  it.each([
+    ['asks for the reconsent', refused(403, 'AUTH_RECONSENT_REQUIRED')],
+    ['says the account is not restricted', refused(409, 'ACCOUNT_WITHDRAWAL_NOT_RESTRICTED')],
+  ])('leaves for the arrival screen when the service %s', async (_name, answer) => {
     sessionIs('authenticated', suspended);
-    stubBff({ [CREATE]: [refused(403, 'AUTH_RECONSENT_REQUIRED')] });
+    stubBff({ [REQUEST]: [answer] });
     render(<WithdrawalRequestPageClient />);
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(button('탈퇴 요청 보내기'));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/account'));
@@ -513,19 +551,3 @@ describe('one measure on a restricted member', () => {
     expect(calls.map(({ call }) => call)).toEqual([MEASURE]);
   });
 });
-
-function ticketOf(id: string) {
-  return {
-    id,
-    category: 'PRIVACY_REQUEST',
-    subject: '탈퇴 요청',
-    status: 'OPEN',
-    relatedEntityId: 'account-withdrawal',
-    appealCategory: null,
-    emailReplyConsent: false,
-    lastMessageAt: '2026-12-20T03:00:00.000Z',
-    closedAt: null,
-    createdAt: '2026-12-20T03:00:00.000Z',
-    updatedAt: '2026-12-20T03:00:00.000Z',
-  };
-}
