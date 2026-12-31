@@ -23,6 +23,16 @@ export function isPrismaKnownRequestError(
   );
 }
 
+/**
+ * A write that a unique constraint refused. Only the client's own error counts, unlike isPrismaKnownRequestError, which
+ * also takes an error of the same shape or wording.
+ */
+export function isUniqueConstraintError(
+  error: unknown,
+): error is Prisma.PrismaClientKnownRequestError {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
 export function prismaErrorTargetIncludes(error: PrismaKnownRequestLike, field: string) {
   const target = error.meta?.target;
   if (Array.isArray(target)) {

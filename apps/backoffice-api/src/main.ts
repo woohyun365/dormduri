@@ -4,6 +4,7 @@ import {
   BackofficeSettingsError,
   loadBackofficeSettings,
 } from '#platform/config/backoffice-settings.js';
+import { errorName } from '#platform/observability/error-name.js';
 
 async function bootstrap(): Promise<void> {
   const settings = loadBackofficeSettings(process.env);
@@ -19,7 +20,7 @@ try {
     `${JSON.stringify({
       level: 'error',
       event: 'backoffice_api_bootstrap_failed',
-      errorName: error instanceof Error ? error.name : 'UnknownError',
+      errorName: errorName(error),
       fields,
     })}\n`,
   );

@@ -5,8 +5,8 @@ import type {
   ReportOptionalActionResult,
 } from '@repo/safety-contract';
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
-import { Prisma } from '@repo/database/client';
 import { PrismaService } from '#platform/database/prisma.service.js';
+import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
 import { BlockService } from '../../blocks/application/block.service.js';
 import {
   REPORT_RATE_LIMIT,
@@ -299,10 +299,6 @@ export class CreateReportCommand {
       return report;
     });
   }
-}
-
-function isUniqueConstraintError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 function getApiErrorCode(error: unknown): string {

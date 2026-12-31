@@ -19,6 +19,7 @@ import {
   type RealtimeDispatcherConfigPort,
   type RealtimeDispatchMetricsPort,
 } from '#platform/realtime/realtime.tokens.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import { ChatRealtimeOutboxRepository } from '../outbox/chat-realtime-outbox.repository.js';
 import { ChatRealtimeMetricsService } from './chat-realtime.metrics.js';
 import { ChatRealtimePublisher } from './chat-realtime-publisher.js';
@@ -154,7 +155,7 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
           this.metrics.recordPublishFailure('chat');
           failedCount += 1;
           this.logger.warn(
-            `[ChatRealtimeDispatcher] publish failed eventId=${event.id} eventType=${event.eventType} attempts=${event.publishAttempts} errorType=${toErrorLogType(error)}`,
+            `[ChatRealtimeDispatcher] publish failed eventId=${event.id} eventType=${event.eventType} attempts=${event.publishAttempts} errorType=${errorType(error)}`,
           );
         }
       }
@@ -199,7 +200,7 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
       return false;
     } catch (error) {
       this.chatMetrics.recordOutboxPruneFailure({ now });
-      this.logger.warn(`[ChatRealtimeDispatcher] prune failed errorType=${toErrorLogType(error)}`);
+      this.logger.warn(`[ChatRealtimeDispatcher] prune failed errorType=${errorType(error)}`);
       return true;
     }
   }
@@ -215,8 +216,4 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
 
 function toErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
-}
-
-function toErrorLogType(error: unknown) {
-  return error instanceof Error ? error.name : typeof error;
 }

@@ -27,6 +27,7 @@ import {
   formatSesProviderErrorFields,
   isEmailProviderCategorizedError,
 } from '#platform/mail/ses-email-error.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import { AuthMailEnvelopeReader } from './auth-mail-envelope-reader.service.js';
 import type { AuthMailEnvelope } from './auth-mail-envelope.types.js';
 import {
@@ -100,9 +101,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           return 'succeeded';
         },
       ).catch((error) => {
-        this.logger.warn(
-          `[AuthMailDispatcher] dispatch tick failed errorType=${toErrorType(error)}`,
-        );
+        this.logger.warn(`[AuthMailDispatcher] dispatch tick failed errorType=${errorType(error)}`);
       });
     }, this.settings.mailDispatcherIntervalMs);
     this.interval.unref?.();
@@ -235,7 +234,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       result.failedCount += 1;
       this.recordDispatchMetric('failed');
       this.logger.warn(
-        `[AuthMailDispatcher] invalid envelope eventId=${event.id} errorType=${toErrorType(error)}`,
+        `[AuthMailDispatcher] invalid envelope eventId=${event.id} errorType=${errorType(error)}`,
       );
       return;
     }
@@ -284,7 +283,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       this.logger.warn(
         // The outbox row keeps the bounded category only; the provider error name, HTTP status and a fixed hint (no
         // provider text, AU-R38) go to this log line (docs/runbooks/auth-session.md Auth mail delivery).
-        `[AuthMailDispatcher] provider send failed eventId=${event.id} outcome=${status} errorType=${toErrorType(error)} category=${category} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
+        `[AuthMailDispatcher] provider send failed eventId=${event.id} outcome=${status} errorType=${errorType(error)} category=${category} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
       );
     }
   }
@@ -473,8 +472,4 @@ function emptyResult(): AuthMailDispatchResult {
     unknownCount: 0,
     supersededCount: 0,
   };
-}
-
-function toErrorType(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
 }

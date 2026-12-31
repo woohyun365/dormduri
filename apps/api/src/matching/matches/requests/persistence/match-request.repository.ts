@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { isSeasonProfileComplete } from '@repo/profile-contract';
-import { Prisma } from '@repo/database/client';
+import type { Prisma } from '@repo/database/client';
 import { lifestyleColumnSelect } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
 import { formatKstDate } from '#platform/time/kst-date.js';
+import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
 import { parseLifestyleOrNull } from '../../../public-profiles/contracts/public-profile.presenter.js';
 import { matchesErrors } from '../../errors/matches.errors.js';
 import { hasActiveBlockBetweenUsers } from './match-request-block-relation.js';
@@ -81,7 +82,7 @@ export class MatchRequestRepository {
         select: matchRequestSummarySelect,
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (isUniqueConstraintError(error)) {
         throw matchesErrors.requestAlreadyPending();
       }
       throw error;

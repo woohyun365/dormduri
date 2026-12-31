@@ -5,6 +5,7 @@ import type {
   RealtimeConnectionStandingRequest,
   RealtimeConnectionStandingResult,
 } from '#platform/realtime/lifetime/realtime-connection-standing.port.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import { resolveAccountRestriction } from './account-restriction.policy.js';
 import { AuthSessionRepository, type SessionStandingRecord } from './auth-session.repository.js';
 import {
@@ -61,7 +62,7 @@ export class RealtimeConnectionStandingQuery implements RealtimeConnectionStandi
           // The stored gate let this session in, so it stays open and the next recheck reads the gate again.
           incomplete = true;
           this.logger.warn(
-            `[RealtimeConnectionStanding] reconsent evaluation failed errorType=${error instanceof Error ? error.name : typeof error}`,
+            `[RealtimeConnectionStanding] reconsent evaluation failed errorType=${errorType(error)}`,
           );
           return record.reconsentRequired
             ? closed(record.id, 'RECONSENT_REQUIRED')

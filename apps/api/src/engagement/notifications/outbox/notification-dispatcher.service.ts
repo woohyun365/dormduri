@@ -27,6 +27,7 @@ import {
   type RealtimeDispatcherConfigPort,
   type RealtimeDispatchMetricsPort,
 } from '#platform/realtime/realtime.tokens.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import {
   NOTIFICATION_REALTIME_PUBLISHER,
   type NotificationRealtimePublisherPort,
@@ -108,7 +109,7 @@ export class NotificationOutboxDispatcherService
       .catch((error) => {
         // The safety net timer still publishes.
         this.logger.warn(
-          `[NotificationOutboxDispatcher] subscribe failed errorType=${toErrorLogType(error)}`,
+          `[NotificationOutboxDispatcher] subscribe failed errorType=${errorType(error)}`,
         );
         return null;
       });
@@ -288,7 +289,7 @@ export class NotificationOutboxDispatcherService
     });
     this.metrics?.recordPublishFailure('notification');
     this.logger.warn(
-      `[NotificationOutboxDispatcher] publish failed eventId=${event.id} attempts=${event.publishAttempts} errorType=${toErrorLogType(error)}`,
+      `[NotificationOutboxDispatcher] publish failed eventId=${event.id} attempts=${event.publishAttempts} errorType=${errorType(error)}`,
     );
   }
 
@@ -316,8 +317,4 @@ function toNotificationCreatedEvent(
 
 function toErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
-}
-
-function toErrorLogType(error: unknown) {
-  return error instanceof Error ? error.name : typeof error;
 }

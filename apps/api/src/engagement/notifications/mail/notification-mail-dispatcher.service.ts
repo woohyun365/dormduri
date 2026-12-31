@@ -30,6 +30,7 @@ import {
   recordDomainMetricSafely,
   type DomainMetricsPort,
 } from '#platform/observability/metrics/domain-metrics.port.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import { NOTIFICATION_ENFORCEMENT_MAILS } from '../application/ports/notification-enforcement-mail.port.js';
 import { NOTIFICATION_MAIL_CHOICES } from '../application/ports/notification-mail-choice.port.js';
 import notificationDispatcherConfig from '../config/notification-dispatcher.config.js';
@@ -135,7 +136,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       },
     ).catch((error) => {
       this.logger.warn(
-        `[NotificationMailDispatcher] dispatch tick failed errorType=${toErrorType(error)}`,
+        `[NotificationMailDispatcher] dispatch tick failed errorType=${errorType(error)}`,
       );
     });
   }
@@ -298,7 +299,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       });
     }
     this.logger.warn(
-      `[NotificationMailDispatcher] send ${outcome} eventId=${event.id} attempts=${event.sendAttempts} errorType=${toErrorType(error)} category=${errorCategory(error)} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
+      `[NotificationMailDispatcher] send ${outcome} eventId=${event.id} attempts=${event.sendAttempts} errorType=${errorType(error)} category=${errorCategory(error)} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
     );
     return outcome;
   }
@@ -323,8 +324,4 @@ function errorCategory(error: unknown): string {
     return 'TIMEOUT';
   }
   return isEmailProviderCategorizedError(error) ? error.providerErrorCategory : 'UNKNOWN';
-}
-
-function toErrorType(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
 }
