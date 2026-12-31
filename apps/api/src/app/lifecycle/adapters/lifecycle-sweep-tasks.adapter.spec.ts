@@ -5,6 +5,7 @@ import {
   LegalRevisionNoticeSweepTask,
   MatchHistoryMaterializationSweepTask,
   MatchLifecycleTransitionSweepTask,
+  ProductMetricPeriodsSweepTask,
   SeasonParticipantBackfillSweepTask,
   SocialSafetyBookmarkCleanupSweepTask,
   SupportTicketAutoCloseSweepTask,
@@ -22,6 +23,7 @@ describe('lifecycle sweep task adapters', () => {
       SocialSafetyBookmarkCleanupSweepTask,
       SupportTicketAutoCloseSweepTask,
       LegalRevisionNoticeSweepTask,
+      ProductMetricPeriodsSweepTask,
     ]);
   });
 
@@ -75,6 +77,9 @@ describe('lifecycle sweep task adapters', () => {
     const authMailOutbox = {
       appendLegalRevisionNotices: vi.fn().mockResolvedValue(31),
     };
+    const closePeriods = {
+      execute: vi.fn().mockResolvedValue({ closedDays: 13, closedWeeks: 14 }),
+    };
     const tasks = [
       new MatchLifecycleTransitionSweepTask(matchLifecycleSweep),
       new ChatThreadLifecycleSweepTask(chatLifecycleSweep),
@@ -83,6 +88,7 @@ describe('lifecycle sweep task adapters', () => {
       new SocialSafetyBookmarkCleanupSweepTask(bookmarkLifecycleService as never),
       new SupportTicketAutoCloseSweepTask(closeIdleTickets as never),
       new LegalRevisionNoticeSweepTask(legalRevisionNotice as never, authMailOutbox as never),
+      new ProductMetricPeriodsSweepTask(closePeriods as never),
     ];
 
     await expect(Promise.all(tasks.map((task) => task.run(now)))).resolves.toEqual([
@@ -101,6 +107,7 @@ describe('lifecycle sweep task adapters', () => {
       { scannedCount: 11, expiredCount: 10 },
       { closedCount: 12 },
       { noticedVersions: 1, queuedMails: 31 },
+      { closedDays: 13, closedWeeks: 14 },
     ]);
     expect(tasks.map((task) => task.name)).toEqual([
       'matchTransitions',
@@ -110,14 +117,16 @@ describe('lifecycle sweep task adapters', () => {
       'socialSafetyBookmarkCleanupSweep',
       'supportTicketAutoClose',
       'legalRevisionNoticeSweep',
+      'productMetricPeriods',
     ]);
-    expect(tasks.map((task) => task.order)).toEqual([10, 20, 30, 40, 45, 50, 110]);
+    expect(tasks.map((task) => task.order)).toEqual([10, 20, 30, 40, 45, 50, 110, 120]);
     expect(matchLifecycleSweep.sweepMatchLifecycleTransitions).toHaveBeenCalledWith(now);
     expect(matchHistoryMaterialization.materializeEndedSeasonHistory).toHaveBeenCalledWith(now);
     expect(chatLifecycleSweep.sweepThreadLifecycle).toHaveBeenCalledWith(now);
     expect(seasonParticipantsService.backfillCurrentSeasonParticipants).toHaveBeenCalledWith(now);
     expect(bookmarkLifecycleService.expireEndedSeasonBookmarks).toHaveBeenCalledWith(now);
     expect(closeIdleTickets.execute).toHaveBeenCalledWith(now);
+    expect(closePeriods.execute).toHaveBeenCalledWith(now);
     expect(legalRevisionNotice.queueDueNotices).toHaveBeenCalledWith(now, expect.any(Function));
     expect(authMailOutbox.appendLegalRevisionNotices).toHaveBeenCalledWith(
       'tx-1',

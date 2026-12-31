@@ -23,6 +23,8 @@
   (`docs/policies/incident-enforcement.md` IE-R10). 제재·임시조치와 차단은 social-safety, 시즌 참여 철회는 season-participants가 등록한다.
 - `ports/account-deletion-reason.port.ts`: 회원이 고른 탈퇴 이유를 건수로 세는 port다(`docs/policies/account.md` AC-R23). engagement의 `member-feedback`이 등록한다.
 - `ports/withdrawal-request.port.ts`: 탈퇴 요청 문의를 만들고 읽고 닫는 port다. engagement의 `support`가 등록한다.
+- `ports/signup-source.port.ts`: 새 회원의 가입 경로를 남기는 port와 탈퇴 transaction에서 지우는 port다(`docs/policies/data-retention.md` DR-R30). engagement의
+  `product-metrics`가 둘 다 등록한다.
 - `ports/restricted-member-deregistration.port.ts`: 이용이 제한된 회원의 시즌 참여를 탈퇴 앞에서 철회하는 interface다. season-participants가 구현하고
   돌려주는 값은 결과와 지금 시즌의 id·끝 날짜뿐이다.
 
@@ -76,6 +78,8 @@
   탈퇴 transaction이 만들고, 가입 transaction이 계정을 만들기 직전에 대조한다.
 - 가입은 이을 기록이 있든 없든 같은 문장을 실행하고 같은 응답을 낸다(`docs/policies/incident-enforcement.md` IE-R10). 이을 것이 없을 때 건너뛰는 분기를 두지 않는다.
 - 탈퇴 이유는 탈퇴가 commit된 뒤에 센다. 세지 못해도 탈퇴는 성공이고, 이유와 회원 id를 함께 log나 지표에 남기지 않는다. 운영자가 실행한 탈퇴와 복원 재적용은 세지 않는다.
+- 가입 경로는 가입이 commit된 뒤에 넘기고 끝나기를 기다리지 않는다. 남기지 못해도 가입의 답은 같다. 요청 header의 값은 닫힌 목록의 이름으로만 읽고, 읽지
+  못한 값은 '알 수 없음'이다.
 - Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.
 - 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`user/auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
 - 탈퇴는 현재 등록한 참여자면 fail closed한다. 받아들인 탈퇴는 active account identity를 즉시 비식별화하고 user-facing product path로

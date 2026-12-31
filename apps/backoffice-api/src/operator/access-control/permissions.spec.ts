@@ -49,7 +49,7 @@ describe('backoffice permissions', () => {
   it('computes permissions from roles and nothing else', () => {
     expect([...permissionsForRoles([])]).toEqual([]);
     expect([...permissionsForRoles(['AUDITOR'])]).toEqual(['admin:audit:read']);
-    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(28);
+    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(30);
   });
 
   it('gives the content role notices and FAQs and no permission that opens member personal data (D-BOF2)', () => {
@@ -137,6 +137,16 @@ describe('backoffice permissions', () => {
       .map(([role]) => role);
     expect(holders).toEqual(['OWNER']);
   });
+
+  it.each(['admin:metrics:read', 'admin:promotion-link:write'] as const)(
+    'gives %s to the owner role alone (OA-R9)',
+    (permission) => {
+      const holders = Object.entries(ROLE_PERMISSIONS)
+        .filter(([, permissions]) => permissions.includes(permission))
+        .map(([role]) => role);
+      expect(holders).toEqual(['OWNER']);
+    },
+  );
 
   it('lets only the owner role decide role changes', () => {
     expect(ROLE_CHANGE_APPROVER_ROLES).toEqual(['OWNER']);

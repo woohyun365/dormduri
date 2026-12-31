@@ -101,6 +101,16 @@ describe('observability stack', () => {
     expect(dashboard).toContain('quantile_over_time(0.99');
   });
 
+  it('shows whether product metrics are counted, by outcome only', () => {
+    const file = readDashboardFiles().find(
+      (candidate) => candidate.path === 'grafana/dashboards/api-overview.json',
+    );
+    const text = collectStrings(file?.parsed).join('\n');
+    for (const metric of ['api_entry_signal_total', 'api_signup_source_total']) {
+      expect(text).toContain(`sum by (outcome) (increase(${metric}[1h]))`);
+    }
+  });
+
   it('keeps the account journey dashboard on the product journey counter and its closed labels', () => {
     const file = readDashboardFiles().find(
       (candidate) => candidate.path === 'grafana/dashboards/account-journey.json',
