@@ -15,7 +15,7 @@ import { RestrictedScreen } from './RestrictedScreen';
 const ready = <T,>(value: T) => ({ status: 'ready', value }) as const;
 const restrictedTo = (restriction: Restriction) => (
   <RestrictedScreen
-    summary={{ kind: restriction.kind, end: restriction.end }}
+    summary={{ kind: restriction.kind }}
     restriction={ready(restriction)}
     bar={{ logout: 'idle', onLogout: () => undefined }}
   />
@@ -64,9 +64,7 @@ describe('the appeal part', () => {
       'href',
       `/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=${restrictedSuspended.id}`,
     );
-    expect(
-      within(part).getByText('한 번만 신청할 수 있고, 7일 안에 결과를 알려 드립니다.'),
-    ).toBeVisible();
+    expect(within(part).getByText('한 번만 신청 가능 · 7일 안에 결과 안내')).toBeVisible();
   });
 
   it.each([

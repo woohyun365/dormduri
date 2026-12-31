@@ -68,7 +68,11 @@ const reading: Record<string, readonly Opened[]> = {
   ],
   'safety/BlocksPageClient.tsx': [{ page: <BlocksPageClient />, words: '막은 회원' }],
   'safety/MeasureDetailPageClient.tsx': [
-    { page: <MeasureDetailPageClient id="sanction.e1" />, words: '범위 e1', blank: true },
+    {
+      page: <MeasureDetailPageClient id="sanction.e1" />,
+      words: '기록만 남으며 이용 제한은 없습니다',
+      blank: true,
+    },
   ],
   // Its seasons start folded, so it reads none of their lists.
   'safety/RecordsPageClient.tsx': [{ page: <RecordsPageClient />, words: '이번 시즌' }],

@@ -98,7 +98,8 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
 ## api-design-contract
 
 공개 법적 문서 endpoint와 응답 계약은 [legal README](../../../apps/api/src/compliance/legal/README.md)와 Legal contract library
-`@repo/legal-contract`(`packages/legal/contract`)가 소유합니다.
+`@repo/legal-contract`(`packages/legal/contract`)가 소유합니다. 화면에 보일 응답은 code와 값만 싣고 문장은 화면이 만듭니다. 규칙은
+[`fe.ds.copy-authority`](./fe.md#fedscopy-authority)에 있습니다.
 
 #### be.api.compatibility/legal
 

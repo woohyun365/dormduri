@@ -15,7 +15,8 @@
 
 - 위에 로고 막대(`@/screens/ui/frame/LogoBar`, 홈 `/` 링크), 가운데 카드 없는 큰 그림(`@/screens/ui/frame/PictureStage`)입니다.
   Owner가 만든 입주 날 새벽 그림('Cozy Dawn Dorm Move-In' 사본 `ui/frame/art/move-in-dawn-tall.webp`)을 넓게 두고, 그 아래에 제목, 안내 한 줄,
-  '홈으로'를 둡니다(Owner 2026-12-28). 탈퇴를 마친 화면도 같은 모양입니다. 페이지는 OS 색 설정을 따르고(`data-palette="auto"`,
+  '홈으로'를 둡니다(Owner 2026-12-28). 오류 화면 둘, 서버가 직접 보여 주는 안내 화면 다섯
+  ([정적 안내 화면](../../../../../infra/user-host/README.md#정적-안내-화면)), 탈퇴를 마친 화면도 같은 모양입니다(Owner 2026-12-30). 페이지는 OS 색 설정을 따르고(`data-palette="auto"`,
   `@/screens/ui/form/authRoot`의 `paletteRootProps`) 그림 자리만 두 판 모두 dark입니다. 글꼴은 본문 글꼴 그대로입니다(Owner 2026-12-09).
 - root는 [화면 root와 큰 창](../README.md#화면-root와-큰-창)을 따릅니다. 높이는 `min-h-svh`이고, page 밖(당겨 넘긴 자리, 휴대폰
   브라우저 막대 뒤)은 root의 `::before` 고정 층(`@/screens/ui/frame/pageBackdrop`)이 root 배경으로 칠합니다. client code가 없으므로

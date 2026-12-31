@@ -197,6 +197,8 @@ export const recoveryEmailCopy = {
     ],
     check: '위 내용에 동의합니다(선택)',
     hint: '동의하지 않아도 서비스를 이용할 수 있습니다. 이메일 찾기만 이용할 수 없습니다.',
+    // Why the button is off, told to a screen reader alone.
+    reason: '복구 이메일을 쓰려면 위 내용에 동의해 주세요.',
   },
   request: '인증 코드 받기',
   requesting: '인증 코드를 보내고 있어요.',
@@ -204,7 +206,6 @@ export const recoveryEmailCopy = {
   errors: {
     format: '이메일 주소 형식을 확인해 주세요.',
     school: '학교 이메일은 복구 이메일로 쓸 수 없어요. 다른 주소를 적어 주세요.',
-    consent: '복구 이메일을 쓰려면 위 내용에 동의해 주세요.',
     deleted: '지금 주소가 지워져 바꾸지 못했어요. 동의하고 다시 등록해 주세요.',
     inUse: '다른 계정에서 복구 이메일로 쓰고 있는 주소예요. 다른 주소를 적어 주세요.',
   },

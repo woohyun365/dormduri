@@ -24,6 +24,14 @@ const expectRestricted = async (page: Page, title: string) => {
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 };
 
+/** What the restriction's page says of the measure's last day. */
+const endOf = (page: Page) =>
+  page
+    .getByRole('main')
+    .locator('dl > div')
+    .filter({ has: page.getByText(restrictedCopy.end, { exact: true }) })
+    .locator('dd');
+
 /** Writes the inquiry or appeal the form is open for. */
 async function writeInquiry(
   page: Page,
@@ -52,15 +60,14 @@ test('a suspended member appeals and gets back in without a new login', async ({
 
   const page = await (await openRecordedContext('member', service)).newPage();
   await loginOnScreen(page, member);
-  await expectRestricted(page, restrictedCopy.suspended.title);
+  await expectRestricted(page, restrictedCopy.titles.SUSPENSION);
   const main = page.getByRole('main');
   await expect(main).toContainText(restrictedCopy.badge.suspended);
   await expect(main).toContainText(measureReasonLabels.SPAM_OR_AD);
-  await expect(main).toContainText(restrictedCopy.suspended.until);
-  await expect(main).not.toContainText(restrictedCopy.suspended.openEnded);
+  await expect(endOf(page)).toHaveText(/^\d{4}년 \d{1,2}월 \d{1,2}일 /u);
   for (const path of ['/main', servicePaths.notifications, servicePaths.settings]) {
     await page.goto(path);
-    await expectRestricted(page, restrictedCopy.suspended.title);
+    await expectRestricted(page, restrictedCopy.titles.SUSPENSION);
   }
   expect(await page.evaluate(async () => (await fetch('/api/notifications')).status)).toBe(403);
 
@@ -143,7 +150,7 @@ test('a suspended member asks for the withdrawal and an operator runs it', async
     await stopAccount(operator, { severity: '중대', measure: '이용 정지' });
     const page = await (await openRecordedContext(label, service)).newPage();
     await loginOnScreen(page, member);
-    await expectRestricted(page, restrictedCopy.suspended.title);
+    await expectRestricted(page, restrictedCopy.titles.SUSPENSION);
     return { member, id, request: await askForWithdrawal(page) };
   };
   const other = await askedBy('other-member');
@@ -189,12 +196,12 @@ test('a banned member reads the result of an appeal sent by mail', async ({
 
   const page = await (await openRecordedContext('member', service)).newPage();
   await loginOnScreen(page, member);
-  await expectRestricted(page, restrictedCopy.banned.title);
+  await expectRestricted(page, restrictedCopy.titles.PERMANENT_BAN);
   const main = page.getByRole('main');
-  // The measure is read after the title, and only then can an end be missing from it.
+  // The measure is read after the title, and only then does its end say that there is none.
   await expect(main).toContainText(measureReasonLabels.SPAM_OR_AD);
   await expect(main.getByText(restrictedCopy.badge.banned, { exact: true })).toBeVisible();
-  await expect(main).not.toContainText(restrictedCopy.suspended.until);
+  await expect(endOf(page)).toHaveText(restrictedCopy.noEnd.PERMANENT_BAN);
 
   await operator.getByRole('button', { name: /^메일 이의 적기: 영구 정지/u }).click();
   const mailed = operator.getByRole('dialog', { name: '메일 이의 적기' });

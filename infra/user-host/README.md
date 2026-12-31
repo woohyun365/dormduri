@@ -308,14 +308,16 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
 | `not-found.html`         | 찾을 수 없음 |
 | `too-many-requests.html` | 요청 과다    |
 
-- 다섯 화면은 Web 예외 화면(Storybook Exception/Page의 Not Found·Service Error)과 같은 모양이다. 위에 홈으로 가는 로고 막대,
-  가운데에 새벽 그림 카드, 그 아래에 제목과 안내를 둔다. 다시 시도할 수 있는 화면(일시적 오류·요청 과다)만 같은 주소로 가는
-  '다시 시도' 알약 단추를 둔다. 페이지와 카드는 OS 색 설정(밝게·어둡게)을 따르고, 그림 액자는 두 판 모두 어둡다. '찾을 수
+- 다섯 화면은 Web 예외 화면(Storybook Exception/Page의 Not Found·Route Error·Service Error)과 같은 모양이다(Owner 2026-12-30). 위에
+  홈으로 가는 로고 막대, 그 아래에 카드 없는 큰 새벽 그림, 제목과 안내를 둔다. 크기와 세로 자리(768px부터 남는 높이를 위 2,
+  아래 3으로 나눔)는 Web의 `PictureStage`(`apps/web/src/screens/ui/frame/PictureStage.tsx`)를, 막대의 폭 1024px 여백은 `LogoBar`를
+  따르므로 그 부품을 바꾸면 이 화면도 함께 바꾼다. 다시 시도할 수 있는 화면(일시적 오류·요청 과다)만 같은 주소로 가는 '다시 시도'
+  단추를 둔다. 페이지는 OS 색 설정(밝게·어둡게)을 따르고, 그림 자리는 두 판 모두 어둡다. '찾을 수
   없음'의 제목과 안내는 Web 404 문구(`apps/web/src/screens/not-found/model/notFoundCopy.ts`)와 같다. '준비 중'은 열리지 않은
   어느 기능 앞에도 쓰므로 기능 이름을 쓰지 않는다.
 - Web이 내려가도 떠야 하므로 각 파일은 한 파일로 끝난다. CSS는 파일 안 `<style>` 하나이고 다섯 파일이 같은
   `<style>`을 쓴다. JavaScript, 외부 CSS·글꼴·그림, 외부 주소가 없고 그림은 `data:` URI뿐이다. CSS at-rule은 어두운 판의
-  `@media (prefers-color-scheme: dark)` 하나뿐이다. `<style>`을 바꾸면 `ingress/snippets/static-page.conf` CSP의 style hash도
+  `@media (prefers-color-scheme: dark)`와 Web의 두 폭 `@media (min-width: 48rem)`·`(min-width: 64rem)`뿐이다. `<style>`을 바꾸면 `ingress/snippets/static-page.conf` CSP의 style hash도
   바꾼다(`ingress-config.test.mjs`가 대조).
   `infra/user-host/scripts/static-pages.test.mjs`가 이 형식과 화면별 링크를 검사한다. 이 test는 쓸 수 있는 tag·속성·CSS
   함수를 허용 목록으로 정하므로, 새 요소가 필요하면 그것이 아무것도 받아 오지 않는지 확인한 뒤 test 목록에 더한다.
@@ -327,14 +329,15 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   그림의 원본·사본 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고 그림·그 칠의 token, 기록한 쓰임의
   palette 값, 그림이 바뀌면 이 다섯 파일을 다시 만들 때까지 실패한다. 색은 쓰임(로고 글자, 단추 바탕, focus 테두리 등)마다
   CSS 변수 하나로 두고 값은 밝은·어두운 `:root` 블록에만 쓴다. 어느 규칙이 어느 변수를 쓰는지는 test가 대조하지 않으므로
-  화면 캡처로 확인한다. 원본은 user host test target의 input이라 바꾸면 CI `infra-tests` 행도 돈다. 곰 mark는 macOS에서
-  `sips -Z 56 apps/web/src/screens/ui/brand/art/logo-mark.png --out <임시 파일>`로 줄인다. 그림은
-  `cwebp -crop 0 888 941 784 -resize 600 499 -q 65 apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp -o <임시 파일>`
-  (libwebp 1.6)로 자른다. 잘라 낸 높이는 가장 좁은 카드(360px 화면)에서도 Web 카드와 같은 아래쪽이 보이게 정했다. 각 임시
+  화면 캡처로 확인한다. 원본은 user host test target의 input이라 바꾸면 CI `infra-tests` 행도 돈다. 곰 mark는 Next가 쓰는
+  sharp로 56px, 색 64개의 palette PNG로 줄인다(`sharp(<원본>).resize(56).png({ palette: true, colors: 64, effort: 10, compressionLevel: 9 })`).
+  그림은 `cwebp -m 6 -pass 10 -crop 0 888 941 784 -resize 800 666 -q 65 apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp -o <임시 파일>`
+  (libwebp 1.6)로 자른다. 잘라 낸 높이는 360px 화면에서도 Web 화면과 같은 아래쪽이 보이게 정했고, 폭과 품질은 한 장 32KB 안에서 가장
+  선명한 값이다. 각 임시
   파일의 `base64 -i <임시 파일>` 출력을 `data:image/png;base64,`·`data:image/webp;base64,` 뒤에 넣은 뒤, 원본과 사본의
   sha256을 기록 파일의 `mark`·`picture`에 적는다. 다섯 파일의 그림은 이 명령으로 만들었다. 각 파일은 32KB 이하다.
 - Storybook과 자동 시각 비교에 들어가지 않는다. 화면을 고치면 로컬 nginx가 실제로 내보낸 화면을 데스크톱과
-  360×640으로 찍어 사람이 확인한다.
+  390×844, 360×640으로, 밝은 화면과 어두운 화면으로 찍어 사람이 확인한다.
 - nginx가 요청 자체를 거절하는 400·413·414·494는 이 화면으로 보내지 않는다. 연 BFF 경로의 400·413은 JSON이고 나머지는 nginx
   기본 응답이다. 이유는 [경로와 응답](#경로와-응답)에 있다.
 - '점검 중'·'일시적 오류' 화면이 뜰 때는 고객센터도 열리지 않을 수 있으므로, 이 둘에만 공개 문의 메일 주소를 글자로 둔다(메일 link 없음, 브라우저의

@@ -2,10 +2,12 @@ import type { AccountRestriction } from '@repo/account-contract';
 import type { EnforcementNotice, EnforcementNoticeDetail } from '@repo/safety-contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionCheckRuns } from '@/auth/api/session-check';
 import { useAuthSession } from '@/auth/hooks';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { NotificationFeedContext } from '@/notifications/NotificationFeedProvider';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
+import { makeCurrentUser } from '@/test/current-user';
 import MeasureDetailPageClient from './MeasureDetailPageClient';
 import RestrictedPageClient from './RestrictedPageClient';
 import WithdrawalRequestPageClient from './WithdrawalRequestPageClient';
@@ -50,6 +52,11 @@ const ACTIVE = 'GET /api/enforcements?status=ACTIVE&limit=50';
 const MEASURE = 'GET /api/enforcements/sanction.e1';
 const CREATE = 'POST /api/support/tickets';
 const LOGOUT = 'POST /api/auth/logout';
+const CHECK = 'POST /api/auth/session/resolve';
+const signedIn = {
+  status: 'authenticated',
+  user: makeCurrentUser().user,
+} as const;
 
 const notice = (patch: Partial<EnforcementNotice> = {}): EnforcementNotice => ({
   id: 'sanction.e1',
@@ -57,8 +64,8 @@ const notice = (patch: Partial<EnforcementNotice> = {}): EnforcementNotice => ({
   reasonCategory: 'SEXUAL_HARASSMENT',
   status: 'ACTIVE',
   seasonLabel: null,
-  scopeLabel: '서비스 이용',
-  policyBasisSummary: '이용약관 제8조',
+  scope: 'SERVICE',
+  policyBasis: 'SERIOUS_OR_REPEATED_VIOLATION',
   effectiveFrom: '2026-12-16T06:00:00.000Z',
   effectiveUntil: suspended.suspendedUntil,
   createdAt: '2026-12-16T06:00:00.000Z',
@@ -71,6 +78,11 @@ const read = (
   appeal: EnforcementNoticeDetail['appeal'] = null,
 ) => ok({ notice: { ...notice(patch), appeal } });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
+/** The lines of the measure, each its name and its value. */
+const facts = () =>
+  screen
+    .getAllByRole('term')
+    .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
 const hrefOf = (name: string | RegExp) => screen.getByRole('link', { name }).getAttribute('href');
 
 beforeEach(() => {
@@ -88,22 +100,20 @@ describe('the restriction', () => {
     const calls = stubBff({ [ACTIVE]: [list(notice())], [MEASURE]: [read()] });
     const { container } = render(<RestrictedPageClient />);
 
-    // The title and the end come from the session, before the measure is read.
+    // The title comes from the session, before the measure is read.
     expect(
       screen.getByRole('heading', { level: 1, name: '계정 이용이 정지되었습니다' }),
     ).toBeVisible();
-    const until = screen.getByText('2027년 1월 15일 오후 3:00');
-    expect(until).toBeVisible();
-    expect(until.parentElement).toHaveTextContent(
-      '2027년 1월 15일 오후 3:00까지 룸메 찾기, 매칭, 채팅을 이용할 수 없습니다.',
-    );
 
-    // Why, since when and on what ground come with the read.
+    // Why, what it limits, from when to when and on what ground come with the read.
     await screen.findByText(/성희롱/);
-    const facts = screen.getByRole('heading', { name: '조치 내용' }).closest('section');
-    expect(facts).toHaveTextContent('성희롱');
-    expect(facts).toHaveTextContent('2026년 12월 16일 오후 3:00');
-    expect(facts).toHaveTextContent('이용약관 제8조');
+    expect(facts()).toEqual([
+      ['사유', '성희롱·성적 불쾌감'],
+      ['범위', '서비스 전체'],
+      ['시작일', '2026년 12월 16일 오후 3:00'],
+      ['종료일', '2027년 1월 15일 오후 3:00'],
+      ['근거', '서비스 이용 기준의 중대한 위반 또는 반복 위반'],
+    ]);
     expect(hrefOf(/^이의 신청하기/)).toBe(
       '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=sanction.e1',
     );
@@ -122,14 +132,14 @@ describe('the restriction', () => {
       openEnded,
       { effectiveUntil: null },
       '계정 이용이 정지되었습니다',
-      /정지 해제 시점은 운영팀 검토 후 안내해 드립니다/,
+      '미정 (운영팀 검토 후 안내)',
     ],
     [
       'a ban',
       banned,
       { actionType: 'PERMANENT_BAN', effectiveUntil: null },
       '영구 이용 정지된 계정입니다',
-      /룸메 찾기, 매칭, 채팅을 더 이상 이용할 수 없습니다/,
+      '해당 없음',
     ],
   ] as const)('tells %s', async (_name, restriction, patch, title, words) => {
     sessionIs('authenticated', restriction);
@@ -137,10 +147,8 @@ describe('the restriction', () => {
     render(<RestrictedPageClient />);
     expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
-    expect(screen.getByText(words)).toBeVisible();
-    expect(
-      screen.getByText('한 번만 신청할 수 있고, 7일 안에 결과를 알려 드립니다.'),
-    ).toBeVisible();
+    expect(facts()).toContainEqual(['종료일', words]);
+    expect(screen.getByText('한 번만 신청 가능 · 7일 안에 결과 안내')).toBeVisible();
   });
 
   it.each([
@@ -182,7 +190,8 @@ describe('the restriction', () => {
     sessionIs('authenticated', suspended);
     stubBff({ [ACTIVE]: [refused(500, 'X'), list(notice())], [MEASURE]: [read()] });
     render(<RestrictedPageClient />);
-    fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
+    const again = await screen.findByRole('button', { name: '다시 불러오기' });
+    fireEvent.click(again);
     expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(hrefOf(/탈퇴 요청/)).toBe('/restricted/withdrawal');
   });
@@ -194,6 +203,17 @@ describe('the restriction', () => {
     expect(await screen.findByText('조치 내용을 불러오지 못했어요')).toBeVisible();
     expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
     expect(hrefOf(/내 문의/)).toBe('/support/inquiries');
+  });
+
+  it('reads again for a measure the service did not have', async () => {
+    sessionIs('authenticated', suspended);
+    const calls = stubBff({ [ACTIVE]: [list(), list(notice())], [MEASURE]: [read()] });
+    render(<RestrictedPageClient />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/문의 메일/);
+    fireEvent.click(button('다시 불러오기'));
+    expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(calls.map(({ call }) => call)).toEqual([ACTIVE, ACTIVE, MEASURE]);
   });
 
   it.each([
@@ -244,17 +264,20 @@ describe('the restriction', () => {
 
 // The request is an inquiry the operators act on (IE-R8); the account itself changes only when they do.
 describe('the withdrawal request', () => {
+  const signUpAgain = '제한 기간(탈퇴 후 최대 3년) 동안 같은 학교 이메일로 가입할 수 없습니다.';
   const send = () => fireEvent.click(button('탈퇴 요청 보내기'));
   const agree = () =>
     fireEvent.click(screen.getByRole('checkbox', { name: '위 내용을 확인했습니다' }));
 
   it.each([
-    ['a suspended', suspended, '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없습니다'],
-    ['a banned', banned, '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없습니다'],
-  ] as const)('tells %s member what stays after it', (_name, restriction, words) => {
+    ['a suspended', suspended],
+    ['a banned', banned],
+  ] as const)('tells %s member what stays after it', (_name, restriction) => {
     sessionIs('authenticated', restriction);
     render(<WithdrawalRequestPageClient />);
-    expect(screen.getByText(words)).toBeVisible();
+    expect(screen.getByText('다시 가입')).toBeVisible();
+    expect(screen.getByText('주고받은 채팅')).toBeVisible();
+    expect(screen.getByText(signUpAgain)).toBeVisible();
     expect(hrefOf(/정지 안내/)).toBe('/restricted');
   });
 
@@ -262,13 +285,20 @@ describe('the withdrawal request', () => {
     sessionIs('authenticated', suspended);
     const calls = stubBff({ [CREATE]: [ok({ ticket: ticketOf('t1') })] });
     render(<WithdrawalRequestPageClient />);
+    // Until the box is ticked the button is off, and only a screen reader is told why (Owner 2026-12-31).
+    const submit = button('탈퇴 요청 보내기');
+    const reason = '위 내용을 확인하고 체크하면 보낼 수 있어요.';
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveAccessibleDescription(reason);
     send();
-    expect(screen.getByText('내용을 확인한 뒤 체크해 주세요.')).toBeVisible();
     expect(screen.getByRole('checkbox')).toHaveFocus();
+    expect(screen.getByText(reason)).toHaveClass('sr-only');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(calls).toEqual([]);
 
     agree();
-    expect(screen.queryByText('내용을 확인한 뒤 체크해 주세요.')).toBeNull();
+    expect(submit).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByText(reason)).toBeNull();
     send();
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/support/inquiries/t1?sent=1'),
@@ -310,39 +340,115 @@ describe('the withdrawal request', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  // What stays after it differs for a banned member, so nothing is said or agreed to before the restriction is known.
-  it('asks nothing until the restriction is known, and logs out meanwhile', async () => {
+  it('holds the button over the limit until its time, and then lets it go by itself', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-21T12:00:00.000Z') });
+    try {
+      sessionIs('authenticated', suspended);
+      const calls = stubBff({
+        [CREATE]: [
+          {
+            status: 429,
+            body: { code: 'SUPPORT_TICKET_RATE_LIMITED', retryAt: '2026-12-21T12:09:30.000Z' },
+          },
+        ],
+      });
+      render(<WithdrawalRequestPageClient />);
+      agree();
+      send();
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      const submit = button('탈퇴 요청 보내기');
+      expect(screen.getByRole('alert')).toHaveTextContent(/오후 9:10부터 다시 보낼 수 있어요/);
+      expect(submit).toHaveAttribute('aria-disabled', 'true');
+      expect(submit).toHaveAccessibleDescription(/오후 9:10부터/);
+      send();
+      expect(screen.getByRole('alert')).toHaveFocus();
+      expect(calls).toHaveLength(1);
+
+      await act(async () => vi.advanceTimersByTimeAsync(9 * 60_000));
+      expect(submit).toHaveAttribute('aria-disabled', 'true');
+      await act(async () => vi.advanceTimersByTimeAsync(31_000));
+      expect(submit).not.toHaveAttribute('aria-disabled');
+      expect(screen.queryByRole('alert')).toBeNull();
+      // The words left with the focus on them, so the button that is on again takes it.
+      expect(submit).toHaveFocus();
+      expect(screen.getByRole('checkbox')).toBeChecked();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Its words are the same for every restriction, so nothing waits for the check but the request itself.
+  it('stands whole before the check answers, and logs out meanwhile', async () => {
     checking();
-    stubBff({ [LOGOUT]: [ok({ success: true })] });
-    const { rerender } = render(<WithdrawalRequestPageClient />);
+    const calls = stubBff({ [LOGOUT]: [ok({ success: true })] });
+    render(<WithdrawalRequestPageClient />);
     expect(screen.getByRole('heading', { level: 1, name: '탈퇴 요청' })).toBeVisible();
-    expect(screen.queryByText('조치 내용을 불러오고 있어요.')).toBeNull();
-    expect(await screen.findByText('조치 내용을 불러오고 있어요.')).toBeInTheDocument();
-    expect(screen.queryByText(/다시 가입할 수 없습니다/)).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: '탈퇴 요청 보내기' })).toBeNull();
+    expect(screen.getByText(signUpAgain)).toBeVisible();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(button('탈퇴 요청 보내기')).toHaveAttribute('aria-disabled', 'true');
+    send();
+    expect(calls).toEqual([]);
     fireEvent.click(button('로그아웃'));
     expect(cancelCheck).toHaveBeenCalledOnce();
     await waitFor(() => expect(leave).toHaveBeenCalledOnce());
-
-    sessionIs('authenticated', banned);
-    rerender(<WithdrawalRequestPageClient />);
-    expect(screen.getByText(/탈퇴한 날부터 3년 동안/)).toBeVisible();
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
 
-  it('says what the last check told at once, and takes back a box ticked under words that changed', () => {
+  it('is sent only once the check said that the member is restricted', async () => {
+    checking();
+    const answered = Promise.withResolvers<ReturnType<typeof ok>>();
+    const calls = stubBff({
+      [CHECK]: [answered.promise],
+      [CREATE]: [ok({ ticket: ticketOf('t1') })],
+    });
+    render(<WithdrawalRequestPageClient />);
+    agree();
+    send();
+    expect(await screen.findByRole('button', { name: '보내는 중' })).toBeVisible();
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(calls.map(({ call }) => call)).toEqual([CHECK]);
+    await act(async () => answered.resolve(ok({ ...signedIn, restriction: suspended })));
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/support/inquiries/t1?sent=1'),
+    );
+    expect(calls.map(({ call }) => call)).toEqual([CHECK, CREATE]);
+  });
+
+  it.each([
+    ['is not restricted', signedIn],
+    ['is signed out', { status: 'unauthenticated' }],
+  ])('is not sent for a member the check says %s', async (_what, answer) => {
+    checking();
+    const calls = stubBff({ [CHECK]: [ok(answer)] });
+    render(<WithdrawalRequestPageClient />);
+    agree();
+    send();
+    await waitFor(() => expect(sessionCheckRuns()).toBe(false));
+    await act(async () => undefined);
+    expect(calls.map(({ call }) => call)).toEqual([CHECK]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says so when the check it waits for does not reach the service', async () => {
+    checking();
+    const calls = stubBff({ [CHECK]: [offline] });
+    render(<WithdrawalRequestPageClient />);
+    agree();
+    send();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/네트워크를 확인한 뒤/);
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    expect(calls.map(({ call }) => call)).toEqual([CHECK]);
+  });
+
+  it('keeps the box when the check tells another restriction, as the words are the same', () => {
     checking(suspended);
     const { rerender } = render(<WithdrawalRequestPageClient />);
-    expect(screen.getByText(/정지 기간에는 같은 학교 이메일로/)).toBeVisible();
     agree();
-    sessionIs('authenticated', suspended);
-    rerender(<WithdrawalRequestPageClient />);
-    expect(screen.getByRole('checkbox')).toBeChecked();
-    sessionIs('authenticated', banned);
-    rerender(<WithdrawalRequestPageClient />);
-    expect(screen.getByText(/탈퇴한 날부터 3년 동안/)).toBeVisible();
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    for (const restriction of [suspended, banned]) {
+      sessionIs('authenticated', restriction);
+      rerender(<WithdrawalRequestPageClient />);
+      expect(screen.getByText(signUpAgain)).toBeVisible();
+      expect(screen.getByRole('checkbox')).toBeChecked();
+    }
   });
 
   it('is not a page of a member who is not restricted', async () => {

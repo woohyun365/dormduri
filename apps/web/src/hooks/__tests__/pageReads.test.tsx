@@ -14,7 +14,6 @@ import {
   RecordsScreen,
   ReportDetailScreen,
   RestrictedScreen,
-  WithdrawalRequestScreen,
 } from '@/screens/safety';
 import {
   blocks,
@@ -76,9 +75,6 @@ const restrictedPage = (
   restriction: Exclude<Read<typeof restrictedSuspended>, typeof missing>,
   session: typeof summary | null = summary,
 ) => <RestrictedScreen summary={session} restriction={restriction} bar={bar} />;
-const withdrawalPage = (restriction: 'SUSPENDED' | null) => (
-  <WithdrawalRequestScreen restriction={restriction} bar={bar} />
-);
 const inboxPage = (read: InboxList['read']) => (
   <NotificationsScreen
     all={{ read, more: 'idle' }}
@@ -120,12 +116,6 @@ describe('the end of a read that took a while', () => {
       'the restriction',
       restrictedPage(loading, null),
       restrictedPage(ready(restrictedSuspended)),
-      '조치 내용을 불러왔어요.',
-    ],
-    [
-      'the withdrawal',
-      withdrawalPage(null),
-      withdrawalPage('SUSPENDED'),
       '조치 내용을 불러왔어요.',
     ],
     [
@@ -397,10 +387,6 @@ const pages: Record<string, Phases> = {
   'the restriction before the session is checked': {
     loading: restrictedPage(loading, null),
     ready: [restrictedPage(ready(restrictedSuspended))],
-  },
-  'the withdrawal request': {
-    loading: withdrawalPage(null),
-    ready: [withdrawalPage('SUSPENDED')],
   },
   'the inquiries beside an inquiry': {
     loading: besideInquiry(loading),

@@ -89,6 +89,7 @@ describe('the bar of the account pages', () => {
     await open(<AccountDeletePageClient />);
     expect(follow).toHaveBeenCalledTimes(1);
 
+    fireEvent.click(screen.getByRole('checkbox', { name: deleteCopy.agree }));
     fireEvent.change(screen.getByLabelText(deleteCopy.passwordLabel), {
       target: { value: 'sample-password' },
     });

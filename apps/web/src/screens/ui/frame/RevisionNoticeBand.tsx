@@ -50,7 +50,7 @@ export function RevisionNoticeBand({
             </span>
             <ChevronRight
               aria-hidden="true"
-              className="size-4 shrink-0 text-fg-muted max-md:ml-auto"
+              className="size-4 shrink-0 text-fg-subtle-large max-md:ml-auto"
             />
           </a>
         ))}

@@ -9,9 +9,11 @@ import { measureAppealKind } from '../model/safetyAnswers';
 import {
   appealCopy,
   closureLine,
+  measureBasisLabels,
   measureDetailCopy,
   measureLabels,
   measureReasonLabels,
+  measureScope,
 } from '../model/safetyCopy';
 import type { MeasureDetail, RecordRead } from '../model/safetyRows';
 import {
@@ -103,9 +105,9 @@ function Parts({ measure }: { measure: MeasureDetail }) {
                 ? [{ label: copy.closure, value: closureLine(measure.action, measure.closure) }]
                 : []),
               { label: copy.reason, value: measureReasonLabels[measure.reason] },
-              { label: copy.scope, value: measure.scopeLabel },
+              { label: copy.scope, value: measureScope(measure.scope, measure.season) },
               { label: copy.period, value: measurePeriod(measure) },
-              { label: copy.basis, value: measure.basis },
+              { label: copy.basis, value: measureBasisLabels[measure.basis] },
             ]}
           />
         </div>

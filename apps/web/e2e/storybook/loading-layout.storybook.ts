@@ -88,15 +88,15 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     loading: 'safety-page-restricted--loading',
     ready: [
       ['safety-page-restricted--suspended', 26],
-      ['safety-page-restricted--with-others', 171],
-      ['safety-page-restricted--from-appeal', 65],
+      ['safety-page-restricted--with-others', 168],
+      ['safety-page-restricted--from-appeal', 40],
     ],
   },
   {
     loading: 'safety-page-restricted--checking',
     ready: [
-      ['safety-page-restricted--suspended', 62],
-      ['safety-page-restricted--banned', 62],
+      ['safety-page-restricted--suspended', 26],
+      ['safety-page-restricted--banned', 26],
     ],
   },
   {

@@ -115,9 +115,9 @@ export function ServicePage({
   titleOnPhone?: boolean;
   /**
    * The title is still being read: a screen reader hears `title`, the name of the page's kind, and a bar stands for
-   * the title and for the line under it.
+   * the title and for the line under it. `'title'` is a page that has no line under its title.
    */
-  reading?: boolean;
+  reading?: boolean | 'title';
   /** How many lines the title takes, for its place while it is read. */
   titleLines?: 1 | 2;
   description?: ReactNode;
@@ -191,23 +191,18 @@ export function ServicePage({
                           <>
                             <span className="sr-only">{title}</span>
                             <Bar className="w-56" />
-                            {titleLines === 2 ? (
-                              <>
-                                <br />
-                                <Bar className="w-56" />
-                              </>
-                            ) : null}
+                            {titleLines === 2 ? <Bar className="w-56" /> : null}
                           </>
                         ) : (
                           title
                         )}
                       </h1>
                     </div>
-                    {reading ? (
+                    {reading === true ? (
                       <div className="text-body">
                         <Bar className="w-40" />
                       </div>
-                    ) : description ? (
+                    ) : description && !reading ? (
                       <p
                         className={`text-body text-fg-quiet ${descriptionPlaces[descriptionShown]}`}
                       >
