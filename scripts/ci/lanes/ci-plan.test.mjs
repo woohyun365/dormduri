@@ -202,13 +202,15 @@ test('the rows of a sharded target run every shard exactly once', () => {
 // journeys out of a green run, and a part of two rows would run them twice.
 const E2E_TASK = 'e2e:ci:test';
 const E2E_PART_VARIABLE = 'DORMDURI_E2E_PART';
-function listE2e(part) {
+// Reads the config through Playwright. The file filter matches no test, so no test file is loaded: they import libraries
+// that this checkout may not have built.
+function loadE2eConfig(part) {
   const env = { ...process.env, CI: 'true', FORCE_COLOR: '0', NO_COLOR: '1' };
   delete env[E2E_PART_VARIABLE];
   if (part !== undefined) env[E2E_PART_VARIABLE] = part;
   const result = spawnSync(
     join(repoRoot, 'e2e/node_modules/.bin/playwright'),
-    ['test', '--list', '--reporter=json'],
+    ['test', '--list', '--reporter=json', '--no-deps', '--pass-with-no-tests', 'no-test-file'],
     { cwd: join(repoRoot, 'e2e'), encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 },
   );
   if (result.status !== 0)
@@ -228,14 +230,15 @@ function partProblems(parts, rows) {
 }
 
 test('the cross-app e2e rows run every part of the Playwright config exactly once', () => {
-  const all = listE2e();
+  const all = loadE2eConfig();
+  assert.equal(all.status, 0, all.output);
   const parts = all.config.metadata.e2eParts ?? {};
   const rows = rowsForTasks(ciTasks());
   assert.deepEqual(partProblems(Object.keys(parts), rows), []);
   assert.ok(Object.keys(parts).length > 1, 'the config has parts');
   // Each part runs its own projects, and together they are the projects of a run without the variable.
   for (const [part, projects] of Object.entries(parts))
-    assert.deepEqual(listE2e(part).projects.toSorted(), projects.toSorted(), part);
+    assert.deepEqual(loadE2eConfig(part).projects?.toSorted(), projects.toSorted(), part);
   assert.deepEqual(Object.values(parts).flat().toSorted(), all.projects.toSorted());
   // A row table without one part's row, and one whose rows run the same part, are reported by the part's name.
   assert.deepEqual(
@@ -258,8 +261,8 @@ test('the cross-app e2e rows run every part of the Playwright config exactly onc
 
 test('the e2e Playwright config stops on a part it does not have', () => {
   for (const part of ['unknown', '', 'toString']) {
-    const result = listE2e(part);
-    assert.notEqual(result.status, 0, `part "${part}" must not list tests`);
+    const result = loadE2eConfig(part);
+    assert.notEqual(result.status, 0, `part "${part}" must not load`);
     assert.ok(result.output.includes(`e2e parts: unknown part "${part}"`), result.output);
   }
 });
