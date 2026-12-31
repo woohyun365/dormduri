@@ -46,7 +46,7 @@ export function writeCountingRows(present: boolean): void {
         version.id,
         JSON.stringify(version.sections),
       ]);
-      console.log(result.rowCount);
+      console.log(JSON.stringify(result.rowCount));
     `,
     { TABLE, ROWS: JSON.stringify(ROWS), PRESENT: present ? '1' : '0' },
   );

@@ -22,9 +22,9 @@ Sentry SDK 직접 import는 `observability/sentry/**`와 Next instrumentation �
 
 로그인하지 않은 방문자가 어디에서 왔는지를 이름으로만 기억하고 `visited`, `signup_opened`, `school_email_verified` 셋을 보낸다. 이름과 요청·답의 모양은 `@repo/product-metrics-contract`가 소유한다.
 
-- browser(`entry-source.ts`)가 광고 click 표시, 홍보 링크의 이름표, 앞 page의 주소, 앱 이름을 차례로 보고 경로 이름 하나로 바꾼다. 주소 원문, 광고 click 값, 글자 규칙 밖의 이름표, browser 이름은 신호에 싣지 않는다. 규칙에 맞는 이름표 셋만 서비스가 등록한 링크와 견주도록 그대로 보낸다.
+- browser(`entry-source.ts`)가 광고 click 표시, 홍보 링크의 이름표, 앞 page의 주소, 앱 이름을 차례로 보고 경로 이름 하나로 바꾼다. 주소 원문, 광고 click 값, 글자 규칙 밖의 이름표, browser 이름은 신호의 본문에 싣지 않고, browser가 붙이는 앞 주소 header도 출처까지만 보낸다. 모든 BFF 요청이 API로 넘기는 browser 이름 header는 여기에도 붙는다. 규칙에 맞는 이름표 셋만 서비스가 등록한 링크와 견주도록 그대로 보낸다.
 - cookie를 막은 browser, 자동 조작 browser, 자기를 robot이라고 밝힌 browser는 보내지 않는다. 로그인한 browser는 BFF가 cookie를 보고 세지 않는다.
-- BFF(`app/api/entry`)는 경로, 첫 화면 종류, 등록한 링크, 정한 날, 센 날과 그날 센 단계만 HttpOnly cookie 하나에 둔다. 정한 날에서 7일이 지나면 끝나고 다시 써도 늘지 않는다. '알 수 없음'은 앞 경로를 덮지 않고 이름 있는 경로는 덮는다. 새로고침과 뒤로 가기는 새로 온 것으로 보지 않는다.
+- BFF(`app/api/entry`)는 경로, 첫 화면 종류, 등록한 링크, 정한 날, 센 날과 그날 센 단계만 HttpOnly cookie 하나에 둔다. 정한 날에서 7일이 지나면 끝나고 다시 써도 늘지 않는다. '알 수 없음'은 앞 경로를 덮지 않고 이름 있는 경로는 덮는다. 홍보 링크는 서비스가 단계를 셀 때만 등록한 링크인지 확인하므로, 그날 방문을 이미 센 browser가 같은 날 링크로 다시 오면 그 화면에서 아직 세지 않은 단계까지 갈 때만 덮는다(Owner 확인 2027-01-01). 새로고침과 뒤로 가기는 새로 온 것으로 보지 않는다.
 - 단계마다 한국 시간 하루에 한 번 센다. 답이 '세지 않는 때'면 cookie를 두지 않고 있던 것도 지운다. 세지 못했거나 늦으면 cookie를 그대로 두고, browser는 다음 신호 앞에 한 번 더 보낸다. 스스로 반복하지 않는다.
 - 가입 요청은 cookie의 경로를 header 하나로 API에 넘기고, 가입이 끝나면 cookie를 지운다. 가입 요청 바로 앞에서 신호를 멈춰 늦은 답이 cookie를 되살리지 않게 한다. 신호가 실패하거나 느려도 화면과 가입은 같다.
 

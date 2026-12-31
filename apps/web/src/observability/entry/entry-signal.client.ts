@@ -59,6 +59,8 @@ async function send(action: EntrySignalAction, opening: object): Promise<boolean
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...opening }),
       credentials: 'same-origin',
+      // Not the address of the page: an ad's click id and a link's tags are in it.
+      referrerPolicy: 'strict-origin',
       keepalive: true,
       priority: 'low',
       signal: cut.signal,

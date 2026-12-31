@@ -32,8 +32,9 @@ const cookieName = () =>
 const cookieOptions = () =>
   ({ httpOnly: true, secure: isProduction(), sameSite: 'lax', path: '/' }) as const;
 
+// Read the way `addDays` reads it, which throws for a day that is none. A date alone is read in more ways than that.
 const isDay = (value: string) =>
-  DAY.test(value) && !Number.isNaN(Date.parse(value)) && addDays(value, 0) === value;
+  DAY.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && addDays(value, 0) === value;
 
 function parse(value: string): KeptEntry | null {
   const [channel, entryPage, linkId, decidedOn, countedOn, steps, ...rest] = value.split('.');

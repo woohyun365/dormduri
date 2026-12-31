@@ -169,6 +169,7 @@ describe('entry signal BFF route', () => {
       ['a channel outside the list', 'FRIEND.LANDING.-.2027-01-04.2027-01-04.visited'],
       ['a step outside the list', 'SEARCH.LANDING.-.2027-01-04.2027-01-04.signed_up'],
       ['a day that is none', 'SEARCH.LANDING.-.2027-13-04.2027-01-04.visited'],
+      ['a day only an old way of reading takes', 'SEARCH.LANDING.-.0012-13-05.2027-01-04.visited'],
       ['a day to come', 'SEARCH.LANDING.-.2027-01-05.2027-01-05.visited'],
       ['a count before the channel', 'SEARCH.LANDING.-.2027-01-04.2027-01-03.visited'],
       ['a channel seven days old', 'SEARCH.LANDING.-.2026-12-28.2027-01-04.visited'],

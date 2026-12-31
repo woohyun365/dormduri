@@ -65,7 +65,8 @@ export async function POST(request: NextRequest) {
   const today = koreanDay();
   if (kept?.countedOn === today && kept.actions.includes(action)) {
     const response = answer(true);
-    // Tags are left for the next step to carry: only a count looks a link up.
+    // Tags are left for the next step to carry: only a count looks a link up. A visitor who goes no further keeps the
+    // channel of before (docs/architecture/frontend/web-observability.md).
     if (takes && 'channel' in signal) {
       const { channel, entryPage, linkId } = signal;
       setEntryCookie(response, {

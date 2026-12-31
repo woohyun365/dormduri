@@ -45,7 +45,13 @@ describe('entry signals of the browser', () => {
 
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       '/api/entry',
-      expect.objectContaining({ method: 'POST', credentials: 'same-origin', keepalive: true }),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+        // The browser adds the address of the page by itself, the click id with it, unless it is told not to.
+        referrerPolicy: 'strict-origin',
+      }),
     );
     expect(sent()).toEqual([
       { action: 'visited', entryPage: 'LANDING', channel: 'AD', linkId: null, reopened: false },
