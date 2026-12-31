@@ -3,6 +3,17 @@ import { createBffRequest, firstFetchInit, firstFetchInput, stubJsonFetch } from
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import { GET } from './route';
 
+const measured = vi.hoisted(() => vi.fn());
+vi.mock('@/app/api/_bff/reliability', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/api/_bff/reliability')>();
+  return {
+    ...actual,
+    startBffReliabilityMeasurement: (
+      input: Parameters<typeof actual.startBffReliabilityMeasurement>[0],
+    ) => ({ ...actual.startBffReliabilityMeasurement(input), complete: measured }),
+  };
+});
+
 const ACTIVE_BUNDLE = seedActiveLegalDocumentsBundle();
 
 describe('active legal documents bundle BFF route', () => {
@@ -96,5 +107,17 @@ describe('active legal documents bundle BFF route', () => {
       success: false,
       code: 'LEGAL_DOCUMENT_BUNDLE_UPSTREAM_UNAVAILABLE',
     });
+  });
+
+  it.each([
+    ['the service did not answer', () => Promise.reject(new TypeError('fetch failed')), 503],
+    ['the service failed', () => Promise.resolve(new Response('{}', { status: 500 })), 503],
+    ['the documents were not whole', () => Promise.resolve(Response.json({})), 502],
+  ])('measures the status it answers with when %s', async (_name, answer, status) => {
+    vi.stubGlobal('fetch', vi.fn(answer));
+    measured.mockClear();
+    const response = await GET(createBffRequest('/api/legal/documents/active-bundle'));
+    expect(response.status).toBe(status);
+    expect(measured).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status }));
   });
 });

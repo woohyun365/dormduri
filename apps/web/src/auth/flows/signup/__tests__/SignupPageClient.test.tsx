@@ -354,7 +354,7 @@ describe('SignupPageClient', () => {
       expect(notice).toHaveFocus();
       expect(screen.queryByLabelText(emailCodeCopy.codeLabel)).not.toBeInTheDocument();
       expect(field(emailCodeCopy.emailLabel)).toHaveValue(EMAIL);
-      // A caution box with its triangle (as for the resend wait), not the plain error line: the address is fine, the beta is closed.
+      // A caution note with its triangle (as for the resend wait), not the plain error line: the address is fine, the beta is closed.
       const icon = (box: Element) =>
         [...(box.querySelector('svg')?.classList ?? [])].find(
           (name) => name.startsWith('lucide-') && name !== 'lucide',

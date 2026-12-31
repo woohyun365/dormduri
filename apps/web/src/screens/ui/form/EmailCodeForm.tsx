@@ -6,9 +6,9 @@ import type { EmailCodeNotice, EmailCodeState } from '@/screens/ui/model/emailCo
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
 import { AuthValue } from './AuthValue';
-import { Callout, FormMessage } from './Callout';
 import { FormField } from './FormField';
-import { useFocusRequest } from './focus';
+import { useFocusAfterResult, useFocusRequest } from './focus';
+import { ResultNote } from './ResultNote';
 import { WaitLabel } from './WaitLabel';
 import { formStack } from '@/screens/ui/frame';
 
@@ -44,9 +44,11 @@ export function EmailCodeForm({
 } & EmailCodeFormHandlers) {
   const codeRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const waitId = useId();
   useFocusRequest(code.focus, { email: codeRef, code: codeRef, notice: noticeRef });
   const pending = code.requesting || code.verifying || locked;
+  useFocusAfterResult(code.notice !== null, pending, submitRef);
   const resendHolds = pending || code.requestWaitSeconds > 0;
   const verifyHolds = pending || code.exhausted || code.verifyWaitSeconds > 0;
   const left = formatRemainingTime(code.codeSecondsLeft);
@@ -59,7 +61,7 @@ export function EmailCodeForm({
       aria-busy={pending ? 'true' : undefined}
       className={formStack}
     >
-      <AuthValue label={addressLabel} value={code.requestedEmail} look="row" />
+      <AuthValue label={addressLabel} value={code.requestedEmail} />
       <FormField
         label={emailCodeCopy.codeLabel}
         name="code"
@@ -99,6 +101,7 @@ export function EmailCodeForm({
       ) : null}
       <CodeNotice notice={code.notice} focusRef={noticeRef} />
       <button
+        ref={submitRef}
         type="submit"
         aria-disabled={verifyHolds ? 'true' : undefined}
         className={tallPrimaryButton}
@@ -112,7 +115,14 @@ export function EmailCodeForm({
   );
 }
 
-// The step's result box above the button: a failure in the danger look, a wait or a code that can no longer be used as
+const cautions: ReadonlySet<EmailCodeNotice> = new Set([
+  'request-wait',
+  'request-not-invited',
+  'verify-wait',
+  'attempts-exhausted',
+]);
+
+// The step's result right over the button: a failure in the danger look, a wait or a code that can no longer be used as
 // a caution.
 export function CodeNotice({
   notice,
@@ -123,19 +133,12 @@ export function CodeNotice({
 }) {
   if (!notice) return null;
   const { title, detail } = emailCodeCopy.notice[notice];
-  switch (notice) {
-    case 'request-wait':
-    case 'request-not-invited':
-    case 'verify-wait':
-    case 'attempts-exhausted':
-      return (
-        <Callout tone="caution" role="alert" focusRef={focusRef} title={title} detail={detail} />
-      );
-    default:
-      return (
-        <FormMessage focusRef={focusRef} detail={detail}>
-          {title}
-        </FormMessage>
-      );
-  }
+  return (
+    <ResultNote
+      tone={cautions.has(notice) ? 'caution' : 'danger'}
+      focusRef={focusRef}
+      title={title}
+      detail={detail}
+    />
+  );
 }

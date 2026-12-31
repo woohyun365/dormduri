@@ -4,7 +4,7 @@ import { type LegalDocumentResponse, type LegalPendingConsent } from '@repo/lega
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
 import { Bar, LoadAnnouncement, LoadFailure, Skeleton } from '@/screens/ui/feedback';
-import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { Callout, ResultNote, type AuthPalette } from '@/screens/ui/form';
 import { formStack } from '@/screens/ui/frame';
 import { pageTitleText } from '@/screens/ui/frame/pageTitleText';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
@@ -19,7 +19,7 @@ import { reconsentCopy, reconsentResultCopy } from '../../model/reconsentCopy';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import { AuthColumnFrame } from '../AuthColumnFrame';
 import { Checkbox } from '@/screens/ui/form';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { LegalDocumentWindow } from '../LegalDocumentWindow';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
@@ -47,8 +47,8 @@ export type ReconsentScreenProps = {
 };
 
 // The reconsent gate (frame A): the documents the member owes, each one row with a box to agree, its effective date and
-// its whole text to read; '동의하고 계속' looks off with its reason under it until every box is checked (as the
-// signup's consent step), and pressed then moves the focus to the first box left. Under it the only other ways, both in
+// its whole text to read; '동의하고 계속' looks off until every box is checked, with its reason for a screen
+// reader only (as the signup's consent step), and pressed then moves the focus to the first box left. Under it the only other ways, both in
 // words alone (Owner 2026-12-28): logging out, and leaving the service in danger words. Without the list
 // there is nothing to agree to, so the screen stops at a way to read it again; the ways out stay.
 export function ReconsentScreen({
@@ -69,6 +69,7 @@ export function ReconsentScreen({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const staleRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const boxRefs = useRef(new Map<string, HTMLInputElement>());
   useFocusRequest(focus, { result: resultRef, stale: staleRef });
   const reasonId = useId();
@@ -77,6 +78,7 @@ export function ReconsentScreen({
   const pending = documents.status === 'ready' ? documents.pending : null;
   const left = pending ? firstUncheckedConsent(pending, checks) : null;
   const busy = submit !== 'idle';
+  useFocusAfterResult(result !== null, busy, submitRef);
   const holding = busy || (result !== null && result.waitSeconds > 0);
 
   return (
@@ -150,6 +152,7 @@ export function ReconsentScreen({
                 ) : null}
                 <div className="flex flex-col gap-2">
                   <button
+                    ref={submitRef}
                     type="submit"
                     aria-disabled={left || holding ? 'true' : undefined}
                     aria-describedby={left ? reasonId : result ? resultId : undefined}
@@ -272,7 +275,13 @@ function OtherWays({ logout, onLogout }: { logout: ReconsentLogoutState; onLogou
   const pending = logout === 'pending';
   return (
     <div className="flex flex-col gap-2">
-      {logout === 'failed' ? <FormMessage>{copy.logoutFailed}</FormMessage> : null}
+      {logout === 'failed' ? (
+        <ResultNote
+          tone="danger"
+          title={copy.logoutFailed.title}
+          detail={copy.logoutFailed.detail}
+        />
+      ) : null}
       <div className="flex justify-center gap-1">
         <button
           type="button"

@@ -21,6 +21,7 @@ export const METRIC_FORBIDDEN_LABEL_NAMES = [
   'sessionId',
   'threadId',
   'token',
+  'traceId',
   'userId',
 ] as const;
 

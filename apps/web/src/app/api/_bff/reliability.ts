@@ -7,6 +7,7 @@ import type {
 } from '@/observability/operational/operational-events';
 import { recordServerOperationalEvent } from '@/observability/operational/server-runtime';
 import { stableOperationalSample } from '@/observability/operational/sampling';
+import { readRequestTraceId } from '@/observability/sentry/request-trace';
 import { getWebEnv } from '@/config/env';
 
 const SAFE_OPERATION_PATTERN = /^[a-z][a-z0-9_.-]{1,79}$/;
@@ -63,6 +64,7 @@ export function startBffReliabilityMeasurement(input: {
 }): BffReliabilityMeasurement {
   const startedAt = performance.now();
   const requestId = createRequestId();
+  const traceId = readRequestTraceId();
   const operation = normalizeBffOperation(input.operation);
   let completed = false;
 
@@ -96,6 +98,7 @@ export function startBffReliabilityMeasurement(input: {
         authenticated: input.authenticated,
         requestCorrelationPresent: true,
         requestId,
+        ...(traceId ? { traceId } : {}),
       });
     },
   };

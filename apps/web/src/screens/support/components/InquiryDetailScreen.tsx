@@ -4,6 +4,7 @@ import { ArrowUp, Lock } from 'lucide-react';
 import Link from 'next/link';
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -22,8 +23,8 @@ import {
   useFirstReading,
   WordsBar,
 } from '@/screens/ui/feedback';
-import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { Callout, ResultNote, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { BlankPlainRow, ListPane, PlainList, PlainRow, useOpenAtLast } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
@@ -54,6 +55,9 @@ import { NewAnswerButton } from './NewAnswerButton';
 /** Sending an answer: not sent, running, or failed (what was written stays). */
 export type ReplySubmit = 'idle' | 'pending' | 'failed';
 
+/** When the member may answer again; `held` keeps the button off until then. */
+export type ReplyLimit = { readonly until: string; readonly held: boolean };
+
 /** Turning the mailed copy of answers on or off: as it is, being saved, or failed (it stays as it was). */
 export type MailChange = 'idle' | 'pending' | 'failed';
 
@@ -83,7 +87,7 @@ export function InquiryDetailScreen({
   restricted,
   justSent = false,
   reply = 'idle',
-  replyLimitedUntil = null,
+  replyLimit = null,
   sentCount = 0,
   draft = '',
   announcement,
@@ -107,8 +111,8 @@ export function InquiryDetailScreen({
   /** Opened right after writing it: what comes next stands on top. */
   justSent?: boolean;
   reply?: ReplySubmit;
-  /** When the member may answer again, after a failed answer that was one too many. */
-  replyLimitedUntil?: string | null;
+  /** Set after a failed answer that was one too many. */
+  replyLimit?: ReplyLimit | null;
   /** How many follow-ups were sent from this page: each takes its words out of the box, not what was written meanwhile. */
   sentCount?: number;
   /** What the box holds at first. */
@@ -198,6 +202,7 @@ export function InquiryDetailScreen({
       </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
+          picture="document"
           title={copy.missing.title}
           description={copy.missing.detail}
           action={
@@ -228,7 +233,7 @@ export function InquiryDetailScreen({
             status={inquiry.value.status}
             draft={draft}
             reply={reply}
-            limitedUntil={replyLimitedUntil}
+            limited={replyLimit}
             resultRef={replyResult}
             boxRef={box}
             canWriteNew={!restricted}
@@ -436,7 +441,7 @@ function Reply({
   status,
   draft,
   reply,
-  limitedUntil,
+  limited,
   resultRef,
   boxRef,
   canWriteNew,
@@ -450,7 +455,7 @@ function Reply({
   status: InquiryDetail['status'];
   draft: string;
   reply: ReplySubmit;
-  limitedUntil: string | null;
+  limited: ReplyLimit | null;
   resultRef: RefObject<HTMLDivElement | null>;
   /** The box takes the focus when the inquiry refused what was sent, so the reason is read with it. */
   boxRef: RefObject<HTMLTextAreaElement | null>;
@@ -461,6 +466,8 @@ function Reply({
 }) {
   const copy = inquiryDetailCopy;
   const closed = status === 'CLOSED';
+  const sendRef = useRef<HTMLButtonElement>(null);
+  const resultId = useId();
   const [body, setBody] = useState(draft);
   const [missing, setMissing] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -478,15 +485,19 @@ function Reply({
   useEffect(() => {
     if (missing) boxRef.current?.focus();
   }, [missing, boxRef]);
+  const pending = reply === 'pending';
+  const failed = !closed && reply === 'failed';
+  const held = failed && limited !== null && limited.held;
+  useFocusAfterResult(failed, pending, sendRef);
   if (closed && !keepsBox) return <LockedReply line={line} canWriteNew={canWriteNew} />;
 
-  const pending = reply === 'pending';
   const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
   // The box is still the active element when the whole window loses the focus.
   const noteFocus = () => setFocused(document.activeElement === boxRef.current);
   function handleSubmit() {
     if (closed) return onCarryOn?.(body.trim());
     if (pending) return;
+    if (held) return resultRef.current?.focus();
     if (body.trim() !== '') {
       setSent({ count: sentCount, words: body });
       return onReply?.(body.trim());
@@ -499,14 +510,6 @@ function Reply({
       {status === 'WAITING_USER' ? (
         <Callout tone="caution" title={copy.waitingUser.title} detail={copy.waitingUser.detail} />
       ) : null}
-      {!closed && reply === 'failed' ? (
-        <FormMessage
-          focusRef={resultRef}
-          detail={limitedUntil ? copy.replyLimited.detail(limitedUntil) : copy.replyFailed.detail}
-        >
-          {limitedUntil ? copy.replyLimited.title : copy.replyFailed.title}
-        </FormMessage>
-      ) : null}
       <form
         noValidate
         aria-busy={pending ? 'true' : undefined}
@@ -518,6 +521,15 @@ function Reply({
         onBlur={noteFocus}
         className="flex flex-col gap-3"
       >
+        {failed ? (
+          <ResultNote
+            id={resultId}
+            tone={limited ? 'caution' : 'danger'}
+            focusRef={resultRef}
+            title={limited ? copy.replyLimited.title : copy.replyFailed.title}
+            detail={limited ? copy.replyLimited.detail(limited.until) : copy.replyFailed.detail}
+          />
+        ) : null}
         <TextAreaField
           label={copy.reply}
           labelHidden
@@ -539,8 +551,10 @@ function Reply({
           action={
             closed ? undefined : (
               <button
+                ref={sendRef}
                 type="submit"
-                aria-disabled={pending ? 'true' : undefined}
+                aria-disabled={pending || held ? 'true' : undefined}
+                aria-describedby={failed ? resultId : undefined}
                 className={roundSend}
               >
                 <ArrowUp aria-hidden="true" className="size-5 shrink-0" />
@@ -612,7 +626,7 @@ function MailPart({
         pending={pending}
       />
       {mail === 'failed' ? (
-        <FormMessage detail={copy.failed.detail}>{copy.failed.title}</FormMessage>
+        <ResultNote tone="danger" title={copy.failed.title} detail={copy.failed.detail} />
       ) : null}
     </div>
   );

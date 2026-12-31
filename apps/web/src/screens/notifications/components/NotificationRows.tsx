@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { quietButton } from '@/screens/ui/controls/buttons';
-import { FormMessage } from '@/screens/ui/form';
+import { ResultNote } from '@/screens/ui/form';
 import { serviceRoute } from '@/screens/ui/nav';
 import { notificationCopy, notificationSentence } from '../model/notificationCopy';
 import type { NotificationRow } from '../model/notificationRows';
@@ -106,9 +106,11 @@ function Row({
       )}
       {failed ? (
         <div className={`pb-3 ${sides}`}>
-          <FormMessage detail={notificationCopy.readFailed.detail}>
-            {notificationCopy.readFailed.title}
-          </FormMessage>
+          <ResultNote
+            tone="danger"
+            title={notificationCopy.readFailed.title}
+            detail={notificationCopy.readFailed.detail}
+          />
         </div>
       ) : null}
     </li>
@@ -165,8 +167,10 @@ export function MarkAllButton({
 
 export function MarkAllFailed() {
   return (
-    <FormMessage detail={notificationCopy.markFailed.detail}>
-      {notificationCopy.markFailed.title}
-    </FormMessage>
+    <ResultNote
+      tone="danger"
+      title={notificationCopy.markFailed.title}
+      detail={notificationCopy.markFailed.detail}
+    />
   );
 }

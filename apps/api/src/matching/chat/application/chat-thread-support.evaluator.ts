@@ -18,7 +18,7 @@ import {
   normalizeSeasonRuntimeRow,
 } from '../../seasons/ports/season-context.port.js';
 import { chatErrors } from '../errors/chat.errors.js';
-import type { ChatUserContext } from '../application/chat-user-context.service.js';
+import type { ChatUserContext } from './chat-user-context.service.js';
 import { parseLifestyleOrNull } from '../../public-profiles/contracts/public-profile.presenter.js';
 import type {
   ChatParticipantUserProjection,
@@ -34,7 +34,7 @@ import {
   resolveThreadSendMessageDecision,
   resolveViewerParticipantIdOrNull,
   type ChatSendMessageDecision,
-} from './chat-thread-permission.policy.js';
+} from '../policies/chat-thread-permission.policy.js';
 
 type ChatDbClient = Prisma.TransactionClient | PrismaService;
 

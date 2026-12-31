@@ -50,6 +50,12 @@ const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:feedback:read',
 ];
 
+/** Product metrics: totals that name no member, and the promotion links they are split by. Only the owner holds them. */
+const PRODUCT_PERMISSIONS: readonly BackofficePermission[] = [
+  'admin:metrics:read',
+  'admin:promotion-link:write',
+];
+
 /**
  * Role bundles. The owner role also holds both legal permissions and every operation permission. The content role
  * holds no permission that opens member personal data (inquiries, reports, appeals, members, the operations summary). Only the
@@ -67,6 +73,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePer
     'admin:legal:edit',
     'admin:legal:approve',
     'admin:retention:approve',
+    ...PRODUCT_PERMISSIONS,
     ...CONTENT_PERMISSIONS,
     ...SUPPORT_PERMISSIONS,
   ],

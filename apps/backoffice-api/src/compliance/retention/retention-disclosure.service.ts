@@ -17,6 +17,7 @@ import type { AdminRequestSession } from '#platform/http/request-context.js';
 import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { addMs, type Clock } from '#platform/time/clock.js';
+import { errorName } from '#platform/observability/error-name.js';
 import type { DisclosureDenials } from './disclosure-denials.js';
 import { requireRetainedData, type RetainedDataAccess } from './retained-data-access.js';
 import { openIdentity, openVaultObject } from './retained-payloads.js';
@@ -313,7 +314,7 @@ export class RetentionDisclosureService {
       this.logger.event('error', 'backoffice_disclosure_failure_unrecorded', {
         requestId,
         approvalRequestId,
-        error: error instanceof Error ? error.name : 'UnknownError',
+        error: errorName(error),
       });
     }
   }

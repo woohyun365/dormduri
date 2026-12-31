@@ -8,11 +8,15 @@ import type {
   NotificationUnreadCountResponse,
 } from '@repo/notifications-contract';
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { MarkNotificationsReadCommand } from '../commands/mark-notifications-read.command.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly queryService: NotificationQueryService) {}
+  constructor(
+    private readonly queryService: NotificationQueryService,
+    private readonly markReadCommand: MarkNotificationsReadCommand,
+  ) {}
 
   listNotifications(
     authUser: AuthenticatedUserContext,
@@ -29,24 +33,24 @@ export class NotificationsService {
     authUser: AuthenticatedUserContext,
     notificationIds: readonly string[],
   ): Promise<MarkNotificationsReadResponse> {
-    return this.queryService.markManyRead(authUser.id, notificationIds);
+    return this.markReadCommand.markManyRead(authUser.id, notificationIds);
   }
 
   markTargetRead(
     authUser: AuthenticatedUserContext,
     input: MarkNotificationTargetReadRequest,
   ): Promise<MarkNotificationsReadResponse> {
-    return this.queryService.markTargetRead(authUser.id, input);
+    return this.markReadCommand.markTargetRead(authUser.id, input);
   }
 
   markAllRead(authUser: AuthenticatedUserContext): Promise<MarkNotificationsReadResponse> {
-    return this.queryService.markAllRead(authUser.id);
+    return this.markReadCommand.markAllRead(authUser.id);
   }
 
   markRead(
     authUser: AuthenticatedUserContext,
     notificationId: string,
   ): Promise<MarkNotificationReadResponse> {
-    return this.queryService.markRead(authUser.id, notificationId);
+    return this.markReadCommand.markRead(authUser.id, notificationId);
   }
 }

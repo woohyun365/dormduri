@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { Prisma } from '@repo/database/client';
 import { acquireTransactionAdvisoryLock } from '@repo/database/sql';
 import type {
   LegalDecisionCheck,
@@ -33,6 +32,7 @@ import type {
   LegalDecision,
 } from '#platform/observability/backoffice-metrics.js';
 import { addMs, type Clock } from '#platform/time/clock.js';
+import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
 import { checkLegalPublication, checkLegalWithdrawal } from './legal-publication-policy.js';
 import {
   DRAFT_SELECT,
@@ -500,7 +500,7 @@ export class LegalRequestsService {
       });
     } catch (error) {
       // The partial unique indexes are the last guard for (kind, date) and one first publication.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (isUniqueConstraintError(error)) {
         throw new BackofficeApiError('conflict', 'a version of that kind already takes that place');
       }
       throw error;

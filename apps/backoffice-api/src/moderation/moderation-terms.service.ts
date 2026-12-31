@@ -4,7 +4,6 @@ import {
   updateOperationsTerm,
   type ModerationTermRow,
 } from '@repo/moderation-data-access';
-import { Prisma } from '@repo/database/client';
 import type {
   ModerationTerm,
   ModerationTermCreateRequest,
@@ -25,6 +24,8 @@ import { BackofficeApiError } from '#platform/http/api-error.js';
 import { nextPageAfter, pageCursor } from '#platform/http/keyset-page.js';
 import type { AdminRequestSession } from '#platform/http/request-context.js';
 import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
+import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
+import { errorName } from '#platform/observability/error-name.js';
 import type { NicknameRecheckRunner } from './nickname-recheck.js';
 
 /** One write to the word list: who asks and why. */
@@ -131,7 +132,7 @@ export class ModerationTermsService {
         return term;
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (isUniqueConstraintError(error)) {
         throw new BackofficeApiError('conflict', 'the same term is already in the list');
       }
       throw error;
@@ -145,7 +146,7 @@ export class ModerationTermsService {
     } catch (error) {
       this.logger.event('error', 'backoffice_nickname_recheck_failed', {
         requestId,
-        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorName: errorName(error),
       });
       return null;
     }

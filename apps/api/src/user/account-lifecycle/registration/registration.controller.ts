@@ -7,6 +7,7 @@ import {
   type SignupNicknameValidationRequest,
   type SignupRequest,
 } from '@repo/account-contract';
+import { parseSignupSource, SIGNUP_SOURCE_HEADER } from '@repo/product-metrics-contract';
 import { Public } from '#platform/security/access/auth-access.decorator.js';
 import { AuthRequestMetadata } from '#platform/security/access/auth-request-context.decorator.js';
 import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
@@ -52,11 +53,13 @@ export class RegistrationController {
     parsed: SignupRequest,
     @Headers(AUTH_VERIFICATION_GRANT_HEADER) verificationGrant: string | undefined,
     @AuthRequestMetadata() requestContext: AuthRequestContext,
+    @Headers(SIGNUP_SOURCE_HEADER) signupSource?: string,
   ) {
     const result = await this.registrationUseCases.signup(
       parsed,
       verificationGrant ?? null,
       requestContext,
+      parseSignupSource(signupSource),
     );
     if (!result.success && result.code === 'AUTH_SIGNUP_SUBMISSION_THROTTLED') {
       throw authErrors.signupSubmissionThrottled(result.retryAfterSeconds ?? 1);

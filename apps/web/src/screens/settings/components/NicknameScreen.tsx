@@ -5,7 +5,7 @@ import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { tallPrimaryButton, tallQuietButton, UpLink } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
-import { Callout, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { FormField, ResultNote, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { BottomAction, ServicePage, TitleFocus } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -17,7 +17,7 @@ import { monthDay } from '../model/settingsRows';
 import { nicknameCopy, profileCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
 import { FormSkeleton, StandingValue } from './FormSkeleton';
-import { OutcomeCallout } from './OutcomeCallout';
+import { Unchangeable } from './Unchangeable';
 
 /** The nickname now and whether it can change, read before the form is drawn. */
 export type NicknameMember = { readonly nickname: string; readonly lock: NicknameLock };
@@ -96,6 +96,12 @@ export function NicknameScreen({
       : lock?.kind === 'season'
         ? copy.locked.season
         : null;
+  const failed =
+    check.status === 'failed'
+      ? copy.checkFailed
+      : submit.status === 'failed'
+        ? copy.saveFailed
+        : null;
   return (
     <ServicePage
       layout="field"
@@ -122,11 +128,7 @@ export function NicknameScreen({
       ) : locked ? (
         <>
           <StandingValue label={copy.current} value={member.value.nickname} />
-          {submit.status === 'locked' ? (
-            <OutcomeCallout tone="caution" role="alert" {...locked} />
-          ) : (
-            <Callout tone="caution" {...locked} />
-          )}
+          <Unchangeable pressed={submit.status === 'locked'} {...locked} />
         </>
       ) : (
         <form
@@ -138,45 +140,43 @@ export function NicknameScreen({
             if (!asking && !checking) onSubmit();
           }}
         >
-          <div className="flex flex-col gap-3">
-            <FormField
-              look="line"
-              labelHidden
-              inputRef={fieldRef}
-              label={copy.label}
-              value={value}
-              onChange={onChange}
-              clear={{
-                label: copy.clear,
-                onClear: () => {
-                  onChange('');
-                  fieldRef.current?.focus();
-                },
-              }}
-              name="nickname"
-              autoComplete="nickname"
-              maxLength={DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH}
-              hint={
-                <>
-                  <p>{copy.hint}</p>
-                  <p>{copy.rule}</p>
-                </>
-              }
-              error={check.status === 'rejected' ? copy.errors[check.error] : undefined}
-            />
-            {check.status === 'failed' ? (
-              <Callout
-                tone="caution"
-                role="alert"
-                title={copy.checkFailed.title}
-                detail={copy.checkFailed.detail}
-              />
-            ) : null}
-            {submit.status === 'failed' ? (
-              <FormMessage focusRef={resultRef}>{copy.errors.failed}</FormMessage>
-            ) : null}
-          </div>
-          <BottomAction>
+          <FormField
+            look="line"
+            labelHidden
+            inputRef={fieldRef}
+            label={copy.label}
+            value={value}
+            onChange={onChange}
+            clear={{
+              label: copy.clear,
+              onClear: () => {
+                onChange('');
+                fieldRef.current?.focus();
+              },
+            }}
+            name="nickname"
+            autoComplete="nickname"
+            maxLength={DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH}
+            hint={
+              <>
+                <p>{copy.hint}</p>
+                <p>{copy.rule}</p>
+              </>
+            }
+            error={check.status === 'rejected' ? copy.errors[check.error] : undefined}
+          />
+          <BottomAction
+            note={
+              failed ? (
+                <ResultNote
+                  tone="danger"
+                  focusRef={resultRef}
+                  title={failed.title}
+                  detail={failed.detail}
+                />
+              ) : null
+            }
+          >
             <button
               type="submit"
               aria-disabled={checking ? 'true' : undefined}

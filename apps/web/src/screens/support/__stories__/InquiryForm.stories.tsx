@@ -29,7 +29,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '문의 작성(`/support/inquiries/new`)과 이의 신청(`?category=APPEAL&related=`). 분류 → 제목(50자) → 내용(1,000자, 이의 신청은 2,000자) → 메일로도 알림, 보내기 단추는 꺼 두지 않고 빠진 칸에 이유와 초점. 분류와 이의 종류는 나란한 낱말에서 하나를 고름. 이의 신청은 무엇에 대한 이의인지 위에 두고 이의 종류를 물음(대상과 종류가 다 정해진 주소면 그 종류 하나만). 보내지 못하면 적은 내용은 그대로이고 결과 상자로 초점.',
+          '문의 작성(`/support/inquiries/new`)과 이의 신청(`?category=APPEAL&related=`). 분류 → 제목(50자) → 내용(1,000자, 이의 신청은 2,000자) → 메일로도 알림, 보내기 단추는 작성 한도 동안에만 꺼지고, 빠진 칸이 있으면 누를 때 이유와 초점. 분류와 이의 종류는 나란한 낱말에서 하나를 고름. 이의 신청은 무엇에 대한 이의인지 위에 두고 이의 종류를 물음(대상과 종류가 다 정해진 주소면 그 종류 하나만). 보내지 못하면 적은 내용은 그대로이고 이유가 단추 바로 위에 서서 초점을 받음(휴대전화에서는 화면 아래 단추와 함께 뜸).',
       },
     },
   },
@@ -91,7 +91,10 @@ export const Sending: Story = {
 };
 export const Limited: Story = {
   name: '작성 한도',
-  args: { initial: filled, submit: { status: 'limited', until: '12월 21일 오후 9:10' } },
+  args: {
+    initial: filled,
+    submit: { status: 'limited', until: '12월 21일 오후 9:10', held: true },
+  },
 };
 export const Refused: Story = {
   name: '받지 않음',

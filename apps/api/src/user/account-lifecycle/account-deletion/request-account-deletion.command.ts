@@ -16,6 +16,7 @@ import { createRetainedIdentitySnapshotTx } from '#compliance/retention/retained
 import { recordDisplayIdentityNicknameChangeAuditTx } from '../../profiles/identity/audit/display-identity-nickname-audit.repository.js';
 import type { AccountDeletionRegistrationBlockSource } from '../ports/account-deletion-hold-source.port.js';
 import type { AccountDeletionSeasonPort } from '../ports/account-deletion-season.port.js';
+import type { SignupSourceErasePort } from '../ports/signup-source.port.js';
 import type { AccountRejoinService } from '../rejoin/account-rejoin.service.js';
 import type { AccountDeletionHoldSourcesQuery } from './account-deletion-hold-sources.query.js';
 import {
@@ -60,6 +61,7 @@ interface RequestAccountDeletionCommandDeps {
   holdSources: Pick<AccountDeletionHoldSourcesQuery, 'findHoldSourcesTx'>;
   registrationBlockSource: AccountDeletionRegistrationBlockSource;
   rejoin: Pick<AccountRejoinService, 'leaveCarryoverTx'>;
+  signupSource: SignupSourceErasePort;
 }
 
 /**
@@ -260,6 +262,7 @@ async function applyAccountDeletionTx(
     | 'holdSources'
     | 'registrationBlockSource'
     | 'rejoin'
+    | 'signupSource'
   >,
   input: { txUser: AccountDeletionTransactionUser; now: Date; actor: AccountDeletionActor },
 ) {
@@ -344,6 +347,7 @@ async function applyAccountDeletionTx(
   });
   await deleteAcademicIdentityForDeletedUserTx(tx, txUser.id);
   await deleteProfileBasicsNoticesAndReviewItemsForDeletedUserTx(tx, txUser.id);
+  await deps.signupSource.eraseTx(tx, txUser.id);
   await minimizeSeasonParticipantProfilesForDeletedUserTx(tx, {
     userId: txUser.id,
     retained,

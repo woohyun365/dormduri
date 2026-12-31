@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { type INestApplication, type PipeTransform, type Type } from '@nestjs/common';
+import { UNKNOWN_ENTRY_SOURCE } from '@repo/product-metrics-contract';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
 import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -197,7 +198,7 @@ row(
   'post',
   '/auth/signup',
   AuthRegistrationUseCases,
-  [parsedSignup, 'grant-1', authContext],
+  [parsedSignup, 'grant-1', authContext, UNKNOWN_ENTRY_SOURCE],
   { body: signupBody },
 );
 row(

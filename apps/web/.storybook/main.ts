@@ -15,6 +15,8 @@ const config: StorybookConfig = {
     '../src/main/tabs/chat/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/matching/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/roommate-list/**/*.stories.@(ts|tsx)',
+    // The parts only the pages under /main use.
+    '../src/main/components/__stories__/*.stories.tsx',
     '../src/screens/**/*.stories.@(ts|tsx)',
     '../src/styles/tokens/**/*.stories.@(ts|tsx)',
     // Foundations docs pages (MDX with doc blocks) beside the token samples. Storybook indexes MDX
@@ -31,7 +33,7 @@ const config: StorybookConfig = {
         // Foundations (token docs, then the samples), then the parts features share, then the
         // Landing sections and parts in page order, then the exception pages (not found, a screen or the
         // service that could not load), the legal pages and the auth and account screens (each screen's
-        // page, then the frames and parts; the auth mails after them).
+        // page, then the frames and parts; the auth mails after them), and at the very end the old pages.
         'Foundations',
         [
           'Overview',
@@ -60,6 +62,7 @@ const config: StorybookConfig = {
           'Dialogs',
           'ServicePage',
           'Connection',
+          'Legal document',
         ],
         'Landing',
         [
@@ -128,7 +131,18 @@ const config: StorybookConfig = {
         ['Page', ['Home', 'Inquiries', 'InquiryForm', 'InquiryDetail']],
         'Notices',
         ['Page', ['List', 'Detail', 'OnPages']],
+        'Notifications',
+        ['Page', 'Window'],
+        'Safety',
+        [
+          'Page',
+          ['Records', 'ReportDetail', 'MeasureDetail', 'Blocks', 'Restricted', 'WithdrawalRequest'],
+        ],
         '*',
+        // Last: the pages under /main and the parts only they use, kept apart until those pages are made anew
+        // (Owner 2026-12-31).
+        'Old',
+        ['Main', ['HomeTab', 'RoommateTab', 'MatchingTab', 'ChatTab'], 'Parts'],
       ],
     },
   ],

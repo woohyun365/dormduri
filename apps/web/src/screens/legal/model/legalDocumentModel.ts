@@ -50,7 +50,6 @@ export type LegalDocumentView = {
   title: string;
   summaryItems: string[];
   changeSummary: LegalChangeSummaryView | undefined;
-  effectiveDate: string;
   lastModifiedDate: string;
   blocks: LegalBlock[];
   toc: LegalTocItem[];
@@ -64,7 +63,6 @@ export function toLegalDocumentView(document: LegalDocumentResponse): LegalDocum
     changeSummary: document.changeSummary
       ? toLegalChangeSummaryView(document.changeSummary)
       : undefined,
-    effectiveDate: formatLegalDate(document.effectiveAt),
     lastModifiedDate: formatLegalDate(document.lastModifiedAt),
     blocks,
     toc: toLegalToc(blocks),

@@ -528,6 +528,10 @@ describe('DB role grant table', () => {
       'AccountCarryover,retention_worker,SELECT INSERT DELETE,',
       'MemberFeedbackPeriod,retention_worker,SELECT,id endsOn',
       'MemberFeedbackPeriod,retention_worker,DELETE,',
+      'ProductMetricCount,retention_worker,SELECT DELETE,',
+      'ProductMetricCohort,retention_worker,SELECT DELETE,',
+      'ProductMetricPeriod,retention_worker,SELECT DELETE,',
+      'SignupAttribution,retention_worker,SELECT DELETE,',
       'ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt',
       'ContentMeasure,retention_worker,DELETE,',
       'SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt',
@@ -589,14 +593,16 @@ describe('DB role grant table', () => {
     // and asks the user API for the retained rows. It takes a sanction or a content measure back by its closing columns
     // only and reads what became of a withdrawal it asked for; it never deletes a record or changes what a sanction was.
     // The member detail reads which accounts one person signed up with again and until when the link is kept, never the
-    // email hash that found it. The feedback screen reads the counts, which name no member.
+    // email hash that found it. The feedback screen reads the counts, which name no member. The product metrics screen reads
+    // the totals and the campus, semester and matching start of a season, never the signup source of a member; it adds
+    // promotion links and ends them, and deletes none.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
         .filter((row) => !ADMIN_TABLES.includes(row.table))
         .map(describeRow),
     ).toEqual([
-      'Season,backoffice_runtime,SELECT,id academicYear name seasonEndDate',
+      'Season,backoffice_runtime,SELECT,id campusCode academicYear semester name matchingStartDate seasonEndDate',
       'ReportCase,backoffice_runtime,SELECT,id reporterUserId targetType targetId targetUserId targetParticipantId targetThreadId targetMessageId targetMatchRequestId seasonId reason riskTier status detail targetSnapshot receivedAt reviewStartedAt closedAt resolution',
       'ReportCase,backoffice_runtime,UPDATE,status reviewStartedAt closedAt resolution updatedAt',
       'ReportCaseEvent,backoffice_runtime,INSERT,',
@@ -607,6 +613,11 @@ describe('DB role grant table', () => {
       'AccountCarryover,backoffice_runtime,SELECT,withdrawnUserId currentUserId keepUntil',
       'MemberFeedbackPeriod,backoffice_runtime,SELECT,',
       'MemberFeedbackCount,backoffice_runtime,SELECT,',
+      'ProductMetricCount,backoffice_runtime,SELECT,',
+      'ProductMetricCohort,backoffice_runtime,SELECT,',
+      'ProductMetricPeriod,backoffice_runtime,SELECT,',
+      'PromotionLink,backoffice_runtime,SELECT INSERT,',
+      'PromotionLink,backoffice_runtime,UPDATE,endedAt',
       'ParticipantVisibilityHold,backoffice_runtime,SELECT INSERT,',
       'ParticipantVisibilityHold,backoffice_runtime,UPDATE,releasedAt',
       'ContentMeasure,backoffice_runtime,SELECT INSERT,',

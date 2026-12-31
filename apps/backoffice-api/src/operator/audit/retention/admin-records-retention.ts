@@ -16,6 +16,7 @@ import type {
   RetentionStep,
 } from '#platform/observability/backoffice-metrics.js';
 import { DAY_MS } from '#platform/time/clock.js';
+import { errorName } from '#platform/observability/error-name.js';
 
 export const AUDIT_RETENTION_YEARS = 3;
 export const ENDED_AUTH_STATE_RETENTION_MS = 7 * DAY_MS;
@@ -136,7 +137,7 @@ export class AdminRecordsRetention {
       this.metrics.retentionFailed('start', null);
       this.logger.event('error', 'backoffice_retention_step_failed', {
         step: 'start',
-        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorName: errorName(error),
       });
       return { ok: false, failedStep: 'start', processed: {} };
     }
@@ -159,7 +160,7 @@ export class AdminRecordsRetention {
         this.metrics.retentionFailed(definition.step, now);
         this.logger.event('error', 'backoffice_retention_step_failed', {
           step: definition.step,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
+          errorName: errorName(error),
         });
         return { ok: false, failedStep: definition.step, processed };
       }

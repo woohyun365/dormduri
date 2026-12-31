@@ -18,6 +18,7 @@
     "./base": "./base.mjs",
     "./context-graph": "./context-graph/context-graph.ts",
     "./context-imports": "./context-graph/context-imports.mjs",
+    "./policy-purity": "./context-graph/policy-purity.ts",
     "./next": "./next.mjs",
     "./vitest": "./vitest.mjs",
     "./playwright": "./playwright.mjs"

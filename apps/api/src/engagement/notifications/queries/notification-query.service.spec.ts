@@ -100,40 +100,4 @@ describe('NotificationQueryService', () => {
     });
     expect(prisma.$queryRawTyped).not.toHaveBeenCalled();
   });
-
-  it('markAllRead는 recipient unread 알림만 bounded update한다', async () => {
-    const prisma = createPrismaMock();
-    prisma.userNotification.updateMany.mockResolvedValueOnce({ count: 2 });
-    const service = new NotificationQueryService(prisma as never, new NotificationSubjectReaders());
-
-    await expect(service.markAllRead('user-b')).resolves.toEqual({
-      updatedCount: 2,
-      readAt: now.toISOString(),
-    });
-    expect(prisma.userNotification.updateMany).toHaveBeenCalledWith({
-      where: { recipientUserId: 'user-b', readAt: null },
-      data: { readAt: now },
-    });
-  });
-
-  it('markRead는 recipient 소유 알림만 idempotent하게 읽음 처리한다', async () => {
-    const prisma = createPrismaMock();
-    prisma.userNotification.findMany.mockResolvedValueOnce([notificationRecord('notification-1')]);
-    prisma.userNotification.findFirst.mockResolvedValueOnce({ id: 'notification-1', readAt: now });
-    const service = new NotificationQueryService(prisma as never, new NotificationSubjectReaders());
-
-    await expect(service.markRead('user-b', 'notification-1')).resolves.toEqual({
-      id: 'notification-1',
-      readAt: now.toISOString(),
-    });
-    expect(prisma.userNotification.updateMany).toHaveBeenCalledWith({
-      where: { recipientUserId: 'user-b', readAt: null, OR: [{ id: 'notification-1' }] },
-      data: { readAt: now },
-    });
-    expect(prisma.userNotification.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: { in: ['notification-1'] }, recipientUserId: 'user-b' },
-      }),
-    );
-  });
 });

@@ -43,6 +43,7 @@ export class AppLoggerService implements LoggerService {
         compactLogEvent({
           requestId: context?.requestId,
           correlationId: context?.correlationId,
+          traceId: context?.traceId,
           actorHash: context?.actorHash,
           ...event,
         }),

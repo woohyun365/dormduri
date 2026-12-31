@@ -8,12 +8,23 @@ export function EmptyState({
   picture = 'tray',
   title,
   description,
+  role,
   action,
 }: {
   picture?: Exclude<PictureName, 'unplugged'>;
   title: string;
   description?: ReactNode;
+  /** `alert` when it takes the place of what the member just pressed. */
+  role?: 'alert';
   action?: ReactNode;
 }) {
-  return <NothingHere picture={picture} title={title} description={description} action={action} />;
+  return (
+    <NothingHere
+      picture={picture}
+      title={title}
+      description={description}
+      role={role}
+      action={action}
+    />
+  );
 }

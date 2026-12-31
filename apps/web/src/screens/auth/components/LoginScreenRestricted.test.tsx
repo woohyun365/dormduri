@@ -49,7 +49,7 @@ function restrictedProps(): LoginScreenProps {
 // sentence and the inquiry address the landing and the legal pages show (screens/ui/model/serviceNotices.ts, Owner
 // 2026-12-14). Until when, why and the appeal are the restriction's page (screens/safety RestrictedScreen).
 describe('LoginScreen restricted account', () => {
-  it('tells the restriction and the inquiry address in one box', () => {
+  it('tells the restriction and the inquiry address together', () => {
     render(<LoginScreen {...restrictedProps()} />);
 
     const alert = screen.getByRole('alert');

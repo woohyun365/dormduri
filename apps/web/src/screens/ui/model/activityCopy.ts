@@ -26,7 +26,7 @@ export const activityCopy = {
   // The list beside a detail page from 2xl.
   pane: {
     load: loadCopy('목록을'),
-    failed: '목록을 불러오지 못했어요.',
+    failed: '목록을 불러오지 못했어요',
     all: '목록 전체 보기',
   },
 } as const;
