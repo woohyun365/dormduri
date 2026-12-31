@@ -459,6 +459,31 @@ describe('AuthMailDispatcherService', () => {
     );
   });
 
+  it('설정한 시간까지 기다리고, 그 시간이 지나면 UNKNOWN으로 끝낸다', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service, repository, emailSender } = createFixture(5_000);
+    emailSender.sendPasswordResetCode.mockReturnValue(new Promise(() => undefined));
+    try {
+      const dispatched = service.dispatchOnce(now);
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(emailSender.sendPasswordResetCode).toHaveBeenCalledOnce();
+      expect(repository.markDeliveryFailure).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+
+      await expect(dispatched).resolves.toMatchObject({ unknownCount: 1, failedCount: 0 });
+      expect(repository.markDeliveryFailure).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({ status: 'UNKNOWN', providerErrorCategory: 'TIMEOUT' }),
+      );
+      expect(emailSender.sendPasswordResetCode).toHaveBeenCalledOnce();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      warn.mockRestore();
+    }
+  });
+
   it('provider의 definitive rejection은 FAILED로 종료한다', async () => {
     const { service, repository, emailSender } = createFixture();
     emailSender.sendPasswordResetCode.mockRejectedValue(

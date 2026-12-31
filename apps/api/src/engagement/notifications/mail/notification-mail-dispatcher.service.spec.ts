@@ -232,6 +232,28 @@ describe('NotificationMailDispatcherService', () => {
     expect(JSON.stringify(logged.mock.calls)).toContain('category=TIMEOUT');
   });
 
+  it.each([
+    [30_000, 5_000],
+    [60_000, 5_000],
+    [6_000, 1_000],
+  ])('lease가 %ims면 %ims까지 기다리고, 지나면 1분 뒤로 미룬다', async (claimLeaseMs, limitMs) => {
+    vi.useFakeTimers({ now });
+    const { dispatcher, prisma, send } = createFixture({ claimLeaseMs });
+    send.mockReturnValueOnce(new Promise(() => undefined));
+
+    const dispatched = dispatcher.dispatchOnce(now);
+    await vi.advanceTimersByTimeAsync(limitMs - 1);
+    expect(prisma.notificationMailOutboxEvent.updateMany).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(dispatched).resolves.toMatchObject({ failed: 1 });
+    expect(prisma.notificationMailOutboxEvent.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.notificationMailOutboxEvent.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'mail-1' },
+      data: { availableAt: new Date(now.getTime() + 60_000), lockedAt: null, lockedBy: null },
+    });
+  });
+
   it('한 메일의 실패가 다음 메일을 막지 않는다', async () => {
     const { dispatcher, send } = createFixture({
       claimed: [claimedRow(), claimedRow({ id: 'mail-2', notificationId: 'notification-2' })],
