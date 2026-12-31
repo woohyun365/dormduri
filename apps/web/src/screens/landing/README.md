@@ -174,6 +174,10 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   대비책 위에서 읽혀야 합니다.
 - 스크롤을 재는 곳은 `film/landingFilm.ts` 하나입니다. 부품은 `data-film`으로 이름을 달고, 잰 값은 `--film-*` 변수(style은
   `styles/tokens/utilities.css`의 `film-*`), `useFilmWatch`, 장면으로 갑니다. 새 섹션이 스크롤을 쓰면 listener를 더하지 않고 여기에 이름을 더합니다.
+- 글이 서로 자리를 바꾸는 곳은 스크롤이 바뀌는 때만 정하고, 바뀌는 움직임은 제 시간에 끝납니다. 어디에서 멈춰도 글이 겹친 채 남지 않습니다(Owner
+  2026-12-31). 단계는 `data-film-step`(`ahead`·`here`·`behind`)이 말하고, 앞 단계가 `fade`의 절반(0.1초)에 사라진 뒤 다음 단계가
+  `fade`(0.2초) 동안 나타납니다. PC의 나·상대 카드는 고정 구간의 3분의 2쯤에서 끝까지 겹칩니다. Keyboard가 카드 단추에 닿아 서는 자리(60%)에서는 아직 떨어져 있어, 읽힌 이름대로 겹쳐집니다. 단계 안에서 휴대폰이 천천히 도는 것은 스크롤을 따릅니다. 서버가
+  그린 화면은 첫 단계만 보입니다.
 - 스크롤로 흐려지거나 비켜난 자리에 keyboard focus가 들어오면 그 자리를 펴서 보입니다(카드와 방). header는 첫 화면 글이 닿기 전까지만 투명합니다.
 - 그림이 뒤에 서 있어 글이 그 위를 지나갑니다. 밝은 달은 글이 지나는 동안만 구름에 가려 어두워지고, 그림은
   둘째 섹션의 첫 글이 보일 때 이미 어둡고, 방은 떠나는 동안 글 뒤 그늘을 되찾습니다. 그림이나 글의 자리를 바꾸면 맨 위와 방뿐 아니라
@@ -203,25 +207,26 @@ test가 글자로 고정하는 문구는 정책 고지와 법이 정한 처리�
 e2e는 랜드마크·링크 목적지·고지 문장으로 찾습니다. 섹션 순서와 DOM 구조도 고정하지 않습니다. 고지와 그 명칭 밖 문구 하나를 바꿔도
 test가 깨지지 않아야 합니다.
 
-| 검사                                                                                             | 위치                                                                                                          |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| 조합·고지 위치·링크·예시 표식, 화면 문구에 내부 이름 없음                                        | `LandingScreen.test.tsx`, `model/landingPolicyCopy.test.ts`                                                   |
-| 예시 화면: 후보 순서·막대·맞음 표시가 궁합 계산과 같음, 숫자 점수 없음, 예시라고 읽는 한 문장    | `model/exampleScreens.test.ts`, `LandingScreen.test.tsx`                                                      |
-| 하룻밤: 스크롤에 따른 장면·방·단계 계산                                                          | `components/film/filmLook.test.ts`                                                                            |
-| 하룻밤: WebGL 없음, 그리는 양, 멈춤, 화면 밖, motion 줄이기, context 잃음, 원본 받기             | `components/film/livingScene.test.tsx`                                                                        |
-| 방의 답 바뀜과 읽히는 글, 멈춤 버튼이 두 자리에 있음                                             | `LandingScreen.test.tsx`                                                                                      |
-| 하룻밤: 멈춤 버튼 하나로 그림·질문·방이 모두 멈춤, 설정 바뀜, focus가 간 자리를 폄, header 배경  | `components/film/landingFilm.test.tsx`                                                                        |
-| 실제 `/`: WebGL이 없으면 그림과 배경이 남음, 방을 keyboard로 고르고 되돌아감, header 배경        | `apps/web/e2e/landing.spec.ts`                                                                                |
-| 예시 답과 공유 schema                                                                            | `model/comparePairs.test.ts`                                                                                  |
-| 방문 통계 script: token 없음·있음(`spa:false`)·잘못된 형식                                       | `components/LandingVisitAnalytics.test.tsx`(형식), `src/config/env.schema.test.ts`(공개 build 입력)           |
-| Storybook 렌더·axe                                                                               | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                           |
-| route가 공개 entry만 렌더링, 개정 예고·FAQ를 요청 때 읽기·짧은 timeout·못 읽을 때                | `apps/web/src/app/page.test.ts`                                                                               |
-| 이 계층 밖 `@/` import·동적 `import()` 없음(지운 skeleton·옛 기능 디렉터리 포함)                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
-| 개정 예고 줄 고르기·띠 문구, 띠 줄과 link, 띠 없음                                               | `../ui/model/revisionNotices.test.ts`, `LandingScreen.test.tsx`                                               |
-| 개정 예고 띠: 390×844 첫 화면, 320·1440px 가로 넘침, header 붙음, 처리방침 굵기                  | `apps/web/e2e/storybook/landing.storybook.ts`                                                                 |
-| 실제 `/`: 첫 화면 고지·주 행동 크기·focus·가로 넘침·목적지                                       | `apps/web/e2e/landing.spec.ts`(`pnpm web:e2e`)                                                                |
-| 실제 `/`: footer 처리방침 링크의 명칭과 이용약관 링크보다 굵은 계산 굵기                         | `apps/web/e2e/landing.spec.ts`                                                                                |
-| `html`·`body` 배경 설정과 되돌림                                                                 | `../ui/frame/DocumentBackground.test.tsx`                                                                     |
-| 실제 `/`: `viewport-fit=cover`·문서 배경, 법적 문서는 원래 값, 미리보기 이미지, FAQ JSON-LD 없음 | `apps/web/e2e/landing.spec.ts`, `src/app/metadata.test.ts`                                                    |
-| FAQ 절: 질문·고객센터 link, 질문이 없으면 절 없음                                                | `LandingScreen.test.tsx`                                                                                      |
-| API와 DB를 띄운 `/`: 게시된 질문 순서와 펼침, 그 화면의 JSON-LD 없음                             | `e2e/landing-faq.spec.ts`(`pnpm e2e:test`)                                                                    |
+| 검사                                                                                                                                                | 위치                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 조합·고지 위치·링크·예시 표식, 화면 문구에 내부 이름 없음                                                                                           | `LandingScreen.test.tsx`, `model/landingPolicyCopy.test.ts`                                                   |
+| 예시 화면: 후보 순서·막대·맞음 표시가 궁합 계산과 같음, 숫자 점수 없음, 예시라고 읽는 한 문장                                                       | `model/exampleScreens.test.ts`, `LandingScreen.test.tsx`                                                      |
+| 하룻밤: 스크롤에 따른 장면·방·단계 계산                                                                                                             | `components/film/filmLook.test.ts`                                                                            |
+| 하룻밤: WebGL 없음, 그리는 양, 멈춤, 화면 밖, motion 줄이기, context 잃음, 원본 받기                                                                | `components/film/livingScene.test.tsx`                                                                        |
+| 단계 바뀜: 여러 자리에 멈추기, 빠르게 지나기, 되돌아가기에서 두 단계가 함께 보이는 장면 없음, 질문 상자로 바로 가기, keyboard가 카드 단추에 닿은 때 | `apps/web/e2e/storybook/landing.storybook.ts`                                                                 |
+| 방의 답 바뀜과 읽히는 글, 멈춤 버튼이 두 자리에 있음                                                                                                | `LandingScreen.test.tsx`                                                                                      |
+| 하룻밤: 멈춤 버튼 하나로 그림·질문·방이 모두 멈춤, 설정 바뀜, focus가 간 자리를 폄, header 배경                                                     | `components/film/landingFilm.test.tsx`                                                                        |
+| 실제 `/`: WebGL이 없으면 그림과 배경이 남음, 방을 keyboard로 고르고 되돌아감, header 배경                                                           | `apps/web/e2e/landing.spec.ts`                                                                                |
+| 예시 답과 공유 schema                                                                                                                               | `model/comparePairs.test.ts`                                                                                  |
+| 방문 통계 script: token 없음·있음(`spa:false`)·잘못된 형식                                                                                          | `components/LandingVisitAnalytics.test.tsx`(형식), `src/config/env.schema.test.ts`(공개 build 입력)           |
+| Storybook 렌더·axe                                                                                                                                  | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                           |
+| route가 공개 entry만 렌더링, 개정 예고·FAQ를 요청 때 읽기·짧은 timeout·못 읽을 때                                                                   | `apps/web/src/app/page.test.ts`                                                                               |
+| 이 계층 밖 `@/` import·동적 `import()` 없음(지운 skeleton·옛 기능 디렉터리 포함)                                                                    | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
+| 개정 예고 줄 고르기·띠 문구, 띠 줄과 link, 띠 없음                                                                                                  | `../ui/model/revisionNotices.test.ts`, `LandingScreen.test.tsx`                                               |
+| 개정 예고 띠: 390×844 첫 화면, 320·1440px 가로 넘침, header 붙음, 처리방침 굵기                                                                     | `apps/web/e2e/storybook/landing.storybook.ts`                                                                 |
+| 실제 `/`: 첫 화면 고지·주 행동 크기·focus·가로 넘침·목적지                                                                                          | `apps/web/e2e/landing.spec.ts`(`pnpm web:e2e`)                                                                |
+| 실제 `/`: footer 처리방침 링크의 명칭과 이용약관 링크보다 굵은 계산 굵기                                                                            | `apps/web/e2e/landing.spec.ts`                                                                                |
+| `html`·`body` 배경 설정과 되돌림                                                                                                                    | `../ui/frame/DocumentBackground.test.tsx`                                                                     |
+| 실제 `/`: `viewport-fit=cover`·문서 배경, 법적 문서는 원래 값, 미리보기 이미지, FAQ JSON-LD 없음                                                    | `apps/web/e2e/landing.spec.ts`, `src/app/metadata.test.ts`                                                    |
+| FAQ 절: 질문·고객센터 link, 질문이 없으면 절 없음                                                                                                   | `LandingScreen.test.tsx`                                                                                      |
+| API와 DB를 띄운 `/`: 게시된 질문 순서와 펼침, 그 화면의 JSON-LD 없음                                                                                | `e2e/landing-faq.spec.ts`(`pnpm e2e:test`)                                                                    |

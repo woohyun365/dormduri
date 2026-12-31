@@ -51,8 +51,8 @@ export type SignupConsentStepProps = {
 };
 
 // Step 2: what signup needs agreed to. Without the documents in effect there is no version to agree to, so the step
-// stops there with a way to read them again. The next button looks off with its reason under it until every item is
-// checked (Owner 2026-12-09); pressed then, it moves the focus to the first item left.
+// stops there with a way to read them again. The next button looks off until every item is checked (Owner
+// 2026-12-09), and only a screen reader hears why; pressed then, it moves the focus to the first item left.
 export function SignupConsentStep({
   documents,
   checks,

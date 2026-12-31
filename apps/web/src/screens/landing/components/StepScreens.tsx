@@ -7,7 +7,7 @@ export function StepScreens({ screens }: { screens: readonly ExamplePhoneId[] })
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-6 film:flex film:justify-center film:lg:gap-7">
       {screens.map((id) => (
-        <figure key={id} className="flex flex-col items-center gap-3 film-phone">
+        <figure key={id} className="flex flex-col items-center gap-3 film-step-part film-phone">
           <div className="w-full max-w-64 phone-frame">
             <PhoneScreen id={id} />
           </div>
