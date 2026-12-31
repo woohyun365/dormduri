@@ -7,6 +7,7 @@ import {
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { sayDone } from '@/done/doneNotice';
 import { accountApi } from '@/auth/api';
 import type { AccountResult } from '@/auth/api/account-result';
 import type { AuthCodeRequestResult } from '@/auth/api/auth-api.types';
@@ -194,7 +195,7 @@ export default function AccountPasswordPageClient() {
       setVerified(false);
       code.reset();
       setSubmit('changed');
-      askFocus('changed');
+      sayDone(passwordChangeCopy.changed.title, passwordChangeCopy.changed.detail);
       session.resume();
       return;
     }

@@ -3,7 +3,12 @@
 import { useCallback } from 'react';
 import { authApi } from '@/auth/api';
 import { useHydrated, useRedirectIfAuthenticated } from '@/auth/hooks';
-import { PasswordResetCompleteStep, PasswordResetFrame } from '@/screens/auth/password-reset';
+import { sayDone } from '@/done/doneNotice';
+import {
+  mapLoginRouteStatus,
+  PasswordResetCompleteStep,
+  PasswordResetFrame,
+} from '@/screens/auth/password-reset';
 import { usePasswordResetFlow } from './hooks/usePasswordResetFlow';
 import { EmailStep } from './steps/EmailStep';
 import { PasswordStep, type ResetPasswordFn } from './steps/PasswordStep';
@@ -25,7 +30,7 @@ export default function PasswordResetPageClient() {
   );
 
   return (
-    <PasswordResetFrame>
+    <PasswordResetFrame complete={step.id === 'complete'} step={step.id}>
       {step.id === 'email' ? (
         <EmailStep
           flow={flow}
@@ -43,7 +48,13 @@ export default function PasswordResetPageClient() {
           onRestart={flow.restart}
         />
       ) : null}
-      {step.id === 'complete' ? <PasswordResetCompleteStep arrived /> : null}
+      {step.id === 'complete' ? <PasswordResetCompleteStep arrived onLogin={sayChanged} /> : null}
     </PasswordResetFrame>
   );
+}
+
+/** Over the login the member goes on to; read again there, it is not said again. */
+function sayChanged() {
+  const status = mapLoginRouteStatus('success');
+  if (status) sayDone(status.title, status.message);
 }

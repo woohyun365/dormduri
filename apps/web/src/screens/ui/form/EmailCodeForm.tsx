@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useRef, type FormEvent, type Ref } from 'react';
-import { primaryButton, secondaryButton, tallPrimaryButton } from '@/screens/ui/controls';
+import { secondaryButton, tallPrimaryButton } from '@/screens/ui/controls';
 import type { EmailCodeNotice, EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
@@ -37,13 +37,10 @@ export function EmailCodeForm({
   onVerifyCode,
   onCodeChange,
   locked = false,
-  look = 'box',
 }: {
   code: EmailCodeState;
   addressLabel: string;
   locked?: boolean;
-  /** `tall` in the settings, whose other fields and buttons are. */
-  look?: 'box' | 'tall';
 } & EmailCodeFormHandlers) {
   const codeRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -62,11 +59,7 @@ export function EmailCodeForm({
       aria-busy={pending ? 'true' : undefined}
       className={formStack}
     >
-      <AuthValue
-        label={addressLabel}
-        value={code.requestedEmail}
-        look={look === 'tall' ? 'row' : 'box'}
-      />
+      <AuthValue label={addressLabel} value={code.requestedEmail} look="row" />
       <FormField
         label={emailCodeCopy.codeLabel}
         name="code"
@@ -86,7 +79,7 @@ export function EmailCodeForm({
         }
         disabled={code.verifying || code.exhausted || locked}
         inputRef={codeRef}
-        look={look}
+        look="tall"
         trailing={
           <button
             type="button"
@@ -108,7 +101,7 @@ export function EmailCodeForm({
       <button
         type="submit"
         aria-disabled={verifyHolds ? 'true' : undefined}
-        className={look === 'tall' ? tallPrimaryButton : primaryButton}
+        className={tallPrimaryButton}
       >
         <WaitLabel label={emailCodeCopy.verify} seconds={code.verifyWaitSeconds} />
       </button>
@@ -120,7 +113,7 @@ export function EmailCodeForm({
 }
 
 // The step's result box above the button: a failure in the danger look, a wait or a code that can no longer be used as
-// a caution, another code asked for as done.
+// a caution.
 export function CodeNotice({
   notice,
   focusRef,
@@ -131,10 +124,6 @@ export function CodeNotice({
   if (!notice) return null;
   const { title, detail } = emailCodeCopy.notice[notice];
   switch (notice) {
-    case 'requested-again':
-      return (
-        <Callout tone="positive" role="status" focusRef={focusRef} title={title} detail={detail} />
-      );
     case 'request-wait':
     case 'request-not-invited':
     case 'verify-wait':

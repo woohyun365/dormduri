@@ -163,7 +163,7 @@ function MeasureReading() {
         ])}
       />
       <div className={appealWay}>
-        <div className="min-h-control w-full rounded-panel border border-stroke-subtle sm:w-35" />
+        <div className="min-h-control w-full rounded-action border border-stroke-subtle sm:w-35" />
         <p className="text-body-sm">
           <WordsBar of={copy.appeal.once} />
         </p>

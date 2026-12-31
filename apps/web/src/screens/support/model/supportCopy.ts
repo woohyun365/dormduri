@@ -143,13 +143,14 @@ export const appealCategoryLabels: Record<SupportAppealCategory, string> = {
 export const inquiryDetailCopy = {
   title: '문의 내용',
   back: '내 문의',
-  sent: '문의를 보냈어요. 답변이 오면 알림으로 알려 드려요.',
-  appealSent: '이의 신청을 접수했습니다. 7일 안에 결과를 알림으로 알려 드립니다.',
-  // A suspended or banned member cannot open the notifications, so the sent line promises none.
-  restrictedSent: {
-    inquiry: '문의를 보냈어요.',
-    appeal: '이의 신청을 접수했습니다. 7일 안에 결과를 알려 드립니다.',
+  // Told over the page when it is sent, and what comes next on the inquiry's page.
+  sent: { inquiry: '문의를 보냈어요', appeal: '이의 신청을 접수했습니다' },
+  next: {
+    inquiry: '답변이 오면 알림으로 알려 드려요.',
+    appeal: '7일 안에 결과를 알림으로 알려 드립니다.',
   },
+  // A suspended or banned member cannot open the notifications, so the line promises none.
+  restrictedNext: { inquiry: null, appeal: '7일 안에 결과를 알려 드립니다.' },
   appealOf: { measure: '이의 신청한 조치', report: '이의 신청한 신고 결과' },
   appealLoad: {
     measure: loadCopy('이의 신청한 조치를'),

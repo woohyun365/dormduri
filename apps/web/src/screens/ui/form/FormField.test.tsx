@@ -11,6 +11,23 @@ function Controlled(props: Omit<Parameters<typeof FormField>[0], 'value' | 'onCh
 }
 
 describe('FormField', () => {
+  // Red and blue lines never stand together (Owner 2026-12-29).
+  it.each(['box', 'tall', 'line'] as const)(
+    '틀린 %s 칸은 초점도 빨간색이고, 고치면 파란색으로 돌아온다',
+    (look) => {
+      const field = (error?: string) => (
+        <FormField label="닉네임" value="" onChange={() => {}} look={look} error={error} />
+      );
+      const { rerender } = render(field('이미 쓰는 닉네임이에요.'));
+      expect(screen.getByLabelText('닉네임')).toHaveClass('focus-on-danger');
+      expect(screen.getByLabelText('닉네임').className).not.toContain('stroke-focus');
+
+      rerender(field());
+      expect(screen.getByLabelText('닉네임')).toHaveClass('focus-visible:border-stroke-focus');
+      expect(screen.getByLabelText('닉네임').className).not.toContain('danger');
+    },
+  );
+
   it('ties the error and the hint to the field', () => {
     render(
       <FormField

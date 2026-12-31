@@ -88,6 +88,7 @@ export const ClosedUnderReply: Story = {
   args: {
     inquiry: { status: 'ready', value: closedInquiry },
     draft: '알려 주신 대로 다시 해 봤는데 같은 화면이 나와요.\n어제 저녁부터 그랬어요.',
+    onCarryOn: fn(),
   },
 };
 const closedWithdrawal: InquiryDetail = {
@@ -161,7 +162,7 @@ function OpenInquiryFlow(args: Parameters<typeof InquiryDetailScreen>[0]) {
         inquiry={{ status: 'ready', value: inquiry }}
         announcement={announcement}
       />
-      <div className="fixed top-2 right-2 flex gap-2">
+      <div className="fixed right-2 bottom-2 z-70 flex flex-col items-end gap-2">
         {(
           [
             ['답변이 옴', 'WAITING_USER'],

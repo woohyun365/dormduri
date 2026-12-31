@@ -2,13 +2,7 @@
 
 import { useId, useRef, type FormEvent } from 'react';
 import { AccountFrame, accountForm } from '@/screens/account';
-import {
-  dangerButton,
-  quietButton,
-  secondaryAnswer,
-  tallPrimaryButton,
-  tallQuietButton,
-} from '@/screens/ui/controls';
+import { quietButton, tallPrimaryButton, tallQuietButton } from '@/screens/ui/controls';
 import { ButtonBar, LoadStatus, Skeleton } from '@/screens/ui/feedback';
 import { Checkbox, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
@@ -19,7 +13,7 @@ import {
 } from '@/screens/ui/form/EmailCodeForm';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
-import { useFocusPageTitle } from '@/screens/ui/frame';
+import { TitleFocus, useFocusPageTitle } from '@/screens/ui/frame';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -27,7 +21,6 @@ import type { LoadPhase } from '@/screens/ui/model/loadState';
 import { QuestionDialog } from '@/screens/ui/overlay';
 import { recoveryEmailCopy } from '../model/settingsCopy';
 import { ValueSkeleton } from './FormSkeleton';
-import { OutcomeCallout } from './OutcomeCallout';
 
 /** What the page shows: the read that has no answer yet, the address and the consent, the code sent to it, or the address kept. */
 export type RecoveryEmailView =
@@ -52,8 +45,8 @@ export type RecoveryEmailView =
       readonly step: 'registered';
       /** Whole, as the login address is: it is the member's own, and a mistyped one must show (Owner 2026-12-20). */
       readonly address: string;
-      /** Just kept: a first address, or a new one in place of the old. */
-      readonly saved?: 'added' | 'replaced';
+      /** Just kept. */
+      readonly saved?: boolean;
       /** The delete question is open. */
       readonly confirmDelete?: boolean;
       readonly deleting?: boolean;
@@ -67,7 +60,7 @@ export type RecoveryEmailView =
 // may be lost. Once kept, the page shows the whole address with two ways on (Owner 2026-12-20): changing it asks for the
 // new address under the old one, without the consent again (same item, purpose and period), sends the code there and
 // swaps the two only when the code is right; deleting it asks once in a window, and the page goes back to the empty
-// form with a line that it was deleted.
+// form. That it was kept, changed or deleted is told over the page (done/DoneWatch.tsx).
 export function RecoveryEmailScreen({
   view,
   unreadCount,
@@ -135,7 +128,6 @@ export function RecoveryEmailScreen({
       {view.step === 'code' ? (
         <div className={accountForm}>
           <EmailCodeForm
-            look="tall"
             code={view.code}
             addressLabel={copy.codeAddress}
             onRequestCode={onRequestCode}
@@ -154,13 +146,7 @@ export function RecoveryEmailScreen({
       ) : null}
       {view.step === 'registered' ? (
         <div className={accountForm}>
-          {view.saved ? (
-            <OutcomeCallout
-              tone="positive"
-              role="status"
-              title={view.saved === 'replaced' ? copy.registered.replaced : copy.registered.saved}
-            />
-          ) : null}
+          {view.saved ? <TitleFocus /> : null}
           <AuthValue look="row" label={copy.label} value={view.address} />
           {view.deleteFailed ? (
             <FormMessage focusRef={resultRef}>{copy.deleteConfirm.failed}</FormMessage>
@@ -181,30 +167,12 @@ export function RecoveryEmailScreen({
             <QuestionDialog
               title={copy.deleteConfirm.title}
               description={copy.deleteConfirm.detail}
-              onDismiss={view.deleting ? () => undefined : onCancelDelete}
-              actions={
-                <>
-                  <button
-                    type="button"
-                    onClick={view.deleting ? undefined : onCancelDelete}
-                    aria-disabled={view.deleting ? 'true' : undefined}
-                    className={`${secondaryAnswer} md:flex-1`}
-                  >
-                    {copy.deleteConfirm.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={view.deleting ? undefined : onConfirmDelete}
-                    aria-disabled={view.deleting ? 'true' : undefined}
-                    className={`${dangerButton} md:flex-1`}
-                  >
-                    {copy.deleteConfirm.confirm}
-                  </button>
-                  <p role="status" className="sr-only">
-                    {view.deleting ? copy.deleteConfirm.deleting : ''}
-                  </p>
-                </>
-              }
+              cancel={copy.deleteConfirm.cancel}
+              confirm={copy.deleteConfirm.confirm}
+              danger
+              running={view.deleting ? copy.deleteConfirm.deleting : null}
+              onCancel={onCancelDelete}
+              onConfirm={onConfirmDelete}
             />
           ) : null}
         </div>
@@ -247,7 +215,7 @@ function RequestStep({
       aria-busy={requesting ? 'true' : undefined}
       className={accountForm}
     >
-      {view.deleted ? <OutcomeCallout tone="positive" role="status" title={copy.deleted} /> : null}
+      {view.deleted ? <TitleFocus /> : null}
       {view.replacing ? (
         <AuthValue look="row" label={copy.replace.current} value={view.replacing} />
       ) : null}

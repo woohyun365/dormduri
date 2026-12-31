@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { accountApi } from '@/auth/api';
 import { useAuthSession, useEmailCode, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import { GatedPage } from '@/components/GatedPage';
+import { sayDone } from '@/done/doneNotice';
 import { usePageRead } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
@@ -15,6 +16,7 @@ import {
   asksRecoveryEmailConsent,
   recoveryEmailAddressError,
   recoveryEmailAddressRefusal,
+  recoveryEmailCopy,
   RecoveryEmailScreen,
   type RecoveryEmailView,
 } from '@/screens/settings';
@@ -49,7 +51,7 @@ export default function RecoveryEmailPageClient() {
   const [consent, setConsent] = useState(false);
   const [consentMissing, setConsentMissing] = useState<boolean | 'deleted'>(false);
   const [changing, setChanging] = useState(false);
-  const [saved, setSaved] = useState<'added' | 'replaced'>();
+  const [saved, setSaved] = useState(false);
   const [deletion, setDeletion] = useState<'idle' | 'asking' | 'deleting' | 'failed' | 'done'>(
     'idle',
   );
@@ -92,7 +94,12 @@ export default function RecoveryEmailPageClient() {
       if (!answer) return;
       clearForm();
       changeKept(() => ({ status: 'REGISTERED', email: answer.email }));
-      setSaved(answer.replaced ? 'replaced' : 'added');
+      setSaved(true);
+      sayDone(
+        answer.replaced
+          ? recoveryEmailCopy.registered.replaced
+          : recoveryEmailCopy.registered.saved,
+      );
     },
   });
 
@@ -103,7 +110,7 @@ export default function RecoveryEmailPageClient() {
     setEmail('');
     setConsent(false);
     setConsentMissing(false);
-    setSaved(undefined);
+    setSaved(false);
     setDeletion('idle');
   }
 
@@ -146,6 +153,7 @@ export default function RecoveryEmailPageClient() {
     if (answer?.ok) {
       startOver();
       setDeletion('done');
+      sayDone(recoveryEmailCopy.deleted);
     } else if (!answer || !sendAway(answer)) {
       setDeletion('failed');
       deleteFocus.askFocus('result');

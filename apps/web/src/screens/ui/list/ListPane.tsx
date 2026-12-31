@@ -31,7 +31,7 @@ export function ListPane<T>({
       <LoadStatus side status={phase} copy={copy.load}>
         <BlankPaneRows rows={6} />
       </LoadStatus>
-      {phase === 'unavailable' || phase === 'retrying' ? (
+      {phase === 'unavailable' || phase === 'outdated' || phase === 'retrying' ? (
         <p className="px-3 text-body-sm text-fg-quiet">{copy.failed}</p>
       ) : null}
       {list.status === 'ready' ? children(list.value) : null}

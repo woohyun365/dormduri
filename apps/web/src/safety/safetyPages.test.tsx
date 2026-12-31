@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { tellSession } from '@/auth/pageMemory';
+import { expectDone } from '@/done/test-support/expectDone';
 import { fakeFeed } from '@/notifications/test-support/fakeFeed';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import InquiryDetailPageClient from '@/support/InquiryDetailPageClient';
@@ -373,15 +374,15 @@ describe('the block list', () => {
     fireEvent.click(answer(name));
   };
 
-  it('takes the unblocked member off the list and moves the focus to the result', async () => {
+  it('takes the unblocked member off the list and moves the focus to the title', async () => {
     const calls = stubBff({
       [LIST]: [blocks([block('a'), block('b')])],
       [unblockCall('a')]: [unblocked()],
     });
     render(<BlocksPageClient />);
     await askFor('회원 a');
-    const result = await screen.findByText('회원 a님 차단을 해제했어요.');
-    await waitFor(() => expect(result.closest('[tabindex]')).toHaveFocus());
+    await expectDone('회원 a님 차단을 해제했어요');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.queryByRole('button', { name: /회원 a/ })).toBeNull();
     expect(button(/회원 b/)).toBeVisible();
@@ -439,7 +440,7 @@ describe('the block list', () => {
     expect(question()).toBeVisible();
     expect(calls).toHaveLength(2);
     await act(async () => running.resolve(unblocked()));
-    expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
+    await expectDone('회원 a님 차단을 해제했어요');
     fireEvent.click(await row('회원 b'));
     expect(answer('회원 b')).not.toHaveAttribute('aria-disabled');
   });
@@ -475,7 +476,7 @@ describe('the block list', () => {
       ];
       for (const reply of first === 'the unblocking' ? answers : answers.reverse())
         await act(async () => reply());
-      expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
+      await expectDone('회원 a님 차단을 해제했어요');
       expect(screen.getAllByRole('button', { name: /회원 b/ })).toHaveLength(1);
       expect(calls.filter(({ call }) => call === MORE)).toHaveLength(1);
     },
@@ -496,7 +497,7 @@ describe('the block list', () => {
     fireEvent.click(button('더 보기'));
     await screen.findByRole('button', { name: /회원 c/ });
     await act(async () => ending.resolve(unblocked()));
-    expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
+    await expectDone('회원 a님 차단을 해제했어요');
     expect(calls.filter(({ call }) => call === MORE)).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /회원 [bc]/ })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
@@ -512,7 +513,7 @@ describe('the block list', () => {
     render(<BlocksPageClient />);
     fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
     await askFor('회원 a');
-    expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
+    await expectDone('회원 a님 차단을 해제했어요');
     await act(async () => reading.resolve(blocks([block('c'), block('d')])));
     await waitFor(() => expect(button(/회원 c/)).toHaveFocus());
   });

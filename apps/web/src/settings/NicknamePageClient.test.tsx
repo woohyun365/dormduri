@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { makeCurrentUser } from '@/test/current-user';
+import { expectDone } from '@/done/test-support/expectDone';
 import NicknamePageClient from './NicknamePageClient';
 import { offline, ok, refused, stubBff } from './test-support/memberPage';
 
@@ -187,8 +188,8 @@ describe('NicknamePageClient', () => {
 
     confirm();
 
-    expect(await screen.findByText('닉네임을 바꿨어요.')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('1월 20일부터 다시 바꿀 수 있어요.');
+    await expectDone('닉네임을 바꿨어요', '1월 20일부터 다시 바꿀 수 있어요.');
+    expect(screen.getByText('1월 20일부터 다시 바꿀 수 있어요.')).toBeVisible();
     expect(calls.at(-1)).toEqual({
       call: SAVE,
       body: { displayIdentity: { nickname: '감자두리' } },

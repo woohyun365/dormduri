@@ -72,7 +72,11 @@ test('a suspended member appeals and gets back in without a new login', async ({
     { subject: '정지를 다시 봐 주세요', body: '광고가 아니라 동아리 소개였어요.' },
     inquiryFormCopy.appealSubmit,
   );
-  await expect(page.getByText(inquiryDetailCopy.restrictedSent.appeal)).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: inquiryDetailCopy.sent.appeal }),
+  ).toBeVisible();
+  // The notice comes up before the page moves on, so the id is read once the inquiry's own address is there.
+  await expect(page).toHaveURL(new RegExp(`${servicePaths.inquiries}/(?!new)[^/]+$`, 'u'));
   const appealId = openedInquiry(page);
   await page.getByLabel(inquiryDetailCopy.reply, { exact: true }).fill('소개 글을 함께 봐 주세요.');
   await page.getByRole('button', { name: inquiryDetailCopy.replySend, exact: true }).click();

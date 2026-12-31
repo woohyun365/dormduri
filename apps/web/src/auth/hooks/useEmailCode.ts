@@ -15,6 +15,7 @@ import {
   type EmailCodeFocusTarget,
   type EmailCodeState,
 } from '@/screens/auth';
+import { sayDone } from '@/done/doneNotice';
 import { useAuthCountdown } from './useAuthCountdown';
 import { useFocusRequests } from './useFocusRequests';
 
@@ -33,6 +34,11 @@ export interface UseEmailCodeInput<Answer = never> {
   lifetimeSeconds: number;
   request: (email: string) => Promise<AuthCodeRequestResult>;
   verify: (email: string, code: string) => Promise<EmailCodeCheckResult<Answer>>;
+  /**
+   * Checks the code when its last digit is typed, once for a code filled in, and empties the field when the code was
+   * wrong (the auth screens' six boxes, Owner 2026-12-29). The button still checks what stands after another failure.
+   */
+  verifyWhenFull?: boolean;
   /** The code was right: the address, and what the check answered when it gives more than the proof. */
   onVerified: (email: string, answer?: Answer) => void;
 }
@@ -56,6 +62,7 @@ export function useEmailCode<Answer = never>({
   lifetimeSeconds,
   request,
   verify,
+  verifyWhenFull = false,
   onVerified,
 }: UseEmailCodeInput<Answer>) {
   const [kept, setKept] = useState<Kept>(() => ({
@@ -142,10 +149,11 @@ export function useEmailCode<Answer = never>({
             code: '',
             codeError: '',
             exhausted: false,
-            notice: again ? 'requested-again' : null,
+            notice: null,
           },
           'code',
         );
+        if (again) sayDone(emailCodeCopy.requestedAgain);
       } else if (result.emailError) {
         refuseAddress(result.emailError);
       } else if (result.notInvited) {
@@ -163,15 +171,15 @@ export function useEmailCode<Answer = never>({
     }
   };
 
-  const verifyCode = async () => {
+  const verifyCode = async (typed = kept.code) => {
     if (kept.requesting || kept.verifying || kept.exhausted || verifyWaitSeconds > 0) return;
     if (expired) {
       askFocus('code');
       return;
     }
-    if (kept.code.length < EMAIL_CODE_LENGTH) {
+    if (typed.length < EMAIL_CODE_LENGTH) {
       change(
-        { codeError: kept.code ? emailCodeCopy.codeTooShort : emailCodeCopy.codeRequired },
+        { codeError: typed ? emailCodeCopy.codeTooShort : emailCodeCopy.codeRequired },
         'code',
       );
       return;
@@ -179,7 +187,7 @@ export function useEmailCode<Answer = never>({
     const turn = nextTurn();
     change({ verifying: true, codeError: '', notice: null });
     try {
-      const result = await verify(address, kept.code);
+      const result = await verify(address, typed);
       if (turn !== turnRef.current) return;
       if (result.success) {
         codeLife.stop();
@@ -192,15 +200,26 @@ export function useEmailCode<Answer = never>({
         return;
       }
       const wrongCode = result.code === 'AUTH_VERIFICATION_CODE_INVALID';
+      const emptied = wrongCode && verifyWhenFull ? { code: '' } : null;
       if (wrongCode) wrongTriesRef.current += 1;
       if (wrongTriesRef.current >= AUTH_VERIFICATION_CODE_MAX_ATTEMPTS) {
         codeLife.stop();
-        change({ verifying: false, exhausted: true, notice: 'attempts-exhausted' }, 'notice');
+        change(
+          { verifying: false, exhausted: true, notice: 'attempts-exhausted', ...emptied },
+          'notice',
+        );
       } else if (result.retryAfterSeconds) {
         verifyWait.start(Math.ceil(result.retryAfterSeconds));
         change({ verifying: false, notice: 'verify-wait' }, 'notice');
       } else if (wrongCode) {
-        change({ verifying: false, codeError: emailCodeCopy.codeInvalid }, 'code');
+        change(
+          {
+            verifying: false,
+            codeError: emailCodeCopy.codeInvalid,
+            ...emptied,
+          },
+          'code',
+        );
       } else {
         change({ verifying: false, notice: 'verify-server' }, 'notice');
       }
@@ -208,6 +227,14 @@ export function useEmailCode<Answer = never>({
       if (turn !== turnRef.current) return;
       change({ verifying: false, notice: 'verify-network' }, 'notice');
     }
+  };
+
+  const changeCode = (value: string) => {
+    if (kept.verifying) return;
+    const code = normalizeEmailCode(value);
+    change({ code, codeError: '' });
+    const filled = code.length === EMAIL_CODE_LENGTH && kept.code.length < EMAIL_CODE_LENGTH;
+    if (verifyWhenFull && filled) void verifyCode(code);
   };
 
   /** Back to typing an address. */
@@ -220,7 +247,7 @@ export function useEmailCode<Answer = never>({
     state,
     requestCode: () => void requestCode(),
     verifyCode: () => void verifyCode(),
-    changeCode: (value: string) => change({ code: normalizeEmailCode(value), codeError: '' }),
+    changeCode,
     /** Another address is being typed: what was said of the one before goes. */
     editEmail: () => change({ emailError: '', notice: null }),
     reenterEmail,

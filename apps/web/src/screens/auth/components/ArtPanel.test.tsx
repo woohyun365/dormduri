@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { ArtPanel } from './ArtPanel';
 
 // Static image imports are file paths in tests; the build gives the picture's address and size.
@@ -17,7 +18,7 @@ describe('ArtPanel', () => {
     expect(picture).toHaveAttribute('fetchpriority', 'high');
   });
 
-  it('names the picture only for the widths that draw the panel, so a phone does not fetch it', () => {
+  it('names the picture only for the widths that draw the panel where no band is drawn, so a phone does not fetch it', () => {
     const { container } = render(<ArtPanel />);
 
     const source = container.querySelector('source');
@@ -26,5 +27,15 @@ describe('ArtPanel', () => {
     const picture = container.querySelector('img');
     expect(picture?.getAttribute('src')).toMatch(/^data:image\/gif/);
     expect(picture).not.toHaveAttribute('srcset');
+  });
+
+  it('gives a phone the picture at its own width where the band is drawn, with the logo on it', () => {
+    const { container, getByRole } = render(<ArtPanel band />);
+
+    const source = container.querySelector('source');
+    expect(source).not.toHaveAttribute('media');
+    expect(source?.getAttribute('srcset')).toContain('rug-notebook-tall.webp');
+    expect(source).toHaveAttribute('sizes', '(min-width: 64rem) 50vw, 100vw');
+    expect(getByRole('link', { name: frameCopy.home })).toHaveAttribute('href', '/');
   });
 });

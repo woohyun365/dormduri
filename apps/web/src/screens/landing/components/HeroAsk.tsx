@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { prefersReducedMotion, usePrefersReducedMotion } from './useReducedMotion';
+import { prefersReducedMotion, usePrefersReducedMotion } from '@/screens/ui/livingPicture';
 import { heroAsk, landingSectionIds, type LandingSectionId } from '../model/landingCopy';
 import { scrollToRun } from './film/landingFilm';
 import { PauseToggle, useLandingMotion } from './film/LandingMotion';

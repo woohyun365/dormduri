@@ -58,7 +58,7 @@ export function SettingsScreen({
         </>
       }
     >
-      <LoadStatus status={status} copy={settingsCopy.load} onRetry={onRetry} />
+      <LoadStatus rowsStand status={status} copy={settingsCopy.load} onRetry={onRetry} />
       <div>
         <PlainSection
           id="settings-account"

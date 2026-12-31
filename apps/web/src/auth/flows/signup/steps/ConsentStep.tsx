@@ -45,7 +45,7 @@ export function ConsentStep({ flow }: { flow: SignupFlow }) {
       }}
       onNext={flow.goNext}
       onBack={flow.goBack}
-      arrived={flow.state.hasMoved}
+      from={flow.arrivedFrom}
     />
   );
 }

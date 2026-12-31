@@ -6,6 +6,7 @@ import { accountMenuCopy } from '@/screens/account';
 import { recoveryEmailCopy as copy } from '@/screens/settings/model/settingsCopy';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { signedIn } from '@/test/member-bff';
+import { expectDone } from '@/done/test-support/expectDone';
 import { recoveryEmailKeep } from './keptReads';
 import RecoveryEmailPageClient from './RecoveryEmailPageClient';
 import { offline, ok, refused, stubBff } from './test-support/memberPage';
@@ -108,7 +109,7 @@ describe('RecoveryEmailPageClient', () => {
     expect(await screen.findByText(NEW)).toBeInTheDocument();
     await enterCode();
 
-    expect(await screen.findByText(copy.registered.saved)).toBeInTheDocument();
+    await expectDone(copy.registered.saved);
     expect(screen.getByText(NEW)).toBeInTheDocument();
     await expectFocus(title);
     expect(calls.slice(1)).toEqual([
@@ -234,7 +235,7 @@ describe('RecoveryEmailPageClient', () => {
     expect(back).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(back);
 
-    expect(await screen.findByText(copy.registered.saved)).toBeInTheDocument();
+    await expectDone(copy.registered.saved);
   });
 
   it('says a wrong code at the code field and stays there', async () => {
@@ -281,7 +282,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
     await enterCode();
 
-    expect(await screen.findByText(copy.registered.replaced)).toBeInTheDocument();
+    await expectDone(copy.registered.replaced);
     expect(screen.getByText(NEW)).toBeInTheDocument();
     expect(screen.queryByText(OLD)).toBeNull();
     expect(calls[1]).toEqual({ call: ASK, body: { email: NEW } });
@@ -438,7 +439,7 @@ describe('RecoveryEmailPageClient', () => {
 
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
-    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+    await expectDone(copy.deleted);
     await expectFocus(title);
     expect(field(copy.label)).toHaveValue('');
     expect(consent()).not.toBeChecked();
@@ -449,11 +450,11 @@ describe('RecoveryEmailPageClient', () => {
     await open({ [READ]: [none], [ASK]: [sent], [SAVE]: [saved(false)], [DELETE]: [sent] });
     await askFirst();
     await enterCode();
-    await screen.findByText(copy.registered.saved);
+    await expectDone(copy.registered.saved);
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
 
-    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+    await expectDone(copy.deleted);
     await expectFocus(title);
   });
 
@@ -467,7 +468,7 @@ describe('RecoveryEmailPageClient', () => {
 
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
-    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+    await expectDone(copy.deleted);
   });
 
   it('shows no form until the read answers, and reads again after a failure', async () => {

@@ -3,17 +3,11 @@
 import { DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH } from '@repo/account-contract';
 import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import {
-  primaryButton,
-  secondaryAnswer,
-  tallPrimaryButton,
-  tallQuietButton,
-  UpLink,
-} from '@/screens/ui/controls';
+import { tallPrimaryButton, tallQuietButton, UpLink } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
 import { Callout, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
-import { BottomAction, ServicePage } from '@/screens/ui/frame';
+import { BottomAction, ServicePage, TitleFocus } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
@@ -117,12 +111,10 @@ export function NicknameScreen({
       {member.status !== 'ready' ? null : submit.status === 'saved' ? (
         <>
           <StandingValue label={copy.current} value={member.value.nickname} />
-          <OutcomeCallout
-            tone="positive"
-            role="status"
-            title={copy.saved.title}
-            detail={copy.saved.detail(monthDay(submit.nextChange))}
-          />
+          <TitleFocus />
+          <p className="text-body-sm text-fg-quiet">
+            {copy.saved.detail(monthDay(submit.nextChange))}
+          </p>
           <UpLink href={mePaths.profile} className={`${tallQuietButton} w-full`}>
             {copy.backToProfile}
           </UpLink>
@@ -202,30 +194,11 @@ export function NicknameScreen({
         <QuestionDialog
           title={copy.confirm.title}
           description={copy.confirm.detail(value)}
-          onDismiss={saving ? () => undefined : onCancel}
-          actions={
-            <>
-              <button
-                type="button"
-                onClick={saving ? undefined : onCancel}
-                aria-disabled={saving ? 'true' : undefined}
-                className={`${secondaryAnswer} md:flex-1`}
-              >
-                {copy.confirm.cancel}
-              </button>
-              <button
-                type="button"
-                onClick={saving ? undefined : onConfirm}
-                aria-disabled={saving ? 'true' : undefined}
-                className={`${primaryButton} md:flex-1`}
-              >
-                {copy.confirm.confirm}
-              </button>
-              <p role="status" className="sr-only">
-                {saving ? copy.saving : ''}
-              </p>
-            </>
-          }
+          cancel={copy.confirm.cancel}
+          confirm={copy.confirm.confirm}
+          running={saving ? copy.saving : null}
+          onCancel={onCancel}
+          onConfirm={onConfirm}
         />
       ) : null}
     </ServicePage>

@@ -6,10 +6,10 @@ import { StepBar } from './StepBar';
 const labels = ['첫 단계', '둘째 단계', '셋째 단계'] as const;
 
 describe('StepBar', () => {
-  it('shows the count and the current step and marks it in the named step list', () => {
+  it('draws one bar to a step and says the place and the current step to a screen reader', () => {
     render(<StepBar index={2} labels={labels} name="단계" />);
 
-    expect(screen.getByText('2/3')).toBeInTheDocument();
+    expect(screen.getByText(stepBarCopy.place(2, 3))).toHaveClass('sr-only');
     const steps = within(screen.getByRole('list', { name: '단계' })).getAllByRole('listitem');
     expect(steps).toHaveLength(3);
     expect(steps[1]).toHaveAttribute('aria-current', 'step');

@@ -366,6 +366,9 @@
     "fg-on-media": {
       "$value": "{primitive.color.dark.night.0}"
     },
+    "letter-shade": {
+      "$value": "{primitive.color.dark.ultramarine.500}"
+    },
     "placeholder-fill": {
       "$value": "{primitive.color.dark.night.820}"
     },
@@ -377,6 +380,9 @@
     },
     "control-fill": {
       "$value": "{primitive.color.dark.night.900}"
+    },
+    "control-fill-floating": {
+      "$value": "{primitive.color.dark.night.800}"
     },
     "window-close": {
       "$value": "{primitive.color.dark.red.300}"

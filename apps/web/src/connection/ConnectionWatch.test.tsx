@@ -126,4 +126,42 @@ describe('ConnectionWatch', () => {
       expect(room() !== null).toBe(roomy);
     },
   );
+
+  it.each([
+    { free: 100, over: '150px', roomy: false },
+    { free: 10, over: '', roomy: true },
+  ])(
+    'stands over the button that is right on the foot where that leaves nothing covered: $free px free',
+    async ({ free, over, roomy }) => {
+      touch(true);
+      const box = (at: Partial<DOMRect>) => (element: HTMLElement | null) => {
+        if (element) element.getBoundingClientRect = () => at as DOMRect;
+      };
+      const bottom = window.innerHeight;
+      render(
+        <>
+          <main>
+            <form ref={box({ bottom: bottom - 90 })}>
+              <p ref={box({ bottom: bottom - 150 - free })}>answer</p>
+              <p className="sr-only" ref={box({ bottom: 1 })} />
+              <div data-notice-over="" ref={box({ top: bottom - 150 })}>
+                next
+              </div>
+            </form>
+          </main>
+          <footer data-notice-floor="" ref={box({ bottom })}>
+            <p ref={box({ top: bottom - 80 })}>legal</p>
+          </footer>
+          <ConnectionWatch />
+        </>,
+      );
+      Object.defineProperty(notice()!, 'offsetHeight', { value: 68 });
+      cutOff();
+      await pass(0);
+      await pass(NOTICE_AFTER_MS);
+      expect((notice() as HTMLElement).style.getPropertyValue('--notice-over')).toBe(over);
+      expect(notice()!.hasAttribute('data-lifted')).toBe(!roomy);
+      expect(room() !== null).toBe(roomy);
+    },
+  );
 });

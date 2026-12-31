@@ -14,6 +14,7 @@ export const emailCodeCopy = {
   codeLabel: '인증 코드',
   codePlaceholder: `${EMAIL_CODE_LENGTH}자리 인증 코드`,
   resend: '재전송',
+  requestedAgain: '새 인증 코드를 요청했어요',
   // Why the resend button holds, for a screen reader; the button shows the time left.
   resendWait: (time: string) => `${time} 뒤에 다시 보낼 수 있어요.`,
   verify: '인증 확인',
@@ -24,9 +25,9 @@ export const emailCodeCopy = {
   codeInvalid: '인증 코드가 맞지 않아요.',
   codeExpired: '인증 시간이 만료됐어요. 새 인증 코드를 받아 주세요.',
   help: {
-    title: '인증 메일이 보이지 않나요?',
+    title: '메일이 보이지 않나요?',
     spam: '스팸함에도 없다면 이메일 주소를 확인해 주세요.',
-    resend: `${CODE_RESEND_WAIT_SECONDS}초가 지나면 재전송으로 새 코드를 받을 수 있어요.`,
+    resend: `${CODE_RESEND_WAIT_SECONDS}초가 지나면 새 코드를 받을 수 있어요.`,
     reenter: '이메일 다시 입력',
   },
   notice: {
@@ -44,10 +45,6 @@ export const emailCodeCopy = {
     'attempts-exhausted': {
       title: '인증 코드를 다시 받아 주세요',
       detail: '새 코드로 다시 인증해 주세요.',
-    },
-    'requested-again': {
-      title: '새 인증 코드를 요청했어요',
-      detail: null,
     },
   } satisfies Record<EmailCodeNotice, { title: string; detail: string | null }>,
 } as const;

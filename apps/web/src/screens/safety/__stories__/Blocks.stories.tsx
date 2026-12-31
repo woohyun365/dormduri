@@ -3,7 +3,7 @@ import { useState } from 'react';
 import '@/styles/authFont';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { LoadState } from '@/screens/ui/model/loadState';
-import { BlocksScreen, type BlocksNotice } from '../components/BlocksScreen';
+import { BlocksScreen } from '../components/BlocksScreen';
 import type { BlockPage, BlockRow } from '../model/safetyRows';
 import { blocks } from './fixtures';
 
@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '차단 관리(`/account/blocks`). 신고·제재 기록과 따로 둔, 계속 관리하는 목록(OUX-Q6). 줄마다 이름과 차단한 날, 끝에 차단 해제. 누르면 확인 창이 뜨고, 차단할 때 남긴 이유가 있으면 그 안에 보임. 더 이상 볼 수 없는 회원은 이름 없이 남김. 결과는 목록 위에 남김. 20개씩, 더 보기.',
+          '차단 관리(`/account/blocks`). 신고·제재 기록과 따로 둔, 계속 관리하는 목록(OUX-Q6). 줄마다 이름과 차단한 날, 끝에 차단 해제. 누르면 확인 창이 뜨고, 차단할 때 남긴 이유가 있으면 그 안에 보임. 더 이상 볼 수 없는 회원은 이름 없이 남김. 해제했다는 말은 화면 위 알약(UI/Feedback)이 하고, 실패한 이유만 목록 위에 남김. 20개씩, 더 보기.',
       },
     },
   },
@@ -43,13 +43,6 @@ export const AskingNoReason: Story = {
   args: { opened: 'b1' },
 };
 export const Ending: Story = { name: '해제하는 중', args: { opened: 'b3', ending: 'b3' } };
-export const Unblocked: Story = {
-  name: '해제한 뒤',
-  args: {
-    blocks: ready(blocks.filter((row) => row.id !== 'b3')),
-    notice: { kind: 'unblocked', name: '조용한 룸메' },
-  },
-};
 export const HasMore: Story = { name: '더 보기 있음', args: { blocks: ready(blocks, true) } };
 export const LoadingMore: Story = {
   name: '더 불러오는 중',
@@ -74,30 +67,23 @@ function UnblockFlowDemo(args: Parameters<typeof BlocksScreen>[0]) {
   const [value, setValue] = useState(blocks);
   const [opened, setOpened] = useState<string | null>(null);
   const [ending, setEnding] = useState<string | null>(null);
-  const [notice, setNotice] = useState<BlocksNotice | null>(null);
-  const [focus, setFocus] = useState<FocusRequest<'notice'> | null>(null);
+  const [focus, setFocus] = useState<FocusRequest<'notice' | 'title'> | null>(null);
   return (
     <BlocksScreen
       {...args}
       blocks={ready(value)}
       opened={opened}
       ending={ending}
-      notice={notice}
       focus={focus}
-      onOpen={(id) => {
-        setNotice(null);
-        setOpened(id);
-      }}
+      onOpen={setOpened}
       onClose={() => setOpened(null)}
       onConfirm={(id) => {
         setEnding(id);
         setTimeout(() => {
-          const row = value.find((item) => item.id === id);
           setValue((current) => current.filter((item) => item.id !== id));
           setEnding(null);
           setOpened(null);
-          setNotice({ kind: 'unblocked', name: row?.displayName ?? '더 이상 볼 수 없는 회원' });
-          setFocus((current) => ({ target: 'notice', id: (current?.id ?? 0) + 1 }));
+          setFocus((current) => ({ target: 'title', id: (current?.id ?? 0) + 1 }));
         }, 900);
       }}
     />

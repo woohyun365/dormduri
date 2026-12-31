@@ -47,7 +47,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림 상자: 위험(form 결과·막힘), 주의, 성공, 안내. 종류는 색만이 아니라 아이콘으로도 구분되고, 위험은 제목 글자도 빨간색입니다. 주의·성공은 한눈에 읽히도록 선명한 외곽선이 있습니다(Owner 2026-12-12). form 결과는 alert로 읽힙니다.',
+          '알림 상자: 위험(form 결과·막힘), 주의, 성공, 안내. 종류는 색만이 아니라 아이콘으로도 구분되고, 위험은 제목 글자도 빨간색입니다. 테두리 없이 옅은 바탕만 씁니다(Owner 2026-12-29). form 결과는 alert로 읽힙니다.',
       },
     },
   },
@@ -56,5 +56,5 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Dark: Story = { name: '어두운 판', decorators: [inAuthRoot('dark')] };
-export const Light: Story = { name: '밝은 판', decorators: [inAuthRoot('light')] };
+export const Dark: Story = { name: '어두운 판', decorators: [inAuthRoot('dark', 'plain')] };
+export const Light: Story = { name: '밝은 판', decorators: [inAuthRoot('light', 'plain')] };

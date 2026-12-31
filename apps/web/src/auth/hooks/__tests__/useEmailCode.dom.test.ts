@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerifyCodeResponse } from '@repo/account-contract';
 import type { AuthCodeRequestResult } from '@/auth/api/auth-api.types';
+import { lastDone } from '@/done/doneNotice';
 import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { useEmailCode } from '../useEmailCode';
@@ -98,9 +99,10 @@ describe('useEmailCode', () => {
       await run(() => result.current.requestCode());
       expect(result.current.state).toMatchObject({
         code: '',
-        notice: 'requested-again',
+        notice: null,
         codeSecondsLeft: LIFETIME_SECONDS,
       });
+      expect(lastDone()?.words).toBe(emailCodeCopy.requestedAgain);
     });
 
     it('waits as long as the service says, for that address alone, and lets the notice go then', async () => {

@@ -36,6 +36,16 @@ describe('PasswordRules', () => {
     );
   });
 
+  it('puts no mark on a rule that has nothing to check yet, and the mark after the words of the others', () => {
+    const { rerender } = render(
+      <PasswordRules states={passwordRuleStates({ password: '', email })} />,
+    );
+    for (const item of ruleItems()) expect(item.querySelector('svg')).toBeNull();
+
+    rerender(<PasswordRules states={passwordRuleStates({ password: 'short', email })} />);
+    for (const item of ruleItems()) expect(item.lastElementChild?.tagName).toBe('svg');
+  });
+
   // A decision, not a missing feature: no rule asks for a mix of character kinds (docs/policies/authentication.md
   // AU-R139 필수 조합 "두지 않음").
   it('shows no character-mix rule', () => {

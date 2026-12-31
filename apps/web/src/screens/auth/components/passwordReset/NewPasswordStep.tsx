@@ -1,17 +1,17 @@
 'use client';
 
 import { useId, useRef } from 'react';
-import { primaryButton } from '@/screens/ui/controls';
+import { tallPrimaryButton } from '@/screens/ui/controls';
 import { NewPasswordFields, type NewPasswordField } from '@/screens/ui/form';
-import { FormColumn, formStack } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import { newPasswordCopy, newPasswordResultCopy } from '../../model/passwordResetCopy';
 import { signupEmailCopy } from '../../model/signupCopy';
+import { newPasswordCopy, newPasswordResultCopy } from '../../model/passwordResetCopy';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
-import { AuthValue } from '@/screens/ui/form/AuthValue';
 import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
+import { AccountNameField } from '../AccountNameField';
+import { AuthQuestion, questionAction, questionStack } from '../AuthQuestion';
 import { PasswordResetStepBar } from './PasswordResetFrame';
 
 export type NewPasswordStepProps = {
@@ -27,8 +27,9 @@ export type NewPasswordStepProps = {
   arrived?: boolean;
 };
 
-// Step 2: the new password for the verified address. A refused password (the current one, the policy) shows its reason
-// at the field with the focus there; a failure of the whole request stands over the button and keeps what was typed.
+// Step 2: the new password for the verified address, which a screen reader and a password manager are told. A refused
+// password (the current one, the policy) shows its reason at the field with the focus there; a failure of the whole
+// request stands over the button and keeps what was typed.
 export function NewPasswordStep({
   email,
   values,
@@ -41,8 +42,8 @@ export function NewPasswordStep({
   arrived = false,
 }: NewPasswordStepProps) {
   const copy = newPasswordCopy;
-  const titleRef = useArrivalTitle(arrived);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const titleRef = useArrivalTitle(arrived, passwordRef);
   const passwordConfirmRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   useFocusRequest(focus, {
@@ -54,7 +55,18 @@ export function NewPasswordStep({
   const holding = submitting || (result !== null && result.waitSeconds > 0);
 
   return (
-    <FormColumn titleRef={titleRef} title={copy.title} step={<PasswordResetStepBar index={2} />}>
+    <AuthQuestion
+      titleRef={titleRef}
+      title={copy.title}
+      from={arrived ? 'next' : null}
+      step={<PasswordResetStepBar index={2} />}
+    >
+      <div className="sr-only">
+        <p>{copy.different}</p>
+        <p>
+          {signupEmailCopy.verifiedEmail} <span>{email}</span>
+        </p>
+      </div>
       <form
         method="post"
         noValidate
@@ -63,14 +75,12 @@ export function NewPasswordStep({
           if (!holding) onSubmit();
         }}
         aria-busy={submitting ? 'true' : undefined}
-        className={formStack}
+        className={questionStack}
       >
-        <AuthValue
-          label={signupEmailCopy.verifiedEmail}
-          value={email}
-          badge={signupEmailCopy.verifiedBadge}
-        />
+        <AccountNameField email={email} />
         <NewPasswordFields
+          look="line"
+          labelsHidden
           copy={copy}
           email={email}
           values={values}
@@ -80,30 +90,32 @@ export function NewPasswordStep({
           passwordRef={passwordRef}
           passwordConfirmRef={passwordConfirmRef}
         />
-        {result ? (
-          <SubmitResultMessage
-            id={resultId}
-            result={result}
-            copy={newPasswordResultCopy}
-            focusRef={resultRef}
-          />
-        ) : null}
-        <button
-          type="submit"
-          aria-disabled={holding ? 'true' : undefined}
-          aria-describedby={result ? resultId : undefined}
-          className={primaryButton}
-        >
-          {result?.kind === 'throttled' ? (
-            <WaitLabel named label={copy.throttledSubmit} seconds={result.waitSeconds} />
-          ) : (
-            copy.submit
-          )}
-        </button>
+        <div {...questionAction}>
+          {result ? (
+            <SubmitResultMessage
+              id={resultId}
+              result={result}
+              copy={newPasswordResultCopy}
+              focusRef={resultRef}
+            />
+          ) : null}
+          <button
+            type="submit"
+            aria-disabled={holding ? 'true' : undefined}
+            aria-describedby={result ? resultId : undefined}
+            className={tallPrimaryButton}
+          >
+            {result?.kind === 'throttled' ? (
+              <WaitLabel named label={copy.throttledSubmit} seconds={result.waitSeconds} />
+            ) : (
+              copy.submit
+            )}
+          </button>
+        </div>
         <p role="status" className="sr-only">
           {submitting ? copy.submitting : ''}
         </p>
       </form>
-    </FormColumn>
+    </AuthQuestion>
   );
 }

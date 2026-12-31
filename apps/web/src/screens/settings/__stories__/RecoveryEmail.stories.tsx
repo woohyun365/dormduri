@@ -113,7 +113,7 @@ export const CodeChecking: Story = {
 };
 export const Saved: Story = {
   name: '등록함',
-  args: { view: { step: 'registered', address: 'roommate@gmail.com', saved: 'added' } },
+  args: { view: { step: 'registered', address: 'roommate@gmail.com', saved: true } },
 };
 export const Registered: Story = {
   name: '등록됨',
@@ -191,5 +191,5 @@ export const ReplaceCode: Story = {
 };
 export const Replaced: Story = {
   name: '바꿈',
-  args: { view: { step: 'registered', address: 'roommate@naver.com', saved: 'replaced' } },
+  args: { view: { step: 'registered', address: 'roommate@naver.com', saved: true } },
 };

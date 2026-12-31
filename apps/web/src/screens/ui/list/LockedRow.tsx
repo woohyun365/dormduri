@@ -5,15 +5,16 @@ import Link from 'next/link';
 import { useEffect, useEffectEvent, useId, useRef, useState, type FocusEvent } from 'react';
 import { lockedRowCopy, type RowLock } from '../model/lockedRow';
 import { servicePaths } from '../model/servicePaths';
+import { barRoom } from '../frame/barRoom';
 import { serviceRoute } from '../nav/serviceRoute';
 import { heightOf, Parts, row, type PlainRowParts } from './PlainRows';
 
-/** Puts the bubble over its row where the screen has no room for it under the row and has it above. */
+/** Puts the bubble over its row where the screen has no room for it under the row and has it above, under the page's bar. */
 function placeBubble(bubble: HTMLDivElement | null) {
   if (!bubble) return;
   const { top, bottom, height } = bubble.getBoundingClientRect();
   const rowTop = bubble.closest('li')?.getBoundingClientRect().top ?? top;
-  if (bottom > window.innerHeight && rowTop > height) bubble.dataset.above = '';
+  if (bottom > window.innerHeight && rowTop - barRoom() > height) bubble.dataset.above = '';
 }
 
 // A row whose value cannot change now (Owner 2026-12-29): as high as the rows that open a page, with a lock in the place

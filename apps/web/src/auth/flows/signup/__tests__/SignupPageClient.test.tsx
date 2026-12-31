@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lastDone } from '@/done/doneNotice';
 import {
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_VERIFICATION_CODE_MAX_ATTEMPTS,
@@ -17,7 +18,9 @@ import { CAMPUS_OPTIONS } from '@/screens/auth/model/campusOptions';
 import { Callout } from '@/screens/ui/form/Callout';
 import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import { codeStepCopy } from '@/screens/auth/model/codeStepCopy';
 import { pickerCopy, sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
+import { questionName } from '@/screens/auth/model/question';
 import {
   signupAcademicCopy,
   signupCompleteCopy,
@@ -108,9 +111,9 @@ async function askForCode(email = EMAIL) {
   await press(emailCodeCopy.request);
 }
 
+// The last digit sends the code.
 async function enterCode(code = '123456') {
-  type(emailCodeCopy.codeLabel, code);
-  await press(emailCodeCopy.verify);
+  await act(async () => type(emailCodeCopy.codeLabel, code));
 }
 
 async function toConsent() {
@@ -119,23 +122,43 @@ async function toConsent() {
   await screen.findByLabelText(signupConsentCopy.all);
 }
 
-async function toCredentials() {
+async function toNickname() {
   await toConsent();
   fireEvent.click(field(signupConsentCopy.all));
   await press(signupFlowCopy.next);
 }
 
-async function fillCredentials() {
-  type(signupCredentialsCopy.nicknameLabel, NICKNAME);
-  await press(signupCredentialsCopy.nicknameCheck);
+async function answerNickname(nickname = NICKNAME) {
+  type(signupCredentialsCopy.nicknameLabel, nickname);
+  await press(signupFlowCopy.next);
+}
+
+async function toPassword() {
+  await toNickname();
+  await answerNickname();
+}
+
+function fillPassword() {
   type(signupCredentialsCopy.password.label, PASSWORD);
   type(signupCredentialsCopy.password.confirmLabel, PASSWORD);
 }
 
-async function toAcademic() {
-  await toCredentials();
-  await fillCredentials();
-  await press(signupCredentialsCopy.submit);
+async function toCampus() {
+  await toPassword();
+  fillPassword();
+  await press(signupFlowCopy.next);
+}
+
+// Picks as a keyboard does (a click without a press), so '다음' goes on.
+async function pickAndGoOn(choice: string) {
+  fireEvent.click(screen.getByRole('radio', { name: choice }));
+  await press(signupFlowCopy.next);
+}
+
+async function toSchool() {
+  await toCampus();
+  await pickAndGoOn(CAMPUS.label);
+  await pickAndGoOn('남성');
 }
 
 async function pick(label: string, option: string) {
@@ -144,9 +167,7 @@ async function pick(label: string, option: string) {
   fireEvent.click(within(sheet).getByRole('option', { name: option }));
 }
 
-async function fillAcademic() {
-  fireEvent.click(screen.getByRole('radio', { name: CAMPUS.label }));
-  fireEvent.click(screen.getByRole('radio', { name: '남성' }));
+async function fillSchool() {
   await pick(signupAcademicCopy.collegeLabel, COLLEGE.nameKo);
   await pick(signupAcademicCopy.birthYearLabel, signupAcademicCopy.birthYearOption(BIRTH_YEAR));
 }
@@ -174,14 +195,33 @@ describe('SignupPageClient', () => {
     vi.useRealTimers();
   });
 
-  it('signs up through the four steps and sends what each one took', async () => {
+  it('signs up through one question after another and sends what each one took', async () => {
     render(<SignupPageClient />);
-    expect(title()).toHaveTextContent(signupEmailCopy.title);
-
-    await toAcademic();
-    expect(title()).toHaveTextContent(signupAcademicCopy.title);
-    await fillAcademic();
+    expect(title()).toHaveTextContent(questionName(signupEmailCopy.title));
+    await askForCode();
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
+    await enterCode();
+    await screen.findByLabelText(signupConsentCopy.all);
+    expect(title()).toHaveTextContent(questionName(signupConsentCopy.title));
+    fireEvent.click(field(signupConsentCopy.all));
+    await press(signupFlowCopy.next);
+    expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.nicknameTitle));
+    await answerNickname();
+    expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.passwordTitle));
+    fillPassword();
+    await press(signupFlowCopy.next);
+    expect(title()).toHaveTextContent(questionName(signupAcademicCopy.campusTitle));
+    await pickAndGoOn(CAMPUS.label);
+    expect(title()).toHaveTextContent(questionName(signupAcademicCopy.genderTitle));
+    await pickAndGoOn('남성');
+    expect(title()).toHaveTextContent(questionName(signupAcademicCopy.schoolTitle));
+    await fillSchool();
     await submitSignup();
+
+    expect(mockSendCode).toHaveBeenCalledExactlyOnceWith(EMAIL);
+    expect(mockVerifyCode).toHaveBeenCalledTimes(1);
+    expect(mockNickname).toHaveBeenCalledTimes(1);
+    expect(mockBundle).toHaveBeenCalledTimes(1);
 
     expect(mockSignup).toHaveBeenCalledExactlyOnceWith({
       email: EMAIL,
@@ -221,10 +261,16 @@ describe('SignupPageClient', () => {
     fireEvent.click(await screen.findByLabelText(signupConsentCopy.all));
     shown();
     await press(signupFlowCopy.next);
-    await fillCredentials();
     shown();
-    await press(signupCredentialsCopy.submit);
-    await fillAcademic();
+    await answerNickname();
+    fillPassword();
+    shown();
+    await press(signupFlowCopy.next);
+    shown();
+    await pickAndGoOn(CAMPUS.label);
+    shown();
+    await pickAndGoOn('남성');
+    await fillSchool();
     shown();
     await submitSignup();
     expect(title()).toHaveTextContent(signupCompleteCopy.title);
@@ -236,12 +282,43 @@ describe('SignupPageClient', () => {
     expect(document.body).toHaveFocus();
 
     await toConsent();
-    expect(title()).toHaveTextContent(signupConsentCopy.title);
+    expect(title()).toHaveTextContent(questionName(signupConsentCopy.title));
     expect(title()).toHaveFocus();
 
     await press(signupFlowCopy.previous);
-    expect(title()).toHaveTextContent(signupEmailCopy.title);
+    expect(title()).toHaveTextContent(questionName(signupEmailCopy.verifiedTitle));
     expect(title()).toHaveFocus();
+
+    await press(signupFlowCopy.next);
+    fireEvent.click(await screen.findByLabelText(signupConsentCopy.all));
+    await press(signupFlowCopy.next);
+    expect(title()).toHaveFocus();
+    await answerNickname();
+    expect(title()).toHaveFocus();
+    fillPassword();
+    await press(signupFlowCopy.next);
+    expect(title()).toHaveFocus();
+    await pickAndGoOn(CAMPUS.label);
+    expect(title()).toHaveFocus();
+    await pickAndGoOn('남성');
+    expect(title()).toHaveFocus();
+  });
+
+  it('puts the focus in the field to type in where the member has a mouse', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(pointer: fine)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      render(<SignupPageClient />);
+      await toNickname();
+      expect(field(signupCredentialsCopy.nicknameLabel)).toHaveFocus();
+      await answerNickname();
+      expect(field(signupCredentialsCopy.password.label)).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   describe('school email', () => {
@@ -291,14 +368,15 @@ describe('SignupPageClient', () => {
       render(<SignupPageClient />);
       await askForCode();
 
-      await press(new RegExp(emailCodeCopy.resend));
+      await press(new RegExp(codeStepCopy.resend));
       expect(mockSendCode).toHaveBeenCalledTimes(1);
 
       act(() => void vi.advanceTimersByTime(CODE_RESEND_WAIT_SECONDS * 1000));
-      await press(emailCodeCopy.resend);
+      await press(codeStepCopy.resend);
       expect(mockSendCode).toHaveBeenCalledTimes(2);
       expect(mockSendCode).toHaveBeenLastCalledWith(EMAIL);
-      expect(screen.getByText(emailCodeCopy.notice['requested-again'].title)).toBeInTheDocument();
+      expect(lastDone()?.words).toBe(emailCodeCopy.requestedAgain);
+      expect(field(emailCodeCopy.codeLabel)).toHaveFocus();
     });
 
     it('lets the member type another address after a code was asked for', async () => {
@@ -311,7 +389,7 @@ describe('SignupPageClient', () => {
       expect(mockSendCode).toHaveBeenLastCalledWith('other@kangwon.ac.kr');
     });
 
-    it('keeps a wrong code on the field and stops after the tries a code has', async () => {
+    it('says a wrong code at the emptied field and stops after the tries a code has', async () => {
       mockVerifyCode.mockResolvedValue({
         success: false,
         code: 'AUTH_VERIFICATION_CODE_INVALID',
@@ -322,7 +400,7 @@ describe('SignupPageClient', () => {
 
       await enterCode();
       expect(screen.getByText(emailCodeCopy.codeInvalid)).toBeInTheDocument();
-      expect(field(emailCodeCopy.codeLabel)).toHaveValue('123456');
+      expect(field(emailCodeCopy.codeLabel)).toHaveValue('');
       expect(field(emailCodeCopy.codeLabel)).toHaveFocus();
 
       for (let tries = 1; tries < AUTH_VERIFICATION_CODE_MAX_ATTEMPTS; tries += 1)
@@ -330,7 +408,8 @@ describe('SignupPageClient', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         emailCodeCopy.notice['attempts-exhausted'].title,
       );
-      await press(emailCodeCopy.verify);
+      await enterCode();
+      await press(codeStepCopy.verify);
       expect(mockVerifyCode).toHaveBeenCalledTimes(AUTH_VERIFICATION_CODE_MAX_ATTEMPTS);
     });
 
@@ -339,7 +418,7 @@ describe('SignupPageClient', () => {
       await toConsent();
       await press(signupFlowCopy.previous);
 
-      expect(screen.getByText(signupEmailCopy.verifiedBadge)).toBeInTheDocument();
+      expect(title()).toHaveTextContent(questionName(signupEmailCopy.verifiedTitle));
       expect(screen.getByText(EMAIL)).toBeInTheDocument();
 
       await press(signupEmailCopy.reenter);
@@ -354,7 +433,7 @@ describe('SignupPageClient', () => {
       fireEvent.click(field(`${signupConsentCopy.required} ${signupConsentCopy.age}`));
       await press(signupFlowCopy.next);
 
-      expect(title()).toHaveTextContent(signupConsentCopy.title);
+      expect(title()).toHaveTextContent(questionName(signupConsentCopy.title));
       expect(field(`${signupConsentCopy.required} ${signupConsentCopy.terms}`)).toHaveFocus();
     });
 
@@ -379,8 +458,8 @@ describe('SignupPageClient', () => {
         termsOfService: { ...bundle.termsOfService, id: `${bundle.termsOfService.id}-next` },
       };
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       mockBundle.mockResolvedValue({ status: 'ready', bundle: changed });
       await submitSignup({ success: false, code: 'AUTH_LEGAL_ACCEPTANCE_STALE' });
 
@@ -390,10 +469,14 @@ describe('SignupPageClient', () => {
       fireEvent.click(field(signupConsentCopy.all));
       expect(screen.queryByText(signupConsentCopy.stale.title)).not.toBeInTheDocument();
       await press(signupFlowCopy.next);
-      // What was typed in the later steps is still there; the nickname is checked again.
+      // What was typed in the later questions is still there.
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveValue(NICKNAME);
-      await press(signupCredentialsCopy.nicknameCheck);
-      await press(signupCredentialsCopy.submit);
+      await press(signupFlowCopy.next);
+      expect(field(signupCredentialsCopy.password.label)).toHaveValue(PASSWORD);
+      await press(signupFlowCopy.next);
+      expect(screen.getByRole('radio', { name: CAMPUS.label })).toBeChecked();
+      await press(signupFlowCopy.next);
+      await press(signupFlowCopy.next);
       await submitSignup();
       expect(mockSignup.mock.lastCall?.[0].legalAcceptances.termsVersionId).toBe(
         changed.termsOfService.id,
@@ -402,7 +485,7 @@ describe('SignupPageClient', () => {
 
     it('drops the checks when the documents cannot be read on the way back', async () => {
       render(<SignupPageClient />);
-      await toCredentials();
+      await toNickname();
       mockBundle.mockResolvedValueOnce({ status: 'unavailable' });
       await press(signupFlowCopy.previous);
       await press(signupConsentCopy.loadFailed.retry);
@@ -413,52 +496,52 @@ describe('SignupPageClient', () => {
   });
 
   describe('login information', () => {
-    it('asks for the nickname check before going on, without turning the button off', async () => {
+    it('goes on only with an answer that the nickname is free, without turning the button off', async () => {
+      let answer: (value: { success: true; nickname: string }) => void = () => {};
+      mockNickname.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
       render(<SignupPageClient />);
-      await toCredentials();
-      type(signupCredentialsCopy.nicknameLabel, NICKNAME);
-      type(signupCredentialsCopy.password.label, PASSWORD);
-      type(signupCredentialsCopy.password.confirmLabel, PASSWORD);
+      await toNickname();
+      expect(button(signupFlowCopy.next)).toBeEnabled();
+      await answerNickname();
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.nicknameTitle));
 
-      expect(button(signupCredentialsCopy.submit)).toBeEnabled();
-      await press(signupCredentialsCopy.submit);
-      expect(screen.getByText(signupCredentialsCopy.nicknameUnchecked)).toBeInTheDocument();
+      // The button rests while the check runs.
+      await press(signupFlowCopy.next);
+      expect(mockNickname).toHaveBeenCalledTimes(1);
+
+      await act(async () => answer({ success: true, nickname: NICKNAME }));
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.passwordTitle));
+    });
+
+    it('does not ask again for the nickname that passed, and asks for a changed one', async () => {
+      render(<SignupPageClient />);
+      await toPassword();
+      await press(signupFlowCopy.previous);
+      await press(signupFlowCopy.next);
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.passwordTitle));
+      expect(mockNickname).toHaveBeenCalledTimes(1);
+
+      await press(signupFlowCopy.previous);
+      mockNickname.mockResolvedValueOnce({ success: true, nickname: '옥수수친구' });
+      await answerNickname('옥수수친구');
+      expect(mockNickname).toHaveBeenCalledTimes(2);
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.passwordTitle));
+    });
+
+    it('says why a nickname has the wrong form at going on, without asking the service', async () => {
+      const mixed = '감자hi';
+      render(<SignupPageClient />);
+      await toNickname();
+      await answerNickname(mixed);
+
+      const refused = parseDisplayIdentityNickname(mixed);
+      expect(field(signupCredentialsCopy.nicknameLabel)).toHaveAccessibleDescription(
+        expect.stringContaining(refused.ok ? 'accepted' : refused.message),
+      );
+      expect(field(signupCredentialsCopy.nicknameLabel)).toBeInvalid();
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveFocus();
-      expect(title()).toHaveTextContent(signupCredentialsCopy.title);
+      expect(mockNickname).not.toHaveBeenCalled();
     });
-
-    it('takes back a passed check when the nickname changes', async () => {
-      render(<SignupPageClient />);
-      await toCredentials();
-      await fillCredentials();
-      type(signupCredentialsCopy.nicknameLabel, '옥수수친구');
-
-      expect(screen.getByText(signupCredentialsCopy.nicknameEdited)).toBeInTheDocument();
-      await press(signupCredentialsCopy.submit);
-      expect(title()).toHaveTextContent(signupCredentialsCopy.title);
-    });
-
-    it.each([
-      ['the check', signupCredentialsCopy.nicknameCheck],
-      ['going on', signupCredentialsCopy.submit],
-    ])(
-      'says why a nickname has the wrong form at %s, without asking the service',
-      async (_, by) => {
-        const mixed = '감자hi';
-        render(<SignupPageClient />);
-        await toCredentials();
-        type(signupCredentialsCopy.nicknameLabel, mixed);
-        await press(by);
-
-        const refused = parseDisplayIdentityNickname(mixed);
-        expect(field(signupCredentialsCopy.nicknameLabel)).toHaveAccessibleDescription(
-          expect.stringContaining(refused.ok ? 'accepted' : refused.message),
-        );
-        expect(field(signupCredentialsCopy.nicknameLabel)).toBeInvalid();
-        expect(field(signupCredentialsCopy.nicknameLabel)).toHaveFocus();
-        expect(mockNickname).not.toHaveBeenCalled();
-      },
-    );
 
     it('shows the reason of a nickname the service does not allow on the field', async () => {
       const reason = '닉네임에 사용할 수 없는 단어가 포함되어 있어요.';
@@ -470,16 +553,13 @@ describe('SignupPageClient', () => {
         fieldErrors: { nickname: reason },
       });
       render(<SignupPageClient />);
-      await toCredentials();
-      await fillCredentials();
+      await toPassword();
       expect(screen.getByText(reason)).toBeInTheDocument();
       expect(field(signupCredentialsCopy.nicknameLabel)).toBeInvalid();
-
-      await press(signupCredentialsCopy.submit);
-      expect(title()).toHaveTextContent(signupCredentialsCopy.title);
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.nicknameTitle));
     });
 
-    it('shows a taken nickname on the field and a failed check beside it, keeping the nickname', async () => {
+    it('shows a taken nickname on the field and a failed check over the button, keeping the nickname', async () => {
       mockNickname
         .mockResolvedValueOnce({
           success: false,
@@ -490,18 +570,16 @@ describe('SignupPageClient', () => {
         })
         .mockRejectedValueOnce(new TypeError('offline'));
       render(<SignupPageClient />);
-      await toCredentials();
-      type(signupCredentialsCopy.nicknameLabel, NICKNAME);
-
-      await press(signupCredentialsCopy.nicknameCheck);
+      await toPassword();
       expect(screen.getByText(signupCredentialsCopy.nicknameTaken)).toBeInTheDocument();
       expect(field(signupCredentialsCopy.nicknameLabel)).toBeInvalid();
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveFocus();
 
-      await press(signupCredentialsCopy.nicknameCheck);
+      await press(signupFlowCopy.next);
       expect(screen.getByRole('alert')).toHaveTextContent(
         signupCredentialsCopy.nicknameUnavailable,
       );
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.nicknameTitle));
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveValue(NICKNAME);
     });
 
@@ -509,27 +587,25 @@ describe('SignupPageClient', () => {
       let answer: (value: { success: true; nickname: string }) => void = () => {};
       mockNickname.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
       render(<SignupPageClient />);
-      await toCredentials();
-      type(signupCredentialsCopy.nicknameLabel, NICKNAME);
-      await press(signupCredentialsCopy.nicknameCheck);
+      await toPassword();
       type(signupCredentialsCopy.nicknameLabel, '옥수수');
       await act(async () => answer({ success: true, nickname: NICKNAME }));
 
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.nicknameTitle));
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveValue('옥수수');
-      expect(button(signupCredentialsCopy.nicknameCheck)).toBeInTheDocument();
     });
 
     it('refuses a short password and then two that differ, at the field to fix', async () => {
       render(<SignupPageClient />);
-      await toCredentials();
-      await fillCredentials();
+      await toPassword();
+      fillPassword();
       type(signupCredentialsCopy.password.label, 'short');
-      await press(signupCredentialsCopy.submit);
+      await press(signupFlowCopy.next);
       expect(field(signupCredentialsCopy.password.label)).toBeInvalid();
       expect(field(signupCredentialsCopy.password.label)).toHaveFocus();
 
       type(signupCredentialsCopy.password.label, `${PASSWORD}-2`);
-      await press(signupCredentialsCopy.submit);
+      await press(signupFlowCopy.next);
       expect(field(signupCredentialsCopy.password.confirmLabel)).toBeInvalid();
       expect(field(signupCredentialsCopy.password.confirmLabel)).toHaveFocus();
       expect(mockSignup).not.toHaveBeenCalled();
@@ -543,35 +619,43 @@ describe('SignupPageClient', () => {
         userActionable: true,
       });
       render(<SignupPageClient />);
-      await toCredentials();
-      type(signupCredentialsCopy.nicknameLabel, NICKNAME);
-      await press(signupCredentialsCopy.nicknameCheck);
+      await toPassword();
 
-      expect(title()).toHaveTextContent(signupEmailCopy.title);
+      expect(title()).toHaveTextContent(questionName(signupEmailCopy.title));
       expect(screen.getByRole('alert')).toHaveTextContent(signupEmailCopy.proofExpired.title);
       expect(screen.getByRole('alert')).toHaveFocus();
     });
   });
 
   describe('school and the submit', () => {
-    it('names every field left open and starts at the first', async () => {
+    it('says at each question what is left open, at its first field, and goes no further', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await press(signupAcademicCopy.submit);
-
+      await toCampus();
+      await press(signupFlowCopy.next);
       expect(screen.getByText(signupAcademicCopy.campusRequired)).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: CAMPUS.label })).toHaveFocus();
+      await pickAndGoOn(CAMPUS.label);
+
+      await press(signupFlowCopy.next);
       expect(screen.getByText(signupAcademicCopy.genderRequired)).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: '남성' })).toHaveFocus();
+      await pickAndGoOn('남성');
+
+      await press(signupAcademicCopy.submit);
       expect(screen.getByText(signupAcademicCopy.collegeRequired)).toBeInTheDocument();
       expect(screen.getByText(signupAcademicCopy.birthYearRequired)).toBeInTheDocument();
-      expect(screen.getByRole('radio', { name: CAMPUS.label })).toHaveFocus();
+      expect(screen.getByRole('combobox', { name: signupAcademicCopy.collegeLabel })).toHaveFocus();
       expect(mockSignup).not.toHaveBeenCalled();
     });
 
     it('drops a college the newly picked campus does not have', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
-      fireEvent.click(screen.getByRole('radio', { name: CAMPUS_OPTIONS[1]!.label }));
+      await toSchool();
+      await fillSchool();
+      await press(signupFlowCopy.previous);
+      await press(signupFlowCopy.previous);
+      await pickAndGoOn(CAMPUS_OPTIONS[1]!.label);
+      await press(signupFlowCopy.next);
 
       expect(
         screen.getByRole('combobox', { name: signupAcademicCopy.collegeLabel }),
@@ -582,54 +666,75 @@ describe('SignupPageClient', () => {
 
     it('takes the member back to a nickname that was taken meanwhile, with the rest kept', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup({
         success: false,
         code: 'AUTH_NICKNAME_ALREADY_TAKEN',
         fieldErrors: { nickname: signupCredentialsCopy.nicknameTaken },
       });
 
-      expect(title()).toHaveTextContent(signupCredentialsCopy.title);
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.nicknameTitle));
       expect(screen.getByText(signupCredentialsCopy.nicknameTaken)).toBeInTheDocument();
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveFocus();
-      expect(field(signupCredentialsCopy.password.label)).toHaveValue(PASSWORD);
 
       mockNickname.mockResolvedValueOnce({ success: true, nickname: '옥수수' });
-      type(signupCredentialsCopy.nicknameLabel, '옥수수');
-      await press(signupCredentialsCopy.nicknameCheck);
-      await press(signupCredentialsCopy.submit);
+      await answerNickname('옥수수');
+      expect(field(signupCredentialsCopy.password.label)).toHaveValue(PASSWORD);
+      await press(signupFlowCopy.next);
       expect(screen.getByRole('radio', { name: CAMPUS.label })).toBeChecked();
+      await press(signupFlowCopy.next);
+      await press(signupFlowCopy.next);
       await submitSignup();
       expect(mockSignup.mock.lastCall?.[0].nickname).toBe('옥수수');
+    });
+
+    it('asks again for a nickname the submit was refused for, after a look at the step before', async () => {
+      render(<SignupPageClient />);
+      await toSchool();
+      await fillSchool();
+      await submitSignup({
+        success: false,
+        code: 'AUTH_NICKNAME_ALREADY_TAKEN',
+        fieldErrors: { nickname: signupCredentialsCopy.nicknameTaken },
+      });
+      expect(mockNickname).toHaveBeenCalledTimes(1);
+
+      await press(signupFlowCopy.previous);
+      await screen.findByLabelText(signupConsentCopy.all);
+      await press(signupFlowCopy.next);
+      expect(field(signupCredentialsCopy.nicknameLabel)).toHaveValue(NICKNAME);
+      await press(signupFlowCopy.next);
+      expect(mockNickname).toHaveBeenCalledTimes(2);
     });
 
     it('takes the member back to a password the service refused, with its reason at the field', async () => {
       const reason = '다른 비밀번호를 입력해주세요.';
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup({
         success: false,
         code: 'AUTH_PASSWORD_POLICY_VIOLATION',
         fieldErrors: { password: reason },
       });
 
-      expect(title()).toHaveTextContent(signupCredentialsCopy.title);
+      expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.passwordTitle));
       expect(field(signupCredentialsCopy.password.label)).toHaveAccessibleDescription(
         expect.stringContaining(reason),
       );
       expect(field(signupCredentialsCopy.password.label)).toHaveFocus();
+      await press(signupFlowCopy.previous);
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveValue(NICKNAME);
     });
 
     it('sends a member whose address already has an account to login', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup({ success: false, code: 'AUTH_EMAIL_ALREADY_REGISTERED' });
 
-      expect(title()).toHaveTextContent(signupEmailCopy.title);
+      expect(title()).toHaveTextContent(questionName(signupEmailCopy.title));
       const notice = screen.getByRole('alert');
       expect(notice).toHaveTextContent(signupEmailCopy.registered.title);
       expect(notice).toHaveFocus();
@@ -644,11 +749,11 @@ describe('SignupPageClient', () => {
 
     it('starts over at the email with the beta notice when the allowlist refused the submit (AU-R158)', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup({ success: false, code: 'AUTH_SIGNUP_NOT_INVITED' } as SignupResponse);
 
-      expect(title()).toHaveTextContent(signupEmailCopy.title);
+      expect(title()).toHaveTextContent(questionName(signupEmailCopy.title));
       const notice = screen.getByRole('alert');
       expect(notice).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].title);
       expect(notice).toHaveFocus();
@@ -658,11 +763,11 @@ describe('SignupPageClient', () => {
 
     it('keeps one beta notice when the member asks again for the address the submit was refused for', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup({ success: false, code: 'AUTH_SIGNUP_NOT_INVITED' } as SignupResponse);
       // Back at the email first, so the queued answer below is used by this test alone.
-      expect(title()).toHaveTextContent(signupEmailCopy.title);
+      expect(title()).toHaveTextContent(questionName(signupEmailCopy.title));
       mockSendCode.mockResolvedValueOnce({ success: false, notInvited: true });
 
       await press(emailCodeCopy.request);
@@ -676,8 +781,8 @@ describe('SignupPageClient', () => {
 
     it('marks a college the service does not take any more', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup({ success: false, code: 'AUTH_SIGNUP_COLLEGE_UNAVAILABLE' });
 
       expect(screen.getByText(signupAcademicCopy.collegeUnavailable)).toBeInTheDocument();
@@ -686,8 +791,8 @@ describe('SignupPageClient', () => {
 
     it('starts over at the email when its proof expired by the submit, keeping the address alone', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup({ success: false, code: 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED' });
 
       expect(screen.getByRole('alert')).toHaveTextContent(signupEmailCopy.proofExpired.title);
@@ -700,14 +805,16 @@ describe('SignupPageClient', () => {
 
     it('keeps everything typed after a request that did not go through, for another try', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup(new TypeError('offline'));
 
       expect(screen.getByRole('alert')).toHaveTextContent(signupResultCopy.network.title);
       expect(screen.getByRole('alert')).toHaveTextContent(requestCopy.network);
       expect(screen.getByRole('alert')).toHaveFocus();
-      expect(screen.getByRole('radio', { name: CAMPUS.label })).toBeChecked();
+      expect(
+        screen.getByRole('combobox', { name: signupAcademicCopy.collegeLabel }),
+      ).toHaveTextContent(COLLEGE.nameKo);
 
       await submitSignup();
       expect(title()).toHaveTextContent(signupCompleteCopy.title);
@@ -715,8 +822,8 @@ describe('SignupPageClient', () => {
 
     it('rests the button for the wait a busy service gives, without a time in the sentence', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       vi.useFakeTimers();
       await submitSignup({
         success: false,
@@ -736,8 +843,8 @@ describe('SignupPageClient', () => {
     it('is sent once when the button is pressed twice', async () => {
       mockSignup.mockReturnValue(new Promise(() => undefined));
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       await submitSignup();
       await submitSignup();
 
@@ -746,8 +853,8 @@ describe('SignupPageClient', () => {
 
     it('counts down the submission limit on the button and lets the notice go with it', async () => {
       render(<SignupPageClient />);
-      await toAcademic();
-      await fillAcademic();
+      await toSchool();
+      await fillSchool();
       vi.useFakeTimers();
       await submitSignup({
         success: false,
@@ -757,10 +864,9 @@ describe('SignupPageClient', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent(signupResultCopy.throttled.title);
       await press(new RegExp(`^${signupAcademicCopy.throttledSubmit}`));
-      // Going a step back does not shorten the wait.
+      // Going back does not shorten the wait.
       await press(signupFlowCopy.previous);
-      await press(signupCredentialsCopy.nicknameCheck);
-      await press(signupCredentialsCopy.submit);
+      await press(signupFlowCopy.next);
       await press(new RegExp(`^${signupAcademicCopy.throttledSubmit}`));
       expect(mockSignup).toHaveBeenCalledTimes(1);
 
@@ -809,13 +915,13 @@ describe('SignupPageClient', () => {
 
     it('keeps nothing typed in browser storage', async () => {
       const { unmount } = render(<SignupPageClient />);
-      await toAcademic();
+      await toSchool();
       expect(sessionStorage).toHaveLength(0);
       expect(localStorage).toHaveLength(0);
       unmount();
 
       render(<SignupPageClient />);
-      await waitFor(() => expect(title()).toHaveTextContent(signupEmailCopy.title));
+      await waitFor(() => expect(title()).toHaveTextContent(questionName(signupEmailCopy.title)));
       expect(field(emailCodeCopy.emailLabel)).toHaveValue('');
     });
   });

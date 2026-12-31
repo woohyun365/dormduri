@@ -1,6 +1,6 @@
-// The living picture: one fragment shader over the landing's own picture files. Nothing in it is a drawing of
+// The living picture: one fragment shader over a picture file of the service. Nothing in it is a drawing of
 // its own except the open night sky; it lights the lamps, moves the leaves, the steam, the dust and the
-// stars, closes the eyes and lets snow or morning into the window at the places sceneLayouts names.
+// stars, closes the eyes and lets snow or morning into the window at the places a SceneLayout names.
 // Everything that moves comes back to its start every 12 seconds (TURN), snow aside.
 
 export const sceneVertexShader = `

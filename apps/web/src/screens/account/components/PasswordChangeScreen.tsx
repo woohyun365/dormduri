@@ -21,6 +21,7 @@ import {
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
+import { TitleFocus } from '@/screens/ui/frame';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -31,7 +32,7 @@ import { AccountFrame, accountForm } from './AccountFrame';
 
 export type PasswordChangeSubmitState = 'idle' | 'pending' | 'changed';
 export type PasswordChangeFocusTarget =
-  PasswordChangeField | 'result' | 'changed' | 'reauthenticate' | 'request' | 'restarted';
+  PasswordChangeField | 'result' | 'reauthenticate' | 'request' | 'restarted';
 
 /** The email-code change's proof: the code step until the code checks, then the new password. */
 export type PasswordChangeEmailStep = {
@@ -68,13 +69,14 @@ export type PasswordChangeScreenProps = {
   palette?: AuthPalette;
 } & EmailCodeFormHandlers;
 
-// The password change (frame K): the current password, then the new one twice with its rules.
+// The password change: the current password, then the new one twice with its rules.
 // A wrong current password says so at that field and nothing else happens (no lock, no logout); a refused new password
 // says the service's reason at its field. When the session behind the change no longer counts, the message sits right
 // above the button that resolves it, which becomes the way to log in again (Owner 2026-12-09). A member who does not
 // know the current password proves the change with a code mailed to the account's address instead: the address
 // partly hidden, the shared code step, then the new password; a proof that is gone by then starts again at the code.
-// Either way the change ends the other devices' logins, which the success box says.
+// Either way the change ends the other devices' logins, which a line over the form says; that it is done is told over the
+// page (done/DoneWatch.tsx).
 export function PasswordChangeScreen({
   email,
   mode,
@@ -100,7 +102,6 @@ export function PasswordChangeScreen({
   const passwordRef = useRef<HTMLInputElement>(null);
   const passwordConfirmRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
-  const changedRef = useRef<HTMLDivElement>(null);
   const reauthRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<HTMLButtonElement>(null);
   const restartedRef = useRef<HTMLDivElement>(null);
@@ -109,7 +110,6 @@ export function PasswordChangeScreen({
     password: passwordRef,
     passwordConfirm: passwordConfirmRef,
     result: resultRef,
-    changed: changedRef,
     reauthenticate: reauthRef,
     request: requestRef,
     restarted: restartedRef,
@@ -154,7 +154,6 @@ export function PasswordChangeScreen({
             ) : null}
             {emailStep.code.phase === 'code' ? (
               <EmailCodeForm
-                look="tall"
                 code={emailStep.code}
                 addressLabel={copy.email.addressLabel}
                 onRequestCode={onRequestCode}
@@ -183,13 +182,10 @@ export function PasswordChangeScreen({
           className={accountForm}
         >
           {submit === 'changed' ? (
-            <Callout
-              tone="positive"
-              role="status"
-              focusRef={changedRef}
-              title={copy.changed.title}
-              detail={copy.changed.detail}
-            />
+            <>
+              <TitleFocus />
+              <p className="text-body-sm text-fg-quiet">{copy.changed.detail}</p>
+            </>
           ) : null}
           {byEmail ? (
             <AuthValue

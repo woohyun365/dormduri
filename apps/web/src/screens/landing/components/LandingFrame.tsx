@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createLandingFilm } from './film/landingFilm';
 import { LandingMotionProvider } from './film/LandingMotion';
-import { usePrefersReducedMotion } from './useReducedMotion';
+import { usePrefersReducedMotion } from '@/screens/ui/livingPicture';
 import { useSectionReveal } from './useSectionReveal';
 
 // The landing's root: the dark palette context (the landing is drawn dark only and does not follow the

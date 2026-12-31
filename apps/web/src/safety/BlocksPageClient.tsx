@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import { GatedPage } from '@/components/GatedPage';
+import { sayDone } from '@/done/doneNotice';
 import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
@@ -19,7 +20,7 @@ import { safetyApi } from './api/safetyApi';
 const PATH = servicePaths.blocks;
 
 // The block list's controller (/account/blocks): twenty at a time, and one unblocking at a time, whose question
-// closes with its result. An unblocked row leaves the list and the result takes the focus; when it was the last row read, the
+// closes with its result. An unblocked row leaves the list and the focus goes to the page's title, or to why it failed; when it was the last row read, the
 // next ones come.
 export default function BlocksPageClient() {
   const page = useSignedInPage(useAuthSession(), { path: PATH });
@@ -34,7 +35,7 @@ export default function BlocksPageClient() {
   const [opened, setOpened] = useState<string | null>(null);
   const [ending, setEnding] = useState<string | null>(null);
   const [notice, setNotice] = useState<BlocksNotice | null>(null);
-  const { focus, askFocus } = useFocusRequests<'notice'>();
+  const { focus, askFocus } = useFocusRequests<'notice' | 'title'>();
   const list = state.status === 'ready' ? state.value : null;
   // The pages asked for, so that none is read twice: an unblocking ends with the list it started from, and the member
   // may have pressed 더 보기 meanwhile. A read that failed can be asked again.
@@ -78,9 +79,12 @@ export default function BlocksPageClient() {
     setOpened((current) => (current === id ? null : current));
     if (answer?.ok) {
       change((read) => ({ ...read, items: read.items.filter((item) => item.id !== id) }));
-      setNotice({ kind: 'unblocked', name: block.displayName ?? blocksCopy.unknown });
+      sayDone(blocksCopy.unblocked(block.displayName ?? blocksCopy.unknown));
       if (list?.items.length === 1) void readMore();
-    } else setNotice({ kind: answer ? 'failed' : 'network' });
+      askFocus('title');
+      return;
+    }
+    setNotice({ kind: answer ? 'failed' : 'network' });
     askFocus('notice');
   }
 

@@ -13,7 +13,12 @@ const sizes = {
 // with no school mascot, name or colors. The files in art/ are smaller copies of the Owner's originals, the white cut for
 // dark surfaces. The style sheet draws them (styles/brandMark.generated.css): the color cut stands in the sheet itself, so
 // it is there with the first word of the page and no screen, the error screens included, asks for a file.
-const marks = { color: 'brand-mark', white: 'brand-mark-on-dark' } as const;
+const marks = {
+  color: 'brand-mark',
+  white: 'brand-mark-on-dark',
+  // Over a picture the whole logo takes the text color, the lettering too (Owner 2026-12-30).
+  picture: 'brand-mark-on-dark',
+} as const;
 
 export type BrandLogoTone = keyof typeof marks;
 
@@ -32,7 +37,9 @@ export function BrandLogo({
   return (
     <span className="flex shrink-0 items-center gap-2">
       <span aria-hidden="true" className={`${marks[tone]} ${markClass}`} />
-      <BrandLettering className={`${letteringClass} w-auto`} />
+      <BrandLettering
+        className={`${letteringClass} w-auto ${tone === 'picture' ? 'brand-as-text' : ''}`}
+      />
     </span>
   );
 }

@@ -1,70 +1,101 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ModalLayer } from './ModalLayer';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { tallDangerButton, tallPrimaryButton, tallQuietButton } from '../controls/buttons';
+import { ModalLayer, windowBox } from './ModalLayer';
 import { useBackDismiss } from './useBackDismiss';
 
-// A question over the screen (leaving signup): it is closed by its answers, and Esc is the answer that keeps the screen.
-// What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a short
-// screen, so the answers stay in view. On a phone on its side (on-side) such a question is wider and closer, with its
-// answers side by side: under a title and two rows of them the list had one line left (Owner 2026-12-27). Another screen
-// too short for the title and the answers (short) scrolls the whole question: nothing would be left for the list.
+// A question over the screen (leaving signup, unblocking): a window in the middle with its two answers side by side, the one
+// that keeps things as they are first (Owner 2026-12-29). It opens with the focus on that one, and Esc answers the
+// same. While what was confirmed runs (`running`) neither answer takes a press and the focus stays.
+// What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a low
+// screen, so the answers stay in view. On a phone on its side (on-side) such a question is wider and closer: under a title
+// and two rows of answers the list had one line left (Owner 2026-12-27). Another screen too short for the title and the
+// answers (short) scrolls the whole question: nothing would be left for the list.
 export function QuestionDialog({
   title,
   description,
-  onDismiss,
-  actions,
-  initialFocusRef,
-  childrenOff = false,
+  cancel,
+  confirm,
+  danger = false,
+  running = null,
+  onCancel,
+  onConfirm,
   children,
 }: {
   title: string;
   description: string;
-  onDismiss: () => void;
-  actions: ReactNode;
-  /** The answer that takes the focus on opening when `children` hold controls before it. */
-  initialFocusRef?: RefObject<HTMLElement | null>;
-  /** The controls of `children` are off: the part that scrolls takes the keyboard itself, so it can still be scrolled. */
-  childrenOff?: boolean;
+  cancel: string;
+  confirm: ReactNode;
+  /** What is confirmed cannot be undone or takes something away. */
+  danger?: boolean;
+  /** What a screen reader hears while the confirmed action runs. */
+  running?: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
   children?: ReactNode;
 }) {
   const id = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const busy = running !== null;
+  const answer = children ? 'on-side:min-h-target-primary' : '';
   return (
     <ModalLayer
       role="alertdialog"
       labelledBy={`${id}-title`}
       describedBy={`${id}-description`}
-      onDismiss={onDismiss}
-      initialFocusRef={initialFocusRef}
-      className={`md:p-gutter ${children ? 'on-side:pt-4 short:on-side:pt-2' : ''}`}
+      onDismiss={busy ? () => undefined : onCancel}
+      initialFocusRef={cancelRef}
     >
-      <DialogBox
-        id={id}
-        title={title}
-        description={description}
-        asks={Boolean(children)}
-        className={
-          children
-            ? 'max-h-window short:max-h-none md:on-side:max-w-160 short:on-side:max-h-full'
-            : ''
-        }
+      <div
+        className={`${windowBox} md:max-w-100 ${children ? 'max-h-full on-side:max-w-160 short:max-h-none short:shrink-0 md:on-side:max-w-160 short:on-side:max-h-full short:on-side:shrink' : 'shrink-0'}`}
       >
+        <div
+          className={`flex shrink-0 flex-col gap-1 px-6 pt-6.5 break-keep ${children ? 'on-side:pt-3' : ''}`}
+        >
+          <h2 id={`${id}-title`} className="text-title-3 font-bold wrap-anywhere">
+            {title}
+          </h2>
+          <p id={`${id}-description`} className="text-body text-fg-quiet wrap-anywhere">
+            {description}
+          </p>
+        </div>
         {children ? (
           <div
+            // Its controls are off while it runs: the part that scrolls takes the keyboard itself, so it can still be scrolled.
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-            tabIndex={childrenOff ? 0 : undefined}
-            className="relative min-h-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-1 focus-visible:focus-ring-inset short:overflow-visible on-side:overflow-y-auto on-side:pt-3"
+            tabIndex={busy ? 0 : undefined}
+            className="relative min-h-0 overflow-y-auto overscroll-contain px-6 pt-5 pb-1 focus-visible:focus-ring-inset short:overflow-visible on-side:overflow-y-auto on-side:pt-3 short:on-side:pt-2"
           >
             {children}
           </div>
         ) : null}
         <div
-          className={`flex shrink-0 flex-col gap-2 p-5 md:flex-row ${children ? 'on-side:flex-row on-side:py-3' : ''}`}
+          className={`answer-row shrink-0 px-4 pt-5.5 pb-4 ${children ? 'on-side:py-3 short:on-side:py-2' : ''}`}
         >
-          {actions}
+          <button
+            ref={cancelRef}
+            type="button"
+            onClick={busy ? undefined : onCancel}
+            aria-disabled={busy ? 'true' : undefined}
+            className={`${tallQuietButton} ${answer}`}
+          >
+            {cancel}
+          </button>
+          <button
+            type="button"
+            onClick={busy ? undefined : onConfirm}
+            aria-disabled={busy ? 'true' : undefined}
+            className={`${danger ? tallDangerButton : tallPrimaryButton} ${answer}`}
+          >
+            {confirm}
+          </button>
+          <p role="status" className="sr-only">
+            {running}
+          </p>
         </div>
-      </DialogBox>
+      </div>
     </ModalLayer>
   );
 }
@@ -90,13 +121,7 @@ export function ReadingDialog({
   const [titlePassed, setTitlePassed] = useState(false);
   useBackDismiss(onDismiss);
   return (
-    <ModalLayer
-      labelledBy={`${id}-title`}
-      onDismiss={onDismiss}
-      dismissOnOutside
-      fillsPhone
-      className="md:p-gutter"
-    >
+    <ModalLayer labelledBy={`${id}-title`} onDismiss={onDismiss} dismissOnOutside fillsPhone>
       <div className="flex min-h-0 w-full flex-1 flex-col bg-layer-floating pb-safe-area md:my-auto md:max-h-window md:max-w-180 md:flex-initial md:rounded-sheet md:border md:border-stroke-subtle md:pb-0">
         <div
           className={`flex min-h-14 shrink-0 items-center justify-between gap-3 border-b pr-2 pl-5 md:pr-3 md:pl-10 ${titlePassed ? 'border-stroke-subtle' : 'border-transparent'}`}
@@ -140,39 +165,5 @@ export function ReadingDialog({
         </div>
       </div>
     </ModalLayer>
-  );
-}
-
-// The box a question stands in: a sheet from the bottom on a phone, a window in the middle from md.
-function DialogBox({
-  id,
-  title,
-  description,
-  asks,
-  className,
-  children,
-}: {
-  id: string;
-  title: string;
-  description: string;
-  /** Something to choose stands under its title. */
-  asks: boolean;
-  className: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:max-w-100 md:rounded-sheet md:pb-0 ${className}`}
-    >
-      <div className={`flex shrink-0 flex-col gap-1 p-5 pb-0 ${asks ? 'on-side:pt-3' : ''}`}>
-        <h2 id={`${id}-title`} className="text-title-3 font-bold">
-          {title}
-        </h2>
-        <p id={`${id}-description`} className="text-body text-fg-muted">
-          {description}
-        </p>
-      </div>
-      {children}
-    </div>
   );
 }

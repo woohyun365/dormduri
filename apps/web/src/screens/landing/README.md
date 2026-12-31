@@ -66,7 +66,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 | `LandingScreen.tsx`    | 페이지 조합(어두운 판 하나, OS 색 설정을 따르지 않음)                              |
 | `components/sections/` | 섹션 하나씩                                                                        |
 | `components/`          | 섹션이 쓰는 부품, 페이지 frame(`LandingFrame`), hook, 그림(`art/`)                 |
-| `components/film/`     | 하룻밤으로 이어지는 그림: 스크롤 재기, 장면 계산, shader, 멈춤(아래 하룻밤)        |
+| `components/film/`     | 하룻밤으로 이어지는 그림: 스크롤 재기, 장면 계산, 그림 속 자리, 멈춤(아래 하룻밤)  |
 | `model/`               | 문구(`landingCopy`), 고지 원본(`landingPolicyCopy`)과 배치, 예시 답. 순수 data     |
 | `__stories__/`         | Storybook `Landing/Page` · `Sections` · `Components`                               |
 | `*.test.tsx`           | 그 source 옆 test. `LandingScreen.test.tsx`가 페이지 조합·고지 위치·행동 링크 검사 |
@@ -132,7 +132,8 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   같습니다(`LandingScreen.test.tsx`가 대조). 처리방침 줄은 이용약관 줄보다 굵습니다(LB-R1). 적용일
   표기와 판 주소도 `@/screens/ui/model/`의 공용 함수입니다.
 - 자리와 모양: sticky header 위 전체 폭 띠이고 스크롤하면 사라지며 header는 맨 위에 붙습니다. 줄 모양은 막대 아래 공지 띠와
-  같습니다. md(768)부터 '개정 예고'와 문장이 한 줄이고, 그 아래에서는 문장이 다음 줄입니다(Owner 2026-12-27). 띠가 있어도
+  같습니다. md(768)부터 '개정 예고'와 문장이 한 줄이고, 그 아래에서는 문장이 다음 줄이고(Owner 2026-12-27) 화살표가 줄의 오른쪽 끝에
+  섭니다(Owner 2026-12-30). 띠가 있어도
   390×844 첫 화면에 첫 화면 고지 두 문장과 가입 행동이 보입니다. 개정 예고가 없으면 Landing은 띠가 없던 때와 같습니다(`Landing/Page` `Default` 전후
   캡처 hash 같음).
 
@@ -166,6 +167,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 그림 하나가 페이지 뒤에 서서 스크롤을 따라 밤에서 아침으로 이어집니다. 판정과 버린 안은
 [`fe.ds.living-picture`](../../../../../docs/architecture/decisions/fe.md#fedsliving-picture)가 소유합니다.
 
+- 그림을 움직이는 code는 인증 화면과 함께 쓰는 [살아 있는 그림](../README.md#살아-있는-그림)이고, `film/`은 스크롤이 정하는 장면과 두 그림의 자리만 가집니다.
 - 첫 화면은 서버가 그린 `<img>`입니다. 문서를 다 읽은 뒤 browser가 한가할 때 `film/livingScene.ts`를 따로 받고, 그 그림을 WebGL texture로 써서
   화면 뒤에 고정한 canvas에 등불·눈·달·김을 그립니다. 첫 장면이 그려지면 root에 `data-living`이 붙고(`living:`) 섹션의 배경과 그림이
   물러납니다. 그전까지, 그리고 WebGL이 없거나 소프트웨어로만 그리거나 context를 잃으면 모든 섹션이 자기 그림과 배경으로 섭니다. 새 섹션도 이

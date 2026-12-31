@@ -1,6 +1,7 @@
 import type { AuthSessionDevice } from '@repo/account-contract';
 import { AUTH_UNKNOWN_DEVICE_NAME } from '@repo/account-contract';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useState, type ComponentProps } from 'react';
 import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { DevicesScreen } from '../components/DevicesScreen';
@@ -34,7 +35,26 @@ const devices: AuthSessionDevice[] = [
 const ready = { status: 'ready', devices } as const;
 const safari = devices[1]!.id;
 
-// The devices signed in (frame K). Dark is the default palette (Owner 2026-12-09); the product page follows the
+// The screen with its window opening and closing by its own buttons, as on the page.
+function Asking(args: ComponentProps<typeof DevicesScreen>) {
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [others, setOthers] = useState(false);
+  return (
+    <DevicesScreen
+      {...args}
+      confirming={confirming}
+      othersQuestion={others ? 'asking' : 'closed'}
+      onAsk={setConfirming}
+      onAskOthers={() => setOthers(true)}
+      onCancel={() => {
+        setConfirming(null);
+        setOthers(false);
+      }}
+    />
+  );
+}
+
+// The devices signed in. Dark is the default palette (Owner 2026-12-09); the product page follows the
 // OS color setting (auto).
 const meta = {
   title: 'Account/Page/Devices',
@@ -45,7 +65,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "로그인한 기기(`/account/devices`, 골격 K). 이 기기를 먼저, 다른 기기는 마지막 사용 순으로 두고 종류와 한국 시간 마지막 사용을 적습니다. 다른 기기는 그 행에서 묻고(취소·빨간 로그아웃) 로그아웃합니다. 이 기기는 로그아웃으로 끝내므로 단추가 없습니다. 다른 기기가 있으면 목록 아래 '다른 기기 모두 로그아웃'이 있고, 같은 꼴로 몇 대인지 물은 뒤 한 번에 끝내고 끝낸 수를 알립니다.",
+          "로그인한 기기(`/account/devices`). 이 기기를 먼저, 다른 기기는 마지막 사용 순으로 두고 종류와 한국 시간 마지막 사용을 적습니다. 다른 기기는 그 행의 단추를 누르면 화면 가운데 창에서 묻고(취소·빨간 로그아웃) 로그아웃합니다. 이 기기는 로그아웃으로 끝내므로 단추가 없습니다. 다른 기기가 있으면 목록 아래 '다른 기기 모두 로그아웃'이 있고, 같은 창으로 몇 대인지 물은 뒤 한 번에 끝냅니다. 끝났다는 말은 화면 위 알약(UI/Feedback)이 하고, 끝낼 기기가 없었거나 실패한 결과만 목록 위에 남습니다.",
       },
     },
   },
@@ -74,16 +94,20 @@ type Story = StoryObj<typeof meta>;
 
 export const Dark: Story = { name: 'dark' };
 export const Light: Story = { name: 'light', args: { palette: 'light' } };
+export const Pressed: Story = {
+  name: '눌러서 묻기',
+  render: (args) => <Asking {...args} />,
+};
 export const Confirm: Story = { name: '로그아웃 확인', args: { confirming: safari } };
 export const Ending: Story = {
   name: '로그아웃 중',
   args: { confirming: safari, ending: safari },
 };
-export const Ended: Story = {
-  name: '로그아웃함',
+export const Gone: Story = {
+  name: '이미 로그아웃된 기기',
   args: {
     list: { status: 'ready', devices: devices.filter(({ id }) => id !== safari) },
-    notice: { kind: 'ended', device: 'Safari · iOS' },
+    notice: { kind: 'gone' },
   },
 };
 export const Failed: Story = { name: '로그아웃 실패', args: { notice: { kind: 'failed' } } };
@@ -99,18 +123,11 @@ export const OthersEnding: Story = {
   name: '모두 로그아웃 중',
   args: { othersQuestion: 'ending' },
 };
-export const OthersEnded: Story = {
-  name: '모두 로그아웃함',
-  args: {
-    list: { status: 'ready', devices: devices.slice(0, 1) },
-    notice: { kind: 'ended-others', count: 2 },
-  },
-};
 export const OthersNoneLeft: Story = {
-  name: '모두 로그아웃함 · 남은 기기 없었음',
+  name: '모두 로그아웃 · 남은 기기 없었음',
   args: {
     list: { status: 'ready', devices: devices.slice(0, 1) },
-    notice: { kind: 'ended-others', count: 0 },
+    notice: { kind: 'none' },
   },
 };
 export const OthersConfirmLight: Story = {

@@ -222,12 +222,10 @@ describe('LoginScreen', () => {
     const routeStatus = mapLoginRouteStatus('success');
     const { rerender } = render(<LoginScreen {...props({ routeStatus })} />);
 
-    const notice = screen
-      .getByText(loginCopy.passwordResetComplete.title)
-      .closest('[role="status"]');
-    expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.title);
-    expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.description);
-    expect(notice?.closest('form')).toBeInTheDocument();
+    // That it was changed is the notice's to say (src/done); what is left to do stands here.
+    const next = screen.getByText(loginCopy.passwordResetComplete.description);
+    expect(next.closest('form')).toBeInTheDocument();
+    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
 
     rerender(
       <LoginScreen
@@ -237,7 +235,7 @@ describe('LoginScreen', () => {
         })}
       />,
     );
-    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
+    expect(screen.queryByText(loginCopy.passwordResetComplete.description)).toBeNull();
   });
 
   // The server's first HTML is this screen before any script listens to it: a submit then would be the browser's
@@ -330,7 +328,10 @@ describe('LoginScreen', () => {
       '/password-reset',
     );
     expect(screen.getByRole('link', { name: loginCopy.signup })).toHaveAttribute('href', '/signup');
-    expect(screen.getByRole('link', { name: frameCopy.home })).toHaveAttribute('href', '/');
+    // One logo on the picture's band, one over the form where the picture stands beside it; a screen shows one of them.
+    const home = screen.getAllByRole('link', { name: frameCopy.home });
+    expect(home).toHaveLength(2);
+    for (const link of home) expect(link).toHaveAttribute('href', '/');
     expect(screen.getByRole('navigation', { name: legalLinkCopy.name })).toBeInTheDocument();
     expect(container.firstElementChild).toHaveAttribute('data-palette', 'light');
     expect(container.querySelector('aside')).toHaveAttribute('data-palette', 'dark');

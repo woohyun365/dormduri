@@ -12,7 +12,7 @@ export function ValueSkeleton({ label }: { label: string }) {
 }
 
 const valueLine =
-  'flex min-h-14.5 items-center border-b-2 border-stroke-subtle text-title-2 font-semibold';
+  'flex min-h-control items-center border-b-2 md:min-h-15 border-stroke-subtle text-title-2 font-semibold';
 
 /** The value now where it cannot change or just did, at its field's place. */
 export function StandingValue({ label, value }: { label: string; value: string }) {
@@ -42,7 +42,7 @@ export function FormSkeleton({ rules, submit }: { rules: readonly string[]; subm
         </div>
       </div>
       <BottomAction>
-        <div className="flex min-h-control items-center justify-center rounded-panel border border-stroke-subtle text-body font-bold">
+        <div className="flex min-h-control items-center justify-center rounded-action border border-stroke-subtle text-body font-bold">
           <WordsBar of={submit} />
         </div>
       </BottomAction>

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Flag } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import {
@@ -93,14 +93,7 @@ function Parts({
   const { activeMeasures, openReports, seasons } = records;
   const id = useId();
   if (activeMeasures.length === 0 && openReports.length === 0 && seasons.length === 0)
-    return (
-      <EmptyState
-        plain
-        icon={Flag}
-        title={recordsCopy.empty.title}
-        description={recordsCopy.empty.detail}
-      />
-    );
+    return <EmptyState title={recordsCopy.empty.title} description={recordsCopy.empty.detail} />;
   return (
     <div className="lg:pt-4">
       {activeMeasures.length > 0 ? (
@@ -182,6 +175,7 @@ function Season({
       <div id={region} hidden={!open} className="pb-4">
         {records === null && !open ? null : (
           <LoadStatus
+            rowsStand
             status={records ? phaseOf(records) : 'loading'}
             copy={recordsCopy.seasonLoad}
             onRetry={() => onOpen?.(season.key)}

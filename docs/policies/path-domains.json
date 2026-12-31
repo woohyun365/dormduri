@@ -650,6 +650,7 @@
       "globs": [
         "apps/web/src/components/**",
         "apps/web/src/connection/**",
+        "apps/web/src/done/**",
         "apps/web/src/hooks/**",
         "apps/web/src/screens/ui/**",
         "apps/web/src/screens/error/**",

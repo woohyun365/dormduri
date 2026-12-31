@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { findEmailCopy } from '@/screens/auth/model/findEmailCopy';
+import { flowMoveCopy } from '@/screens/auth/model/frameCopy';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
 import { passwordResetEmailCopy } from '@/screens/auth/model/passwordResetCopy';
+import { questionName } from '@/screens/auth/model/question';
 import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
 import { serviceIndependentNotice } from '@/screens/ui/model/serviceNotices';
 
@@ -96,16 +98,17 @@ test.describe('Web smoke', () => {
     await page.goto('/signup');
 
     await expect(
-      page.getByRole('heading', { level: 1, name: signupEmailCopy.title, exact: true }),
+      page.getByRole('heading', {
+        level: 1,
+        name: questionName(signupEmailCopy.title),
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(page.getByRole('textbox', { name: emailCodeCopy.emailLabel })).toBeEditable();
     await expect(page.getByRole('button', { name: emailCodeCopy.request })).toBeVisible();
     await expect(
       page.getByRole('link', { name: signupEmailCopy.existingAccount.login }),
     ).toHaveAttribute('href', '/login');
-    await expect(
-      page.getByRole('link', { name: signupEmailCopy.existingAccount.reset }),
-    ).toHaveAttribute('href', '/password-reset');
     await expect(page.getByText(serviceIndependentNotice)).toBeVisible();
   });
 
@@ -113,16 +116,17 @@ test.describe('Web smoke', () => {
     await page.goto('/password-reset');
 
     await expect(
-      page.getByRole('heading', { level: 1, name: passwordResetEmailCopy.title, exact: true }),
+      page.getByRole('heading', {
+        level: 1,
+        name: questionName(passwordResetEmailCopy.title),
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(page.getByRole('textbox', { name: emailCodeCopy.emailLabel })).toBeEditable();
     await expect(page.getByRole('button', { name: emailCodeCopy.request })).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: passwordResetEmailCopy.backToLogin }),
-    ).toHaveAttribute('href', '/login');
-    await expect(page.getByRole('link', { name: passwordResetEmailCopy.signup })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: flowMoveCopy.toLogin })).toHaveAttribute(
       'href',
-      '/signup',
+      '/login',
     );
   });
 
@@ -130,11 +134,11 @@ test.describe('Web smoke', () => {
     await page.goto('/find-email');
 
     await expect(
-      page.getByRole('heading', { level: 1, name: findEmailCopy.title, exact: true }),
+      page.getByRole('heading', { level: 1, name: questionName(findEmailCopy.title), exact: true }),
     ).toBeVisible();
     await expect(page.getByRole('textbox', { name: findEmailCopy.label })).toBeEditable();
     await expect(page.getByRole('button', { name: emailCodeCopy.request })).toBeVisible();
-    await expect(page.getByRole('link', { name: findEmailCopy.faq })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: findEmailCopy.noRecovery.faq })).toHaveAttribute(
       'href',
       '/support/faq',
     );

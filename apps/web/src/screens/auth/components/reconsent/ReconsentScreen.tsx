@@ -3,7 +3,7 @@
 import { type LegalDocumentResponse, type LegalPendingConsent } from '@repo/legal-contract';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
-import { Bar, LoadAnnouncement, Skeleton } from '@/screens/ui/feedback';
+import { Bar, LoadAnnouncement, LoadFailure, Skeleton } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { formStack } from '@/screens/ui/frame';
 import { pageTitleText } from '@/screens/ui/frame/pageTitleText';
@@ -89,7 +89,7 @@ export function ReconsentScreen({
         >
           {copy.title}
         </h1>
-        <p className="text-body text-fg-muted">{copy.description}</p>
+        <p className="text-body text-fg-quiet">{copy.description}</p>
       </div>
       <div className="flex flex-col gap-4">
         <LoadAnnouncement
@@ -180,20 +180,14 @@ export function ReconsentScreen({
                 <OwedPlaces line={(width) => <Bar className={width} />} />
               </Skeleton>
             ) : (
-              <div className={formStack}>
-                <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // The button goes away while the list loads; the title keeps the keyboard's place.
-                    titleRef.current?.focus();
-                    onRetry();
-                  }}
-                  className={tallPrimaryButton}
-                >
-                  {copy.loadFailed.retry}
-                </button>
-              </div>
+              <LoadFailure
+                copy={copy.loadFailed}
+                onRetry={() => {
+                  // The button goes away while the list loads; the title keeps the keyboard's place.
+                  titleRef.current?.focus();
+                  onRetry();
+                }}
+              />
             )}
           </div>
         </div>
@@ -219,7 +213,7 @@ function OwedPlaces({ line }: { line: (width: string) => ReactNode }) {
           </div>
         ))}
       </div>
-      <div className="flex min-h-control flex-col items-center justify-center rounded-panel text-body">
+      <div className="flex min-h-control flex-col items-center justify-center rounded-action text-body">
         {line('w-24')}
       </div>
     </div>
@@ -245,7 +239,7 @@ function ConsentItem({
   const copy = reconsentCopy;
   const { document } = consent;
   return (
-    <li className="flex items-center justify-between gap-3">
+    <li className="flex items-center justify-between gap-3 large-text:flex-wrap">
       <Checkbox
         look="round"
         label={copy.agree(document.title)}
@@ -258,7 +252,7 @@ function ConsentItem({
       <button
         type="button"
         onClick={onView}
-        className={`${wordButton} -mr-3 shrink-0 text-fg-muted`}
+        className={`${wordButton} -mr-3 ml-auto shrink-0 text-fg-quiet`}
       >
         {copy.view}
         <span className="sr-only"> ({document.title})</span>
@@ -268,7 +262,7 @@ function ConsentItem({
 }
 
 const wordButton =
-  'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-bold focus-visible:focus-ring';
+  'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-semibold focus-visible:focus-ring';
 
 // The ways not to agree. Logging out takes no second press while it runs but keeps the focus; a logout
 // that failed says so over the two and keeps the button for another try. Leaving goes to the account deletion screen,
@@ -284,7 +278,7 @@ function OtherWays({ logout, onLogout }: { logout: ReconsentLogoutState; onLogou
           type="button"
           onClick={pending ? undefined : onLogout}
           aria-disabled={pending ? 'true' : undefined}
-          className={`${wordButton} text-fg-muted`}
+          className={`${wordButton} text-fg-quiet`}
         >
           {copy.logout}
         </button>

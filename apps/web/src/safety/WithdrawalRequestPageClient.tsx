@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import { GatedPage } from '@/components/GatedPage';
+import { sayDone } from '@/done/doneNotice';
 import { WithdrawalRequestScreen, withdrawalCopy, type WithdrawalSubmit } from '@/screens/safety';
-import { formatWaitEnd, mapInquiryRefusal } from '@/screens/support';
+import { formatWaitEnd, inquirySent, mapInquiryRefusal } from '@/screens/support';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { supportApi } from '@/support/api/supportApi';
 import { useRestrictedOnly } from './hooks/useRestrictedOnly';
@@ -41,8 +42,12 @@ export default function WithdrawalRequestPageClient() {
       })
       .catch(() => null);
     if (!answer) fail({ status: 'network' });
-    else if (answer.ok) replace(`${inquiryPath(answer.data.ticket.id)}?sent=1` as Route);
-    else if (!refused(answer)) {
+    else if (answer.ok) {
+      const { id, category } = answer.data.ticket;
+      const { done, next } = inquirySent(category, true);
+      sayDone(done, next);
+      replace(`${inquiryPath(id)}?sent=1` as Route);
+    } else if (!refused(answer)) {
       const failure = mapInquiryRefusal(answer);
       fail(
         failure.kind === 'limited'
