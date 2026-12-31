@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { askSession } from '@/auth/api';
-import { useAuthCountdown, useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
+import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import { GatedPage } from '@/components/GatedPage';
 import { sayDone } from '@/done/doneNotice';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
@@ -15,8 +15,9 @@ import {
   type WithdrawalFocusTarget,
   type WithdrawalSubmit,
 } from '@/screens/safety';
-import { formatWaitEnd, inquirySent } from '@/screens/support';
+import { inquirySent } from '@/screens/support';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
+import { useSendLimit } from '@/support/hooks/useSendLimit';
 import { withdrawalRequestApi } from './api/withdrawalRequestApi';
 import { useRestrictedOnly } from './hooks/useRestrictedOnly';
 
@@ -26,7 +27,7 @@ const PATH = servicePaths.withdrawalRequest;
 // inquiry of the personal data kind, so the operators find it and answer in it; the sent inquiry's page takes this page's
 // place in the history. The page stands whole before the session check answers, so a request pressed meanwhile waits for
 // that answer, and goes out only for a member who is restricted. Over the limit of inquiries or of tries at the password
-// the button is off until the time the service told, and on again then without opening the page anew.
+// the button is off until the time the service told (useSendLimit).
 export default function WithdrawalRequestPageClient() {
   const { replace } = useRouter();
   const session = useAuthSession();
@@ -35,10 +36,10 @@ export default function WithdrawalRequestPageClient() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | undefined>(undefined);
   const [submit, setSubmit] = useState<WithdrawalSubmit>({ status: 'idle' });
-  const limit = useAuthCountdown();
+  const limit = useSendLimit();
   const { focus, askFocus } = useFocusRequests<WithdrawalFocusTarget>();
-  // The words of a limit leave with it: they stop being true.
-  const limitOver = submit.status === 'limited' && submit.held && !limit.isActive;
+  const shown: WithdrawalSubmit =
+    limit.limit && !limit.over ? { status: 'limited', ...limit.limit } : submit;
 
   function fail(failure: WithdrawalSubmit) {
     setSubmit(failure);
@@ -52,6 +53,7 @@ export default function WithdrawalRequestPageClient() {
   }
 
   async function handleSubmit() {
+    limit.clear();
     if (!password) return failField(withdrawalCopy.passwordEmpty);
     setError(undefined);
     setSubmit({ status: 'pending' });
@@ -73,14 +75,8 @@ export default function WithdrawalRequestPageClient() {
       // The restriction ended while the page stood open, so the member can withdraw alone.
       if (failure.kind === 'notRestricted') return replace(AUTH_ARRIVAL_PATH);
       if (failure.kind === 'failed') return fail({ status: 'failed' });
-      // A device whose clock runs ahead reads that time as past: the words stay and the button is on.
-      const seconds = Math.ceil((new Date(failure.retryAt).getTime() - Date.now()) / 1000);
-      if (seconds > 0) limit.start(seconds);
-      fail({
-        status: 'limited',
-        until: formatWaitEnd(failure.retryAt, new Date()),
-        held: seconds > 0,
-      });
+      limit.begin(failure.retryAt);
+      fail({ status: 'idle' });
     }
   }
 
@@ -91,7 +87,7 @@ export default function WithdrawalRequestPageClient() {
         bar={bar}
         password={password}
         error={error}
-        submit={limitOver ? { status: 'idle' } : submit}
+        submit={shown}
         focus={focus}
         onChange={(value) => {
           setPassword(value);
