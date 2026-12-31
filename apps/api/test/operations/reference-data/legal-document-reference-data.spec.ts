@@ -857,8 +857,10 @@ describe('legal document reference seed data', () => {
     // The fifth body with the decided changes put in their places is the sixth body, so a changed value, a moved row and
     // a doubled text all fail here.
     const expected = structuredClone(fifthSections) as Array<{
+      type: string;
       text?: string;
       caption?: string;
+      headers?: string[];
       items?: string[];
       rows?: string[][];
     }>;
