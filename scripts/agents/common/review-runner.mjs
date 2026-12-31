@@ -30,7 +30,9 @@
 // A `ci` row of `gaps` that no run plan gives names the CI plan targets that run its check: `targets`:
 // ["<project>:<target>", ...]. With such a row the runner first writes the CI target list itself (the step `ci-targets`:
 // evidence-selector ci-targets, `ci-targets.json` in --out), from the ref of the spec's `base` steps, which then has to be
-// one ref; no other step runs when the list cannot be made. runner-log-check compares the names with it.
+// one ref. No other step runs when the list cannot be made or lacks a name of a row (`ci-target-unknown`; the names to
+// choose from are on the screen), and no evidence is written. runner-log-check compares the names once more at the end,
+// without the rows about a check the run plan hands to the CI.
 // Every text of a step is one line, as a log and a record show it: a script of more lines is a file the command runs.
 // `{out}` in a step's text is the output directory from the repository root and `{header}` is the review header (a record
 // shows it as `<logHeader>`). Steps, each with an `id` that names its log:
@@ -51,7 +53,8 @@
 //             file the step names (log, trace, run plan, coverage, `outputs`) is as the step left it. So a `result`
 //             pattern can be another one now, but a file that was missing or not named then takes a new run of the step.
 //             A log without that `.step.json` is never taken, whatever its last line says: the step was stopped, or its
-//             runner was. {out} of the step is that directory.
+//             runner was. {out} of the step is that directory. Only the files the step names are checked and recorded: a
+//             file it left there without naming it in `outputs` is not taken along.
 //   base      { id, base: "<ref>", label? } records the commit of the base branch and its merge-base with HEAD at the
 //             start and at the end of the run, as the checkout knows them (a fetch is a step of its own).
 //   carry     { id, carry: { evidence, record, reviewId } } takes the named record of an earlier round's evidence with
@@ -87,7 +90,7 @@ import { unitWorkDirectory, workspaceRoot } from '../../artifacts/workspace-layo
 import { RUN_PLAN_SCHEMA } from './evidence-selector.mjs';
 import { GAP_FIELDS, runnerGapIssues } from './evidence-summary.mjs';
 import { readGitOutput } from './read-git.mjs';
-import { HEADER, recordName, runPlanGaps } from './runner-log-check.mjs';
+import { ciGapChecks, HEADER, recordName, runPlanGaps } from './runner-log-check.mjs';
 
 class InputError extends Error {}
 
@@ -806,6 +809,19 @@ class Run {
     });
   }
 
+  // Whether the CI target list has every name of the spec's rows. The list's record alone is given, so that a row about a
+  // check of a run plan is compared too. Rows without targets are left to the end: a run plan can still give them.
+  knowsTargets(step) {
+    const gaps = this.spec.gaps.map((gap) => (gap.targets === undefined ? {} : gap));
+    const wrong = ciGapChecks(this.root, { gaps, records: [this.records.get(step.id)] });
+    for (const { gap, kind, detail } of wrong) this.log(`gaps[${gap}]\t${kind}\t\t${detail}`);
+    if (wrong.length)
+      this.problem(wrong[0].kind, step.id, 'fix the targets of the gaps rows above in the spec', {
+        incomplete: true,
+      });
+    return !wrong.length;
+  }
+
   // Runs the command steps in order; the base readings frame them and carried records need no run.
   async runSteps() {
     const starts = new Map();
@@ -814,6 +830,7 @@ class Run {
     for (const step of this.steps) {
       if (step.command === undefined) continue;
       if (!(await this.command(step)) || this.state.stopped) break;
+      if (step.id === CI_TARGETS && !this.knowsTargets(step)) break;
     }
     if (this.state.stopped) return;
     for (const step of this.steps) {

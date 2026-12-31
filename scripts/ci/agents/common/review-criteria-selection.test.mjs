@@ -449,7 +449,9 @@ test('every domain library of the repository is in the binding row of its kind (
   assert.ok(libraries.length > 10, libraries.join(', '));
   const missing = libraries.filter((path) => {
     const row = keys[LIBRARY_ROWS[path.split('/').at(-1)]];
-    return !row?.include.some((glob) => matchPathGlob(`${path}/src/index.ts`, glob));
+    const inRow = (globs = []) => globs.some((glob) => matchPathGlob(`${path}/src/index.ts`, glob));
+    // An excluded library gets no document of the row either (OSS-RL P17 R17-4).
+    return !inRow(row?.include) || inRow(row.exclude);
   });
   assert.deepEqual(
     missing,

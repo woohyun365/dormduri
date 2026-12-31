@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -272,6 +273,13 @@ const workspaceOf = (path) =>
 const missingPrerequisite = (root, workspace) =>
   workspace.prerequisites.find((path) => !existsSync(join(root, path))) ?? null;
 
+// A prerequisite that is built again gets a new directory. What changes inside the same directory is not seen.
+const prerequisiteStates = (root, workspace) =>
+  workspace.prerequisites.map((path) => {
+    const found = statSync(join(root, path), { throwIfNoEntry: false });
+    return found ? `${found.ino} ${found.mtimeMs}` : null;
+  });
+
 const inHead = (context, path) =>
   spawnSync('git', ['-C', context.root, 'cat-file', '-e', `HEAD:${path}`], {
     env: { ...process.env, ...context.env },
@@ -334,12 +342,18 @@ function typecheck(context, row) {
   return workspaces.map((dir) => {
     const workspace = EDIT_SENSOR_WORKSPACES.find((candidate) => candidate.dir === dir);
     const file = context.files.find((path) => path.startsWith(`${dir}/`));
+    const states = prerequisiteStates(context.root, workspace);
     const missing = missingPrerequisite(context.root, workspace);
     if (missing)
       return { result: 'skipped', file, workspace: dir, detail: `prerequisite ${missing}` };
     const run = runTool(context, dir, 'tsc', ['-p', workspace.tsconfig, '--noEmit']);
     if (run.result) return { ...run, file, workspace: dir };
     if (run.status === 0) return { result: 'pass', file, workspace: dir };
+    // The errors may be those of the moment another process had taken a prerequisite away to build it again.
+    const now = prerequisiteStates(context.root, workspace);
+    const changed = workspace.prerequisites.find((_, index) => states[index] !== now[index]);
+    if (changed)
+      return { result: 'skipped', file, workspace: dir, detail: `prerequisite changed ${changed}` };
     return /error TS\d+/u.test(run.output)
       ? { result: 'fail', file, workspace: dir, output: run.output }
       : { result: 'error', file, workspace: dir, detail: `tsc exit ${run.status}` };
