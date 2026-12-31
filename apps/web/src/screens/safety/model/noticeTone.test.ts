@@ -3,13 +3,12 @@ import { informalSentences } from '@/screens/ui/test-support/userCopyChecks';
 import { restrictedCopy, withdrawalCopy } from './restrictedCopy';
 import { measureDetailCopy, recordsCopy, reportDetailCopy } from './safetyCopy';
 
-const { titles, appeal, endsOn } = restrictedCopy;
+const { titles, appeal } = restrictedCopy;
 
 describe('the notices of a measure, a report result and leaving under a restriction', () => {
   it.each(
     Object.entries({
       titles,
-      end: endsOn('2027년 1월 15일'),
       appeal: [appeal.reviewing, appeal.asked, appeal.reviewed],
       withdrawal: [withdrawalCopy.facts, withdrawalCopy.agree, withdrawalCopy.inquiry.body],
       records: recordsCopy.description,

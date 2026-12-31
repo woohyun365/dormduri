@@ -20,8 +20,6 @@ export const restrictedCopy = {
   basis: '근거',
   /** In the place of the last day of a restriction without one (Owner 2026-12-31). */
   noEnd: { SUSPENSION: '미정 (운영팀 검토 후 안내)', PERMANENT_BAN: '해당 없음' },
-  /** The last day where the measure cannot be read: the session still tells it. */
-  endsOn: (when: string) => `종료일은 ${when}입니다.`,
   others: '함께 진행 중인 조치',
   // Where the appeal written stands; the row itself is appealCopy's (safetyCopy.ts).
   appeal: {

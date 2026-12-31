@@ -41,8 +41,8 @@ const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }>
 
 // The one page a suspended or banned member lands on (/restricted, docs/policies/authentication.md AU-R164): why, what
 // it limits, from when to when and on what ground (Owner 2026-12-31), its one appeal, the other measures in force and the
-// ways that stay open. The title comes from the session, so it stands while the measure is read and when it cannot be; then
-// the words of the failure tell the end the session knows. Nothing of the reporter, the report or how the measure was
+// ways that stay open. The title comes from the session, so it stands while the measure is read and when it cannot be.
+// Nothing of the reporter, the report or how the measure was
 // weighed is here (docs/policies/incident-enforcement.md).
 export function RestrictedScreen({
   summary,
@@ -61,7 +61,6 @@ export function RestrictedScreen({
 }) {
   const measure = restriction.status === 'ready' ? restriction.value : null;
   const shown = measure ?? summary;
-  const endKnown = summary?.end ? `${copy.endsOn(summary.end)} ` : '';
   const checking = !shown && restriction.status === 'loading';
   return (
     <RestrictedPage
@@ -89,10 +88,7 @@ export function RestrictedScreen({
       <LoadStatus
         // No measure to show says so in its own alert.
         status={restriction.status === 'ready' && !measure ? 'missing' : restriction.status}
-        copy={{
-          ...copy.load,
-          failed: { ...copy.load.failed, detail: endKnown + copy.load.failed.detail },
-        }}
+        copy={copy.load}
         onRetry={onRetry}
       >
         <MeasureReading />
@@ -103,7 +99,7 @@ export function RestrictedScreen({
           <Appeal measure={measure} />
         </>
       ) : restriction.status === 'ready' ? (
-        <FormMessage detail={endKnown + copy.unknown.detail}>{copy.unknown.title}</FormMessage>
+        <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
       ) : null}
       <div className="border-t border-stroke-subtle pt-6">
         {measure && measure.others.length > 0 ? (

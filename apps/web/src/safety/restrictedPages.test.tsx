@@ -193,10 +193,6 @@ describe('the restriction', () => {
     stubBff({ [ACTIVE]: [refused(500, 'X'), list(notice())], [MEASURE]: [read()] });
     render(<RestrictedPageClient />);
     const again = await screen.findByRole('button', { name: '다시 불러오기' });
-    // The end the session knows is told where the measure's own lines are missing.
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      '종료일은 2027년 1월 15일 오후 3:00입니다.',
-    );
     fireEvent.click(again);
     expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(hrefOf(/탈퇴 요청/)).toBe('/restricted/withdrawal');
@@ -207,9 +203,6 @@ describe('the restriction', () => {
     stubBff({ [ACTIVE]: [list()] });
     render(<RestrictedPageClient />);
     expect(await screen.findByText('조치 내용을 불러오지 못했어요')).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      '종료일은 2027년 1월 15일 오후 3:00입니다.',
-    );
     expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
     expect(hrefOf(/내 문의/)).toBe('/support/inquiries');
   });

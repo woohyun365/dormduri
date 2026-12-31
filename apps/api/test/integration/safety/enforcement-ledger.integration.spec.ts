@@ -152,7 +152,7 @@ describe('enforcement ledger integration', () => {
       status: 'ACTIVE',
       effectiveFrom: at(1).toISOString(),
       effectiveUntil: FAR_FUTURE.toISOString(),
-      seasonLabel: expect.any(String),
+      seasonLabel: expect.any(String) as string,
       scope: 'SEASON_MATCHING',
       policyBasis: 'VIOLATING_CONTENT',
       appeal: null,
@@ -164,7 +164,7 @@ describe('enforcement ledger integration', () => {
       status: 'ACTIVE',
       effectiveFrom: at(2).toISOString(),
       effectiveUntil: null,
-      seasonLabel: expect.any(String),
+      seasonLabel: expect.any(String) as string,
       scope: 'MATCH_REQUEST_NOTE',
       policyBasis: 'REPORTED_CONTENT_UNDER_REVIEW',
     });
