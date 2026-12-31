@@ -16,7 +16,7 @@ import {
   type LegalVersionKey,
 } from '@repo/legal-contract';
 import { legalContentDigestInput, legalEffectiveInstant } from '@repo/legal-util';
-import { shownStatus } from '#operator/access-control/approval/approval-requests.service.js';
+import { shownStatus } from '#operator/access-control/approval/approval-policy.js';
 import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { LegalPublishedVersionFact } from './legal-publication-policy.js';
@@ -227,7 +227,7 @@ export function draftColumns(content: LegalDraftContent) {
 
 /**
  * A draft as the API shows it. A draft whose publish request expired stays waiting in the table until
- * the next save, request or decision returns it to editing; reads show it as
+ * the next save, request, decision or cancel returns it to editing; reads show it as
  * editing already, as the role request list shows an expired request (README §4).
  */
 export function serializeDraft(row: DraftRow, waitingRequestOpen: boolean): LegalDraft {
@@ -282,7 +282,7 @@ export function serializeVersionDetail(row: VersionRow): LegalBackofficeVersionD
 export const isOpenRequest = (row: { status: string; expiresAt: Date }, now: Date) =>
   row.status === 'PENDING' && row.expiresAt.getTime() > now.getTime();
 
-/** A pending request past its expiry shows as EXPIRED before anyone tries to decide it (README §4). */
+/** A pending request past its expiry shows as EXPIRED before anyone tries to decide or cancel it (README §4). */
 export function serializeRequest(row: RequestRow, now: Date): LegalRequest {
   return {
     ...row,
