@@ -11,7 +11,7 @@ import {
   ResultNote,
   type AuthPalette,
 } from '@/screens/ui/form';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import {
@@ -113,6 +113,7 @@ export function DeleteAccountScreen({
     result: resultRef,
     blocked: blockedRef,
   });
+  useFocusAfterResult(result !== null, submitting, submitRef);
   const factsId = useId();
   const reasonId = useId();
   const resultId = useId();
@@ -185,7 +186,11 @@ export function DeleteAccountScreen({
               disabled={blocked}
               aria-disabled={!blocked && (holding || !checked) ? 'true' : undefined}
               aria-describedby={
-                blocked || result || synthetic ? resultId : checked ? undefined : reasonId
+                !blocked && !checked
+                  ? reasonId
+                  : blocked || result || synthetic
+                    ? resultId
+                    : undefined
               }
               className={tallDangerButton}
             >

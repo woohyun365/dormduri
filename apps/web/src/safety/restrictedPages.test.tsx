@@ -369,6 +369,8 @@ describe('the withdrawal request', () => {
       await act(async () => vi.advanceTimersByTimeAsync(31_000));
       expect(submit).not.toHaveAttribute('aria-disabled');
       expect(screen.queryByRole('alert')).toBeNull();
+      // The words left with the focus on them, so the button that is on again takes it.
+      expect(submit).toHaveFocus();
       expect(screen.getByRole('checkbox')).toBeChecked();
     } finally {
       vi.useRealTimers();
@@ -402,6 +404,7 @@ describe('the withdrawal request', () => {
     agree();
     send();
     expect(await screen.findByRole('button', { name: '보내는 중' })).toBeVisible();
+    expect(screen.getByRole('checkbox')).toBeDisabled();
     expect(calls.map(({ call }) => call)).toEqual([CHECK]);
     await act(async () => answered.resolve(ok({ ...signedIn, restriction: suspended })));
     await waitFor(() =>

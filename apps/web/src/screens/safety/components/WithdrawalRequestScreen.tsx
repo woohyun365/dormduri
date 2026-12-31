@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from 'react';
 import { tallDangerButton } from '@/screens/ui/controls/buttons';
 import { Checkbox, ResultNote, type AuthPalette } from '@/screens/ui/form';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { FactRows } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { RestrictedPage, type RestrictedBar } from '@/screens/ui/nav';
@@ -29,8 +29,9 @@ const facts = (['review', 'identity', 'chats', 'records', 'signUpAgain', 'rejoin
 // button. It is sent as an inquiry of the personal data kind, which the operators act on
 // (docs/policies/incident-enforcement.md IE-R8). The button is off until the box is ticked, and no words on the screen say
 // why (Owner 2026-12-31): the reason is for a screen reader, and pressed then the button moves the focus to the box. Why
-// the request was not sent stands between the box and the button, which is off as long as a limit lasts. The
-// words are the same for every restriction, so the page stands whole from the start (Owner 2026-12-31).
+// the request was not sent stands between the box and the button, which is off as long as a limit lasts and takes the focus
+// from the words that leave with it. The words are the same for every restriction, so the page stands whole from the start
+// (Owner 2026-12-31).
 export function WithdrawalRequestScreen({
   bar,
   submit = { status: 'idle' },
@@ -50,12 +51,14 @@ export function WithdrawalRequestScreen({
   const [checked, setChecked] = useState(startChecked);
   const boxRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const reasonId = useId();
   const resultId = useId();
   useFocusRequest(focus, { result: resultRef });
   const pending = submit.status === 'pending';
   const held = submit.status === 'limited' && submit.held;
   const said = submit.status !== 'idle' && !pending;
+  useFocusAfterResult(said, pending, submitRef);
 
   function send() {
     if (pending) return;
@@ -82,6 +85,7 @@ export function WithdrawalRequestScreen({
             label={copy.agree}
             checked={checked}
             onChange={setChecked}
+            disabled={pending}
             inputRef={boxRef}
           />
           {submit.status === 'limited' ? (
@@ -102,6 +106,7 @@ export function WithdrawalRequestScreen({
             />
           ) : null}
           <button
+            ref={submitRef}
             type="submit"
             aria-disabled={pending || held || !checked ? 'true' : undefined}
             aria-describedby={!checked ? reasonId : said ? resultId : undefined}

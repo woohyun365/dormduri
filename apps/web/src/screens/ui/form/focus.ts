@@ -44,3 +44,21 @@ export function useFocusRequest<Target extends string>(
     latestRefs.current[target].current?.focus();
   }, [id, target]);
 }
+
+/**
+ * Gives the submit button the focus when the words over it leave with the focus on them, as when a limit ends by itself.
+ * While a submit runs its result takes the focus, and a focus the member has put elsewhere stays there.
+ */
+export function useFocusAfterResult(
+  shown: boolean,
+  pending: boolean,
+  submitRef: RefObject<HTMLElement | null>,
+) {
+  const wasShown = useRef(false);
+  useEffect(() => {
+    if (wasShown.current && !shown && !pending && document.activeElement === document.body) {
+      submitRef.current?.focus({ preventScroll: true });
+    }
+    wasShown.current = shown;
+  }, [shown, pending, submitRef]);
+}

@@ -99,6 +99,50 @@ describe('DeleteAccountScreen', () => {
     expect(said.nextElementSibling).toBe(submitButton());
   });
 
+  it('says the box is why it is off when the box is cleared after a failure', () => {
+    renderScreen({ synthetic: true });
+    expect(submitButton()).toHaveAccessibleDescription(
+      `${deleteCopy.synthetic.title} ${deleteCopy.synthetic.detail}`,
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: deleteCopy.agree }));
+    expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(submitButton()).toHaveAccessibleDescription(deleteCopy.agreeReason);
+  });
+
+  it('gives the focus to the button when a limit ends and its words leave with it', () => {
+    const waiting = { kind: 'throttled', waitSeconds: 1 } as const;
+    const handlers = {
+      onChange: vi.fn(),
+      onSubmit: vi.fn(),
+      onReasonChange: vi.fn(),
+      onConfirm: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    const at = (result: DeleteAccountScreenProps['result']) => (
+      <DeleteAccountScreen
+        password="sample-password"
+        result={result}
+        blocked={false}
+        reason={null}
+        submitting={false}
+        focus={{ target: 'result', id: 1 }}
+        startChecked
+        {...handlers}
+      />
+    );
+    const { rerender } = render(at(waiting));
+    expect(screen.getByRole('alert')).toHaveFocus();
+    rerender(at(null));
+    expect(submitButton()).toHaveFocus();
+
+    // Words that leave while the member is at the field take no focus.
+    rerender(at(waiting));
+    screen.getByLabelText(deleteCopy.passwordLabel).focus();
+    rerender(at(null));
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toHaveFocus();
+  });
+
   it('marks leaving as the page shown in the account menu', () => {
     renderScreen();
 
