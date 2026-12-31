@@ -14,6 +14,7 @@ import {
 } from '@repo/support-data-access';
 import { AppLoggerService } from '#platform/observability/logging/app-logger.service.js';
 import authConfig from '#user/auth/config/auth.config.js';
+import { AccountDeletionService } from '#user/account-lifecycle/account-deletion/account-deletion.service.js';
 import { WithdrawalRequestRegistry } from '#user/account-lifecycle/ports/withdrawal-request.port.js';
 import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
@@ -368,6 +369,59 @@ describe('withdrawal request of a restricted member', () => {
         return close(...input);
       });
     }
+
+    /** Does `between` once, after the first of the cancel's two reads (the requests and the runs), whichever that is. */
+    function betweenReads(between: () => Promise<unknown>) {
+      const requests = fixture.app.get(WithdrawalRequestRegistry, { strict: false });
+      const deletion = fixture.app.get(AccountDeletionService, { strict: false });
+      const readOpen = requests.readOpen.bind(requests);
+      const readRun = deletion.readWithdrawalRun.bind(deletion);
+      const waiting = [between];
+      vi.spyOn(requests, 'readOpen').mockImplementation(async (userId) => {
+        const open = await readOpen(userId);
+        await waiting.pop()?.();
+        return open;
+      });
+      return vi.spyOn(deletion, 'readWithdrawalRun').mockImplementation(async (userId) => {
+        const run = await readRun(userId);
+        await waiting.pop()?.();
+        return run;
+      });
+    }
+
+    it('철회가 문의를 읽고 실행 기록을 읽기 전에 실행이 끝나면 철회가 진다', async () => {
+      const who = await member('run-between-reads');
+      await ask(who).expect(201);
+      const read = betweenReads(() => runAsOperator(who.id));
+
+      expect((await cancel(who).expect(409)).body).toMatchObject({
+        code: 'ACCOUNT_WITHDRAWAL_ALREADY_RUN',
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(await tickets(who.id)).toMatchObject([{ status: 'OPEN' }]);
+      expect(await waitingRuns(who.id)).toBe(1);
+    });
+
+    it('두 읽기 사이에 실행과 계정 탈퇴까지 끝나면 철회가 진다', async () => {
+      const who = await member('withdrawn-between-reads');
+      await ask(who).expect(201);
+      const read = betweenReads(async () => {
+        await runAsOperator(who.id);
+        await fixture.retentionSweepScheduler.runSweep(new Date());
+        // The run is gone with the withdrawal, so only the account tells of it.
+        expect(await waitingRuns(who.id)).toBe(0);
+      });
+
+      expect((await cancel(who).expect(409)).body).toMatchObject({
+        code: 'ACCOUNT_WITHDRAWAL_ALREADY_RUN',
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+      const { deletedAt } = await fixture.adminPrisma.userAccount.findUniqueOrThrow({
+        where: { id: who.id },
+        select: { deletedAt: true },
+      });
+      expect(deletedAt).not.toBeNull();
+    });
 
     it('철회가 읽은 뒤에 실행이 끝나면 철회가 진다', async () => {
       const who = await member('run-between');
