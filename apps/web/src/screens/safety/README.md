@@ -59,7 +59,7 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 | `model/recordNames.ts`                   | 기록의 줄과 상세의 제목, 그 아래 한 줄                                    |
 | `model/seasonRecords.ts`                 | 시즌 줄, 두 목록을 한 순서로 합치기, 다음에 읽을 목록 고르기              |
 
-- 해제하면 알약이 알리고 초점은 화면 제목으로, 실패하면 그 이유로 갑니다. 창을 닫으면 누른 단추로 돌아옵니다.
+- 해제하면 알약이 알리고 초점은 화면 제목으로 갑니다. 실패하면 이유가 누른 줄 아래에 남고 초점은 그 글로 갑니다. 창을 닫으면 누른 단추로 돌아옵니다.
 
 ## controller
 

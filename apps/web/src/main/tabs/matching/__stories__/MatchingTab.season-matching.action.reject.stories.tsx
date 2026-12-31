@@ -3,7 +3,7 @@ import { MatchingTabView } from '../MatchingTab';
 import { createMatchingRequestActionStory } from './matching-request-action-story-support';
 
 const meta = {
-  title: 'Main/MatchingTab/Season Matching/Action/Reject',
+  title: 'Old/Main/MatchingTab/Season Matching/Action/Reject',
   component: MatchingTabView,
   parameters: {
     docs: {

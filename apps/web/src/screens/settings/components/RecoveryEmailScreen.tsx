@@ -4,14 +4,14 @@ import { useId, useRef, type FormEvent } from 'react';
 import { AccountFrame, accountForm } from '@/screens/account';
 import { quietButton, tallPrimaryButton, tallQuietButton } from '@/screens/ui/controls';
 import { ButtonBar, LoadStatus, Skeleton } from '@/screens/ui/feedback';
-import { Checkbox, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { Checkbox, FormField, ResultNote, type AuthPalette } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
 import {
   CodeNotice,
   EmailCodeForm,
   type EmailCodeFormHandlers,
 } from '@/screens/ui/form/EmailCodeForm';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import { TitleFocus, useFocusPageTitle } from '@/screens/ui/frame';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
@@ -148,14 +148,19 @@ export function RecoveryEmailScreen({
       {view.step === 'registered' ? (
         <div className={accountForm}>
           {view.saved ? <TitleFocus /> : null}
-          <AuthValue look="row" label={copy.label} value={view.address} />
-          {view.deleteFailed ? (
-            <FormMessage focusRef={resultRef}>{copy.deleteConfirm.failed}</FormMessage>
-          ) : null}
+          <AuthValue label={copy.label} value={view.address} />
           <div className="flex flex-col gap-3">
             <button type="button" onClick={onChangeAddress} className={`${tallQuietButton} w-full`}>
               {copy.registered.change}
             </button>
+            {view.deleteFailed ? (
+              <ResultNote
+                tone="danger"
+                focusRef={resultRef}
+                title={copy.deleteConfirm.failed.title}
+                detail={copy.deleteConfirm.failed.detail}
+              />
+            ) : null}
             <button
               type="button"
               onClick={onDelete}
@@ -200,11 +205,13 @@ function RequestStep({
   const emailRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
   const consentRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const goneId = useId();
   const reasonId = useId();
   useFocusRequest(view.code.focus, { email: emailRef, code: emailRef, notice: noticeRef });
   useFocusRequest(view.focus ?? null, { consent: consentRef });
   const { requesting, requestWaitSeconds } = view.code;
+  useFocusAfterResult(view.code.notice !== null, requesting, submitRef);
   const consentLeft = !view.replacing && !view.consent;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -221,9 +228,7 @@ function RequestStep({
       className={accountForm}
     >
       {view.deleted ? <TitleFocus /> : null}
-      {view.replacing ? (
-        <AuthValue look="row" label={copy.replace.current} value={view.replacing} />
-      ) : null}
+      {view.replacing ? <AuthValue label={copy.replace.current} value={view.replacing} /> : null}
       <FormField
         label={view.replacing ? copy.replace.label : copy.label}
         type="email"
@@ -261,11 +266,19 @@ function RequestStep({
             describedBy={view.goneMeanwhile ? goneId : undefined}
             inputRef={consentRef}
           />
-          {view.goneMeanwhile ? <FormMessage id={goneId}>{copy.errors.deleted}</FormMessage> : null}
         </div>
       )}
+      {view.goneMeanwhile ? (
+        <ResultNote
+          id={goneId}
+          tone="danger"
+          title={copy.errors.deleted.title}
+          detail={copy.errors.deleted.detail}
+        />
+      ) : null}
       <CodeNotice notice={view.code.notice} focusRef={noticeRef} />
       <button
+        ref={submitRef}
         type="submit"
         aria-disabled={requesting || requestWaitSeconds > 0 || consentLeft ? 'true' : undefined}
         aria-describedby={consentLeft ? reasonId : undefined}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { withdrawalCopy } from '@/screens/safety';
 import { informalSentences } from '@/screens/ui/test-support/userCopyChecks';
-import { deleteCopy } from './deleteCopy';
+import { deleteCopy, deleteResultCopy } from './deleteCopy';
 
 // A member in the current season cannot leave (409). Withdrawing from the season is the way out only while the season
 // allows it: not after the matching (SEASON_POST_MATCH) and not with a confirmed roommate
@@ -29,7 +29,7 @@ describe('the notices of leaving the service', () => {
       informalSentences([
         factsTitle,
         facts,
-        seasonBlocked,
+        seasonBlocked.detail,
         confirm.detail,
         done.title,
         done.description,
@@ -38,5 +38,12 @@ describe('the notices of leaving the service', () => {
     ).toEqual([]);
     // The question before leaving asks in the same ending.
     expect(confirm.title).toMatch(/니까\?$/);
+  });
+
+  // What stands over the button is titled as every such title is: informal, with no full stop.
+  it('title why the button did not work in the informal ending', () => {
+    for (const { title } of [deleteCopy.seasonBlocked, ...Object.values(deleteResultCopy)]) {
+      expect(title).toMatch(/어요$/);
+    }
   });
 });

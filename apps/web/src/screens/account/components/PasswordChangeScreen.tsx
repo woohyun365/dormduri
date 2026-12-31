@@ -7,8 +7,8 @@ import { inlineLink, tallPrimaryButton } from '@/screens/ui/controls';
 import {
   Callout,
   FormField,
-  FormMessage,
   NewPasswordFields,
+  ResultNote,
   type AuthPalette,
 } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
@@ -18,7 +18,7 @@ import {
   submitUnlessLocked,
   type EmailCodeFormHandlers,
 } from '@/screens/ui/form/EmailCodeForm';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import { TitleFocus } from '@/screens/ui/frame';
@@ -103,6 +103,7 @@ export function PasswordChangeScreen({
   const passwordConfirmRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const reauthRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const requestRef = useRef<HTMLButtonElement>(null);
   const restartedRef = useRef<HTMLDivElement>(null);
   useFocusRequest(focus, {
@@ -118,14 +119,13 @@ export function PasswordChangeScreen({
   const reauthId = useId();
   const pending = submit === 'pending';
   const holding = pending || (result !== null && result.waitSeconds > 0);
+  useFocusAfterResult(result !== null, pending, submitRef);
   const byEmail = mode === 'email';
   const codeStep = byEmail && !emailStep.verified;
 
   const reauthentication = reauthenticate ? (
     <>
-      <FormMessage id={reauthId} focusRef={reauthRef}>
-        {copy.reauthenticate}
-      </FormMessage>
+      <ResultNote id={reauthId} tone="danger" focusRef={reauthRef} title={copy.reauthenticate} />
       <Link
         href={reauthenticate.loginHref as Route}
         aria-describedby={reauthId}
@@ -189,7 +189,6 @@ export function PasswordChangeScreen({
           ) : null}
           {byEmail ? (
             <AuthValue
-              look="row"
               label={copy.email.addressLabel}
               value={emailStep.address}
               badge={copy.email.verifiedBadge}
@@ -229,6 +228,7 @@ export function PasswordChangeScreen({
           ) : null}
           {reauthentication ?? (
             <button
+              ref={submitRef}
               type="submit"
               aria-disabled={holding ? 'true' : undefined}
               aria-describedby={result ? resultId : undefined}
@@ -289,7 +289,7 @@ function CodeRequest({
       aria-busy={code.requesting ? 'true' : undefined}
       className={accountForm}
     >
-      <AuthValue look="row" label={passwordChangeCopy.email.addressLabel} value={address} />
+      <AuthValue label={passwordChangeCopy.email.addressLabel} value={address} />
       <CodeNotice notice={code.notice} focusRef={noticeRef} />
       <button
         ref={buttonRef}

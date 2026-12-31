@@ -40,20 +40,12 @@ describe('SubmitResultMessage', () => {
     ['server', 'text-fg-danger'],
     ['capacity', 'text-fg-caution'],
     ['throttled', 'text-fg-caution'],
-  ] as const)('says %s in its tone, in a box or as a note', (kind, tone) => {
+  ] as const)('says %s in its tone, without a face', (kind, tone) => {
     const props = { result: { kind, waitSeconds: 0 }, copy, focusRef: createRef<HTMLDivElement>() };
-    render(
-      <>
-        <SubmitResultMessage id="box" {...props} />
-        <SubmitResultMessage id="note" {...props} look="note" />
-      </>,
-    );
-    const [box, note] = screen.getAllByRole('alert');
-    for (const said of [box, note]) {
-      expect(said).toHaveTextContent(copy[kind].title);
-      expect(said!.querySelector('svg')).toHaveClass(tone);
-    }
-    expect(box!.className).toMatch(/\bbg-/);
-    expect(note!.className).not.toMatch(/\bbg-/);
+    render(<SubmitResultMessage id="note" {...props} />);
+    const note = screen.getByRole('alert');
+    expect(note).toHaveTextContent(copy[kind].title);
+    expect(note.querySelector('svg')).toHaveClass(tone);
+    expect(note.className).not.toMatch(/\bbg-/);
   });
 });

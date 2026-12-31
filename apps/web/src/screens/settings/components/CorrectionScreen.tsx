@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { tallPrimaryButton, tallQuietButton, UpLink } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
-import { Callout, FormMessage, Select, type AuthPalette, type Choice } from '@/screens/ui/form';
+import { ResultNote, Select, type AuthPalette, type Choice } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { BottomAction, ServicePage, TitleFocus } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -16,7 +16,7 @@ import type { AcademicEditBlock } from '../model/profileRows';
 import { correctionCopy, profileCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
 import { FormSkeleton, StandingValue } from './FormSkeleton';
-import { OutcomeCallout } from './OutcomeCallout';
+import { Unchangeable } from './Unchangeable';
 
 /** The value now as the page words it, and why it cannot change now (null: it can). */
 export type CorrectionMember = {
@@ -115,11 +115,7 @@ export function CorrectionScreen({
       ) : block ? (
         <>
           <StandingValue label={copy.current} value={member.value.current} />
-          {submit.status === 'blocked' ? (
-            <OutcomeCallout tone="caution" role="alert" {...shared.blocked[block]} />
-          ) : (
-            <Callout tone="caution" {...shared.blocked[block]} />
-          )}
+          <Unchangeable pressed={submit.status === 'blocked'} {...shared.blocked[block]} />
         </>
       ) : (
         <form
@@ -146,11 +142,19 @@ export function CorrectionScreen({
               onChange={onChange}
             />
             <p className="text-body-sm text-fg-quiet">{copy.rule}</p>
-            {submit.status === 'failed' ? (
-              <FormMessage focusRef={resultRef}>{shared.failed}</FormMessage>
-            ) : null}
           </div>
-          <BottomAction>
+          <BottomAction
+            note={
+              submit.status === 'failed' ? (
+                <ResultNote
+                  tone="danger"
+                  focusRef={resultRef}
+                  title={shared.failed.title}
+                  detail={shared.failed.detail}
+                />
+              ) : null
+            }
+          >
             <button type="submit" className={tallPrimaryButton}>
               {shared.submit}
             </button>

@@ -118,7 +118,7 @@ export const Replying: Story = { name: '추가 문의 보내는 중', args: { re
 export const ReplyFailed: Story = { name: '추가 문의 못 보냄', args: { reply: 'failed' } };
 export const ReplyLimited: Story = {
   name: '추가 문의 한도',
-  args: { reply: 'failed', replyLimitedUntil: '12월 13일 오후 3:20' },
+  args: { reply: 'failed', replyLimit: { until: '12월 13일 오후 3:20', held: true } },
 };
 export const Mailed: Story = {
   name: '답변을 메일로도 받기 · 켜짐',

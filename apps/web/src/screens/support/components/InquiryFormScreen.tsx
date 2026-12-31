@@ -1,18 +1,17 @@
 'use client';
 
-import { useRef, useState, type RefObject } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { tallPrimaryButton } from '@/screens/ui/controls/buttons';
 import {
-  Callout,
   Checkbox,
   ChoiceGroup,
   FormField,
-  FormMessage,
+  ResultNote,
   TextAreaField,
   type AuthPalette,
 } from '@/screens/ui/form';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { BottomAction } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { ActivityPage, crumbs, type RestrictedBar } from '@/screens/ui/nav';
@@ -33,11 +32,14 @@ import {
 } from '../model/inquiryForm';
 import { appealCategoryLabels, inquiryFormCopy, supportCategoryLabels } from '../model/supportCopy';
 
-/** Sending the inquiry: not sent, running, over the limit until a time, or failed. */
+/**
+ * Sending the inquiry: not sent, running, over the limit until a time, or failed. `held` keeps the button off until that
+ * time.
+ */
 export type InquirySubmit =
   | { readonly status: 'idle' }
   | { readonly status: 'pending' }
-  | { readonly status: 'limited'; readonly until: string }
+  | { readonly status: 'limited'; readonly until: string; readonly held?: boolean }
   | { readonly status: Exclude<InquiryFailure['kind'], 'limited'> };
 
 /** A form whose kinds are picked, so it can be sent. */
@@ -83,9 +85,14 @@ export function InquiryFormScreen({
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const resultId = useId();
   useFocusRequest(focus, { result: resultRef });
   const about = appealAbout(address);
   const pending = submit.status === 'pending';
+  const held = submit.status === 'limited' && submit.held === true;
+  const said = submit.status !== 'idle' && !pending;
+  useFocusAfterResult(said, pending, submitRef);
   const copy = inquiryFormCopy;
 
   function change(patch: Partial<InquiryValues>) {
@@ -99,6 +106,7 @@ export function InquiryFormScreen({
 
   function send() {
     if (pending) return;
+    if (held) return resultRef.current?.focus();
     const missing = missingInquiryFields(values);
     setErrors(new Set(missing));
     const first = missing[0];
@@ -134,7 +142,6 @@ export function InquiryFormScreen({
         }}
         className="flex flex-col gap-7"
       >
-        <SubmitMessage submit={submit} resultRef={resultRef} />
         {about ? null : (
           <ChoiceGroup
             look="chips"
@@ -203,10 +210,14 @@ export function InquiryFormScreen({
           checked={values.emailReplyConsent}
           onChange={(checked) => change({ emailReplyConsent: checked })}
         />
-        <BottomAction>
+        <BottomAction
+          note={said ? <SubmitMessage id={resultId} submit={submit} resultRef={resultRef} /> : null}
+        >
           <button
+            ref={submitRef}
             type="submit"
-            aria-disabled={pending ? 'true' : undefined}
+            aria-disabled={pending || held ? 'true' : undefined}
+            aria-describedby={said ? resultId : undefined}
             className={tallPrimaryButton}
           >
             {pending ? copy.submitting : about ? copy.appealSubmit : copy.submit}
@@ -219,9 +230,11 @@ export function InquiryFormScreen({
 
 // Why the inquiry was not sent: a limit as a caution with the time it ends, anything else in the danger look.
 function SubmitMessage({
+  id,
   submit,
   resultRef,
 }: {
+  id: string;
   submit: InquirySubmit;
   resultRef: RefObject<HTMLDivElement | null>;
 }) {
@@ -229,9 +242,9 @@ function SubmitMessage({
   if (submit.status === 'limited') {
     const { title, detail } = inquiryFormCopy.limited;
     return (
-      <Callout
+      <ResultNote
+        id={id}
         tone="caution"
-        role="alert"
         focusRef={resultRef}
         title={title}
         detail={detail(submit.until)}
@@ -239,9 +252,5 @@ function SubmitMessage({
     );
   }
   const { title, detail } = inquiryFormCopy[submit.status];
-  return (
-    <FormMessage focusRef={resultRef} detail={detail}>
-      {title}
-    </FormMessage>
-  );
+  return <ResultNote id={id} tone="danger" focusRef={resultRef} title={title} detail={detail} />;
 }
