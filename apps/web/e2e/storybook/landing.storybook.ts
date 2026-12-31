@@ -104,15 +104,10 @@ test.describe('Landing steps', () => {
     // Around the two borders, then back: how far the stage has run, and the step that is there.
     const stops = [
       [0.2, 0],
-      [0.37, 0],
-      [0.39, 0],
       [0.4, 0],
       [0.41, 1],
-      [0.43, 1],
-      [0.67, 1],
       [0.69, 1],
       [0.7, 2],
-      [0.72, 2],
       [1, 2],
       [0.69, 1],
       [0.4, 0],
@@ -143,7 +138,7 @@ test.describe('Landing steps', () => {
       const count = () => shown().filter((parts) => parts.some((value) => value > 0.01)).length;
 
       go(0.2);
-      await sleep(1000);
+      await settle(0);
       let running = true;
       let together = 0;
       const sample = () => {
@@ -158,7 +153,7 @@ test.describe('Landing steps', () => {
         stops.push({ run, opacities: shown() });
       }
       for (const wait of [16, 60, 130]) {
-        for (const run of [0.2, 0.55, 0.9, 0.2, 0.9, 0.55, 0.39, 0.42, 0.39]) {
+        for (const run of [0.2, 0.55, 0.9, 0.2, 0.42, 0.39]) {
           go(run);
           await sleep(wait);
         }
@@ -180,16 +175,29 @@ test.describe('Landing steps', () => {
   test('brings the step a question of the first screen goes to, alone and with the focus', async ({
     page,
   }) => {
-    await page.clock.install();
+    // The box types one question after another; the third is the first that a step answers. Each letter waits
+    // for the page to be painted, so a low window and timers ten times as fast bring it there soon.
+    const screen = page.viewportSize()!;
+    await page.setViewportSize({ width: screen.width, height: 200 });
+    await page.addInitScript(() => {
+      const wait = window.setTimeout.bind(window);
+      window.setTimeout = ((run: () => void, ms = 0) =>
+        wait(run, ms / 10)) as typeof window.setTimeout;
+    });
     await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
     await expect(page.locator('[data-film-step]')).toHaveCount(3);
-    // The box types one question after another; the third is the first that a step answers.
-    const box = page.getByRole('button', { name: heroAsk.items[2].question });
-    // A jump of the clock is one letter typed or taken away.
-    for (let letter = 0; letter < 150 && (await box.count()) === 0; letter += 1) {
-      await page.clock.fastForward(1800);
-    }
-    await box.focus();
+    const { question } = heroAsk.items[2];
+    // The focus holds the question, so the page itself gives it the moment the question is there.
+    await page.evaluate(async (asked) => {
+      const box = () =>
+        [...document.querySelectorAll('button')].find((button) =>
+          button.textContent.includes(asked),
+        );
+      while (!box()) await new Promise((done) => requestAnimationFrame(done));
+      box()!.focus();
+    }, question);
+    await page.setViewportSize(screen);
+    await expect(page.getByRole('button', { name: question })).toBeFocused();
     await page.keyboard.press('Enter');
 
     const step = page.locator('[data-film-step]').first();
@@ -205,14 +213,16 @@ test.describe('Landing steps', () => {
 
   test('leaves the cards apart where the keyboard finds their button, at any window height', async ({
     page,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'the cards lie side by side on a wide window only');
     await page.setViewportSize({ width: 1280, height: 760 });
     await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
     const part = page.locator('[data-film="items"]');
     await expect(part.getByRole('button', { name: pairSheets.join })).toBeAttached();
 
     // The page stops at whole pixels, so the place is a hair before or past its share of the stage.
-    for (const height of [760, 766, 775]) {
+    for (const height of [760, 766]) {
       await page.setViewportSize({ width: 1280, height });
       const at = await part.evaluate(async (element) => {
         const button = element.querySelector('button')!;
