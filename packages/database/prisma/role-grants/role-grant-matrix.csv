@@ -69,6 +69,12 @@ MemberFeedbackCount,app_runtime,SELECT INSERT,
 MemberFeedbackCount,app_runtime,UPDATE,count
 MemberFeedbackCount,app_readonly,SELECT,-secret -content
 MemberFeedbackCount,backoffice_runtime,SELECT,
+MemberFeedbackNote,app_runtime,INSERT,
+MemberFeedbackNote,retention_worker,SELECT,id periodId
+MemberFeedbackNote,retention_worker,DELETE,
+MemberFeedbackNote,app_readonly,SELECT,-secret -content
+MemberFeedbackNote,backoffice_runtime,SELECT,id periodId body
+MemberFeedbackNote,backoffice_runtime,DELETE,
 ProductMetricCount,app_runtime,SELECT INSERT,
 ProductMetricCount,app_runtime,UPDATE,count
 ProductMetricCount,retention_worker,SELECT DELETE,

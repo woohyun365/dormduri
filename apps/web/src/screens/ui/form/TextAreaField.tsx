@@ -6,11 +6,13 @@ import { fieldEdge, LabelLine, tallEdge, tallFace } from './FormField';
 
 // A labeled box for several lines (an inquiry, an answer) in FormField's `tall` look: the label over it, the error under
 // it and the hint at its end. It grows with what is written up to a height and scrolls then.
+// For a few words beside other choices (`short`) it is lower, with the hint under its start and the count under its end.
 // With the one button of its form (`action`) it is a chat's box at every width (Owner 2026-12-29): one line in a faint
 // pill, up to about seven, with the round button inside its end beside the last line. The box stays the same element when
 // the button goes away, with its words, the focus and the place in them.
 const areaSize = {
   form: 'max-h-96 min-h-36 rounded-panel px-4 py-3.5 md:min-h-48',
+  short: 'max-h-52 min-h-26 rounded-panel px-4 py-3.5',
   composer: 'composer-box rounded-composer pr-13 pl-5',
 };
 
@@ -27,6 +29,7 @@ export function TextAreaField({
   disabled,
   areaRef,
   labelHidden = false,
+  short = false,
   action,
   composer = Boolean(action),
 }: {
@@ -37,13 +40,14 @@ export function TextAreaField({
   rows?: number;
   placeholder?: string;
   hint?: string;
-  /** How much is written of what fits, at the end of the label's line. */
+  /** How much is written of what fits, at the end of the label's line, or under the box of `short`. */
   count?: string;
   error?: string;
   disabled?: boolean;
   areaRef?: Ref<HTMLTextAreaElement>;
   /** For a box whose heading says what it is (the answer under a thread). */
   labelHidden?: boolean;
+  short?: boolean;
   /** The button that sends the box, when the form is nothing else. */
   action?: ReactNode;
   /** The box of `action` also while that button is away, so it keeps its size under what is written. */
@@ -68,13 +72,20 @@ export function TextAreaField({
       disabled={disabled}
       aria-invalid={error ? true : undefined}
       aria-describedby={description || undefined}
-      className={`${tallFace} ${error ? fieldEdge.invalid : tallEdge} grows-with-words ${composer ? `${areaSize.composer} col-start-1 row-start-1` : areaSize.form}`}
+      className={`${tallFace} ${error ? fieldEdge.invalid : tallEdge} grows-with-words ${composer ? `${areaSize.composer} col-start-1 row-start-1` : short ? areaSize.short : areaSize.form}`}
     />
   );
   const said = (
     <>
       {error ? <FieldError id={errorId}>{error}</FieldError> : null}
-      {hint ? (
+      {short ? (
+        <div className="flex justify-between gap-4 text-label text-fg-quiet">
+          <p id={hintId}>{hint}</p>
+          <p id={countId} className="shrink-0 tabular-nums">
+            {count}
+          </p>
+        </div>
+      ) : hint ? (
         <p id={hintId} className="text-right text-label text-fg-quiet tabular-nums">
           {hint}
         </p>
@@ -83,7 +94,7 @@ export function TextAreaField({
   );
   return (
     <div className="flex flex-col gap-2">
-      <LabelLine count={count} countId={countId}>
+      <LabelLine count={short ? undefined : count} countId={countId}>
         <label htmlFor={id} className={labelHidden ? 'sr-only' : 'text-body-sm font-semibold'}>
           {label}
         </label>

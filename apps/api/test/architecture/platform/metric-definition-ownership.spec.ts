@@ -6,6 +6,7 @@ import { AUTH_METRIC_DEFINITIONS } from '#user/auth/observability/auth-metric.de
 import { BACKGROUND_JOB_METRIC_DEFINITIONS } from '#platform/background-jobs/background-job-metric.definitions.js';
 import { CHAT_REALTIME_METRIC_DEFINITIONS } from '#matching/chat/realtime/chat-realtime-metric.definitions.js';
 import { HEALTH_METRIC_DEFINITIONS } from '#platform/health/health-metric.definitions.js';
+import { MEMBER_FEEDBACK_METRIC_DEFINITIONS } from '#engagement/member-feedback/observability/member-feedback-metric.definitions.js';
 import { PRISMA_METRIC_DEFINITIONS } from '#platform/database/prisma-metric.definitions.js';
 import { REALTIME_METRIC_DEFINITIONS } from '#platform/realtime/observability/realtime-metric.definitions.js';
 import { RETENTION_METRIC_DEFINITIONS } from '#compliance/retention/observability/retention-metric.definitions.js';
@@ -19,6 +20,7 @@ const ownerDefinitions = [
   ...BACKGROUND_JOB_METRIC_DEFINITIONS,
   ...CHAT_REALTIME_METRIC_DEFINITIONS,
   ...HEALTH_METRIC_DEFINITIONS,
+  ...MEMBER_FEEDBACK_METRIC_DEFINITIONS,
   ...PRISMA_METRIC_DEFINITIONS,
   ...REALTIME_METRIC_DEFINITIONS,
   ...RETENTION_METRIC_DEFINITIONS,

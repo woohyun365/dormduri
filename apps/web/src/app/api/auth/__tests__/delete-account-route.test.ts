@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBffRequest, firstFetchInit, firstFetchInput, stubJsonFetch } from '@/test/bff-route';
-import { POST as deleteAccount } from '../delete-account/route';
+import { GET as readDeletionForm, POST as deleteAccount } from '../delete-account/route';
 
 // Phase B6 account deletion BFF (D-AST6 BR-Q7): only the re-entered password, with the reason for leaving when the
 // member chose one, goes to `POST /api/users/me/delete` with the member's access token. A refusal passes only the safe error fields, and the auth cookies are cleared
@@ -21,6 +21,11 @@ function deletionRequest(body: unknown) {
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 }
+
+const formRequest = () =>
+  createBffRequest('/api/auth/delete-account', {
+    headers: { Cookie: `auth-token=${ACCESS_TOKEN}; auth-renewal-token=${RENEWAL_TOKEN}` },
+  });
 
 function expectAuthCookiesCleared(
   response: Response & { cookies: { get(name: string): unknown } },
@@ -74,7 +79,41 @@ describe('account deletion BFF route', () => {
     });
   });
 
+  it('그 밖의 이유에 쓴 글은 이유와 함께 넘긴다', async () => {
+    const fetchMock = stubJsonFetch(ACCEPTED, 201);
+    const body = { password: 'pass1234', reason: 'OTHER', note: '직접 쓴 글' };
+
+    const response = await deleteAccount(deletionRequest(body));
+
+    expect(response.status).toBe(201);
+    expect(JSON.parse(String(firstFetchInit(fetchMock).body))).toEqual(body);
+  });
+
+  it('글을 받는지는 Bearer와 함께 GET /api/users/me/delete에 묻고 그 답만 넘긴다', async () => {
+    const fetchMock = stubJsonFetch({ takesNote: true }, 200);
+
+    const response = await readDeletionForm(formRequest());
+
+    expect(firstFetchInput(fetchMock)).toBe('http://localhost:4000/api/users/me/delete');
+    const init = firstFetchInit(fetchMock);
+    expect(init).toEqual(expect.objectContaining({ method: 'GET', cache: 'no-store' }));
+    expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    await expect(response.json()).resolves.toEqual({ takesNote: true });
+  });
+
+  it('글을 받는지 묻는 답이 contract와 다르면 502로 답하고 cookie를 지우지 않는다', async () => {
+    stubJsonFetch({ takesNote: 'yes' }, 200);
+
+    const response = await readDeletionForm(formRequest());
+
+    expect(response.status).toBe(502);
+    expectAuthCookiesKept(response);
+  });
+
   it.each([
+    ['다른 이유에 글이 붙은 body', { password: 'pass1234', reason: 'HARD_TO_USE', note: '글' }],
     ['보기에 없는 탈퇴 이유가 든 body', { password: 'pass1234', reason: 'something-else' }],
     ['다른 field가 섞인 body', { password: 'pass1234', userId: 'someone-else' }],
     ['비밀번호가 빈 body', { password: '' }],

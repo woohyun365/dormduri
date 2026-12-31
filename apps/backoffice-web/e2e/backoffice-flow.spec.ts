@@ -1,5 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
+import {
+  createWithdrawalNotes,
+  recordedNoteDeletions,
+  withdrawalNoteId,
+} from './support/member-feedback';
 import { createMemberInquiry, recordedViews, writeAsMember } from './support/member-inquiries';
 import {
   collegeChangesLeft,
@@ -1503,6 +1508,43 @@ test('the case handling operator opens the member feedback from the menu', async
   await accessible(page);
 });
 
+test('the owner reads what members wrote while withdrawing and deletes one note, which the case handling operator may not', async () => {
+  const [named, kept] = ['이름이 적힌 글', '방 온도가 달라 힘들었어요'];
+  await createWithdrawalNotes([named, kept]);
+  const id = await withdrawalNoteId(named);
+
+  const { page: casePage } = caseOperator!;
+  await casePage.goto('/insights/feedback');
+  await expect(casePage.getByRole('table')).toContainText('12건');
+  await expect(casePage.getByRole('main')).not.toContainText(named);
+  await expect(casePage.getByRole('main')).not.toContainText(kept);
+  const refused = await casePage.evaluate(
+    async (url) => (await fetch(url, { method: 'POST' })).status,
+    `/api/member-feedback/notes/${id}/delete`,
+  );
+  expect(refused).toBe(403);
+
+  const { page } = owner;
+  await page.goto('/insights/feedback');
+  const notes = page.getByRole('region', { name: "'그 밖의 이유'에 쓴 글 · 2026년 11월" });
+  await expect(notes.getByRole('listitem')).toHaveCount(2);
+  await accessible(page);
+  await notes
+    .getByRole('listitem')
+    .filter({ hasText: named })
+    .getByRole('button', { name: '지우기' })
+    .click();
+  const confirm = page.getByRole('alertdialog', { name: '글 지우기' });
+  await expect(confirm).toContainText(named);
+  expect(await recordedNoteDeletions()).toEqual([]);
+  await confirm.getByRole('button', { name: '지우기', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: '글을 지웠습니다.' })).toBeFocused();
+  await expect(notes.getByRole('listitem')).toHaveCount(1);
+  await expect(notes).toContainText(kept);
+  await expect(notes).not.toContainText(named);
+  expect(await recordedNoteDeletions()).toEqual([{ startsOn: '2026-11-01', endsOn: '2026-11-30' }]);
+});
+
 test("a member taken away by an ended session does not come back with the browser's back", async () => {
   const member = await createMember('보라고래');
   // The clock of this page passes the 15 minutes while the session itself lives on, as with another window in use.
@@ -1964,6 +2006,7 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/legal/requests/:id/cancel',
       '/api/legal/requests/:id/reject',
       '/api/legal/versions/:id/withdraw-requests',
+      '/api/member-feedback/notes/:id/delete',
       '/api/moderation/nickname-reviews/:id/dismiss',
       '/api/moderation/nickname-reviews/recheck',
       '/api/moderation/terms',

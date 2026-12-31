@@ -1,34 +1,36 @@
-import { Controller, Get, Inject } from '@nestjs/common';
-import type { MemberFeedbackResponse } from '@repo/shared/backoffice';
-import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
+import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import type { MemberFeedbackNotesResponse, MemberFeedbackResponse } from '@repo/shared/backoffice';
+import type { AdminRequestSession } from '#platform/http/request-context.js';
+import { CurrentSession, RequestId } from '#platform/http/request-decorators.js';
+import { UuidParamPipe } from '#platform/http/zod-pipe.js';
 import { RequirePermission } from '#platform/security/route-access.js';
-import { addMs, Clock, HOUR_MS } from '#platform/time/clock.js';
-import { summarizeFeedback } from './feedback-periods.js';
+import { MemberFeedbackService } from './member-feedback.service.js';
 
-/** Korea keeps UTC+9 all year. */
-const KOREA_OFFSET_MS = 9 * HOUR_MS;
-
-/** What members answered, as counts per ended period (README §18). It names no member, so it records no view. */
+/** What members answered, as counts per ended period, and what they wrote, for the owner only (README §18). */
 @Controller('member-feedback')
 export class MemberFeedbackController {
-  constructor(
-    @Inject(BackofficeRuntimePrisma) private readonly prisma: BackofficeRuntimePrisma,
-    @Inject(Clock) private readonly clock: Clock,
-  ) {}
+  constructor(@Inject(MemberFeedbackService) private readonly feedback: MemberFeedbackService) {}
 
   @Get()
   @RequirePermission('admin:feedback:read')
-  async read(): Promise<MemberFeedbackResponse> {
-    const today = addMs(this.clock.now(), KOREA_OFFSET_MS).toISOString().slice(0, 10);
-    const periods = await this.prisma.memberFeedbackPeriod.findMany({
-      select: {
-        survey: true,
-        question: true,
-        startsOn: true,
-        endsOn: true,
-        counts: { select: { choice: true, count: true } },
-      },
-    });
-    return summarizeFeedback(periods, today);
+  counts(): Promise<MemberFeedbackResponse> {
+    return this.feedback.counts();
+  }
+
+  @Get('notes')
+  @RequirePermission('admin:feedback:note-review')
+  notes(): Promise<MemberFeedbackNotesResponse> {
+    return this.feedback.notes();
+  }
+
+  @Post('notes/:noteId/delete')
+  @RequirePermission('admin:feedback:note-review')
+  @HttpCode(204)
+  deleteNote(
+    @CurrentSession() session: AdminRequestSession,
+    @Param('noteId', UuidParamPipe) noteId: string,
+    @RequestId() requestId: string,
+  ): Promise<void> {
+    return this.feedback.deleteNote(session, noteId, requestId);
   }
 }

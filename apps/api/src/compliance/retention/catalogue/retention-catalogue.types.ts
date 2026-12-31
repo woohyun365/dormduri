@@ -109,6 +109,7 @@ export type RetentionTaskName =
   | 'user-block'
   | 'user-notification'
   | 'member-feedback'
+  | 'member-feedback-note'
   | 'product-metrics'
   | 'signup-attributions'
   | 'user-account';

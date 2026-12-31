@@ -16,8 +16,8 @@
 
 ## Directory responsibilities
 
-- `collection/`: 지금 세도 되는지 답한다. 시행 중인 처리방침의 보유기간 표에 두 행이 있어야 세고, 그 판이 이어진 첫 시행일보다 앞은 세지 않는다. 판정은
-  compliance/legal의 순수 함수(`policyRowsSince`)가 한다. 답은 1분 동안 기억하되 한국 시간 자정을 넘기지 않고, 읽지 못한 답은 기억하지 않는다.
+- `collection/`: 지금 세도 되는지 답한다. 시행 중인 처리방침의 보유기간 표에 두 행이 있어야 세고, 그 판이 이어진 첫 시행일보다 앞은 세지 않는다. 판정과
+  답을 기억하는 시간은 compliance/legal의 `PrivacyPolicyRowsReader`가 맡는다.
 - `signals/`: 신호 하나를 문장 하나로 그날 합계에 더한다(`addEntrySignal.sql`). 홍보 링크는 id나 이름표로 찾고, 찾으면 링크의 경로가 이긴다.
   형식이 틀렸거나 한도에 걸려 controller에 닿지 못한 신호는 `refused-entry-signal.middleware.ts`가 답의 상태 code를 보고 counter에만 센다.
 - `signup-source/`: 가입이 commit된 뒤 회원의 가입 경로를 남기고 탈퇴 transaction에서 지우는 구현을 account-lifecycle의 port에 등록한다.

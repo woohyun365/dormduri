@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { deleteCopy } from '@/screens/account/model/deleteCopy';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
@@ -10,6 +10,12 @@ import { makeCurrentUser } from '@/test/current-user';
 const question = (page: Page) => page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
 const agreeBox = (page: Page) => page.getByRole('checkbox', { name: deleteCopy.agree });
 const passwordField = (page: Page) => page.getByLabel(deleteCopy.passwordLabel, { exact: true });
+
+/** Answers the request to leave alone: the read of the same address stays with the route under it. */
+const answerLeaving = (page: Page, answer: (route: Route) => Promise<void>) =>
+  page.route('**/api/auth/delete-account', (route) =>
+    route.request().method() === 'POST' ? answer(route) : route.fallback(),
+  );
 
 const holdsQuestionEntry = (page: Page) =>
   page.evaluate(() => 'dormduriWindow' in (history.state ?? {}));
@@ -27,6 +33,7 @@ test.describe('탈퇴 확인 창', () => {
   test.beforeEach(async ({ page, context, baseURL }) => {
     requests = 0;
     page.on('request', (request) => {
+      if (request.method() !== 'POST') return;
       if (request.url().endsWith('/api/auth/delete-account')) requests += 1;
     });
     await context.addCookies([{ name: 'auth-token', value: 'e2e', url: baseURL! }]);
@@ -70,7 +77,7 @@ test.describe('탈퇴 확인 창', () => {
   });
 
   test('비밀번호가 틀리면 창이 닫히고 칸에서 알린다', async ({ page }) => {
-    await page.route('**/api/auth/delete-account', (route) =>
+    await answerLeaving(page, (route) =>
       route.fulfill({ status: 400, json: { code: 'ACCOUNT_DELETION_PASSWORD_MISMATCH' } }),
     );
     await askToLeave(page);
@@ -86,7 +93,7 @@ test.describe('탈퇴 확인 창', () => {
     page,
   }) => {
     const bodies: unknown[] = [];
-    await page.route('**/api/auth/delete-account', (route) => {
+    await answerLeaving(page, (route) => {
       bodies.push(route.request().postDataJSON());
       return route.fulfill({ status: 400, json: { code: 'ACCOUNT_DELETION_PASSWORD_MISMATCH' } });
     });
@@ -132,8 +139,44 @@ test.describe('탈퇴 확인 창', () => {
     expect(kept).not.toContain('HARD_TO_USE');
   });
 
+  test('그 밖의 이유에 쓴 글은 그 이유로 탈퇴할 때만 담긴다', async ({ page }) => {
+    const bodies: unknown[] = [];
+    await page.route('**/api/auth/delete-account', (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { takesNote: true } });
+      bodies.push(route.request().postDataJSON());
+      return route.fulfill({ status: 400, json: { code: 'ACCOUNT_DELETION_PASSWORD_MISMATCH' } });
+    });
+    await page.goto(accountPaths.delete);
+    const { HARD_TO_USE, OTHER } = deleteCopy.reason.options;
+    const reason = (name: string) => question(page).getByRole('radio', { name });
+    const field = question(page).getByRole('textbox', { name: deleteCopy.note.label });
+    const leave = async () => {
+      await question(page).getByRole('button', { name: deleteCopy.confirm.submit }).click();
+      await expect(question(page)).toBeHidden();
+    };
+
+    await askToLeave(page);
+    await expect(field).toBeHidden();
+    await reason(OTHER).click();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await field.fill('직접 쓴 글');
+    await reason(HARD_TO_USE).click();
+    await expect(field).toBeHidden();
+    await leave();
+
+    await askToLeave(page);
+    await reason(OTHER).click();
+    await expect(field).toHaveValue('직접 쓴 글');
+    await leave();
+
+    expect(bodies).toEqual([
+      { password: 'sample-password', reason: 'HARD_TO_USE' },
+      { password: 'sample-password', reason: 'OTHER', note: '직접 쓴 글' },
+    ]);
+  });
+
   test('탈퇴가 끝나면 완료 화면이 남는다', async ({ page }) => {
-    await page.route('**/api/auth/delete-account', (route) =>
+    await answerLeaving(page, (route) =>
       route.fulfill({
         json: { state: 'DEIDENTIFIED_RETAINED', deletedAt: '2026-12-26T00:00:00.000Z' },
       }),
@@ -157,7 +200,7 @@ test.describe('탈퇴 확인 창', () => {
     await page.route('**/api/auth/session/resolve', (route) =>
       route.fulfill({ json: { status: 'unauthenticated' } }),
     );
-    await page.route('**/api/auth/delete-account', async (route) => {
+    await answerLeaving(page, async (route) => {
       await context.clearCookies();
       await route.fulfill({ status: 401, json: { code: 'AUTH_SESSION_INVALID' } });
     });

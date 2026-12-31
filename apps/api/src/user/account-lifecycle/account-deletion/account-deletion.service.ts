@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type {
-  AccountDeletionReason,
+  AccountDeletionForm,
   AccountDeletionRequestAccepted,
   RequestAccountDeletion,
 } from '@repo/account-contract';
@@ -69,15 +69,20 @@ export class AccountDeletionService {
     await this.passwordAdmission.assertAllowed(authUser.id);
     const accepted = await this.deletionOwner.requestAccountDeletion(authUser.id, input);
     if (leavesWithdrawalRecords(new Date(accepted.deletedAt))) {
-      await this.countReason(input.reason ?? null);
+      await this.collectReason(input);
     }
     return accepted;
   }
 
+  /** What the withdrawal page asks before it draws its question. */
+  async readForm(): Promise<AccountDeletionForm> {
+    return { takesNote: await this.reasons.takesNote() };
+  }
+
   // The withdrawal is committed by now, so a count that fails is only reported, without the reason or the member.
-  private async countReason(reason: AccountDeletionReason | null): Promise<void> {
+  private async collectReason({ reason, note }: RequestAccountDeletion): Promise<void> {
     try {
-      await this.reasons.countReason(reason);
+      await this.reasons.collect({ reason: reason ?? null, note: note || null });
     } catch (error) {
       this.metrics.recordDeletionReasonCountFailure();
       this.logger.error(
