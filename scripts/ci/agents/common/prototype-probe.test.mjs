@@ -881,6 +881,7 @@ test('the default output of Vitest is counted, and a run that found no file is u
 // those Vitest 5.1.2 and Playwright 1.66.1 print.
 const VITEST = (tests) =>
   ` Test Files  1 passed (1)\n      Tests  ${tests} passed (${tests})\n   Start at  21:39:48\n`;
+const INDENTED = NODE_COUNT.replace(/^.*$/gmu, '  $& ');
 const VITEST_NO_FILE = 'No test files found, exiting with code 0\n\nfilter: none/\n';
 const PLAYWRIGHT = (tests) =>
   `\nRunning ${tests} tests using 2 workers\n\n  ✓  1 pw/a.pw.mjs:2:1 › a one (1ms)\n\n  ${tests} passed (1.1s)\n`;
@@ -918,6 +919,11 @@ test('a suite that runs a second test runner is unclear, not the same (OSS-RL P1
         id: 'vitest-spec',
         command: PRINTS(`${VITEST(4)}${NODE_COUNT}`, `${VITEST(2)}${NODE_COUNT}`),
       },
+      // The count of node is read from a summary with blanks around it too.
+      {
+        id: 'indented-spec-vitest',
+        command: PRINTS(`${INDENTED}\n${VITEST(4)}`, `${INDENTED}\n${VITEST(2)}`),
+      },
       { id: 'vitest-vitest', command: PRINTS(VITEST(4) + VITEST(2), VITEST(2) + VITEST(2)) },
       {
         id: 'spec-playwright',
@@ -936,7 +942,7 @@ test('a suite that runs a second test runner is unclear, not the same (OSS-RL P1
     statuses(result),
     [
       ...['spec-tap', 'tap-spec', 'spec-dot', 'spec-junit', 'spec-dot-cross'],
-      ...['spec-vitest', 'vitest-spec', 'vitest-vitest', 'spec-playwright'],
+      ...['spec-vitest', 'vitest-spec', 'indented-spec-vitest', 'vitest-vitest', 'spec-playwright'],
       ...['spec-vitest-junit', 'spec-vitest-json', 'spec-vitest-blob'],
     ]
       .map((id) => [id, 'unclear'])

@@ -809,8 +809,9 @@ class Run {
     });
   }
 
-  // Whether the CI target list has every name of the spec's rows. The list's record alone is given, so that a row about a
-  // check of a run plan is compared too. Rows without targets are left to the end: a run plan can still give them.
+  // Whether the CI target list the runner added has every name of the spec's rows. The list's record alone is given, so
+  // that a row about a check of a run plan is compared too. Rows without targets are left to the end: a run plan can
+  // still give them.
   knowsTargets(step) {
     const gaps = this.spec.gaps.map((gap) => (gap.targets === undefined ? {} : gap));
     const wrong = ciGapChecks(this.root, { gaps, records: [this.records.get(step.id)] });
@@ -830,7 +831,8 @@ class Run {
     for (const step of this.steps) {
       if (step.command === undefined) continue;
       if (!(await this.command(step)) || this.state.stopped) break;
-      if (step.id === CI_TARGETS && !this.knowsTargets(step)) break;
+      const listed = step.id === CI_TARGETS && namesTargets(this.spec);
+      if (listed && !this.knowsTargets(step)) break;
     }
     if (this.state.stopped) return;
     for (const step of this.steps) {

@@ -395,8 +395,8 @@ const MARKS = [
   { name: 'a Vitest report in a file', line: /^(?:JUNIT|JSON|blob) report written to \S/u },
   { name: 'dot', line: /^[.X]+$/u, guard: true },
 ];
-const NODE_SUMMARY = /^ℹ tests \d+$/u;
-// As logResults finds it: the last such line is the count of Vitest, and any count of node goes before it.
+// As logResults finds them, indented too: the last line of Vitest is its count, and any count of node goes before it.
+const NODE_SUMMARY = /^\s*ℹ tests \d+\s*$/u;
 const VITEST_SUMMARY = /^\s*Tests {2}\S/u;
 function marksOf(text) {
   const lines = splitLines(stripVTControlCharacters(text));

@@ -456,7 +456,7 @@ test('every domain library of the repository is in the binding row of its kind (
   assert.deepEqual(
     missing,
     [],
-    `R14-2: ${missing.join(', ')}: add the path to the row of its kind in ${BINDING} (a new kind to LIBRARY_ROWS too)`,
+    `R14-2: ${missing.join(', ')}: add the path to the row of its kind in ${BINDING} (a new kind to LIBRARY_ROWS too), or take away the exclude of that row that covers it`,
   );
 });
 

@@ -701,6 +701,21 @@ test('a spec with targets and no single base ref, or a ci-targets step of its ow
   assert.equal(none.read('ci-targets.json'), null);
 });
 
+test('a step of the spec with the id ci-targets is no list to compare names with (OSS-RL P17 R17-6)', async (t) => {
+  const root = fixture(t);
+  const row = { check: 'web unit', reason: 'the CI runs it', receiver: 'post-merge' };
+  for (const [index, gaps] of [undefined, [], [row]].entries()) {
+    const result = await run(root, [print('ci-targets', 'a'), print('own', 'b')], {
+      spec: { gaps },
+      out: `.artifacts/own-${index}`,
+    });
+    const says = `R17-6: gaps ${JSON.stringify(gaps)}: ${result.stdout}${result.stderr}`;
+    assert.equal(result.code, 0, says);
+    assert.deepEqual(result.problems, [], says);
+    assert.equal(result.evidence.records.length, 2, says);
+  }
+});
+
 test('a CI plan Nx did not answer ends the run before the other steps (OSS-RL P12 R12-2)', async (t) => {
   const root = ciFixture(t, { failOpen: 'nx-failed: spawnSync nx ENOENT' });
   const result = await run(root, [BASE_STEP, print('own', 'a')], { spec: { gaps: [CI_ROW] } });
