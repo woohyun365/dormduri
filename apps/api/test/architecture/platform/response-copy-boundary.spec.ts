@@ -72,46 +72,41 @@ interface SchemaDef {
 const isSchema = (value: unknown): value is Schema =>
   typeof value === 'object' && value !== null && '_zod' in value;
 
-interface Place {
-  readonly root: string;
-  readonly owner: string;
-  readonly key: string | null;
-}
-
 const hasFormat = (def: SchemaDef) =>
   def.format !== undefined ||
   (def.checks ?? []).some((check) => check._zod.def.check === 'string_format');
 
-/** The string fields without a format or a list of values, each named once by the schema that holds it. */
+/**
+ * The string fields without a format or a list of values, each by the exported schema that holds it and the whole way to
+ * it from there: an object without a name of its own never shares a name with another one.
+ */
 function freeTextFields(named: ReadonlyMap<Schema, string>): string[] {
-  const names = new Map<Schema, Map<string, Set<string>>>();
+  const fields = new Set<string>();
 
-  const walk = (schema: Schema, place: Place, above: ReadonlySet<Schema>): void => {
+  const walk = (schema: Schema, from: readonly string[], above: ReadonlySet<Schema>): void => {
     if (above.has(schema)) return;
     const path = new Set(above).add(schema);
     const def = schema._zod.def as SchemaDef;
-    const into = (next: Schema, at: Place = place) => walk(next, at, path);
+    // A schema with a name starts the way again. A named string is a value, so it keeps the key that holds it.
+    const name = def.type === 'string' ? undefined : named.get(schema);
+    const way = name === undefined ? from : [name];
+    const into = (next: Schema, nextWay = way) => walk(next, nextWay, path);
 
     switch (def.type) {
       case 'string': {
-        if (place.key === null || hasFormat(def) || MACHINE_KEY.test(place.key)) return;
-        const byKey = names.get(schema) ?? new Map<string, Set<string>>();
-        names.set(schema, byKey);
-        const owners = byKey.get(place.key) ?? new Set<string>();
-        byKey.set(place.key, owners.add(`${place.owner}.${place.key}`));
+        const key = way.findLast((step) => step !== '*');
+        if (way.length < 2 || key === undefined || hasFormat(def) || MACHINE_KEY.test(key)) return;
+        fields.add(way.join('.'));
         return;
       }
       case 'object': {
-        const owner = named.get(schema) ?? place.key ?? place.root;
-        for (const [key, value] of Object.entries(def.shape)) {
-          into(value, { root: place.root, owner, key });
-        }
+        for (const [key, value] of Object.entries(def.shape)) into(value, [...way, key]);
         return;
       }
       case 'array':
         return into(def.element);
       case 'record':
-        return into(def.valueType, { ...place, owner: place.key ?? place.owner, key: '*' });
+        return into(def.valueType, [...way, '*']);
       case 'union':
         return def.options.forEach((option) => into(option));
       case 'intersection':
@@ -135,20 +130,8 @@ function freeTextFields(named: ReadonlyMap<Schema, string>): string[] {
         if (!VALUE_TYPES.has(def.type)) throw new Error(`unknown schema type: ${def.type}`);
     }
   };
-  for (const [schema, name] of named) {
-    walk(schema, { root: name, owner: name, key: null }, new Set());
-  }
-
-  const ofSchema = (name: string) => /Schema\./.test(name);
-  const fields = [...names.values()].flatMap((byKey) =>
-    [...byKey.values()].map(
-      (owners) =>
-        [...owners].sort(
-          (a, b) => Number(ofSchema(b)) - Number(ofSchema(a)) || (a < b ? -1 : 1),
-        )[0]!,
-    ),
-  );
-  return [...new Set(fields)].sort();
+  for (const [schema, name] of named) walk(schema, [name], new Set());
+  return [...fields].sort();
 }
 
 /** The exported schemas of answers. One exported under several names goes by the first of them in the alphabet. */
@@ -169,7 +152,12 @@ describe('response copy boundary', () => {
     const schemas = await responseSchemas();
     expect(schemas.size).toBeGreaterThan(300);
 
-    const kept = Object.values(RESPONSE_TEXT_FIELDS).flat();
+    const inventory: Record<string, Record<string, readonly string[]>> = RESPONSE_TEXT_FIELDS;
+    const kept = Object.values(inventory).flatMap((schemasOfReason) =>
+      Object.entries(schemasOfReason).flatMap(([schema, fields]) =>
+        fields.map((field) => `${schema}.${field}`),
+      ),
+    );
     expect(new Set(kept).size).toBe(kept.length);
     expect(freeTextFields(schemas)).toEqual([...kept].sort());
   });
@@ -191,8 +179,25 @@ describe('response copy boundary', () => {
       'publicProfileTombstoneSchema.headline',
       'publicProfileTombstoneSchema.hint',
       'publicProfileTombstoneSchema.lines',
-      'tombstone.caption',
+      'publicProfileTombstoneSchema.tombstone.caption',
     ]);
+  });
+
+  it('다른 응답에 이미 있는 이름이나 문자열을 다시 써도 새 칸으로 센다', () => {
+    // `tombstone.message` is a kept field of the profile answer. The new answer has the same key and the same string.
+    const { tombstone } = publicProfileTombstoneSchema.shape;
+    const newSchema = publicProfileTombstoneSchema
+      .pick({ tombstone: true })
+      .extend({ tombstone: tombstone.pick({ message: true }) });
+
+    expect(
+      freeTextFields(
+        new Map<Schema, string>([
+          [publicProfileTombstoneSchema, 'publicProfileTombstoneSchema'],
+          [newSchema, 'zNewResponseSchema'],
+        ]),
+      ),
+    ).toContain('zNewResponseSchema.tombstone.message');
   });
 
   it('모르는 종류의 schema는 지나치지 않고 멈춘다', () => {
