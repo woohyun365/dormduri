@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { userAccountDisposalTask } from '#user/account-lifecycle/retention/user-account-disposal.task.js';
 import { AuthRetentionDisposalTasks } from '#user/auth/operations/cleanup/auth-retention-disposal.tasks.js';
 import { SAFETY_RECORD_DISPOSAL_TASKS } from '#safety/retention/safety-record-disposal.tasks.js';
-import { memberFeedbackDisposalTask } from '#engagement/member-feedback/retention/member-feedback-disposal.task.js';
+import {
+  memberFeedbackDisposalTask,
+  memberFeedbackNoteDisposalTask,
+} from '#engagement/member-feedback/retention/member-feedback-disposal.task.js';
 import { PRODUCT_METRICS_DISPOSAL_TASKS } from '#engagement/product-metrics/retention/product-metrics-disposal.tasks.js';
 import { userNotificationDisposalTask } from '#engagement/notifications/retention/user-notification-disposal.task.js';
 import { userBlockDisposalTask } from '#safety/blocks/retention/user-block-disposal.task.js';
@@ -313,7 +316,7 @@ const schemaText = readFileSync(PRISMA_SCHEMA_PATH, 'utf8');
 const schema = parseSchema(schemaText);
 const policyText = readFileSync(join(officialPolicyRoot, 'data-retention.md'), 'utf8');
 const draft: unknown = JSON.parse(
-  readFileSync(join(legalSeedDirectory, 'privacy-policy-sixth-revision.draft.json'), 'utf8'),
+  readFileSync(join(legalSeedDirectory, 'privacy-policy-seventh-revision.draft.json'), 'utf8'),
 );
 
 function withoutLine(text: string, pattern: RegExp): string {
@@ -458,6 +461,7 @@ describe('retention catalogue', () => {
       userBlockDisposalTask,
       userNotificationDisposalTask,
       memberFeedbackDisposalTask,
+      memberFeedbackNoteDisposalTask,
       ...PRODUCT_METRICS_DISPOSAL_TASKS,
       userAccountDisposalTask,
     ].map((task) => task.name);

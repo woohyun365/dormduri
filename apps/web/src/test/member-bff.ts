@@ -98,6 +98,7 @@ const answers: Record<string, (query: URLSearchParams) => unknown> = {
       },
     ],
   }),
+  'GET /api/auth/delete-account': () => ({ takesNote: true }),
   'GET /api/support/faq': () => ({
     items: [{ id: 'q1', category: 'ACCOUNT', question: '질문 q1', answer: '답변' }],
   }),

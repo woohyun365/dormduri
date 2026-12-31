@@ -82,6 +82,8 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'GET /users/:userId/sanctions': 'admin:user:read',
   'GET /users/:userId/earlier-accounts': 'admin:user:read',
   'GET /member-feedback': 'admin:feedback:read',
+  'GET /member-feedback/notes': 'admin:feedback:note-review',
+  'POST /member-feedback/notes/:noteId/delete': 'admin:feedback:note-review',
   'POST /users/:userId/nickname/enforce': 'admin:user:nickname-enforce+reauth',
   'POST /users/:userId/restricted-withdrawal': 'admin:sanction:decide+reauth',
   'POST /sanctions': 'admin:sanction:decide',

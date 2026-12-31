@@ -410,6 +410,10 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstream: `/legal/requests/${ID}/cancel`,
     upstreamBody: { ...LEGAL_REQUEST, status: 'CANCELLED' },
   },
+  'member-feedback/notes/[noteId]/delete': {
+    access: 'session',
+    upstream: `/member-feedback/notes/${ID}/delete`,
+  },
   notices: {
     access: 'session',
     upstream: '/notices',

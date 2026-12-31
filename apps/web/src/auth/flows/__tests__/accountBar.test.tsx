@@ -20,6 +20,7 @@ vi.mock('@/auth/hooks', async (importOriginal) => ({
 vi.mock('@/auth/api', () => ({
   accountApi: {
     deleteAccount: vi.fn(),
+    readDeletionForm: vi.fn(() => Promise.resolve({ ok: true, data: { takesNote: false } })),
     listSessions: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
   },
 }));

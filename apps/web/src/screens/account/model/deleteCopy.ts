@@ -62,6 +62,12 @@ export const deleteCopy = {
       OTHER: '그 밖의 이유',
     } satisfies Record<AccountDeletionReason, string>,
   },
+  // What the member may write with the last reason, while the service takes it (Owner 2026-12-31).
+  note: {
+    label: '아쉬웠던 점(선택)',
+    placeholder: '어떤 점이 아쉬웠는지 알려 주세요',
+    hint: '이름이나 연락처는 쓰지 말아 주세요.',
+  },
   submitting: '탈퇴를 처리하고 있어요.',
   // After leaving, what the service did (every device's login ended) and what stays open (the same school email
   // signs up again), under the thanks, one line each.

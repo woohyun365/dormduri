@@ -29,11 +29,12 @@ vi.mock('@/auth/hooks', async (importOriginal) => {
 });
 
 vi.mock('@/auth/api', () => ({
-  accountApi: { deleteAccount: vi.fn() },
+  accountApi: { deleteAccount: vi.fn(), readDeletionForm: vi.fn() },
 }));
 
 const mockSession = vi.mocked(useAuthSession);
 const mockDelete = vi.mocked(accountApi.deleteAccount);
+const mockForm = vi.mocked(accountApi.readDeletionForm);
 const mockLeave = vi.mocked(leaveForLanding);
 const cancel = vi.fn();
 
@@ -73,6 +74,10 @@ async function press(name: string) {
 /** A reason in the question. */
 const reason = (label: string) => within(question()!).getByRole('radio', { name: label });
 const { HARD_TO_USE, OTHER } = deleteCopy.reason.options;
+/** The field for a note in the question. */
+const noteField = () =>
+  within(question()!).queryByRole<HTMLTextAreaElement>('textbox', { name: deleteCopy.note.label });
+const write = (value: string) => fireEvent.change(noteField()!, { target: { value } });
 
 /**
  * Waits for a question that closed to give its history entry back (useBackDismiss): that return comes later, and one
@@ -92,6 +97,7 @@ async function leaveWith(password: string) {
 describe('AccountDeletePageClient', () => {
   beforeEach(() => {
     sessionIs();
+    mockForm.mockResolvedValue({ ok: true, data: { takesNote: true } });
   });
 
   // Each case waits for the return of its question's entry instead of leaving it to the next one.
@@ -168,6 +174,54 @@ describe('AccountDeletePageClient', () => {
     expect(reason(OTHER)).toBeChecked();
     await press(deleteCopy.confirm.submit);
     expect(mockDelete).toHaveBeenLastCalledWith('sample-password', 'OTHER');
+  });
+
+  it('sends what the member wrote with the reason it was written for', async () => {
+    mockDelete.mockResolvedValue({ ok: false, status: 500, code: undefined });
+    render(<AccountDeletePageClient />);
+
+    await askToLeave('sample-password');
+    expect(noteField()).toBeNull();
+    fireEvent.click(reason(OTHER));
+    write(' 직접 쓴 글 ');
+    await press(deleteCopy.confirm.submit);
+
+    expect(mockDelete).toHaveBeenCalledExactlyOnceWith('sample-password', 'OTHER', '직접 쓴 글');
+  });
+
+  it('keeps what was written while another reason is chosen, and does not send it with that one', async () => {
+    mockDelete.mockResolvedValue({ ok: false, status: 500, code: undefined });
+    render(<AccountDeletePageClient />);
+
+    await askToLeave('sample-password');
+    fireEvent.click(reason(OTHER));
+    write('직접 쓴 글');
+    fireEvent.click(reason(OTHER));
+    expect(noteField()).toBeNull();
+    fireEvent.click(reason(OTHER));
+    expect(noteField()).toHaveValue('직접 쓴 글');
+    fireEvent.click(reason(HARD_TO_USE));
+    expect(noteField()).toBeNull();
+    await press(deleteCopy.confirm.submit);
+
+    expect(mockDelete).toHaveBeenCalledExactlyOnceWith('sample-password', 'HARD_TO_USE');
+  });
+
+  it.each([
+    ['the service takes no note', { ok: true, data: { takesNote: false } }],
+    ['the service does not know the question yet', { ok: false, status: 404, code: undefined }],
+    ['the read fails', { ok: false, status: 500, code: undefined }],
+  ] as const)('asks for the reason alone when %s', async (_when, answer) => {
+    mockForm.mockResolvedValue(answer);
+    mockDelete.mockResolvedValue({ ok: false, status: 500, code: undefined });
+    render(<AccountDeletePageClient />);
+
+    await askToLeave('sample-password');
+    fireEvent.click(reason(OTHER));
+    expect(noteField()).toBeNull();
+    await press(deleteCopy.confirm.submit);
+
+    expect(mockDelete).toHaveBeenCalledExactlyOnceWith('sample-password', 'OTHER');
   });
 
   it('asks once more before asking the service, with the focus on the way back', async () => {

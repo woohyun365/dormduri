@@ -276,6 +276,14 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
   {
     controller: AccountDeletionController,
+    handler: 'readAccountDeletionForm',
+    method: RequestMethod.GET,
+    path: 'api/users/me/delete',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
+  },
+  {
+    controller: AccountDeletionController,
     handler: 'requestAccountDeletion',
     method: RequestMethod.POST,
     path: 'api/users/me/delete',
@@ -861,6 +869,7 @@ export const reconsentAllowedRoutes: readonly string[] = [
   'POST auth/logout',
   'GET api/legal/consents/pending',
   'POST api/legal/consents',
+  'GET api/users/me/delete',
   'POST api/users/me/delete',
 ];
 

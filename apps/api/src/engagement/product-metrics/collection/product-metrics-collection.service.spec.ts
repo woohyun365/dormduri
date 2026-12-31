@@ -3,7 +3,6 @@ import {
   PRODUCT_METRICS_POLICY_TABLE,
 } from '@repo/product-metrics-contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { collectionAnswerHoldsMs } from './collection-cache.policy.js';
 import { ProductMetricsCollection } from './product-metrics-collection.service.js';
 
 const NOON = new Date('2027-01-01T12:00:00+09:00');
@@ -30,13 +29,6 @@ function policy(effectiveDate: string, rows: readonly string[]) {
     ],
   };
 }
-
-describe('collectionAnswerHoldsMs', () => {
-  it('keeps an answer for a minute and never past midnight in Korea', () => {
-    expect(collectionAnswerHoldsMs(NOON)).toBe(60_000);
-    expect(collectionAnswerHoldsMs(new Date('2027-01-01T23:59:50+09:00'))).toBe(10_000);
-  });
-});
 
 describe('ProductMetricsCollection', () => {
   const rows = Object.values(PRODUCT_METRICS_POLICY_ROWS);

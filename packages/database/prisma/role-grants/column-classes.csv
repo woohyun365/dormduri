@@ -322,6 +322,9 @@ MemberFeedbackPeriod,endsOn,operational
 MemberFeedbackCount,periodId,reference
 MemberFeedbackCount,choice,operational
 MemberFeedbackCount,count,operational
+MemberFeedbackNote,id,reference
+MemberFeedbackNote,periodId,reference
+MemberFeedbackNote,body,content
 ProductMetricCount,startsOn,operational
 ProductMetricCount,metric,operational
 ProductMetricCount,axis,operational

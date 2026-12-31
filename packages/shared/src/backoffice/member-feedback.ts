@@ -15,11 +15,12 @@ export const MEMBER_FEEDBACK_MIN_COUNT = 5;
 
 const shownCountSchema = z.number().int().min(MEMBER_FEEDBACK_MIN_COUNT);
 
+/** The first and last day in Korea time, both counted. */
+const periodDays = { startsOn: z.iso.date(), endsOn: z.iso.date() };
+
 const memberFeedbackPeriodSchema = z
   .strictObject({
-    /** The first and last day in Korea time, both counted. */
-    startsOn: z.iso.date(),
-    endsOn: z.iso.date(),
+    ...periodDays,
     total: z.number().int().min(MEMBER_FEEDBACK_MIN_PERIOD_TOTAL),
     choices: z.array(z.strictObject({ choice: codeSchema, count: shownCountSchema })),
     /** Null when no choice has too few answers to show. A choice nobody picked is left out. */
@@ -52,5 +53,21 @@ export const memberFeedbackResponseSchema = z.strictObject({
   ),
 });
 
+/**
+ * What members wrote with an answer, for the owner only, in a response of its own: the counts say nothing of it. Only the
+ * periods the counts show are here, and the order of the notes tells nothing of when they came in.
+ */
+export const memberFeedbackNotesResponseSchema = z.strictObject({
+  periods: z.array(
+    z.strictObject({
+      survey: codeSchema,
+      question: codeSchema,
+      ...periodDays,
+      notes: z.array(z.strictObject({ id: z.uuid(), body: z.string().min(1) })).min(1),
+    }),
+  ),
+});
+
+export type MemberFeedbackNotesResponse = z.infer<typeof memberFeedbackNotesResponseSchema>;
 export type MemberFeedbackPeriod = z.infer<typeof memberFeedbackPeriodSchema>;
 export type MemberFeedbackResponse = z.infer<typeof memberFeedbackResponseSchema>;

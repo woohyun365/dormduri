@@ -87,6 +87,7 @@ export const RESPONSE_TEXT_FIELDS = {
     conversationMessageSchema: ['body'],
     matchRequestSummarySchema: ['note'],
     matchRequestWithActionsSchema: ['note'],
+    memberFeedbackNotesResponseSchema: ['periods.notes.body'],
     notificationListItemSchema: ['subject'],
     notificationSchema: ['subject'],
     previousSeasonProfileFullSchema: ['intro'],
@@ -196,7 +197,7 @@ export const RESPONSE_TEXT_FIELDS = {
   'what a client sends, in a schema whose name does not say so': {
     legalPublishRequestCreateSchema: ['reason'],
     legalWithdrawRequestCreateSchema: ['reason'],
-    requestAccountDeletionSchema: ['password'],
+    requestAccountDeletionSchema: ['note', 'password'],
     requestAccountWithdrawalSchema: ['password'],
   },
   'the development login alone': {

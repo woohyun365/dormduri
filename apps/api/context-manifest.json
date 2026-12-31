@@ -23,7 +23,7 @@
         "legal/commands/record-legal-acceptance.command.ts",
         "legal/test-support/**",
         "legal/queries/legal-current-version.query.ts",
-        "legal/queries/privacy-policy-retention-rows.query.ts",
+        "legal/queries/privacy-policy-rows.reader.ts",
         "legal/queries/legal-reconsent-pending.query.ts",
         "legal/queries/legal-revision-notice.query.ts",
         "privacy/**",
