@@ -1,8 +1,11 @@
+import { REGISTRATION_BLOCK_MAX_YEARS } from '@repo/safety-contract';
 import type { RegistrationBlock } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 import {
+  ONE_YEAR_DAYS,
   RETENTION_DAY_MS,
-  THREE_YEARS_DAYS,
 } from '#compliance/retention/catalogue/retention-periods.js';
+
+const LONGEST_BLOCK_MS = REGISTRATION_BLOCK_MAX_YEARS * ONE_YEAR_DAYS * RETENTION_DAY_MS;
 
 /**
  * The privacy policy revision that announces the block applies from this time. A member who withdrew before it gets no
@@ -31,7 +34,7 @@ export function resolveRegistrationBlock(input: {
   reportOpen: boolean;
   sanctions: readonly SanctionInForce[];
 }): RegistrationBlock | null {
-  const latest = new Date(input.deletedAt.getTime() + THREE_YEARS_DAYS * RETENTION_DAY_MS);
+  const latest = new Date(input.deletedAt.getTime() + LONGEST_BLOCK_MS);
   const ban = input.sanctions.find((sanction) => sanction.kind === 'PERMANENT_BAN');
   if (ban) {
     return { reason: 'PERMANENT_BAN', sanctionId: ban.id, blockedUntil: latest };

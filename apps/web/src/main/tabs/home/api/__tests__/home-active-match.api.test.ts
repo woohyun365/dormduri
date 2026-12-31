@@ -45,13 +45,27 @@ describe('homeActiveMatchApi', () => {
     );
   });
 
-  it('upstream error message를 safe error로 전달한다', async () => {
-    stubFetch(409, { message: '이미 해제 요청을 처리했어요.' });
+  it.each([
+    [
+      'ACTIVE_MATCH_UNMATCH_REQUEST_NOT_ALLOWED',
+      '현재 상태에서는 매칭 취소 요청을 보낼 수 없습니다.',
+    ],
+    ['ACTIVE_MATCH_UNMATCH_REQUEST_ALREADY_SUBMITTED', '이미 매칭 취소 요청을 보냈습니다.'],
+    [
+      'ACTIVE_MATCH_UNMATCH_REQUEST_CANCEL_NOT_ALLOWED',
+      '현재 상태에서는 매칭 취소 요청을 철회할 수 없습니다.',
+    ],
+    ['ACTIVE_MATCH_NOT_FOUND', '현재 활성화된 매칭 관계를 찾을 수 없습니다.'],
+    ['SOME_NEW_CODE', '매칭 해제 요청을 처리하지 못했어요.'],
+    ['toString', '매칭 해제 요청을 처리하지 못했어요.'],
+    [undefined, '매칭 해제 요청을 처리하지 못했어요.'],
+  ])('거절 code %s의 글을 정하고 API의 message는 보이지 않는다', async (code, message) => {
+    stubFetch(409, { code, message: '이미 해제 요청을 처리했어요.' });
 
     await expect(homeActiveMatchApi.requestUnmatch('active-match-1')).rejects.toMatchObject({
       name: 'HomeActiveMatchActionError',
       code: 'HOME_ACTIVE_MATCH_ACTION_REQUEST_FAILED',
-      message: '이미 해제 요청을 처리했어요.',
+      message,
       status: 409,
     } satisfies Partial<HomeActiveMatchActionError>);
   });

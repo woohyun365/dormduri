@@ -257,7 +257,7 @@ pnpm backoffice-api:test:integration:prepared
 - 권한: 목록과 상세는 `admin:notice:edit`나 `admin:notice:publish`, 초안 만들기·저장·버림은 `admin:notice:edit`, 게시·예약 취소·게시 중
   수정·내림은 `admin:notice:publish`와 재인증이다(`OA-R4`). 두 권한은 `CONTENT_EDITOR`와 `OWNER`가 함께 갖고 승인 요청은 없다. 응답은
   공지를 만든·마지막으로 고친 운영자의 이름을 두 권한 모두에 준다(이메일과 계정 id는 없음).
-- 단계: 저장한 상태(`DRAFT`·`PUBLISHED`·`WITHDRAWN`)와 transaction의 DB 시각에서 순수 함수 `noticeStage`(`notice-policy.ts`)가 정한다.
+- 단계: 저장한 상태(`DRAFT`·`PUBLISHED`·`WITHDRAWN`)와 transaction의 DB 시각에서 순수 함수 `noticeStage`(`@repo/shared/backoffice`)가 정한다.
   시작 시각은 게시 구간에 들고 끝 시각은 들지 않아, 회원이 읽는 조건과 같다.
 
 | 단계    | 조건                                                       | 할 수 있는 조치                 |

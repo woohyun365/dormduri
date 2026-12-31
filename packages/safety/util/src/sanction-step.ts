@@ -12,9 +12,11 @@ export const SANCTION_STEP_KINDS = [
 ] as const satisfies readonly SanctionKind[];
 export type SanctionStepKind = (typeof SANCTION_STEP_KINDS)[number];
 
-// How long a suspension of each severity lasts (docs/policies/incident-enforcement.md sanction ladder). An immediate
-// suspension has no end: an operator lifts it or turns it into a permanent ban.
-const SUSPENSION_DAYS = { MINOR: 7, MAJOR: 30, CRITICAL: null } as const satisfies Record<
+/**
+ * How long a suspension of each severity lasts (docs/policies/incident-enforcement.md sanction ladder). An immediate
+ * suspension has no end: an operator lifts it or turns it into a permanent ban.
+ */
+export const SUSPENSION_DAYS = { MINOR: 7, MAJOR: 30, CRITICAL: null } as const satisfies Record<
   SanctionSeverity,
   number | null
 >;
