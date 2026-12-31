@@ -69,6 +69,7 @@ const PRIVACY_SECOND_REVISION_DRAFT_FILE = 'privacy-policy-second-revision.draft
 const PRIVACY_THIRD_REVISION_DRAFT_FILE = 'privacy-policy-third-revision.draft.json';
 const PRIVACY_FOURTH_REVISION_DRAFT_FILE = 'privacy-policy-fourth-revision.draft.json';
 const PRIVACY_FIFTH_REVISION_DRAFT_FILE = 'privacy-policy-fifth-revision.draft.json';
+const PRIVACY_SIXTH_REVISION_DRAFT_FILE = 'privacy-policy-sixth-revision.draft.json';
 // The terms of service revision that adds the steps of a restriction and the appeal procedure (Article 8-2, #1489).
 const TERMS_SECOND_REVISION_DRAFT_FILE = 'terms-of-service-second-revision.draft.json';
 
@@ -219,6 +220,7 @@ describe('legal document reference seed data', () => {
       'privacy-policy-fourth-revision.draft.json',
       'privacy-policy-historical-2026-06-22.json',
       'privacy-policy-second-revision.draft.json',
+      'privacy-policy-sixth-revision.draft.json',
       'privacy-policy-third-revision.draft.json',
       'terms-of-service-first-revision.draft.json',
       'terms-of-service-second-revision.draft.json',
@@ -239,6 +241,7 @@ describe('legal document reference seed data', () => {
         PRIVACY_THIRD_REVISION_DRAFT_FILE,
         PRIVACY_FOURTH_REVISION_DRAFT_FILE,
         PRIVACY_FIFTH_REVISION_DRAFT_FILE,
+        PRIVACY_SIXTH_REVISION_DRAFT_FILE,
         TERMS_SECOND_REVISION_DRAFT_FILE,
         'version-seed-rows.json',
       ].sort(),
@@ -822,6 +825,100 @@ describe('legal document reference seed data', () => {
       '길어도 탈퇴 후 3년',
       '탈퇴할 때 이유',
       '기간별 건수',
+    ]) {
+      expect(changeSummary, item).toContain(item);
+    }
+  });
+
+  it('처리방침 여섯째 개정 초안은 다섯째 개정 초안에서 정한 줄만 다르고 변경 요약이 그 줄을 모두 말한다', () => {
+    const fifth = readDraftFile(PRIVACY_FIFTH_REVISION_DRAFT_FILE);
+    const sixth = readDraftFile(PRIVACY_SIXTH_REVISION_DRAFT_FILE);
+    const importSchema = requireSharedSchema('legalDocumentDraftImportSchema');
+
+    expect(importSchema.safeParse(sixth).success).toBe(true);
+    // New items and purposes of processing are a material change (LB-R10); the notice alone asks for no consent (LB-R11).
+    expect(sixth).toMatchObject({
+      kind: LegalDocumentKind.PRIVACY_POLICY,
+      noticeClass: 'SIGNIFICANT',
+      consentRequired: false,
+      proposedEffectiveDate: '2027-01-01',
+    });
+    const {
+      changeSummary: fifthSummary,
+      proposedEffectiveDate: fifthDate,
+      sections: fifthSections,
+      ...fifthRest
+    } = fifth;
+    const { changeSummary, proposedEffectiveDate, sections, ...sixthRest } = sixth;
+    expect(sixthRest).toEqual(fifthRest);
+    expect(changeSummary).not.toBe(fifthSummary);
+    expect(String(proposedEffectiveDate) > String(fifthDate)).toBe(true);
+
+    // Every text of the body, section types and table cells included, that one side has more often, in document order.
+    const beforeTexts = flattenText(fifthSections);
+    const afterTexts = flattenText(sections);
+    const count = (texts: string[], text: string) => texts.filter((other) => other === text).length;
+    const more = (texts: string[], others: string[]) =>
+      [...new Set(texts)].filter((text) => count(texts, text) > count(others, text));
+    expect(more(beforeTexts, afterTexts)).toEqual([
+      '탈퇴 요청이 수락되면 현재 계정 식별 정보는 즉시 삭제 또는 비식별화하고 복구 이메일은 즉시 삭제하며, 정상 탈퇴 식별 정보는 제한 보존 후 5일 이내 폐기합니다. 로그인·인증·보안 기록도 탈퇴 후 5일 이내 삭제합니다. 신고·분쟁·제재 기록이 있는 계정의 이메일과 로그인·보안 기록은 분리해 탈퇴 후 3년 보관하고, 신고·분쟁·제재 대응이나 법령상 보존이 끝나지 않았으면 끝날 때까지 보관합니다. 탈퇴한 계정의 비식별 기록은 탈퇴 후 3년이 지나면 삭제하고, 그 계정과 이어진 기록의 보관이 더 남았으면 그 기록이 끝날 때 삭제합니다. 탈퇴한 계정에 제재나 임시조치 이력, 검토 중인 신고(탈퇴한 뒤 접수된 신고 포함), 다른 회원이 건 차단, 끝나지 않은 시즌의 참여 철회가 있으면 같은 이메일로 다시 가입한 계정에 잇기 위한 대조용 값을 따로 보관하고, 이을 기록이 모두 끝나면 삭제합니다(길어도 탈퇴 후 3년).',
+    ]);
+    expect(more(afterTexts, beforeTexts)).toEqual([
+      'list',
+      '방문과 가입, 계속 이용하는 회원, 탈퇴·신고·차단의 수를 세어 서비스 개선점 확인(서비스 이용 통계)',
+      'table',
+      '가입 경로',
+      '회원이 가입할 때 정해진 들어온 경로의 분류(검색, SNS, 커뮤니티, 메신저, 포스터·전단, 추천, 광고, 기타, 알 수 없음), 처음 연 화면의 종류, 홍보 링크, 기록한 시각',
+      '서비스 이용 통계',
+      '아래 서비스 이용 통계 표의 수. 회원이나 방문한 사람을 가리키는 값은 담지 않음',
+      '서비스 이용 통계로 세는 수',
+      '세는 것',
+      '세는 기간',
+      '나누는 기준',
+      '방문(로그인하지 않은 브라우저마다 하루 한 번)',
+      '하루',
+      '들어온 경로, 처음 연 화면, 홍보 링크',
+      '가입 화면 열기, 학교 이메일 인증(브라우저마다 각각 하루 한 번)',
+      '들어온 경로, 홍보 링크',
+      '가입',
+      '들어온 경로, 홍보 링크, 캠퍼스',
+      '접속한 회원',
+      '한 주',
+      '캠퍼스',
+      '계속 이용하는 회원(같은 주에 가입했거나 같은 시즌에 등록한 회원 가운데 그 뒤에도 접속한 회원)',
+      '가입한 주 또는 시즌. 가입한 주는 들어온 경로나 캠퍼스 하나로 더 나눔',
+      '탈퇴, 신고, 차단',
+      '나누지 않음',
+      '가입한 뒤 1년 보관 후 삭제. 그 전에 회원이 탈퇴하면 바로 삭제하고, 처리 정지를 요청하면 지체 없이 삭제',
+      '센 하루나 한 주의 첫날부터 3년 보관 후 삭제. 회원을 가리키는 값이 없는 수이므로 회원이 탈퇴해도 남음',
+      'paragraph',
+      '가입 경로는 회원의 동의 없이 처리하는 항목이며, 회원가입 때 받는 개인정보 수집·이용 동의에는 들어 있지 않아 「개인정보 보호법」 제22조 제3항에 따라 따로 알립니다. 근거는 같은 법 제15조 제1항 제6호(개인정보처리자의 정당한 이익)이고, 어느 경로로 들어온 회원이 가입하고 계속 이용하는지 세는 데에만 쓰며 운영자 화면에 회원별로 보이지 않습니다. 원하지 않으면 제5조에 따라 처리 정지를 요청할 수 있고, 요청해도 서비스 이용에 제한이 없습니다.',
+      '서비스는 가입, 로그인과 로그인 유지, 시즌 등록, 탈퇴, 신고, 차단 기록과 캠퍼스를 서비스 이용 통계의 수를 세는 데 동의 없이 추가로 이용합니다(「개인정보 보호법」 제15조 제3항, 같은 법 시행령 제14조의2). 아래 기준으로 판단했으며, 개인정보 보호책임자가 이 기준대로 이용하는지 매월 점검합니다.',
+      '처음 수집한 목적과의 관련성: 서비스를 제공하고 안전하게 운영하려고 모은 기록으로 그 서비스가 얼마나 이용되는지 세므로 관련이 있습니다.',
+      '예측 가능성: 서비스 운영자가 이용 현황을 수로 확인하는 것은 일반적인 일이라 회원이 예상할 수 있습니다.',
+      '회원의 이익 침해 여부: 결과는 회원을 가리키는 값이 없는 수이고, 회원 개인을 평가하거나 이용을 제한하는 데 쓰지 않으므로 회원의 이익을 부당하게 침해하지 않습니다.',
+      '안전성 확보 조치: 이 수를 세는 데 쓰는 로그인과 로그인 유지 기록의 이메일과 접속 IP는 알아볼 수 없게 바꾼 값으로 두고, 기록에 접근할 수 있는 권한을 제한하며, 센 결과는 수만 따로 저장합니다.',
+      '탈퇴 요청이 수락되면 현재 계정 식별 정보는 즉시 삭제 또는 비식별화하고 복구 이메일과 가입 경로는 즉시 삭제하며, 정상 탈퇴 식별 정보는 제한 보존 후 5일 이내 폐기합니다. 로그인·인증·보안 기록도 탈퇴 후 5일 이내 삭제합니다. 신고·분쟁·제재 기록이 있는 계정의 이메일과 로그인·보안 기록은 분리해 탈퇴 후 3년 보관하고, 신고·분쟁·제재 대응이나 법령상 보존이 끝나지 않았으면 끝날 때까지 보관합니다. 탈퇴한 계정의 비식별 기록은 탈퇴 후 3년이 지나면 삭제하고, 그 계정과 이어진 기록의 보관이 더 남았으면 그 기록이 끝날 때 삭제합니다. 탈퇴한 계정에 제재나 임시조치 이력, 검토 중인 신고(탈퇴한 뒤 접수된 신고 포함), 다른 회원이 건 차단, 끝나지 않은 시즌의 참여 철회가 있으면 같은 이메일로 다시 가입한 계정에 잇기 위한 대조용 값을 따로 보관하고, 이을 기록이 모두 끝나면 삭제합니다(길어도 탈퇴 후 3년).',
+      '서비스는 들어온 경로별로 방문과 가입의 수를 세기 위해, 로그인하지 않고 방문한 브라우저에 쿠키 하나(이름 __Host-entry-channel)를 경로를 정한 날부터 길어도 7일 동안 둡니다. 이 쿠키에는 들어온 경로의 분류, 처음 연 화면의 종류, 홍보 링크 번호, 경로를 정한 날짜, 마지막으로 센 날짜와 그날 센 행동의 표시만 담고, 사람이나 기기를 구별하는 번호는 담지 않습니다.',
+      '들어온 경로는 바로 앞 화면의 주소, 주소에 붙은 홍보 이름표와 광고 표시, 브라우저 이름을 보고 정하며, 이 값들은 쿠키와 서비스 이용 통계에 담지 않습니다. 경로를 알 수 있는 방문이 다시 있으면 그 경로로 바꾸고 기간을 새로 셉니다. 가입을 마치면 이 쿠키를 지우고, 이 수를 세지 않는 동안에는 새로 두지 않습니다.',
+      '이 쿠키를 원하지 않으면 브라우저 설정에서 쿠키 저장을 막을 수 있고, 막으면 방문과 가입 화면 열기, 학교 이메일 인증을 세지 않습니다. 다만 쿠키를 모두 막으면 로그인할 수 없습니다. 이미 저장된 이 쿠키만 지우는 것은 로그인에 영향을 주지 않으며, 지운 뒤 다시 방문하면 새로 저장될 수 있습니다.',
+    ]);
+    // The lists above name each text once, so the length also pins how often the repeated ones appear.
+    expect(afterTexts.length - beforeTexts.length).toBe(47);
+
+    // A published summary is final (LB-R6), so it names every changed line.
+    for (const item of [
+      '서비스 이용 통계',
+      '가입 경로',
+      '동의 없이 처리하는 항목',
+      '처리 정지',
+      '가입한 뒤 1년',
+      '탈퇴하면 바로 삭제',
+      '3년 보관',
+      '길어도 7일',
+      '__Host-entry-channel',
+      '거부 방법',
+      '판단 기준',
     ]) {
       expect(changeSummary, item).toContain(item);
     }
