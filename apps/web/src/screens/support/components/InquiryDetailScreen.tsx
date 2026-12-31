@@ -51,6 +51,7 @@ import {
 import { AppealDecisionNotice } from './AppealDecisionNotice';
 import { InquiryRows } from './InquiryRows';
 import { NewAnswerButton } from './NewAnswerButton';
+import { WithdrawalCancelPart, type WithdrawalCancel } from './WithdrawalCancelPart';
 
 /** Sending an answer: not sent, running, or failed (what was written stays). */
 export type ReplySubmit = 'idle' | 'pending' | 'failed';
@@ -77,7 +78,7 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 // about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
 // 2026-12-22). What the member was writing when the inquiry closed stays in its box, and the button carries it into a new
 // inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
-// off. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
+// off, and a withdrawal request can be taken back at the end of the page. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
 // stand beside it with this inquiry's row marked (Owner OUX-Q16). A long one opens at its last message (Owner 2026-12-30).
 export function InquiryDetailScreen({
   inquiry,
@@ -94,6 +95,7 @@ export function InquiryDetailScreen({
   mail = 'idle',
   focus = null,
   withdrawal,
+  cancel,
   onReply,
   onCarryOn,
   onMailChange,
@@ -122,6 +124,8 @@ export function InquiryDetailScreen({
   focus?: FocusRequest<InquiryFocusTarget> | null;
   /** Set for a withdrawal request, which goes on there once it is closed and not in a new inquiry. */
   withdrawal?: WithdrawalWay;
+  /** Set for an open withdrawal request, which the member can take back. */
+  cancel?: WithdrawalCancel;
   onReply?: (body: string) => void;
   /**
    * Goes on with what was being written in a new inquiry; none where no new one can take it (a measure takes one appeal, and
@@ -244,6 +248,7 @@ export function InquiryDetailScreen({
           {inquiry.value.status !== 'CLOSED' ? (
             <MailPart on={inquiry.value.emailReplyConsent} mail={mail} onChange={onMailChange} />
           ) : null}
+          {cancel ? <WithdrawalCancelPart cancel={cancel} /> : null}
         </>
       ) : null}
     </ActivityPage>

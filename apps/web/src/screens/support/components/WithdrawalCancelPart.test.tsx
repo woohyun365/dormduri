@@ -1,8 +1,13 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WithdrawalCancelPart } from './WithdrawalCancelPart';
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  // The window gives its history entry back after it closes (useBackDismiss); a case must not end before that.
+  await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
+  await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
+});
 
 const actions = () => ({ onAsk: vi.fn(), onConfirm: vi.fn(), onDismiss: vi.fn() });
 
