@@ -58,7 +58,7 @@ describe('console navigation (design guide ③)', () => {
       { label: '감사', items: [['감사 기록', '/audit']] },
       { label: '내 설정', items: [['내 보안 설정', '/security']] },
     ]);
-    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(21);
+    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(23);
   });
 
   it('shows member feedback with its own permission only', () => {
@@ -68,6 +68,22 @@ describe('console navigation (design guide ③)', () => {
     });
     expect(visibleNavigation(EVERY).map((group) => group.label)).not.toContain('서비스 개선');
     expect(locate('/insights/feedback')).toEqual({ group: '서비스 개선', page: '회원 의견' });
+  });
+
+  it('shows the product metrics and the promotion links with the permission to read the metrics only', () => {
+    expect(shape(visibleNavigation(['admin:metrics:read']))).toContainEqual({
+      label: '서비스 개선',
+      items: [
+        ['제품 분석', '/insights/metrics'],
+        ['홍보 링크', '/insights/links'],
+      ],
+    });
+    // Making a link without reading the metrics opens neither page.
+    expect(
+      shape(visibleNavigation(['admin:promotion-link:write', 'admin:feedback:read'])),
+    ).toContainEqual({ label: '서비스 개선', items: [['회원 의견', '/insights/feedback']] });
+    expect(locate('/insights/metrics')).toEqual({ group: '서비스 개선', page: '제품 분석' });
+    expect(locate('/insights/links')).toEqual({ group: '서비스 개선', page: '홍보 링크' });
   });
 
   it('shows the retained data group by its own permissions, the lookup to the officer alone', () => {
