@@ -216,6 +216,7 @@ wall 12.4분, job 분 115.5입니다.
 실행 줄의 앞은 나누기 전 `dev` commit `9293e886`의 run
 [52980673074](https://github.com/woohyun365/dormduri/actions/runs/52980673074), 뒤는 그 commit을 받은 이 변경의 run
 [52982810465](https://github.com/woohyun365/dormduri/actions/runs/52982810465)입니다. 목록 대조는 조각 하나를 빼거나 두 번 주면 실패합니다.
+그 뒤 받은 `dev`에서 회원 Web 브라우저 검사가 둘 늘어 지금 목록은 101 + 101 = 202개입니다.
 아래 표본 세 run의 수도 저마다 합쳐 돈 `dev` commit의 run과 같습니다(첫째는
 [52999932885](https://github.com/woohyun365/dormduri/actions/runs/52999932885), 둘째와 셋째는
 [53004254720](https://github.com/woohyun365/dormduri/actions/runs/53004254720)). 둘째부터는 `dev`에 test가 늘어 story 검사는 453개, API
