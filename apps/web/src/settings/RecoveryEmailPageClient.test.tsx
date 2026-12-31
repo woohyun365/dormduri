@@ -135,17 +135,22 @@ describe('RecoveryEmailPageClient', () => {
   it('asks for the consent before a first address is sent anywhere', async () => {
     const calls = await open({ [READ]: [none], [ASK]: [sent] });
     type(copy.label, NEW);
+    // Until the box is ticked the button is off, and only a screen reader is told why (Owner 2026-12-31).
+    const ask = screen.getByRole('button', { name: copy.request });
+    expect(ask).toHaveAttribute('aria-disabled', 'true');
+    expect(ask).toHaveAccessibleDescription(copy.consent.reason);
     press(copy.request);
 
-    expect(screen.getByRole('alert')).toHaveTextContent(copy.errors.consent);
     expect(consent()).toHaveFocus();
-    expect(consent()).toHaveAccessibleDescription(expect.stringContaining(copy.errors.consent));
+    expect(screen.getByText(copy.consent.reason)).toHaveClass('sr-only');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(calls).toHaveLength(1);
     act(() => field(copy.label).focus());
     press(copy.request);
     expect(consent()).toHaveFocus();
     fireEvent.click(consent());
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(ask).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByText(copy.consent.reason)).toBeNull();
     press(copy.request);
     await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel });
     await expectFocus(() => field(emailCodeCopy.codeLabel));

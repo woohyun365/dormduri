@@ -88,7 +88,7 @@
 
 ## 문구
 
-- 문구는 `model/arrivalCopy.ts`·`accountCopy.ts`(메뉴 이름과 돌아가기)·`passwordChangeCopy.ts`·`devicesCopy.ts`·`deleteCopy.ts`
+- 문구는 `model/arrivalCopy.ts`·`accountCopy.ts`(메뉴 이름)·`passwordChangeCopy.ts`·`devicesCopy.ts`·`deleteCopy.ts`
   상수이고 말투는 [fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)을 따릅니다.
   제목은 기능 하나가 아니라 서비스 전체를 말하고 설명은 기다려 달라는 한 줄입니다(Owner 2026-12-12). test와 story는 문구를 글자로
   되풀이하지 않고 이 상수를 가져옵니다.

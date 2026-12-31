@@ -13,11 +13,6 @@ export const secondaryButton = `${quietFace} min-h-target-primary rounded-panel 
 export const smallPrimaryButton =
   'inline-flex min-h-target-primary shrink-0 items-center justify-center rounded-panel bg-brand-solid px-5 text-body-sm font-semibold text-fg-on-brand focus-visible:focus-ring';
 
-// An action of a page that cannot be undone (asking to leave while restricted). A question over the screen has its own look
-// for it (tallDangerButton).
-export const dangerButton =
-  'inline-flex min-h-control w-full items-center justify-center gap-2 rounded-control bg-danger-solid px-4 text-body font-medium text-fg-on-danger focus-visible:focus-ring disabled:bg-stroke-subtle disabled:text-fg-quiet aria-disabled:bg-stroke-subtle aria-disabled:text-fg-quiet';
-
 // The taller looks of the member and auth pages, whose parts stand without boxes (Owner 2026-12-28): the page's one action,
 // one that cannot be undone, and a grey one for an action the page is not about (logging out) or the other answer beside
 // one of them. Their corners are one radius on every page (Owner 2026-12-30). A button that holds only while its own

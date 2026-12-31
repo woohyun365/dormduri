@@ -33,9 +33,9 @@ export type RecoveryEmailView =
       readonly consent: boolean;
       /** The address kept now, when the member is changing it: the consent given stands for the new one. */
       readonly replacing?: string;
-      /** The consent was not given; 'deleted' when a change needs it because the address being changed is gone. */
-      readonly consentMissing?: boolean | 'deleted';
-      /** Asked for each time the missing consent stops the request. */
+      /** The address being changed was deleted elsewhere, so the new one needs the consent of a first one. */
+      readonly goneMeanwhile?: boolean;
+      /** Asked for when the service wants the consent again. */
       readonly focus?: FocusRequest<'consent'> | null;
       /** The address was just deleted. */
       readonly deleted?: boolean;
@@ -57,7 +57,8 @@ export type RecoveryEmailView =
 // The optional recovery address (/settings/recovery-email, Owner 2026-12-16), in the settings' frame. Its own consent stands under
 // the field with what is kept, why and how long, and the code goes to the typed address so only an
 // address the member reads becomes the recovery address. A school address is refused: the school mail is the one that
-// may be lost. Once kept, the page shows the whole address with two ways on (Owner 2026-12-20): changing it asks for the
+// may be lost. The button of a first address is off until the consent is ticked, and no words on the screen say why (Owner
+// 2026-12-31): the reason is for a screen reader, and pressed then the button moves the focus to the box. Once kept, the page shows the whole address with two ways on (Owner 2026-12-20): changing it asks for the
 // new address under the old one, without the consent again (same item, purpose and period), sends the code there and
 // swaps the two only when the code is right; deleting it asks once in a window, and the page goes back to the empty
 // form. That it was kept, changed or deleted is told over the page (done/DoneWatch.tsx).
@@ -199,13 +200,17 @@ function RequestStep({
   const emailRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
   const consentRef = useRef<HTMLInputElement>(null);
-  const consentErrorId = useId();
+  const goneId = useId();
+  const reasonId = useId();
   useFocusRequest(view.code.focus, { email: emailRef, code: emailRef, notice: noticeRef });
   useFocusRequest(view.focus ?? null, { consent: consentRef });
   const { requesting, requestWaitSeconds } = view.code;
+  const consentLeft = !view.replacing && !view.consent;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!requesting) onRequestCode();
+    if (requesting) return;
+    if (consentLeft) consentRef.current?.focus();
+    else onRequestCode();
   };
   return (
     <form
@@ -253,24 +258,26 @@ function RequestStep({
             checked={view.consent}
             onChange={onConsentChange}
             disabled={requesting}
-            describedBy={view.consentMissing ? consentErrorId : undefined}
+            describedBy={view.goneMeanwhile ? goneId : undefined}
             inputRef={consentRef}
           />
-          {view.consentMissing ? (
-            <FormMessage id={consentErrorId}>
-              {view.consentMissing === 'deleted' ? copy.errors.deleted : copy.errors.consent}
-            </FormMessage>
-          ) : null}
+          {view.goneMeanwhile ? <FormMessage id={goneId}>{copy.errors.deleted}</FormMessage> : null}
         </div>
       )}
       <CodeNotice notice={view.code.notice} focusRef={noticeRef} />
       <button
         type="submit"
-        aria-disabled={requesting || requestWaitSeconds > 0 ? 'true' : undefined}
+        aria-disabled={requesting || requestWaitSeconds > 0 || consentLeft ? 'true' : undefined}
+        aria-describedby={consentLeft ? reasonId : undefined}
         className={tallPrimaryButton}
       >
         <WaitLabel label={copy.request} seconds={requestWaitSeconds} />
       </button>
+      {consentLeft ? (
+        <p id={reasonId} className="sr-only">
+          {copy.consent.reason}
+        </p>
+      ) : null}
       {view.replacing ? (
         <button
           type="button"
