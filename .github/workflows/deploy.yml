@@ -25,6 +25,7 @@ on:
       - packages/account/data-access/**
       - packages/notifications/contract/**
       - packages/notifications/data-access/**
+      - packages/product-metrics/contract/**
       - packages/retention/data-access/**
       - packages/safety/contract/**
       - packages/safety/util/**
