@@ -12,7 +12,7 @@ import {
   type RetentionRequestCreate,
   type RetentionTarget,
 } from '@repo/shared/backoffice';
-import { shownStatus } from '#operator/access-control/approval/approval-requests.service.js';
+import { shownStatus } from '#operator/access-control/approval/approval-policy.js';
 import type { AuditMetadata } from '#operator/audit/admin-audit-writer.js';
 import { HOUR_MS } from '#platform/time/clock.js';
 

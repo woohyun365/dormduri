@@ -7,7 +7,7 @@ import {
   type RetentionHoldListQuery,
   type RetentionHoldListResponse,
 } from '@repo/shared/backoffice';
-import { shownStatus } from '#operator/access-control/approval/approval-requests.service.js';
+import { shownStatus } from '#operator/access-control/approval/approval-policy.js';
 import type {
   BackofficeDisclosurePrisma,
   BackofficeRuntimePrisma,

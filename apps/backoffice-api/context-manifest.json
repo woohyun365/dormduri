@@ -21,7 +21,7 @@
         "audit/target-view-audit.ts",
         "access-control/permissions.ts",
         "access-control/approval/approval-policy.ts",
-        "access-control/approval/approval-requests.service.ts",
+        "access-control/approval/approval-request-flow.ts",
         "access-control/roles/access-roles.module.ts",
         "access-control/roles/role-assignment.store.ts",
         "admin-identity/session/session-policy.ts"
