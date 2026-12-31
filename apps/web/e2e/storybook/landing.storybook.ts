@@ -91,3 +91,88 @@ test.describe('Landing revision band', () => {
     expect(await weightOf(privacy)).toBeGreaterThan(await weightOf(terms));
   });
 });
+
+// The three steps lie on one another on their pinned stage: wherever the scroll stops and however it gets there, one
+// step at most is on the screen (Owner 2026-12-31).
+test.describe('Landing steps', () => {
+  test('shows one step at a time at every stop, in quick passes and back', async ({ page }) => {
+    await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
+    await expect(page.locator('body')).toHaveClass(/sb-show-main/);
+    await expect(page.locator('[data-film-step]')).toHaveCount(3);
+
+    // Around the two borders, then back: how far the stage has run, and the step that is there.
+    const stops = [
+      [0.2, 0],
+      [0.37, 0],
+      [0.39, 0],
+      [0.4, 0],
+      [0.41, 1],
+      [0.43, 1],
+      [0.67, 1],
+      [0.69, 1],
+      [0.7, 2],
+      [0.72, 2],
+      [1, 2],
+      [0.69, 1],
+      [0.4, 0],
+    ] as const;
+    const seen = await page.evaluate(async (places) => {
+      const part = document.querySelector<HTMLElement>('[data-film="steps"]')!;
+      const stage = part.querySelector<HTMLElement>('[data-film-stage]')!;
+      const steps = [...part.querySelectorAll('[data-film-step]')].map((step) => [
+        ...step.querySelectorAll('.film-words, .film-phones'),
+      ]);
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const go = (run: number) =>
+        window.scrollTo({
+          top:
+            part.getBoundingClientRect().top +
+            window.scrollY +
+            run * (part.clientHeight - stage.clientHeight),
+          behavior: 'instant',
+        });
+      const shown = () =>
+        steps.map((parts) => parts.map((element) => Number(getComputedStyle(element).opacity)));
+      const alone = (there: number) =>
+        shown().every((parts, step) => parts.every((value) => value === (step === there ? 1 : 0)));
+      const settle = async (there: number) => {
+        const until = performance.now() + 1500;
+        while (performance.now() < until && !alone(there)) await sleep(20);
+      };
+      const count = () => shown().filter((parts) => parts.some((value) => value > 0.01)).length;
+
+      go(0.2);
+      await sleep(1000);
+      let running = true;
+      let together = 0;
+      const sample = () => {
+        if (count() > 1) together += 1;
+        if (running) requestAnimationFrame(sample);
+      };
+      sample();
+      const stops: { run: number; opacities: number[][] }[] = [];
+      for (const [run, there] of places) {
+        go(run);
+        await settle(there);
+        stops.push({ run, opacities: shown() });
+      }
+      for (const wait of [16, 60, 130]) {
+        for (const run of [0.2, 0.55, 0.9, 0.2, 0.9, 0.55, 0.39, 0.42, 0.39]) {
+          go(run);
+          await sleep(wait);
+        }
+      }
+      running = false;
+      return { pinned: getComputedStyle(stage).position, stops, together };
+    }, stops);
+
+    expect(seen.pinned).toBe('sticky');
+    expect(seen.stops).toEqual(
+      stops.map(([run, there]) => ({
+        run,
+        opacities: [0, 1, 2].map((step) => (step === there ? [1, 1] : [0, 0])),
+      })),
+    );
+    expect(seen.together).toBe(0);
+  });
+});
