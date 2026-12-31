@@ -5,7 +5,7 @@
 
 /** OA-R3: a session without a request ends after this long. */
 export const OPERATOR_SESSION_IDLE_MINUTES = 15;
-/** OA-R4: a session ends this long after the login, whatever is done in it. */
+/** OA-R3: a session ends this long after the login, whatever is done in it. */
 export const OPERATOR_SESSION_MAX_HOURS = 8;
 /** OA-R10: an invitation or bootstrap code is used once within this long. */
 export const OPERATOR_INVITATION_MINUTES = 15;

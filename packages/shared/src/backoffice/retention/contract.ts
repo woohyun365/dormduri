@@ -96,7 +96,7 @@ export const RETENTION_REQUEST_MAX_TARGETS = 1000;
 /** How long after its approval a disclosure request can be opened, once (OA-R11). */
 export const RETENTION_DISCLOSURE_WINDOW_HOURS = 24;
 
-/** A hold that is not a legal hold ends within this many years of its request (OA-R11). */
+/** A hold that is not a legal hold ends within this many years of its request (docs/policies/data-retention.md). */
 export const RETENTION_HOLD_MAX_YEARS = 3;
 /** A hold with no end or a later one is reviewed again this many years after its decision. */
 export const RETENTION_HOLD_REVIEW_YEARS = 1;
