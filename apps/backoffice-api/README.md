@@ -585,6 +585,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 건수: `GET /member-feedback`(`admin:feedback:read`, owner와 `SUPPORT_OPERATOR`). 글이 있는지도 담지 않는다.
 - 글: `GET /member-feedback/notes`와 `POST /member-feedback/notes/:noteId/delete`(`admin:feedback:note-review`, owner만, `OA-R9`). 건수가 보이는 기간의 글만 주고, 늘어놓는 차례는 무작위
   id의 차례다. 지우기는 글과 감사 행 `MEMBER_FEEDBACK_NOTE_DELETE`를 transaction 하나에서 쓰고, metadata는 그 글의 기간뿐이다. 이미 없는 글은 `not_found`이고 감사가 남지 않는다.
+- 글 목록에는 쪽 나누기와 상한이 없다. 탈퇴하면서 그 이유를 고르고 글까지 쓴 것만 200자 안에서 1년 동안 두므로 수가 적고, 소유자가 한 기간의 글을 모두 훑어 지울 것을 찾는다.
 - 둘 다 회원을 가리키는 값이 없어 열람 감사가 없다(`OA-R12`). 글은 log에 담지 않는다.
 - 순수 함수 `summarizeFeedback`(`feedback-periods.ts`)만 저장된 건수를 응답으로 바꾼다. 규칙은 설문과 무관하고, 기준 수는 계약(`@repo/shared/backoffice`)의 상수다.
   - 한국 날짜로 마지막 날이 지난 기간만 보인다. 합이 10건 미만이거나 아직 끝나지 않은 기간에 답이 있으면 수 없이 `collecting`만 켠다.

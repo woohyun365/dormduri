@@ -134,7 +134,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   기록의 요청 IP·browser hash(`requestIpHash`·`userAgentHash`)·session·metadata와 학업 변경 기록의 단과대·출생 연도 열은 열지 않는다.
   Prisma는 고르지 않아도 행 `id`를 함께 읽으므로 `id`도 넣는다. `UserDisplayIdentity.updatedAt`은 닉네임 재검사가 닉네임이 바뀌었는지 볼 때 쓴다.
   다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`는 두 계정 id와 보관 끝 열만 읽고 이메일 hash는 열지 않는다. 회원 의견의 기간과 건수(`MemberFeedbackPeriod`·`MemberFeedbackCount`)는
-  회원을 가리키지 않아 SELECT를 받는다. 회원 의견 글(`MemberFeedbackNote`)은 SELECT와, 소유자가 한 건씩 지울 때 쓰는 DELETE를 받는다. 제품 분석 합계 셋도 같다. 회원마다 있는 가입 경로 `SignupAttribution`은 권한이 없다.
+  회원을 가리키지 않아 SELECT를 받는다. 제품 분석 합계 셋도 같다. 회원 의견 글(`MemberFeedbackNote`)은 SELECT와, 소유자가 한 건씩 지울 때 쓰는 DELETE를 받는다. 회원마다 있는 가입 경로 `SignupAttribution`은 권한이 없다.
 - `backoffice_runtime`의 홍보 링크 권한: `PromotionLink`는 SELECT·INSERT와 끝낸 때(`endedAt`)의 UPDATE다. 지우지 않으므로 DELETE는 없다.
   지난 시즌의 같은 주를 맞추는 데 쓰는 `Season`의 `campusCode`·`semester`·`matchingStartDate`도 SELECT를 받는다.
 - `backoffice_runtime`의 회원 접속 끝내기 권한: `AuthSession`은 끝나지 않은 session을 고르는 열(`id`·`userId`·`revokedAt`·`expiresAt`)의 SELECT와
@@ -160,7 +160,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   `UserDisplayIdentityNicknameChangeEvent`의 SELECT·INSERT(고치거나 지우지 못함), `SeasonParticipantProfile`·`SeasonParticipantProfileHistory`의 닉네임 사본 두 열과
   `SeasonMatchHistoryEntry`의 상대 닉네임 사본 UPDATE다. 매칭 이력은 id·상대 참여 id·상대 닉네임만 SELECT하고 점수와 생활 습관 사본은 열지 않는다.
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,
-  쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table 밖 DELETE(지우기는 `retention_worker`)와
+  쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table과 회원 의견 글(`MemberFeedbackNote`) 밖 DELETE(지우기는 `retention_worker`)와
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.
   RRPD table과 secret class 열에는 두 role 모두 권한이 없고(백오피스의 RRPD 열람은 `retention_disclosure` 연결만), `backoffice_retention`은 관리자 table 밖
   권한이 없다.
