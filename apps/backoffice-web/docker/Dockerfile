@@ -23,6 +23,7 @@ COPY packages/legal/contract/package.json packages/legal/contract/package.json
 COPY packages/legal/util/package.json packages/legal/util/package.json
 COPY packages/profile/contract/package.json packages/profile/contract/package.json
 COPY packages/account/contract/package.json packages/account/contract/package.json
+COPY packages/product-metrics/contract/package.json packages/product-metrics/contract/package.json
 COPY packages/safety/contract/package.json packages/safety/contract/package.json
 COPY packages/safety/util/package.json packages/safety/util/package.json
 COPY packages/shared/package.json packages/shared/package.json
@@ -39,6 +40,7 @@ COPY packages/legal/contract packages/legal/contract
 COPY packages/legal/util packages/legal/util
 COPY packages/profile/contract packages/profile/contract
 COPY packages/account/contract packages/account/contract
+COPY packages/product-metrics/contract packages/product-metrics/contract
 COPY packages/safety/contract packages/safety/contract
 COPY packages/safety/util packages/safety/util
 COPY packages/shared packages/shared
@@ -48,6 +50,7 @@ RUN pnpm --dir apps/backoffice-web exec tsc -p ../../packages/legal/contract/tsc
 RUN pnpm --dir apps/backoffice-web exec tsc -p ../../packages/legal/util/tsconfig.json
 RUN pnpm --dir apps/backoffice-web exec tsc -p ../../packages/profile/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-web exec tsc -p ../../packages/account/contract/tsconfig.json
+RUN pnpm --dir apps/backoffice-web exec tsc -p ../../packages/product-metrics/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-web exec tsc -p ../../packages/safety/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-web exec tsc -p ../../packages/safety/util/tsconfig.json
 RUN pnpm --dir apps/backoffice-web exec tsc -p ../../packages/shared/tsconfig.json

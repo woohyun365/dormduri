@@ -10,6 +10,7 @@ import {
   reviewDismissed,
   termSaved,
 } from '@/ui/__stories__/moderation-fixtures';
+import { endedLink, posterLink } from '@/ui/__stories__/product-metrics-fixtures';
 import { earlierAccounts, memberMeasures, warned } from '@/ui/__stories__/report-fixtures';
 import { ticketAppeal } from '@/ui/__stories__/support-fixtures';
 import { codeMail, member } from '@/ui/__stories__/user-fixtures';
@@ -484,6 +485,22 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstream: `/faq/articles/${ID}/publication`,
     body: { published: true, expectedUpdatedAt: NOW },
     upstreamBody: { article: { ...FAQ_ARTICLE, published: true } },
+  },
+  'promotion-links': {
+    access: 'session',
+    upstream: '/promotion-links',
+    body: {
+      name: posterLink.name,
+      channel: posterLink.channel,
+      page: posterLink.page,
+      tags: posterLink.tags,
+    },
+    upstreamBody: { link: posterLink },
+  },
+  'promotion-links/[linkId]/end': {
+    access: 'session',
+    upstream: `/promotion-links/${ID}/end`,
+    upstreamBody: { link: endedLink },
   },
   'support/tickets/[ticketId]/replies': {
     access: 'session',

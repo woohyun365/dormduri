@@ -1,6 +1,5 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
 import {
   Bar,
   BarChart,
@@ -11,6 +10,7 @@ import {
   YAxis,
   type TooltipContentProps,
 } from 'recharts';
+import { useInBrowser } from './useInBrowser';
 
 export type BarSeries = {
   readonly key: string;
@@ -22,15 +22,6 @@ export type BarSeries = {
 
 /** One day: its date and one count per series key. */
 export type DailyRow = { readonly date: string } & Readonly<Record<string, number | string>>;
-
-const never = () => () => undefined;
-/** The server's HTML has no chart: its inline sizes would break the page's content security policy. */
-const useInBrowser = () =>
-  useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
-  );
 
 /** `2026-12-23` as `12-23`: the period above the chart says the year. */
 const shortDay = (date: string) => date.slice(5);
