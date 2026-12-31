@@ -8,6 +8,7 @@ import {
   type LegalRequestKind,
   type LegalVersionState,
   type LegalWithdrawalRefusal,
+  type NoticeStage,
   type OperationsReportRiskTier,
   type RetainedIdentityItem,
   type RetainedVaultObjectTarget,
@@ -26,7 +27,6 @@ import type {
   SupportTicketCategory,
   SupportTicketStatus,
 } from '@repo/shared/support';
-import type { NoticeStage } from './notice-stage';
 
 export const ROLE_LABELS: Record<BackofficeRole, string> = {
   OWNER: '소유자(owner)',

@@ -18,6 +18,7 @@ import type {
 } from '@repo/profile-contract';
 import type { SeasonContextValue } from '@/main/contexts/SeasonContext';
 import type { UserProfile } from '@/main/model/profile';
+import { formatRoommateSearchAgeBandLabel } from '../../model/filters/roommateSearchFilterCopy';
 import { ROOMMATE_STORY_AGE_BAND_CODES } from './roommateStoryTypes';
 
 export const ISO_NOW = '2026-07-06T03:00:00.000Z';
@@ -189,7 +190,7 @@ export function createRoommateStoryAgeBandOptions(seasonContext: SeasonContextVa
 
   return ROOMMATE_STORY_AGE_BAND_CODES.map((value) => ({
     code: value,
-    label: formatRoommateStoryAgeBandLabel(value, seasonReferenceYear),
+    label: formatRoommateSearchAgeBandLabel(value, seasonReferenceYear),
   }));
 }
 
@@ -201,22 +202,6 @@ export function parseRoommateStorySeasonYear(value: string): number | null {
 
   const parsed = Number(match[1]);
   return Number.isInteger(parsed) ? parsed : null;
-}
-
-export function formatRoommateStoryAgeBandLabel(
-  value: (typeof ROOMMATE_STORY_AGE_BAND_CODES)[number],
-  seasonReferenceYear: number | null,
-): string {
-  const ageLabel = value === '25_PLUS' ? '25세 이상' : `${value}세`;
-  if (!seasonReferenceYear) {
-    return ageLabel;
-  }
-
-  if (value === '25_PLUS') {
-    return `${ageLabel} (${seasonReferenceYear - 25 + 1}년생 이하)`;
-  }
-
-  return `${ageLabel} (${seasonReferenceYear - Number(value) + 1}년생)`;
 }
 
 export function createManifest(

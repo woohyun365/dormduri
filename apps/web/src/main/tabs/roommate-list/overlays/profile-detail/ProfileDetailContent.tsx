@@ -1,4 +1,5 @@
 import { History, RefreshCw } from 'lucide-react';
+import { publicProfileUnavailableMessages } from '@/main/model/profileUnavailableCopy';
 import { ProfileHeroSection } from './ProfileHeroSection';
 import { ProfileCompatibilitySection } from './ProfileCompatibilitySection';
 import { ActionSummary, type PendingMatchRequestDirectActions } from './ProfileActionSummary';
@@ -92,7 +93,7 @@ export function TombstoneDetailContent({
         {pastHistory ? '과거 상대 프로필을 확인할 수 없어요.' : '상대가 시즌 참여를 철회했어요.'}
       </h2>
       <p className="mt-3 text-sm leading-6 text-(--knu-text-secondary)">
-        {profile.tombstone.message}
+        {publicProfileUnavailableMessages[profile.tombstone.reason]}
       </p>
       {onRefreshList ? (
         <>
