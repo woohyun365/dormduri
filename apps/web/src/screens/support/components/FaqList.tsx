@@ -9,7 +9,7 @@ const mark = 'w-4 shrink-0 font-bold';
 
 // Questions that open in place (details/summary, as the Landing FAQ), without lines or boxes: the mark before a question
 // takes the brand color while it is open. The question of an address (Owner OUX-Q28) starts open and is brought into view
-// once. `onOpen` hears each question the reader opens, so the way to write can name the last one.
+// once, without sliding there. `onOpen` hears each question the reader opens, so the way to write can name the last one.
 export function FaqList({
   items,
   openId = null,
@@ -21,7 +21,7 @@ export function FaqList({
 }) {
   const openRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    openRef.current?.scrollIntoView({ block: 'start' });
+    openRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [openId]);
   return (
     <div className="flex flex-col">

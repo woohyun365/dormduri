@@ -4,7 +4,7 @@ import { MatchingTabView } from '../MatchingTab';
 import { matchingSeasonStory, matchingSystemStates } from './matching-season-story-fixtures';
 
 const meta = {
-  title: 'Main/MatchingTab/System',
+  title: 'Old/Main/MatchingTab/System',
   component: MatchingTabView,
   parameters: {
     docs: {

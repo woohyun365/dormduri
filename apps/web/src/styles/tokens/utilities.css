@@ -643,6 +643,13 @@
     }
   }
 
+  /* And over the words that stand on that action. */
+  body:has([data-bottom-action='note']) & {
+    @media (width < 48rem) and (height >= 37.5rem) {
+      bottom: 11rem;
+    }
+  }
+
   /* Beside a picture panel, in the middle of the form's column, unless it would cover the column's last line there. */
   body:has([data-notice-column]) &:not([data-tight]) {
     @media (width >= 64rem) {

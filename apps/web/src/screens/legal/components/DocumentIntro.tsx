@@ -6,7 +6,7 @@ import {
   type LegalDocumentView,
 } from '../model/legalDocumentModel';
 import { legalScreenCopy } from '../model/legalScreenCopy';
-import { DocumentTools } from './DocumentInfoBand';
+import { DocumentTools } from './DocumentTools';
 import { HeadingLink } from './HeadingLink';
 import { LegalTitle } from './LegalTitle';
 

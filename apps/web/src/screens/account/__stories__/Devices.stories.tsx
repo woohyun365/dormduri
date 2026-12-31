@@ -65,7 +65,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "로그인한 기기(`/account/devices`). 이 기기를 먼저, 다른 기기는 마지막 사용 순으로 두고 종류와 한국 시간 마지막 사용을 적습니다. 다른 기기는 그 행의 단추를 누르면 화면 가운데 창에서 묻고(취소·빨간 로그아웃) 로그아웃합니다. 이 기기는 로그아웃으로 끝내므로 단추가 없습니다. 다른 기기가 있으면 목록 아래 '다른 기기 모두 로그아웃'이 있고, 같은 창으로 몇 대인지 물은 뒤 한 번에 끝냅니다. 끝났다는 말은 화면 위 알약(UI/Feedback)이 하고, 끝낼 기기가 없었거나 실패한 결과만 목록 위에 남습니다.",
+          "로그인한 기기(`/account/devices`). 이 기기를 먼저, 다른 기기는 마지막 사용 순으로 두고 종류와 한국 시간 마지막 사용을 적습니다. 다른 기기는 그 행의 단추를 누르면 화면 가운데 창에서 묻고(취소·빨간 로그아웃) 로그아웃합니다. 이 기기는 로그아웃으로 끝내므로 단추가 없습니다. 다른 기기가 있으면 목록 아래 '다른 기기 모두 로그아웃'이 있고, 같은 창으로 몇 대인지 물은 뒤 한 번에 끝냅니다. 끝났다는 말은 화면 위 알약(UI/Feedback)이 하고, 끝낼 기기가 없었다는 말만 목록 위에 남습니다. 실패하면 이유가 누른 줄 아래에, 모두 로그아웃은 그 단추 바로 위에 섭니다.",
       },
     },
   },
@@ -110,7 +110,14 @@ export const Gone: Story = {
     notice: { kind: 'gone' },
   },
 };
-export const Failed: Story = { name: '로그아웃 실패', args: { notice: { kind: 'failed' } } };
+export const Failed: Story = {
+  name: '로그아웃 실패',
+  args: { notice: { kind: 'failed', id: '00000000-0000-4000-8000-000000000002' } },
+};
+export const OthersFailed: Story = {
+  name: '모두 로그아웃 실패',
+  args: { notice: { kind: 'network' } },
+};
 export const OnlyThis: Story = {
   name: '이 기기만',
   args: { list: { status: 'ready', devices: devices.slice(0, 1) } },

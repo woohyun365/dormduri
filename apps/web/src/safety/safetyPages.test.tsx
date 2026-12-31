@@ -424,6 +424,17 @@ describe('the block list', () => {
     },
   );
 
+  it('says a failure under the row that was pressed, not over the list', async () => {
+    stubBff({
+      [LIST]: [blocks([block('a'), block('b')])],
+      [unblockCall('b')]: [refused(500, 'INTERNAL')],
+    });
+    render(<BlocksPageClient />);
+    await askFor('회원 b');
+    const reason = await screen.findByRole('alert');
+    expect(reason.closest('li')).toBe((await row('회원 b')).closest('li'));
+  });
+
   it('runs one unblocking at a time', async () => {
     const running = Promise.withResolvers<ReturnType<typeof unblocked>>();
     const calls = stubBff({

@@ -6,7 +6,7 @@ import { BottomAction } from '@/screens/ui/frame';
 export function ValueSkeleton({ label }: { label: string }) {
   return (
     <Skeleton>
-      <AuthValue look="row" label={<WordsBar of={label} />} value={<Bar className="w-32" />} />
+      <AuthValue label={<WordsBar of={label} />} value={<Bar className="w-32" />} />
     </Skeleton>
   );
 }

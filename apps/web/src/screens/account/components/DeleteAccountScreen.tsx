@@ -177,7 +177,6 @@ export function DeleteAccountScreen({
                 result={result}
                 copy={deleteResultCopy}
                 focusRef={resultRef}
-                look="note"
               />
             ) : null}
             <button

@@ -68,7 +68,10 @@ export default function NicknamePageClient() {
         setCheck(outcome);
         askFocus('nickname');
       }
-    } else if (!answer || !sendAway(answer)) setCheck({ status: 'failed' });
+    } else if (!answer || !sendAway(answer)) {
+      setCheck({ status: 'failed' });
+      askFocus('result');
+    }
   }
 
   async function handleConfirm() {

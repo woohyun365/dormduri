@@ -24,7 +24,7 @@ export const deleteCopy = {
     rejoin: withdrawalNotices.rejoin,
   },
   seasonBlocked: {
-    title: '시즌 참여 중에는 탈퇴할 수 없습니다.',
+    title: '시즌 참여 중에는 탈퇴할 수 없어요',
     detail:
       '시즌 참여를 철회할 수 있는지 먼저 확인하고, 철회할 수 없으면 시즌이 끝난 뒤 탈퇴해 주세요.',
   },
@@ -76,6 +76,6 @@ export const deleteCopy = {
 export const deleteResultCopy = {
   network: { title: '탈퇴하지 못했어요', detail: requestCopy.network },
   server: { title: '탈퇴하지 못했어요', detail: requestCopy.retryLater },
-  capacity: { title: '탈퇴가 잠시 지연되고 있어요.', detail: requestCopy.retryLater },
-  throttled: { title: '탈퇴 요청이 반복되어 잠시 제한됐어요.', detail: null },
+  capacity: { title: '탈퇴가 잠시 지연되고 있어요', detail: requestCopy.retryLater },
+  throttled: { title: '탈퇴 요청이 반복되어 잠시 제한됐어요', detail: null },
 } as const;

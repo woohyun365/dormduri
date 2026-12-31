@@ -3,7 +3,7 @@ import { ChatTabStorySurface, createChatStory } from './chat-story-renderer';
 import { chatStoryScenarios } from './chat-story-scenarios';
 
 const meta = {
-  title: 'Main/ChatTab/Post Match/Threads',
+  title: 'Old/Main/ChatTab/Post Match/Threads',
   component: ChatTabStorySurface,
 } satisfies Meta<typeof ChatTabStorySurface>;
 

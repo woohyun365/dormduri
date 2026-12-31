@@ -20,7 +20,7 @@ export const recordsCopy = {
   description: '조치에 동의하지 않으면 이의를 신청할 수 있습니다.',
   activeMeasures: '진행 중인 조치',
   openReports: '처리 중인 신고',
-  nothingOpen: '진행 중인 조치나 처리 중인 신고가 없어요.',
+  nothingOpen: '진행 중인 조치나 처리 중인 신고가 없어요',
   ended: '지난 기록',
   noSeason: '시즌 밖',
   seasonCounts: (reports: number, measures: number) =>

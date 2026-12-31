@@ -57,14 +57,15 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
+    const response = toSafeUpstreamError(error);
     measurement.complete({
       outcome:
         error instanceof LegalDocumentsBundleFetchError &&
         error.code === 'LEGAL_DOCUMENT_BUNDLE_UPSTREAM_INVALID'
           ? 'invalid_response'
           : 'upstream_error',
-      status: error instanceof LegalDocumentsBundleFetchError ? 502 : 503,
+      status: response.status,
     });
-    return toSafeUpstreamError(error);
+    return response;
   }
 }

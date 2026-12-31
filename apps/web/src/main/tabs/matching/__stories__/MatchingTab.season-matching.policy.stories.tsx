@@ -5,7 +5,7 @@ import { offSeasonHistoryContent } from './matching-off-season-story-support';
 import { createSeasonMatchingCurrent, matchingSeasonStory } from './matching-season-story-fixtures';
 
 const meta = {
-  title: 'Main/MatchingTab/Season Matching/Policy',
+  title: 'Old/Main/MatchingTab/Season Matching/Policy',
   component: MatchingTabView,
   parameters: {
     docs: {

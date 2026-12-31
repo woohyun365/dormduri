@@ -45,7 +45,7 @@ export function Callout({
   /** `alert` for a result the member has to act on now, `status` for one that can wait. */
   role?: 'alert' | 'status';
   id?: string;
-  /** Lets the screen move focus to the box (the result of a submit); it stays out of the Tab order. */
+  /** Lets the screen move focus to the box; it stays out of the Tab order. */
   focusRef?: Ref<HTMLDivElement>;
 }) {
   const { box, icon: Icon, iconTone } = look[tone];
@@ -67,7 +67,7 @@ export function Callout({
   );
 }
 
-/** A form-level result the member has to act on (a failed login, a locked account, a failed load). */
+/** A read that failed beside what the page still shows (feedback/LoadFailure.tsx). */
 export function FormMessage({
   children,
   detail,

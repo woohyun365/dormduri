@@ -7,7 +7,7 @@ import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { signupEmailCopy } from '../../model/signupCopy';
 import { newPasswordCopy, newPasswordResultCopy } from '../../model/passwordResetCopy';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
-import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
+import { useArrivalTitle, useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import { AccountNameField } from '../AccountNameField';
@@ -46,12 +46,14 @@ export function NewPasswordStep({
   const titleRef = useArrivalTitle(arrived, passwordRef);
   const passwordConfirmRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   useFocusRequest(focus, {
     password: passwordRef,
     passwordConfirm: passwordConfirmRef,
     result: resultRef,
   });
   const resultId = useId();
+  useFocusAfterResult(result !== null, submitting, submitRef);
   const holding = submitting || (result !== null && result.waitSeconds > 0);
 
   return (
@@ -100,6 +102,7 @@ export function NewPasswordStep({
             />
           ) : null}
           <button
+            ref={submitRef}
             type="submit"
             aria-disabled={holding ? 'true' : undefined}
             aria-describedby={result ? resultId : undefined}

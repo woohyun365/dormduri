@@ -10,7 +10,7 @@ const seasonOpenState = {
 } as const;
 
 const meta = {
-  title: 'Main/MatchingTab/Season Open/History',
+  title: 'Old/Main/MatchingTab/Season Open/History',
   component: MatchingTabView,
   parameters: {
     docs: {

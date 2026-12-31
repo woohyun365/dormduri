@@ -82,6 +82,7 @@ export function NoticeDetailScreen({
       </LoadStatus>
       {notice.status === 'missing' ? (
         <EmptyState
+          picture="document"
           title={copy.missing.title}
           description={copy.missing.detail}
           action={

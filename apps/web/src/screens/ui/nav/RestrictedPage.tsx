@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { quietButton } from '../controls/buttons';
-import { FormMessage, type AuthPalette } from '../form';
+import { ResultNote, type AuthPalette } from '../form';
 import { ServicePage, type PageBack, type ServicePageLayout } from '../frame/ServicePage';
 import { restrictedPageCopy as copy } from '../model/restrictedPageCopy';
 import { servicePaths } from '../model/servicePaths';
@@ -45,7 +45,13 @@ export function restrictedFrame(bar: RestrictedBar) {
 export function LogoutProgress({ logout }: Pick<RestrictedBar, 'logout'>) {
   return (
     <>
-      {logout === 'failed' ? <FormMessage>{copy.logoutFailed}</FormMessage> : null}
+      {logout === 'failed' ? (
+        <ResultNote
+          tone="danger"
+          title={copy.logoutFailed.title}
+          detail={copy.logoutFailed.detail}
+        />
+      ) : null}
       <p role="status" className="sr-only">
         {logout === 'pending' ? copy.loggingOut : ''}
       </p>

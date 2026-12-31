@@ -11,7 +11,7 @@ import {
   submitUnlessLocked,
   type EmailCodeFormHandlers,
 } from '@/screens/ui/form/EmailCodeForm';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
@@ -71,8 +71,10 @@ export function EmailRequestForm({
 }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   useFocusRequest(code.focus, { email: emailRef, code: emailRef, notice: noticeRef });
   const pending = code.requesting || locked;
+  useFocusAfterResult(code.notice !== null, pending, submitRef);
   const holding = pending || code.requestWaitSeconds > 0;
 
   return (
@@ -108,6 +110,7 @@ export function EmailRequestForm({
       <div {...questionAction}>
         <CodeNotice notice={code.notice} focusRef={noticeRef} />
         <button
+          ref={submitRef}
           type="submit"
           aria-disabled={holding ? 'true' : undefined}
           className={tallPrimaryButton}
@@ -157,8 +160,10 @@ export function CodeQuestion({
   const id = useId();
   const codeRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   useFocusRequest(code.focus, { email: codeRef, code: codeRef, notice: noticeRef });
   const pending = code.requesting || code.verifying || locked;
+  useFocusAfterResult(code.notice !== null, pending, submitRef);
   const resendHolds = pending || code.requestWaitSeconds > 0;
   const verifyHolds = pending || code.exhausted || code.verifyWaitSeconds > 0;
   const waits = code.requestWaitSeconds > 0;
@@ -228,6 +233,7 @@ export function CodeQuestion({
         <div {...questionAction}>
           <CodeNotice notice={code.notice} focusRef={noticeRef} />
           <button
+            ref={submitRef}
             type="submit"
             aria-disabled={verifyHolds ? 'true' : undefined}
             className={tallPrimaryButton}
