@@ -15,6 +15,7 @@ import {
   MetricsTokenGuard,
 } from '#platform/observability/metrics.controller.js';
 import { PlatformModule, type PlatformOptions } from '#platform/platform.module.js';
+import { ProductMetricsModule } from '#engagement/product-metrics/product-metrics.module.js';
 import { ReportsModule } from '#safety/reports/reports.module.js';
 import { RetentionModule } from '#compliance/retention/retention.module.js';
 import { SanctionsModule } from '#safety/sanctions/sanctions.module.js';
@@ -38,6 +39,7 @@ export class BackofficeAppModule {
         ModerationModule,
         NoticesModule,
         OperationsModule,
+        ProductMetricsModule,
         ReportsModule,
         RetentionModule,
         SanctionsModule,

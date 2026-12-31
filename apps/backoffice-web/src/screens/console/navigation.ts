@@ -96,9 +96,21 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     label: '서비스 개선',
     items: [
       {
+        href: '/insights/metrics',
+        label: '제품 분석',
+        icon: 'chart',
+        anyOf: ['admin:metrics:read'],
+      },
+      {
+        href: '/insights/links',
+        label: '홍보 링크',
+        icon: 'flag',
+        anyOf: ['admin:metrics:read'],
+      },
+      {
         href: '/insights/feedback',
         label: '회원 의견',
-        icon: 'chart',
+        icon: 'feedback',
         anyOf: ['admin:feedback:read'],
       },
     ],

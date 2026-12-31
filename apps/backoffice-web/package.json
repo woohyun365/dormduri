@@ -14,7 +14,7 @@
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "test": "pnpm run ci:prepare && pnpm run ci:test",
     "e2e": "pnpm run ci:prepare && pnpm run ci:build && pnpm run ci:e2e",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/account-contract --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/product-metrics-contract --filter @repo/account-contract --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/shared build",
     "ci:build": "next build",
     "ci:lint": "eslint",
     "ci:test": "vitest run",
@@ -28,6 +28,7 @@
   "dependencies": {
     "@repo/legal-contract": "workspace:*",
     "@repo/legal-util": "workspace:*",
+    "@repo/product-metrics-contract": "workspace:*",
     "@repo/safety-util": "workspace:*",
     "@repo/shared": "workspace:*",
     "@simplewebauthn/browser": "^14.0.0",
@@ -36,6 +37,7 @@
     "react-dom": "catalog:",
     "react-is": "19.3.1",
     "recharts": "^3.11.3",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
