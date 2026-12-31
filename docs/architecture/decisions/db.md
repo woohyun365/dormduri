@@ -1,8 +1,8 @@
 # DB 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-06
-**확인 근거**: [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(migration-seed-compatibility의 `db.migration.change-strategy`·`db.migration.rollback-path`, integrity-retention-lifecycle의 `db.integrity.role-separation`·`db.integrity.retention-execution`과 pack 밖 결정의 Owner 확인 날짜), [#862의 사람 조회 `RetentionCase.id` 결정 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6715462160)(`db.integrity.role-separation`, 2026-11-08), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`db.integrity.role-separation`의 pool 처분·readiness 열, `db.integrity.recovery-target`의 RPO 10분, 2026-11-09·10), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(`db.integrity.role-separation`의 `backoffice_retention`, `db.integrity.retention-execution`의 관리자 기록 정리 위치, `db.integrity.audit-tables`의 관리자 감사와 FK `Restrict`, 2026-11-21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(schema-modeling의 `db.schema.history-model/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 재동의 필요 판의 회원 수 검사, 2026-11-25), [#1194의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1194#issuecomment-7618712465)(schema-modeling의 `db.schema.history-model/account`, 2026-12-06)
+**확인일**: 2026-12-31
+**확인 근거**: [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(migration-seed-compatibility의 `db.migration.change-strategy`·`db.migration.rollback-path`, integrity-retention-lifecycle의 `db.integrity.role-separation`·`db.integrity.retention-execution`과 pack 밖 결정의 Owner 확인 날짜), [#862의 사람 조회 `RetentionCase.id` 결정 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6715462160)(`db.integrity.role-separation`, 2026-11-08), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`db.integrity.role-separation`의 pool 처분·readiness 열, `db.integrity.recovery-target`의 RPO 10분, 2026-11-09·10), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(`db.integrity.role-separation`의 `backoffice_retention`, `db.integrity.retention-execution`의 관리자 기록 정리 위치, `db.integrity.audit-tables`의 관리자 감사와 FK `Restrict`, 2026-11-21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(schema-modeling의 `db.schema.history-model/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 재동의 필요 판의 회원 수 검사, 2026-11-25), [#1194의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1194#issuecomment-7618712465)(schema-modeling의 `db.schema.history-model/account`, 2026-12-06), [#1639의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1639#issuecomment-8254370941)(schema-modeling의 `db.schema.product-metrics`, integrity-retention-lifecycle의 `db.integrity.role-separation`: 제품 분석 합계와 홍보 링크, 2026-12-31)
 **근거**: [Database operator scripts](../../../infra/database/README.md), [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md), [Backup and restore drill runbook](../../../infra/database/runbooks/backup-restore.md), [Data retention](../../policies/data-retention.md#rrpd-db-접근-통제와-운영-관측), [Domain/SWE/Web/DB pack](../../development/agent-workflows/domain/swe-web/db.md)
 
 `Domain/SWE/Web/DB` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -71,6 +71,21 @@
 - 출처: #1194, #1454, #264, #1482, Owner 확인 2026-12-06·2026-12-23·2026-12-24(제재 쓰기가 생겨 다시 보고 같은 table을 유지). 신고 없는 제재·제재
   철회와 운영자가 실행하는 탈퇴가 생겨 2026-12-24에 다시 봄: 운영자 행이 감사 사건 id만 두는 모양 그대로 담겨 같은 table을 유지
 - pack 결정: [db.schema.history-model](../../development/agent-workflows/domain/swe-web/db.md#dbschemahistory-model)
+
+#### db.schema.product-metrics
+
+- 판정: Infer
+- 상태: provisional
+- 고른 선택지: 합계, 계속 이용하는 회원, 센 기간을 table 셋(`ProductMetricCount`·`ProductMetricCohort`·`ProductMetricPeriod`)으로 나누고, 지표와 나누는
+  값의 이름은 글자로 담는다. 합계 한 줄은 축 하나로만 나눈다. 회원마다 있는 가입 경로는 `SignupAttribution`에 따로 두고, 홍보 링크는 `PromotionLink`가
+  이름표 셋으로 찾는다. 통계에서 뺀 회원은 `UserAccount.uncountedAt`으로 안다. 이름의 닫힌 목록은 `@repo/product-metrics-contract`가 지킨다
+- 근거: 지표를 더해도 migration이 필요 없다. 회원을 가리키는 값이 가입 경로 table 하나에만 있어 기한·권한·탈퇴 삭제를 그 table에만 걸 수 있다. 두 축을 함께
+  나누면 한 칸의 사람이 적어져 누구인지 짐작하기 쉬워진다. 가입 경로를 계정 열로 두면 계정을 읽는 모든 role에 열린다
+- 기각한 대안: 지표마다 열(더할 때마다 migration), JSON 한 칸(동시에 더하기와 제약이 어려움), Postgres enum(지표를 더할 때 migration), 회원 의견 건수
+  table 다시 쓰기(기간의 뜻이 다름), 가입 경로를 계정 열로 두기
+- 재검토 조건: 두 축을 함께 나눈 수가 필요할 때, 합계 행이 기한 안에서 수십만 줄을 넘을 때
+- 출처: #1639, Owner 확인 2026-12-31(가입 경로 1년, 합계 3년, 통계에서 뺀 시각)
+- pack 결정: 없음
 
 ## migration-seed-compatibility
 
@@ -153,11 +168,11 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열, 학업 변경 기회를 열 수 있는지 보는
   `UserAcademicIdentityChangeAllowance`의 남은 기회 수와 `SeasonParticipant`·`SeasonParticipantProfileHistory`·`Season`의
   id·원천·학년도 열, 닉네임을 임시 닉네임으로 바꾸고 되돌릴 때 보는 시즌 프로필과 그 이력의 닉네임 사본 정규화 열과 `SeasonMatchHistoryEntry`의
-  id·상대 참여 id·상대 닉네임 열, 다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`의 두 계정 id·보관 끝 열, 회원을 가리키지 않는 회원 의견 기간과 건수다(이을 기록의 이메일 hash, 요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열과 이의 결정 열(결과·결정 시각·감사 사건 id) UPDATE, 메일로 온 이의를 옮겨 적는 `SupportTicket` INSERT(결정 열과 FAQ 출발 열은 뺌), 메시지와 회원
+  id·상대 참여 id·상대 닉네임 열, 다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`의 두 계정 id·보관 끝 열, 회원을 가리키지 않는 회원 의견 기간과 건수, 제품 분석 합계와 그 화면이 쓰는 `Season`의 캠퍼스·학기·매칭 시작 날짜 열이다(회원마다 있는 가입 경로와 이을 기록의 이메일 hash, 요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열과 이의 결정 열(결과·결정 시각·감사 사건 id) UPDATE, 메일로 온 이의를 옮겨 적는 `SupportTicket` INSERT(결정 열과 FAQ 출발 열은 뺌), 메시지와 회원
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
   `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT, 학업 변경 기회를 여는 `UserAcademicIdentityChangeAllowance` INSERT와 남은 기회·초기화 까닭(`resetReason`)·수정 시각(`updatedAt`) 열 UPDATE, 신고 처리가 쓰는 신고 상태 열 UPDATE와 `ReportCaseEvent` INSERT, 제재·참여 숨김·임시조치
   장부의 INSERT(숨김 해제, 임시조치 끝과 복원, 제재 철회는 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 닉네임을 바꾸고 되돌리는 `UserDisplayIdentity`의 닉네임 세 열·수정 시각과 시즌 프로필·그 이력·`SeasonMatchHistoryEntry`의 닉네임 사본 열 UPDATE와 `UserDisplayIdentityNicknameChangeEvent` INSERT, 탈퇴한 피신고인의 보존 요청과 이용이 제한된 회원의 탈퇴 요청(`SafetyRetentionRequest`)
-  INSERT뿐이다. 그 요청에서 읽는 것은 탈퇴 요청의 결과를 보일 열(종류·대상 회원·요청 시각·건너뛴 시각과 이유·시즌 끝 날짜)뿐이고 신고 id와 감사 사건 id는 없다. 알림의 내용·읽음 열과 문의의 메일 회신 동의는 읽지 않고, 지우는 권한은 없다(임시조치로 지우는 글은 본문 열을 비움)
+  INSERT, 홍보 링크(`PromotionLink`)의 INSERT와 끝낸 시각 UPDATE뿐이다. 그 요청에서 읽는 것은 탈퇴 요청의 결과를 보일 열(종류·대상 회원·요청 시각·건너뛴 시각과 이유·시즌 끝 날짜)뿐이고 신고 id와 감사 사건 id는 없다. 알림의 내용·읽음 열과 문의의 메일 회신 동의는 읽지 않고, 지우는 권한은 없다(임시조치로 지우는 글은 본문 열을 비움)
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
   default privilege로 runtime에 새 table DML 자동 부여(RRPD·감사 table이 처음부터 열림), 관리자 기록 폐기·익명화를
@@ -200,17 +215,19 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   2026-12-25 `backoffice_runtime`은 문의를 새로 만들지 않고 이의의 결정을 적지 않음. 바꾼 이유: 백오피스가 조치에 대한 이의를 결정하고, 로그인할 수
   없는 회원이 메일로 보낸 이의를 옮겨 적음(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1507, Owner 확인 2026-12-25.
   2026-11-10 readiness는 실패하거나 되돌린 migration 행이 하나라도 있으면 준비되지 않았다고 답함. 바꾼 이유: 되돌림 표시가 있는 행은 다시 적용한
-  뒤에도 남아, 문서대로 정리해도 준비 상태가 돌아오지 않음. 출처 #1590, Owner 확인 2026-12-27
+  뒤에도 남아, 문서대로 정리해도 준비 상태가 돌아오지 않음. 출처 #1590, Owner 확인 2026-12-27.
+  2026-12-27 `backoffice_runtime`은 `Season`에서 id·학년도·이름·끝 날짜만 읽음. 바꾼 이유: 백오피스가 제품 분석 합계를 시즌과 견주고 홍보 링크를 만듦(재검토
+  조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"). 회원마다 있는 가입 경로는 읽지 않음. 출처 #1639, Owner 확인 2026-12-31
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, #1507, #1590, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, #1507, #1590, #1639, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
   (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)·2026-12-25(백오피스의 닉네임 바꾸기 권한)·2026-12-27
-  (readiness가 되돌림 표시 행을 세지 않음)
+  (readiness가 되돌림 표시 행을 세지 않음)·2026-12-31(제품 분석 합계와 홍보 링크)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution

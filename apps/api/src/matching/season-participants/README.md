@@ -39,6 +39,7 @@
 - `policies/`: participant status/selection/identity lock pure policy barrel.
 - `lifecycle/`: lifecycle event writer/repository/types and current-season participant backfill command.
 - `lifestyle/`: season participant lifestyle persistence mapper.
+- `metrics/`: 제품 분석의 시즌 묶음 원천 등록. 매칭이 시작된 시즌과 그때까지 등록한 회원 id를 답하고, 뒤에 철회하거나 탈퇴한 회원도 남긴다.
 - `retention/`: 계정 삭제 archive의 시즌 프로필 이력 handler와 계정 삭제 보존 판정(`DR-R7`)이 읽는 운영 숨김·비활성 조회.
 - `errors/`: user-facing season-participants error contract.
 - `test-support/`: season-participants test fixtures only.
