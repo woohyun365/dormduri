@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-30",
-    "basis": "#1636"
+    "date": "2026-12-31",
+    "basis": "#1644"
   },
   "productRoots": [
     "apps/**",
@@ -330,6 +330,13 @@
     },
     {
       "globs": [
+        "apps/web/src/main/model/profileUnavailableCopy.ts",
+        "apps/web/src/main/model/profileUnavailableCopy.test.ts"
+      ],
+      "domains": ["profile-model", "season-participation"]
+    },
+    {
+      "globs": [
         "apps/web/src/screens/support/**",
         "apps/web/src/support/**",
         "apps/web/src/app/support/**"
@@ -570,6 +577,8 @@
         "apps/web/src/test-setup.ts",
         "apps/web/src/test-support/**",
         "apps/web/src/**/__tests__/**",
+        "apps/web/src/main/components/__stories__/**",
+        "apps/web/src/screens/resultTitles.test.ts",
         "apps/web/src/proxy.test.ts",
         "packages/shared/test/**",
         "apps/web/type-tests/**",

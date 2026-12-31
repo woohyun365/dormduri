@@ -125,8 +125,6 @@ export const appealCopy = {
   follow: '답변과 진행 상황은 문의에서 볼 수 있어요.',
 } as const;
 
-export { reportReasonLabels };
-
 // The names are the Owner's (RP8-Q3).
 export const measureLabels: Record<EnforcementActionType, string> = {
   FEEDBACK: '프로필 확인 안내',
