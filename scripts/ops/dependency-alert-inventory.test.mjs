@@ -59,7 +59,7 @@ test('maps every alert to an owner and reachability classification', () => {
   assert.equal(result.summary.total, 2);
   assert.equal(result.summary.packageCount, 2);
   assert.deepEqual(result.summary.bySeverity, { high: 2 });
-  assert.equal(result.alerts[0].owner, 'api-realtime-and-storybook');
+  assert.equal(result.alerts[0].owner, 'api-realtime');
   assert.equal(result.alerts[1].classification, 'shipped-not-called');
 });
 
