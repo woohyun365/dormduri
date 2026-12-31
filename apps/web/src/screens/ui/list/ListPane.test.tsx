@@ -5,7 +5,7 @@ import { LOADING_QUIET_MS } from '../model/loadState';
 import { serviceRoute } from '../nav/serviceRoute';
 import { ListPane } from './ListPane';
 
-const failure = '목록을 불러오지 못했어요.';
+const failure = '목록을 불러오지 못했어요';
 const pane = (list: Parameters<typeof ListPane<string>>[0]['list']) => (
   <ListPane title="내 문의" href={serviceRoute('/support/inquiries')} list={list}>
     {(row) => <p>{row}</p>}

@@ -147,6 +147,6 @@ describe('RecordsScreen', () => {
         unreadCount={0}
       />,
     );
-    expect(screen.getByText('진행 중인 조치나 처리 중인 신고가 없어요.')).toBeVisible();
+    expect(screen.getByText('진행 중인 조치나 처리 중인 신고가 없어요')).toBeVisible();
   });
 });

@@ -11,6 +11,8 @@ import * as notifications from './notifications/model/notificationCopy';
 import * as safety from './safety/model/safetyCopy';
 import * as settings from './settings/model/settingsCopy';
 import * as support from './support/model/supportCopy';
+import { activityCopy } from './ui/model/activityCopy';
+import { connectionCopy } from './ui/model/connectionCopy';
 import * as emailCode from './ui/model/emailCodeCopy';
 import * as restrictedPage from './ui/model/restrictedPageCopy';
 
@@ -57,5 +59,17 @@ describe('notice titles', () => {
 
   it.each(['noOthers', 'gone'] as const)('devicesCopy.%s ends without a full stop', (title) => {
     expect(devices.devicesCopy[title]).not.toMatch(/\.$/);
+  });
+
+  // A short line that stands alone, the grey words of an empty field and the words of the connection pill (Owner 2026-12-31).
+  it.each([
+    activityCopy.pane.failed,
+    safety.recordsCopy.nothingOpen,
+    support.inquiryFormCopy.bodyPlaceholder,
+    support.inquiryDetailCopy.replyPlaceholder,
+    support.faqCopy.searchPlaceholder,
+    ...Object.values(connectionCopy),
+  ])('the line "%s" ends without a full stop', (line) => {
+    expect(line).not.toMatch(/\.$/);
   });
 });
