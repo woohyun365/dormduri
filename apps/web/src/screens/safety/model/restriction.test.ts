@@ -10,8 +10,8 @@ const measure = (patch: Partial<EnforcementNotice> = {}): EnforcementNotice => (
   reasonCategory: 'SEXUAL_HARASSMENT',
   status: 'ACTIVE',
   seasonLabel: null,
-  scopeLabel: '서비스 이용',
-  policyBasisSummary: '이용약관 제8조',
+  scope: 'SERVICE',
+  policyBasis: 'SERIOUS_OR_REPEATED_VIOLATION',
   effectiveFrom: '2026-12-16T06:00:00.000Z',
   effectiveUntil: until,
   createdAt: '2026-12-16T06:00:00.000Z',
@@ -24,24 +24,23 @@ const detail = (appeal: EnforcementNoticeDetail['appeal'] = null): EnforcementNo
 
 describe("the restriction's page model", () => {
   it.each([
+    ['a suspension', { status: 'SUSPENDED', suspendedUntil: until }, 'SUSPENSION'],
+    ['a suspension without an end', { status: 'SUSPENDED', suspendedUntil: null }, 'SUSPENSION'],
+    ['a ban', { status: 'BANNED' }, 'PERMANENT_BAN'],
+  ] as const)('reads %s from the session', (_name, restriction, kind) => {
+    expect(toRestrictionSummary(restriction)).toEqual({ kind });
+  });
+
+  it.each([
+    ['in Korean time with its year', until, '2027년 1월 15일 오후 3:00'],
     [
-      'an end in Korean time with its year',
-      { status: 'SUSPENDED', suspendedUntil: until },
-      { kind: 'SUSPENSION', end: '2027년 1월 15일 오후 3:00' },
+      'after midnight in Korea on the next Korean day',
+      '2027-01-14T15:30:00Z',
+      '2027년 1월 15일 오전 12:30',
     ],
-    [
-      'an end after midnight in Korea on the next Korean day',
-      { status: 'SUSPENDED', suspendedUntil: '2027-01-14T15:30:00Z' },
-      { kind: 'SUSPENSION', end: '2027년 1월 15일 오전 12:30' },
-    ],
-    [
-      'a suspension without an end',
-      { status: 'SUSPENDED', suspendedUntil: null },
-      { kind: 'SUSPENSION', end: null },
-    ],
-    ['a ban', { status: 'BANNED' }, { kind: 'PERMANENT_BAN', end: null }],
-  ] as const)('reads %s from the session', (_name, restriction, summary) => {
-    expect(toRestrictionSummary(restriction)).toEqual(summary);
+    ['that is not set as none', null, null],
+  ])('draws an end %s', (_name, effectiveUntil, end) => {
+    expect(toRestriction({ ...detail(), effectiveUntil }, [], now).end).toBe(end);
   });
 
   it('is about the measure that keeps the member out the longest', () => {
@@ -65,7 +64,8 @@ describe("the restriction's page model", () => {
       reason: 'SEXUAL_HARASSMENT',
       start: '2026년 12월 16일 오후 3:00',
       end: '2027년 1월 15일 오후 3:00',
-      basis: '이용약관 제8조',
+      scope: 'SERVICE',
+      basis: 'SERIOUS_OR_REPEATED_VIOLATION',
       appeal: null,
     });
     expect(restriction.others.map(({ id }) => id)).toEqual(['restriction.e2']);

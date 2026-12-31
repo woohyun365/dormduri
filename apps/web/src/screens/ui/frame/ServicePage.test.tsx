@@ -103,6 +103,23 @@ describe('ServicePage', () => {
     expect(screen.queryByText('설명')).toBeNull();
   });
 
+  it('keeps no place under a title that is still being read when the page has no line there', () => {
+    const { container, rerender } = render(
+      <ServicePage layout="single" title="정지 안내" homeHref="/" reading>
+        본문
+      </ServicePage>,
+    );
+    const bars = () => container.querySelectorAll('main .skeleton-bar').length;
+    const withLine = bars();
+    rerender(
+      <ServicePage layout="single" title="정지 안내" homeHref="/" reading="title">
+        본문
+      </ServicePage>,
+    );
+    expect(bars()).toBe(withLine - 1);
+    expect(screen.getByRole('heading', { level: 1, name: '정지 안내' })).toBeInTheDocument();
+  });
+
   it('links the logo to the home the frame names', () => {
     const { unmount } = render(
       <ServicePage layout="single" title="공지" homeHref="/">

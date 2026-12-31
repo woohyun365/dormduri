@@ -1,10 +1,10 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/nextjs-vite';
 import {
-  dangerButton,
   inlineLink,
   quietButton,
   secondaryButton,
   smallPrimaryButton,
+  tallDangerButton,
   tallPrimaryButton,
 } from '../controls';
 import { inAuthRoot } from './authRootDecorator';
@@ -70,7 +70,7 @@ function FormButtonSamples() {
       <button type="button" className={`${smallPrimaryButton} self-start`}>
         다시 불러오기
       </button>
-      <button type="button" className={dangerButton}>
+      <button type="button" className={tallDangerButton}>
         탈퇴하기
       </button>
       <p className="text-body-sm">

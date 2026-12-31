@@ -41,7 +41,6 @@ export const activeMeasures: MeasureRow[] = [
     id: 'e3',
     action: 'CONTENT_RESTRICTION',
     reason: 'SPAM_OR_AD',
-    scopeLabel: '2027학년도 1학기 시즌 매칭',
     start: '12월 10일',
     end: '12월 24일',
     active: true,
@@ -63,7 +62,6 @@ const endedWarning: MeasureRow = {
   id: 'e2',
   action: 'WARNING',
   reason: 'POLICY_VIOLATION',
-  scopeLabel: '대화',
   start: '11월 2일',
   end: null,
   active: false,
@@ -94,7 +92,6 @@ export const pastEnded: EndedRecord[] = [
       id: 'e1',
       action: 'SUSPENSION',
       reason: 'THREAT',
-      scopeLabel: '2026학년도 2학기 시즌 대화',
       start: '6월 20일',
       end: '6월 27일',
       active: false,
@@ -222,12 +219,11 @@ export const reportBare: ReportDetail = {
   block: 'failed',
 };
 
-const basis =
-  '같은 내용의 광고성 매칭 요청을 반복해서 보내면 그 시즌 매칭을 2주 동안 제한해요(서비스 이용 정책 · 스팸·광고).';
-
 export const measureActive: MeasureDetail = {
   ...activeMeasures[0]!,
-  basis,
+  scope: 'SEASON_MATCHING',
+  season: '2027학년도 1학기 시즌',
+  basis: 'VIOLATING_CONTENT',
   appeal: null,
 };
 
@@ -238,7 +234,9 @@ export const measureAppealed: MeasureDetail = {
 
 export const measureEnded: MeasureDetail = {
   ...endedWarning,
-  basis: '대화에서 상대를 깎아내리는 말을 처음 한 경우 경고해요(서비스 이용 정책 · 대화 예절).',
+  scope: 'RECORD_ONLY',
+  season: null,
+  basis: 'SERVICE_RULE_VIOLATION',
   appeal: null,
 };
 
@@ -247,11 +245,10 @@ export const measureHidden: MeasureDetail = {
   id: 'e4',
   action: 'CONTENT_HIDDEN',
   reason: 'SAFETY_REVIEW',
-  scopeLabel: '시즌 자기소개 글',
+  scope: 'SEASON_PROFILE_INTRO',
   start: '12월 12일',
   end: null,
-  basis:
-    '신고된 글은 검토하는 동안 다른 회원에게 보이지 않게 가려요(서비스 이용 정책 · 콘텐츠 검토).',
+  basis: 'REPORTED_CONTENT_UNDER_REVIEW',
 };
 
 const taken = { active: false, appeal: null } as const;
@@ -261,9 +258,9 @@ export const measureRevoked: MeasureDetail = {
   id: 'e5',
   action: 'SUSPENSION',
   reason: 'FALSE_PROFILE',
-  scopeLabel: '계정 이용',
-  basis:
-    '사실과 다른 프로필을 고치지 않으면 7일 동안 이용을 멈춰요(서비스 이용 정책 · 허위 프로필).',
+  scope: 'SERVICE',
+  season: null,
+  basis: 'SERIOUS_OR_REPEATED_VIOLATION',
   end: '12월 13일',
   closure: 'REVOKED',
 };
@@ -279,10 +276,11 @@ export const measureNickname: MeasureDetail = {
   id: 'e8',
   action: 'NICKNAME_REPLACED',
   reason: 'HATE_OR_DISCRIMINATION',
-  scopeLabel: '닉네임',
+  scope: 'NICKNAME',
+  season: null,
   start: '12월 12일',
   end: null,
-  basis: '이용 기준을 어긴 닉네임은 임시 닉네임으로 바꿀 수 있어요.',
+  basis: 'NICKNAME_RULE_VIOLATION',
 };
 export const measureNicknameRestored: MeasureDetail = {
   ...measureNickname,
@@ -331,9 +329,11 @@ export const restrictedSuspended: Restriction = {
   id: 'e7',
   kind: 'SUSPENSION',
   reason: 'SEXUAL_HARASSMENT',
+  scope: 'SERVICE',
+  season: null,
   start: '2026년 12월 16일 오후 3:00',
   end: '2027년 1월 15일 오후 3:00',
-  basis: '성적 불쾌감을 주는 말을 반복하면 30일 동안 이용을 정지해요.',
+  basis: 'SERIOUS_OR_REPEATED_VIOLATION',
   appeal: null,
   others: [],
 };

@@ -1,6 +1,5 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
-import { Skeleton, Spot, WordsBar } from '../feedback/Skeleton';
 
 // A notice box in the shadcn Alert shape: an icon, a title line, an optional second line.
 // What to press stands outside the box, never in it (Owner 2026-12-22). It is a faint face without an edge or a halo (Owner
@@ -31,18 +30,6 @@ const look: Record<CalloutTone, { box: string; icon: LucideIcon; iconTone: strin
 // The edge shows only where forced colors take the faint face away.
 const frame =
   'flex items-start gap-3 rounded-sheet px-4.5 py-4 text-left text-body-sm forced-colors:border';
-
-/** The box while what it says is read, as large as with these words. */
-export function CalloutSkeleton({ tone, title }: { tone: CalloutTone; title: string }) {
-  return (
-    <Skeleton className={`${frame} ${look[tone].box}`}>
-      <Spot className="mt-px size-5" />
-      <p className="min-w-0 font-semibold">
-        <WordsBar of={title} />
-      </p>
-    </Skeleton>
-  );
-}
 
 export function Callout({
   tone,

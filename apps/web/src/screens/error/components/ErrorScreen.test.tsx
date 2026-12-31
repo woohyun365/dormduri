@@ -18,8 +18,7 @@ describe('ErrorScreen', () => {
 
     const heading = screen.getByRole('heading', { level: 1, name: errorCopy.route.title });
     await waitFor(() => expect(heading).toHaveFocus());
-    // One sentence a line: the text runs on with the line break as a space.
-    expect(screen.getByRole('alert')).toHaveTextContent(errorCopy.description.replace('\n', ' '));
+    expect(screen.getByRole('alert')).toHaveTextContent(errorCopy.description);
     const main = screen.getByRole('main');
     expect(within(main).getAllByRole('button')).toHaveLength(1);
     expect(within(main).queryByRole('link')).not.toBeInTheDocument();
@@ -47,10 +46,10 @@ describe('ErrorScreen', () => {
       screen.getByRole('heading', { level: 1, name: errorCopy.global.title }),
     ).toBeInTheDocument();
     expect(container.firstElementChild).toHaveAttribute('data-palette', 'light');
-    // The picture card follows the palette; only the frame of the dark picture stays dark.
-    const card = container.querySelector('main > section');
-    expect(card).not.toHaveAttribute('data-palette');
-    expect(card?.querySelector('[data-palette="dark"] img')).toHaveAttribute('alt', '');
+    // The section follows the palette; only the ground behind the dark picture stays dark.
+    const section = container.querySelector('main > section');
+    expect(section).not.toHaveAttribute('data-palette');
+    expect(section?.querySelector('[data-palette="dark"] img')).toHaveAttribute('alt', '');
     expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
 

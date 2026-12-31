@@ -49,7 +49,7 @@ export default function RecoveryEmailPageClient() {
   const unreadCount = useUnreadNotifications(page.signedIn);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
-  const [consentMissing, setConsentMissing] = useState<boolean | 'deleted'>(false);
+  const [consentAgain, setConsentAgain] = useState<boolean | 'deleted'>(false);
   const [changing, setChanging] = useState(false);
   const [saved, setSaved] = useState(false);
   const [deletion, setDeletion] = useState<'idle' | 'asking' | 'deleting' | 'failed' | 'done'>(
@@ -109,7 +109,7 @@ export default function RecoveryEmailPageClient() {
     setChanging(false);
     setEmail('');
     setConsent(false);
-    setConsentMissing(false);
+    setConsentAgain(false);
     setSaved(false);
     setDeletion('idle');
   }
@@ -130,20 +130,14 @@ export default function RecoveryEmailPageClient() {
   function startAgain(address: string) {
     startOver();
     setEmail(address);
-    askConsent(changing ? 'deleted' : true);
-  }
-
-  function askConsent(missing: true | 'deleted' = true) {
-    setConsentMissing(missing);
+    setConsentAgain(changing ? 'deleted' : true);
     consentFocus.askFocus('consent');
   }
 
   function handleRequestCode() {
     if (deletion === 'done') setDeletion('idle');
-    if (code.state.phase === 'request' && !changing && !consent) {
-      askConsent();
-      return;
-    }
+    // The screen keeps its button off until then; a first address is asked for as consented to.
+    if (code.state.phase === 'request' && !changing && !consent) return;
     code.requestCode();
   }
 
@@ -183,8 +177,8 @@ export default function RecoveryEmailPageClient() {
       email,
       consent,
       replacing: address,
-      consentMissing,
-      focus: consentMissing ? consentFocus.focus : null,
+      goneMeanwhile: consentAgain === 'deleted',
+      focus: consentAgain ? consentFocus.focus : null,
       deleted,
     };
   }
@@ -200,7 +194,7 @@ export default function RecoveryEmailPageClient() {
         }}
         onConsentChange={(checked) => {
           setConsent(checked);
-          setConsentMissing(false);
+          setConsentAgain(false);
         }}
         onRequestCode={handleRequestCode}
         onVerifyCode={code.verifyCode}

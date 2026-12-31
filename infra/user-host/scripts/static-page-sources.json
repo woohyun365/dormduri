@@ -11,8 +11,8 @@
     "source": "apps/web/src/styles/tokens/tokens.generated.css",
     "properties": {
       "light": {
-        "--basement": {
-          "token": "--color-layer-basement"
+        "--ground": {
+          "token": "--color-layer-plain"
         },
         "--layer": {
           "token": "--color-layer-default"
@@ -26,6 +26,9 @@
         "--muted": {
           "token": "--color-fg-muted"
         },
+        "--quiet": {
+          "token": "--color-fg-quiet"
+        },
         "--fg-brand": {
           "token": "--color-fg-brand"
         },
@@ -37,35 +40,15 @@
         },
         "--on-brand": {
           "token": "--color-fg-on-brand"
-        },
-        "--frame-stroke": {
-          "token": "--color-stroke-subtle",
-          "palette": "dark"
         },
         "--frame-ground": {
           "token": "--color-layer-basement",
           "palette": "dark"
-        },
-        "--shadow-near": {
-          "token": "--color-media-scrim",
-          "alpha": "20%"
-        },
-        "--shadow-far": {
-          "token": "--color-media-scrim",
-          "alpha": "60%"
-        },
-        "--button-near": {
-          "token": "--color-media-scrim",
-          "alpha": "18%"
-        },
-        "--button-far": {
-          "token": "--color-media-scrim",
-          "alpha": "45%"
         }
       },
       "dark": {
-        "--basement": {
-          "token": "--color-layer-basement"
+        "--ground": {
+          "token": "--color-layer-plain"
         },
         "--layer": {
           "token": "--color-layer-default"
@@ -79,6 +62,9 @@
         "--muted": {
           "token": "--color-fg-muted"
         },
+        "--quiet": {
+          "token": "--color-fg-quiet"
+        },
         "--fg-brand": {
           "token": "--color-fg-brand"
         },
@@ -91,27 +77,8 @@
         "--on-brand": {
           "token": "--color-fg-on-brand"
         },
-        "--frame-stroke": {
-          "token": "--color-stroke-subtle"
-        },
         "--frame-ground": {
           "token": "--color-layer-basement"
-        },
-        "--shadow-near": {
-          "token": "--color-media-scrim",
-          "alpha": "20%"
-        },
-        "--shadow-far": {
-          "token": "--color-media-scrim",
-          "alpha": "60%"
-        },
-        "--button-near": {
-          "token": "--color-media-scrim",
-          "alpha": "18%"
-        },
-        "--button-far": {
-          "token": "--color-media-scrim",
-          "alpha": "45%"
         }
       }
     }
@@ -122,11 +89,11 @@
   "mark": {
     "source": "apps/web/src/screens/ui/brand/art/logo-mark.png",
     "sourceSha256": "9630fe959269705b72db7c548cdf6cbd4f70638b78dbb86aba285e7417816434",
-    "copySha256": "57be7f1d18fcbac0cbdf32ae66b54769161dadf5380d2175a8f01c12e37b8079"
+    "copySha256": "b6ca467d15a4a0e789226d4ef0cd682b628ab791f2e015786636eb0484b914cd"
   },
   "picture": {
     "source": "apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp",
     "sourceSha256": "7f1aaae71df4f7a9700d8d770436879a4397b2540ac15d1ddff8a2e6079db651",
-    "copySha256": "0a8e017473c76be6727ff0c278439a4ac0a269702d6cf7d6a85be80f8527ecf1"
+    "copySha256": "a5686e3490b088d2c73af5a0aa9af87a49f04d2544450aa136645a351b5a3fbe"
   }
 }

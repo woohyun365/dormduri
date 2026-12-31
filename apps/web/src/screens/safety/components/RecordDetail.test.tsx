@@ -30,11 +30,12 @@ const measure: MeasureDetail = {
   id: 'e3',
   action: 'CONTENT_RESTRICTION',
   reason: 'SPAM_OR_AD',
-  scopeLabel: '2027학년도 1학기 시즌 매칭',
+  scope: 'SEASON_MATCHING',
+  season: '2027학년도 1학기 시즌',
   start: '12월 10일',
   end: '12월 24일',
   active: true,
-  basis: '광고성 요청을 반복하면 그 시즌 매칭을 2주 제한해요.',
+  basis: 'VIOLATING_CONTENT',
   appeal: null,
 };
 
@@ -154,7 +155,8 @@ describe('MeasureDetailScreen', () => {
         />,
       );
 
-      expect(screen.getByText('광고성 요청을 반복하면 그 시즌 매칭을 2주 제한해요.')).toBeVisible();
+      expect(screen.getByText('2027학년도 1학기 시즌 룸메 찾기·매칭')).toBeVisible();
+      expect(screen.getByText('위반이 확인된 콘텐츠 또는 프로필')).toBeVisible();
       expect(screen.getByRole('link', { name: /^이의 신청하기/ })).toHaveAttribute(
         'href',
         `/support/inquiries/new?category=APPEAL&appeal=${kind}&related=e3`,

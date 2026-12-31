@@ -136,7 +136,15 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   검은 바탕을 쓰지 않습니다(Owner 2026-12-28).
 - 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 큰 단추의 모서리는 어느 화면에서나 `rounded-action`입니다(Owner 2026-12-30). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
   `BottomAction`이 화면 아래에 둡니다.
-- 큰 그림 하나로 끝나는 화면(없는 주소, 탈퇴를 마친 화면)은 `ui/frame/PictureStage`입니다.
+- 체크해야 할 수 있는 일(동의, 되돌릴 수 없는 일의 확인)의 단추는 체크하기 전까지 꺼진 모양(`aria-disabled`, 회색)이고 눌러도 보내지
+  않습니다. 화면에는 안내 글이나 상자를 보이지 않고, 이유는 `sr-only` 글을 `aria-describedby`로 이어 화면 읽기 프로그램에만 말하며, 누르면
+  남은 칸으로 초점을 옮깁니다(Owner 2026-12-31). 빈 입력 칸은 다릅니다. 그 때문에 단추를 끄지 않고, 누른 뒤 칸 아래에 이유를 말합니다.
+- 이름과 설명의 줄: 무엇이 어떻게 되는지 알리는 글(탈퇴하기, 탈퇴 요청)은 상자 없이 `ui/list`의 `FactRows`입니다. `lg`부터 이름 옆에,
+  그보다 좁으면 이름 아래에 설명이 옵니다(Owner 2026-12-30).
+- 큰 그림 하나로 끝나는 화면(없는 주소, 오류 둘, 탈퇴를 마친 화면)은 `ui/frame/PictureStage`입니다. `md`부터는 막대 아래
+  남는 높이를 위 2, 아래 3으로 나눠 가운데보다 조금 위에 두고, 휴대전화는 위쪽에서 시작합니다. 창이 낮으면 위 여백 36px을 지키고
+  스크롤합니다. 서버가 직접 보여 주는 [정적 안내 화면](../../../../infra/user-host/README.md#정적-안내-화면) 다섯도 같은 모양이라 함께
+  고칩니다(Owner 2026-12-30).
 - 보이는 글: 제목과 줄 이름이 말하는 것을 다시 설명하지 않습니다. 맥락을 알리는 글이 필요하면 `sr-only`로 화면 읽기 프로그램에만 둡니다(Owner 2026-12-29).
 
 ## 불러오는 동안
@@ -191,14 +199,15 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 확인 창, 고르는 창, 상자, 빈 화면, 못 불러온 화면, 끝났다는 알약은 모양을 부품 한 자리에만 둡니다(Owner 2026-12-29). 새 화면도 이 부품을 쓰고 class로 다시
 만들지 않습니다. 결정과 이유는 [fe.ds.windows-and-notices](../../../../docs/architecture/decisions/fe.md#fedswindows-and-notices)가 갖습니다.
 
-| 알릴 것                                        | 부품                                               |
-| ---------------------------------------------- | -------------------------------------------------- |
-| 하기 전에 묻기                                 | `@/screens/ui/overlay` `QuestionDialog`            |
-| 긴 글을 화면 위에서 읽기                       | `@/screens/ui/overlay` `ReadingDialog`             |
-| 끝났다는 말                                    | `@/done/doneNotice` `sayDone`(controller가 부름)   |
-| 막힌 이유, 주의, 실패한 이유, 예상과 다른 결과 | `@/screens/ui/form` `Callout`·`FormMessage`        |
-| 비어 있는 목록, 사라진 글                      | `@/screens/ui/feedback` `EmptyState`               |
-| 읽지 못함                                      | `@/screens/ui/feedback` `LoadStatus`·`LoadFailure` |
+| 알릴 것                        | 부품                                               |
+| ------------------------------ | -------------------------------------------------- |
+| 하기 전에 묻기                 | `@/screens/ui/overlay` `QuestionDialog`            |
+| 긴 글을 화면 위에서 읽기       | `@/screens/ui/overlay` `ReadingDialog`             |
+| 끝났다는 말                    | `@/done/doneNotice` `sayDone`(controller가 부름)   |
+| 누른 일이 실패했거나 막힌 이유 | `@/screens/ui/form` `ResultNote`                   |
+| 본문 곁에서 계속 알릴 것       | `@/screens/ui/form` `Callout`·`FormMessage`        |
+| 비어 있는 목록, 사라진 글      | `@/screens/ui/feedback` `EmptyState`               |
+| 읽지 못함                      | `@/screens/ui/feedback` `LoadStatus`·`LoadFailure` |
 
 - 창: 모든 폭에서 화면 가운데에 서고 모양은 `windowBox` 하나입니다. 휴대폰에서 아래에서 올라오는 창은 두지 않습니다. 글을 읽는 창만 휴대폰에서 화면을 채우고, 768px부터는
   모서리 16px에 옅은 테두리가 있는 자기 상자를 씁니다.
@@ -210,6 +219,10 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   프로그램에는 `role="status"` 한 줄로 한 번 알립니다. root layout의 `src/done/DoneWatch.tsx`가 한 번 그립니다.
 - 알약에는 회원이 방금 한 일만 적고 마침표를 두지 않습니다. 놓치면 다음에 할 일을 모르게 되는 말은 화면에 남기고 `sayDone`의 둘째 인자로도 넘겨 화면 읽기
   프로그램이 이어 듣게 합니다. 누른 단추나 줄이 사라졌으면 초점은 `@/screens/ui/frame`의 `TitleFocus`로 화면 제목에 둡니다.
+- 알리는 자리가 모양을 정합니다(Owner 2026-12-31). 본문을 대신하면 가운데 큰 그림, 누른 일이 실패했거나 막혔으면 그 단추 바로 위의 바탕 없는 글(`ResultNote`), 본문 곁에서
+  계속 알리면 상자입니다. 정지 안내, 탈퇴 요청, 탈퇴하기가 이 나눔을 따르고, 나머지 화면은 누른 일의 결과와 본문을 대신하는 막힘도 아직 상자입니다.
+- 단추 곁의 글: 아이콘, 색 제목, 회색 설명이고 `alert`로 읽힙니다. 막는 때가 정해져 있으면 그동안 단추를 끄고, 때가 지나면 글을 거두고 단추를 켭니다.
+  거둔 글에 초점이 있었으면 단추로 옮깁니다(`ui/form/focus.ts`의 `useFocusAfterResult`).
 - 상자: 테두리 없이 옅은 바탕만 씁니다. 뜻은 색과 함께 종류마다 다른 그림으로 전합니다. 누를 것은 상자 밖에 둡니다.
 - 빈 화면: 가운데에 그림, 한 줄, 설명, 회색 단추를 둡니다. 그림은 공지가 확성기, 알림이 종, 내 문의가 봉투, 찾기가 돋보기이고 나머지는 빈 상자입니다.
 - 못 불러온 화면: 본문에 보일 것이 하나도 없으면 빠진 플러그 그림과 작은 파란 단추를, 본문에 무엇이든 남아 있으면(앞 값, 줄 이름, 메뉴 줄, 더 보기 위의 목록) 그 위 상자를
@@ -285,10 +298,11 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 ## 그림
 
 처음 보이는 자리의 그림은 글자와 같은 장면에 나와야 합니다([fe.ds.picture-with-words](../../../../docs/architecture/decisions/fe.md#fedspicture-with-words)). 한
-장면 늦으면 새로고침과 화면 이동마다 깜빡입니다.
+장면 늦으면 첫 방문과 새로고침마다 깜빡입니다.
 
 - 큰 그림: `<img>`에 `decoding="sync"`와 `fetchPriority="high"`를 줍니다. `next/image`의 `Image`는 기본이 `async`라 저장된 그림도 한 장면 늦으므로,
-  `getImageProps`로 주소를 얻어 직접 그립니다. 카드 그림은 `ui/frame/PictureCard`가 합니다.
+  `getImageProps`로 주소를 얻어 직접 그립니다. 큰 그림 하나로 끝나는 화면은 `ui/frame/PictureStage`가 하고, 오류 화면은 파일 주소를
+  그대로 넘깁니다.
 - 어떤 폭에서만 보이는 그림: `<picture>`의 `<source media>`에만 주소를 두고 `<img>`에는 빈 그림을 둡니다. 보이지 않는 폭에서 받지 않습니다(`auth/components/ArtPanel`).
   같은 그림이 화면마다 다른 폭으로 서면 `sizes`에 그 폭을 적어 맞는 크기를 받습니다.
 - 글 옆의 작은 그림(알림 줄의 종류 그림): 보이는 크기의 세 배를 넘는 webp 파일을 `<img>`에 바로 주고 `decoding="sync"`를 줍니다. 몇 KB라 크기를 고르는 `next/image`가
@@ -337,6 +351,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   스크롤 등장)은 제품 frame component(예: `LandingFrame`)를 decorator로 씁니다. 그래야 섹션 story와 페이지가 같은 코드로 보입니다.
   `ui/` 부품은 기능 frame을 import할 수 없으므로 story 파일의 decorator가 제품 frame과 같은 `data-palette` 속성과 층 배경·본문 글꼴
   class로 문맥을 주고, 부품이 쓰이는 판(어두운 판·밝은 판·판 없음)을 모두 story로 둡니다.
+- 화면을 고치는 변경은 바뀐 부품과 화면의 story, 그 설명을 함께 고치고 story가 제품과 맞는지 봅니다(Owner 2026-12-31). 옛 화면만 쓰게 된 부품의 story는 새 부품의 것과 따로 두고,
+  아무 데서도 쓰지 않게 된 부품은 같은 변경에서 story와 함께 지웁니다.
 - 고를 시안은 기본 story를 바꾸지 않는 비교 story로 보입니다. 비교안도 기본안과 같은 검사(대비, axe, motion 줄이기)를 통과한 뒤
   보입니다. 고른 뒤에는 고르지 않은 시안·story·arg·utility를 같은 변경에서 지웁니다. 시안을 여러 회차에 걸쳐 explore branch에서
   탐색했다면 이 "같은 변경"은 그 branch의 정리 commit입니다([시각 탐색 branch](../../../../docs/development/agent-workflows/visual-design/design-task-orchestration.md#시각-탐색-branch)).
