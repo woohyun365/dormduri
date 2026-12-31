@@ -10,7 +10,7 @@ describe('policy files of apps/api', () => {
     expect(files.length).toBeGreaterThan(0);
     expect(
       lines,
-      `policy 파일이 순수하지 않습니다.\n${lines.join('\n')}\n고치는 방법: DB를 읽는 부분을 query·repository·evaluator·service로 나누고 policy에는 값만 넘깁니다. (docs/architecture/decisions/be.md BE-policy-files-are-pure)`,
+      `policy 파일이 순수하지 않습니다.\n${lines.join('\n')}\n고치는 방법: DB를 읽는 부분을 query·repository·evaluator·service로 나누고 policy에는 값만 넘깁니다. (docs/architecture/decisions/be.md be.arch.pure-policy)`,
     ).toEqual([]);
   });
 });

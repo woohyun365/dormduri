@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 // Policy file judgement of the two API apps (apps/api, apps/backoffice-api). A policy file decides from the values it is
 // given: it reads no database, is no Nest provider and calls nothing that is or does either. The reason is in the
-// decision record docs/architecture/decisions/be.md (BE-policy-files-are-pure).
+// decision record docs/architecture/decisions/be.md (be.arch.pure-policy).
 
 const POLICY_NAME = /[.-]policy\.ts$/;
 const TEST_NAME = /\.(?:spec|test)\.ts$/;
