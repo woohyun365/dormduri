@@ -31,7 +31,7 @@ describe('policy 파일 판정', () => {
   // Files a policy may call, by path under src/. Their names tell nothing of what they do.
   const app: Record<string, string> = {
     'a/thing/reads.ts':
-      "import type { Prisma } from '@repo/database/client';\nexport const thingWhere = { deletedAt: null } as const;\nexport const readers = { find: () => 1 };\nexport const find = (tx: Prisma.TransactionClient) => tx;",
+      "import type { Prisma } from '@repo/database/client';\nexport const thingWhere = { deletedAt: null } as const;\nexport const readers = { find: () => 1 };\nexport const named = { find };\nexport const find = (tx: Prisma.TransactionClient) => tx;",
     'a/thing/connected.ts':
       "import type { PrismaService } from '#platform/database/prisma.service.js';\nexport const find = (prisma: PrismaService) => prisma;",
     'a/thing/provider.ts':
@@ -40,6 +40,12 @@ describe('policy 파일 판정', () => {
     'a/thing/index.ts': "export { find } from './reads.js';\nexport * from './through.js';",
     'a/thing/repository.ts':
       'export interface Row {\n  id: string;\n}\nexport const size = (rows: Row[]) => rows.length;',
+    'a/thing/client.ts':
+      "import type { Prisma } from '@repo/database/client';\nimport type { PrismaService as Service } from '#platform/database/prisma.service.js';\nimport type { ThingClient as Library } from '@repo/thing-data-access';\nexport type ThingClient = Pick<Prisma.TransactionClient, 'thing'>;\nexport type Connected = Service;\nexport type FromLibrary = Library;\nexport interface Input {\n  client?: ThingClient;\n}\nexport class ThingRepository {\n  constructor(private readonly prisma: Service) {}\n}\nexport type ThingRow = Prisma.ThingGetPayload<object>;\nexport type Found = ReturnType<ThingRepository['find']>;\nexport type Table = Prisma.TransactionClient['thing'];\nexport type Rows = Service['thing'];",
+    'a/thing/client-index.ts':
+      "export * from './client.js';\nexport type { ThingClient as Renamed } from './client.js';",
+    'a/thing/takes-client.ts':
+      "import type { ThingClient } from './client.js';\nexport const count = (client: ThingClient) => client;",
     'a/errors.ts':
       "import { ConflictException } from '@nestjs/common';\nexport const taken = () => new ConflictException();",
   };
@@ -53,6 +59,7 @@ describe('policy 파일 판정', () => {
     ["import { findThing } from '@repo/database/sql';"],
     ["import { Prisma } from '@repo/database/client';"],
     ["import type { PrismaClient } from '@repo/database/client';"],
+    ["import type * as database from '@repo/database/client';"],
     ["import { type Prisma, PrismaClient } from '@repo/database/client';"],
     [
       "import type { Prisma } from '@repo/database/client';\nexport const read = (tx: Prisma.TransactionClient) => tx;",
@@ -61,6 +68,20 @@ describe('policy 파일 판정', () => {
     ["import { find } from '../thing/reads.js';"],
     ["import { thingWhere, find } from '../thing/reads.js';"],
     ["import { readers } from '../thing/reads.js';"],
+    ["import { named } from '../thing/reads.js';"],
+    ["import type { ThingClient } from '@repo/thing-data-access';"],
+    ["import type { ThingClient } from '../thing/client.js';"],
+    ["import type { Connected } from '../thing/client.js';"],
+    ["import type { FromLibrary } from '../thing/client.js';"],
+    ["import type { Input } from '../thing/client.js';"],
+    ["import type { ThingRepository } from '../thing/client.js';"],
+    ["import type { Table } from '../thing/client.js';"],
+    ["import type { Rows } from '../thing/client.js';"],
+    ["import type { ThingClient } from '../thing/client-index.js';"],
+    ["import type { Renamed } from '../thing/client-index.js';"],
+    ["import type * as thing from '../thing/client.js';"],
+    ["type Client = import('../thing/client.js').ThingClient;"],
+    ["import { count } from '../thing/takes-client.js';"],
     ["import { find } from '#a/thing/connected.js';"],
     ["import { Thing } from '../thing/provider.js';"],
     ["import { load } from '../thing/through.js';"],
@@ -85,6 +106,9 @@ describe('policy 파일 판정', () => {
     ["import type { find } from '../thing/reads.js';"],
     ["import { thingWhere } from '../thing/reads.js';"],
     ["import { size } from '../thing/repository.js';"],
+    ["import type { ThingRow } from '../thing/client.js';"],
+    ["import type { Found } from '../thing/client.js';"],
+    ["import type { ThingRow } from '../thing/client-index.js';"],
     ["import { taken } from '../errors.js';"],
     ["import { other } from './other.policy.js';"],
   ])('순수하다: %s', (text) => {

@@ -100,29 +100,123 @@ function judgeDatabaseUse(source: string, { specifier, names, typeOnly }: Module
   if (specifier === '@repo/database/sql') return 'SQL을 씁니다';
   if (specifier === '@repo/database/client') {
     if (!typeOnly) return 'Prisma client를 값으로 씁니다';
-    if (names.some((name) => name !== 'Prisma')) return 'Prisma client type을 받습니다';
+    if (names.length === 0 || names.some((name) => name !== 'Prisma'))
+      return 'Prisma client type을 받습니다';
   }
-  if (!typeOnly && /^@repo\/[a-z-]+-data-access(?:\/|$)/.test(specifier)) {
-    return 'DB를 읽는 library를 부릅니다';
-  }
+  if (/^@repo\/[a-z-]+-data-access(?:\/|$)/.test(specifier)) return 'DB를 읽는 library를 씁니다';
   return undefined;
 }
 
 const parse = (path: string, text: string) =>
   ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
 
-const holdsFunction = (node: ts.Node): boolean =>
-  ts.isFunctionLike(node) || (ts.forEachChild(node, holdsFunction) ?? false);
+/** Where `name` of this file comes from, one entry for each place that may give it. */
+function readOrigins(file: ts.SourceFile, name: string) {
+  return file.statements.flatMap((statement): { specifier: string; name?: string }[] => {
+    if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) return [];
+    if (!statement.moduleSpecifier || !ts.isStringLiteral(statement.moduleSpecifier)) return [];
+    const specifier = statement.moduleSpecifier.text;
+    if (ts.isExportDeclaration(statement) && !statement.exportClause) return [{ specifier, name }];
+    const bindings = ts.isImportDeclaration(statement)
+      ? statement.importClause?.namedBindings
+      : statement.exportClause;
+    if (!bindings) return [];
+    if (!ts.isNamedImports(bindings) && !ts.isNamedExports(bindings)) {
+      return bindings.name.text === name ? [{ specifier }] : [];
+    }
+    return bindings.elements
+      .filter((element) => element.name.text === name)
+      .map((element) => ({ specifier, name: (element.propertyName ?? element.name).text }));
+  });
+}
+
+/**
+ * Whether a type of an app file lets its holder query: it names a Prisma client, a transaction client or a
+ * `platform/database` type, itself or through the types it is made of. Without a name, whether any type there does.
+ */
+function isClientType(
+  path: string,
+  name: string | undefined,
+  read: ReadSource,
+  seen = new Set<string>(),
+): boolean {
+  const key = `${path} ${name ?? '*'}`;
+  const text = seen.has(key) ? undefined : read(path);
+  if (text === undefined) return false;
+  seen.add(key);
+  const file = parse(path, text);
+  /** Whether the name is a Prisma or `platform/database` type where this file takes it. */
+  const isDatabaseName = (first: string) =>
+    readOrigins(file, first).some(
+      ({ specifier, name: from }) =>
+        judgeDatabaseUse(path, { specifier, names: from ? [from] : [], typeOnly: true }) !==
+        undefined,
+    );
+  const namesClient = (node: ts.Node): boolean => {
+    if (ts.isQualifiedName(node) && node.right.text === 'TransactionClient') return true;
+    // One member of a type, such as what a method returns, does not hand over the type itself.
+    if (ts.isIndexedAccessTypeNode(node) && ts.isTypeReferenceNode(node.objectType)) {
+      const { typeName } = node.objectType;
+      if (ts.isIdentifier(typeName) && !isDatabaseName(typeName.text)) return false;
+    }
+    const named = ts.isTypeReferenceNode(node)
+      ? node.typeName
+      : ts.isExpressionWithTypeArguments(node)
+        ? node.expression
+        : undefined;
+    if (named) {
+      const [first = '', member] = named.getText(file).split('.');
+      if (isClientType(path, first, read, seen)) return true;
+      // `import type * as repository` gives the type as a member of the namespace.
+      const from = readOrigins(file, first).find((origin) => origin.name === undefined);
+      const called = from && appFile(path, from.specifier);
+      if (called && isClientType(called, member, read, seen)) return true;
+    }
+    return ts.forEachChild(node, namesClient) ?? false;
+  };
+  const declared = file.statements.some(
+    (statement) =>
+      (ts.isTypeAliasDeclaration(statement) ||
+        ts.isInterfaceDeclaration(statement) ||
+        ts.isClassDeclaration(statement)) &&
+      (name === undefined || statement.name?.text === name) &&
+      namesClient(statement),
+  );
+  if (declared || name === undefined) return declared;
+  if (isDatabaseName(name)) return true;
+  return readOrigins(file, name).some((origin) => {
+    const called = origin.name && appFile(path, origin.specifier);
+    return called ? isClientType(called, origin.name, read, seen) : false;
+  });
+}
+
+/** Why a module use gives the file a way to the database, whether it takes a value or only a type. */
+function judgeUse(path: string, use: ModuleUse, read: ReadSource) {
+  const reason = judgeDatabaseUse(path, use);
+  const called = use.typeOnly ? appFile(path, use.specifier) : undefined;
+  if (reason || !called) return reason;
+  const names = use.names.length > 0 ? use.names : [undefined];
+  return names.some((name) => isClientType(called, name, read))
+    ? 'DB client를 담은 type을 받습니다'
+    : undefined;
+}
+
+const DATA_KEYWORDS = new Set([
+  ts.SyntaxKind.NullKeyword,
+  ts.SyntaxKind.TrueKeyword,
+  ts.SyntaxKind.FalseKeyword,
+]);
 
 /** Constants that are data, such as a `where` condition. Taking one from a file that reads calls nothing there. */
 function readDataNames(file: ts.SourceFile) {
   const isData = (node: ts.Expression | undefined): boolean => {
     if (!node) return false;
     if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) return isData(node.expression);
-    if (ts.isLiteralExpression(node)) return true;
+    if (ts.isLiteralExpression(node) || DATA_KEYWORDS.has(node.kind)) return true;
+    if (ts.isArrayLiteralExpression(node)) return node.elements.every(isData);
     return (
-      (ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node)) &&
-      !holdsFunction(node)
+      ts.isObjectLiteralExpression(node) &&
+      node.properties.every((item) => ts.isPropertyAssignment(item) && isData(item.initializer))
     );
   };
   return new Set(
@@ -153,7 +247,7 @@ function findReader(
     takesTransactionClient(file) ||
     uses.some(
       (use) =>
-        judgeDatabaseUse(path, use) !== undefined ||
+        judgeUse(path, use, read) !== undefined ||
         (use.specifier.startsWith('@nestjs/') &&
           use.names.some((name) => PROVIDER_NAMES.has(name))),
     );
@@ -177,14 +271,13 @@ function findCalledReader(
 
 /**
  * What makes one policy file impure, a line for each. The types of a record's shape are allowed, and so is a called
- * file that throws a Nest exception.
+ * file that throws a Nest exception. A type that hides its client, such as a port whose methods return a promise, is
+ * not seen.
  */
 export function judgePolicyFile(path: string, text: string, read: ReadSource) {
   const file = parse(path, text);
   const lines = readModuleUses(file).flatMap((use) => {
-    let reason = use.specifier.startsWith('@nestjs/')
-      ? 'Nest를 씁니다'
-      : judgeDatabaseUse(path, use);
+    let reason = use.specifier.startsWith('@nestjs/') ? 'Nest를 씁니다' : judgeUse(path, use, read);
     if (!reason) {
       const reader = findCalledReader(path, [use], read, new Set([path]));
       if (reader) reason = `DB를 읽거나 provider인 파일을 부릅니다(${reader})`;
