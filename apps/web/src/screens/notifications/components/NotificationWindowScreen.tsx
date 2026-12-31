@@ -1,6 +1,5 @@
 'use client';
 
-import { BellOff } from 'lucide-react';
 import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
 import { phaseOf } from '@/screens/ui/model/loadState';
 import { NotificationWindowFrame } from '@/screens/ui/nav';
@@ -59,8 +58,7 @@ export function NotificationWindowScreen({
       </div>
       {read.status !== 'ready' ? null : rows.length === 0 ? (
         <EmptyState
-          plain
-          icon={BellOff}
+          picture="bell"
           title={notificationCopy.empty.title}
           description={notificationCopy.empty.detail}
         />

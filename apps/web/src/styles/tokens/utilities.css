@@ -333,6 +333,11 @@
    the place of where both hold. */
 @custom-variant on-side (@media (min-width: 35rem) and (min-height: 13.5rem) and (max-height: 30rem));
 
+/* A desktop screen enlarged to 400% (1280x1024 becomes 320x256): low as `short` and as narrow as a phone. What stands in one
+   row there keeps closer together, as a second row would take the room of the text. Before `large-text`, which takes
+   its place where both hold. */
+@custom-variant enlarged (@media (max-width: 24rem) and (max-height: 20rem));
+
 /* Large text on a phone: with the browser's text at 200% a 390px screen is only 12rem wide, and every space, icon and
    button counted in rem doubles with the words and pushes them out. Inside data-spacing="steady" (the spacing context of
    knu.resolver.json, under the same width) the words still grow and the rest keeps the size it has at 100%. No phone is
@@ -379,15 +384,63 @@
   animation: question-in var(--duration-fold) var(--ease-emphasized);
 }
 
-/* The tallest a window over the screen gets: a sheet from the bottom leaves a tenth of the screen above it, a window
-   in the middle (md) a little more around it. On a short screen the room its layer leaves is less than that (100%).
-   What is longer scrolls inside the window. */
+/* The tallest a window to read gets from md, where it stands in the middle. On a short screen the room its layer leaves is
+   less than that (100%). What is longer scrolls inside the window. */
 @utility max-h-window {
-  max-height: min(100%, 90dvh);
+  max-height: min(100%, 85dvh);
+}
 
-  @variant md {
-    max-height: min(100%, 85dvh);
+/* The two answers of a question (screens/ui/overlay/Dialogs.tsx): side by side and as wide as each other, or one under the
+   other as soon as one of them needs more than its half. */
+@utility answer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: --spacing(2);
+
+  & > button {
+    flex: 1 1 max-content;
+    min-width: calc(50% - --spacing(1));
   }
+}
+
+/* What stands on layer-floating: the faint face of its buttons, heads and rows is the one of a window, whichever part draws
+   it (control-fill-floating). */
+@utility on-floating {
+  --color-control-fill: var(--color-control-fill-floating);
+}
+
+/* The list of a window to choose from (screens/ui/form/Select.tsx): what the window's 612px, or the screen less 96px (32px on
+   a low one, as its layer), leave under its head, cut so that the last row in view shows its words and not only their top. A
+   browser without round() cuts it anywhere. */
+@utility choice-window-list {
+  --around: --spacing(24);
+  --room: calc(min(--spacing(153), 100dvh - var(--around)) - --spacing(18));
+  max-height: var(--room);
+  /* The row the keyboard is on stays over what fade-more takes. */
+  scroll-padding-bottom: --spacing(7);
+
+  @variant short {
+    --around: --spacing(8);
+  }
+
+  @variant on-side {
+    --around: --spacing(8);
+  }
+
+  @supports (height: round(down, 1px, 1px)) {
+    max-height: calc(round(down, var(--room) - --spacing(10), --spacing(12.5)) + --spacing(10));
+  }
+}
+
+/* Its last 28px fade while more rows follow. */
+@utility fade-more {
+  mask-image: linear-gradient(to top, transparent, black --spacing(7));
+}
+
+/* The tallest the window of critical notices gets (screens/notices/components/NoticeWindow.tsx): 640px, and no more than its
+   layer leaves. */
+@utility notice-window-height {
+  max-height: min(100%, --spacing(160));
 }
 
 /* The bar on top of the service's pages (screens/ui/frame/ServiceBar.tsx) stays at the top of the screen while the page
@@ -595,6 +648,30 @@
     @media (width >= 64rem) {
       right: 50%;
     }
+  }
+}
+
+/* The notice of what is done (screens/ui/feedback/DoneNotice.tsx): it comes down into its place at the top of the window and
+   fades out of it. Off, nothing of it can be pressed. */
+@utility done-notice {
+  padding-top: calc(--spacing(3.5) + env(safe-area-inset-top));
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 -0.5rem;
+  transition:
+    opacity var(--duration-fade) var(--ease-standard),
+    translate var(--duration-fade) var(--ease-standard),
+    visibility 0s var(--duration-fade);
+
+  &[data-shown] {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 

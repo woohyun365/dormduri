@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUp, Lock, SearchX } from 'lucide-react';
+import { ArrowUp, Lock } from 'lucide-react';
 import Link from 'next/link';
 import {
   useEffect,
@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
+import { secondaryButton, tallPrimaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
 import {
   Bar,
@@ -30,6 +30,7 @@ import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiryLimits } from '../model/inquiryForm';
+import { inquirySent } from '../model/inquirySent';
 import {
   appealCategoryLabels,
   inquiriesCopy,
@@ -68,7 +69,7 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its subject, state, kind and time on
 // top, its text under them with no box, and past a line the operators' answers and the member's follow-ups like a chat in the
 // order they were written, and the way to write more while it is open (Owner 2026-12-26). An appeal names what it is
-// about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked
+// about with the way to that record, and once it is sent a line says when its result comes. An inquiry the operators asked
 // about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
 // 2026-12-22). What the member was writing when the inquiry closed stays in its box, and the button carries it into a new
 // inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
@@ -103,7 +104,7 @@ export function InquiryDetailScreen({
   unreadCount: number;
   /** The bar of a suspended or banned member, whose page keeps to the restriction's frame. */
   restricted?: RestrictedBar;
-  /** Opened right after writing it: the sent line stands on top. */
+  /** Opened right after writing it: what comes next stands on top. */
   justSent?: boolean;
   reply?: ReplySubmit;
   /** When the member may answer again, after a failed answer that was one too many. */
@@ -128,6 +129,10 @@ export function InquiryDetailScreen({
   palette?: AuthPalette;
 }) {
   const copy = inquiryDetailCopy;
+  const next =
+    inquiry.status === 'ready'
+      ? inquirySent(inquiry.value.category, restricted !== undefined).next
+      : null;
   const replyResult = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLLIElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -139,9 +144,9 @@ export function InquiryDetailScreen({
   });
   useFocusRequest(focus, { replyResult, lastMessage: afterSending, closed: box });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
-  const sentLine = justSent && detail?.status === 'OPEN';
-  // The line that it was sent and an appeal's decision stand at the top, so the page opens there.
-  useOpenAtLast(detail?.id ?? null, lastMessage, sentLine || Boolean(detail?.decision));
+  const sentNow = justSent && detail?.status === 'OPEN';
+  // What comes next after sending and an appeal's decision stand at the top, so the page opens there.
+  useOpenAtLast(detail?.id ?? null, lastMessage, sentNow || Boolean(detail?.decision));
   const first = useFirstReading(inquiry.status === 'loading');
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
@@ -193,8 +198,6 @@ export function InquiryDetailScreen({
       </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
-          plain
-          icon={SearchX}
           title={copy.missing.title}
           description={copy.missing.detail}
           action={
@@ -205,19 +208,7 @@ export function InquiryDetailScreen({
         />
       ) : inquiry.status === 'ready' ? (
         <>
-          {sentLine ? (
-            <Callout
-              tone="positive"
-              role="status"
-              title={
-                restricted
-                  ? copy.restrictedSent[inquiry.value.category === 'APPEAL' ? 'appeal' : 'inquiry']
-                  : inquiry.value.category === 'APPEAL'
-                    ? copy.appealSent
-                    : copy.sent
-              }
-            />
-          ) : null}
+          {sentNow && next ? <p className="text-body-sm text-fg-quiet">{next}</p> : null}
           {inquiry.value.decision ? (
             <AppealDecisionNotice outcome={inquiry.value.decision} inThread />
           ) : null}
@@ -561,13 +552,13 @@ function Reply({
         {!closed ? null : withdrawal && again ? (
           <Link
             href={serviceRoute(withdrawal.path)}
-            className={`${primaryButton} w-full px-6 sm:w-auto sm:self-end`}
+            className={`${tallPrimaryButton} sm:w-auto sm:self-end`}
           >
             {again.action}
           </Link>
         ) : onCarryOn ? (
           <div className="w-full sm:w-auto sm:self-end">
-            <button type="submit" className={`${primaryButton} px-6`}>
+            <button type="submit" className={tallPrimaryButton}>
               {copy.unsent.action}
             </button>
           </div>

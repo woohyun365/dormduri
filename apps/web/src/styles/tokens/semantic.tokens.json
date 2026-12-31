@@ -149,6 +149,10 @@
       "$value": "{primitive.color.ink.25}",
       "$description": "Face of a field or a gray button (tallQuietButton) drawn without an edge, on layer-plain (the settings). A field's label always stands over it."
     },
+    "control-fill-floating": {
+      "$value": "{primitive.color.ink.25}",
+      "$description": "control-fill inside a window (the on-floating utility): in the dark palette lighter than layer-floating, where control-fill is darker and looks like a hole."
+    },
     "fg-danger": {
       "$description": "Text and icons of a blocking state: a field error, a failed request.",
       "$value": "{primitive.color.red.750}"
@@ -178,7 +182,7 @@
       "$value": "{primitive.color.amber.50}"
     },
     "caution-stroke": {
-      "$description": "Edge of a caution notice, bright on purpose (Owner 2026-12-12): the notice reads as a caution at a glance.",
+      "$description": "Edge of a caution mark (StatusBadge), bright on purpose: it reads as a caution at a glance.",
       "$value": "{primitive.color.amber.600}"
     },
     "fg-positive": {
@@ -190,7 +194,7 @@
       "$value": "{primitive.color.green.50}"
     },
     "positive-stroke": {
-      "$description": "Edge of a success notice, bright on purpose (Owner 2026-12-12): the notice reads as done at a glance.",
+      "$description": "Edge of a success mark (StatusBadge), bright on purpose: it reads as done at a glance.",
       "$value": "{primitive.color.green.600}"
     }
   },
@@ -446,6 +450,13 @@
     "sheet": {
       "$value": {
         "value": 1,
+        "unit": "rem"
+      }
+    },
+    "window": {
+      "$description": "A window that asks, is chosen from or tells in the middle of the screen.",
+      "$value": {
+        "value": 1.5,
         "unit": "rem"
       }
     }

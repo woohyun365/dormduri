@@ -26,3 +26,4 @@ export {
   type ServicePageLayout,
 } from './ServicePage';
 export { StandingNotice } from './standingNotice';
+export { TitleFocus } from './TitleFocus';

@@ -91,6 +91,20 @@ describe('token source and generated CSS', () => {
     );
   });
 
+  it('keeps every corner at its 100% size with steady spacing, so a corner does not cut the words and buttons in it', () => {
+    const corners = (input: Record<string, string>) =>
+      [...loadTokens(tokensDir, input).values()]
+        .filter(({ path: name }) => name.startsWith('radius.'))
+        .map(({ path: name, value }) => [name, value as { value: number; unit: string }] as const);
+    const scaled = corners({}).filter(([, { unit }]) => unit === 'rem');
+
+    expect(scaled.map(([name]) => name)).toContain('radius.window');
+    const steady = new Map(corners({ spacing: 'steady' }));
+    for (const [name, { value }] of scaled) {
+      expect(steady.get(name), name).toEqual({ value: value * 16, unit: 'px' });
+    }
+  });
+
   it('emits the light and dark palette contexts as data-palette overrides', () => {
     const css = buildTokenCss(tokensDir);
 
@@ -485,6 +499,13 @@ describe('contrast pairs', () => {
       'control-fill',
       3,
     ]),
+    // The same face inside a window: the words of its buttons and head, the kind of a critical notice, and the focus.
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-danger'].map((fg): [string, string, number] => [
+      fg,
+      'control-fill-floating',
+      4.5,
+    ]),
+    ['stroke-focus', 'control-fill-floating', 3],
     // Status roles: their text on every layer and on their own faint surface, body text on that surface,
     // the text on the danger fill, and the edges (an invalid field, a caution or success notice) against the page.
     ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
@@ -517,7 +538,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(79);
+    expect(pairs).toHaveLength(84);
   });
 
   it('computes the WCAG contrast ratio', () => {

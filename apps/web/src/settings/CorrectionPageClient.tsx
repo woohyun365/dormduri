@@ -4,11 +4,13 @@ import type { CollegeCode } from '@repo/profile-contract';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { useState } from 'react';
 import { useFocusRequests } from '@/auth/hooks';
+import { sayDone } from '@/done/doneNotice';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   academicBlock,
   birthYearText,
   collegeName,
+  correctionCopy,
   CorrectionScreen,
   mapCorrectionSaveRefusal,
   mePaths,
@@ -83,6 +85,7 @@ export default function CorrectionPageClient({ field }: { field: Field }) {
     if (answer?.ok) {
       setValues(answer.data.currentUser);
       setSubmit({ status: 'saved' });
+      sayDone(correctionCopy[field].saved);
       return;
     }
     if (answer && sendAway(answer)) return;

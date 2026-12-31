@@ -16,6 +16,8 @@ export {
   mapNicknameSaveRefusal,
   nicknameCheckOutcome,
 } from './model/saveRefusal';
+export { monthDay } from './model/settingsRows';
+export { correctionCopy, nicknameCopy, recoveryEmailCopy } from './model/settingsCopy';
 export { buildVersion } from './model/buildVersion';
 export { mePaths, settingsPaths } from './model/settingsPaths';
 export { RecoveryEmailScreen, type RecoveryEmailView } from './components/RecoveryEmailScreen';

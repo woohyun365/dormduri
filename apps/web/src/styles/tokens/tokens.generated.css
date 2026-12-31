@@ -44,6 +44,7 @@
   --color-fg-subtle: #6a7084;
   --color-fg-subtle-large: #7b8297;
   --color-control-fill: #f5f6fb;
+  --color-control-fill-floating: #f5f6fb;
   --color-fg-danger: #b3261e;
   --color-danger-weak: #fdeeed;
   --color-danger-stroke: #b3261e;
@@ -98,6 +99,7 @@
   --radius-panel: 0.75rem;
   --radius-action: 0.875rem;
   --radius-sheet: 1rem;
+  --radius-window: 1.5rem;
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
@@ -140,6 +142,14 @@
   [data-spacing='steady'] {
     --spacing: 4px;
     --spacing-gutter: 20px;
+
+    --radius-input: 4px;
+    --radius-control: 8px;
+    --radius-panel: 12px;
+    --radius-action: 14px;
+    --radius-sheet: 16px;
+    --radius-window: 24px;
+
     --spacing-target-min: 24px;
     --spacing-target-primary: 44px;
     --spacing-control: 54px;
@@ -181,6 +191,7 @@
   --color-fg-subtle: #8289a1;
   --color-fg-subtle-large: #8289a1;
   --color-control-fill: #12152a;
+  --color-control-fill-floating: #262a44;
   --color-fg-danger: #ff9a92;
   --color-danger-weak: #2b1619;
   --color-danger-stroke: #ff9a92;
@@ -228,6 +239,7 @@
     --color-fg-subtle: #8289a1;
     --color-fg-subtle-large: #8289a1;
     --color-control-fill: #12152a;
+    --color-control-fill-floating: #262a44;
     --color-fg-danger: #ff9a92;
     --color-danger-weak: #2b1619;
     --color-danger-stroke: #ff9a92;
@@ -275,6 +287,7 @@
   --color-fg-subtle: #6a7084;
   --color-fg-subtle-large: #7b8297;
   --color-control-fill: #f5f6fb;
+  --color-control-fill-floating: #f5f6fb;
   --color-fg-danger: #b3261e;
   --color-danger-weak: #fdeeed;
   --color-danger-stroke: #b3261e;

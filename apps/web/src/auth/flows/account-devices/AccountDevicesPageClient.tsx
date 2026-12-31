@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { accountApi, type AccountRefusal } from '@/auth/api';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import {
+  devicesCopy,
   DevicesScreen,
   mapDeviceLogoutRefusal,
   mapOthersLogoutRefusal,
@@ -15,6 +16,7 @@ import {
 import { isReconsentRefusal, isRestrictedRefusal, isSignedOutRefusal } from '@/screens/account';
 import { loginPathFor, reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { sayDone } from '@/done/doneNotice';
 import { usePageRead } from '@/hooks/usePageRead';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import { devicesKeep } from '@/auth/devicesKeep';
@@ -28,11 +30,11 @@ const AWAY = {
 
 // The device list's controller (/account/devices). The signed-in page gate decides the screen; the list is read once
 // the gate's session check said signed in (that check renews the login cookie) and again on '다시 불러오기'. Ending
-// another device asks in its row first; the device leaves the list when its login ended, and also when the service
-// says it was not another device's login any more (ended elsewhere meanwhile), with a line that says which. A session
+// another device asks first; the device leaves the list when its login ended, and also when the service
+// says it was not another device's login any more (ended elsewhere meanwhile), and the member is told which. A session
 // that ended goes to the login and the reconsent gate to the reconsent screen, both coming back here; an account that was
 // suspended or banned meanwhile goes to the restriction's page. Ending every other
-// device asks under the list first; once it ended, the other devices leave the list, the count is said, and the list
+// device asks first; once it ended, the other devices leave the list, the count is said, and the list
 // is read again without the loading line (a read that fails then keeps the list shown). The tab keeps the list for the next
 // visit, but not past a read that failed: a login ended elsewhere must not look open (Owner 2026-12-26). A failed answer is read again
 // the same way, since the service may have ended them before the answer was lost. One question is open at a time.
@@ -45,7 +47,7 @@ export default function AccountDevicesPageClient() {
   const [ending, setEnding] = useState<string | null>(null);
   const [othersQuestion, setOthersQuestion] = useState<OthersQuestion>('closed');
   const [notice, setNotice] = useState<DevicesNotice | null>(null);
-  const { focus, askFocus } = useFocusRequests<'notice'>();
+  const { focus, askFocus } = useFocusRequests<'notice' | 'title'>();
 
   const leave = useCallback((to: keyof typeof AWAY) => replace(AWAY[to] as Route), [replace]);
 
@@ -80,7 +82,10 @@ export default function AccountDevicesPageClient() {
     setConfirming(null);
     if (!failed) {
       remove(id);
-      setNotice({ kind: 'ended', device: device.deviceName });
+      setNotice(null);
+      sayDone(devicesCopy.loggedOut(device.deviceName));
+      askFocus('title');
+      return;
     } else if (failed.kind === 'signed-out') {
       leave('login');
       return;
@@ -106,8 +111,14 @@ export default function AccountDevicesPageClient() {
     setOthersQuestion('closed');
     if ('revokedCount' in answer) {
       change((shown) => shown.filter((device) => device.current));
-      setNotice({ kind: 'ended-others', count: answer.revokedCount });
       readAgain();
+      if (answer.revokedCount > 0) {
+        setNotice(null);
+        sayDone(devicesCopy.loggedOutOthers(answer.revokedCount));
+        askFocus('title');
+        return;
+      }
+      setNotice({ kind: 'none' });
     } else if (answer.kind === 'signed-out') {
       leave('login');
       return;

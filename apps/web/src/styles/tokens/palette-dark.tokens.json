@@ -381,6 +381,9 @@
     "control-fill": {
       "$value": "{primitive.color.dark.night.900}"
     },
+    "control-fill-floating": {
+      "$value": "{primitive.color.dark.night.800}"
+    },
     "window-close": {
       "$value": "{primitive.color.dark.red.300}"
     },

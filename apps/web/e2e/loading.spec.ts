@@ -138,7 +138,7 @@ test.describe('불러오는 동안', () => {
     await expectWait(page, ['.skeleton-bar', '.skeleton-spot']);
   });
 
-  // Owner 2026-12-28: rows drawn first and then a dashed box saying there are none read as two different pages.
+  // Owner 2026-12-28: rows drawn first and then the empty notice read as two different pages.
   test('비어 있을 수 있는 목록은 상자도 줄도 없이 비어 있다가 0.5초가 지나야 원이 보인다', async ({
     page,
   }) => {

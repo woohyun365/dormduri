@@ -2,7 +2,6 @@
 
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
-import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { barRoom } from '@/screens/ui/frame/barRoom';
 import { inquiryDetailCopy } from '../model/supportCopy';
 
@@ -14,7 +13,8 @@ const onResize = (look: () => void) => {
 };
 
 // The way to the first answer that came while its place was off the screen, at the edge it lies beyond. An answer that has
-// been on the screen once needs none again.
+// been on the screen once needs none again. It floats over the messages on a face of its own, as the notice that something
+// is done does: the grey of a button on the page would sink into what passes under it (Owner 2026-12-29).
 export function NewAnswerButton({
   answerIds,
   items,
@@ -64,7 +64,7 @@ export function NewAnswerButton({
         answer?.scrollIntoView({ block: 'start' });
         answer?.focus({ preventScroll: true });
       }}
-      className={`${secondaryButton} fixed left-1/2 z-40 -translate-x-1/2 rounded-full ${above ? 'top-4 bar-stays:top-18' : 'bottom-4'}`}
+      className={`fixed left-1/2 z-40 inline-flex min-h-target-primary -translate-x-1/2 items-center justify-center gap-2 rounded-full border border-transparent bg-layer-floating px-4.5 text-body-sm font-semibold depth-notice focus-visible:focus-ring ${above ? 'top-4 bar-stays:top-18' : 'bottom-4'}`}
     >
       <Arrow aria-hidden="true" className="size-4 shrink-0" />
       {inquiryDetailCopy.showAnswer}

@@ -55,7 +55,7 @@ export function MeScreen({
       title={meCopy.title}
       titleOnPhone={false}
     >
-      <LoadStatus status={phaseOf(me)} copy={meCopy.load} onRetry={onRetry} />
+      <LoadStatus rowsStand status={phaseOf(me)} copy={meCopy.load} onRetry={onRetry} />
       {me.status === 'ready' ? (
         <Member me={me.value} />
       ) : first ? (

@@ -4,11 +4,13 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuthSession, useFocusRequests, useRestrictedBar, useSignedInPage } from '@/auth/hooks';
+import { sayDone } from '@/done/doneNotice';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   formatWaitEnd,
   inquiryFormPath,
   InquiryFormScreen,
+  inquirySent,
   isAppealWithoutRecord,
   mapInquiryRefusal,
   readInquiryAddress,
@@ -66,8 +68,12 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
     setSubmit({ status: 'pending' });
     const answer = await supportApi.create(toCreateRequest(values, address)).catch(() => null);
     if (!answer) fail({ status: 'network' });
-    else if (answer.ok) replace(`${inquiryPath(answer.data.ticket.id)}?sent=1` as Route);
-    else if (answer.code === SUPPORT_TICKET_CATEGORY_RESTRICTED_CODE) {
+    else if (answer.ok) {
+      const { id, category } = answer.data.ticket;
+      const { done, next } = inquirySent(category, restricted !== undefined);
+      sayDone(done, next);
+      replace(`${inquiryPath(id)}?sent=1` as Route);
+    } else if (answer.code === SUPPORT_TICKET_CATEGORY_RESTRICTED_CODE) {
       // The account was suspended or banned after this page opened.
       replace(servicePaths.restricted as Route);
     } else if (!sendAway(answer)) {

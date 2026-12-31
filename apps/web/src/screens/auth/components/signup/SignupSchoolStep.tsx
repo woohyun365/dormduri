@@ -88,7 +88,7 @@ export function SignupSchoolStep({
             labelHidden
             label={copy.collegeLabel}
             placeholder={values.campus ? copy.collegePlaceholder : copy.collegeNeedsCampus}
-            sheetTitle={pickerCopy.title(copy.collegeLabel)}
+            windowTitle={pickerCopy.title(copy.collegeLabel)}
             closeLabel={pickerCopy.close}
             error={errors.collegeCode}
             options={collegeOptions(values.campus)}
@@ -102,7 +102,7 @@ export function SignupSchoolStep({
             labelHidden
             label={copy.birthYearLabel}
             placeholder={copy.birthYearPlaceholder}
-            sheetTitle={pickerCopy.title(copy.birthYearLabel)}
+            windowTitle={pickerCopy.title(copy.birthYearLabel)}
             closeLabel={pickerCopy.close}
             readHint={copy.birthYearHint}
             error={errors.birthYear}

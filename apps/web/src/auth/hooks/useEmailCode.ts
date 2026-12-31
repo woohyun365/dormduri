@@ -15,6 +15,7 @@ import {
   type EmailCodeFocusTarget,
   type EmailCodeState,
 } from '@/screens/auth';
+import { sayDone } from '@/done/doneNotice';
 import { useAuthCountdown } from './useAuthCountdown';
 import { useFocusRequests } from './useFocusRequests';
 
@@ -148,10 +149,11 @@ export function useEmailCode<Answer = never>({
             code: '',
             codeError: '',
             exhausted: false,
-            notice: again ? 'requested-again' : null,
+            notice: null,
           },
           'code',
         );
+        if (again) sayDone(emailCodeCopy.requestedAgain);
       } else if (result.emailError) {
         refuseAddress(result.emailError);
       } else if (result.notInvited) {

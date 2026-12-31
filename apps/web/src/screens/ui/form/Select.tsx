@@ -17,16 +17,16 @@ import {
   type RefObject,
 } from 'react';
 import { barRoom } from '../frame/barRoom';
-import { ModalLayer, useBackDismiss } from '../overlay';
+import { ModalLayer, useBackDismiss, windowBox } from '../overlay';
 import type { Choice } from './ChoiceGroup';
 import { FieldError } from './FieldError';
 import { fieldEdge, fieldLooks, lineEdge } from './FormField';
 import { listKeyMove, placeList, type ListPlace } from './selectList';
 
-// The drawn select (Owner 2026-12-09, instead of the device's own picker): a field that opens a list of choices, a
-// sheet from the bottom on phones and a list beside the field from md. The field is a combobox with a list popup:
-// the arrow keys, Home and End move over the choices, Enter or Space picks, Esc, a press outside and going back
-// close it with the choice as it was. From md the focus stays on the field; the sheet takes it, and gives it back.
+// The drawn select (Owner 2026-12-09, instead of the device's own picker): a field that opens a list of choices, in a
+// window in the middle of a phone's screen (Owner 2026-12-29) and beside the field from md. The field is a combobox with a
+// list popup: the arrow keys, Home and End move over the choices, Enter or Space picks, Esc, a press outside and going back
+// close it with the choice as it was. From md the focus stays on the field; the window takes it, and gives it back.
 const field = {
   box: 'flex min-h-control w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0',
   line: `flex items-center justify-between gap-3 text-left ${fieldLooks.line}`,
@@ -68,13 +68,15 @@ type ListProps<Value extends string> = {
   options: readonly Choice<Value>[];
   value: Value | null;
   active: number;
+  /** The keys were used, so the choice they are on shows it. */
+  keyed: boolean;
   onPick: (at: number) => void;
 };
 
 export function Select<Value extends string>({
   label,
   placeholder,
-  sheetTitle,
+  windowTitle,
   closeLabel,
   hint,
   readHint,
@@ -90,8 +92,8 @@ export function Select<Value extends string>({
 }: {
   label: string;
   placeholder: string;
-  /** The title of the sheet a phone opens. */
-  sheetTitle: string;
+  /** The title of the window a phone opens. */
+  windowTitle: string;
   closeLabel: string;
   hint?: ReactNode;
   /** What the list itself shows to the eye, said to a screen reader before the list opens. */
@@ -113,8 +115,10 @@ export function Select<Value extends string>({
   const labelId = `${id}-label`;
   const buttonRef = useRef<HTMLButtonElement>(null);
   useImperativeHandle(fieldRef, () => buttonRef.current as HTMLButtonElement, []);
-  const [opened, setOpened] = useState<'sheet' | 'list' | null>(null);
+  const [opened, setOpened] = useState<'window' | 'list' | null>(null);
   const [active, setActive] = useState(0);
+  // The line on the choice the keys are on is for who uses them: a press opens the list without it, as with any control.
+  const [keyed, setKeyed] = useState(false);
   const picked = options.findIndex((option) => option.value === value);
   const description = [
     error ? `${id}-error` : null,
@@ -125,11 +129,12 @@ export function Select<Value extends string>({
     .join(' ');
 
   const close = useCallback(() => setOpened(null), []);
-  const open = () => {
+  const open = (byKey: boolean) => {
+    setKeyed(byKey);
     setActive(Math.max(picked, 0));
     // Safari does not focus a pressed button, and the keys of the list beside the field come to the field.
     buttonRef.current?.focus();
-    setOpened(window.matchMedia('(min-width: 48rem)').matches ? 'list' : 'sheet');
+    setOpened(window.matchMedia('(min-width: 48rem)').matches ? 'list' : 'window');
   };
   const pick = (at: number) => {
     const option = options[at];
@@ -141,7 +146,7 @@ export function Select<Value extends string>({
     if (opened === null) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        open();
+        open(true);
       }
       return;
     }
@@ -159,6 +164,7 @@ export function Select<Value extends string>({
     const next = listKeyMove(event.key, active, options.length);
     if (next === null) return;
     event.preventDefault();
+    setKeyed(true);
     setActive(next);
   };
 
@@ -167,6 +173,7 @@ export function Select<Value extends string>({
     options,
     value,
     active,
+    keyed,
     onPick: pick,
   };
 
@@ -192,7 +199,8 @@ export function Select<Value extends string>({
           aria-invalid={error ? true : undefined}
           aria-describedby={description || undefined}
           disabled={disabled}
-          onClick={() => (opened === null ? open() : close())}
+          // A press by Enter or Space counts no clicks.
+          onClick={(event) => (opened === null ? open(event.detail === 0) : close())}
           onKeyDown={onKeyDown}
           className={`group/select ${field[look]} ${fieldEdges[look][error ? 'invalid' : opened !== null ? 'opened' : 'normal']} text-fg-neutral disabled:text-fg-muted`}
         >
@@ -219,10 +227,10 @@ export function Select<Value extends string>({
           {readHint}
         </p>
       ) : null}
-      {opened === 'sheet' ? (
-        <SelectSheet
+      {opened === 'window' ? (
+        <SelectWindow
           {...list}
-          title={sheetTitle}
+          title={windowTitle}
           closeLabel={closeLabel}
           onDismiss={close}
           onKeyDown={onKeyDown}
@@ -236,25 +244,31 @@ function optionId(listId: string, at: number): string {
   return `${listId}-${at}`;
 }
 
-// The choices. The one the keyboard is on has the neutral edge, the picked one the brand fill, a heavier name and a
-// check. Presses are read on the list, so a choice is not a control of its own.
+// The choices, a row each without a box: the one the keyboard is on has the focus's line within its row, the picked one the
+// brand's color, a heavier name and a check. Presses are read on the list, so a choice is not a control of its own.
 function Options<Value extends string>({
   id,
   labelledBy,
   options,
   value,
   active,
+  keyed,
   onPick,
   listRef,
+  row,
   takesFocus = false,
   onKeyDown,
+  onScroll,
   className,
   style,
 }: ListProps<Value> & {
   listRef: RefObject<HTMLUListElement | null>;
-  /** The sheet's list holds the focus and reads the keys; the one beside the field leaves both to the field. */
+  /** The size of a row and the room at its sides. */
+  row: string;
+  /** The window's list holds the focus and reads the keys; the one beside the field leaves both to the field. */
   takesFocus?: boolean;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
+  onScroll?: () => void;
   className: string;
   style?: CSSProperties;
 }) {
@@ -263,11 +277,18 @@ function Options<Value extends string>({
     const list = listRef.current;
     const option = list?.children[active];
     if (!list || !(option instanceof HTMLElement)) return;
+    if (active === list.children.length - 1) {
+      // The end of the list with the room under its last choice, so nothing says that more follows.
+      list.scrollTop = list.scrollHeight;
+      return;
+    }
     const top = option.offsetTop;
     const bottom = top + option.offsetHeight;
+    // Over the part of the window's list that fades while more follows (its scroll padding).
+    const inView =
+      list.clientHeight - (parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0);
     if (top < list.scrollTop) list.scrollTop = top;
-    else if (bottom > list.scrollTop + list.clientHeight)
-      list.scrollTop = bottom - list.clientHeight;
+    else if (bottom > list.scrollTop + inView) list.scrollTop = bottom - inView;
   }, [active, listRef, style]);
 
   const onClick = (event: MouseEvent<HTMLUListElement>) => {
@@ -284,12 +305,13 @@ function Options<Value extends string>({
       aria-labelledby={labelledBy}
       onClick={onClick}
       onKeyDown={onKeyDown}
+      onScroll={onScroll}
       {...(takesFocus
         ? { tabIndex: 0, 'aria-activedescendant': optionId(id, active) }
         : // The field keeps the focus while the list beside it is used with a pointer.
           { tabIndex: -1, onMouseDown: (event: MouseEvent) => event.preventDefault() })}
       style={style}
-      className={`flex flex-col gap-0.5 overflow-y-auto focus:outline-none ${className}`}
+      className={`flex flex-col overflow-y-auto focus:outline-none ${className}`}
     >
       {options.map((option, at) => {
         const selected = option.value === value;
@@ -299,7 +321,7 @@ function Options<Value extends string>({
             id={optionId(id, at)}
             role="option"
             aria-selected={selected}
-            className={`flex min-h-target-primary shrink-0 cursor-pointer items-center justify-between gap-3 rounded-control border px-3 text-body hover:bg-brand-weak ${at === active ? 'border-stroke-focus' : 'border-transparent'} ${selected ? 'bg-brand-weak font-medium text-fg-brand' : 'text-fg-neutral'}`}
+            className={`flex shrink-0 cursor-pointer items-center justify-between gap-3 text-body hover:bg-control-fill ${row} ${keyed && at === active ? 'focus-ring-inset' : ''} ${selected ? 'font-bold text-fg-brand' : 'font-medium text-fg-neutral'}`}
           >
             {option.label}
             {selected ? <Check aria-hidden="true" className="size-4 shrink-0" /> : null}
@@ -363,15 +385,17 @@ function SelectList<Value extends string>({
     <Options
       {...list}
       listRef={listRef}
+      row="min-h-target-primary rounded-control px-3"
       // A measured length: the room the window leaves on that side of the field.
       style={place ? { maxHeight: place.maxHeight } : undefined}
-      className={`absolute inset-x-0 z-20 rounded-control border border-stroke-subtle bg-layer-floating p-1 ${place?.above ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+      className={`absolute inset-x-0 z-20 gap-0.5 rounded-control border border-stroke-subtle bg-layer-floating on-floating p-1 ${place?.above ? 'bottom-full mb-1' : 'top-full mt-1'}`}
     />
   );
 }
 
-// The sheet a phone held upright opens from the bottom, with the field's name as its title and a close control.
-function SelectSheet<Value extends string>({
+// The window a phone held upright opens in the middle of its screen, with the field's name as its title and a close control.
+// Only the choices scroll: while more follow, the last row in view shows half and fades, and at the end the last one is whole.
+function SelectWindow<Value extends string>({
   title,
   closeLabel,
   onDismiss,
@@ -385,9 +409,20 @@ function SelectSheet<Value extends string>({
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const titleId = `${list.id}-title`;
+  const [more, setMore] = useState(false);
+  const readMore = useCallback(() => {
+    const box = listRef.current;
+    if (box) setMore(box.scrollTop + box.clientHeight < box.scrollHeight - 1);
+  }, []);
   useBackDismiss(onDismiss);
 
-  // Turning the phone on its side leaves the sheet's width: the list beside the field is the one to open there.
+  useLayoutEffect(() => {
+    readMore();
+    window.addEventListener('resize', readMore);
+    return () => window.removeEventListener('resize', readMore);
+  }, [readMore]);
+
+  // Turning the phone on its side leaves the window's width: the list beside the field is the one to open there.
   useEffect(() => {
     const wide = window.matchMedia('(min-width: 48rem)');
     wide.addEventListener('change', onDismiss);
@@ -401,9 +436,9 @@ function SelectSheet<Value extends string>({
       dismissOnOutside
       initialFocusRef={listRef}
     >
-      <div className="mt-auto flex max-h-window w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area">
-        <div className="flex items-center justify-between gap-4 border-b border-stroke-subtle py-2 pr-2 pl-5">
-          <h2 id={titleId} className="text-body font-medium">
+      <div className={`${windowBox} shrink-0`}>
+        <div className="flex min-h-18 shrink-0 items-center justify-between gap-4 pt-2.5 pr-4 pl-6">
+          <h2 id={titleId} className="text-title-3 font-bold">
             {title}
           </h2>
           <button
@@ -424,7 +459,9 @@ function SelectSheet<Value extends string>({
           onKeyDown={(event) => {
             if (event.key !== 'Escape' && event.key !== 'Tab') onKeyDown(event);
           }}
-          className="relative min-h-0 p-2 pb-6"
+          onScroll={readMore}
+          row="min-h-12.5 px-6"
+          className={`choice-window-list relative min-h-0 pb-3 ${more ? 'fade-more' : ''}`}
         />
       </div>
     </ModalLayer>

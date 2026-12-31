@@ -1,5 +1,5 @@
 import type { LegalDocumentPageResponse, LegalVersionComparison } from '@repo/legal-contract';
-import { controlButton, quietButton } from '@/screens/ui/controls/buttons';
+import { quietButton, secondaryButton } from '@/screens/ui/controls/buttons';
 import { DocumentBody, Notice, TocOpen } from '@/screens/ui/legal';
 import {
   isPublicLegalDocumentKind,
@@ -179,7 +179,7 @@ function LegalMessageScreen({
         <p className="mt-4 text-body text-fg-muted break-keep">{description}</p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           {/* A plain link: the document page asks the server for the whole page again. */}
-          <a href={action.href} className={controlButton}>
+          <a href={action.href} className={secondaryButton}>
             {action.label}
           </a>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the landing opens as a document of its own (screens/landing/README.md). */}

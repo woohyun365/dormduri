@@ -120,14 +120,14 @@ describe('PasswordChangeScreen', () => {
     }
   });
 
-  it('says the change and that the other devices log in again', () => {
+  it('says after the change that the other devices log in again, with the focus on the title', () => {
     renderScreen({
       submit: 'changed',
       values: { currentPassword: '', password: '', passwordConfirm: '' },
     });
 
-    expect(screen.getByText(passwordChangeCopy.changed.title)).toBeInTheDocument();
     expect(screen.getByText(passwordChangeCopy.changed.detail)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
   it('holds the button while the change runs and says the wait of too many changes on it', () => {

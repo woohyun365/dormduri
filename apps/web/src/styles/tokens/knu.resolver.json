@@ -52,7 +52,7 @@
       }
     },
     "spacing": {
-      "description": "Spacing under large text. An element with data-spacing=\"steady\" keeps the spacing, icons and targets of 100% text while the screen is narrower than 17.5 times the text (the large-text variant of utilities.css); elsewhere they grow with the text.",
+      "description": "Spacing under large text. An element with data-spacing=\"steady\" keeps the spacing, corners, icons and targets of 100% text while the screen is narrower than 17.5 times the text (the large-text variant of utilities.css); elsewhere they grow with the text.",
       "contexts": {
         "scaled": [],
         "steady": [

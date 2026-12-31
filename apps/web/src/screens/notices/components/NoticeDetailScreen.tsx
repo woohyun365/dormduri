@@ -1,6 +1,5 @@
 'use client';
 
-import { SearchX } from 'lucide-react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
 import { Bar, EmptyState, LoadStatus, Skeleton, useFirstReading } from '@/screens/ui/feedback';
@@ -83,8 +82,6 @@ export function NoticeDetailScreen({
       </LoadStatus>
       {notice.status === 'missing' ? (
         <EmptyState
-          plain
-          icon={SearchX}
           title={copy.missing.title}
           description={copy.missing.detail}
           action={

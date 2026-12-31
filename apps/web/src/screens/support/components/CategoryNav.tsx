@@ -55,7 +55,7 @@ export function CategorySelect({
         label={supportCopy.categoriesName}
         labelHidden
         placeholder={faqCopy.all}
-        sheetTitle={supportCopy.categoriesName}
+        windowTitle={supportCopy.categoriesName}
         closeLabel={faqCopy.closeTopics}
         options={[null, ...topics].map((topic) => ({ value: topic ?? ALL, label: nameOf(topic) }))}
         value={current ?? ALL}

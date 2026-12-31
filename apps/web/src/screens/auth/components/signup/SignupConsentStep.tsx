@@ -7,8 +7,15 @@ import type {
 import { ChevronRight, FileText } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
-import { ButtonBar, LoadAnnouncement, Skeleton, Spot, WordsBar } from '@/screens/ui/feedback';
-import { Callout, FormMessage } from '@/screens/ui/form';
+import {
+  ButtonBar,
+  LoadAnnouncement,
+  LoadFailure,
+  Skeleton,
+  Spot,
+  WordsBar,
+} from '@/screens/ui/feedback';
+import { Callout } from '@/screens/ui/form';
 import { legalDocumentPaths } from '@/screens/ui/model/legalAddress';
 import { flowMoveCopy, legalLinkCopy } from '../../model/frameCopy';
 import type { QuestionSide } from '../../model/question';
@@ -139,20 +146,14 @@ export function SignupConsentStep({
       ) : (
         <div className={questionStack}>
           {documents.status === 'loading' ? null : (
-            <>
-              <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
-              <button
-                type="button"
-                onClick={() => {
-                  // The button goes away while the documents load; the title keeps the keyboard's place.
-                  titleRef.current?.focus();
-                  onRetry();
-                }}
-                className={tallPrimaryButton}
-              >
-                {copy.loadFailed.retry}
-              </button>
-            </>
+            <LoadFailure
+              copy={copy.loadFailed}
+              onRetry={() => {
+                // The button goes away while the documents load; the title keeps the keyboard's place.
+                titleRef.current?.focus();
+                onRetry();
+              }}
+            />
           )}
           <div className="flex flex-col">
             {documents.status === 'loading' ? <ItemsSkeleton /> : null}

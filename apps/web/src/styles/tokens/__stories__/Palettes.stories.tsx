@@ -44,7 +44,7 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
     roles: ['media-scrim', 'fg-on-media', 'placeholder-fill'],
   },
   { title: '편지', roles: ['letter-paper', 'fg-on-letter', 'fg-on-letter-muted', 'letter-shade'] },
-  { title: '옅은 control', roles: ['control-fill'] },
+  { title: '옅은 control', roles: ['control-fill', 'control-fill-floating'] },
   { title: '창 단추', roles: ['window-close', 'window-minimize', 'window-zoom'] },
   {
     title: '알림',
@@ -117,6 +117,7 @@ const swatchClassName: Record<string, string> = {
   'fg-on-letter-muted': 'bg-fg-on-letter-muted',
   'letter-shade': 'bg-letter-shade',
   'control-fill': 'bg-control-fill',
+  'control-fill-floating': 'bg-control-fill-floating',
   'window-close': 'bg-window-close',
   'window-minimize': 'bg-window-minimize',
   'window-zoom': 'bg-window-zoom',
@@ -183,6 +184,12 @@ const contrastPairs: Array<[string, string, number]> = [
     'control-fill',
     3,
   ]),
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-danger'].map((fg): [string, string, number] => [
+    fg,
+    'control-fill-floating',
+    4.5,
+  ]),
+  ['stroke-focus', 'control-fill-floating', 3],
   ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
     layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
   ),

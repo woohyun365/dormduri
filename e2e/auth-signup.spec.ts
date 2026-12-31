@@ -137,7 +137,9 @@ test.describe('Auth signup journeys', () => {
     const mark = markStubMail();
     await page.getByRole('button', { name: codeStepCopy.resend }).click();
     // The answer to the resend clears the code field, so the code is typed once the screen says it asked again.
-    await expect(page.getByText(emailCodeCopy.notice['requested-again'].title)).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: emailCodeCopy.requestedAgain }),
+    ).toBeVisible();
     const second = await stubMailCode('signup', mark);
     expect(second).not.toBe(first);
 

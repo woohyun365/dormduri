@@ -9,3 +9,4 @@ radius-control: 8px
 radius-panel: 12px
 radius-action: 14px
 radius-sheet: 16px
+radius-window: 24px

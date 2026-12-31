@@ -1,6 +1,5 @@
 'use client';
 
-import { BellOff } from 'lucide-react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Tabs } from '@/screens/ui/controls';
 import { EmptyState, LoadAnnouncement, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
@@ -108,8 +107,7 @@ export function NotificationsScreen({
       )}
       {all.read.status !== 'ready' ? null : !listed ? (
         <EmptyState
-          plain
-          icon={BellOff}
+          picture="bell"
           title={notificationCopy.empty.title}
           description={notificationCopy.empty.detail}
         />
@@ -156,7 +154,7 @@ function ListPanel({
         <WaitingMark />
       </LoadStatus>
       {read.status !== 'ready' ? null : read.value.rows.length === 0 ? (
-        <EmptyState plain icon={BellOff} title={notificationCopy.emptyUnread.title} />
+        <EmptyState picture="bell" title={notificationCopy.emptyUnread.title} />
       ) : (
         <Pages page={read.value} more={more} onMore={onMore} {...reading} />
       )}

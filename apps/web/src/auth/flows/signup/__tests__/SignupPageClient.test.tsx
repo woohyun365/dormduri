@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lastDone } from '@/done/doneNotice';
 import {
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_VERIFICATION_CODE_MAX_ATTEMPTS,
@@ -374,7 +375,8 @@ describe('SignupPageClient', () => {
       await press(codeStepCopy.resend);
       expect(mockSendCode).toHaveBeenCalledTimes(2);
       expect(mockSendCode).toHaveBeenLastCalledWith(EMAIL);
-      expect(screen.getByText(emailCodeCopy.notice['requested-again'].title)).toBeInTheDocument();
+      expect(lastDone()?.words).toBe(emailCodeCopy.requestedAgain);
+      expect(field(emailCodeCopy.codeLabel)).toHaveFocus();
     });
 
     it('lets the member type another address after a code was asked for', async () => {
