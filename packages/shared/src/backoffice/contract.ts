@@ -45,6 +45,8 @@ export const backofficePermissionSchema = z.enum([
   'admin:moderation:term-write',
   'admin:moderation:nickname-review',
   'admin:feedback:read',
+  'admin:metrics:read',
+  'admin:promotion-link:write',
   'admin:retention:approve',
   'admin:restricted:retained-vault-read',
   'admin:restricted:retained-vault-export',
