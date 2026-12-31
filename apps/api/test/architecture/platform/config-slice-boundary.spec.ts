@@ -164,6 +164,7 @@ const configFactoryBaseline = {
       'src/user/auth/application/auth-address-record-eraser.service.ts',
       'src/user/auth/auth.module.ts',
       'src/user/auth/config/auth.env.ts',
+      'src/user/auth/credentials/account-password-admission.service.ts',
       'src/user/auth/credentials/change-password-admission.service.ts',
       'src/user/auth/credentials/password-hashing/password-hash-admission.service.ts',
       'src/user/auth/login-attempts/network-throttle/auth-throttle.options.ts',

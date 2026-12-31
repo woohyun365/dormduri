@@ -51,6 +51,7 @@ import {
 import { AppealDecisionNotice } from './AppealDecisionNotice';
 import { InquiryRows } from './InquiryRows';
 import { NewAnswerButton } from './NewAnswerButton';
+import { WithdrawalCancelPart, type WithdrawalCancel } from './WithdrawalCancelPart';
 
 /** Sending an answer: not sent, running, or failed (what was written stays). */
 export type ReplySubmit = 'idle' | 'pending' | 'failed';
@@ -77,7 +78,7 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 // about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
 // 2026-12-22). What the member was writing when the inquiry closed stays in its box, and the button carries it into a new
 // inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
-// off. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
+// off, and a withdrawal request can be taken back at the end of the page. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
 // stand beside it with this inquiry's row marked (Owner OUX-Q16). A long one opens at its last message (Owner 2026-12-30).
 export function InquiryDetailScreen({
   inquiry,
@@ -94,6 +95,7 @@ export function InquiryDetailScreen({
   mail = 'idle',
   focus = null,
   withdrawal,
+  cancel,
   onReply,
   onCarryOn,
   onMailChange,
@@ -122,6 +124,8 @@ export function InquiryDetailScreen({
   focus?: FocusRequest<InquiryFocusTarget> | null;
   /** Set for a withdrawal request, which goes on there once it is closed and not in a new inquiry. */
   withdrawal?: WithdrawalWay;
+  /** Set for an open withdrawal request, which the member can take back. */
+  cancel?: WithdrawalCancel;
   onReply?: (body: string) => void;
   /**
    * Goes on with what was being written in a new inquiry; none where no new one can take it (a measure takes one appeal, and
@@ -140,11 +144,15 @@ export function InquiryDetailScreen({
   const replyResult = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLLIElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const lock = useRef<HTMLParagraphElement>(null);
   const items = useRef(new Map<string, HTMLLIElement>());
   // After a follow-up joined them the focus goes to it, but stays in a box where the member already writes the next one.
+  // An inquiry that closed with nothing after its text says so in the box's place, and the focus goes there.
   const afterSending = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    afterSending.current = box.current?.value.trim() ? box.current : lastMessage.current;
+    afterSending.current = box.current?.value.trim()
+      ? box.current
+      : (lastMessage.current ?? lock.current ?? box.current);
   });
   useFocusRequest(focus, { replyResult, lastMessage: afterSending, closed: box });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
@@ -236,6 +244,7 @@ export function InquiryDetailScreen({
             limited={replyLimit}
             resultRef={replyResult}
             boxRef={box}
+            lockRef={lock}
             canWriteNew={!restricted}
             withdrawal={withdrawal}
             onReply={onReply}
@@ -244,6 +253,7 @@ export function InquiryDetailScreen({
           {inquiry.value.status !== 'CLOSED' ? (
             <MailPart on={inquiry.value.emailReplyConsent} mail={mail} onChange={onMailChange} />
           ) : null}
+          {cancel ? <WithdrawalCancelPart cancel={cancel} /> : null}
         </>
       ) : null}
     </ActivityPage>
@@ -444,6 +454,7 @@ function Reply({
   limited,
   resultRef,
   boxRef,
+  lockRef,
   canWriteNew,
   withdrawal,
   onReply,
@@ -459,6 +470,8 @@ function Reply({
   resultRef: RefObject<HTMLDivElement | null>;
   /** The box takes the focus when the inquiry refused what was sent, so the reason is read with it. */
   boxRef: RefObject<HTMLTextAreaElement | null>;
+  /** What stands in the box's place once the inquiry is closed. */
+  lockRef: RefObject<HTMLParagraphElement | null>;
   canWriteNew: boolean;
   withdrawal?: WithdrawalWay;
   onReply?: (body: string) => void;
@@ -489,7 +502,8 @@ function Reply({
   const failed = !closed && reply === 'failed';
   const held = failed && limited !== null && limited.held;
   useFocusAfterResult(failed, pending, sendRef);
-  if (closed && !keepsBox) return <LockedReply line={line} canWriteNew={canWriteNew} />;
+  if (closed && !keepsBox)
+    return <LockedReply line={line} lockRef={lockRef} canWriteNew={canWriteNew} />;
 
   const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
   // The box is still the active element when the whole window loses the focus.
@@ -584,11 +598,23 @@ function Reply({
 
 // The answer box's place in a closed inquiry: a gray box as low as the box it stands for, with a lock that says why nothing can be written, and the
 // way to a new inquiry under it, which a suspended or banned member takes from the restriction's page instead.
-function LockedReply({ line, canWriteNew }: { line: boolean; canWriteNew: boolean }) {
+function LockedReply({
+  line,
+  lockRef,
+  canWriteNew,
+}: {
+  line: boolean;
+  lockRef: RefObject<HTMLParagraphElement | null>;
+  canWriteNew: boolean;
+}) {
   const copy = inquiryDetailCopy;
   return (
     <Part title={copy.reply} line={line} apart={!line}>
-      <p className="flex min-h-control items-center justify-center gap-2 rounded-composer bg-stroke-subtle px-3 text-body text-fg-muted">
+      <p
+        ref={lockRef}
+        tabIndex={-1}
+        className="flex min-h-control items-center justify-center gap-2 rounded-composer bg-stroke-subtle px-3 text-body text-fg-muted focus:outline-none"
+      >
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
       </p>

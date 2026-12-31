@@ -26,8 +26,11 @@ API는 상태 규칙과 이의 판정을, 백오피스 API는 상태 규칙과 �
 - `appeal.ts`: 문의가 조치에 대한 이의인지 답하는 `isMeasureAppeal`과, 어떤 조치가 이의의 결정으로 생겼는지 답하는 `cameFromAppealDecision(tx, …)`입니다. 사용자 API는 그런 조치에
   이의를 받지 않습니다([IE-R9](../../../docs/policies/incident-enforcement.md)). `readMeasureAppeals(tx, …)`는 회원이 조치마다 보낸 이의를 읽고, `recordMailedMeasureAppeal(tx, …)`은 메일로 온
   이의를 회원의 첫 글로 접수합니다. 조치가 그 회원의 것이고 이의를 받을 수 있는지는 부르는 쪽이 같은 transaction에서 먼저 확인합니다.
-- `open-ticket.ts`: 운영자가 적은 문의 번호가 그 회원의 그 분류·대상 문의이고 아직 해결되거나 닫히지 않았는지 부르는 쪽 transaction 안에서 답하는
-  `isOpenSupportTicket(tx, …)`입니다. 백오피스 API가 탈퇴 실행의 근거를 확인할 때 씁니다.
+- `open-ticket.ts`: 회원의 그 분류·대상 문의 가운데 해결되거나 닫히지 않은 것을 읽는 `readOpenSupportTickets(tx, …)`와, 그 문의들의 상태를 두고 시각만
+  한 값으로 옮기는 `moveOpenSupportTickets(tx, …)`입니다. 백오피스 API는 탈퇴를 실행할 때 열린 탈퇴 요청의 시각을 옮겨, 그 전에 문의를 읽은 철회가
+  닫지 못하게 합니다. 옮기는 쪽은 읽기와 쓰기를 한 Serializable transaction에서 합니다.
+- `withdrawal-request-policy.ts`: 운영자가 탈퇴를 실행할 수 있는지와 회원이 요청을 철회할 수 있는지를 함께 정하는 순수 함수
+  `judgeWithdrawalRequest`입니다([IE-R8](../../../docs/policies/incident-enforcement.md)). DB를 읽지 않습니다.
 - `ticket-state-error.ts`: 상태 때문에 거절된 쓰기 `SupportTicketStateError`입니다. HTTP 응답으로 바꾸는 일은 각 app이 합니다.
 
 ## 의존 규칙

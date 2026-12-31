@@ -22,13 +22,16 @@ import { CloseMeasureDialog } from '@/screens/measures/CloseMeasureDialog';
 import { MailedAppealDrawer, type MailedAppeal } from '@/screens/measures/MailedAppealDrawer';
 import { isOpenEnded, MeasureTable, type MeasureAction } from '@/screens/measures/MeasureTable';
 import { NewMeasureDrawer } from '@/screens/measures/NewMeasureDrawer';
+import {
+  RestrictedWithdrawalDialog,
+  WITHDRAWAL_REQUESTED,
+} from '@/screens/measures/RestrictedWithdrawalDialog';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { formatKstDetail, formatKstShort } from '@/ui/format';
 import { Notice } from '@/ui/Notice';
 import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
 import { TimeText } from '@/ui/text';
-import { RestrictedWithdrawalDialog } from './RestrictedWithdrawalDialog';
 
 export type MemberAccount = MeasureCommandResponse['account'];
 type Open =
@@ -245,7 +248,8 @@ export function MemberMeasures({
     setMessage(success('이의를 접수했습니다. 회원에게 알림이 갑니다.'));
   }
 
-  async function withdraw(request: RestrictedWithdrawalRequest) {
+  async function withdraw(reason: string, email: string) {
+    const request: RestrictedWithdrawalRequest = { email, reason };
     setPending(true);
     setDialogFailure(null);
     const result = await withReauthentication(() =>
@@ -256,14 +260,14 @@ export function MemberMeasures({
       return setDialogFailure(
         result.code === 'conflict'
           ? failureText(
-              '실행하지 않았습니다. 적은 문의가 이 회원의 열린 탈퇴 요청이 아니거나, 적은 주소가 학교 이메일과 다르거나, 이용 제한이 풀렸거나, 이미 요청했습니다.',
+              '실행하지 않았습니다. 적은 주소가 학교 이메일과 다르거나, 이용 제한이 풀렸거나, 이미 요청했습니다.',
             )
           : failure(result.code),
       );
     }
     setRecord((now) => now && { ...now, withdrawal: result.data });
     setOpen(null);
-    setMessage(success('탈퇴를 요청했습니다. 보통 15분 안에 처리합니다.'));
+    setMessage(success(WITHDRAWAL_REQUESTED));
   }
 
   const { measures, withdrawn, suggestedSteps, participation, withdrawal } = record;
@@ -335,7 +339,8 @@ export function MemberMeasures({
             </p>
           ) : (
             <p className="text-body text-fg-description">
-              이용이 정지된 회원이 문의나 학교 이메일로 탈퇴를 요청하면 여기서 실행합니다.
+              이용이 정지된 회원이 학교 이메일로 탈퇴를 요청하면 여기서 실행합니다. 문의로 보낸
+              요청은 그 문의에서 실행합니다.
             </p>
           )}
           {canDecide && restricted && !waiting ? (
@@ -382,9 +387,10 @@ export function MemberMeasures({
       ) : null}
       {open?.kind === 'withdraw' ? (
         <RestrictedWithdrawalDialog
+          by="email"
           pending={pending}
           failure={dialogFailure}
-          onConfirm={(request) => void withdraw(request)}
+          onConfirm={(reason, email) => void withdraw(reason, email)}
           onClose={() => setOpen(null)}
         />
       ) : null}

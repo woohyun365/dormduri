@@ -125,16 +125,17 @@ test('a suspended member appeals and gets back in without a new login', async ({
 });
 
 /** Asks for the withdrawal from the restriction's page and returns the id of the inquiry it makes. */
-async function askForWithdrawal(page: Page): Promise<string> {
+async function askForWithdrawal(page: Page, password: string): Promise<string> {
   await page.getByRole('link', { name: restrictedCopy.ways.withdraw, exact: true }).click();
   await page.getByRole('checkbox', { name: withdrawalCopy.agree }).check();
+  await page.getByLabel(withdrawalCopy.passwordLabel, { exact: true }).fill(password);
   await page.getByRole('button', { name: withdrawalCopy.submit, exact: true }).click();
-  await expect(page.getByRole('main')).toContainText(withdrawalCopy.inquiry.body);
+  await expect(page.getByRole('main')).toContainText('계정 탈퇴를 요청합니다.');
   await expect(page).toHaveURL(new RegExp(`${servicePaths.inquiries}/[^/]+$`, 'u'));
   return openedInquiry(page);
 }
 
-/** The operators act on the request the member sent, and on no request of another member. */
+/** The operators act on the request the member sent, from the inquiry it is. */
 test('a suspended member asks for the withdrawal and an operator runs it', async ({
   openRecordedContext,
 }) => {
@@ -143,35 +144,26 @@ test('a suspended member asks for the withdrawal and an operator runs it', async
     await openRecordedContext('operator', backoffice),
     'operator-support',
   );
-  const askedBy = async (label: string) => {
-    const member = createOpsMember(label);
-    const id = memberId(member);
-    await openMeasures(operator, id);
-    await stopAccount(operator, { severity: '중대', measure: '이용 정지' });
-    const page = await (await openRecordedContext(label, service)).newPage();
-    await loginOnScreen(page, member);
-    await expectRestricted(page, restrictedCopy.titles.SUSPENSION);
-    return { member, id, request: await askForWithdrawal(page) };
-  };
-  const other = await askedBy('other-member');
-  const { member, id, request } = await askedBy('member');
+  const member = createOpsMember('member');
+  const id = memberId(member);
+  await openMeasures(operator, id);
+  await stopAccount(operator, { severity: '중대', measure: '이용 정지' });
+  const page = await (await openRecordedContext('member', service)).newPage();
+  await loginOnScreen(page, member);
+  await expectRestricted(page, restrictedCopy.titles.SUSPENSION);
+  const request = await askForWithdrawal(page, member.password);
   const waiting = () =>
     queryRunSchema(
       `SELECT id FROM "SafetyRetentionRequest"
         WHERE kind = 'ACCOUNT_DELETION' AND "targetUserId" = $1 AND "skippedAt" IS NULL`,
       [id],
     ).length;
+  expect(waiting()).toBe(0);
 
-  await openMeasures(operator, id);
+  await operator.goto(`/support/${request}`);
   await operator.getByRole('button', { name: '탈퇴 실행하기' }).click();
   const dialog = operator.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
-  await dialog.getByLabel('요청을 받은 곳').selectOption({ label: '로그인해서 보낸 문의' });
   await dialog.getByLabel('이유(필수)').fill('여정 확인');
-  await dialog.getByLabel('문의 id').fill(other.request);
-  await dialog.getByRole('button', { name: '탈퇴 실행', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('실행하지 않았습니다.');
-  expect(waiting()).toBe(0);
-  await dialog.getByLabel('문의 id').fill(request);
   await dialog.getByRole('button', { name: '탈퇴 실행', exact: true }).click();
   await expect(
     operator.getByRole('status').filter({ hasText: '탈퇴를 요청했습니다.' }),

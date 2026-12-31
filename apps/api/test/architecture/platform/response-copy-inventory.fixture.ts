@@ -197,6 +197,7 @@ export const RESPONSE_TEXT_FIELDS = {
     legalPublishRequestCreateSchema: ['reason'],
     legalWithdrawRequestCreateSchema: ['reason'],
     requestAccountDeletionSchema: ['password'],
+    requestAccountWithdrawalSchema: ['password'],
   },
   'the development login alone': {
     devAuthPresetGroupSchema: ['label'],

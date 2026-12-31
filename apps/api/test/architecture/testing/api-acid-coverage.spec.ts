@@ -485,6 +485,17 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'support message append는 ticket status validation과 notification side effect를 함께 처리한다.',
   }),
   entry({
+    path: 'src/engagement/support/commands/close-withdrawal-requests.command.ts',
+    owner: 'engagement/support/commands',
+    coverageClass: 'stale-state-recheck',
+    coverageRefs: [
+      'src/engagement/support/commands/close-withdrawal-requests.command.spec.ts',
+      'test/integration/user/account-lifecycle/withdrawal-request.integration.spec.ts',
+    ],
+    rationale:
+      '탈퇴 요청 철회는 요청 모두를 읽은 그대로일 때만 함께 닫고, 하나라도 바뀌었으면 모두 되돌린다.',
+  }),
+  entry({
     path: 'src/engagement/support/commands/create-support-ticket.command.ts',
     owner: 'engagement/support/commands',
     coverageClass: 'side-effect-rollback',

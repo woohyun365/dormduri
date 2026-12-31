@@ -39,6 +39,7 @@ import {
   SeasonProfileHistoryController,
 } from '#matching/season-participants/current-season-participation.controller.js';
 import { AccountDeletionController } from '#user/account-lifecycle/account-deletion/account-deletion.controller.js';
+import { WithdrawalRequestController } from '#user/account-lifecycle/withdrawal-request/withdrawal-request.controller.js';
 import { RegistrationController } from '#user/account-lifecycle/registration/registration.controller.js';
 import { CurrentUserController } from '#user/profiles/current-user/current-user.controller.js';
 import { CurrentUserNicknameCheckController } from '#user/profiles/current-user/current-user-nickname-check.controller.js';
@@ -278,6 +279,22 @@ export const expectedRoutes: ExpectedRoute[] = [
     handler: 'requestAccountDeletion',
     method: RequestMethod.POST,
     path: 'api/users/me/delete',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
+  },
+  {
+    controller: WithdrawalRequestController,
+    handler: 'requestWithdrawal',
+    method: RequestMethod.POST,
+    path: 'api/users/me/withdrawal-request',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
+  },
+  {
+    controller: WithdrawalRequestController,
+    handler: 'cancelWithdrawalRequest',
+    method: RequestMethod.POST,
+    path: 'api/users/me/withdrawal-request/cancel',
     access: 'protected',
     capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
   },
@@ -876,8 +893,8 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
 
 /**
  * The routes a suspended or banned member reaches with a session (authentication AU-R164): reading the session, signing
- * out, their own enforcement notices and their own support tickets. Every other session route refuses that member,
- * so a new route stays closed until it is marked and listed here.
+ * out, their own enforcement notices, their own support tickets and the request to withdraw. Every other session route
+ * refuses that member, so a new route stays closed until it is marked and listed here.
  */
 export const restrictedAccountAllowedRoutes: readonly string[] = [
   'GET auth/session',
@@ -889,6 +906,8 @@ export const restrictedAccountAllowedRoutes: readonly string[] = [
   'GET api/support/tickets/:ticketId',
   'POST api/support/tickets/:ticketId/messages',
   'PATCH api/support/tickets/:ticketId/email-reply-consent',
+  'POST api/users/me/withdrawal-request',
+  'POST api/users/me/withdrawal-request/cancel',
 ];
 
 export {

@@ -79,13 +79,11 @@ export const withdrawalCopy = {
   agree: withdrawalNotices.agree,
   // Why the button is off, told to a screen reader alone.
   agreeReason: '위 내용을 확인하고 체크하면 보낼 수 있어요.',
+  passwordLabel: '비밀번호',
+  passwordEmpty: '비밀번호를 입력해 주세요.',
+  wrongPassword: '비밀번호가 일치하지 않아요.',
   submit: '탈퇴 요청 보내기',
   submitting: '보내는 중',
-  // What the request says in the inquiry it makes; the operators and the member both read it there.
-  inquiry: {
-    subject: '탈퇴 요청',
-    body: '계정 탈퇴를 요청합니다. 탈퇴 전 안내를 모두 확인했습니다.',
-  },
   failed: {
     title: '탈퇴 요청을 보내지 못했어요',
     detail: '잠시 후 다시 보내 주세요.',

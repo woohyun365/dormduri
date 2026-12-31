@@ -196,12 +196,14 @@ export const measureCommandResponseSchema = z.strictObject({
 
 /**
  * What the member asked with, one of the two (incident-enforcement.md IE-R8). `ticketId` is the withdrawal request the
- * member sent signed in. `email` is the address the member wrote from; the API compares it with the account's and keeps
+ * member sent signed in, with the `statusChangedAt` the operator read: the API refuses it as a conflict when the member
+ * wrote since or took the request back. `email` is the address the member wrote from; the API compares it with the account's and keeps
  * it nowhere.
  */
 export const restrictedWithdrawalRequestSchema = z.union([
   z.strictObject({
     ticketId: z.string().trim().min(1).max(128),
+    expectedStatusChangedAt: isoDateTimeSchema,
     reason: measureNoteSchema,
   }),
   z.strictObject({
