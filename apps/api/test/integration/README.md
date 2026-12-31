@@ -88,8 +88,8 @@ DORMDURI_API_INTEGRATION_MIGRATION_EVIDENCE_FILE=/tmp/dormduri-integration-migra
 wc -l /tmp/dormduri-integration-migrations.jsonl
 ```
 
-Evidence opt-in이 없으면 파일이나 product log를 만들지 않는다. Current full suite는 92 files / 953 tests다. Hosted
+Evidence opt-in이 없으면 파일이나 product log를 만들지 않는다. Current full suite는 93 files / 975 tests다. Hosted
 job에서 같은 runner의 worker 2는 frozen p50 목표를 충족하지 못해 CI는 별도 runner의 Vitest shard 셋을 사용한다. Hosted
-shard inventory(2026-12-31, 실행 시간 표 배정)는 28 files / 260 tests, 31 files / 325 tests, 33 files / 368 tests이고
+shard inventory(2027-01-01, 실행 시간 표 배정)는 29 files / 271 tests, 31 files / 342 tests, 33 files / 362 tests이고
 file·test 합계가 full suite와 일치한다. Targeted one-file debugging command는 noise를 줄이기 위해
 `--maxWorkers=1`을 유지한다.
