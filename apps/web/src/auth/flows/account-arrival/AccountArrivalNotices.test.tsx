@@ -38,7 +38,10 @@ beforeEach(() => {
   forgetPageMemory();
   sessionIs('authenticated');
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 // The arrival screen's band and window (Notices plan D-NC2, D-NC3): the page client gives both.
 describe('the notices of the arrival page', () => {
@@ -90,6 +93,8 @@ describe('the notices of the arrival page', () => {
 
   // The list's own first page, so a notice that stands in no band (a plain one) is here too.
   it('lists the newest notices under the words, each opening its page', async () => {
+    // A day of another year stands with its year, so the clock stays in the notices' own.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T00:00:00.000Z') });
     const plain = ['a', 'b', 'c', 'd'].map((id) => notice(id, { severity: 'INFO' }));
     stubNotices({ others: { [LIST]: [listed(plain)] } });
     render(<AccountArrivalPageClient />);
