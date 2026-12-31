@@ -5,6 +5,7 @@ export * from './user-insights.js';
 export * from './moderation.js';
 export * from './member-feedback.js';
 export * from './notices.js';
+export * from './notice-stage.js';
 export * from './reports.js';
 export * from './sanctions.js';
 export * from './appeals.js';

@@ -149,7 +149,8 @@ export const publicProfileTombstoneSchema = z.strictObject({
   tombstone: z.strictObject({
     reason: publicProfileTombstoneReasonSchema,
     displayName: z.string(),
-    message: z.string(),
+    /** The Web says the reason in its own words; only a Web built before that reads this. */
+    message: z.string().optional(),
   }),
 });
 

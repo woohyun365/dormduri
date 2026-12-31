@@ -220,9 +220,9 @@ pnpm backoffice-web:e2e:prepared
   하나(`/notices/:noticeId`)는 그 항목의 아래 경로다. 저장·버림·새 공지는 `admin:notice:edit`, 게시·예약 취소·게시 중 수정·내림은
   `admin:notice:publish`가 있을 때만 보인다. 판정은 API가 한다.
 - 목록: 상태와 중요도 필터는 API query다. 상태 필터는 저장한 상태(초안·게시·내림)이고, 표의 상태 칸은 단계(초안·예약·게시 중·게시
-  끝·내림)다. 단계는 `src/ui/notice-stage.ts`가 page를 그린 때의 server 시각으로 정한다. 이 단계와 보내기 전 시각 검사
-  (`src/screens/notices/notice-form.ts`)는 백오피스 API `notice-policy.ts`의 규칙을 화면에서 미리 보는 사본이라 규칙이 바뀌면 함께
-  바꾸고, 최종 판정은 API가 DB 시각으로 한다.
+  끝·내림)다. 단계는 page를 그린 때의 server 시각으로 정한다. 이 단계와 보내기 전 시각 검사
+  (`src/screens/notices/notice-form.ts`)는 백오피스 API와 같은 규칙(`@repo/shared/backoffice`의 `notice-stage.ts`)을 쓰고, 최종 판정은
+  API가 DB 시각으로 한다.
 - 공지 하나: 단계에 맞는 조치만 둔다. 초안은 저장, 게시(예정한 시작이 있으면 `게시 예약`), 버림이고, 예약은 수정과 예약 취소, 게시 중은
   수정과 내림이다. 게시 끝과 내림은 읽기 전용이고 `이 내용으로 새 초안 만들기`가 글과 중요도를 새 공지로 가져간다(시각은 비움). 게시·
   내림·버림은 확인 창을 지나고, 조치가 단추를 없애면 focus는 결과 문단으로 간다. 입력 칸의 Enter는 저장하지 않는다.

@@ -1,3 +1,8 @@
+import {
+  ACTIVE_MATCH_ACTION_FAILED_MESSAGE,
+  activeMatchActionErrorMessage,
+} from '../model/activeMatchActionCopy';
+
 export class HomeActiveMatchActionError extends Error {
   constructor(
     public readonly code:
@@ -25,15 +30,15 @@ async function postActiveMatchUnmatchAction(
   } catch {
     throw new HomeActiveMatchActionError(
       'HOME_ACTIVE_MATCH_ACTION_UPSTREAM_UNAVAILABLE',
-      '매칭 해제 요청을 처리하지 못했어요.',
+      ACTIVE_MATCH_ACTION_FAILED_MESSAGE,
     );
   }
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+    const payload = (await response.json().catch(() => null)) as { code?: unknown } | null;
     throw new HomeActiveMatchActionError(
       'HOME_ACTIVE_MATCH_ACTION_REQUEST_FAILED',
-      payload?.message ?? '매칭 해제 요청을 처리하지 못했어요.',
+      activeMatchActionErrorMessage(payload?.code),
       response.status,
     );
   }

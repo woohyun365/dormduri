@@ -1,3 +1,4 @@
+import { AUTH_KEPT_SESSION_DAYS } from '@repo/account-contract';
 import type { NextRequest, NextResponse } from 'next/server';
 import {
   AUTH_COOKIE_NAME,
@@ -16,7 +17,7 @@ export {
   PRODUCTION_AUTH_COOKIE_NAME,
   PRODUCTION_AUTH_RENEWAL_COOKIE_NAME,
 };
-export const REMEMBER_ME_RENEWAL_TTL_SECONDS = 60 * 60 * 24 * 7;
+export const REMEMBER_ME_RENEWAL_TTL_SECONDS = 60 * 60 * 24 * AUTH_KEPT_SESSION_DAYS;
 
 export function getAuthCookieNames(runtimeMode?: WebRuntimeMode) {
   return resolveAuthCookieNames(runtimeMode);

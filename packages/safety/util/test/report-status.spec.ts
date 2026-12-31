@@ -23,6 +23,7 @@ describe('신고 상태 규칙', () => {
       'SANCTION_HISTORY_DAYS',
       'SANCTION_SEVERITIES',
       'SANCTION_STEP_KINDS',
+      'SUSPENSION_DAYS',
       'canMoveReport',
       'contentMeasureNoticeStatus',
       'introForOthers',

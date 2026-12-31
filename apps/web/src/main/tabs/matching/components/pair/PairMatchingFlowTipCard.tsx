@@ -1,5 +1,6 @@
 'use client';
 
+import { MATCH_REQUEST_VALID_DAYS } from '@repo/shared/match/contract';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Building2,
@@ -244,7 +245,7 @@ function SeasonMatchingGuide({
           보낸 요청은 동시 {requestLimit}건까지
         </RuleItem>
         <RuleItem icon={<Clock3 className="h-3.5 w-3.5" aria-hidden />}>
-          5일 또는 매칭 마감까지 유지
+          {MATCH_REQUEST_VALID_DAYS}일 또는 매칭 마감까지 유지
         </RuleItem>
         <RuleItem icon={<Check className="h-3.5 w-3.5" aria-hidden />}>
           수락 시 2인 매칭 확정

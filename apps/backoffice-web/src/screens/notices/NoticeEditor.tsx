@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import type { BackofficeNoticeDetailResponse } from '@repo/shared/backoffice';
+import { noticeStage, type BackofficeNoticeDetailResponse } from '@repo/shared/backoffice';
 import { postBff, type BffResult } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
 import { Button } from '@/ui/Button';
@@ -11,7 +11,6 @@ import { formatKstDetail } from '@/ui/format';
 import { NOTICE_SEVERITY_LABELS, NOTICE_STAGE_LABELS } from '@/ui/labels';
 import { useLeaveGuard } from '@/ui/leave-guard';
 import { Notice } from '@/ui/Notice';
-import { noticeStage } from '@/ui/notice-stage';
 import { Overlay } from '@/ui/Overlay';
 import { PageHeader } from '@/ui/PageHeader';
 import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
