@@ -12,7 +12,7 @@ import { findUncountedAccountIds } from '#user/members/activity/member-activity.
 export class SeasonCohortRegistration {
   constructor(sources: SeasonCohortSourceRegistry, prisma: PrismaService) {
     sources.register({
-      findSeasonCohorts: async ({ firstDay, lastDay, until }) => {
+      findSeasonCohorts: async ({ firstDay, lastDay, registered }) => {
         const uncountedAccountIds = await findUncountedAccountIds(prisma);
         const seasons = await prisma.season.findMany({
           where: {
@@ -24,7 +24,10 @@ export class SeasonCohortRegistration {
             id: true,
             matchingStartDate: true,
             participants: {
-              where: { registeredAt: { lt: until }, userId: { notIn: uncountedAccountIds } },
+              where: {
+                registeredAt: { gte: registered.from, lt: registered.until },
+                userId: { notIn: uncountedAccountIds },
+              },
               select: { userId: true },
             },
           },

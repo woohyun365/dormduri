@@ -60,6 +60,33 @@ export interface ActiveMember {
   readonly channel: string;
 }
 
+export interface SignupWeekRow extends CountRow {
+  readonly signupWeek: string;
+}
+
+/**
+ * The members each signup week started with, from the closed daily signups. A week with a day that was not counted has no
+ * true start and is left out.
+ */
+export function signupWeekRows(
+  closedDays: readonly string[],
+  dailySignups: readonly (CountRow & { readonly day: string })[],
+): SignupWeekRow[] {
+  const daysClosed = new Map<string, number>();
+  for (const day of closedDays) {
+    const signupWeek = weekStartOf(day);
+    daysClosed.set(signupWeek, (daysClosed.get(signupWeek) ?? 0) + 1);
+  }
+  const weeks = new Map<string, SignupWeekRow>();
+  for (const { day, axis, value, count } of dailySignups) {
+    const signupWeek = weekStartOf(day);
+    if (daysClosed.get(signupWeek) !== 7) continue;
+    const key = `${signupWeek} ${rowKey(axis, value)}`;
+    weeks.set(key, { signupWeek, axis, value, count: (weeks.get(key)?.count ?? 0) + count });
+  }
+  return [...weeks.values()];
+}
+
 /** The first and last signup week that a week follows. */
 export function signupWeeksFollowedIn(week: string): (signupWeek: string) => boolean {
   return (signupWeek) => {
@@ -74,7 +101,7 @@ export function signupWeeksFollowedIn(week: string): (signupWeek: string) => boo
  */
 export function signupCohortRows(
   week: string,
-  signups: readonly (CountRow & { readonly signupWeek: string })[],
+  signups: readonly SignupWeekRow[],
   active: readonly ActiveMember[],
 ): CohortRow[] {
   const axes: readonly string[] = PRODUCT_METRIC_COHORT_AXES.SIGNUP_WEEK;

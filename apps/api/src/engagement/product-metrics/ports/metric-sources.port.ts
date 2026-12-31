@@ -33,17 +33,20 @@ export interface SeasonCohort {
   readonly seasonId: string;
   /** Korean day the matching starts on. */
   readonly matchingStartsOn: string;
-  /** Members registered before the end of the week, withdrawn or deregistered since or not. */
+  /** Members who registered in the asked span, withdrawn or deregistered since or not. */
   readonly memberIds: readonly string[];
+}
+
+export interface SeasonCohortWeek {
+  readonly firstDay: string;
+  readonly lastDay: string;
+  /** From the day the service may count until the end of the week. A registration before it is not counted. */
+  readonly registered: TimeSpan;
 }
 
 export interface SeasonCohortSource {
   /** The seasons whose matching has started by the last day of the week and whose last day is not before its first. */
-  findSeasonCohorts(week: {
-    firstDay: string;
-    lastDay: string;
-    until: Date;
-  }): Promise<readonly SeasonCohort[]>;
+  findSeasonCohorts(week: SeasonCohortWeek): Promise<readonly SeasonCohort[]>;
 }
 
 @Injectable()
@@ -51,7 +54,7 @@ export class SeasonCohortSourceRegistry
   extends RequiredPort<SeasonCohortSource>
   implements SeasonCohortSource
 {
-  findSeasonCohorts(week: { firstDay: string; lastDay: string; until: Date }) {
+  findSeasonCohorts(week: SeasonCohortWeek) {
     return this.implementation.findSeasonCohorts(week);
   }
 }

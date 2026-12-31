@@ -3,7 +3,6 @@ import {
   addDays,
   SIGNUP_COHORT_LAST_WEEK,
   UNKNOWN_ENTRY_SOURCE,
-  weekStartOf,
   type DatabaseProductMetricName,
   type ProductMetricPeriodKind,
 } from '@repo/product-metrics-contract';
@@ -26,10 +25,12 @@ import {
   countRows,
   seasonCohortRows,
   signupCohortRows,
+  signupWeekRows,
   totalRow,
   type ActiveMember,
   type CohortRow,
   type CountRow,
+  type SignupWeekRow,
 } from './metric-rows.policy.js';
 
 export interface CloseProductMetricPeriodsResult {
@@ -42,6 +43,8 @@ interface EndedPeriod extends TimeSpan {
   readonly startsOn: string;
 }
 interface EndedWeek extends EndedPeriod {
+  /** The first Korean day the service may count. */
+  readonly countingSince: string;
   readonly active: readonly ActiveMember[];
 }
 interface PeriodRows {
@@ -81,7 +84,7 @@ export class CloseProductMetricPeriodsCommand {
     this.weekReads = {
       member_active: ({ active }) =>
         Promise.resolve({ counts: countRows(active.map(({ campus }) => ({ CAMPUS: campus }))) }),
-      member_stayed: async ({ startsOn, until, active }) => ({
+      member_stayed: async ({ startsOn, until, countingSince, active }) => ({
         cohorts: [
           ...signupCohortRows(startsOn, await this.findSignupWeeks(startsOn), active),
           ...seasonCohortRows(
@@ -89,7 +92,7 @@ export class CloseProductMetricPeriodsCommand {
             await seasons.findSeasonCohorts({
               firstDay: startsOn,
               lastDay: addDays(startsOn, 6),
-              until,
+              registered: { from: spanOf(countingSince, 1).from, until },
             }),
             active,
           ),
@@ -129,7 +132,8 @@ export class CloseProductMetricPeriodsCommand {
     }
     for (const startsOn of toClose.weeks) {
       const span = spanOf(startsOn, 7);
-      const week = { startsOn, ...span, active: await this.findActive(startsOn, span) };
+      const active = await this.findActive(startsOn, span);
+      const week = { startsOn, ...span, countingSince: since, active };
       await this.write('WEEK', startsOn, now, await readAll(this.weekReads, week));
     }
     return { closedDays: toClose.days.length, closedWeeks: toClose.weeks.length };
@@ -206,8 +210,7 @@ export class CloseProductMetricPeriodsCommand {
     }));
   }
 
-  /** The members each signup week started with. A week with a day that was not counted has no true start and is left out. */
-  private async findSignupWeeks(week: string): Promise<(CountRow & { signupWeek: string })[]> {
+  private async findSignupWeeks(week: string): Promise<SignupWeekRow[]> {
     const startsOn = {
       gte: toDateColumn(oldestSignupWeek(week)),
       lte: toDateColumn(addDays(week, 6)),
@@ -219,24 +222,15 @@ export class CloseProductMetricPeriodsCommand {
       }),
       this.prisma.productMetricCount.findMany({ where: { metric: 'signed_up', startsOn } }),
     ]);
-    const daysClosed = new Map<string, number>();
-    for (const { startsOn: day } of closedDays) {
-      const signupWeek = weekStartOf(dayOf(day));
-      daysClosed.set(signupWeek, (daysClosed.get(signupWeek) ?? 0) + 1);
-    }
-    const weeks = new Map<string, CountRow & { signupWeek: string }>();
-    for (const { startsOn: day, axis, value, count } of sums) {
-      const signupWeek = weekStartOf(dayOf(day));
-      if (daysClosed.get(signupWeek) !== 7) continue;
-      const key = [signupWeek, axis, value].join(' ');
-      weeks.set(key, {
-        signupWeek,
+    return signupWeekRows(
+      closedDays.map(({ startsOn: day }) => dayOf(day)),
+      sums.map(({ startsOn: day, axis, value, count }) => ({
+        day: dayOf(day),
         axis: axis as CountRow['axis'],
         value,
-        count: (weeks.get(key)?.count ?? 0) + count,
-      });
-    }
-    return [...weeks.values()];
+        count,
+      })),
+    );
   }
 }
 

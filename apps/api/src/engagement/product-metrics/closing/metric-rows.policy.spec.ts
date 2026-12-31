@@ -3,6 +3,7 @@ import {
   countRows,
   seasonCohortRows,
   signupCohortRows,
+  signupWeekRows,
   totalRow,
   type ActiveMember,
 } from './metric-rows.policy.js';
@@ -39,6 +40,38 @@ describe('countRows', () => {
     expect(countRows([])).toEqual([]);
     expect(totalRow(0)).toEqual([]);
     expect(totalRow(2)).toEqual([{ axis: 'ALL', value: 'ALL', count: 2 }]);
+  });
+});
+
+describe('signupWeekRows', () => {
+  const days = (from: number) =>
+    Array.from({ length: 7 }, (_, index) => `2027-01-${String(from + index).padStart(2, '0')}`);
+  const daily = (day: string, count: number, axis: 'ALL' | 'CAMPUS' = 'ALL', value = 'ALL') => ({
+    day,
+    axis,
+    value,
+    count,
+  });
+
+  it('adds the closed days of a week, each axis value apart', () => {
+    expect(
+      signupWeekRows(days(4), [
+        daily('2027-01-04', 2),
+        daily('2027-01-10', 1),
+        daily('2027-01-10', 1, 'CAMPUS', 'SAMCHEOK'),
+      ]),
+    ).toEqual([
+      { signupWeek: '2027-01-04', axis: 'ALL', value: 'ALL', count: 3 },
+      { signupWeek: '2027-01-04', axis: 'CAMPUS', value: 'SAMCHEOK', count: 1 },
+    ]);
+  });
+
+  it('leaves out a week with a day that was not counted', () => {
+    const closed = [...days(4).slice(1), ...days(11)];
+
+    expect(signupWeekRows(closed, [daily('2027-01-05', 2), daily('2027-01-11', 1)])).toEqual([
+      { signupWeek: '2027-01-11', axis: 'ALL', value: 'ALL', count: 1 },
+    ]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 import { CloseProductMetricPeriodsCommand } from '#engagement/product-metrics/closing/close-product-metric-periods.command.js';
-import { toDateColumn } from '#platform/time/kst-date.js';
+import { toDateColumn, toKstStartMs } from '#platform/time/kst-date.js';
 import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import {
@@ -259,6 +259,20 @@ describe('Closing product metric periods', () => {
     expect(await cohortOf(WEEK_1, 'season')).toEqual({ 'ALL ALL': [3, 3] });
     expect(await weeksLaterOf(WEEK_0, 'season')).toBe(0);
     expect(await weeksLaterOf(WEEK_1, 'season')).toBe(1);
+  });
+
+  it('시행일보다 앞에 시즌에 등록한 회원은 시즌 묶음에 들지 않는다', async () => {
+    await seedSeason('season', { matchingStartsOn: WEEK_0, endsOn: '2027-02-28' });
+    for (const id of ['before', 'since']) {
+      await member(id, { signedUpAt: kst('2026-12-01') });
+      await seen(id, kst(WEEK_0));
+    }
+    await participate('season', 'before', new Date(toKstStartMs(SINCE) - 1));
+    await participate('season', 'since', new Date(toKstStartMs(SINCE)));
+
+    await closeAt(kst(WEEK_1));
+
+    expect(await cohortOf(WEEK_0, 'season')).toEqual({ 'ALL ALL': [1, 1] });
   });
 
   it('시즌에 등록한 회원은 탈퇴한 뒤에도 처음 인원에 남는다', async () => {
