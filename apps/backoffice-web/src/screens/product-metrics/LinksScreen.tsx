@@ -15,13 +15,14 @@ import { TableRegion, TD, TH } from '@/ui/table';
 import { LinkDrawer } from './LinkDrawer';
 import { CountLine, NUMBER_CELL } from './MetricParts';
 import { CHANNEL_NAMES, count, signupRate } from './metric-text';
+import { leftOutText } from './metric-tiles';
 import { NewLinkDrawer } from './NewLinkDrawer';
 import { tagsText } from './promotion-link-address';
 import { usePromotionLinks } from './usePromotionLinks';
 
 type Link = PromotionLinkListResponse['links'][number]['link'];
 
-/** 홍보 링크: links whose visits and signups are counted apart. The counts are of all days that have ended. */
+/** 홍보 링크: links whose visits and signups are counted apart. The counts are of the ended days that were counted. */
 export function LinksScreen({
   list,
   canWrite,
@@ -62,7 +63,11 @@ export function LinksScreen({
     <>
       <PageHeader
         title="홍보 링크"
-        meta="어제까지 센 수입니다."
+        meta={
+          list.daysNotCounted > 0
+            ? `어제까지 센 수입니다. ${leftOutText(list.daysNotCounted)}`
+            : '어제까지 센 수입니다.'
+        }
         actions={
           canWrite ? <Button onClick={() => open({ kind: 'new' })}>링크 만들기</Button> : null
         }

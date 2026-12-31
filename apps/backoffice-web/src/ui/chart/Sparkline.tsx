@@ -3,7 +3,7 @@ const INSET = 5;
 
 /**
  * The course of a number under it, as wide as its card. A week without a number leaves a gap, and one number alone draws
- * nothing. A picture for the eye: the chart or the table of the same page has the values.
+ * nothing. A picture for the eye: the screen that shows it has the values in a table.
  */
 export function Sparkline({ values }: { readonly values: readonly (number | null)[] }) {
   const known = values.filter((value) => value !== null);

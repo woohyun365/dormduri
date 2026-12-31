@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, waitFor } from 'storybook/test';
 import { activeAuditor, activeOwner } from '../../../ui/__stories__/fixtures';
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import {
@@ -40,9 +41,17 @@ export const Campus: Story = {
   },
 };
 
-/** Weeks over the turn of the year, one of them not counted. */
+/** Weeks over the turn of the year, one of them not counted: it has no column, and a week with none has a thin one. */
 export const NotCounted: Story = {
   args: { report: gapMetrics, address: { range: 'FOUR_WEEKS', cohort: 'WEEK' } },
+  play: async ({ canvas }) => {
+    for (const name of ['탈퇴', '신고', '차단']) {
+      const card = canvas.getByRole('region', { name });
+      await waitFor(() =>
+        expect(card.querySelectorAll('.recharts-bar-rectangle path')).toHaveLength(3),
+      );
+    }
+  },
 };
 
 export const FirstWeek: Story = {

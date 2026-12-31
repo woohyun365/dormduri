@@ -173,7 +173,7 @@ describe('backoffice product metrics', () => {
 
     expect(all).toMatchObject({
       countingSince: since,
-      days: { startsOn: since, endsOn: yesterday, visitDaysNotCounted: 0 },
+      days: { startsOn: since, endsOn: yesterday, daysNotCounted: 0 },
       steps: { visited: 40, signedUp: 6 },
       channels: [
         {
@@ -242,8 +242,24 @@ describe('backoffice product metrics', () => {
   it('ends a link once and keeps counting it in the list', async () => {
     const made = await create('entrance');
     const day = addDays(koreanDay(), -3);
+    // The oldest link of the list, made five days ago. The visits of the day before `day` were not counted.
+    const halfDay = addDays(day, -1);
+    await data.db.promotionLink.update({
+      where: { id: made.id },
+      data: { createdAt: new Date(`${addDays(day, -2)}T12:00:00+09:00`) },
+    });
+    await data.db.productMetricPeriod.deleteMany({
+      where: { kind: 'VISIT_DAY', startsOn: new Date(halfDay) },
+    });
     await data.db.productMetricCount.createMany({
       data: [
+        {
+          metric: 'signed_up',
+          startsOn: new Date(halfDay),
+          axis: 'LINK',
+          value: made.id,
+          count: 5,
+        },
         { metric: 'visited', startsOn: new Date(day), axis: 'LINK', value: made.id, count: 8 },
         { metric: 'signed_up', startsOn: new Date(day), axis: 'LINK', value: made.id, count: 1 },
         {
@@ -262,11 +278,12 @@ describe('backoffice product metrics', () => {
     ]);
 
     expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
-    const { links } = promotionLinkListResponseSchema.parse(
+    const { links, daysNotCounted } = promotionLinkListResponseSchema.parse(
       (await get('/promotion-links').expect(200)).body,
     );
     const row = links.find(({ link: { id } }) => id === made.id);
     expect(row).toMatchObject({ visited: 8, signedUp: 1, link: { page: 'SIGNUP' } });
+    expect(daysNotCounted).toBe(1);
     expect(row?.link.endedAt).not.toBeNull();
     expect((await auditOf(made.id)).map(({ action }) => action)).toEqual([
       'PROMOTION_LINK_CREATE',

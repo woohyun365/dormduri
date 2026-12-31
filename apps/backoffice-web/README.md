@@ -430,8 +430,10 @@ pnpm backoffice-web:e2e:prepared
 - 제품 분석의 기간·캠퍼스·묶음(가입한 주, 시즌)은 URL query다. 목록 밖의 값은 처음 값으로 읽는다. 캠퍼스를 고르면 바뀌지 않는 카드에 `전체 캠퍼스`라고 적는다.
 - 비율은 계약의 `productMetricRate`로만 만든다. 나누는 수가 작으면 `수가 적음`, 세지 않은 기간은 `세지 않음`으로 적어 0과 구별한다. 지표의 이름과 뜻은
   `metric-text.ts` 한 곳에 있고, 계약에 지표가 늘면 이름을 적을 때까지 compile되지 않는다.
+- 시즌 묶음의 `등록`은 마지막으로 센 주의 수이고, 칸마다 그 주까지 등록한 수를 함께 적는다(`50명 중 40명`). 기간의 합에서 뺀 날수는 제목 아래에 적고, 하루도 세지
+  못한 기간은 0 대신 `세지 않음`이다.
 - 끝난 주가 하나뿐이면 그래프 대신 수와 짧은 말을 보인다. 그래프를 그리는 법은 [디자인 지침 ⑥](./src/ui/README.md)과
   [`fe.metrics.backoffice-charts`](../../docs/architecture/decisions/fe.md#femetricsbackoffice-charts)가 갖는다.
 - 홍보 링크의 주소는 저장된 행으로 매번 다시 만든다(`promotion-link-address.ts`). 운영자는 경로를 고르고 `utm_campaign`만 적으며, 나머지 이름표 둘은 경로가 정한다.
 - QR은 `uqr`로 browser에서 만든다. 화면은 SVG 하나로 그리고, `그림 받기`는 같은 QR을 PNG로 저장한다. `link-qr.test.ts`는 QR 표준대로 따로 쓴 판독기
-  (`src/test/read-qr.ts`)로 읽어 그 링크가 나오는지 본다.
+  (`src/test/read-qr.ts`)로 읽어 그 링크가 나오는지 보고, `LinksScreen.test.tsx`는 저장하는 그림에 칠한 칸을 같은 판독기로 읽는다.

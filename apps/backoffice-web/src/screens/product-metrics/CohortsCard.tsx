@@ -71,7 +71,7 @@ export function CohortsCard({
                         {row.initial === null ? NOT_COUNTED : count(row.initial, '명')}
                       </td>
                       {row.weeks.map((share, index) => (
-                        <ShareCell key={table.columns[index]} share={share} />
+                        <ShareCell key={table.columns[index]} share={share} grows={table.grows} />
                       ))}
                     </tr>
                   ))}
@@ -101,7 +101,13 @@ export function CohortsCard({
 
 const CELL = 'rounded-control px-2 py-1 text-center whitespace-nowrap tabular-nums';
 
-function ShareCell({ share }: { readonly share: MemberShare | null | undefined }) {
+function ShareCell({
+  share,
+  grows,
+}: {
+  readonly share: MemberShare | null | undefined;
+  readonly grows: boolean;
+}) {
   if (share === undefined) return <td />;
   if (share === null) {
     return (
@@ -112,17 +118,18 @@ function ShareCell({ share }: { readonly share: MemberShare | null | undefined }
     );
   }
   const look = levelOf(share);
+  const stayed = grows
+    ? `${count(share.initial, '명')} 중 ${count(share.stayed, '명')}`
+    : count(share.stayed, '명');
   if (look === null) {
     return (
-      <td className={`${CELL} border border-stroke-subtle text-label text-fg-neutral`}>
-        {count(share.stayed, '명')}
-      </td>
+      <td className={`${CELL} border border-stroke-subtle text-label text-fg-neutral`}>{stayed}</td>
     );
   }
   return (
     <td className={`${CELL} ${look}`}>
       <span className="block text-label font-semibold">{percent(share.stayed, share.initial)}</span>
-      <span className="block text-caption">{count(share.stayed, '명')}</span>
+      <span className="block text-caption">{stayed}</span>
     </td>
   );
 }

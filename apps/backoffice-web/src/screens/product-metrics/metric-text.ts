@@ -78,6 +78,8 @@ export const METRIC_TEXT: Record<
 export const TOO_FEW = '수가 적음';
 export const NONE_YET = '아직 없음';
 export const NOT_COUNTED = '세지 않음';
+export const NO_SHARE = '없음';
+export const NO_COUNTED_DAY = '센 날이 없습니다.';
 
 export const count = (value: number, unit: string) => `${value.toLocaleString('ko-KR')}${unit}`;
 export const countOrNot = (value: number | null, unit: string) =>
@@ -89,7 +91,7 @@ export function percent(part: number, base: number): string | null {
   return rate === null ? null : `${Math.round(rate * 100)}%`;
 }
 
-/** The signups of a channel or a link as a share of its visits. No share says why, or that there is none to give. */
+/** The signups of a channel or a link as a share of its visits, or why there is none. */
 export function signupRate({
   visited,
   signedUp,
@@ -98,7 +100,7 @@ export function signupRate({
   readonly signedUp: number;
 }): string {
   // More signups than visits: a browser that refuses cookies has no visit.
-  return percent(signedUp, visited) ?? (signedUp > visited ? '–' : TOO_FEW);
+  return percent(signedUp, visited) ?? (signedUp > visited ? NO_SHARE : TOO_FEW);
 }
 
 /** `앞 4주보다 +12번` */

@@ -14,6 +14,7 @@ import { Tiles } from './MetricParts';
 import { metricsHref, type MetricsAddress } from './metrics-address';
 import { StepsCard } from './StepsCard';
 import { WatchedCountsCard } from './WatchedCountsCard';
+import { WeeklyValues } from './WeeklyValues';
 
 const CAMPUSES = [undefined, ...(Object.keys(CAMPUS_NAMES) as Campus[])];
 
@@ -49,6 +50,7 @@ export function MetricsScreen({
         />
       </div>
       <Tiles tiles={tilesOf(report)} />
+      <WeeklyValues report={report} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
         <ActiveMembersCard report={report} />
         <StepsCard report={report} />

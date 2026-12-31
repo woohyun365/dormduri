@@ -55,7 +55,7 @@ export function planReport(
 ): ReportPlan {
   const countingSince = firstCountedDay(counted);
   if (countingSince === null) return { countingSince, ...EMPTY };
-  const lastDay = lastEndedDay(today, counted.DATABASE_DAY);
+  const lastDay = lastEndedDay(today, counted, countingSince);
   const spans = range === 'SEASON' ? seasonSpans(seasons, lastDay) : recentSpans(range, lastDay);
   if (spans === null) return { countingSince, ...EMPTY };
 
@@ -79,6 +79,24 @@ export function daysOf({ startsOn, endsOn }: DaySpan): string[] {
   return days;
 }
 
+/**
+ * The visits and the signups of a day are counted apart and one of them can be missing. A sum over days has the days with
+ * both only, so its two sides are always of the same days.
+ */
+export function isWholeDay(day: string, { VISIT_DAY, DATABASE_DAY }: CountedPeriods): boolean {
+  return VISIT_DAY.has(day) && DATABASE_DAY.has(day);
+}
+
+/** The ended days from one day on that could be counted. None before the first counted day. */
+export function endedDaysSince(since: string, today: string, counted: CountedPeriods): string[] {
+  const countingSince = firstCountedDay(counted);
+  if (countingSince === null) return [];
+  return daysOf({
+    startsOn: later(since, countingSince),
+    endsOn: lastEndedDay(today, counted, countingSince),
+  });
+}
+
 function firstCountedDay(counted: CountedPeriods): string | null {
   let first: string | null = null;
   for (const days of Object.values(counted)) {
@@ -89,12 +107,18 @@ function firstCountedDay(counted: CountedPeriods): string | null {
 
 /**
  * Yesterday, or the day before while the first hours of today have not counted yesterday yet: the report of a night is
- * then the one of the evening before, and not one with a day missing.
+ * then the one of the evening before, and not one with a day missing. In the night after the first day that is a day
+ * before the counting, so there is no report yet.
  */
-function lastEndedDay(today: string, countedDays: ReadonlySet<string>): string {
+function lastEndedDay(
+  today: string,
+  { DATABASE_DAY }: CountedPeriods,
+  countingSince: string,
+): string {
   const yesterday = addDays(today, -1);
   const dayBefore = addDays(today, -2);
-  return !countedDays.has(yesterday) && countedDays.has(dayBefore) ? dayBefore : yesterday;
+  const waits = DATABASE_DAY.has(dayBefore) || dayBefore < countingSince;
+  return !DATABASE_DAY.has(yesterday) && waits ? dayBefore : yesterday;
 }
 
 interface RangeSpans {

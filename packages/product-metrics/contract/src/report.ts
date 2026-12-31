@@ -41,22 +41,21 @@ export const productMetricsResponseSchema = z.strictObject({
   countingSince: daySchema.nullable(),
   /**
    * The ended Korean days of the range, from the first to the last, never before `countingSince`. Null while none has ended
-   * and, for a season, while no season has started its matching.
+   * and, for a season, while no season has started its matching or the season had ended before the counting began.
    */
   days: z
     .strictObject({
       startsOn: daySchema,
       endsOn: daySchema,
-      /** Days of the range left out of the sums because they were not counted. */
-      visitDaysNotCounted: countSchema,
-      signupDaysNotCounted: countSchema,
+      /** Days left out of `steps` and `channels`, because their visits or their signups were not counted. */
+      daysNotCounted: countSchema,
     })
     .refine(({ startsOn, endsOn }) => startsOn <= endsOn, {
       path: ['endsOn'],
       message: 'a range ends on or after the day it starts',
     })
     .nullable(),
-  /** Sums of the days above. */
+  /** Sums of the days above that were counted. All four are of the same days. */
   steps: z.strictObject({
     visited: countSchema,
     signupOpened: countSchema,

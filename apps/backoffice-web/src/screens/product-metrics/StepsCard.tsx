@@ -2,7 +2,8 @@ import type { ProductMetricsResponse } from '@repo/product-metrics-contract';
 import { Card } from '@/ui/Card';
 import { ShareBar } from '@/ui/chart/ShareBar';
 import { EmptyPlot } from './MetricParts';
-import { count, METRIC_TEXT, percent, TOO_FEW } from './metric-text';
+import { count, METRIC_TEXT, NO_COUNTED_DAY, percent, TOO_FEW } from './metric-text';
+import { nothingCounted } from './metric-tiles';
 
 /** The steps from a visit to a signup. Each share is of the step before it. */
 export function StepsCard({ report }: { readonly report: ProductMetricsResponse }) {
@@ -39,7 +40,7 @@ export function StepsCard({ report }: { readonly report: ProductMetricsResponse 
           ))}
         </ol>
       ) : (
-        <EmptyPlot>아직 방문이 없습니다.</EmptyPlot>
+        <EmptyPlot>{nothingCounted(report) ? NO_COUNTED_DAY : '아직 방문이 없습니다.'}</EmptyPlot>
       )}
     </Card>
   );

@@ -33,44 +33,51 @@ const RANGE_BEFORE = {
   SEASON: '앞 시즌',
 } as const;
 
-/** What the page covers, under its title. */
+/** What the page covers, under its title, and how many of its days no sum has. */
 export function coverageText({ countingSince, days, range }: ProductMetricsResponse): string {
   if (countingSince === null) return '아직 센 날이 없습니다.';
-  if (days !== null) return daySpan(days.startsOn, days.endsOn);
+  if (days !== null) {
+    const span = daySpan(days.startsOn, days.endsOn);
+    return days.daysNotCounted > 0 ? `${span}. ${leftOutText(days.daysNotCounted)}` : span;
+  }
+  // No season has started its matching, or the last one had ended before the counting began.
   return range === 'SEASON'
-    ? '아직 매칭을 시작한 시즌이 없습니다.'
+    ? '이번 시즌은 아직 센 날이 없습니다.'
     : `${fullDay(countingSince)}부터 셉니다.`;
+}
+
+export const leftOutText = (days: number) => `세지 않은 ${days}일은 합계에서 뺐습니다.`;
+
+/** True when the range has days and none of them was counted, so its sums are no zeros. */
+export function nothingCounted({ days }: ProductMetricsResponse): boolean {
+  return days !== null && addDays(days.startsOn, days.daysNotCounted) > days.endsOn;
 }
 
 /** Why there is no number yet. */
 export function waitingText({ countingSince, days, range }: ProductMetricsResponse): string {
   return range === 'SEASON' && countingSince !== null && days === null
-    ? '시즌 매칭 시작 전'
+    ? '아직 센 날 없음'
     : '첫 주를 세는 중';
 }
 
 /** The four numbers at the top of the page. */
 export function tilesOf(report: ProductMetricsResponse): readonly Tile[] {
-  const { days, steps, previousSteps, weeks, campus } = report;
+  const { steps, previousSteps, weeks, campus } = report;
+  const sum = (value: number, unit: string) =>
+    countOrNot(nothingCounted(report) ? null : value, unit);
   // A campus changes the members only; these two stay the sums of all campuses.
   const every = campus === null ? '' : ' · 전체 캠퍼스';
   return [
     {
       label: `${METRIC_TEXT.visited.name}${every}`,
-      value: count(steps.visited, '번'),
-      note: sumNote(report, steps.visited, previousSteps.visited, '번', days?.visitDaysNotCounted),
+      value: sum(steps.visited, '번'),
+      note: sumNote(report, steps.visited, previousSteps.visited, '번'),
       trend: weeks.map(({ visited }) => visited),
     },
     {
       label: `가입${every}`,
-      value: count(steps.signedUp, '명'),
-      note: sumNote(
-        report,
-        steps.signedUp,
-        previousSteps.signedUp,
-        '명',
-        days?.signupDaysNotCounted,
-      ),
+      value: sum(steps.signedUp, '명'),
+      note: sumNote(report, steps.signedUp, previousSteps.signedUp, '명'),
       trend: weeks.map(({ signedUp }) => signedUp),
     },
     activeTile(report),
@@ -83,10 +90,11 @@ function sumNote(
   now: number,
   before: number | null,
   unit: string,
-  notCounted = 0,
 ): string {
   if (report.days === null) return waitingText(report);
-  if (notCounted > 0) return `세지 않은 ${notCounted}일을 뺀 합`;
+  if (nothingCounted(report)) return '센 날 없음';
+  const { daysNotCounted } = report.days;
+  if (daysNotCounted > 0) return `세지 않은 ${daysNotCounted}일을 뺀 합`;
   return before === null
     ? '앞 기간 없음'
     : difference(now, before, unit, RANGE_BEFORE[report.range]);

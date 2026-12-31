@@ -140,19 +140,33 @@ describe('product report', () => {
     expect(weeks[2]).toMatchObject({ withdrew: 0, reportsReceived: 0, blocked: 0 });
   });
 
-  it('leaves a day that was not counted out of the sums and says how many there are', () => {
-    const { days, steps, weeks, previousSteps } = report({
-      counted: without('VISIT_DAY', '2027-02-10', '2027-01-20'),
+  it('adds the days with both visits and signups only, so the two sides of a share are of the same days', () => {
+    const search = ['CHANNEL', 'SEARCH'] as [string, string];
+    const { days, steps, channels, weeks, previousSteps } = report({
+      counted: {
+        ...without('VISIT_DAY', '2027-02-10', '2027-01-20'),
+        DATABASE_DAY: without('DATABASE_DAY', '2027-02-17').DATABASE_DAY,
+      },
       counts: [
-        count('visited', '2027-02-10', 50),
-        count('visited', '2027-02-11', 3),
-        count('visited', '2027-01-21', 4),
+        // No visits were counted on this day, so its signups are left out too.
         count('signed_up', '2027-02-10', 2),
+        count('signed_up', '2027-02-10', 2, search),
+        // And no signups on this one.
+        count('visited', '2027-02-17', 50),
+        count('visited', '2027-02-17', 50, search),
+        count('visited', '2027-02-11', 12),
+        count('visited', '2027-02-11', 12, search),
+        count('signed_up', '2027-02-11', 3),
+        count('signed_up', '2027-02-11', 3, search),
+        count('visited', '2027-01-21', 4),
       ],
     });
-    expect(days).toMatchObject({ visitDaysNotCounted: 1, signupDaysNotCounted: 0 });
-    expect(steps).toMatchObject({ visited: 3, signedUp: 2 });
-    expect(weeks[1]).toMatchObject({ startsOn: '2027-02-08', visited: null, signedUp: 2 });
+    expect(days).toMatchObject({ daysNotCounted: 2 });
+    expect(steps).toMatchObject({ visited: 12, signedUp: 3 });
+    expect(channels).toMatchObject([{ channel: 'SEARCH', visited: 12, signedUp: 3 }]);
+    // A week holds one count at a time, so its signups stay.
+    expect(weeks[1]).toMatchObject({ startsOn: '2027-02-08', visited: null, signedUp: 5 });
+    expect(weeks[2]).toMatchObject({ startsOn: '2027-02-15', visited: 50, signedUp: null });
     expect(previousSteps).toEqual({ visited: null, signedUp: 0 });
   });
 

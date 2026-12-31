@@ -18,7 +18,9 @@ import { transactionNow } from '#platform/database/transaction-now.js';
 import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { AdminRequestSession } from '#platform/http/request-context.js';
 import type { Clock } from '#platform/time/clock.js';
-import { koreanToday } from './korean-day.js';
+import { readCountedPeriods } from './counted-periods.js';
+import { koreanDayOf, koreanToday } from './korean-day.js';
+import { endedDaysSince, isWholeDay } from './report-plan-policy.js';
 
 interface Asker {
   readonly session: AdminRequestSession;
@@ -39,23 +41,32 @@ export class PromotionLinksService {
     private readonly clock: Clock,
   ) {}
 
-  /** Newest first, with the sums of the days that have ended. */
+  /**
+   * Newest first, with the sums of the ended days since the oldest link that were counted whole, as in the report. The list
+   * has no pages: an operator makes every link by hand.
+   */
   async list(): Promise<PromotionLinkListResponse> {
-    const [rows, sums] = await Promise.all([
+    const [rows, counted] = await Promise.all([
       this.prisma.promotionLink.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
-      this.prisma.productMetricCount.groupBy({
-        by: ['metric', 'value'],
-        where: {
-          axis: 'LINK',
-          metric: { in: [VISITED, SIGNED_UP] },
-          startsOn: { lt: new Date(koreanToday(this.clock)) },
-        },
-        _sum: { count: true },
-      }),
+      readCountedPeriods(this.prisma),
     ]);
+    const oldest = rows.at(-1);
+    if (oldest === undefined) return { daysNotCounted: 0, links: [] };
+    const ended = endedDaysSince(koreanDayOf(oldest.createdAt), koreanToday(this.clock), counted);
+    const days = ended.filter((day) => isWholeDay(day, counted));
+    const sums = await this.prisma.productMetricCount.groupBy({
+      by: ['metric', 'value'],
+      where: {
+        axis: 'LINK',
+        metric: { in: [VISITED, SIGNED_UP] },
+        startsOn: { in: days.map((day) => new Date(day)) },
+      },
+      _sum: { count: true },
+    });
     const sumOf = (metric: ProductMetricName, linkId: string) =>
       sums.find((sum) => sum.metric === metric && sum.value === linkId)?._sum.count ?? 0;
     return {
+      daysNotCounted: ended.length - days.length,
       links: rows.map((row) => ({
         link: serializeLink(row),
         visited: sumOf(VISITED, row.id),

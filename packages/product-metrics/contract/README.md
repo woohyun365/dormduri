@@ -21,7 +21,7 @@
 - 신호의 답이 `counted: false`면 `reason`이 세지 않는 때(`NOT_COUNTING`)인지 실패(`FAILED`)인지 알립니다.
 - 가입 경로 header는 `formatSignupSource`로 쓰고 `parseSignupSource`로 읽습니다. 읽지 못한 값은 모두 '알 수 없음'이라 가입을 막지 않습니다.
 - `productMetricRate`는 분모가 10보다 작거나 분자가 분모보다 크면 null을 냅니다. 그때 화면은 수만 보입니다. 보고서 응답에는 비율이 없습니다.
-- 보고서의 null은 세지 않은 기간이고 0과 다릅니다.
+- 보고서의 null은 세지 않은 기간이고 0과 다릅니다. 기간의 합과 홍보 링크의 수는 방문과 가입을 모두 센 날만 더하고, 뺀 날수가 `daysNotCounted`입니다.
 - `PRODUCT_METRICS_POLICY_ROWS`는 처리방침 보유기간 표의 행 이름입니다. 시행 중인 판에 두 행이 모두 있어야 사용자 API가 셉니다.
 
 ## 의존 규칙

@@ -13,6 +13,7 @@ import {
 } from '@repo/product-metrics-contract';
 import {
   daysOf,
+  isWholeDay,
   type CountedPeriods,
   type DaySpan,
   type ReportPlan,
@@ -59,8 +60,8 @@ export function memberSplit(campus: ProductMetricsQuery['campus']): Split {
 }
 
 /**
- * The report of the stored sums. A period without its row was not counted: its week is null, its day is left out of the
- * sums and is counted as left out. A period with its row and no sum is zero. No share is worked out here.
+ * The report of the stored sums. A period without its row was not counted: its week is null, and its day is left out of
+ * every sum of the range and is counted as left out. A period with its row and no sum is zero. No share is worked out here.
  */
 export function buildReport(
   { range, campus }: ProductMetricsQuery,
@@ -72,9 +73,7 @@ export function buildReport(
   const isCounted = (metric: ProductMetricName, startsOn: string) =>
     counted[PRODUCT_METRICS[metric].period].has(startsOn);
   const sumOf = (metric: ProductMetricName, days: readonly string[], split: Split = ALL) =>
-    days
-      .filter((day) => isCounted(metric, day))
-      .reduce((sum, day) => sum + countOf(metric, day, split), 0);
+    days.reduce((sum, day) => sum + countOf(metric, day, split), 0);
   /** Null as soon as one of the days was not counted: a sum with a hole is not compared with another. */
   const wholeSumOf = (metric: ProductMetricName, span: DaySpan | null) => {
     if (span === null) return null;
@@ -97,18 +96,13 @@ export function buildReport(
       ),
     );
 
-  const days = plan.days === null ? [] : daysOf(plan.days);
-  const notCounted = (metric: ProductMetricName) =>
-    days.filter((day) => !isCounted(metric, day)).length;
+  const allDays = plan.days === null ? [] : daysOf(plan.days);
+  const days = allDays.filter((day) => isWholeDay(day, counted));
   return {
     range,
     campus: campus ?? null,
     countingSince: plan.countingSince,
-    days: plan.days && {
-      ...plan.days,
-      visitDaysNotCounted: notCounted('visited'),
-      signupDaysNotCounted: notCounted('signed_up'),
-    },
+    days: plan.days && { ...plan.days, daysNotCounted: allDays.length - days.length },
     steps: {
       visited: sumOf('visited', days),
       signupOpened: sumOf('signup_opened', days),

@@ -47,10 +47,24 @@ describe('the four numbers', () => {
   it('does not compare a sum with a day left out, and tells a week that was not counted from none', () => {
     const [visited, signedUp, active] = words(gapMetrics);
     expect(visited).toEqual(['방문', '96번', '세지 않은 2일을 뺀 합']);
-    expect(signedUp).toEqual(['가입', '12명', '앞 4주보다 변화 없음']);
+    expect(signedUp).toEqual(['가입', '11명', '세지 않은 2일을 뺀 합']);
     expect(active).toEqual(['지난주 활성 회원', '0명', '그 앞주는 세지 않음']);
     const lastWeekLost = { ...gapMetrics, weeks: gapMetrics.weeks.slice(0, 3) };
     expect(words(lastWeekLost)[2]).toEqual(['지난주 활성 회원', '세지 않음', '그 앞주 19명']);
+  });
+
+  it('shows no zero for a range none of whose days was counted', () => {
+    const lost = {
+      ...firstWeekMetrics,
+      days: { ...firstWeekMetrics.days!, daysNotCounted: 7 },
+      steps: noMetrics.steps,
+    };
+    expect(words(lost).slice(0, 2)).toEqual([
+      ['방문', '세지 않음', '센 날 없음'],
+      ['가입', '세지 않음', '센 날 없음'],
+    ]);
+    const oneCounted = { ...lost, days: { ...lost.days, daysNotCounted: 6 } };
+    expect(words(oneCounted)[0]).toEqual(['방문', '0번', '세지 않은 6일을 뺀 합']);
   });
 
   it('shows the counts alone below ten members, and a share from ten', () => {
@@ -83,13 +97,16 @@ describe('the four numbers', () => {
 describe('what the page covers', () => {
   it('names the days, with both years when they differ', () => {
     expect(coverageText(manyMetrics)).toBe('2027년 3월 1일 ~ 5월 23일');
-    expect(coverageText(gapMetrics)).toBe('2026년 12월 14일 ~ 2027년 1월 10일');
+    expect(coverageText(gapMetrics)).toBe(
+      '2026년 12월 14일 ~ 2027년 1월 10일. 세지 않은 2일은 합계에서 뺐습니다.',
+    );
   });
 
-  it('says since when it counts, that no season has started, or that nothing was counted', () => {
+  it('says since when it counts, or that nothing of the season or nothing at all was counted', () => {
     expect(coverageText(noMetrics)).toBe('2027년 1월 18일부터 셉니다.');
+    // No season has started, or the last one had ended before the counting began: the report does not say which.
     expect(coverageText({ ...noMetrics, range: 'SEASON' })).toBe(
-      '아직 매칭을 시작한 시즌이 없습니다.',
+      '이번 시즌은 아직 센 날이 없습니다.',
     );
     expect(coverageText({ ...noMetrics, countingSince: null })).toBe('아직 센 날이 없습니다.');
   });

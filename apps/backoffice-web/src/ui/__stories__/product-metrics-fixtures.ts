@@ -56,8 +56,7 @@ export const manyMetrics: ProductMetricsResponse = {
   days: {
     startsOn: MARCH,
     endsOn: '2027-05-23',
-    visitDaysNotCounted: 0,
-    signupDaysNotCounted: 0,
+    daysNotCounted: 0,
   },
   steps: { visited: 2418, signupOpened: 802, schoolEmailVerified: 371, signedUp: 312 },
   previousSteps: { visited: 1804, signedUp: 224 },
@@ -93,43 +92,56 @@ export const manyMetrics: ProductMetricsResponse = {
       's-2027-1-c',
       '2027학년도 1학기',
       'CHUNCHEON',
-      164,
+      [150, 158, 161, 163, 164],
       [121, 138, 142, 139, 131, 126, 118, 113, 109, 104, 101, 97],
     ),
     seasonOf(
       's-2027-1-s',
       '2027학년도 1학기',
       'SAMCHEOK',
-      38,
+      [31, 35, 37, 38],
       [25, 29, 28, 26, 24, 22, 21, 19, 18, 17, 16, 15],
     ),
-    seasonOf('s-2027-1-d', '2027학년도 1학기', 'DOGYE', 8, [6, 7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3]),
-    seasonOf('s-2026-2-c', '2026학년도 2학기', 'CHUNCHEON', 112, [
-      70,
-      81,
-      // One week that was not counted.
-      null,
-      78,
-      71,
-      66,
-      60,
-      57,
-      51,
-      46,
-      41,
-      36,
-      31,
-      22,
-      16,
-    ]),
+    seasonOf(
+      's-2027-1-d',
+      '2027학년도 1학기',
+      'DOGYE',
+      [6, 8],
+      [6, 7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3],
+    ),
+    seasonOf(
+      's-2026-2-c',
+      '2026학년도 2학기',
+      'CHUNCHEON',
+      [98, 106, 109, 112],
+      [
+        70,
+        81,
+        // One week that was not counted.
+        null,
+        78,
+        71,
+        66,
+        60,
+        57,
+        51,
+        46,
+        41,
+        36,
+        31,
+        22,
+        16,
+      ],
+    ),
   ],
 };
 
+/** `registered` grows week by week, and its last number holds for the weeks after it. */
 function seasonOf(
   seasonId: string,
   seasonName: string,
   campus: ProductMetricsResponse['seasonCohorts'][number]['campus'],
-  initial: number,
+  registered: readonly number[],
   stayed: readonly (number | null)[],
 ): ProductMetricsResponse['seasonCohorts'][number] {
   return {
@@ -138,7 +150,7 @@ function seasonOf(
     campus,
     weeks: stayed.map((value, weeksLater) => ({
       weeksLater,
-      share: value === null ? null : share(initial, value),
+      share: value === null ? null : share(registered[weeksLater] ?? registered.at(-1)!, value),
     })),
   };
 }
@@ -164,7 +176,7 @@ function smallWeek(initial: number) {
   return (stayed: number, weeksLater: number) => ({ weeksLater, share: share(initial, stayed) });
 }
 
-/** Four weeks over the turn of the year, with one week and some days that were not counted. */
+/** Four weeks over the turn of the year, with one week and the visits of two days not counted. A signup of those days is in its week and in no sum. */
 export const gapMetrics: ProductMetricsResponse = {
   range: 'FOUR_WEEKS',
   campus: null,
@@ -172,14 +184,13 @@ export const gapMetrics: ProductMetricsResponse = {
   days: {
     startsOn: '2026-12-14',
     endsOn: '2027-01-10',
-    visitDaysNotCounted: 2,
-    signupDaysNotCounted: 0,
+    daysNotCounted: 2,
   },
-  steps: { visited: 96, signupOpened: 31, schoolEmailVerified: 9, signedUp: 12 },
+  steps: { visited: 96, signupOpened: 31, schoolEmailVerified: 9, signedUp: 11 },
   previousSteps: { visited: 80, signedUp: 12 },
   channels: [
     { channel: 'COMMUNITY', visited: 71, signedUp: 6, stayedAfterFourWeeks: share(9, 4) },
-    { channel: 'UNKNOWN', visited: 25, signedUp: 6, stayedAfterFourWeeks: share(10, 5) },
+    { channel: 'UNKNOWN', visited: 25, signedUp: 5, stayedAfterFourWeeks: share(10, 5) },
   ],
   weeks: [
     { ...NOTHING, startsOn: '2026-12-14', visited: 30, signedUp: 4, active: 22 },
@@ -226,8 +237,7 @@ export const firstWeekMetrics: ProductMetricsResponse = {
   days: {
     startsOn: '2027-01-18',
     endsOn: '2027-01-24',
-    visitDaysNotCounted: 0,
-    signupDaysNotCounted: 0,
+    daysNotCounted: 0,
   },
   steps: { visited: 14, signupOpened: 6, schoolEmailVerified: 3, signedUp: 3 },
   previousSteps: { visited: null, signedUp: null },
@@ -286,10 +296,11 @@ export const endedLink: PromotionLink = {
 };
 
 export const promotionLinks: PromotionLinkListResponse = {
+  daysNotCounted: 0,
   links: [
     { link: communityLink, visited: 611, signedUp: 94 },
     { link: posterLink, visited: 214, signedUp: 37 },
     { link: endedLink, visited: 8, signedUp: 1 },
   ],
 };
-export const noPromotionLinks: PromotionLinkListResponse = { links: [] };
+export const noPromotionLinks: PromotionLinkListResponse = { daysNotCounted: 0, links: [] };

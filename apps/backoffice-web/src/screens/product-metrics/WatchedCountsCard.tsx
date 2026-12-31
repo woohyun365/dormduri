@@ -16,6 +16,10 @@ const WATCHED = [
 export function WatchedCountsCard({ report }: { readonly report: ProductMetricsResponse }) {
   const { weeks } = report;
   const [last, before] = [weeks.at(-1), weeks.at(-2)];
+  const has = (found: (value: number | null) => boolean) =>
+    weeks.some((week) => WATCHED.some(({ key }) => found(week[key])));
+  // All three or none, so a count without a drawing is not taken for one that was not counted.
+  const drawn = weeks.length > 1 && has((value) => value !== null && value > 0);
   return (
     <Card id="watched" title="함께 살필 수" action={<EveryCampus report={report} />}>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -36,7 +40,7 @@ export function WatchedCountsCard({ report }: { readonly report: ProductMetricsR
                 {last ? weekBefore(before?.[key], unit) : waitingText(report)}
               </span>
             </p>
-            {weeks.length > 1 && weeks.some((week) => week[key]) ? (
+            {drawn ? (
               <WeekColumns
                 name={name}
                 weeks={weeks.map((week) => ({ week: shortDay(week.startsOn), value: week[key] }))}
@@ -46,6 +50,9 @@ export function WatchedCountsCard({ report }: { readonly report: ProductMetricsR
           </section>
         ))}
       </div>
+      {drawn && has((value) => value === null) ? (
+        <p className="text-caption text-fg-muted">막대가 없는 주는 세지 않았습니다.</p>
+      ) : null}
       {weeks.length > 1 ? (
         <ValuesTable
           label="함께 살필 수 값"

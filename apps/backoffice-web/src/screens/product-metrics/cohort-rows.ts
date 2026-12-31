@@ -7,7 +7,7 @@ const SIGNUP_WEEK_COLUMNS = 8;
 export type CohortRow = {
   readonly key: string;
   readonly name: string;
-  /** Null when no week of the cohort was counted. */
+  /** Null when no week of the cohort was counted. A season has the number of its last counted week. */
   readonly initial: number | null;
   /** One per column. Undefined is a week that has not ended, and a null share a week that was not counted. */
   readonly weeks: readonly (MemberShare | null | undefined)[];
@@ -16,6 +16,8 @@ export type CohortTable = {
   readonly first: string;
   readonly members: string;
   readonly columns: readonly string[];
+  /** True when members still join a cohort after its first week, so each week is a share of its own number. */
+  readonly grows: boolean;
   readonly rows: readonly CohortRow[];
 };
 
@@ -29,7 +31,7 @@ function rowOf(key: string, name: string, weeks: Weeks, columns: readonly number
   return {
     key,
     name,
-    initial: weeks.find(({ share }) => share !== null)?.share?.initial ?? null,
+    initial: weeks.findLast(({ share }) => share !== null)?.share?.initial ?? null,
     weeks: columns.map((weeksLater) => shares.get(weeksLater)),
   };
 }
@@ -41,13 +43,14 @@ export function signupWeekTable({ signupCohorts }: ProductMetricsResponse): Coho
     first: '가입한 주',
     members: '가입',
     columns: columns.map(weeksLaterName),
+    grows: false,
     rows: signupCohorts.map(({ weekStartsOn, weeks }) =>
       rowOf(weekStartsOn, monthDay(weekStartsOn), weeks, columns),
     ),
   };
 }
 
-/** By season, from the week its matching started: a member registers before it. */
+/** By season, from the week its matching started. Members register before it and while it runs. */
 export function seasonTable({ seasonCohorts }: ProductMetricsResponse): CohortTable {
   const last = Math.max(
     0,
@@ -58,6 +61,7 @@ export function seasonTable({ seasonCohorts }: ProductMetricsResponse): CohortTa
     first: '시즌',
     members: '등록',
     columns: columns.map(weeksLaterName),
+    grows: true,
     rows: seasonCohorts.map(({ seasonId, seasonName, campus, weeks }) =>
       rowOf(seasonId, `${seasonName} · ${CAMPUS_NAMES[campus]}`, weeks, columns),
     ),

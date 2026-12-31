@@ -6,12 +6,15 @@ import { WeekTooltip, type WeekRow, type WeekSeries } from './WeekTooltip';
 
 /** Fewer weeks than this keep the width of a column, so a first week is not one wide block. */
 const FEWEST_SLOTS = 6;
+/** The height of a week that was counted and had none. A week that was not counted has no column. */
+const ZERO_HEIGHT = 2;
 /** The scale never ends below this, so one or two do not look like many. */
 const LEAST_TOP = 4;
 
 /**
  * A small column per week, the last one in the color of its number above and the weeks before it in gray. The pointer and
- * the arrow keys show the count of a week. The screen that shows it has the same counts in a table.
+ * the arrow keys show the count of a week. The screen that shows it has the same counts in a table, and says what a week
+ * without a column means.
  */
 export function WeekColumns({
   name,
@@ -73,6 +76,9 @@ export function WeekColumns({
                 fill={key === 'last' ? 'var(--color-chart-member)' : 'var(--color-chart-compare)'}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={24}
+                minPointSize={(_, index) =>
+                  typeof rows[index]?.[key] === 'number' ? ZERO_HEIGHT : 0
+                }
                 isAnimationActive={false}
               />
             ))}

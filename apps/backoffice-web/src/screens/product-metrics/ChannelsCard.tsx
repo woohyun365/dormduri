@@ -3,7 +3,8 @@ import { Card } from '@/ui/Card';
 import { ShareBar } from '@/ui/chart/ShareBar';
 import { TableRegion, TD, TH } from '@/ui/table';
 import { CountLine, EmptyPlot, NUMBER_CELL } from './MetricParts';
-import { CHANNEL_NAMES, count, signupRate, stayedText } from './metric-text';
+import { CHANNEL_NAMES, count, NO_COUNTED_DAY, signupRate, stayedText } from './metric-text';
+import { nothingCounted } from './metric-tiles';
 import { EveryCampus } from './StepsCard';
 
 type Channel = ProductMetricsResponse['channels'][number];
@@ -90,7 +91,7 @@ export function ChannelsCard({ report }: { readonly report: ProductMetricsRespon
         </>
       ) : (
         <div className="flex flex-col px-card pb-card">
-          <EmptyPlot>아직 방문이 없습니다.</EmptyPlot>
+          <EmptyPlot>{nothingCounted(report) ? NO_COUNTED_DAY : '아직 방문이 없습니다.'}</EmptyPlot>
         </div>
       )}
     </Card>

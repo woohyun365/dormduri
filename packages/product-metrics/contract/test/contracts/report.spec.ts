@@ -11,8 +11,7 @@ const report = {
   days: {
     startsOn: '2027-01-04',
     endsOn: '2027-01-31',
-    visitDaysNotCounted: 1,
-    signupDaysNotCounted: 0,
+    daysNotCounted: 1,
   },
   steps: { visited: 120, signupOpened: 60, schoolEmailVerified: 40, signedUp: 30 },
   previousSteps: { visited: 90, signedUp: null },

@@ -53,7 +53,13 @@ export function usePromotionLinks() {
     setPanelMessage(null);
     const result = await postBff<PromotionLinkResponse>(`/api/promotion-links/${link.id}/end`);
     setPending(false);
-    if (!result.ok) return setPanelMessage(failure(result.code));
+    if (!result.ok) {
+      setPanelMessage(
+        result.code === 'conflict' ? failureText('이미 끝낸 링크입니다.') : failure(result.code),
+      );
+      // It was ended elsewhere, or the answer was lost and it may be ended: the list says which.
+      return router.refresh();
+    }
     open(null);
     setMessage(success(`'${link.name}' 링크를 끝냈습니다.`));
     router.refresh();

@@ -80,7 +80,7 @@ describe('제품 분석', () => {
     expect(rowsOf('경로별 방문과 가입').slice(1)).toEqual([
       ['검색', '', '10번', '', '1명', '10%', '아직 없음'],
       ['포스터·전단', '', '9번', '', '1명', '수가 적음', '아직 없음'],
-      ['광고', '', '2번', '', '3명', '–', '10명 중 4명 (40%)'],
+      ['광고', '', '2번', '', '3명', '없음', '10명 중 4명 (40%)'],
       ['기타', '', '1번', '', '0명', '수가 적음', '9명 중 4명'],
     ]);
   });
@@ -108,7 +108,14 @@ describe('제품 분석', () => {
     show(manyMetrics, { cohort: 'SEASON' });
     const rows = rowsOf('시즌별 남은 회원');
     expect(rows[0]!.slice(0, 4)).toEqual(['시즌', '등록', '시작 주', '1주 뒤']);
-    expect(rows[1]!.slice(0, 3)).toEqual(['2027학년도 1학기 · 춘천', '164명', '74%121명']);
+    // Members join while the season runs: the row has the last number, and each week is a share of its own.
+    expect(rows[1]!.slice(0, 4)).toEqual([
+      '2027학년도 1학기 · 춘천',
+      '164명',
+      '81%150명 중 121명',
+      '87%158명 중 138명',
+    ]);
+    expect(rows[3]!.slice(1, 4)).toEqual(['8명', '6명 중 6명', '8명 중 7명']);
     expect(rows[4]![4]).toBe('–세지 않음');
   });
 
@@ -132,6 +139,44 @@ describe('제품 분석', () => {
       '–세지 않음',
       '0명',
     ]);
+  });
+
+  it('has the values of the small lines in a table once there are two weeks', () => {
+    const { unmount } = show(gapMetrics);
+    const table = screen.getByRole('region', { name: '주마다의 값', hidden: true });
+    const rows = within(table)
+      .getAllByRole('row', { hidden: true })
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ['주 시작', '방문', '가입', '주간 활성 회원', '4주 뒤 남은 회원'],
+      ['12월 14일', '30번', '4명', '22명', '없음'],
+      ['12월 21일', '세지 않음', '3명', '19명', '없음'],
+      ['12월 28일', '28번', '2명', '세지 않음', '세지 않음'],
+      ['1월 4일', '24번', '3명', '0명', '19명 중 9명 (47%)'],
+    ]);
+    unmount();
+    show(firstWeekMetrics);
+    expect(screen.queryByRole('region', { name: '주마다의 값', hidden: true })).toBeNull();
+  });
+
+  it('says what a week without a column is, only when there is one', () => {
+    const { unmount } = show(gapMetrics);
+    expect(card('함께 살필 수')).toHaveTextContent('막대가 없는 주는 세지 않았습니다.');
+    unmount();
+    show(manyMetrics);
+    expect(card('함께 살필 수')).not.toHaveTextContent('막대가 없는 주');
+  });
+
+  it('draws no zero for a range none of whose days was counted', () => {
+    show({
+      ...firstWeekMetrics,
+      days: { ...firstWeekMetrics.days!, daysNotCounted: 7 },
+      steps: noMetrics.steps,
+      channels: [],
+    });
+    for (const name of ['방문에서 가입까지', '들어온 경로']) {
+      expect(card(name)).toHaveTextContent('센 날이 없습니다.');
+    }
   });
 
   it('shows the first week as numbers and says what comes next', () => {

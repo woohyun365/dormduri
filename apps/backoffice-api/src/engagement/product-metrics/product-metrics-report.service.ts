@@ -1,18 +1,17 @@
 import type { Prisma } from '@repo/database/client';
 import type {
   ProductMetricName,
-  ProductMetricPeriodKind,
   ProductMetricsQuery,
   ProductMetricsResponse,
 } from '@repo/product-metrics-contract';
 import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
-import { koreanToday } from './korean-day.js';
 import type { Clock } from '#platform/time/clock.js';
+import { dayOf, readCountedPeriods } from './counted-periods.js';
+import { koreanToday } from './korean-day.js';
 import { planReport, type ReportPlan, type StoredSeason } from './report-plan-policy.js';
 import { buildReport, memberSplit, STAYED_WEEKS } from './report-policy.js';
 
 const column = (day: string) => new Date(day);
-const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 
 /** Reads the stored sums a report needs (README §19). What they mean is decided in the two policies beside it. */
 export class ProductMetricsReportService {
@@ -22,26 +21,16 @@ export class ProductMetricsReportService {
   ) {}
 
   async read(query: ProductMetricsQuery): Promise<ProductMetricsResponse> {
-    const [counted, seasons] = await Promise.all([this.findCounted(), this.findSeasons()]);
+    const [counted, seasons] = await Promise.all([
+      readCountedPeriods(this.prisma),
+      this.findSeasons(),
+    ]);
     const plan = planReport(query, koreanToday(this.clock), counted, seasons);
     const [counts, cohorts] = await Promise.all([
       this.findCounts(query, plan),
       this.findCohorts(query, plan),
     ]);
     return buildReport(query, plan, { counted, counts, cohorts, seasons });
-  }
-
-  private async findCounted() {
-    const rows = await this.prisma.productMetricPeriod.findMany({
-      select: { kind: true, startsOn: true },
-    });
-    const of = (kind: ProductMetricPeriodKind) =>
-      new Set(rows.filter((row) => row.kind === kind).map(({ startsOn }) => dayOf(startsOn)));
-    return {
-      VISIT_DAY: of('VISIT_DAY'),
-      DATABASE_DAY: of('DATABASE_DAY'),
-      WEEK: of('WEEK'),
-    } satisfies Record<ProductMetricPeriodKind, ReadonlySet<string>>;
   }
 
   private async findSeasons(): Promise<StoredSeason[]> {

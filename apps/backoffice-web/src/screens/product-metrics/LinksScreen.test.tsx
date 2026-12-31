@@ -22,6 +22,7 @@ const respond = (status: number, body: unknown) => Response.json(body, { status 
 
 beforeEach(() => vi.stubGlobal('fetch', fetchMock));
 afterEach(() => {
+  vi.restoreAllMocks();
   fetchMock.mockReset();
   router.refresh.mockReset();
 });
@@ -164,6 +165,75 @@ describe('홍보 링크', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await press(user, '입학식 전단 QR');
     expect(screen.queryByRole('button', { name: '링크 끝내기' })).toBeNull();
+  });
+
+  it('says a link was ended already and reads the list again', async () => {
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    const user = show();
+    await press(user, '기숙사 포스터 QR');
+    await press(user, '링크 끝내기');
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '링크 끝내기' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 끝낸 링크입니다.');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('says how many days the counts leave out', () => {
+    show(true, { ...promotionLinks, daysNotCounted: 3 });
+    expect(
+      screen.getByText('어제까지 센 수입니다. 세지 않은 3일은 합계에서 뺐습니다.'),
+    ).toBeInTheDocument();
+  });
+
+  it('saves a picture that opens the same address, with an empty edge', async () => {
+    const painted: { style: string; at: readonly number[] }[] = [];
+    const context = {
+      fillStyle: '',
+      fillRect(...at: number[]) {
+        painted.push({ style: this.fillStyle, at });
+      },
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as unknown as CanvasRenderingContext2D & ImageBitmapRenderingContext,
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
+      done(new Blob(['png'], { type: 'image/png' })),
+    );
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static override createObjectURL = () => 'blob:qr';
+        static override revokeObjectURL = () => undefined;
+      },
+    );
+    const user = show();
+    await press(user, '기숙사 포스터 QR');
+    await press(user, '그림 받기');
+    expect(saved).toEqual(['qr-dorm.png']);
+
+    const [paper, ...modules] = painted;
+    const [left, top, width, height] = paper!.at as [number, number, number, number];
+    expect([paper!.style, left, top, width]).toEqual(['white', 0, 0, height]);
+    expect(new Set(modules.map(({ style }) => style))).toEqual(new Set(['black']));
+    const cell = modules[0]!.at[2]!;
+    const dark = new Set(modules.map(({ at }) => `${at[0]! / cell} ${at[1]! / cell}`));
+    const side = width / cell - 8;
+    expect(readQr((x, y) => dark.has(`${x + 4} ${y + 4}`), side)).toBe(SIGNUP_ADDRESS);
+  });
+
+  it('says so when the picture could not be made', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const user = show();
+    await press(user, '기숙사 포스터 QR');
+    await press(user, '그림 받기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('그림을 만들지 못했습니다.');
   });
 
   it('lets an operator who only reads copy a link and nothing else', async () => {

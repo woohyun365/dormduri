@@ -2,6 +2,7 @@ import { addDays } from '@repo/product-metrics-contract';
 import { describe, expect, it } from 'vitest';
 import {
   daysOf,
+  endedDaysSince,
   planReport,
   type CountedPeriods,
   type StoredSeason,
@@ -84,6 +85,26 @@ describe('days and weeks of a product report', () => {
     expect(endOf(countedFrom('2027-01-01', '2027-05-24'))).toBe('2027-05-24');
     // Counting that stopped longer ago is not hidden: its days are in the range as days not counted.
     expect(endOf(countedFrom('2027-01-01', '2027-05-20'))).toBe('2027-05-25');
+  });
+
+  it('waits in the night after the first day instead of showing it as not counted', () => {
+    const night = { ...NOTHING, VISIT_DAY: new Set(['2027-01-01', '2027-01-02']) };
+    const onSecondDay = (counted: CountedPeriods) =>
+      planReport({ range: 'FOUR_WEEKS' }, '2027-01-02', counted, []).days;
+    expect(onSecondDay(night)).toBeNull();
+    expect(onSecondDay({ ...night, DATABASE_DAY: new Set(['2027-01-01']) })).toEqual({
+      startsOn: '2027-01-01',
+      endsOn: '2027-01-01',
+    });
+  });
+
+  it('has the ended days since a day, and none before the counting', () => {
+    const counted = countedFrom('2027-01-04', '2027-01-06');
+    const since = (day: string) => endedDaysSince(day, '2027-01-07', counted);
+    expect(since('2027-01-05')).toEqual(['2027-01-05', '2027-01-06']);
+    expect(since('2026-12-25')).toEqual(['2027-01-04', '2027-01-05', '2027-01-06']);
+    expect(since('2027-01-07')).toEqual([]);
+    expect(endedDaysSince('2027-01-01', '2027-01-07', NOTHING)).toEqual([]);
   });
 
   describe('a season', () => {
