@@ -4,6 +4,7 @@ import {
   PRODUCT_METRICS,
   type EntryChannel,
   type EntrySignalRequest,
+  type EntrySignalNotCountedReason,
   type EntrySignalResponse,
 } from '@repo/product-metrics-contract';
 import { addEntrySignal } from '@repo/database/sql';
@@ -11,7 +12,10 @@ import { PrismaService } from '#platform/database/prisma.service.js';
 import { ProductMetricsCollection } from '../collection/product-metrics-collection.service.js';
 import { ProductMetricsMetricsService } from '../observability/product-metrics-metrics.service.js';
 
-const NOT_COUNTED: EntrySignalResponse = { counted: false };
+const notCounted = (reason: EntrySignalNotCountedReason): EntrySignalResponse => ({
+  counted: false,
+  reason,
+});
 
 /** The channel when the signal names no registered link: the decided one, or OTHER for tags nobody registered. */
 export function fallbackChannelOf(signal: EntrySignalRequest): EntryChannel {
@@ -29,12 +33,12 @@ export class CountEntrySignalCommand {
     private readonly metrics: ProductMetricsMetricsService,
   ) {}
 
-  /** A signal that cannot be counted is answered like one that is not counted: the visitor never sees an error. */
+  /** A signal that cannot be counted is answered as not counted: the visitor never sees an error. */
   async execute(signal: EntrySignalRequest): Promise<EntrySignalResponse> {
     try {
       if ((await this.collection.countingSince()) === null) {
         this.metrics.recordEntrySignal('not_counting');
-        return NOT_COUNTED;
+        return notCounted('NOT_COUNTING');
       }
       const answer = await this.add(signal);
       this.metrics.recordEntrySignal('counted');
@@ -44,7 +48,7 @@ export class CountEntrySignalCommand {
       this.logger.error(
         `entry signal was not counted: ${error instanceof Error ? error.name : 'UnknownError'}`,
       );
-      return NOT_COUNTED;
+      return notCounted('FAILED');
     }
   }
 

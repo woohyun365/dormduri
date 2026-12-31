@@ -14,7 +14,7 @@ import { CountEntrySignalCommand } from './count-entry-signal.command.js';
  * What a browser that is not logged in did, which the Web BFF forwards. Every value is a name of a closed list or a tag
  * of a promotion link; the client address only feeds the limit and is neither logged nor counted.
  */
-@Controller('entry')
+@Controller('api/entry')
 export class EntrySignalController {
   constructor(private readonly countSignal: CountEntrySignalCommand) {}
 

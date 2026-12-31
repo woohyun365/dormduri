@@ -47,7 +47,10 @@ describe('CountEntrySignalCommand', () => {
   it('writes nothing while the policy does not let it count', async () => {
     countingSince.mockResolvedValue(null);
 
-    await expect(command.execute(visit)).resolves.toEqual({ counted: false });
+    await expect(command.execute(visit)).resolves.toEqual({
+      counted: false,
+      reason: 'NOT_COUNTING',
+    });
     expect($queryRawTyped).not.toHaveBeenCalled();
     expect(recordEntrySignal.mock.calls).toEqual([['not_counting']]);
   });
@@ -56,7 +59,7 @@ describe('CountEntrySignalCommand', () => {
     const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     $queryRawTyped.mockRejectedValue(new TypeError('failed for this-up of someone'));
 
-    await expect(command.execute(arrival)).resolves.toEqual({ counted: false });
+    await expect(command.execute(arrival)).resolves.toEqual({ counted: false, reason: 'FAILED' });
     expect(recordEntrySignal.mock.calls).toEqual([['failed']]);
     expect(error.mock.calls).toEqual([['entry signal was not counted: TypeError']]);
   });

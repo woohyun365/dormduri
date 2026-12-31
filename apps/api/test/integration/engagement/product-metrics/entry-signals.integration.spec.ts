@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 import { addDays, type EntrySignalResponse } from '@repo/product-metrics-contract';
+import { ProductMetricsMetricsService } from '#engagement/product-metrics/observability/product-metrics-metrics.service.js';
 import { formatKstDate } from '#platform/time/kst-date.js';
 import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
@@ -35,7 +36,7 @@ describe('Entry signals', () => {
 
   const send = (body: Record<string, unknown>) =>
     request(suite.app.getHttpServer() as Parameters<typeof request>[0])
-      .post('/entry/signals')
+      .post('/api/entry/signals')
       .send(body);
   const visit = { action: 'visited', entryPage: 'LANDING', channel: 'SEARCH', linkId: null };
   const arrival = { action: 'visited', entryPage: 'LANDING', tags: TAGS };
@@ -51,7 +52,7 @@ describe('Entry signals', () => {
     await seedPrivacyPolicy(admin, { effectiveDate: addDays(today, -1), rows: [] });
     await seedPrivacyPolicy(admin, { effectiveDate: addDays(today, 1), noticeClass: 'GENERAL' });
 
-    expect(await answerOf(visit)).toEqual({ counted: false });
+    expect(await answerOf(visit)).toEqual({ counted: false, reason: 'NOT_COUNTING' });
     expect(await admin.productMetricCount.count()).toBe(0);
 
     await seedPrivacyPolicy(admin, { effectiveDate: today, noticeClass: 'GENERAL' });
@@ -146,12 +147,14 @@ describe('Entry signals', () => {
     ['규칙에 맞지 않는 이름표', { ...arrival, tags: { ...TAGS, campaign: 'Not A Tag' } }],
     ['셋이 다 있지 않은 이름표', { ...arrival, tags: { source: 'dormitory' } }],
     ['정한 것 밖의 값', { ...visit, referrer: 'https://not-allowed.example/path' }],
-  ])('%s은 400이고 아무것도 세지 않는다', async (_label, body) => {
+  ])('%s은 400이고 아무것도 세지 않지만, 거절한 수는 관측에 남는다', async (_label, body) => {
     await startCounting();
+    const recorded = vi.spyOn(suite.app.get(ProductMetricsMetricsService), 'recordEntrySignal');
 
     const response = await send(body).expect(400);
 
     expect(response.text).not.toMatch(/not-a-channel|not-a-page|Not A Tag|not-allowed/u);
     expect(await admin.productMetricCount.count()).toBe(0);
+    await vi.waitFor(() => expect(recorded.mock.calls).toEqual([['refused']]));
   });
 });

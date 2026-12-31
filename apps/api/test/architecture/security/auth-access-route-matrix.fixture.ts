@@ -285,7 +285,7 @@ export const expectedRoutes: ExpectedRoute[] = [
     controller: EntrySignalController,
     handler: 'signal',
     method: RequestMethod.POST,
-    path: 'entry/signals',
+    path: 'api/entry/signals',
     access: 'public',
   },
   {

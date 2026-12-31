@@ -36,9 +36,16 @@ export const entrySignalRequestSchema = z.union([
 ]);
 export type EntrySignalRequest = z.infer<typeof entrySignalRequestSchema>;
 
-/** `counted: false` means the service does not count now. The BFF then keeps no cookie. */
+/**
+ * Why a signal was not counted. NOT_COUNTING: the privacy policy in effect does not let the service count, so the BFF
+ * sets no cookie. FAILED: this one could not be counted and says nothing about the next, so the BFF leaves its cookie as
+ * it is and the browser may send the same signal again.
+ */
+export const entrySignalNotCountedReasonSchema = z.enum(['NOT_COUNTING', 'FAILED']);
+export type EntrySignalNotCountedReason = z.infer<typeof entrySignalNotCountedReasonSchema>;
+
 export const entrySignalResponseSchema = z.discriminatedUnion('counted', [
-  z.strictObject({ counted: z.literal(false) }),
+  z.strictObject({ counted: z.literal(false), reason: entrySignalNotCountedReasonSchema }),
   z.strictObject({
     counted: z.literal(true),
     /** The Korean day it was counted on. */

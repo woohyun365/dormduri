@@ -52,7 +52,12 @@ describe('신호 요청', () => {
   });
 
   it('세지 않은 답에는 날짜와 경로가 없다', () => {
-    expect(entrySignalResponseSchema.parse({ counted: false })).toEqual({ counted: false });
+    // The BFF treats the two apart: no cookie while the service does not count, the cookie as it was after a failure.
+    for (const reason of ['NOT_COUNTING', 'FAILED']) {
+      const answer = { counted: false, reason };
+      expect(entrySignalResponseSchema.parse(answer)).toEqual(answer);
+    }
+    expect(entrySignalResponseSchema.safeParse({ counted: false }).success).toBe(false);
     expect(entrySignalResponseSchema.safeParse({ counted: false, day: '2027-01-01' }).success).toBe(
       false,
     );

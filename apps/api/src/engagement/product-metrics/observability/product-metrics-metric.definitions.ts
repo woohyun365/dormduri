@@ -5,7 +5,7 @@ export const PRODUCT_METRICS_METRIC_DEFINITIONS = [
   {
     name: 'api_entry_signal_total',
     kind: 'counter',
-    help: 'Total accepted entry signals by what became of them.',
+    help: 'Total entry signals by what became of them, the refused and the limited ones too.',
     labelNames: ['outcome'],
   },
   {

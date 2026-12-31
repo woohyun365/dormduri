@@ -25,6 +25,7 @@ describe('product metrics contract export surface', () => {
       'SIGNUP_SOURCE_HEADER',
       'formatSignupSource',
       'parseSignupSource',
+      'entrySignalNotCountedReasonSchema',
       'entrySignalRequestSchema',
       'entrySignalResponseSchema',
       'weekStartOf',
