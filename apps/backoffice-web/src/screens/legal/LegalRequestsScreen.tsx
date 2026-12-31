@@ -9,8 +9,6 @@ import type {
   LegalRequest,
   PageCursor,
 } from '@repo/shared/backoffice';
-import { postBff } from '@/client/bff-client';
-import { withReauthentication } from '@/client/passkeys';
 import { accountName } from '@/ui/account-name';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -26,10 +24,11 @@ import {
 } from '@/ui/labels';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
-import { success, useFailure, type ResultMessage } from '@/ui/result-message';
+import type { ResultMessage } from '@/ui/result-message';
 import { REQUEST_STATUS_MEANING, StatusBadge } from '@/ui/status';
 import { StatusFilter } from '@/ui/StatusFilter';
 import { TextLink } from '@/ui/TextLink';
+import { useRequestDecision } from '../approval-requests/useRequestDecision';
 import type { LegalRequestDetail } from './legal-types';
 import { ComparisonTable, LegalDocumentView } from './LegalSections';
 
@@ -321,6 +320,13 @@ function RequestDetail({
             </>
           )}
         </div>
+      ) : failure ? (
+        // The request was closed before this decision came: the words stay when the area leaves.
+        <div className="rounded-b-card border-t border-stroke-subtle bg-layer-muted px-card py-4">
+          <Notice tone={failure.tone} role={failure.role}>
+            {failure.text}
+          </Notice>
+        </div>
       ) : null}
     </section>
   );
@@ -449,37 +455,18 @@ export function LegalRequestsScreen({
   const router = useRouter();
   const searchParams = useSearchParams();
   // The decided request stays chosen (design guide ④, no auto next): with its id in the query the page reads it again
-  // even when the status filter no longer lists it.
-  function keepChosen(requestId: string) {
-    if (searchParams.get('request') === requestId) router.refresh();
+  // even when the status filter no longer lists it. One left for another request does not pull the operator back.
+  function readAgain(requestId: string, left: boolean) {
+    if (left || searchParams.get('request') === requestId) router.refresh();
     else router.replace(requestsHref(status, { request: requestId }) as Route, { scroll: false });
   }
-  const failure = useFailure();
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<ResultMessage | null>(null);
-  // After a decision or a cancel the decision area stays closed until the page reads the request again (its status
-  // moves on and the area leaves), and focus waits on the result instead of falling to the page (design guide ④).
-  const [decidedRead, setDecidedRead] = useState<string | null>(null);
-  const resultRef = useRef<HTMLDivElement>(null);
-  const focusResult = useRef(false);
-  useEffect(() => {
-    if (!message || !focusResult.current) return;
-    focusResult.current = false;
-    resultRef.current?.focus();
-  }, [message]);
   const selectedRead = selected ? `${selected.request.id}:${selected.request.status}` : null;
-  const [decisionFailure, setDecisionFailure] = useState<ResultMessage | null>(null);
   const selectedKey = selected?.request.id ?? null;
-  const [shownKey, setShownKey] = useState(selectedKey);
-  if (shownKey !== selectedKey) {
-    setShownKey(selectedKey);
-    setDecisionFailure(null);
-  }
-  const [shownStatus, setShownStatus] = useState(status);
-  if (shownStatus !== status) {
-    setShownStatus(status);
-    setMessage(null);
-  }
+  const decision = useRequestDecision({ shownId: selectedKey, messageKey: status, readAgain });
+  const { message } = decision;
+  // After a decision or a cancel the decision area stays closed until the page reads the request again (its status
+  // moves on and the area leaves).
+  const [decidedRead, setDecidedRead] = useState<string | null>(null);
   const toDetail = useRef(false);
   const detailRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -489,49 +476,33 @@ export function LegalRequestsScreen({
   }, [selectedKey]);
   const pendingCount = requests.filter((request) => request.status === 'PENDING').length;
 
-  async function decide(request: LegalRequest, approve: boolean, reason: string) {
-    setPending(true);
-    setMessage(null);
-    setDecisionFailure(null);
-    const result = await withReauthentication(() =>
-      postBff(`/api/legal/requests/${request.id}/${approve ? 'approve' : 'reject'}`, {
-        // The approver sends the digest of what this screen showed; a changed draft or version fails.
-        contentDigest: request.contentDigest,
-        ...(reason ? { reason } : {}),
-      }),
-    );
-    setPending(false);
-    if (!result.ok) {
-      setDecisionFailure(failure(result.code));
-      return;
-    }
-    setDecidedRead(`${request.id}:${request.status}`);
-    focusResult.current = true;
-    setMessage(success(approve ? '요청을 승인했습니다.' : '요청을 거절했습니다.'));
-    keepChosen(request.id);
+  function decide(request: LegalRequest, approve: boolean, reason: string) {
+    return decision.send({
+      id: request.id,
+      name: `요청 ${shortId(request.id)}`,
+      path: `/api/legal/requests/${request.id}/${approve ? 'approve' : 'reject'}`,
+      // The approver sends the digest of what this screen showed; a changed draft or version fails.
+      body: { contentDigest: request.contentDigest, ...(reason ? { reason } : {}) },
+      done: approve ? '요청을 승인했습니다.' : '요청을 거절했습니다.',
+      onDone: () => setDecidedRead(`${request.id}:${request.status}`),
+    });
   }
 
-  async function cancel(request: LegalRequest) {
-    setPending(true);
-    setMessage(null);
-    setDecisionFailure(null);
-    const result = await postBff(`/api/legal/requests/${request.id}/cancel`);
-    setPending(false);
-    if (!result.ok) {
-      setDecisionFailure(failure(result.code));
-      return;
-    }
-    setDecidedRead(`${request.id}:${request.status}`);
-    focusResult.current = true;
-    setMessage(success('요청을 취소했습니다.'));
-    keepChosen(request.id);
+  function cancel(request: LegalRequest) {
+    return decision.send({
+      id: request.id,
+      name: `요청 ${shortId(request.id)}`,
+      path: `/api/legal/requests/${request.id}/cancel`,
+      done: '요청을 취소했습니다.',
+      onDone: () => setDecidedRead(`${request.id}:${request.status}`),
+    });
   }
 
   return (
     <>
       <PageHeader title="게시 요청" meta={`이 목록의 대기 ${pendingCount}건`} />
       {message ? (
-        <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
+        <Notice tone={message.tone} role={message.role} focusRef={decision.resultRef}>
           {message.text}
         </Notice>
       ) : null}
@@ -560,8 +531,8 @@ export function LegalRequestsScreen({
             selfAccountId={selfAccountId}
             canApprove={canApprove}
             canCancel={canEdit}
-            pending={pending || decidedRead === selectedRead}
-            failure={decisionFailure}
+            pending={decision.pending || decision.rereading || decidedRead === selectedRead}
+            failure={decision.failure}
             onDecide={(approve, reason) => void decide(selected.request, approve, reason)}
             onCancel={() => void cancel(selected.request)}
           />

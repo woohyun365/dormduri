@@ -40,6 +40,11 @@
 `src/screens/support/useTicketWatch.ts`다. 있는 화면은 한꺼번에 옮기지 않고, 기능을 더할 때 그 부분만 나눈다. 파일 줄 수로 나누는 기준은 두지
 않는다(Owner 확인 2026-12-31, #1643).
 
+승인 요청을 결정하는 화면 넷(권한 요청, 게시 요청, 열람 요청, 보존 목록)은 결정과 취소를 `src/screens/approval-requests/useRequestDecision.ts`로
+보낸다. 끝나면 결과 안내로 초점을 옮기고 page를 다시 읽는다. 실패하면 그 요청 자리에 알리고, 이미 처리됐거나 결과를 모르는 실패일 때만 다시
+읽는다. 답을 기다리는 동안 다른 요청을 골랐으면 요청 번호를 붙여 제목 아래에 알리고 고른 요청과 초점을 그대로 둔다. 승인 요청을 결정하는 새
+화면도 이 hook을 쓰고 `request-screens.test.tsx`의 표에 더한다.
+
 ## 3. BFF와 session
 
 - Session token은 로그인·등록 응답에서 BFF가 받아 `dormduri_bo_session` cookie에만 둔다. 속성은 `HttpOnly`·`Secure`·

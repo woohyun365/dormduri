@@ -121,9 +121,14 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
   같은 table의 법적 문서 요청은 `/legal/requests`(§8), 보존 정보 열람·보존 요청은 `/retention/requests`(§12)만 다룬다. 결정자는 요청자와 달라야 하고, 승인 권한을 가진 활성 계정이
   요청자 하나뿐일 때만 사유를 적어 자기 요청을 승인할 수 있다(`OA-R9`). 그 수는 결정 때 센다. 승인자는 화면에서 본 내용
   digest를 보내고, 결정은 digest와 대기 상태를 조건으로 한 UPDATE라 한 번만 된다. 요청은 7일 뒤 만료되고, 목록은 기한이
-  지난 대기 요청을 결정 시도 전에도 `EXPIRED`로 보인다. 마지막 승인 계정의 owner 역할 회수와 비활성화는 거부한다. 역할 변경,
+  지난 대기 요청을 결정 시도 전에도 `EXPIRED`로 보인다. 취소는 요청자만 하고 다른 운영자의 요청이면 `permission_denied`다. 기한이 지난 요청의
+  승인·거절·취소는 먼저 만료로 닫고, 이미 닫힌 요청의 것과 같이 `conflict`로 답한다. 마지막 승인 계정의 owner 역할 회수와 비활성화는 거부한다. 역할 변경,
   법적 문서(§8), 보존 정보 열람·보존(§12) 가운데 어느 종류든 그 종류의 승인 계정을 요청자 하나만 남기는 비활성화도 거부하고, 그 승인 역할(owner·`LEGAL_APPROVER`)은
   승인 요청으로 먼저 회수한다(owner 역할은 대상 운영자도 결정할 수 있다). DB CHECK가 상태·결정자·자기 승인 표시의 짝을 지킨다.
+- 승인 요청 세 종류(역할, 법적 문서, 보존 정보)가 대기를 떠나는 일은 `src/operator/access-control/approval/approval-request-flow.ts` 하나가
+  한다. 요청을 읽고, 기한이 지났으면 결정의 transaction을 열기 전에 닫고, 요청자·내용 digest·승인자 수를 본 뒤 조건부 UPDATE와 감사 행을
+  쓴다. 그 transaction 안에서 함께 할 일(역할 부여, 판 게시, 초안 상태)과 종류마다 다른 조건은 각 종류의 service가 넘긴다. 새 종류는 자기
+  service에서 이 흐름을 부르고, 흐름에 종류를 가르는 분기를 더하지 않는다.
 - 감사 목록과 승인 요청 목록은 최신순이고 한 번에 `limit`(최대 100)행이다. 다음 page는 응답 `nextPage`의 마지막 행 시각과
   id(`beforeTime`·`beforeId`)로 받는다. 한 transaction의 감사 행은 시각이 같아 id가 순서를 정한다.
 - 첫 owner는 `bootstrap-owner` 명령이 만든다(`OA-R10`). 활성 계정이 하나라도 있으면 거부하고, 15분 동안 한 번 쓰는 등록
