@@ -1,6 +1,4 @@
-import type { ArchiveJobStatus } from '@repo/database/enums';
-import type { PrismaService } from '#platform/database/prisma.service.js';
-import type { ArchiveJobWorkItem, ArchiveStorageResult } from './archive-job.types.js';
+import type { ArchiveStorageResult } from './archive-job.types.js';
 
 export const ARCHIVE_JOB_RETRY_BASE_DELAY_MS = 60 * 60 * 1_000;
 
@@ -13,25 +11,6 @@ export function shouldMarkArchiveJobForManualReview(input: {
   maxAttempts: number;
 }) {
   return input.attemptCount >= input.maxAttempts;
-}
-
-export async function markArchiveJobForManualReview(
-  prisma: Pick<PrismaService, 'archiveJob'>,
-  job: Pick<ArchiveJobWorkItem, 'id' | 'attemptCount'>,
-  now: Date,
-  errorCode: string,
-  attemptCount: number = job.attemptCount,
-) {
-  await prisma.archiveJob.update({
-    where: { id: job.id },
-    data: {
-      status: 'FAILED_MANUAL_REVIEW' satisfies ArchiveJobStatus,
-      attemptCount,
-      lastAttemptAt: now,
-      lastErrorCode: errorCode,
-      manualReviewRequired: true,
-    },
-  });
 }
 
 export function toArchiveStorageError(error: unknown, fallback: string): ArchiveStorageResult {

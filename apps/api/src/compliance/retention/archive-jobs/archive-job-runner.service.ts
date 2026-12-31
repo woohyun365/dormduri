@@ -5,10 +5,10 @@ import {
   claimDueDeletionArchiveJobs,
   findArchivedConversationThreads,
   findWaitingThreadRetentionArchiveJobs,
+  markArchiveJobForManualReview,
   updateArchiveJob,
 } from './archive-job.repository.js';
 import {
-  markArchiveJobForManualReview,
   resolveNextArchiveRetryAt,
   shouldMarkArchiveJobForManualReview,
 } from './archive-job-transition.policy.js';

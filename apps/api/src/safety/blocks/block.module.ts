@@ -9,7 +9,7 @@ import { PublicProfilesModule } from '#matching/public-profiles/public-profiles.
 import { BlockController } from './block.controller.js';
 import { CreateBlockCommand } from './commands/create-block.command.js';
 import { DeleteBlockCommand } from './commands/delete-block.command.js';
-import { BlockTargetPolicyEvaluator } from './policies/block-target-policy.evaluator.js';
+import { BlockTargetPolicyEvaluator } from './eligibility/block-target.evaluator.js';
 import { BlockPresenter } from './presenters/block.presenter.js';
 import { BlockListQuery } from './queries/block-list.query.js';
 import { BlockVisibilityRegistration } from './queries/block-visibility.registration.js';

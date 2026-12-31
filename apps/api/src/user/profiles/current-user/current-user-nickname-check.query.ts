@@ -10,7 +10,7 @@ import {
   assertDisplayIdentity,
   isSameNickname,
 } from '../identity/display/display-identity.repository.js';
-import { ReplacedNicknamePolicy } from '../identity/display/replaced-nickname.policy.js';
+import { ReplacedNicknamePolicy } from '../identity/display/replaced-nickname-policy.service.js';
 import { CurrentUserNicknameCheckAdmissionService } from './current-user-nickname-check-admission.service.js';
 
 /**

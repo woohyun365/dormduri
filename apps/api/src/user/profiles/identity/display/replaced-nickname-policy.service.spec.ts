@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NicknameMeasureRegistry } from '../../ports/nickname-measure.port.js';
 import { DisplayIdentityNicknamePolicyError } from './display-identity-nickname-policy.service.js';
-import { ReplacedNicknamePolicy } from './replaced-nickname.policy.js';
+import { ReplacedNicknamePolicy } from './replaced-nickname-policy.service.js';
 
 const NICKNAME = { normalized: '바뀐닉네임' };
 

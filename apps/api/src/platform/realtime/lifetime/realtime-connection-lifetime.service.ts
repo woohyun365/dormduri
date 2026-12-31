@@ -14,6 +14,7 @@ import {
   type RealtimeDisconnectEvent,
   type RealtimeDisconnectReason,
 } from '@repo/shared/realtime';
+import { errorType } from '../../observability/logging/error-type.js';
 import {
   REALTIME_LISTEN_PORT,
   type RealtimeListenPort,
@@ -48,10 +49,6 @@ export const REALTIME_CONNECTION_LIFETIME_DEFAULTS: RealtimeConnectionLifetimeSe
 };
 /** A longer Node.js timer fires at once, so a later time is reached by arming the timer again. */
 export const REALTIME_CONNECTION_TIMER_MAX_DELAY_MS = 2 ** 31 - 1;
-
-function errorType(error: unknown) {
-  return error instanceof Error ? error.name : typeof error;
-}
 
 type JudgmentRecorder = (outcome: RealtimeConnectionJudgmentOutcome, seconds: number) => void;
 

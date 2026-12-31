@@ -1,8 +1,8 @@
 # BE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-27
-**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16), [#1375의 백오피스 층 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8110976279)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 층 전체와 공용 판정 code, 2026-12-27), [#1375의 기준선 삭제 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8114101565)(domain-model-invariant의 `be.domain.owner-unit/user-account` 기준선과 도구 삭제·남은 공개 entry, 2026-12-27)
+**확인일**: 2026-12-31
+**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16), [#1375의 백오피스 층 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8110976279)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 층 전체와 공용 판정 code, 2026-12-27), [#1375의 기준선 삭제 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8114101565)(domain-model-invariant의 `be.domain.owner-unit/user-account` 기준선과 도구 삭제·남은 공개 entry, 2026-12-27), [#1643](https://github.com/woohyun365/dormduri/issues/1643) 본문의 할 일(`be.domain.one-judgment`, `be.arch.pure-policy`, `be.arch.backoffice-write`, `be.arch.patterns-not-used`, `be.bg.retry-and-time-limit`, 2026-12-31)
 **근거**: [API 모듈 경계](../../../apps/api/README.md#9-모듈-경계), [platform/http](../../../apps/api/src/platform/http/README.md), [백오피스 API](../../../apps/backoffice-api/README.md), [platform/observability](../../../apps/api/src/platform/observability/README.md), [Domain/SWE/Web/BE pack](../../development/agent-workflows/domain/swe-web/be.md)
 
 `Domain/SWE/Web/BE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -95,6 +95,20 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
   "src root에 남김", "src/app에 더함")·2026-12-27("도구까지 지우기")
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
+#### be.domain.one-judgment
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 업무 판정 하나는 순수 함수 하나가 한다. 화면에 보일 "할 수 있음"과 실행이 같은 함수를 쓴다. 동시에 온 요청은 지금처럼 DB의
+  조건부 갱신이 막는다(`be.domain.state-enforcement`). 새로 만들거나 고치는 기능부터 따르고, 있는 code는 그 기능을 다시 만들 때 맞춘다
+- 근거: 같은 규칙을 화면용 읽기와 실행에 따로 적으면 한쪽만 고쳤을 때 할 수 있다고 보인 일이 거절된다. 값만 받는 함수라 DB 없이 경우를 모두
+  test할 수 있다. 비가역이 아니고 함수를 다시 나누면 되돌아간다
+- 기각한 대안: 화면용 판정을 따로 둠(규칙이 두 벌이 됨), 되풀이된 규칙을 지금 한꺼번에 합침(곧 다시 만들 기능을 두 번 고침), 객체가 상태와 규칙을
+  함께 가지는 Domain Model(`be.arch.patterns-not-used`)
+- 재검토 조건: 한 판정이 DB를 읽어야만 끝나서 값을 미리 모아 넘길 수 없을 때
+- 출처: #1643, Owner 확인 2026-12-31
+- pack 결정: 없음
+
 ## api-design-contract
 
 공개 법적 문서 endpoint와 응답 계약은 [legal README](../../../apps/api/src/compliance/legal/README.md)와 Legal contract library
@@ -179,6 +193,58 @@ route template은 [platform/observability README](../../../apps/api/src/platform
   #1052, Owner 확인 2026-11-30(`qs` override 제거, 재측정 안 함)
 - pack 결정: 없음
 
+#### be.arch.pure-policy
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: policy 파일(`policies/` 폴더의 파일과 이름이 `policy.ts`로 끝나는 파일)은 받은 값으로만 판정한다. DB와 Nest를 import하지 않고, DB를
+  읽거나 Nest provider인 파일의 함수도 부르지 않는다. 두 API의 `src/` 전체에서 `test/architecture/contexts/policy-purity.spec.ts`가 이것을 검사한다.
+  검사가 막는 것은 둘이다. 하나는 policy 파일이 Nest, `platform/database`, `@repo/database/sql`, data-access library를 import하거나,
+  `@repo/database/client`에서 `Prisma` type 말고 다른 것을 받거나, `Prisma.TransactionClient`를 쓰는 것이다. 다른 하나는 DB를 그렇게 쓰거나 Nest
+  provider를 선언한 앱 파일에서 값을 import하는 것이다. 파일 이름이 아니라 내용으로 판정하고, 그 파일이 값을 import하는 앱 파일까지 따라간다.
+  문자열, 숫자, `true`, `false`, `null`만으로 적은 상수를 그 상수가 있는 파일에서 바로 가져오는 것은 허용한다. 앱 파일에서 받은 type은 보지
+  않으므로, 다른 파일을 거쳐 DB client의 type을 받는 것은 리뷰가 본다. 판정 code는 `packages/eslint-config/context-graph/policy-purity.ts` 하나다. DB를 읽어 판정하는 code는 query·repository·evaluator·service로 이름 짓는다(이름은
+  검사하지 않는다)
+- 근거: 이름만 보고 "DB 없이 test할 수 있는 규칙"인지 알 수 있어야 `be.domain.one-judgment`를 지킬 자리가 분명하다. 글로만 적은 규칙은 새 파일이
+  늘면서 어긋나므로 검사가 지킨다. 비가역이 아니고 파일을 옮기거나 검사를 빼면 되돌아간다
+- 기각한 대안: 글로만 적음(어긋나도 드러나지 않음), context마다 따로 검사(새 context가 빠짐), 예외 목록을 두고 옛 파일을 남김(다섯 파일뿐이라
+  지금 나누는 편이 쌈)
+- 재검토 조건: 판정에 framework 기능이 꼭 필요한 경우가 생길 때
+- 출처: #1643, Owner 확인 2026-12-31
+- pack 결정: 없음
+
+#### be.arch.backoffice-write
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 백오피스 service의 쓰기는 transaction 열기, 기준 시각 읽기, 감사 기록을 그 service의 private 함수 하나에 두고, 조치마다 다른 쓰기만
+  넘긴다. 본보기는 공지의 `change`(`engagement/notices/notices.service.ts`)와 제재의 `run`(`safety/sanctions/sanctions.service.ts`)이다. 다른
+  운영자의 승인이 필요한 쓰기는 `operator/access-control/approval`의 승인 흐름을 쓴다. 새로 만들거나 고치는 쓰기부터 따르고 있는 code는 옮기지 않는다
+- 근거: 감사 기록이 업무 변경과 한 transaction이어야 하고(`be.domain.owner-unit/backoffice`) 시각은 DB 시계 하나여야 한다. 조치마다 이 순서를
+  다시 적으면 하나를 빠뜨리기 쉽다. 비가역이 아니고 service 안의 함수라 하나씩 되돌릴 수 있다
+- 기각한 대안: 모든 service가 쓰는 공용 쓰기 class(격리 수준, 감사 기록의 자리, 오류 응답이 service마다 달라 option이 늘어남), 있는 쓰기를 한꺼번에
+  옮김(동작은 같은데 권한과 감사 code를 넓게 다시 확인해야 함)
+- 재검토 조건: 같은 private 함수가 여러 service에 같은 모양으로 되풀이될 때, 승인이 필요한 쓰기의 종류가 늘 때
+- 출처: #1643, Owner 확인 2026-12-31
+- pack 결정: 없음
+
+#### be.arch.patterns-not-used
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 아래 pattern은 두지 않는다. 다시 볼 조건에 닿으면 그때 정한다
+  - Circuit Breaker: 회원 요청을 처리하는 동안 외부 서비스를 부르지 않는다. 메일은 발송 작업이 보내고, 실패는 재시도 간격이 늦춘다
+  - Saga: 업무 자료가 DB 하나에 있어 여러 단계를 transaction 하나로 묶는다
+  - 읽기 전용 DB: 읽기가 병목이라는 측정이 없고, 두면 방금 쓴 값이 늦게 보이는 경우를 다뤄야 한다
+  - 모든 곳의 Repository와 객체형 Domain Model: Prisma client가 이미 저장소 접근을 맡는다. Repository는 조건부 갱신이나 잠금처럼 이름 붙일 쿼리가
+    있는 곳에만 두고, 규칙은 값만 받는 함수로 둔다(`be.domain.one-judgment`)
+- 근거: 지금 풀 문제가 없는 pattern은 층과 상태만 늘린다. 모두 나중에 더할 수 있어 미리 두지 않아도 비용이 늘지 않는다
+- 기각한 대안: 앞으로 필요할 수 있어 미리 둠(쓰지 않는 추상과 test를 계속 돌봐야 함)
+- 재검토 조건: Circuit Breaker는 요청을 처리하는 동안 외부 서비스를 부르게 될 때, Saga는 업무 자료의 DB가 둘 이상으로 나뉠 때, 읽기 전용 DB는 읽기가
+  병목으로 측정될 때, Repository는 Prisma가 아닌 저장소가 생길 때
+- 출처: #1643, Owner 확인 2026-12-31
+- pack 결정: 없음
+
 ## transaction-concurrency-idempotency
 
 규칙은 [notification-inbox.md](../../policies/notification-inbox.md) `NI-R1`~`NI-R6`이, process 구성과 스위치는
@@ -225,3 +291,20 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 - 재검토 조건: 백오피스 API instance가 둘 이상으로 늘 때, 정리할 행이 batch 한도(단계당 500행 × 200회)를 넘을 때, 작업 종류가 늘 때
 - 출처: #958, Owner 확인 2026-11-21(실행 위치)
 - pack 결정: [be.bg.job-runner](../../development/agent-workflows/domain/swe-web/be.md#bebgjob-runner)
+
+#### be.bg.retry-and-time-limit
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 사용자 API의 발송 작업은 재시도 간격과 시간 한도를 공용 함수로 정한다. 간격은 `retryDelayMs`, 한도는 `runWithTimeLimit`이고 둘 다
+  `apps/api/src/platform/background-jobs/`에 있다. 값은 부르는 owner가 정한다. 한도가 지나면 기다림만 끝내지 않고 신호로 실제 호출도 끊는다.
+  새로 더하는 외부 호출도 같다. 예외로 다시 보낼 길이 없는 메일(비밀번호 변경 알림, 법적 문서 개정 안내)은 끊지 않고 기다림만 끝낸다
+- 근거: 한도가 지난 호출을 두면 뒤에서 계속 돌며 연결을 쥐고, SDK가 스스로 하는 재시도까지 이어져 이미 실패로 적은 메일이 늦게 갈 수 있다. AWS SDK는
+  첫 시도를 포함해 세 번까지 시도하고, 끊긴 요청은 다시 시도하지 않는다. 앞은 SDK 문서로, 뒤는 문서에 없어 실제 SDK client를 쓰는
+  `ses-mail-transport.spec.ts`가 지킨다. 코드 메일은 회원이 새로 요청하고 알림 메일은 대기열이 다시 보내므로 끊어도 된다. 예외인 두 메일은 끊으면 갈
+  수 있던 메일이 아예 가지 않는다. 비가역이 아니고 신호를 넘기지 않으면 되돌아간다
+- 기각한 대안: 기다림만 끝냄(호출이 뒤에서 이어짐), 모든 메일을 끊음(다시 보낼 길이 없는 메일을 잃음), SDK의 재시도를 끔(잠깐의 실패를 넘기지 못하고
+  발송 작업의 재시도만 늘어남)
+- 재검토 조건: 메일 provider나 SDK의 재시도 동작이 바뀔 때, 예외인 두 메일에 다시 보내는 길이 생길 때
+- 출처: #1643, Owner 확인 2026-12-31
+- pack 결정: 없음

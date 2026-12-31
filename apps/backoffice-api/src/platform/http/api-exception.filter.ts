@@ -1,6 +1,7 @@
 import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
 import type { BackofficeErrorCode } from '@repo/shared/backoffice';
+import { errorName } from '../observability/error-name.js';
 import type { BackofficeLogger } from '../observability/backoffice-logger.js';
 import { BackofficeApiError, statusForErrorCode } from './api-error.js';
 import { resolveRequestId, type BackofficeRequest } from './request-context.js';
@@ -37,7 +38,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (status >= 500) {
       this.logger.event('error', 'backoffice_request_failed', {
         requestId,
-        errorName: exception instanceof Error ? exception.name : 'UnknownError',
+        errorName: errorName(exception),
       });
     }
     response.statusCode = status;

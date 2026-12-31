@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@repo/database/client';
+import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '#platform/database/prisma.service.js';
+import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
 import { matchesErrors } from '../../errors/matches.errors.js';
 import {
@@ -146,7 +147,7 @@ export class ActiveMatchRepository {
         select: activeMatchUnmatchRequestLifecycleSelect,
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (isUniqueConstraintError(error)) {
         throw matchesErrors.unmatchRequestAlreadySubmitted();
       }
       throw error;

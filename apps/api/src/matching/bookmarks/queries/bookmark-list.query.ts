@@ -7,7 +7,7 @@ import {
   type VisibleBookmarkListItemView,
 } from '../presenters/bookmark.presenter.js';
 import { BookmarkRepository } from '../repositories/bookmark.repository.js';
-import { BookmarkTargetPolicyEvaluator } from '../policies/bookmark-target-policy.evaluator.js';
+import { BookmarkTargetPolicyEvaluator } from '../eligibility/bookmark-target.evaluator.js';
 import { decodeBookmarkListCursor } from './bookmark-list.cursor.js';
 
 const MATCH_SCORE_SCAN_LIMIT = 200;

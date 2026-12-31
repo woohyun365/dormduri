@@ -1,4 +1,5 @@
 import type { Prisma } from '@repo/database/client';
+import type { ArchiveJobStatus } from '@repo/database/enums';
 import { claimRetentionArchiveJobs } from '@repo/database/sql';
 import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
@@ -40,6 +41,25 @@ export function updateArchiveJob(
   input: Parameters<PrismaService['archiveJob']['update']>[0],
 ) {
   return prisma.archiveJob.update(input);
+}
+
+export async function markArchiveJobForManualReview(
+  prisma: Pick<PrismaService, 'archiveJob'>,
+  job: Pick<ArchiveJobWorkItem, 'id' | 'attemptCount'>,
+  now: Date,
+  errorCode: string,
+  attemptCount: number = job.attemptCount,
+) {
+  await prisma.archiveJob.update({
+    where: { id: job.id },
+    data: {
+      status: 'FAILED_MANUAL_REVIEW' satisfies ArchiveJobStatus,
+      attemptCount,
+      lastAttemptAt: now,
+      lastErrorCode: errorCode,
+      manualReviewRequired: true,
+    },
+  });
 }
 
 export function findWaitingThreadRetentionArchiveJobs(prisma: Pick<PrismaService, 'archiveJob'>) {
