@@ -1,7 +1,12 @@
 import { AdminRole } from '@repo/database/enums';
 import { backofficeRoleSchema, type BackofficeRole } from '@repo/shared/backoffice';
 import { describe, expect, it } from 'vitest';
-import { adminRoleOf, approvalContentDigest, decideApproval } from './approval-policy.js';
+import {
+  adminRoleOf,
+  approvalContentDigest,
+  decideApproval,
+  shownStatus,
+} from './approval-policy.js';
 
 describe('approval decision policy (OA-R9)', () => {
   it('allows a decision by an account other than the requester', () => {
@@ -93,5 +98,23 @@ describe('database role of a requested shared role', () => {
     // parse in the backoffice Web.
     const shared: readonly string[] = backofficeRoleSchema.options;
     expect(databaseRoles.filter((role) => !shared.includes(role))).toEqual([]);
+  });
+});
+
+describe('status of a request as of now', () => {
+  const now = new Date('2027-01-01T00:00:00.000Z');
+  const at = (status: string, offsetMs: number) =>
+    shownStatus({ status, expiresAt: new Date(now.getTime() + offsetMs) }, now);
+
+  it('calls a pending request expired from the moment its time has passed', () => {
+    expect(at('PENDING', 1)).toBe('PENDING');
+    expect(at('PENDING', 0)).toBe('EXPIRED');
+    expect(at('PENDING', -1)).toBe('EXPIRED');
+  });
+
+  it('keeps the status a closed request got, whatever its time', () => {
+    for (const status of ['APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED']) {
+      expect(at(status, -1)).toBe(status);
+    }
   });
 });

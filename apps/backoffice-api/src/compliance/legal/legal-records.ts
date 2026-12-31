@@ -16,7 +16,7 @@ import {
   type LegalVersionKey,
 } from '@repo/legal-contract';
 import { legalContentDigestInput, legalEffectiveInstant } from '@repo/legal-util';
-import { shownStatus } from '#operator/access-control/approval/approval-requests.service.js';
+import { shownStatus } from '#operator/access-control/approval/approval-policy.js';
 import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { LegalPublishedVersionFact } from './legal-publication-policy.js';

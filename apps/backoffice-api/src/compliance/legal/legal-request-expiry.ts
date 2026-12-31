@@ -3,8 +3,8 @@ import { LEGAL_REQUEST_KINDS } from './legal-records.js';
 
 /**
  * Closes pending legal requests past their expiry and returns their drafts to editing.
- * Like the role requests, expiry is written when someone next saves, requests or
- * decides; it runs in its own transaction so it survives the caller's rollback. A draft also returns
+ * Like the role requests, expiry is written when someone next saves, requests, decides
+ * or cancels; it runs in its own transaction so it survives the caller's rollback. A draft also returns
  * to editing when no pending publish request names it any more: the records cleanup deletes a
  * long-expired pending request once its audit rows are gone.
  */
