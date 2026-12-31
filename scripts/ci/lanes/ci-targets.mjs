@@ -45,7 +45,7 @@ export const CI_TARGETS = Object.freeze({
     'ci:sentry:verify': sharedStatic,
     'ci:storybook:build': sharedStatic,
     'ci:storybook:visual:shard': target('browser', { prepare: 'shared' }),
-    'ci:e2e': target('browser', { prepare: 'shared' }),
+    'ci:e2e:shard': target('browser', { prepare: 'shared' }),
     'ci:test': sharedStatic,
     'ci:test:contracts': target('static'),
     'ci:image': target('static'),
