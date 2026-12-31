@@ -212,6 +212,7 @@ export function AccessScreen({
             canCancel={canRequest && selected.requestedByAccountId === selfAccountId}
             pending={pending || decision.rereading || gone}
             failure={decision.failure}
+            failureRef={decision.failureRef}
             onDecide={(approve, reason) => void decide(selected, approve, reason)}
             onCancel={() => void cancel(selected)}
           />

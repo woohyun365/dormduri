@@ -118,6 +118,7 @@ function RequestDetail({
   canCancel,
   pending,
   failure,
+  failureRef,
   onDecide,
   onCancel,
   headingRef,
@@ -129,6 +130,8 @@ function RequestDetail({
   readonly canCancel: boolean;
   readonly pending: boolean;
   readonly failure: ResultMessage | null;
+  /** Takes the focus to the words of the failure (`useRequestDecision`). */
+  readonly failureRef: Ref<HTMLDivElement>;
   readonly onDecide: (approve: boolean, reason: string) => void;
   readonly onCancel: () => void;
   readonly headingRef?: Ref<HTMLHeadingElement>;
@@ -294,6 +297,7 @@ function RequestDetail({
               self={self}
               pending={pending}
               failure={failure}
+              failureRef={failureRef}
               approveBlocked={!read || check?.ok === false}
               before={
                 <label className="flex items-start gap-2 text-body text-fg-label">
@@ -312,7 +316,7 @@ function RequestDetail({
           ) : (
             <>
               {failure ? (
-                <Notice tone={failure.tone} role={failure.role}>
+                <Notice tone={failure.tone} role={failure.role} focusRef={failureRef}>
                   {failure.text}
                 </Notice>
               ) : null}
@@ -323,7 +327,7 @@ function RequestDetail({
       ) : failure ? (
         // The request was closed before this decision came: the words stay when the area leaves.
         <div className="rounded-b-card border-t border-stroke-subtle bg-layer-muted px-card py-4">
-          <Notice tone={failure.tone} role={failure.role}>
+          <Notice tone={failure.tone} role={failure.role} focusRef={failureRef}>
             {failure.text}
           </Notice>
         </div>
@@ -533,6 +537,7 @@ export function LegalRequestsScreen({
             canCancel={canEdit}
             pending={decision.pending || decision.rereading || decidedRead === selectedRead}
             failure={decision.failure}
+            failureRef={decision.failureRef}
             onDecide={(approve, reason) => void decide(selected.request, approve, reason)}
             onCancel={() => void cancel(selected.request)}
           />

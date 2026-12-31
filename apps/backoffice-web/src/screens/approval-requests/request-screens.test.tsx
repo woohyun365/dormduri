@@ -50,6 +50,8 @@ interface RequestScreen {
   readonly ids: Readonly<Record<Which, string>>;
   /** The page with this request chosen, as the server draws it for another approver; `closed`: decided elsewhere. */
   readonly page: (chosen: Which, closed?: boolean) => ReactElement;
+  /** The first request as its requester sees it, who decides nothing and can cancel it. */
+  readonly ownPage: () => ReactElement;
   /** What the API answers to an approval of the first request. */
   readonly approved: unknown;
   /** The choice is the state of the screen, not of the page: the list is clicked instead of the page drawn again. */
@@ -94,6 +96,18 @@ function roleRequests(
         nextPage={null}
       />
     ),
+    ownPage: () => (
+      <AccessScreen
+        requests={[{ ...role.first, requestedByAccountId: OWNER_ID }]}
+        roles={[]}
+        accounts={null}
+        selfAccountId={OWNER_ID}
+        canRequest
+        canApprove={false}
+        status={status}
+        nextPage={null}
+      />
+    ),
   };
 }
 
@@ -125,6 +139,21 @@ const SCREENS: readonly RequestScreen[] = [
         />
       );
     },
+    ownPage: () => {
+      const request = { ...legal.first.request, requestedByAccountId: OWNER_ID };
+      return (
+        <LegalRequestsScreen
+          requests={[request]}
+          selected={{ ...legal.first, request }}
+          accounts={null}
+          selfAccountId={OWNER_ID}
+          canEdit
+          canApprove={false}
+          status="PENDING"
+          nextPage={null}
+        />
+      );
+    },
   },
   {
     name: 'disclosure requests',
@@ -143,6 +172,22 @@ const SCREENS: readonly RequestScreen[] = [
         renderedAt={RETENTION_NOW}
       />
     ),
+    ownPage: () => {
+      const request = { ...disclosure.first, requestedByAccountId: OWNER_ID };
+      return (
+        <RetentionRequestsScreen
+          requests={[request]}
+          selected={request}
+          accounts={null}
+          self={{ id: OWNER_ID, displayName: '시험 운영자' }}
+          canRequest
+          canApprove={false}
+          status="PENDING"
+          nextPage={null}
+          renderedAt={RETENTION_NOW}
+        />
+      );
+    },
   },
   {
     name: 'hold requests',
@@ -163,6 +208,24 @@ const SCREENS: readonly RequestScreen[] = [
         renderedAt={RETENTION_NOW}
       />
     ),
+    ownPage: () => {
+      const request = { ...hold.first, requestedByAccountId: OWNER_ID };
+      return (
+        <RetentionHoldsScreen
+          view="pending"
+          holds={[]}
+          requests={[request]}
+          selected={request}
+          attention={{ reviewDue: 0, waiting: 0 }}
+          accounts={null}
+          self={{ id: OWNER_ID }}
+          canHold
+          canApprove={false}
+          nextPage={null}
+          renderedAt={RETENTION_NOW}
+        />
+      );
+    },
   },
 ];
 
@@ -225,6 +288,41 @@ describe.each(SCREENS)('a decision on $name', (on) => {
       if (again) expect(again).toBeDisabled();
     },
   );
+
+  it('moves the focus to the words of a failure', async () => {
+    fetchMock.mockResolvedValueOnce(respond(429, { error: { code: 'rate_limited' } }));
+    render(on.page('first'));
+    await approve(on);
+    await waitFor(() => expect(within(detail()).getByRole('alert')).toHaveFocus());
+  });
+
+  it('moves the focus to the words of a cancel that failed', async () => {
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    render(on.ownPage());
+    await userEvent.click(screen.getByRole('button', { name: '요청 취소' }));
+    await waitFor(() => expect(within(detail()).getByRole('alert')).toHaveFocus());
+  });
+
+  it('keeps the focus on the words of a failure once the page shows the request closed', async () => {
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    const { rerender } = render(on.page('first'));
+    await approve(on);
+    await waitFor(() => expect(within(detail()).getByRole('alert')).toHaveFocus());
+    rerender(on.page('first', true));
+    expect(within(detail()).getByRole('alert')).toHaveFocus();
+  });
+
+  it('leaves the focus where the operator put it while the page is read again', async () => {
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    const { rerender } = render(on.page('first'));
+    await approve(on);
+    await waitFor(() => expect(within(detail()).getByRole('alert')).toHaveFocus());
+    const heading = screen.getByRole('heading', { level: 2 });
+    act(() => heading.focus());
+    rerender(on.page('first', true));
+    expect(within(detail()).getByRole('alert')).toBeInTheDocument();
+    expect(heading).toHaveFocus();
+  });
 
   it('does not read the page again after a failure that changed nothing', async () => {
     fetchMock.mockResolvedValueOnce(respond(429, { error: { code: 'rate_limited' } }));

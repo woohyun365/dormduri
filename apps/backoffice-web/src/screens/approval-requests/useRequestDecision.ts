@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
-import { postBff } from '@/client/bff-client';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { mayBeDone, postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
 import { success, useFailure, type ResultMessage } from '@/ui/result-message';
 
@@ -11,20 +11,14 @@ type FailureCode = Parameters<ReturnType<typeof useFailure>>[0];
  * After these the API may have done what was asked, or someone else closed the request first, so the page is read again.
  * An approval commits before a retention hold is carried out, and the answer can be lost in between.
  */
-const STATE_UNSURE: ReadonlySet<string> = new Set([
-  'conflict',
-  'internal_error',
-  'network_error',
-  'upstream_invalid',
-  'upstream_unavailable',
-]);
+const stateUnsure = (code: string) => code === 'conflict' || mayBeDone(code);
 
 /**
  * Sends a decision or a cancel from a screen that lists approval requests beside the chosen one, and says what came of it
  * (role requests, legal requests, disclosure requests and holds). A failure stays beside the row it is about; the result
- * shows under the page title and takes the focus, as the button that was pressed leaves with the decision area. When the
- * operator chose another row meanwhile, the answer names the row it is about and neither the choice nor the focus moves.
- * The page is read again after a success and after a failure that leaves the state unsure.
+ * shows under the page title. Either takes the focus, as the button that was pressed rests or leaves with the decision
+ * area. When the operator chose another row meanwhile, the answer names the row it is about and neither the choice nor the
+ * focus moves. The page is read again after a success and after a failure that leaves the state unsure.
  */
 export function useRequestDecision({
   shownId,
@@ -70,6 +64,19 @@ export function useRequestDecision({
     resultRef.current?.focus();
   }, [message]);
 
+  // The words of a failure take the focus when they are drawn. Read again, the page can draw them in another place (the
+  // decision area is gone with a closed request): the focus follows, unless the operator holds it elsewhere by then.
+  const failureFocus = useRef<'none' | 'due' | 'given'>('none');
+  useEffect(() => {
+    if (failedCode === null) failureFocus.current = 'none';
+  }, [failedCode]);
+  const failureRef = useCallback((words: HTMLDivElement | null) => {
+    if (!words || failureFocus.current === 'none') return;
+    if (failureFocus.current === 'given' && document.activeElement !== document.body) return;
+    failureFocus.current = 'given';
+    words.focus();
+  }, []);
+
   const isShown = (id: string) => shown.current === id;
 
   function reread(id: string) {
@@ -89,6 +96,7 @@ export function useRequestDecision({
   /** Says a failure beside its row, or under the page title with the row's name when another one was chosen since. */
   function fail(id: string, code: FailureCode, named: string) {
     if (isShown(id)) {
+      failureFocus.current = 'due';
       setFailedCode(code);
       return;
     }
@@ -118,7 +126,7 @@ export function useRequestDecision({
     const result = await run(() => withReauthentication(() => postBff<Answer>(path, body)));
     if (!result.ok) {
       fail(id, result.code, `${name}을(를) 처리하지 못했습니다.`);
-      if (STATE_UNSURE.has(result.code)) reread(id);
+      if (stateUnsure(result.code)) reread(id);
       return;
     }
     if (onDone?.(result.data) === 'leaving') return;
@@ -139,6 +147,8 @@ export function useRequestDecision({
     resultRef,
     failedCode,
     failure: failedCode && failure(failedCode),
+    /** Goes to every `Notice` that draws `failure`. */
+    failureRef,
     clearFailure: () => setFailedCode(null),
     isShown,
     reread,

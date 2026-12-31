@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import type { RetentionRequestRejectReason } from '@repo/shared/backoffice';
 import { Button } from '@/ui/Button';
 import { SelectField } from '@/ui/fields';
@@ -23,6 +23,7 @@ export function RetentionDecisionForm({
   self,
   pending,
   failure,
+  failureRef,
   cancel,
   onApprove,
   onReject,
@@ -31,6 +32,8 @@ export function RetentionDecisionForm({
   readonly self: boolean;
   readonly pending: boolean;
   readonly failure: ResultMessage | null;
+  /** Takes the focus to the words of the failure (`useRequestDecision`). */
+  readonly failureRef: Ref<HTMLDivElement>;
   readonly cancel: ReactNode;
   readonly onApprove: () => void;
   readonly onReject: (reason: RetentionRequestRejectReason) => void;
@@ -80,7 +83,7 @@ export function RetentionDecisionForm({
         </>
       )}
       {shown ? (
-        <Notice tone={shown.tone} role={shown.role}>
+        <Notice tone={shown.tone} role={shown.role} focusRef={failureRef}>
           {shown.text}
         </Notice>
       ) : null}

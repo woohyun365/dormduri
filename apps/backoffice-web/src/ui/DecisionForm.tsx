@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { Button } from './Button';
 import { TextAreaField } from './fields';
 import { Notice } from './Notice';
@@ -19,6 +19,7 @@ export function DecisionForm({
   self,
   pending,
   failure,
+  failureRef,
   approveBlocked = false,
   before,
   cancel,
@@ -32,6 +33,8 @@ export function DecisionForm({
   readonly pending: boolean;
   /** The failure of the last decision or cancel, shown in the decision area. */
   readonly failure: ResultMessage | null;
+  /** Takes the focus to the words of the failure (`useRequestDecision`). */
+  readonly failureRef: Ref<HTMLDivElement>;
   readonly approveBlocked?: boolean;
   readonly before?: ReactNode;
   /** The requester's cancel button, at the end of the button row. */
@@ -74,7 +77,7 @@ export function DecisionForm({
         maxLength={500}
       />
       {shown ? (
-        <Notice tone={shown.tone} role={shown.role}>
+        <Notice tone={shown.tone} role={shown.role} focusRef={failureRef}>
           {shown.text}
         </Notice>
       ) : null}
