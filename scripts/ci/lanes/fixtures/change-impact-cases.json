@@ -12,7 +12,16 @@
   {
     "name": "static-page-web-source-selects-ingress-check",
     "paths": ["apps/web/src/screens/ui/brand/BrandLogo.tsx"],
-    "rows": ["web", "web-unit", "e2e", "infra-tests", "infra-checks"]
+    "rows": [
+      "web",
+      "web-storybook-1-of-3",
+      "web-storybook-2-of-3",
+      "web-storybook-3-of-3",
+      "web-unit",
+      "e2e",
+      "infra-tests",
+      "infra-checks"
+    ]
   },
   {
     "name": "web-public-placeholder-skips-ingress-check",
@@ -22,37 +31,73 @@
   {
     "name": "storybook-only",
     "paths": ["apps/web/src/main/tabs/chat/__stories__/ChatTab.off-season.threads.stories.tsx"],
-    "rows": ["web", "web-unit", "e2e"]
+    "rows": [
+      "web",
+      "web-storybook-1-of-3",
+      "web-storybook-2-of-3",
+      "web-storybook-3-of-3",
+      "web-unit",
+      "e2e"
+    ]
   },
   {
     "name": "api-only",
     "paths": ["apps/api/src/user/auth/auth.controller.ts"],
-    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e"]
+    "rows": [
+      "api",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
+      "e2e"
+    ]
   },
   {
     "name": "api-config-only",
     "paths": ["apps/api/src/app/config/environment/env.validation.ts"],
-    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e", "infra-checks"]
+    "rows": [
+      "api",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
+      "e2e",
+      "infra-checks"
+    ]
   },
   {
     "name": "api-health-only",
     "paths": ["apps/api/src/platform/health/health.controller.ts"],
-    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e"]
+    "rows": [
+      "api",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
+      "e2e"
+    ]
   },
   {
     "name": "api-platform-only",
     "paths": ["apps/api/src/platform/runtime/bootstrap/runtime-bootstrap-receipt.ts"],
-    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e"]
+    "rows": [
+      "api",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
+      "e2e"
+    ]
   },
   {
     "name": "shared-contract",
     "paths": ["packages/shared/src/current-user/requests.ts"],
     "rows": [
       "web",
+      "web-storybook-1-of-3",
+      "web-storybook-2-of-3",
+      "web-storybook-3-of-3",
       "web-unit",
       "api",
-      "api-integration-1-of-2",
-      "api-integration-2-of-2",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
       "backoffice-api",
       "backoffice-web",
       "e2e",
@@ -70,8 +115,9 @@
     "paths": ["infra/database/migrate-deploy.sh"],
     "rows": [
       "api",
-      "api-integration-1-of-2",
-      "api-integration-2-of-2",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
       "infra-tests",
       "infra-checks",
       "repo-policy",
@@ -191,10 +237,14 @@
     "paths": [".github/workflows/ci.yml"],
     "rows": [
       "web",
+      "web-storybook-1-of-3",
+      "web-storybook-2-of-3",
+      "web-storybook-3-of-3",
       "web-unit",
       "api",
-      "api-integration-1-of-2",
-      "api-integration-2-of-2",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
       "backoffice-api",
       "backoffice-web",
       "e2e",
@@ -275,10 +325,14 @@
     "paths": ["scripts/ci/lanes/run-timed-command.mjs"],
     "rows": [
       "web",
+      "web-storybook-1-of-3",
+      "web-storybook-2-of-3",
+      "web-storybook-3-of-3",
       "web-unit",
       "api",
-      "api-integration-1-of-2",
-      "api-integration-2-of-2",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
       "backoffice-api",
       "backoffice-web",
       "e2e",
@@ -365,8 +419,9 @@
     "paths": ["apps/api/test/operations/platform/lightsail-secret-delivery.spec.ts"],
     "rows": [
       "api",
-      "api-integration-1-of-2",
-      "api-integration-2-of-2",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
       "e2e",
       "repo-policy",
       "agent-workflow"
@@ -377,8 +432,9 @@
     "paths": ["apps/api/src/platform/database/prisma.service.spec.ts"],
     "rows": [
       "api",
-      "api-integration-1-of-2",
-      "api-integration-2-of-2",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
       "e2e",
       "repo-policy",
       "agent-workflow"
@@ -439,10 +495,14 @@
     "paths": [".github/actions/setup-workspace/action.yml"],
     "rows": [
       "web",
+      "web-storybook-1-of-3",
+      "web-storybook-2-of-3",
+      "web-storybook-3-of-3",
       "web-unit",
       "api",
-      "api-integration-1-of-2",
-      "api-integration-2-of-2",
+      "api-integration-1-of-3",
+      "api-integration-2-of-3",
+      "api-integration-3-of-3",
       "backoffice-api",
       "backoffice-web",
       "e2e",

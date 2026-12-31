@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { accountApi, authApi } from '@/auth/api';
+import { devicesKeep } from '@/auth/devicesKeep';
 import { leaveForLanding } from '@/auth/hooks';
 import { useNoticeRecord } from '@/hooks/useNoticeRecord';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
@@ -12,27 +13,31 @@ import {
   toSettingsAccount,
   type LogoutState,
 } from '@/screens/settings';
-import { readAs, usePageRead } from '@/hooks/usePageRead';
+import { readAs, usePageRead, type PageRead } from '@/hooks/usePageRead';
 import { useMember } from './hooks/useMember';
 import { recoveryEmailKeep } from './keptReads';
 import { GatedPage } from '@/components/GatedPage';
 
-// The settings hub's controller (/settings). Logging out is the arrival screen's: it cuts a session check still
-// running and the reads that can run one (the notices', the recovery address's), whose late answer could set the cookies
-// again, and leaves for the landing page with a full load; a failure stays here and says so. The recovery address has its
-// own read: its row opens its page while that runs and after it failed.
+// The settings hub's controller (/settings). The one place to log out (Owner 2026-12-28): it cuts a session check
+// still running and the page's own reads (the member's, the notices', the recovery address's, the devices'), which can run one
+// whose late answer could set the cookies again, and leaves for the landing page with a full load; a failure stays here and says so. The unread count's read
+// can run one as well and is not cut: the service ends the login whatever renews it meanwhile (AU-R106), so cookies from
+// such a late answer open nothing. The recovery address and
+// the devices each have their own read: their rows open their pages while those run and after they failed. The account rows
+// wait for them only while their first attempts run: once one got no answer the rows show the rest, and its value when it
+// comes.
 export default function SettingsPageClient() {
-  const { session, page, member, retry } = useMember(settingsPaths.hub);
+  const [logout, setLogout] = useState<LogoutState>('idle');
+  const reads = logout !== 'pending';
+  const { session, page, member, retry } = useMember(settingsPaths.hub, { when: reads });
   const { stopRecord, allowRecord } = useNoticeRecord();
   const unreadCount = useUnreadNotifications(page.signedIn);
-  const [logout, setLogout] = useState<LogoutState>('idle');
-  const { state: recovery } = usePageRead(accountApi.readRecoveryEmail, {
-    keep: recoveryEmailKeep,
-    when: page.signedIn && logout !== 'pending',
-  });
+  const when = page.signedIn && reads;
+  const recovery = usePageRead(accountApi.readRecoveryEmail, { keep: recoveryEmailKeep, when });
+  const devices = usePageRead(accountApi.listSessions, { keep: devicesKeep, when });
 
   async function handleLogout() {
-    // Now, not after this handler: the recovery address's read is cut before the logout goes out.
+    // Now, not after this handler: the reads are cut before the logout goes out.
     flushSync(() => setLogout('pending'));
     session.cancel();
     stopRecord();
@@ -44,8 +49,7 @@ export default function SettingsPageClient() {
     else {
       setLogout('failed');
       allowRecord();
-      // The check it cut never answered, and the page still waits for it.
-      if (session.status === 'loading') session.retry();
+      session.resume();
     }
   }
 
@@ -53,14 +57,7 @@ export default function SettingsPageClient() {
     <GatedPage page={page}>
       <SettingsScreen
         account={readAs(member, (values) =>
-          toSettingsAccount(
-            values,
-            recovery.status === 'ready'
-              ? recovery.value
-              : recovery.status === 'loading'
-                ? recovery.status
-                : undefined,
-          ),
+          toSettingsAccount(values, besides(recovery), besides(devices)),
         )}
         unreadCount={unreadCount}
         logout={logout}
@@ -69,4 +66,10 @@ export default function SettingsPageClient() {
       />
     </GatedPage>
   );
+}
+
+/** A value read beside the member's: `loading` while its first attempt runs, left out while it is missing after that. */
+function besides<T>({ state, unanswered }: { state: PageRead<T>; unanswered: boolean }) {
+  if (state.status === 'ready') return state.value;
+  return state.status === 'loading' && !unanswered ? state.status : undefined;
 }

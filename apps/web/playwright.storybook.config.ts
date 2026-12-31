@@ -19,7 +19,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // Two workers per CI shard: on the same commit the slowest shard was shorter than with one in each of three rounds, with
+  // the same tests and no retry (docs/evidence/ci/pr-ci-row-shards-evidence.md).
+  workers: process.env.CI ? 2 : undefined,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   outputDir: 'test-results/storybook',
   use: {

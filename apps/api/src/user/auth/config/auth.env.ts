@@ -277,7 +277,7 @@ export const authEnvKeys = defineEnvKeys([
     source: 'process-env',
     defaultPolicy: 'safe-local-default',
     description:
-      'Classify the immediately previous renewal token as stale during the bounded grace window.',
+      'Answer the immediately previous renewal token with the same renewed tokens until they are used, then classify it as stale during the bounded grace window.',
   },
   {
     key: 'AUTH_PASSWORD_HASH_CONCURRENCY',

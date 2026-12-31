@@ -1,11 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ImgHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_VERIFICATION_CODE_INVALID_CODE } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
+import { forgetFoundLoginEmail, foundLoginEmail } from '@/auth/foundLoginEmail';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
-import { sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
+import { codeStepCopy } from '@/screens/auth/model/codeStepCopy';
+import { flowMoveCopy, sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
 import { findEmailCopy as copy } from '@/screens/auth/model/findEmailCopy';
+import { questionName } from '@/screens/auth/model/question';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import FindEmailPageClient from '../FindEmailPageClient';
 
@@ -24,6 +27,22 @@ vi.mock('next/image', () => ({
   getImageProps: ({ src, alt }: { src: ImageSource; alt: string }) => ({
     props: { src: srcOf(src), alt },
   }),
+}));
+
+// Without the app router next/link leaves a press to the browser, so this one says that the page moves within the app.
+vi.mock('next/link', () => ({
+  default: ({
+    onNavigate,
+    ...anchor
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & { onNavigate?: () => void }) => (
+    <a
+      {...anchor}
+      onClick={(event) => {
+        event.preventDefault();
+        onNavigate?.();
+      }}
+    />
+  ),
 }));
 
 vi.mock('@/auth/hooks', async (importOriginal) => {
@@ -58,14 +77,19 @@ const press = (name: string) =>
     fireEvent.click(screen.getByRole('button', { name }));
   });
 
+const leaveBy = (name: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('link', { name }));
+  });
+
 async function askForCode(address = RECOVERY) {
   type(copy.label, address);
   await press(emailCodeCopy.request);
 }
 
+// The last digit sends the code.
 async function enterCode(code = CODE) {
-  type(emailCodeCopy.codeLabel, code);
-  await press(emailCodeCopy.verify);
+  await act(async () => type(emailCodeCopy.codeLabel, code));
 }
 
 /** Nothing typed or found is in the page's address, a cookie or the browser's storage. */
@@ -95,29 +119,42 @@ describe('FindEmailPageClient', () => {
 
   afterEach(() => {
     expectNothingKept();
+    forgetFoundLoginEmail();
     vi.useRealTimers();
   });
 
   it('shows the login address for the right code and leads to the login and the password reset', async () => {
     render(<FindEmailPageClient />);
-    expect(title()).toHaveTextContent(copy.title);
+    expect(title()).toHaveTextContent(questionName(copy.title));
 
     await askForCode();
     expect(sendCode).toHaveBeenCalledExactlyOnceWith(RECOVERY);
-    expect(title()).toHaveTextContent(copy.codeTitle);
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
     expect(screen.getByText(RECOVERY)).toBeInTheDocument();
     expect(field(emailCodeCopy.codeLabel)).toHaveFocus();
 
     await enterCode();
     expect(verifyCode).toHaveBeenCalledExactlyOnceWith(RECOVERY, CODE);
-    expect(title()).toHaveTextContent(copy.found.title);
+    expect(title()).toHaveTextContent(questionName(copy.found.title));
     expect(title()).toHaveFocus();
     expect(screen.getByText(LOGIN)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: copy.found.login })).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('link', { name: copy.found.resetLink })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: copy.found.reset })).toHaveAttribute(
       'href',
       '/password-reset',
     );
+  });
+
+  it('hands the address found to the login form by its way there only', async () => {
+    render(<FindEmailPageClient />);
+    await askForCode();
+    await enterCode();
+    expect(foundLoginEmail()).toBe('');
+
+    await leaveBy(copy.found.reset);
+    expect(foundLoginEmail()).toBe('');
+    await leaveBy(copy.found.login);
+    expect(foundLoginEmail()).toBe(LOGIN);
   });
 
   it('says of any address that a code may not come, and the same words for a wrong code', async () => {
@@ -130,7 +167,7 @@ describe('FindEmailPageClient', () => {
     expect(field(emailCodeCopy.codeLabel)).toHaveAccessibleDescription(
       expect.stringContaining(emailCodeCopy.codeInvalid),
     );
-    expect(title()).toHaveTextContent(copy.codeTitle);
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
     expect(screen.queryByText(LOGIN)).toBeNull();
   });
 
@@ -166,7 +203,7 @@ describe('FindEmailPageClient', () => {
     );
     expect(field(copy.label)).toHaveValue(RECOVERY);
     await press(emailCodeCopy.request);
-    expect(title()).toHaveTextContent(copy.codeTitle);
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
   });
 
   it('goes back to another address from the mail help', async () => {
@@ -174,14 +211,20 @@ describe('FindEmailPageClient', () => {
     await askForCode();
     await press(emailCodeCopy.help.reenter);
 
-    expect(title()).toHaveTextContent(copy.title);
+    expect(title()).toHaveTextContent(questionName(copy.title));
     expect(field(copy.label)).toHaveFocus();
   });
 
   it('leads someone without a recovery address to the FAQ and back to the login', () => {
     render(<FindEmailPageClient />);
-    expect(screen.getByRole('link', { name: copy.faq })).toHaveAttribute('href', '/support/faq');
-    expect(screen.getByRole('link', { name: copy.backToLogin })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: copy.noRecovery.faq })).toHaveAttribute(
+      'href',
+      '/support/faq',
+    );
+    expect(screen.getByRole('link', { name: flowMoveCopy.toLogin })).toHaveAttribute(
+      'href',
+      '/login',
+    );
   });
 
   it('locks the form of a signed-in member on the way out', () => {
@@ -191,11 +234,17 @@ describe('FindEmailPageClient', () => {
     expect(field(copy.label)).toBeDisabled();
   });
 
-  it('works while the login state cannot be confirmed, and says so', async () => {
-    sessionIs('unavailable');
+  it('works while the login state is not confirmed', async () => {
+    sessionIs('loading');
     render(<FindEmailPageClient />);
-    expect(screen.getByText(sessionNoticeCopy.unavailable)).toBeInTheDocument();
+    expect(
+      screen
+        .queryAllByRole('status')
+        .map((line) => line.textContent)
+        .join(''),
+    ).toBe('');
+    expect(screen.queryByText(/로그인 상태를 확인하지 못했/)).toBeNull();
     await askForCode();
-    expect(title()).toHaveTextContent(copy.codeTitle);
+    expect(title()).toHaveTextContent(questionName(codeStepCopy.title));
   });
 });

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE } from '@repo/account-contract';
 import { accountApi, authApi } from '@/auth/api';
 import { useAuthSession } from '@/auth/hooks';
+import { expectDone } from '@/done/test-support/expectDone';
 import { passwordChangeResultCopy } from '@/screens/account/model/passwordChangeCopy';
 import { passwordChangeCopy } from '@/screens/account/password';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
@@ -54,9 +55,8 @@ function sessionIs(
         : null,
     status,
     isLoading: status === 'loading',
-    code: status === 'unavailable' ? 'AUTH_SESSION_UNAVAILABLE' : undefined,
     reconsentRequired,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }
@@ -99,7 +99,9 @@ describe('AccountPasswordPageClient', () => {
     expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
       mockChange.mock.invocationCallOrder[0]!,
     );
-    expect(document.activeElement).toHaveTextContent(passwordChangeCopy.changed.title);
+    await expectDone(passwordChangeCopy.changed.title, passwordChangeCopy.changed.detail);
+    expect(screen.getByText(passwordChangeCopy.changed.detail)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     expect(screen.getByLabelText(passwordChangeCopy.currentLabel)).toHaveValue('');
   });
 
@@ -239,7 +241,9 @@ describe('AccountPasswordPageClient by email code', () => {
     expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
       mockEmailChange.mock.invocationCallOrder[0]!,
     );
-    expect(document.activeElement).toHaveTextContent(passwordChangeCopy.changed.title);
+    await expectDone(passwordChangeCopy.changed.title, passwordChangeCopy.changed.detail);
+    expect(screen.getByText(passwordChangeCopy.changed.detail)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     expect(screen.getByLabelText(passwordChangeCopy.currentLabel)).toHaveValue('');
   });
 

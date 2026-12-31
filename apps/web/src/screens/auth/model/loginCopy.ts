@@ -8,10 +8,9 @@ import { serviceInquiryAddress } from '../../ui/model/serviceNotices';
 export const loginCopy = {
   title: '로그인',
   description: '가입한 학교 이메일로 접속해요.',
-  emailLabel: '이메일',
-  emailPlaceholder: 'example@kangwon.ac.kr',
+  // The fields' names, which stand in them as their placeholders. An address that is not a school one is not refused.
+  emailLabel: '학교 이메일',
   passwordLabel: '비밀번호',
-  passwordPlaceholder: '비밀번호를 입력해 주세요',
   keepSignedIn: '로그인 유지(최대 7일)',
   keepSignedInHint: '개인 기기에서만 권장해요',
   submit: '로그인',
@@ -39,9 +38,6 @@ export const loginCopy = {
   restrictedInquiry: `문의는 ${serviceInquiryAddress}로 보내 주세요.`,
   network: requestCopy.network,
   server: '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.',
-  // One caution line, no retry: the form under it works either way (Owner 2026-12-09). It shows in the
-  // caution box at the place the changed-password notice uses (Owner 2026-12-12).
-  sessionUnavailable: '로그인 상태를 확인하지 못했어요.',
   passwordResetComplete: {
     title: '비밀번호가 변경됐어요',
     description: '새 비밀번호로 다시 로그인해 주세요.',

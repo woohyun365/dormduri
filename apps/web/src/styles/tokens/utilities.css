@@ -25,6 +25,12 @@
   --band-focus-color: var(--color-fg-on-media);
 }
 
+/* A field whose answer is wrong: its focus has the color of its edge, so red and blue lines never stand together
+   (Owner 2026-12-29). */
+@utility focus-on-danger {
+  --band-focus-color: var(--color-danger-stroke);
+}
+
 /* Scroll entrance. A script marks a section pending only when motion is allowed; the pending state
    comes from a variant, e.g. group-data-pending:opacity-0 (reveal-soft below), so section text fades in
    from a blur. reveal-delay-* staggers the entrance. The reduced motion context sets the durations to
@@ -116,6 +122,21 @@
     0 12px 32px -12px color-mix(in oklab, var(--color-media-scrim) 45%, transparent);
 }
 
+/* A window that hangs over the page under the bar (the newest notifications): wide and faint (Owner 2026-12-29). */
+@utility depth-popover {
+  box-shadow: 0 16px 44px color-mix(in oklab, var(--color-media-scrim) 22%, transparent);
+}
+
+/* The bubble that says why a row is locked (Owner 2026-12-29). */
+@utility depth-bubble {
+  box-shadow: 0 10px 32px color-mix(in oklab, var(--color-media-scrim) 18%, transparent);
+}
+
+/* A small notice that floats over the page. */
+@utility depth-notice {
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--color-media-scrim) 20%, transparent);
+}
+
 @utility depth-window {
   box-shadow:
     0 2px 6px color-mix(in oklab, var(--color-media-scrim) 20%, transparent),
@@ -126,6 +147,11 @@
   box-shadow:
     0 4px 10px color-mix(in oklab, var(--color-media-scrim) 25%, transparent),
     0 16px 40px -8px color-mix(in oklab, var(--color-brand-solid) 55%, transparent);
+}
+
+/* A drawn thing cut out of its picture: the shadow follows its shape, not its box. */
+@utility depth-letter {
+  filter: drop-shadow(0 18px 24px color-mix(in oklab, var(--color-letter-shade) 16%, transparent));
 }
 
 /* Text that floats: a lift in the page color under it and a faint white glow around it. On a dark
@@ -173,56 +199,6 @@
   &:focus-visible {
     scale: 1.08;
     translate: 0 -0.125rem;
-  }
-}
-
-/* A framed screen that grows into place while it scrolls into view; reduced motion and browsers
-   without view timelines show it at full size. */
-@keyframes scroll-zoom {
-  from {
-    scale: 0.92;
-    translate: 0 2rem;
-  }
-}
-
-@utility scroll-zoom {
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      animation: scroll-zoom linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 35%;
-    }
-  }
-}
-
-/* Struck-through backdrop words that flicker like a bulb on a voltage dip when their section
-   enters, together, and settle half gone (two quick dips, a pause, one more: "-- -").
-   It runs only while the section is not pending, so the run a visitor sees is the one when they
-   scroll to it. Once, 1.4 s: three flashes inside one second at most (WCAG 2.3.1) and done well
-   within 5 s (2.2.2 needs no pause control then). Reduced motion: still. */
-@keyframes ghost-blink {
-  0%,
-  9%,
-  19%,
-  52% {
-    opacity: 1;
-  }
-  4%,
-  14%,
-  57% {
-    opacity: 0.2;
-  }
-  64%,
-  100% {
-    opacity: 0.5;
-  }
-}
-
-@utility ghost-blink {
-  @media (prefers-reduced-motion: no-preference) {
-    [data-reveal-section]:not([data-pending]) & > * {
-      animation: ghost-blink 1.4s linear var(--duration-band) both;
-    }
   }
 }
 
@@ -292,12 +268,32 @@
   opacity: clamp(0, var(--overlap) * 2 - 1, 1);
 }
 
-/* Purely decorative words (a struck-through backdrop behind a statement) drawn as generated content
-   from data-word, so they stay out of the text a reader or a contrast check reads. Keep the element
-   aria-hidden as well. */
-@utility ghost-word {
-  &::before {
-    content: attr(data-word);
+/* A drawn screen of the service that shrinks with its box: screen-scale-390 lays everything inside out for a screen 390px
+   wide and scales sizes, spacing and corners to the width of the nearest @container. Token utilities read these variables,
+   so the drawing uses the same classes as a real screen. For drawings only (role="img"): text that must be read keeps
+   its size. */
+@utility screen-scale-* {
+  --screen-px: calc(100cqw / --value(integer));
+  --spacing: calc(var(--screen-px) * 4);
+  --text-body-sm: calc(var(--screen-px) * 14);
+  --text-body: calc(var(--screen-px) * 16);
+  --text-title-3: calc(var(--screen-px) * 18);
+  --text-title-2: calc(var(--screen-px) * 23);
+  --text-title-1: calc(var(--screen-px) * 28);
+  --radius-sheet: calc(var(--screen-px) * 18);
+}
+
+/* The body of a drawn phone around its screen. */
+@utility phone-frame {
+  overflow: hidden;
+  padding: 0.4rem;
+  border: 1px solid var(--color-stroke-neutral);
+  border-radius: 2.1rem;
+  background-color: var(--color-layer-inverse);
+
+  & > * {
+    overflow: hidden;
+    border-radius: 1.7rem;
   }
 }
 
@@ -337,28 +333,166 @@
    the place of where both hold. */
 @custom-variant on-side (@media (min-width: 35rem) and (min-height: 13.5rem) and (max-height: 30rem));
 
+/* A desktop screen enlarged to 400% (1280x1024 becomes 320x256): low as `short` and as narrow as a phone. What stands in one
+   row there keeps closer together, as a second row would take the room of the text. Before `large-text`, which takes
+   its place where both hold. */
+@custom-variant enlarged (@media (max-width: 24rem) and (max-height: 20rem));
+
 /* Large text on a phone: with the browser's text at 200% a 390px screen is only 12rem wide, and every space, icon and
    button counted in rem doubles with the words and pushes them out. Inside data-spacing="steady" (the spacing context of
    knu.resolver.json, under the same width) the words still grow and the rest keeps the size it has at 100%. No phone is
    this narrow at 100% (17.5rem is 280px). */
 @custom-variant large-text (@media (max-width: 17.5rem));
 
-/* The tallest a window over the screen gets: a sheet from the bottom leaves a tenth of the screen above it, a window
-   in the middle (md) a little more around it. On a short screen the room its layer leaves is less than that (100%).
-   What is longer scrolls inside the window. */
-@utility max-h-window {
-  max-height: min(100%, 90dvh);
+/* A screen with room to spare for a page that asks one thing (sign-up, login, finding an account). Below it the page keeps
+   its smaller gaps, so that its button and the legal links stay in the first screen of a phone with the browser's bars
+   shown (390x664, Owner 2026-12-29). */
+@custom-variant airy (@media (min-height: 45rem));
 
-  @variant md {
-    max-height: min(100%, 85dvh);
+/* A screen so low that the picture over a page is a narrow strip: the logo stands beside what it shows, not on it. */
+@custom-variant low (@media (max-height: 37.5rem));
+
+/* The rug picture as a band over a page: where it is held so that the bears' heads stay clear of the logo and the notebook
+   stays whole; in the narrow strip of a low screen, the faces. */
+@utility band-picture {
+  object-position: 50% 92%;
+
+  @media (max-height: 37.5rem) {
+    object-position: 50% 76%;
+  }
+
+  /* A phone in full height: its bottom, where the bears stand in the middle of the band. */
+  @media (width <= 27.5rem) and (height >= 45rem) {
+    object-position: 50% 100%;
   }
 }
 
-/* A box to write in with the one button of its form (screens/ui/form/TextAreaField.tsx). On a phone the row gives the
-   button its own width and the box the rest, and the box starts at one line, grows to about seven and scrolls then.
-   From sm, and in a browser that cannot size a box by its words, it is the large box. */
-@utility composer-row {
-  grid-template-columns: minmax(0, 1fr) auto;
+/* The next question of a flow comes in from the side it lies on. Only the place moves: the words are never faint. */
+@keyframes question-in {
+  from {
+    translate: var(--question-from) 0;
+  }
+}
+
+@utility question-next {
+  --question-from: 1.125rem;
+  animation: question-in var(--duration-fold) var(--ease-emphasized);
+}
+
+@utility question-back {
+  --question-from: -1.125rem;
+  animation: question-in var(--duration-fold) var(--ease-emphasized);
+}
+
+/* The tallest a window to read gets from md, where it stands in the middle. On a short screen the room its layer leaves is
+   less than that (100%). What is longer scrolls inside the window. */
+@utility max-h-window {
+  max-height: min(100%, 85dvh);
+}
+
+/* The two answers of a question (screens/ui/overlay/Dialogs.tsx): side by side and as wide as each other, or one under the
+   other as soon as one of them needs more than its half. */
+@utility answer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: --spacing(2);
+
+  & > button {
+    flex: 1 1 max-content;
+    min-width: calc(50% - --spacing(1));
+  }
+}
+
+/* What stands on layer-floating: the faint face of its buttons, heads and rows is the one of a window, whichever part draws
+   it (control-fill-floating). */
+@utility on-floating {
+  --color-control-fill: var(--color-control-fill-floating);
+}
+
+/* The list of a window to choose from (screens/ui/form/Select.tsx): what the window's 612px, or the screen less 96px (32px on
+   a low one, as its layer), leave under its head, cut so that the last row in view shows its words and not only their top. A
+   browser without round() cuts it anywhere. */
+@utility choice-window-list {
+  --around: --spacing(24);
+  --room: calc(min(--spacing(153), 100dvh - var(--around)) - --spacing(18));
+  max-height: var(--room);
+  /* The row the keyboard is on stays over what fade-more takes. */
+  scroll-padding-bottom: --spacing(7);
+
+  @variant short {
+    --around: --spacing(8);
+  }
+
+  @variant on-side {
+    --around: --spacing(8);
+  }
+
+  @supports (height: round(down, 1px, 1px)) {
+    max-height: calc(round(down, var(--room) - --spacing(10), --spacing(12.5)) + --spacing(10));
+  }
+}
+
+/* Its last 28px fade while more rows follow. */
+@utility fade-more {
+  mask-image: linear-gradient(to top, transparent, black --spacing(7));
+}
+
+/* The tallest the window of critical notices gets (screens/notices/components/NoticeWindow.tsx): 640px, and no more than its
+   layer leaves. */
+@utility notice-window-height {
+  max-height: min(100%, --spacing(160));
+}
+
+/* The bar on top of the service's pages (screens/ui/frame/ServiceBar.tsx) stays at the top of the screen while the page
+   scrolls under it (Owner 2026-12-30), on a screen of 30rem (480px) or more in height. */
+@custom-variant bar-stays (@media screen and (min-height: 30rem));
+
+/* Over the notice of a poor connection (z-50), as the bar holds the window of its bell. */
+@utility service-bar {
+  @variant bar-stays {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+
+    /* The room kept under the bar (below) is not for what stands in the bar: its links would move the page on focus. */
+    & :is(a, button):not([role='dialog'] *) {
+      scroll-margin-top: --spacing(-16);
+    }
+  }
+}
+
+/* Whatever the page is moved to (the focus, an address with #, scrollIntoView) comes to stand under the bar, with room for a
+   focus ring. The one place for it: a part adds only the gap it wants of its own. */
+:root:has(.service-bar) {
+  @variant bar-stays {
+    scroll-padding-top: --spacing(16);
+
+    /* The bar keeps its size there (data-spacing="steady"), and so does its room. */
+    @variant large-text {
+      scroll-padding-top: 64px;
+    }
+  }
+}
+
+/* The tallest a window under the service bar gets: it hangs from the bar's end and leaves a little room below. */
+@utility max-h-bar-window {
+  max-height: calc(100dvh - --spacing(22));
+}
+
+/* The boxes of several lines (screens/ui/form/TextAreaField.tsx) grow with what is written, so they have no handle to drag;
+   a browser that cannot size a box by its words keeps the handle. */
+@utility grows-with-words {
+  field-sizing: content;
+
+  @supports (field-sizing: content) {
+    resize: none;
+  }
+}
+
+/* A box to write in with the one button of its form. It starts at one line as tall as a control, grows to about seven and
+   scrolls then; its ends stay as round as that one line's. A browser that cannot size a box by its words gets a large box. */
+@utility rounded-composer {
+  border-radius: calc(var(--spacing-control) / 2);
 }
 
 @utility composer-box {
@@ -366,14 +500,17 @@
   max-height: --spacing(96);
   padding-block: --spacing(2.5);
 
-  @variant max-sm {
-    @supports (field-sizing: content) {
-      min-height: var(--spacing-target-primary);
-      max-height: --spacing(50);
-      padding-block: --spacing(2);
-      resize: none;
-    }
+  @supports (field-sizing: content) {
+    min-height: var(--spacing-control);
+    max-height: --spacing(52);
+    padding-block: calc((var(--spacing-control) - 1lh) / 2 - 1px);
   }
+}
+
+/* The line under the help center's search, thinner than a field's own line: it is the page's largest words that say
+   where to write (Owner 2026-12-29). */
+@utility search-line {
+  border-bottom-width: 1.5px;
 }
 
 /* What a page still reads from the service (screens/ui/feedback/Skeleton.tsx, fe.ds.loading-skeleton): a bar for one line
@@ -409,6 +546,32 @@
       skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both,
       skeleton-glow 2s ease-in-out calc(var(--loading-quiet) + var(--duration-fade)) infinite;
   }
+}
+
+/* The mark of a list that may turn out empty (screens/ui/feedback/WaitingMark.tsx): the same wait, then it turns instead of
+   glowing until the read ends. Reduced motion leaves it standing. */
+@keyframes skeleton-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+[data-skeleton='ring'] {
+  opacity: 1;
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both,
+      skeleton-turn 1s linear infinite;
+  }
+}
+
+@utility skeleton-ring {
+  display: block;
+  border: 0.15rem solid color-mix(in oklab, var(--color-fg-neutral) 22%, transparent);
+  border-top-color: var(--color-fg-muted);
+  border-radius: 50%;
 }
 
 @utility skeleton-spot {
@@ -449,6 +612,86 @@
   }
 }
 
+/* The notice of a poor connection (screens/ui/connection/ConnectionNotice.tsx): it rises into its place over the page and
+   fades out of it. Off, nothing of it can be pressed or focused. */
+@utility notice {
+  bottom: 0;
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 0.5rem;
+  transition:
+    opacity var(--duration-fade) var(--ease-standard),
+    translate var(--duration-fade) var(--ease-standard),
+    visibility 0s var(--duration-fade);
+
+  &[data-shown] {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 0s;
+  }
+
+  /* Over the independent-service notice and the legal links, or the button on them: as far up as was measured there. */
+  &[data-lifted] {
+    bottom: var(--notice-over, 5.25rem);
+  }
+
+  /* Over the action that stands at the bottom of a phone (screens/ui/frame/BottomAction.tsx), where it is held there. */
+  body:has([data-bottom-action]) & {
+    @media (width < 48rem) and (height >= 37.5rem) {
+      bottom: 5.25rem;
+    }
+  }
+
+  /* Beside a picture panel, in the middle of the form's column, unless it would cover the column's last line there. */
+  body:has([data-notice-column]) &:not([data-tight]) {
+    @media (width >= 64rem) {
+      right: 50%;
+    }
+  }
+}
+
+/* The notice of what is done (screens/ui/feedback/DoneNotice.tsx): it comes down into its place at the top of the window and
+   fades out of it. Off, nothing of it can be pressed. */
+@utility done-notice {
+  padding-top: calc(--spacing(3.5) + env(safe-area-inset-top));
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 -0.5rem;
+  transition:
+    opacity var(--duration-fade) var(--ease-standard),
+    translate var(--duration-fade) var(--ease-standard),
+    visibility 0s var(--duration-fade);
+
+  &[data-shown] {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The room a page ends with while the notice is there (connection/useRoomUnderNotice.ts): the notice and its margins. */
+@utility notice-room {
+  height: calc(6rem + env(safe-area-inset-bottom));
+}
+
+/* Its mark while it is asked again. Reduced motion leaves it standing. */
+@utility notice-ring {
+  display: block;
+  border: 0.125rem solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: skeleton-turn 1s linear infinite;
+  }
+}
+
 /* What a read answered takes the place of bars a reader has seen with one picture of the page's main part fading into the
    other (hooks/skeletonRest.ts). The rest of the page is no picture, so the header can be pressed meanwhile. */
 :root:active-view-transition {
@@ -468,6 +711,17 @@
 
 ::view-transition {
   pointer-events: none;
+}
+
+/* The picture of the main part lies over the whole page, so it is cut where the service's bar stays (service-bar). */
+:root:has(.service-bar)::view-transition {
+  @variant bar-stays {
+    clip-path: inset(calc(--spacing(14) + 1px) 0 0);
+
+    @variant large-text {
+      clip-path: inset(57px 0 0);
+    }
+  }
 }
 
 ::view-transition-group(*),
@@ -511,4 +765,162 @@
   @supports (interpolate-size: allow-keywords) {
     transition: rotate var(--duration-fold) var(--ease-standard);
   }
+}
+
+/* The landing's film (screens/landing/components/film). pinned: a stage may hold the screen while its section scrolls
+   under it, which takes a script and a screen tall enough for the stage. film: what is on the stage may also move with
+   the scroll. film-cards: the two sheets fit side by side. living: the living picture is on the page's canvas, so what
+   lies on it gives up its own background. at-top: the header lies on the first screen's picture. */
+@custom-variant pinned (@media (scripting: enabled) and (min-height: 35rem));
+@custom-variant film (@media (scripting: enabled) and (min-height: 35rem) and (prefers-reduced-motion: no-preference));
+@custom-variant film-cards (@media (scripting: enabled) and (min-width: 64rem) and (min-height: 42rem) and (prefers-reduced-motion: no-preference));
+@custom-variant living (&:is([data-living] *));
+@custom-variant at-top {
+  @media (scripting: enabled) {
+    &:is([data-at-top] *) {
+      @slot;
+    }
+  }
+}
+
+/* How long a pinned stage holds, in hundredths of the screen: film-track-170 is the stage and 70 more. */
+@utility film-track-* {
+  height: calc(--value(integer) * 1svh);
+}
+
+/* The canvas behind the page. Upright phones get the 6rem the first screen's picture has below the screen, for what
+   iPhone Safari shows under its toolbar. */
+@utility film-sky {
+  height: 100lvh;
+
+  @media (max-aspect-ratio: 3/5) {
+    height: calc(100lvh + 6rem);
+  }
+}
+
+/* The season under the open sky: most of a screen, so the notices are only seen coming. */
+@utility film-open-sky {
+  min-height: 86svh;
+}
+
+/* The page's own pictures and backgrounds giving way to the canvas. */
+@utility film-give-way {
+  transition-property: opacity, background-color, border-color;
+  transition-duration: var(--duration-band);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* The numbers below come from the scroll (landingFilm.ts); without them everything stands as it ends up. */
+@utility film-room-words {
+  @variant pinned {
+    opacity: var(--film-room, 1);
+  }
+}
+
+@utility film-sheets {
+  @variant film-cards {
+    opacity: var(--film-cards-seen, 1);
+    scale: var(--film-fit, 1);
+  }
+}
+
+@utility film-sheet-mine {
+  @variant film-cards {
+    transform: translateX(calc((1 - var(--film-cards, 1)) * -46vw))
+      rotate(calc((1 - var(--film-cards, 1)) * -7deg));
+  }
+}
+
+@utility film-sheet-theirs {
+  @variant film-cards {
+    transform: translateX(calc((1 - var(--film-cards, 1)) * 46vw))
+      rotate(calc((1 - var(--film-cards, 1)) * 7deg));
+  }
+}
+
+/* A step's words and its two phones on the pinned stage: the words rise in, the phones come up from below tilted, turn
+   to the reader while the step lasts, and leave upward. */
+@utility film-words {
+  @variant film {
+    opacity: var(--film-say, 1);
+    translate: 0 calc((1 - var(--film-say, 1)) * 1.875rem);
+  }
+}
+
+@utility film-phones {
+  @variant film {
+    opacity: calc(var(--film-in, 1) * (1 - var(--film-out, 0)));
+
+    /* On the row itself: perspective reaches an element's own children only. */
+    & > * {
+      perspective: 100rem;
+    }
+  }
+}
+
+@utility film-phone {
+  @variant film {
+    --film-side: 1;
+    --film-late: 0;
+    width: min(43vw, 13.75rem, (100svh - 22rem) * 0.45);
+    transform: translate3d(
+        0,
+        calc(
+          (1 - var(--film-in, 1)) * (7.5rem + var(--film-late) * 5.6rem) - var(--film-out, 0) *
+            5.6rem
+        ),
+        calc((1 - var(--film-late)) * 1.875rem)
+      )
+      rotateY(calc(var(--film-side) * (16deg - var(--film-turn, 1) * 8deg)))
+      rotateX(calc((1 - var(--film-in, 1)) * 18deg));
+    will-change: transform;
+
+    &:nth-child(2) {
+      --film-side: -1;
+      --film-late: 1;
+    }
+
+    @variant lg {
+      width: min(15.625rem, (100svh - 11rem) * 0.45);
+    }
+  }
+}
+
+/* An answer in the room coming in when another habit is picked. */
+@keyframes film-answer {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility film-answer {
+  animation: film-answer var(--duration-slow) var(--ease-standard) both;
+}
+
+/* Its tail, toward the bear's head also when the answer had to move in from the side. */
+@utility film-answer-tail {
+  left: calc(50% + var(--film-tail, 0px));
+}
+
+/* A month's moon over the season's year: lit in the months a season is open. */
+@utility season-moon {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 32%,
+    color-mix(in oklab, var(--color-annotation-marker) 18%, var(--color-fg-on-media)),
+    color-mix(in oklab, var(--color-annotation-marker) 45%, var(--color-fg-on-media)) 58%,
+    color-mix(in oklab, var(--color-annotation-marker) 55%, var(--color-fg-muted))
+  );
+  opacity: 0.1;
+}
+
+@utility season-moon-lit {
+  opacity: 1;
+  box-shadow: 0 0 2.1rem color-mix(in oklab, var(--color-annotation-marker) 35%, transparent);
+}
+
+/* The logo's lettering over a picture: its brand strokes take the text color too (Owner 2026-12-30). */
+@utility brand-as-text {
+  --color-fg-brand: currentColor;
 }

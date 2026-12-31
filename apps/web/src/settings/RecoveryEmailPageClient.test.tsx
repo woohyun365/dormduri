@@ -2,9 +2,11 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { recall, tellSession } from '@/auth/pageMemory';
+import { accountMenuCopy } from '@/screens/account';
 import { recoveryEmailCopy as copy } from '@/screens/settings/model/settingsCopy';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { signedIn } from '@/test/member-bff';
+import { expectDone } from '@/done/test-support/expectDone';
 import { recoveryEmailKeep } from './keptReads';
 import RecoveryEmailPageClient from './RecoveryEmailPageClient';
 import { offline, ok, refused, stubBff } from './test-support/memberPage';
@@ -23,9 +25,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
   });
 }
@@ -108,7 +109,7 @@ describe('RecoveryEmailPageClient', () => {
     expect(await screen.findByText(NEW)).toBeInTheDocument();
     await enterCode();
 
-    expect(await screen.findByText(copy.registered.saved)).toBeInTheDocument();
+    await expectDone(copy.registered.saved);
     expect(screen.getByText(NEW)).toBeInTheDocument();
     await expectFocus(title);
     expect(calls.slice(1)).toEqual([
@@ -117,20 +118,39 @@ describe('RecoveryEmailPageClient', () => {
     ]);
   });
 
+  it('stands in the account menu under its own title, also while no address is kept', async () => {
+    await open({ [READ]: [none] });
+    const menu = within(screen.getByRole('navigation', { name: accountMenuCopy.name }));
+    expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      accountMenuCopy.account,
+      accountMenuCopy.password,
+      copy.title,
+      accountMenuCopy.devices,
+      accountMenuCopy.about,
+      accountMenuCopy.delete,
+    ]);
+    expect(menu.getByRole('link', { current: 'page' })).toHaveAccessibleName(copy.title);
+  });
+
   it('asks for the consent before a first address is sent anywhere', async () => {
     const calls = await open({ [READ]: [none], [ASK]: [sent] });
     type(copy.label, NEW);
+    // Until the box is ticked the button is off, and only a screen reader is told why (Owner 2026-12-31).
+    const ask = screen.getByRole('button', { name: copy.request });
+    expect(ask).toHaveAttribute('aria-disabled', 'true');
+    expect(ask).toHaveAccessibleDescription(copy.consent.reason);
     press(copy.request);
 
-    expect(screen.getByRole('alert')).toHaveTextContent(copy.errors.consent);
     expect(consent()).toHaveFocus();
-    expect(consent()).toHaveAccessibleDescription(expect.stringContaining(copy.errors.consent));
+    expect(screen.getByText(copy.consent.reason)).toHaveClass('sr-only');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(calls).toHaveLength(1);
     act(() => field(copy.label).focus());
     press(copy.request);
     expect(consent()).toHaveFocus();
     fireEvent.click(consent());
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(ask).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByText(copy.consent.reason)).toBeNull();
     press(copy.request);
     await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel });
     await expectFocus(() => field(emailCodeCopy.codeLabel));
@@ -220,7 +240,7 @@ describe('RecoveryEmailPageClient', () => {
     expect(back).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(back);
 
-    expect(await screen.findByText(copy.registered.saved)).toBeInTheDocument();
+    await expectDone(copy.registered.saved);
   });
 
   it('says a wrong code at the code field and stays there', async () => {
@@ -267,7 +287,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
     await enterCode();
 
-    expect(await screen.findByText(copy.registered.replaced)).toBeInTheDocument();
+    await expectDone(copy.registered.replaced);
     expect(screen.getByText(NEW)).toBeInTheDocument();
     expect(screen.queryByText(OLD)).toBeNull();
     expect(calls[1]).toEqual({ call: ASK, body: { email: NEW } });
@@ -424,7 +444,7 @@ describe('RecoveryEmailPageClient', () => {
 
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
-    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+    await expectDone(copy.deleted);
     await expectFocus(title);
     expect(field(copy.label)).toHaveValue('');
     expect(consent()).not.toBeChecked();
@@ -435,11 +455,11 @@ describe('RecoveryEmailPageClient', () => {
     await open({ [READ]: [none], [ASK]: [sent], [SAVE]: [saved(false)], [DELETE]: [sent] });
     await askFirst();
     await enterCode();
-    await screen.findByText(copy.registered.saved);
+    await expectDone(copy.registered.saved);
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
 
-    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+    await expectDone(copy.deleted);
     await expectFocus(title);
   });
 
@@ -453,13 +473,13 @@ describe('RecoveryEmailPageClient', () => {
 
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
-    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+    await expectDone(copy.deleted);
   });
 
   it('shows no form until the read answers, and reads again after a failure', async () => {
     let fail = () => {};
-    const pending = new Promise<typeof none>((_, reject) => {
-      fail = () => reject(new TypeError(offline));
+    const pending = new Promise<typeof none>((resolve) => {
+      fail = () => resolve(refused(500, 'X'));
     });
     stubBff({ [READ]: [pending, none] });
     render(<RecoveryEmailPageClient />);

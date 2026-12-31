@@ -1,67 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import '@/styles/authFont';
+import type { MarkAllState } from '../components/NotificationRows';
 import {
   NotificationsScreen,
   type InboxAnnouncement,
   type InboxList,
-  type MarkAllState,
 } from '../components/NotificationsScreen';
-import {
-  notificationCopy,
-  notificationKindLines,
-  restoredNicknameLines,
-} from '../model/notificationCopy';
+import { notificationCopy, notificationKindLines } from '../model/notificationCopy';
 import type { NotificationRow } from '../model/notificationRows';
+import { rows } from './rows';
 
-const inquiry = '/support/inquiries/t-104';
-const rows: NotificationRow[] = [
-  {
-    id: 'n1',
-    kind: 'SUPPORT_TICKET_REPLIED',
-    subject: '시즌 신청서를 다시 고칠 수 있나요?',
-    sender: '돔두리 운영팀',
-    at: '12분 전',
-    day: 'today',
-    unread: true,
-    path: inquiry,
-  },
-  {
-    id: 'n2',
-    kind: 'CHAT_THREAD_CREATED',
-    sender: '조용한 너구리',
-    at: '1시간 전',
-    day: 'today',
-    unread: true,
-  },
-  {
-    id: 'n3',
-    kind: 'REPORT_RECEIVED',
-    sender: '돔두리',
-    at: '12월 23일',
-    day: 'yesterday',
-    unread: true,
-  },
-  {
-    id: 'n4',
-    kind: 'SUPPORT_TICKET_CREATED',
-    subject: '시즌 신청서를 다시 고칠 수 있나요?',
-    sender: '돔두리',
-    at: '12월 21일',
-    day: 'week',
-    unread: false,
-    path: inquiry,
-  },
-  { id: 'n5', kind: 'UNKNOWN', at: '12월 14일', day: 'earlier', unread: false },
-  {
-    id: 'n6',
-    kind: 'REPORT_RECEIVED',
-    sender: '돔두리',
-    at: '12월 2일',
-    day: 'earlier',
-    unread: false,
-  },
-];
 const olderRows: NotificationRow[] = [
   {
     id: 'n7',
@@ -127,9 +76,10 @@ const safetyRows: NotificationRow[] = [
   {
     id: 'n12',
     kind: 'REPORT_RESOLVED',
+    subject: '대화 메시지 · 푸른고래님 신고',
     sender: '돔두리 운영팀',
     at: '12월 23일',
-    day: 'yesterday',
+    day: 'week',
     unread: false,
     path: '/account/records/reports/r-1',
   },
@@ -144,18 +94,35 @@ const nicknameRow: NotificationRow = {
   unread: false,
   path: '/account/records/measures/content-measure.m-1',
 };
-const restoredNicknameRows = Object.values(restoredNicknameLines).map(
-  (subject, index): NotificationRow => ({
-    ...nicknameRow,
-    id: `n${15 + index}`,
-    kind: 'NICKNAME_RESTORED',
-    subject,
-    at: '방금',
-    day: 'today',
-    unread: true,
-  }),
-);
+const restoredNicknameRows = (
+  ['RESTORED', 'KEPT_MEMBER_CHOICE', 'KEPT_ORIGINAL_TAKEN'] as const
+).map((nickname, index): NotificationRow => ({
+  ...nicknameRow,
+  id: `n${15 + index}`,
+  kind: 'NICKNAME_RESTORED',
+  nickname,
+  at: '방금',
+  day: 'today',
+  unread: true,
+}));
 const nicknameRows = [...restoredNicknameRows, nicknameRow];
+
+const appealRow: NotificationRow = {
+  ...resolvedRow,
+  id: 'n18',
+  kind: 'SUPPORT_APPEAL_RESOLVED',
+  subject: undefined,
+};
+
+/** One row of every kind. */
+const kindRows: NotificationRow[] = [
+  ...rows.slice(0, 5),
+  resolvedRow,
+  appealRow,
+  ...safetyRows,
+  nicknameRow,
+  ...restoredNicknameRows.slice(0, 1),
+].map((row, index) => ({ ...row, at: '12월 14일', day: 'earlier', unread: index % 2 === 0 }));
 
 const list = (value: readonly NotificationRow[], changes: Partial<InboxList> = {}): InboxList => ({
   read: { status: 'ready', value: { rows: value, hasMore: false } },
@@ -178,7 +145,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림함(`/notifications`). 날짜 묶음(오늘·어제·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를, 신고 알림은 그 신고를, 조치·프로필 안내 알림은 그 조치 기록을 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
+          '알림함(`/notifications`). 같은 문의·신고의 알림은 한 줄. 왼쪽 원의 그림은 종류(대화는 상대 닉네임 첫 글자), 문장은 활동 이름으로 시작. 날짜 묶음(오늘·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를, 신고 알림은 그 신고를, 조치·프로필 안내 알림은 그 조치 기록을 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
       },
     },
   },
@@ -205,6 +172,10 @@ export const Safety: Story = {
 export const Nickname: Story = {
   name: '닉네임 변경과 취소',
   args: { all: list(nicknameRows), unread: list(unreadOf(nicknameRows)), unreadCount: 3 },
+};
+export const Kinds: Story = {
+  name: '모든 종류',
+  args: { all: list(kindRows), unread: list(unreadOf(kindRows)), unreadCount: 7 },
 };
 export const AllRead: Story = {
   name: '모두 읽음',

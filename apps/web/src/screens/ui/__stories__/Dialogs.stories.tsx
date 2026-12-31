@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { primaryButton, secondaryButton } from '../controls';
 import { QuestionDialog, ReadingDialog } from '../overlay';
 import { inAuthRoot } from './authRootDecorator';
 
@@ -9,30 +8,18 @@ function Question() {
     <QuestionDialog
       title="가입을 그만둘까요?"
       description="지금까지 입력한 내용이 사라져요."
-      onDismiss={() => {}}
-      actions={
-        <>
-          <button type="button" className={`${secondaryButton} md:flex-1`}>
-            그만두기
-          </button>
-          <button type="button" className={`${primaryButton} md:flex-1`}>
-            계속하기
-          </button>
-        </>
-      }
+      cancel="계속하기"
+      confirm="그만두기"
+      onCancel={() => {}}
+      onConfirm={() => {}}
     />
   );
 }
 
-// The reading window: the close control in the corner, the text scrolling under the title.
+// The reading window: the title at the head of the text, the close control in the bar over it.
 function Reading() {
   return (
-    <ReadingDialog
-      title="서비스 이용약관"
-      eyebrow="2026년 12월 16일 시행"
-      closeLabel="닫기"
-      onDismiss={() => {}}
-    >
+    <ReadingDialog title="서비스 이용약관" closeLabel="닫기" onDismiss={() => {}}>
       {Array.from({ length: 12 }, (_, at) => (
         <p key={at} className="text-body">
           제{at + 1}조 이 약관은 돔두리 서비스 이용에 필요한 사항을 정합니다. 회원은 약관과 운영
@@ -51,7 +38,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '화면 위 창: 확인 창과 읽기 창(모서리 닫기, 제목 아래 본문만 스크롤). 휴대폰에서는 아래에서, md부터 가운데에 섭니다. 인증·법적 문서·서비스 화면이 함께 씁니다.',
+          '화면 위 창: 확인 창과 읽기 창(닫기는 위 막대에 남고 제목과 본문이 스크롤). 확인 창은 모든 폭에서 화면 가운데에 서고(Owner 2026-12-29) 두 단추가 나란하며, 이름이 길면 위아래로 놓입니다. 읽기 창은 휴대폰에서 화면을 채우고 md부터 가운데에 섭니다. 인증·법적 문서·서비스 화면이 함께 씁니다.',
       },
     },
   },

@@ -1,4 +1,4 @@
-import type { RecoveryEmailStatusResponse } from '@repo/account-contract';
+import type { AuthSessionDevice, RecoveryEmailStatusResponse } from '@repo/account-contract';
 import { getCollegeCatalog, type Campus, type CollegeCode } from '@repo/profile-contract';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { CAMPUS_NAMES, GENDER_OPTIONS } from '../../ui/model/academicOptions';
@@ -56,20 +56,29 @@ export function collegeName(campus: Campus, code: CollegeCode): string {
   return getCollegeCatalog(campus).find((college) => college.code === code)?.nameKo ?? code;
 }
 
-/** The hub's values; the recovery address comes from its own read, and is left out when that failed. */
+/** The hub's values; the recovery address and the devices come from their own reads, and are left out when those failed. */
 export function toSettingsAccount(
   { user }: CurrentUserResponse,
   recovery?: RecoveryEmailStatusResponse | 'loading',
+  devices?: readonly AuthSessionDevice[] | 'loading',
 ): SettingsAccount {
-  if (!recovery) return { email: user.email };
-  if (typeof recovery === 'string') return { email: user.email, recoveryEmail: recovery };
   return {
     email: user.email,
-    recoveryEmail:
-      recovery.status === 'REGISTERED'
-        ? { kind: 'registered', address: recovery.email }
-        : { kind: 'none' },
+    ...(recovery ? { recoveryEmail: toRecoveryEmail(recovery) } : {}),
+    ...(devices ? { devices: toDevices(devices) } : {}),
   };
+}
+
+function toRecoveryEmail(recovery: RecoveryEmailStatusResponse | 'loading') {
+  if (recovery === 'loading') return recovery;
+  return recovery.status === 'REGISTERED'
+    ? ({ kind: 'registered', address: recovery.email } as const)
+    : ({ kind: 'none' } as const);
+}
+
+function toDevices(devices: readonly AuthSessionDevice[] | 'loading') {
+  if (devices === 'loading') return devices;
+  return { count: devices.length, current: devices.find(({ current }) => current)?.deviceName };
 }
 
 export function toMeSummary({ user, displayIdentity, academicIdentity }: CurrentUserResponse) {

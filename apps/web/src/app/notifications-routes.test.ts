@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // The notification inbox's route on the new screen layer (fe.comp.route-entry-import-guard), and what the root layout
 // loads for it. The screens lint blocks deep imports only inside src/screens, so this test reads the files outside it.
 const webSrc = path.join(process.cwd(), 'src');
-const publicEntry = /^@\/screens\/(?:notifications|account|auth|auth\/session-recovery|ui\/.+)$/;
+const publicEntry = /^@\/screens\/(?:notifications|account|auth|ui\/.+)$/;
 const source = (file: string) => readFileSync(path.join(webSrc, file), 'utf8');
 
 function productFiles(directory: string): string[] {
@@ -46,10 +46,16 @@ describe('the notification inbox route', () => {
 
   // Every page of the app carries the root layout, the landing included, so the feed, its contract and the websocket
   // client come only with the dynamic import.
-  it('keeps the feed and the websocket client out of the root layout', () => {
+  it('keeps the feed, the window under the bell and the websocket client out of the root layout', () => {
     expect(importsOf('app/layout.tsx')).toContain('@/notifications/NotificationFeedProvider');
     const provider = 'notifications/NotificationFeedProvider.tsx';
-    expect(importsOf(provider)).toEqual(['react', './feed/notificationFeed']);
+    expect(importsOf(provider)).toEqual([
+      'react',
+      '@/screens/ui/nav/notificationWindow',
+      './feed/notificationFeed',
+    ]);
+    expect(source(provider)).toContain("import('./NotificationWindow')");
+    expect(importsOf('screens/ui/nav/notificationWindow.ts')).toEqual(['react']);
     expect(source(provider)).toContain(
       "import type { NotificationFeed } from './feed/notificationFeed'",
     );

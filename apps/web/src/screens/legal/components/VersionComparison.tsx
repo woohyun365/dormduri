@@ -5,9 +5,9 @@ import {
   type LegalComparisonView,
 } from '../model/legalDocumentModel';
 import { legalScreenCopy } from '../model/legalScreenCopy';
-import { DocumentBody, headingJumpClass } from './DocumentBody';
+import { DocumentBody, headingJumpClass } from '@/screens/ui/legal';
 
-// '이전 판과 달라진 조항': after the body and before the way to all versions, on a version that has one
+// '이전 판과 달라진 조항': after the body, on a version that has one
 // before it (D-LU18). Only the changed, added and removed articles, in their order; for each, the
 // article and its change, then the version before and this version side by side from lg, one above the
 // other below it. The columns draw the sections as written with the body renderer (G-LU1); their
@@ -22,7 +22,7 @@ export function VersionComparison({ view }: { view: LegalComparisonView }) {
     >
       <h2
         id={legalComparisonHeadingId}
-        className={`text-title-3 font-bold text-balance break-keep ${headingJumpClass}`}
+        className={`text-title-3 font-bold text-balance break-keep md:text-title-2 ${headingJumpClass}`}
       >
         {legalScreenCopy.comparisonTitle}
       </h2>
@@ -30,7 +30,7 @@ export function VersionComparison({ view }: { view: LegalComparisonView }) {
         <ol className="mt-6 space-y-10">
           {view.articles.map((article, index) => (
             <li key={`${article.heading ?? ''}-${index}`}>
-              <ComparedArticle article={article} index={index} />
+              <ComparedArticle article={article} />
             </li>
           ))}
         </ol>
@@ -45,45 +45,29 @@ export function VersionComparison({ view }: { view: LegalComparisonView }) {
   );
 }
 
-function ComparedArticle({ article, index }: { article: LegalComparisonArticle; index: number }) {
+function ComparedArticle({ article }: { article: LegalComparisonArticle }) {
   return (
     <article className="space-y-4">
-      <h3 className="flex flex-wrap items-baseline gap-x-3 text-body font-bold break-keep wrap-anywhere">
+      <h3 className="flex flex-wrap items-baseline gap-x-3 text-body-lg font-bold break-keep wrap-anywhere">
         <span>{article.heading ?? legalScreenCopy.comparisonPreambleLabel}</span>{' '}
-        <span className="rounded-control border border-stroke-neutral px-2 text-body-sm font-medium">
+        <span className="text-body-sm font-medium text-fg-brand">
           {legalScreenCopy.articleChangeLabel[article.change]}
         </span>
       </h3>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Column
-          label={legalScreenCopy.comparisonBeforeLabel}
-          sections={article.before}
-          idPrefix={`comparison-${index}-before`}
-        />
-        <Column
-          label={legalScreenCopy.comparisonAfterLabel}
-          sections={article.after}
-          idPrefix={`comparison-${index}-after`}
-        />
+        <Column label={legalScreenCopy.comparisonBeforeLabel} sections={article.before} />
+        <Column label={legalScreenCopy.comparisonAfterLabel} sections={article.after} />
       </div>
     </article>
   );
 }
 
-function Column({
-  label,
-  sections,
-  idPrefix,
-}: {
-  label: string;
-  sections: LegalDocumentSection[];
-  idPrefix: string;
-}) {
+function Column({ label, sections }: { label: string; sections: LegalDocumentSection[] }) {
   return (
     <div className="min-w-0 rounded-control border border-stroke-subtle px-4 py-3">
       <p className="mb-3 text-body-sm font-bold text-fg-muted">{label}</p>
       {sections.length > 0 ? (
-        <DocumentBody blocks={sections} headingShift={2} idPrefix={idPrefix} />
+        <DocumentBody blocks={sections} place="column" />
       ) : (
         <p className="text-body text-fg-muted">{legalScreenCopy.comparisonEmptyLabel}</p>
       )}

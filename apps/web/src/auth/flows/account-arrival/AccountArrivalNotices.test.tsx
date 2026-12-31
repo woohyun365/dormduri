@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { forgetPageMemory } from '@/notices/shown/shownNotices';
-import { bundle, closedRecord, later, notice, stubNotices } from '@/notices/test-support/noticeBff';
+import { bundle, notice, stubNotices } from '@/notices/test-support/noticeBff';
 import { arrivalCopy } from '@/screens/account';
 import AccountArrivalPageClient from './AccountArrivalPageClient';
 
@@ -13,7 +13,6 @@ vi.mock('next/image', () => ({
 vi.mock('@/auth/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/auth/hooks')>()),
   useAuthSession: vi.fn(),
-  leaveForLanding: vi.fn(),
 }));
 
 type Session = ReturnType<typeof useAuthSession>;
@@ -21,11 +20,16 @@ const sessionIs = (status: Session['status']) =>
   vi.mocked(useAuthSession).mockReturnValue({
     status,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
   } as unknown as Session);
 
 const critical = (id: string) => notice(id, { severity: 'CRITICAL' });
+const LIST = 'GET /api/notices?limit=20';
+const listed = (items: ReturnType<typeof notice>[]) => ({
+  body: { items, pageInfo: { hasNextPage: false, nextCursor: null } },
+});
+const latest = () => within(screen.getByRole('main'));
 const noticeWindow = () => screen.queryByRole('dialog');
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
@@ -84,6 +88,34 @@ describe('the notices of the arrival page', () => {
     expect(screen.getByRole('heading', { level: 1, name: arrivalCopy.title })).toHaveFocus();
   });
 
+  // The list's own first page, so a notice that stands in no band (a plain one) is here too.
+  it('lists the newest notices under the words, each opening its page', async () => {
+    const plain = ['a', 'b', 'c', 'd'].map((id) => notice(id, { severity: 'INFO' }));
+    stubNotices({ others: { [LIST]: [listed(plain)] } });
+    render(<AccountArrivalPageClient />);
+
+    expect(await latest().findByRole('link', { name: /공지 a/ })).toHaveAttribute(
+      'href',
+      '/notices/a',
+    );
+    expect(latest().getAllByRole('listitem')).toHaveLength(3);
+    expect(latest().getByText('12월 20일', { selector: 'a[href="/notices/a"] *' })).toBeVisible();
+  });
+
+  it('leaves only the way to every notice when the list could not be read', async () => {
+    const bff = stubNotices({ others: { [LIST]: [{ status: 500, body: { code: 'INTERNAL' } }] } });
+    const { container } = render(<AccountArrivalPageClient />);
+    await vi.waitFor(() => expect(bff.calls.some(({ call }) => call === LIST)).toBe(true));
+
+    await vi.waitFor(() => expect(container.querySelector('[data-skeleton]')).toBeNull());
+    expect(latest().getAllByRole('link')).toHaveLength(1);
+    expect(latest().getByRole('link', { name: '공지 모두 보기' })).toHaveAttribute(
+      'href',
+      '/notices',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('reads the record only once the session check said signed in', async () => {
     sessionIs('loading');
     const bff = stubNotices({ banner: [bundle([critical('a')])] });
@@ -95,24 +127,5 @@ describe('the notices of the arrival page', () => {
     rerender(<AccountArrivalPageClient />);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(bff.records()).toBe(1);
-  });
-
-  it('cuts the record read before the logout, and reads it again when the logout failed', async () => {
-    const logout = later<{ body: unknown }>();
-    const never = new Promise<never>(() => undefined);
-    const bff = stubNotices({
-      banner: [bundle([notice('a')])],
-      closed: [never, closedRecord()],
-      others: { 'POST /api/auth/logout': [logout.promise] },
-    });
-    render(<AccountArrivalPageClient />);
-    await vi.waitFor(() => expect(bff.records()).toBe(1));
-    press(arrivalCopy.logout);
-    expect(bff.signalOf('closed')?.aborted).toBe(true);
-    expect(bff.calls.at(-1)?.call).toBe('POST /api/auth/logout');
-
-    logout.answer({ body: { success: false } });
-    expect(await screen.findByText('공지 a')).toBeInTheDocument();
-    expect(bff.records()).toBe(2);
   });
 });

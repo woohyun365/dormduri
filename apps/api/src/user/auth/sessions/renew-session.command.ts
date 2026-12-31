@@ -14,7 +14,12 @@ import {
   recordAuthSecurityEventSafely,
 } from '../security-events/auth-security-event.service.js';
 import { AUTH_SECURITY_EVENT_METRICS } from '../security-events/auth-security-event.types.js';
-import { createOpaqueToken, hashOpaqueToken, parseOpaqueToken } from './opaque-token.js';
+import { parseOpaqueToken } from './opaque-token.js';
+import {
+  createRenewalSeed,
+  deriveRenewedTokens,
+  findUnusedRenewedTokens,
+} from './renewed-tokens.js';
 import { AuthSessionRepository } from './auth-session.repository.js';
 import { AuthSessionMetricsService } from './auth-session-metrics.service.js';
 import { classifyRenewalToken, resolveRenewalRejectionReason } from './session-lifecycle.policy.js';
@@ -35,23 +40,21 @@ export class RenewSessionCommand {
     requestContext: AuthRequestContext = {},
   ): Promise<RenewSessionResponse> {
     const parsedRenewalToken = parseOpaqueToken(renewalToken);
-    if (!parsedRenewalToken) {
+    if (!renewalToken || !parsedRenewalToken) {
       this.sessionMetrics?.recordRenewal('required');
       await this.recordOpaqueTransportRejected('renewal', 'malformed_or_legacy', requestContext);
       return authFailures.sessionRenewalRequired();
     }
 
     const databaseNow = await this.repository.getDatabaseNow();
-    const nextAccessToken = createOpaqueToken(parsedRenewalToken.sessionId);
-    const nextAccessTokenHash = hashOpaqueToken(nextAccessToken);
+    const renewalSeed = createRenewalSeed();
+    const nextTokens = deriveRenewedTokens(parsedRenewalToken.sessionId, renewalToken, renewalSeed);
     const nextAccessTokenExpiresAt = new Date(
       databaseNow.getTime() + AUTH_ACCESS_TOKEN_TTL_SECONDS * 1000,
     );
     const previousRefreshTokenValidUntil = new Date(
       databaseNow.getTime() + AUTH_SESSION_PREVIOUS_TOKEN_GRACE_MILLISECONDS,
     );
-    const nextRenewalToken = createOpaqueToken(parsedRenewalToken.sessionId);
-    const nextRenewalTokenHash = hashOpaqueToken(nextRenewalToken);
 
     const renewalAttempt = await this.repository.runSerializableTransaction(async (tx) => {
       const session = await this.repository.findRenewalSessionById(
@@ -77,7 +80,16 @@ export class RenewSessionCommand {
         this.authSettings.renewalPreviousTokenGraceEnabled,
       );
 
-      if (tokenClassification === 'unknown') {
+      // The renewal that replaced this token answered with tokens nobody has used yet, so the client may not have got
+      // them: the same ones are its answer again (AU-R45).
+      const unusedTokens = this.authSettings.renewalPreviousTokenGraceEnabled
+        ? findUnusedRenewedTokens(session, {
+            token: renewalToken,
+            tokenHash: parsedRenewalToken.tokenHash,
+          })
+        : null;
+
+      if (tokenClassification === 'unknown' && !unusedTokens) {
         await this.repository.revokeSessionById(tx, session, databaseNow);
         return { kind: 'reused' as const, userId: session.userId };
       }
@@ -86,6 +98,34 @@ export class RenewSessionCommand {
       // session (AU-R164); any other client is refused and the row stays (D-AST14).
       if (rejectedReason && !requestContext.acceptsRestrictedSession) {
         return null;
+      }
+
+      if (unusedTokens) {
+        // Asked again at once, as by several tabs, the row already says all of this.
+        const answeredJustNow =
+          session.previousRefreshTokenValidUntil !== null &&
+          session.previousRefreshTokenValidUntil > databaseNow;
+        if (!answeredJustNow) {
+          const reconsentGate = await evaluateSessionReconsent(tx, session.userId, databaseNow);
+          const extension = await this.repository.extendUnusedRenewal(tx, {
+            ...reconsentGate,
+            sessionId: session.id,
+            userId: session.userId,
+            refreshTokenHash: currentRefreshTokenHash,
+            accessTokenExpiresAt: nextAccessTokenExpiresAt,
+            previousRefreshTokenValidUntil,
+            databaseNow,
+          });
+          if (extension.count !== 1) {
+            return null;
+          }
+        }
+        return {
+          kind: 'recovered' as const,
+          userId: session.userId,
+          rememberMe: session.rememberMe,
+          tokens: unusedTokens,
+        };
       }
 
       if (tokenClassification === 'previous') {
@@ -99,9 +139,10 @@ export class RenewSessionCommand {
         sessionId: session.id,
         userId: session.userId,
         currentRefreshTokenHash,
-        nextRenewalTokenHash,
-        nextAccessTokenHash,
+        nextRenewalTokenHash: nextTokens.renewalTokenHash,
+        nextAccessTokenHash: nextTokens.accessTokenHash,
         nextAccessTokenExpiresAt,
+        renewalSeed,
         previousRefreshTokenValidUntil,
         rememberMe: session.rememberMe,
         databaseNow,
@@ -115,6 +156,7 @@ export class RenewSessionCommand {
         kind: 'renewed' as const,
         userId: session.userId,
         rememberMe: session.rememberMe,
+        tokens: nextTokens,
       };
     });
 
@@ -145,7 +187,7 @@ export class RenewSessionCommand {
       return authFailures.sessionRenewalStale(AUTH_SESSION_RENEWAL_STALE_RETRY_AFTER_MILLISECONDS);
     }
 
-    this.sessionMetrics?.recordRenewal('renewed');
+    this.sessionMetrics?.recordRenewal(renewalAttempt.kind);
     await recordAuthSecurityEventSafely(this.securityEvents, {
       type: 'SESSION_REFRESH_SUCCESS',
       severity: 'INFO',
@@ -160,8 +202,8 @@ export class RenewSessionCommand {
 
     return {
       success: true,
-      accessToken: nextAccessToken,
-      renewalToken: nextRenewalToken,
+      accessToken: renewalAttempt.tokens.accessToken,
+      renewalToken: renewalAttempt.tokens.renewalToken,
       rememberMe: renewalAttempt.rememberMe,
     };
   }

@@ -1,10 +1,12 @@
-// Public entry of the notification inbox screen and the model its controller (src/notifications) maps the answers with.
+// Public entry of the notification inbox: its page, the window under the bell, and the model their controllers
+// (src/notifications) map the answers with.
+export { type MarkAllState } from './components/NotificationRows';
 export {
   NotificationsScreen,
   type InboxAnnouncement,
   type InboxList,
   type InboxTab,
-  type MarkAllState,
 } from './components/NotificationsScreen';
-export { notificationCopy, notificationKindLines } from './model/notificationCopy';
+export { NotificationWindowScreen } from './components/NotificationWindowScreen';
+export { notificationCopy, notificationSentence } from './model/notificationCopy';
 export { toNotificationRow } from './model/notificationRows';

@@ -30,6 +30,7 @@ const meta = {
     email: '',
     code: initialEmailCodeState,
     found: null,
+    onToLogin: fn(),
     onEmailChange: fn(),
     onRequestCode: fn(),
     onVerifyCode: fn(),
@@ -45,10 +46,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = { name: '빈 칸' };
 export const EmptyLight: Story = { name: '빈 칸 · light', args: { palette: 'light' } };
-export const SessionUnavailable: Story = {
-  name: '로그인 상태를 확인하지 못함',
-  args: { sessionUnavailable: true },
-};
 export const FormatError: Story = {
   name: '형식 오류',
   args: {
@@ -104,5 +101,13 @@ export const FoundLight: Story = {
     code: asked,
     found: 'student@kangwon.ac.kr',
     palette: 'light',
+  },
+};
+export const FoundLong: Story = {
+  name: '찾음 · 긴 이메일',
+  args: {
+    email: 'roommate@gmail.com',
+    code: asked,
+    found: 'very.long.student.name2026@kangwon.ac.kr',
   },
 };

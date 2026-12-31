@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { MouseEventHandler } from 'react';
-import { BrandLogo } from '../brand';
+import { BrandLogo, type BrandLogoTone } from '../brand';
 import { frameCopy } from '../model/frameCopy';
 
 // The service logo at the top of the auth and account frames, a link home. Home depends on the reader, so each frame
@@ -11,10 +11,12 @@ import { frameCopy } from '../model/frameCopy';
 export function HomeLink({
   href,
   className = '',
+  tone,
   onClick,
 }: {
   href: Route;
   className?: string;
+  tone?: BrandLogoTone;
   /** Runs before the link is followed; `preventDefault` keeps the page (a flow that asks before leaving). */
   onClick?: MouseEventHandler<HTMLAnchorElement>;
 }) {
@@ -27,13 +29,13 @@ export function HomeLink({
   if (href === '/') {
     return (
       <a {...link}>
-        <BrandLogo />
+        <BrandLogo tone={tone} />
       </a>
     );
   }
   return (
     <Link {...link}>
-      <BrandLogo />
+      <BrandLogo tone={tone} />
     </Link>
   );
 }

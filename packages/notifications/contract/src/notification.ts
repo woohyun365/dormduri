@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { isoDateTimeStringSchema } from './date.js';
+import { notificationLineSchema } from './line.js';
+import { withField } from './options.js';
 
 export const NOTIFICATION_SUBJECT_MAX_LENGTH = 120;
 
@@ -252,6 +254,14 @@ export const notificationSchema = z.discriminatedUnion('kind', [
   ),
 ]);
 
+// One line of the inbox: its newest notification, whose id stands for the whole line, and what the line adds. `readAt` is
+// null while any notification of the line is unread.
+export const notificationListItemSchema = z.discriminatedUnion(
+  'kind',
+  withField(notificationSchema.options, { line: notificationLineSchema }),
+);
+
 export type NotificationSender = z.infer<typeof notificationSenderSchema>;
 // Not named Notification: a missing import would silently take the browser global of that name.
 export type SentNotification = z.infer<typeof notificationSchema>;
+export type NotificationListItem = z.infer<typeof notificationListItemSchema>;

@@ -36,6 +36,10 @@ const EXEMPT: ReadonlyArray<{ readonly at: string; readonly reason: string }> = 
     reason: 'a new session has no open connection yet',
   },
   {
+    at: 'src/user/auth/sessions/auth-session.repository.ts#confirmRenewal',
+    reason: 'it stores the first use of renewed tokens, so no session ends',
+  },
+  {
     at: 'src/user/auth/sessions/session-reconsent.ts#clearSessionReconsentMarks',
     reason: 'the member consented, so no session ends',
   },

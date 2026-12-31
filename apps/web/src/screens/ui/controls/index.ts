@@ -2,12 +2,13 @@
 // directly, so a server file does not pull the client BackButton into its bundle.
 export { BackButton } from './BackButton';
 export {
-  controlButton,
-  dangerButton,
   inlineLink,
-  primaryButton,
   quietButton,
   secondaryButton,
+  smallPrimaryButton,
+  tallDangerButton,
+  tallPrimaryButton,
+  tallQuietButton,
 } from './buttons';
 export { Tabs, type TabItem } from './Tabs';
 export { UpLink } from './UpLink';

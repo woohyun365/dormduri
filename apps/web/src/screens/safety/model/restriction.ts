@@ -2,6 +2,8 @@ import type { AccountRestriction } from '@repo/account-contract';
 import type {
   EnforcementNotice,
   EnforcementNoticeDetail,
+  EnforcementPolicyBasis,
+  EnforcementScope,
   MemberAppealDecision,
   MemberAppealTicketStatus,
 } from '@repo/safety-contract';
@@ -17,8 +19,6 @@ export type RestrictionKind = 'SUSPENSION' | 'PERMANENT_BAN';
 /** What the session itself says of the restriction: enough for the page's title when the measure cannot be read. */
 export type RestrictionSummary = {
   readonly kind: RestrictionKind;
-  /** The end with its time; null for a ban and for a suspension that lasts until an operator lifts it. */
-  readonly end: string | null;
 };
 
 /** Where the one appeal of the measure stands: being reviewed, the operators asked, or the review is over. */
@@ -27,8 +27,13 @@ export type RestrictionAppealState = 'reviewing' | 'asked' | 'reviewed';
 export type Restriction = RestrictionSummary & {
   readonly id: string;
   readonly reason: MeasureRow['reason'];
+  readonly scope: EnforcementScope;
+  /** The name of the season it belongs to; none for a measure of no season. */
+  readonly season: string | null;
   readonly start: string;
-  readonly basis: string;
+  /** The end with its time; null for a ban and for a suspension that lasts until an operator lifts it. */
+  readonly end: string | null;
+  readonly basis: EnforcementPolicyBasis;
   readonly appeal: {
     readonly inquiryId: string;
     readonly sentAt: string;
@@ -43,12 +48,7 @@ export type Restriction = RestrictionSummary & {
 };
 
 export function toRestrictionSummary(restriction: AccountRestriction): RestrictionSummary {
-  return restriction.status === 'BANNED'
-    ? { kind: 'PERMANENT_BAN', end: null }
-    : {
-        kind: 'SUSPENSION',
-        end: restriction.suspendedUntil && formatMoment(restriction.suspendedUntil),
-      };
+  return { kind: restriction.status === 'BANNED' ? 'PERMANENT_BAN' : 'SUSPENSION' };
 }
 
 const isRestriction = ({ actionType }: EnforcementNotice) =>
@@ -91,9 +91,11 @@ export function toRestriction(
     id: notice.id,
     kind: notice.actionType === 'PERMANENT_BAN' ? 'PERMANENT_BAN' : 'SUSPENSION',
     reason: notice.reasonCategory,
+    scope: notice.scope,
+    season: notice.seasonLabel,
     start: formatMoment(notice.effectiveFrom),
     end: notice.effectiveUntil && formatMoment(notice.effectiveUntil),
-    basis: notice.policyBasisSummary,
+    basis: notice.policyBasis,
     appeal: appeal && {
       inquiryId: appeal.id,
       sentAt: formatDay(appeal.submittedAt, now),

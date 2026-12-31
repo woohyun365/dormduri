@@ -1,5 +1,6 @@
 import { loginCopy } from '@web/screens/auth/model/loginCopy';
 import { landingCopy } from '@web/screens/landing/model/landingCopy';
+import { accountMenuCopy } from '@web/screens/account/model/accountCopy';
 import { settingsCopy } from '@web/screens/settings/model/settingsCopy';
 import { supportCopy } from '@web/screens/support/model/supportCopy';
 import { activityCopy } from '@web/screens/ui/model/activityCopy';
@@ -28,9 +29,7 @@ test('the help center and the public address are reached before and after a logi
   await expect(footer).toContainText(serviceInquiryAddress);
   await footer.getByRole('link', { name: landingCopy.footer.supportLabel, exact: true }).click();
   await expectHelpCenter(page);
-  await expect(page.getByRole('list', { name: supportCopy.waysToWrite.name })).toContainText(
-    serviceInquiryAddress,
-  );
+  await expect(page.getByRole('main')).toContainText(serviceInquiryAddress);
 
   await page.goto('/login');
   await page.getByRole('link', { name: loginCopy.helpCenter, exact: true }).click();
@@ -53,8 +52,13 @@ test('the help center and the public address are reached before and after a logi
   await page.getByRole('main').getByRole('link', { name: supportCopy.write }).first().click();
   await expect(page).toHaveURL(new RegExp(servicePaths.newInquiry, 'u'));
 
-  // A member's help center offers the inquiry form instead of the address, which the policies in the settings show.
+  // A member's help center offers the inquiry form instead of the address, which the policies in the settings show. From lg
+  // the settings' menu leads to them.
   await page.goto(servicePaths.settings);
+  await page
+    .getByRole('navigation', { name: accountMenuCopy.name })
+    .getByRole('link', { name: accountMenuCopy.about })
+    .click();
   await page.getByRole('main').getByRole('link', { name: settingsCopy.rows.privacy }).click();
   await expect(page).toHaveURL(/\/privacy$/u);
   await expect(page.getByRole('contentinfo')).toContainText(serviceInquiryAddress);

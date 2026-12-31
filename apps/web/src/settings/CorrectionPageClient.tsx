@@ -4,11 +4,13 @@ import type { CollegeCode } from '@repo/profile-contract';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { useState } from 'react';
 import { useFocusRequests } from '@/auth/hooks';
+import { sayDone } from '@/done/doneNotice';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   academicBlock,
   birthYearText,
   collegeName,
+  correctionCopy,
   CorrectionScreen,
   mapCorrectionSaveRefusal,
   mePaths,
@@ -43,15 +45,16 @@ function optionsOf(field: Field, member: CurrentUserResponse) {
 export default function CorrectionPageClient({ field }: { field: Field }) {
   const { page, member, retry, setValues, sendAway } = useMember(mePaths[field]);
   const unreadCount = useUnreadNotifications(page.signedIn);
-  const [value, setValue] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<CorrectionError | undefined>();
   const [submit, setSubmit] = useState<CorrectionSubmit>({ status: 'idle' });
   const { focus, askFocus } = useFocusRequests<CorrectionFocusTarget>();
   const values = member.status === 'ready' ? member.value : null;
+  const value = picked ?? (values && currentOf(field, values));
 
   function handleSubmit() {
     if (!values) return;
-    const problem = !value ? 'required' : value === currentOf(field, values) ? 'same' : undefined;
+    const problem = value === currentOf(field, values) ? 'same' : undefined;
     setError(problem);
     setSubmit({ status: problem ? 'idle' : 'confirming' });
     if (problem) askFocus('value');
@@ -82,6 +85,7 @@ export default function CorrectionPageClient({ field }: { field: Field }) {
     if (answer?.ok) {
       setValues(answer.data.currentUser);
       setSubmit({ status: 'saved' });
+      sayDone(correctionCopy[field].saved);
       return;
     }
     if (answer && sendAway(answer)) return;
@@ -115,7 +119,7 @@ export default function CorrectionPageClient({ field }: { field: Field }) {
         submit={submit}
         focus={focus}
         onChange={(next) => {
-          setValue(next);
+          setPicked(next);
           setError(undefined);
           setSubmit({ status: 'idle' });
         }}

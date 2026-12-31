@@ -1,6 +1,7 @@
 import { setTimeout } from 'node:timers/promises';
 import { AUTH_ACCOUNT_RESTRICTED_CODE, AUTH_RECONSENT_REQUIRED_CODE } from '@repo/account-contract';
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { nicknameCopy } from '@/screens/settings/model/settingsCopy';
 import { mePaths } from '@/screens/settings/model/settingsPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
@@ -76,7 +77,10 @@ test.describe('다시 연 화면', () => {
     });
     const read = async (path: string) => {
       await expect(page).toHaveURL(path);
-      await expect(page.getByText(nickname).filter({ visible: true }).first()).toBeVisible();
+      // The nickname page has it in its field.
+      if (path === mePaths.nickname)
+        await expect(page.getByRole('textbox', { name: nicknameCopy.label })).toHaveValue(nickname);
+      else await expect(page.getByText(nickname).filter({ visible: true }).first()).toBeVisible();
       await expect(page.locator('[data-skeleton]').filter({ visible: true })).toHaveCount(0);
     };
     await page.goto(mePaths.hub);
@@ -156,33 +160,26 @@ test.describe('고르는 목록을 펼친 채 다른 화면으로 보내질 때'
     ['재동의가 필요하면 재동의', { ...session, reconsentRequired: true }, /\/reconsent/],
     ['정지되었으면 이용 제한', { ...session, restriction: { status: 'BANNED' } }, /\/restricted/],
   ] as const) {
-    for (const [name, path] of [
-      ['새 문의', servicePaths.newInquiry],
-      ['단과대 고치기', mePaths.college],
-    ] as const) {
-      // A new inquiry stays open to a suspended member (AU-R164).
-      if ('restriction' in answer && path === servicePaths.newInquiry) continue;
-      test(`${name}에서 ${what} 화면이 열린다`, async ({ page, context }) => {
-        // The page's values are kept from here, so its list can be opened before its own check answers.
-        await page.goto(mePaths.hub);
-        await expect(page.getByText(nickname).first()).toBeVisible();
-        await answerSession(context, answer, 1_500);
-        await moveTo(page, path);
-        await expect(page).toHaveURL(path);
-        await list(page).first().click();
-        await expect.poll(() => isHeld(page)).toBe(true);
+    test(`단과대 고치기에서 ${what} 화면이 열린다`, async ({ page, context }) => {
+      // The page's values are kept from here, so its list can be opened before its own check answers.
+      await page.goto(mePaths.hub);
+      await expect(page.getByText(nickname).first()).toBeVisible();
+      await answerSession(context, answer, 1_500);
+      await moveTo(page, mePaths.college);
+      await expect(page).toHaveURL(mePaths.college);
+      await list(page).first().click();
+      await expect.poll(() => isHeld(page)).toBe(true);
 
-        await expect(page).toHaveURL(to);
-        await expect(page.locator('h1')).toBeVisible();
-      });
-    }
+      await expect(page).toHaveURL(to);
+      await expect(page.locator('h1')).toBeVisible();
+    });
   }
 
   // The check says signed in, and then the page's own read is refused.
-  for (const [what, status, body, to] of [
-    ['접속이 끝났으면 로그인', 401, {}, /\/login/],
-    ['재동의가 필요하면 재동의', 403, { code: AUTH_RECONSENT_REQUIRED_CODE }, /\/reconsent/],
-    ['정지되었으면 이용 제한', 403, { code: AUTH_ACCOUNT_RESTRICTED_CODE }, /\/restricted/],
+  for (const [what, status, code, to] of [
+    ['접속이 끝났으면 로그인', 401, null, /\/login/],
+    ['재동의가 필요하면 재동의', 403, AUTH_RECONSENT_REQUIRED_CODE, /\/reconsent/],
+    ['정지되었으면 이용 제한', 403, AUTH_ACCOUNT_RESTRICTED_CODE, /\/restricted/],
   ] as const) {
     test(`단과대 고치기에서 읽기가 거부되고 ${what} 화면이 열린다`, async ({ page, context }) => {
       await page.goto(mePaths.hub);
@@ -190,7 +187,10 @@ test.describe('고르는 목록을 펼친 채 다른 화면으로 보내질 때'
       await context.route('**/api/users/me', async (route) => {
         await setTimeout(1_500);
         if (status === 401) await answerSession(context, { status: 'unauthenticated' });
-        await route.fulfill({ status, json: body }).catch(() => undefined);
+        // The restriction's own page asks the session again and sends a member it calls unrestricted away.
+        if (code === AUTH_ACCOUNT_RESTRICTED_CODE)
+          await answerSession(context, { ...session, restriction: { status: 'BANNED' } });
+        await route.fulfill({ status, json: code ? { code } : {} }).catch(() => undefined);
       });
       await moveTo(page, mePaths.college);
       await expect(page).toHaveURL(mePaths.college);

@@ -28,7 +28,6 @@ import {
   toLegalComparisonView,
   toLegalDocumentView,
   toLegalPageNotices,
-  toLegalVersionCounts,
   toLegalVersionRows,
 } from './legalDocumentModel';
 import {
@@ -67,12 +66,15 @@ describe('toLegalDocumentView', () => {
   );
 
   it.each(documents)(
-    'lists every heading of the %s once, in order, with a unique id (G-LU3)',
+    'lists every article of the %s once, in order, with a unique id (G-LU3)',
     (_label, document) => {
       const view = toLegalDocumentView(document);
-      const headings = document.sections.filter((section) => section.type === 'heading');
-      expect(view.toc.map(({ level, text }) => ({ level, text }))).toEqual(
-        headings.map(({ level, text }) => ({ level, text })),
+      const articles = document.sections.filter(
+        (section) => section.type === 'heading' && section.level === 2,
+      );
+      expect(articles.length).toBeGreaterThan(0);
+      expect(view.toc.map(({ text }) => text)).toEqual(
+        articles.map((heading) => 'text' in heading && heading.text),
       );
       expect(new Set(view.toc.map((item) => item.id)).size).toBe(view.toc.length);
     },
@@ -159,29 +161,33 @@ describe('the section kind sample', () => {
 });
 
 describe('versions', () => {
-  it('maps the page response to version rows with user periods and version addresses (G-LU5)', () => {
+  it('maps the page response to numbered rows with user periods and both addresses of a version (G-LU5)', () => {
     const scheduledKey = privacyScheduledPage.viewing.versionKey;
-    expect(toLegalVersionRows(PRIVACY, privacyWithScheduledPage)).toEqual([
+    const rows = toLegalVersionRows(PRIVACY, privacyWithScheduledPage);
+    expect(rows.map(({ changes: _changes, ...row }) => row)).toEqual([
       {
         versionKey: scheduledKey,
+        number: 3,
         status: 'scheduled',
         period: { from: scheduledKey, until: null },
         href: `/privacy?version=${scheduledKey}`,
-        changesHref: `/privacy?version=${scheduledKey}#legal-comparison`,
+        versionHref: `/privacy?version=${scheduledKey}`,
       },
       {
         versionKey: '2026-11-20',
+        number: 2,
         status: 'current',
         period: { from: '2026-11-20', until: privacyWithScheduledPage.viewing.appliesUntil },
         href: '/privacy',
-        changesHref: '/privacy?version=2026-11-20#legal-comparison',
+        versionHref: '/privacy?version=2026-11-20',
       },
       {
         versionKey: '2026-06-22',
+        number: 1,
         status: 'previous',
         period: { from: '2026-06-22', until: '2026-11-19' },
         href: '/privacy?version=2026-06-22',
-        changesHref: null,
+        versionHref: '/privacy?version=2026-06-22',
       },
     ]);
     expect(
@@ -189,15 +195,16 @@ describe('versions', () => {
     ).toEqual(['2026-11-20', '2026-06-22']);
   });
 
-  it('counts the version in force from the earliest, without an announced one', () => {
-    expect(toLegalVersionCounts(termsPage.versions)).toEqual({ current: 1, previous: 0 });
-    expect(toLegalVersionCounts(privacyWithScheduledPage.versions)).toEqual({
-      current: 2,
-      previous: 1,
-    });
-    expect(
-      toLegalVersionCounts(privacyPage.versions.filter(({ status }) => status !== 'current')),
-    ).toBeNull();
+  it.each([
+    ['주요 변경: 하나입니다.', ['하나입니다.'], 0],
+    ['적용일입니다. 주요 변경: 하나입니다. 둘입니다.', ['하나입니다.', '둘입니다.'], 0],
+    ['주요 변경: 하나입니다. 둘입니다. 셋입니다. 넷입니다.', ['하나입니다.', '둘입니다.'], 2],
+    ['조문 구조를 정리했습니다.', ['조문 구조를 정리했습니다.'], 0],
+  ])('lists the first two changes of %j and counts the rest', (changeSummary, shown, more) => {
+    const [first] = privacyPage.versions;
+    if (!first) throw new Error('the seed has no version');
+    const page = { ...privacyPage, versions: [{ ...first, changeSummary }] };
+    expect(toLegalVersionRows(PRIVACY, page)[0]?.changes).toEqual({ shown, more });
   });
 
   it('announces a scheduled version only on the version in force (G-LU5)', () => {

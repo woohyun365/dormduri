@@ -1,12 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi } from '@/auth/api';
-import { leaveForLanding, useAuthSession } from '@/auth/hooks';
+import { useAuthSession } from '@/auth/hooks';
 import type { NotificationFeed } from '@/notifications/feed/notificationFeed';
 import { NotificationFeedContext } from '@/notifications/NotificationFeedProvider';
 import { arrivalCopy } from '@/screens/account';
-import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import AccountArrivalPageClient from './AccountArrivalPageClient';
 
 const mockReplace = vi.fn();
@@ -34,18 +32,10 @@ vi.mock('next/image', () => ({
 
 vi.mock('@/auth/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/auth/hooks')>();
-  return { ...actual, useAuthSession: vi.fn(), leaveForLanding: vi.fn() };
+  return { ...actual, useAuthSession: vi.fn() };
 });
 
-vi.mock('@/auth/api', () => ({
-  authApi: { logout: vi.fn() },
-}));
-
 const mockSession = vi.mocked(useAuthSession);
-const mockLogout = vi.mocked(authApi.logout);
-const mockLeave = vi.mocked(leaveForLanding);
-const retry = vi.fn();
-const cancel = vi.fn();
 
 type SessionStatus = ReturnType<typeof useAuthSession>['status'];
 
@@ -54,22 +44,15 @@ function sessionIs(status: SessionStatus, { reconsentRequired = false } = {}) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: status === 'unavailable' ? 'AUTH_SESSION_UNAVAILABLE' : undefined,
     reconsentRequired,
-    retry,
-    cancel,
+    resume: vi.fn(),
+    cancel: vi.fn(),
   });
 }
 
-const logoutButton = () => screen.getByRole('button', { name: arrivalCopy.logout });
-
-// The arrival page (/account) and its part of an unconfirmed login state: the recovery screen there checks the
-// session again and never logs out.
+// The arrival page (/account), also while the login state is not confirmed yet: only an answer sends the member away.
 describe('AccountArrivalPageClient', () => {
-  beforeEach(() => {
-    sessionIs('authenticated');
-    mockLogout.mockResolvedValue({ success: true });
-  });
+  beforeEach(() => sessionIs('authenticated'));
 
   afterEach(() => {
     vi.clearAllMocks();
@@ -126,117 +109,16 @@ describe('AccountArrivalPageClient', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('an unconfirmed session shows the recovery screen, whose 다시 확인 checks again without logging out', () => {
-    sessionIs('unavailable');
-    render(<AccountArrivalPageClient />);
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: sessionRecoveryCopy.title }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: arrivalCopy.logout })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: sessionRecoveryCopy.retry }));
-
-    expect(retry).toHaveBeenCalledTimes(1);
-    expect(mockLogout).not.toHaveBeenCalled();
-  });
-
-  it('keeps the recovery screen while the session is checked again', () => {
-    sessionIs('unavailable');
+  it('stays as it is while the session is not confirmed, and sends the member nowhere', () => {
+    sessionIs('loading');
     const { rerender } = render(<AccountArrivalPageClient />);
+    const title = screen.getByRole('heading', { level: 1, name: arrivalCopy.title });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mockReplace).not.toHaveBeenCalled();
 
-    sessionIs('loading');
+    sessionIs('authenticated');
     rerender(<AccountArrivalPageClient />);
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: sessionRecoveryCopy.title }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: arrivalCopy.title })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: arrivalCopy.title })).toBe(title);
+    expect(mockReplace).not.toHaveBeenCalled();
   });
-
-  it('shows the check running after 다시 확인 and says so when it fails again', () => {
-    sessionIs('unavailable');
-    const { rerender } = render(<AccountArrivalPageClient />);
-    expect(screen.queryByText(sessionRecoveryCopy.failedAgain)).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: sessionRecoveryCopy.retry }));
-    sessionIs('loading');
-    rerender(<AccountArrivalPageClient />);
-    expect(screen.getByRole('button', { name: sessionRecoveryCopy.checking })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-
-    sessionIs('unavailable');
-    rerender(<AccountArrivalPageClient />);
-    expect(screen.getByRole('alert')).toHaveTextContent(sessionRecoveryCopy.failedAgain);
-    expect(screen.getByRole('button', { name: sessionRecoveryCopy.retry })).toBeInTheDocument();
-  });
-
-  // A late answer of the check can set the auth cookies again after the logout cleared them.
-  it('cuts a session check still running before it logs out', async () => {
-    sessionIs('loading');
-    render(<AccountArrivalPageClient />);
-
-    await act(async () => {
-      fireEvent.click(logoutButton());
-    });
-
-    expect(cancel).toHaveBeenCalledTimes(1);
-    expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
-      mockLogout.mock.invocationCallOrder[0]!,
-    );
-  });
-
-  it('logs out through the auth client and leaves for the landing page', async () => {
-    render(<AccountArrivalPageClient />);
-
-    await act(async () => {
-      fireEvent.click(logoutButton());
-    });
-
-    expect(mockLogout).toHaveBeenCalledTimes(1);
-    expect(mockLeave).toHaveBeenCalledTimes(1);
-  });
-
-  it('holds the button while logging out', async () => {
-    let finish: () => void = () => undefined;
-    mockLogout.mockReturnValue(
-      new Promise((resolve) => {
-        finish = () => resolve({ success: true });
-      }),
-    );
-    render(<AccountArrivalPageClient />);
-
-    await act(async () => {
-      fireEvent.click(logoutButton());
-    });
-    expect(logoutButton()).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText(arrivalCopy.loggingOut)).toHaveAttribute('role', 'status');
-    fireEvent.click(logoutButton());
-    expect(mockLogout).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      finish();
-    });
-    expect(mockLeave).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ['could not reach the service', () => Promise.reject(new TypeError('Failed to fetch'))],
-    ['was refused by the service', () => Promise.resolve({ success: false })],
-  ])(
-    'says so when the logout %s, stays and keeps the button for another try',
-    async (_name, answer) => {
-      mockLogout.mockImplementationOnce(answer);
-      render(<AccountArrivalPageClient />);
-
-      await act(async () => {
-        fireEvent.click(logoutButton());
-      });
-
-      expect(screen.getByRole('alert')).toHaveTextContent(arrivalCopy.logoutFailed);
-      expect(logoutButton()).not.toHaveAttribute('aria-disabled');
-      expect(mockLeave).not.toHaveBeenCalled();
-    },
-  );
 });

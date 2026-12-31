@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { MouseEvent, ReactNode } from 'react';
-import { prefersReducedMotion } from './useReducedMotion';
+import { prefersReducedMotion } from '@/screens/ui/livingPicture';
 
 // The header logo's link home. On the landing a link to `/` changes nothing, so Next neither navigates
 // nor scrolls: a plain click scrolls back to the top instead (at once under reduced motion), without a

@@ -26,7 +26,6 @@ function emailStep({ code, ...props }: Partial<Omit<EmailProps, 'code'>> & { cod
       email={email}
       onEmailChange={fn()}
       restarted={false}
-      sessionUnavailable={false}
       redirecting={false}
       onRequestCode={fn()}
       onVerifyCode={fn()}
@@ -67,11 +66,17 @@ const typed = { password, passwordConfirm: password };
 function PasswordResetPreview({
   children,
   palette,
+  complete,
 }: {
   children: ReactNode;
   palette: AuthPalette;
+  complete?: boolean;
 }) {
-  return <PasswordResetFrame palette={palette}>{children}</PasswordResetFrame>;
+  return (
+    <PasswordResetFrame palette={palette} complete={complete}>
+      {children}
+    </PasswordResetFrame>
+  );
 }
 
 const meta = {
@@ -125,7 +130,7 @@ export const EmailCodeWrong: Story = {
   name: '1 학교 이메일 · 코드 틀림',
   args: {
     children: emailStep({
-      code: { ...codeAsked, code: '123456', codeError: emailCodeCopy.codeInvalid },
+      code: { ...codeAsked, code: '', codeError: emailCodeCopy.codeInvalid },
     }),
   },
 };
@@ -141,10 +146,6 @@ export const EmailRestartedLight: Story = {
   ...EmailRestarted,
   name: '1 학교 이메일 · 인증 만료로 되돌아옴 · light',
   args: { ...EmailRestarted.args, palette: 'light' },
-};
-export const EmailSessionUnavailable: Story = {
-  name: '1 학교 이메일 · 로그인 상태 확인 실패',
-  args: { children: emailStep({ email: '', sessionUnavailable: true }) },
 };
 export const EmailRedirecting: Story = {
   name: '1 학교 이메일 · 로그인한 회원을 보내는 중',
@@ -209,7 +210,7 @@ export const NewPasswordSubmitting: Story = {
 
 export const Complete: Story = {
   name: '3 변경 완료',
-  args: { children: <PasswordResetCompleteStep /> },
+  args: { children: <PasswordResetCompleteStep />, complete: true },
 };
 export const CompleteLight: Story = {
   ...Complete,

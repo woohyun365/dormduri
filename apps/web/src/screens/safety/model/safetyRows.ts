@@ -1,6 +1,8 @@
 import type {
   EnforcementActionType,
+  EnforcementPolicyBasis,
   EnforcementReasonCategory,
+  EnforcementScope,
   MemberAppealDecision,
   MemberAppealTicketStatus,
   ReportMemberOutcome,
@@ -20,7 +22,9 @@ export type MeasureClosure = 'REVOKED' | 'REPLACED' | 'RESTORED';
 export type ReportRow = {
   readonly id: string;
   readonly targetType: ReportTargetType;
-  readonly targetLabel: string;
+  /** None when no nickname was kept, or when the member has left. */
+  readonly targetNickname: string | null;
+  readonly targetWithdrawn: boolean;
   readonly reason: ReportReason;
   readonly receivedAt: string;
   readonly stage: ReportMemberStatus;
@@ -31,7 +35,6 @@ export type MeasureRow = {
   readonly id: string;
   readonly action: EnforcementActionType;
   readonly reason: EnforcementReasonCategory;
-  readonly scopeLabel: string;
   readonly start: string;
   readonly end: string | null;
   readonly active: boolean;
@@ -93,8 +96,6 @@ export type SeasonRecords = {
   readonly key: string;
   /** The season's name; none for the records of no season (a report about an inquiry). */
   readonly label: string | null;
-  /** Whether the line starts open: the newest one does. */
-  readonly startsOpen: boolean;
   readonly reportCount: number;
   readonly measureCount: number;
   readonly records: LoadState<RecordPage> | null;
@@ -122,7 +123,6 @@ export type AppealLink = {
 
 /** One report the member made (Owner OUX-Q25). */
 export type ReportDetail = ReportRow & {
-  readonly seasonLabel: string | null;
   /** What the member wrote with it; none when they wrote nothing. */
   readonly detail: string | null;
   /** The block asked with the report: not asked, done, or not done. */
@@ -139,9 +139,10 @@ export type ReportDetail = ReportRow & {
 
 /** One measure on the member (Owner OUX-Q27). */
 export type MeasureDetail = MeasureRow & {
-  readonly seasonLabel: string | null;
-  /** The policy it rests on in short (the contract's policyBasisSummary). */
-  readonly basis: string;
+  readonly scope: EnforcementScope;
+  /** The name of the season it belongs to; none for a measure of no season. */
+  readonly season: string | null;
+  readonly basis: EnforcementPolicyBasis;
   readonly appeal: AppealLink | null;
   /** It came from the decision on an appeal, so it takes none (IE-R9). */
   readonly fromAppeal?: true;

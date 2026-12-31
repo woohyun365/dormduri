@@ -7,8 +7,8 @@ const missingPath = '/no-such-page';
 const brandName = '돔두리';
 
 test.describe('없는 주소', () => {
-  // The card offers no buttons; the logo is the way home (Owner 2026-12-12).
-  test('HTTP 404와 한국어 제목, 로고 홈 link를 보이고 검색 색인에서 뺀다', async ({ page }) => {
+  // One way on, home, as the logo is (Owner 2026-12-28).
+  test('HTTP 404와 한국어 제목, 홈으로 가는 길을 보이고 검색 색인에서 뺀다', async ({ page }) => {
     const response = await page.goto(missingPath);
 
     expect(response?.status()).toBe(404);
@@ -19,7 +19,10 @@ test.describe('없는 주소', () => {
       'href',
       '/',
     );
-    await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('link')).toHaveCount(1);
+    await expect(
+      page.getByRole('main').getByRole('link', { name: notFoundCopy.home }),
+    ).toHaveAttribute('href', '/');
     await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
   });
 });

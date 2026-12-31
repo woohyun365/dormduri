@@ -1,20 +1,24 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import '@/styles/authFont';
-import { primaryButton } from '@/screens/ui/controls';
+import { tallPrimaryButton } from '@/screens/ui/controls';
 import type { AuthPalette } from '@/screens/ui/form';
-import { FormColumn } from '@/screens/ui/frame';
-import { AccountFrame } from '../../components/AccountFrame';
+import { AccountFrame, accountForm } from '../../components/AccountFrame';
 
-// Frame K with a sample column built from the product parts: the bar on top, the card under it (frame A's),
-// the back control above the card. The account menu beside the card from lg comes with the account screens.
-function FramePreview({ palette, back }: { palette: AuthPalette; back: boolean }) {
+// The settings' frame with a sample form built from the product parts: the bar on top, the settings' menu left of the
+// page from lg, and the way up to the hub's list below lg.
+function FramePreview({ palette }: { palette: AuthPalette }) {
   return (
-    <AccountFrame palette={palette} back={back}>
-      <FormColumn title="화면 제목" description="화면을 설명하는 한 줄이에요.">
-        <button type="button" className={primaryButton}>
+    <AccountFrame
+      current="password"
+      title="화면 제목"
+      description="화면을 설명하는 한 줄이에요."
+      palette={palette}
+    >
+      <div className={accountForm}>
+        <button type="button" className={tallPrimaryButton}>
           계속하기
         </button>
-      </FormColumn>
+      </div>
     </AccountFrame>
   );
 }
@@ -28,11 +32,11 @@ const meta = {
     docs: {
       description: {
         component:
-          '계정 골격 K. 로그인 뒤 상단 막대 아래 화면 카드(골격 A의 카드, 높이 600 미만이면 카드 없음). 계정 메뉴가 있으면 1024 이상에서 카드 왼쪽에 서고 그보다 좁으면 돌아가기가 그 자리입니다. 열 안은 제품 부품으로 만든 견본입니다.',
+          '설정 화면의 틀. 1024 이상에서는 왼쪽에 설정 메뉴가 서고 메뉴와 제목의 자리가 화면마다 같습니다. 그보다 좁으면 메뉴 없이 제목 위의 경로가 설정 목록으로 갑니다. 안은 제품 부품으로 만든 견본입니다.',
       },
     },
   },
-  args: { palette: 'dark', back: false },
+  args: { palette: 'dark' },
   argTypes: { palette: { control: 'radio', options: ['auto', 'dark', 'light'] } },
 } satisfies Meta<typeof FramePreview>;
 export default meta;
@@ -41,4 +45,3 @@ type Story = StoryObj<typeof meta>;
 
 export const Dark: Story = { name: 'dark' };
 export const Light: Story = { name: 'light', args: { palette: 'light' } };
-export const Back: Story = { name: '돌아가기 · dark', args: { back: true } };

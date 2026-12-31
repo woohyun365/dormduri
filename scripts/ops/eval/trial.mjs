@@ -173,7 +173,7 @@ async function attemptInCompose(
       CONSTANT_ENV,
       JSON.stringify({ inputs: call.inputs }),
     );
-    if (applied.exitCode !== 0 || !applied.value?.tree)
+    if (applied.exitCode !== 0 || !applied.value?.tree || !applied.value.gitDir)
       return {
         ...attempt,
         status: 'invalid',
@@ -284,6 +284,8 @@ async function attemptInCompose(
         'collect',
         '--tree',
         applied.value.tree,
+        '--git-dir',
+        applied.value.gitDir,
         '--plans',
         workspaceRoot('artifacts').path,
       ),

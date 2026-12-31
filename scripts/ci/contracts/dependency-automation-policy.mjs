@@ -205,8 +205,8 @@ function validateMajorGroups(config) {
 }
 
 // Renovate turns on GitHub auto-merge (platformAutomerge) for a security, patch, minor or Docker digest update PR, and
-// GitHub merges it as soon as CI summary passes and the branch is up to date with dev: the dev ruleset requires an
-// up-to-date branch, so GitHub does not merge a branch that is behind dev. rebaseWhen is behind-base-branch because with
+// GitHub merges it as soon as CI summary passes, even when the branch is behind dev: the dev ruleset does not require an
+// up-to-date branch, and the dev push CI catches a combination that breaks. rebaseWhen is behind-base-branch because with
 // platformAutomerge the auto value no longer guarantees that Renovate rebases a branch that falls behind dev.
 function validateAutomerge(config) {
   if (config.automerge !== false) throw new TypeError('top-level automerge must stay false');

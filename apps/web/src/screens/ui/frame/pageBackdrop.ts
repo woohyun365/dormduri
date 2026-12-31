@@ -8,4 +8,4 @@
 // gives it its empty content), so it takes the root's palette (data-palette auto follows the OS setting with no
 // code), and it takes no pointer events.
 export const pageBackdrop =
-  'before:pointer-events-none before:fixed before:-inset-full before:-z-10 before:bg-layer-basement';
+  'before:pointer-events-none before:fixed before:-inset-full before:-z-10 before:bg-inherit';

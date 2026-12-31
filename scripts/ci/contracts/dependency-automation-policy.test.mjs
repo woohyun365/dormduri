@@ -198,7 +198,7 @@ test('keeps the hosted Renovate policy active on dev with base branch config mer
   }
 });
 
-test('lets GitHub auto-merge squash non-major updates only when green and up to date', () => {
+test('lets GitHub auto-merge squash non-major updates only when green', () => {
   const policy = validateHostedRenovateConfig(renovateConfig);
   const automergeRules = policy.packageRules.filter((rule) => rule.automerge === true);
 

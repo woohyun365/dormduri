@@ -11,10 +11,11 @@ export function NoticesSection() {
       id={LANDING_SURFACE_SECTION_IDS.notices}
       aria-labelledby="tabs-notices-title"
       data-reveal-section=""
+      data-film="notices"
       className={`bg-layer-inverse text-fg-on-inverse focus-on-inverse ${revealSection}`}
     >
       <div className={`${container} flex flex-col gap-10 py-section md:py-section-desktop`}>
-        <div className={`flex max-w-reading flex-col gap-4 ${soft}`}>
+        <div className={`flex max-w-180 flex-col gap-4 ${soft}`}>
           <p className="text-label font-bold">{landingCopy.noticesTitle}</p>
           <h2
             id="tabs-notices-title"

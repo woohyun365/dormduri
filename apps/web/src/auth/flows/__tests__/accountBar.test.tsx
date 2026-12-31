@@ -38,9 +38,8 @@ async function open(page: ReactElement, { reconsentRequired = false } = {}) {
     user: null,
     status: 'authenticated',
     isLoading: false,
-    code: undefined,
     reconsentRequired,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
   });
   render(<NotificationFeedContext value={load}>{page}</NotificationFeedContext>);
@@ -90,6 +89,7 @@ describe('the bar of the account pages', () => {
     await open(<AccountDeletePageClient />);
     expect(follow).toHaveBeenCalledTimes(1);
 
+    fireEvent.click(screen.getByRole('checkbox', { name: deleteCopy.agree }));
     fireEvent.change(screen.getByLabelText(deleteCopy.passwordLabel), {
       target: { value: 'sample-password' },
     });

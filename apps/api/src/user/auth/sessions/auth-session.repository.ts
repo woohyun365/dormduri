@@ -18,6 +18,7 @@ const authenticatedSessionSelect = {
   revokedAt: true,
   reconsentRequired: true,
   reconsentCheckAt: true,
+  renewalSeed: true,
   user: {
     select: {
       id: true,
@@ -46,6 +47,7 @@ const renewalSessionSelect = {
   refreshTokenHash: true,
   previousRefreshTokenHash: true,
   previousRefreshTokenValidUntil: true,
+  renewalSeed: true,
   expiresAt: true,
   revokedAt: true,
   user: {
@@ -236,6 +238,7 @@ export class AuthSessionRepository {
       nextRenewalTokenHash: string;
       nextAccessTokenHash: string;
       nextAccessTokenExpiresAt: Date;
+      renewalSeed: string;
       previousRefreshTokenValidUntil: Date;
       rememberMe: boolean;
       databaseNow: Date;
@@ -254,6 +257,7 @@ export class AuthSessionRepository {
       data: {
         previousRefreshTokenHash: input.currentRefreshTokenHash,
         previousRefreshTokenValidUntil: input.previousRefreshTokenValidUntil,
+        renewalSeed: input.renewalSeed,
         refreshTokenHash: input.nextRenewalTokenHash,
         sessionTokenHash: input.nextAccessTokenHash,
         sessionTokenExpiresAt: input.nextAccessTokenExpiresAt,
@@ -266,6 +270,54 @@ export class AuthSessionRepository {
       await this.sessionEndSignal.send(client, [input.userId]);
     }
     return rotation;
+  }
+
+  /**
+   * Gives the tokens of the latest renewal, still unused, a full access time again for a client that asks for them later
+   * (AU-R85). The tokens stay the same. Like a renewal it stores the reconsent gate as it is now.
+   */
+  async extendUnusedRenewal(
+    client: AuthSessionEndClient,
+    input: SessionReconsentGate & {
+      sessionId: string;
+      userId: string;
+      refreshTokenHash: string;
+      accessTokenExpiresAt: Date;
+      previousRefreshTokenValidUntil: Date;
+      databaseNow: Date;
+    },
+  ) {
+    const extension = await client.authSession.updateMany({
+      where: {
+        id: input.sessionId,
+        refreshTokenHash: input.refreshTokenHash,
+        renewalSeed: { not: null },
+        revokedAt: null,
+        expiresAt: { gt: input.databaseNow },
+      },
+      data: {
+        previousRefreshTokenValidUntil: input.previousRefreshTokenValidUntil,
+        sessionTokenExpiresAt: input.accessTokenExpiresAt,
+        lastUsedAt: input.databaseNow,
+        reconsentRequired: input.reconsentRequired,
+        reconsentCheckAt: input.reconsentCheckAt,
+      },
+    });
+    if (extension.count > 0 && input.reconsentRequired) {
+      await this.sessionEndSignal.send(client, [input.userId]);
+    }
+    return extension;
+  }
+
+  /**
+   * Stores that the client uses the tokens of the latest renewal: the token they replaced no longer gets them, and is
+   * taken for one of another tab for the grace from now (AU-R85). Only the first use finds a seed to clear.
+   */
+  confirmRenewal(sessionId: string, accessTokenHash: string, previousRefreshTokenValidUntil: Date) {
+    return this.prisma.authSession.updateMany({
+      where: { id: sessionId, sessionTokenHash: accessTokenHash, renewalSeed: { not: null } },
+      data: { renewalSeed: null, previousRefreshTokenValidUntil },
+    });
   }
 
   findLogoutSessionByRenewalId(sessionId: string) {

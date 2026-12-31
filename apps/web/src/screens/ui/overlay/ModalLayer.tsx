@@ -6,8 +6,13 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 // keyboard inside, makes the page behind inert, answers Esc and gives the focus back to what opened it. It is
 // rendered while open. A window that can be long (a document, a list of choices) keeps itself within the layer and
 // scrolls its own content under its title and close control; the layer scrolls only what still does not fit, such as a
-// question on a very short screen. It stands from the bottom on phones and in the middle from md; the box it holds
-// draws that. The room above it is for the press outside; a short screen gives most of it to the window.
+// question on a very short screen. It stands in the middle of the screen at every width (Owner 2026-12-29) in the box of
+// `windowBox`, whose edge shows only where forced colors take the faces away; the room around it is for the press outside,
+// and a low screen gives most of that to the window. A window to read takes the whole screen of a phone instead
+// (`fillsPhone`).
+export const windowBox =
+  'my-auto flex w-full max-w-87.5 flex-col overflow-hidden rounded-window bg-layer-floating on-floating forced-colors:border';
+
 export function ModalLayer({
   role,
   labelledBy,
@@ -15,7 +20,7 @@ export function ModalLayer({
   onDismiss,
   dismissOnOutside = false,
   initialFocusRef,
-  className = '',
+  fillsPhone = false,
   children,
 }: {
   role?: 'dialog' | 'alertdialog';
@@ -26,7 +31,8 @@ export function ModalLayer({
   dismissOnOutside?: boolean;
   /** What takes the focus on opening instead of the first control. */
   initialFocusRef?: RefObject<HTMLElement | null>;
-  className?: string;
+  /** Takes the whole screen under md: no room is left above for a press outside. */
+  fillsPhone?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -34,15 +40,21 @@ export function ModalLayer({
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;
-    const { overflow } = document.documentElement.style;
+    const page = document.documentElement.style;
+    const { overflow, scrollbarGutter } = page;
     dialog.showModal();
     initialFocusRef?.current?.focus();
-    document.documentElement.style.overflow = 'hidden';
+    page.overflow = 'hidden';
+    // The page keeps the room of its scrollbar (globals.css), where a scrollbar takes room: a window that is the whole
+    // screen would leave that strip of the page beside it. From md the page stays in view and must not move.
+    if (fillsPhone && !window.matchMedia('(min-width: 48rem)').matches)
+      page.scrollbarGutter = 'auto';
     return () => {
-      document.documentElement.style.overflow = overflow;
+      page.overflow = overflow;
+      page.scrollbarGutter = scrollbarGutter;
       dialog.close();
     };
-  }, [initialFocusRef]);
+  }, [initialFocusRef, fillsPhone]);
 
   return (
     // Keyboard has Esc for the press outside.
@@ -50,6 +62,7 @@ export function ModalLayer({
     <dialog
       ref={ref}
       role={role}
+      data-spacing="steady"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       onCancel={(event) => {
@@ -63,7 +76,7 @@ export function ModalLayer({
       onClick={(event) => {
         if (dismissOnOutside && event.target === event.currentTarget) onDismiss();
       }}
-      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 pt-16 text-fg-neutral short:pt-4 ${className}`}
+      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 text-fg-neutral ${fillsPhone ? 'md:p-gutter' : 'px-gutter-safe py-12 short:py-4 on-side:py-4 short:on-side:py-2'}`}
     >
       {children}
     </dialog>

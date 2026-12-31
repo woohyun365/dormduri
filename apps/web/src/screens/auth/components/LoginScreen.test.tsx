@@ -34,7 +34,6 @@ function props(overrides: Partial<LoginScreenProps> = {}): LoginScreenProps {
     fieldErrors: {},
     uiError: null,
     routeStatus: null,
-    sessionUnavailable: false,
     submitting: false,
     redirecting: false,
     locked: false,
@@ -55,8 +54,7 @@ const passwordField = () => screen.getByLabelText(loginCopy.passwordLabel);
 const submitButton = () => screen.getByRole('button', { name: /로그인|계정 잠금 중/ });
 
 // The login screen draws what its controller decides (src/auth/flows/login/LoginPageClient.tsx); the cases below
-// are the screen's own part of each login state (a failed login, the lock, a wait, a failure that keeps the input
-// and an unconfirmed login state).
+// are the screen's own part of each login state (a failed login, the lock, a wait, a failure that keeps the input).
 describe('LoginScreen', () => {
   it('gives the fields the attributes browsers and password managers read', () => {
     render(<LoginScreen {...props()} />);
@@ -220,28 +218,14 @@ describe('LoginScreen', () => {
     expect(submitButton()).toBeEnabled();
   });
 
-  it('an unconfirmed login state is one caution line in the form, with no retry and no logout', () => {
-    render(<LoginScreen {...props({ sessionUnavailable: true })} />);
-
-    const line = screen.getByText(loginCopy.sessionUnavailable).closest('[role="status"]');
-    expect(line).toHaveTextContent(loginCopy.sessionUnavailable);
-    expect(line?.closest('form')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /다시 확인|로그아웃/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /로그아웃/ })).toBeNull();
-    expect(emailField()).toBeEnabled();
-    expect(submitButton()).toBeEnabled();
-  });
-
   it('shows the password-reset notice in the form until a try has a result', () => {
     const routeStatus = mapLoginRouteStatus('success');
     const { rerender } = render(<LoginScreen {...props({ routeStatus })} />);
 
-    const notice = screen
-      .getByText(loginCopy.passwordResetComplete.title)
-      .closest('[role="status"]');
-    expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.title);
-    expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.description);
-    expect(notice?.closest('form')).toBeInTheDocument();
+    // That it was changed is the notice's to say (src/done); what is left to do stands here.
+    const next = screen.getByText(loginCopy.passwordResetComplete.description);
+    expect(next.closest('form')).toBeInTheDocument();
+    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
 
     rerender(
       <LoginScreen
@@ -251,7 +235,7 @@ describe('LoginScreen', () => {
         })}
       />,
     );
-    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
+    expect(screen.queryByText(loginCopy.passwordResetComplete.description)).toBeNull();
   });
 
   // The server's first HTML is this screen before any script listens to it: a submit then would be the browser's
@@ -344,7 +328,10 @@ describe('LoginScreen', () => {
       '/password-reset',
     );
     expect(screen.getByRole('link', { name: loginCopy.signup })).toHaveAttribute('href', '/signup');
-    expect(screen.getByRole('link', { name: frameCopy.home })).toHaveAttribute('href', '/');
+    // One logo on the picture's band, one over the form where the picture stands beside it; a screen shows one of them.
+    const home = screen.getAllByRole('link', { name: frameCopy.home });
+    expect(home).toHaveLength(2);
+    for (const link of home) expect(link).toHaveAttribute('href', '/');
     expect(screen.getByRole('navigation', { name: legalLinkCopy.name })).toBeInTheDocument();
     expect(container.firstElementChild).toHaveAttribute('data-palette', 'light');
     expect(container.querySelector('aside')).toHaveAttribute('data-palette', 'dark');

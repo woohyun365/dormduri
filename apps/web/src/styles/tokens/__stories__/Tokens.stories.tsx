@@ -32,11 +32,13 @@ const layerSamples: Sample[] = [
   { token: 'color-layer-basement', className: `${swatch} bg-layer-basement` },
   { token: 'color-layer-default', className: `${swatch} bg-layer-default` },
   { token: 'color-layer-floating', className: `${swatch} bg-layer-floating` },
+  { token: 'color-layer-bubble', className: `${swatch} bg-layer-bubble` },
 ];
 
 const foregroundSamples: Sample[] = [
   { token: 'color-fg-neutral', className: `${swatch} bg-fg-neutral` },
   { token: 'color-fg-muted', className: `${swatch} bg-fg-muted` },
+  { token: 'color-fg-quiet', className: `${swatch} bg-fg-quiet` },
   { token: 'color-fg-brand', className: `${swatch} bg-fg-brand` },
   { token: 'color-fg-on-brand', className: `${swatch} bg-fg-on-brand` },
 ];
@@ -91,9 +93,11 @@ const textSamples: Sample[] = [
   { token: 'text-label', className: 'text-label' },
   { token: 'text-body-sm', className: 'text-body-sm' },
   { token: 'text-body', className: 'text-body' },
+  { token: 'text-body-lg', className: 'text-body-lg' },
   { token: 'text-title-3', className: 'text-title-3 font-bold' },
   { token: 'text-title-2', className: 'text-title-2 font-bold' },
   { token: 'text-title-1', className: 'text-title-1 font-bold' },
+  { token: 'text-page', className: 'text-page font-extrabold' },
   { token: 'text-display-3', className: 'text-display-3' },
   { token: 'text-display-2', className: 'text-display-2' },
   { token: 'text-display-1', className: 'text-display-1' },
@@ -106,12 +110,18 @@ const textSamples: Sample[] = [
 const weightSamples: Sample[] = [
   { token: 'font-body · font-normal', className: 'text-body font-normal', content: typeSample },
   { token: 'font-body · font-medium', className: 'text-body font-medium', content: typeSample },
+  {
+    token: 'font-body · font-semibold',
+    className: 'text-body font-semibold',
+    content: typeSample,
+  },
   { token: 'font-body · font-bold', className: 'text-body font-bold', content: typeSample },
 ];
 
 const textColorSamples: Sample[] = [
   { token: 'fg-neutral', className: 'text-body text-fg-neutral', content: '본문 글자' },
   { token: 'fg-muted', className: 'text-body text-fg-muted', content: '보조 글자' },
+  { token: 'fg-quiet', className: 'text-body text-fg-quiet', content: '설명 글자' },
   { token: 'fg-brand', className: 'text-body text-fg-brand', content: '강조 링크' },
 ];
 
@@ -131,7 +141,9 @@ const radiusSamples: Sample[] = [
   { token: 'radius-input', className: 'size-16 rounded-input border-2 border-stroke-neutral' },
   { token: 'radius-control', className: 'size-16 rounded-control border-2 border-stroke-neutral' },
   { token: 'radius-panel', className: 'size-16 rounded-panel border-2 border-stroke-neutral' },
+  { token: 'radius-action', className: 'size-16 rounded-action border-2 border-stroke-neutral' },
   { token: 'radius-sheet', className: 'size-16 rounded-sheet border-2 border-stroke-neutral' },
+  { token: 'radius-window', className: 'size-16 rounded-window border-2 border-stroke-neutral' },
 ];
 
 const targetSamples: Sample[] = [

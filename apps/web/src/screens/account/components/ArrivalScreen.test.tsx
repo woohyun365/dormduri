@@ -19,6 +19,12 @@ vi.mock('next/image', () => ({
   }),
 }));
 
+const four = [1, 2, 3, 4].map((day) => ({
+  id: `n${day}`,
+  title: `공지 ${day}`,
+  publishedAt: `12월 ${day}일`,
+}));
+
 function CloseBand() {
   return (
     <button type="button" onClick={useFocusPageTitle()}>
@@ -27,49 +33,19 @@ function CloseBand() {
   );
 }
 
-// The arrival screen (/account): the fact that the service is being prepared and the one way out.
+// The arrival screen (/account): the fact that the service is being prepared and the notices.
 describe('ArrivalScreen', () => {
-  it('says the service is being prepared and offers logging out as its one action', () => {
-    const onLogout = vi.fn();
-    render(<ArrivalScreen logout="idle" onLogout={onLogout} />);
+  // Owner 2026-12-28: the settings are the one place to log out.
+  it('says the service is being prepared and has no button of its own', () => {
+    render(<ArrivalScreen />);
 
     expect(screen.getByRole('heading', { level: 1, name: arrivalCopy.title })).toBeInTheDocument();
     expect(screen.getByText(arrivalCopy.description)).toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      arrivalCopy.logout,
-    ]);
-    fireEvent.click(screen.getByRole('button', { name: arrivalCopy.logout }));
-    expect(onLogout).toHaveBeenCalledTimes(1);
-  });
-
-  it('takes no second press while logging out, says so and keeps the focus on the button', () => {
-    const onLogout = vi.fn();
-    const { rerender } = render(<ArrivalScreen logout="idle" onLogout={onLogout} />);
-    const button = screen.getByRole('button', { name: arrivalCopy.logout });
-    button.focus();
-
-    rerender(<ArrivalScreen logout="pending" onLogout={onLogout} />);
-
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveFocus();
-    fireEvent.click(button);
-    expect(onLogout).not.toHaveBeenCalled();
-    expect(screen.getByText(arrivalCopy.loggingOut)).toHaveAttribute('role', 'status');
-  });
-
-  it('shows a failed logout as an alert above the button, which stays on', () => {
-    render(<ArrivalScreen logout="failed" onLogout={vi.fn()} />);
-
-    expect(screen.getByRole('alert')).toHaveTextContent(arrivalCopy.logoutFailed);
-    expect(screen.getByRole('button', { name: arrivalCopy.logout })).not.toHaveAttribute(
-      'aria-disabled',
-    );
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('links home, follows the given palette and names no internal wording', () => {
-    const { container } = render(
-      <ArrivalScreen logout="idle" onLogout={vi.fn()} palette="light" />,
-    );
+    const { container } = render(<ArrivalScreen palette="light" />);
 
     expect(screen.getByRole('link', { name: frameCopy.home })).toHaveAttribute(
       'href',
@@ -79,40 +55,53 @@ describe('ArrivalScreen', () => {
     expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
 
-  // Owner 2026-12-12: the move-in picture framed on top of the card, decoration painted dark in both palettes, with
-  // the words on the card's own surface following the given palette.
-  it('frames the move-in picture over the words, dark in either palette', () => {
-    const { container } = render(
-      <ArrivalScreen logout="idle" onLogout={vi.fn()} palette="light" />,
-    );
+  // Owner 2026-12-28: the move-in picture large, with no card around it or the words, decoration painted dark in both
+  // palettes; the words follow the given palette.
+  it('draws the move-in picture beside the words, dark in either palette', () => {
+    const { container } = render(<ArrivalScreen palette="light" />);
 
-    const card = container.querySelector('main > section');
-    const frame = card?.querySelector('[data-palette="dark"]');
-    expect(frame?.querySelector('img')).toHaveAttribute('alt', '');
-    expect(frame).not.toHaveTextContent(arrivalCopy.title);
-    expect(card).not.toHaveAttribute('data-palette');
-    expect(card).toHaveTextContent(arrivalCopy.title);
+    const picture = container.querySelector('main [data-palette="dark"]');
+    expect(picture?.querySelector('img')).toHaveAttribute('alt', '');
+    // Drawn with the words, not a frame after them (fe.ds.picture-with-words).
+    expect(picture?.querySelector('img')).toHaveAttribute('decoding', 'sync');
+    expect(picture).not.toHaveTextContent(arrivalCopy.title);
+    expect(screen.getByRole('main')).toHaveTextContent(arrivalCopy.title);
   });
 
-  // Owner 2026-12-16: the card holds the notices, and the bar opens the rest; the settings hub holds the account pages.
-  it('opens the notices above the logout and the other service pages from the bar', () => {
-    const { container } = render(
-      <ArrivalScreen logout="idle" onLogout={vi.fn()} unreadCount={3} />,
-    );
+  // Owner 2026-12-28: the three newest notices, each to its own page, and the way to all of them; the bar opens the rest.
+  it('opens the three newest notices and all of them, and the other service pages from the bar', () => {
+    const { container } = render(<ArrivalScreen unreadCount={3} notices={four} />);
 
-    const main = screen.getByRole('main');
+    expect(screen.getByRole('heading', { level: 2, name: '공지' })).toBeInTheDocument();
+    const notices = screen.getByRole('main');
     expect(
-      within(main)
+      within(notices)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/notices']);
-    const notices = within(main).getByRole('link', { name: '공지' });
-    const logout = within(main).getByRole('button', { name: arrivalCopy.logout });
-    expect(notices.compareDocumentPosition(logout)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    ).toEqual(['/notices', '/notices/n1', '/notices/n2', '/notices/n3']);
+    expect(within(notices).getByRole('link', { name: arrivalCopy.allNotices })).toHaveTextContent(
+      arrivalCopy.all,
+    );
+    expect(within(notices).getByRole('link', { name: /공지 1/ })).toHaveTextContent('12월 1일');
     expect(
       [...container.querySelectorAll('header a')].map((link) => link.getAttribute('href')),
     ).toEqual([AUTH_ARRIVAL_PATH, '/notifications', '/support', '/me', '/settings']);
     expect(screen.getByRole('link', { name: '알림, 안 읽은 알림 3개' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['there is none', []],
+    ['they are read', null],
+    ['they could not be read', undefined],
+  ])('keeps only the way to all the notices while %s', (_, notices) => {
+    render(<ArrivalScreen notices={notices} />);
+
+    expect(
+      within(screen.getByRole('main'))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/notices']);
+    expect(within(screen.getByRole('main')).queryByRole('listitem')).toBeNull();
   });
 
   // The revision line of the landing above the bar when a public document has a version announced, none
@@ -127,9 +116,7 @@ describe('ArrivalScreen', () => {
       changeSummary: '변경 요약',
       consentRequired: false,
     };
-    const { rerender } = render(
-      <ArrivalScreen logout="idle" onLogout={vi.fn()} revisionNotices={[notice]} />,
-    );
+    const { rerender } = render(<ArrivalScreen revisionNotices={[notice]} />);
 
     const band = screen.getByRole('complementary', { name: revisionNoticeCopy.regionLabel });
     expect(band).toHaveTextContent(
@@ -139,7 +126,7 @@ describe('ArrivalScreen', () => {
       band.compareDocumentPosition(screen.getByRole('banner')) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    rerender(<ArrivalScreen logout="idle" onLogout={vi.fn()} revisionNotices={[]} />);
+    rerender(<ArrivalScreen revisionNotices={[]} />);
     expect(
       screen.queryByRole('complementary', { name: revisionNoticeCopy.regionLabel }),
     ).toBeNull();
@@ -148,12 +135,7 @@ describe('ArrivalScreen', () => {
   it('stands a notice band under the bar and a window over the screen', () => {
     const topNotice = vi.fn((width: string) => <p data-width={width}>점검 안내</p>);
     render(
-      <ArrivalScreen
-        logout="idle"
-        onLogout={vi.fn()}
-        topNotice={topNotice}
-        overlay={<div role="dialog" aria-label="공지" />}
-      />,
+      <ArrivalScreen topNotice={topNotice} overlay={<div role="dialog" aria-label="공지" />} />,
     );
 
     const band = screen.getByText('점검 안내');
@@ -165,7 +147,7 @@ describe('ArrivalScreen', () => {
   });
 
   it('takes the keyboard to its title when the band under the bar goes', () => {
-    render(<ArrivalScreen logout="idle" onLogout={vi.fn()} topNotice={() => <CloseBand />} />);
+    render(<ArrivalScreen topNotice={() => <CloseBand />} />);
     fireEvent.click(screen.getByRole('button', { name: '띠 닫기' }));
     expect(screen.getByRole('heading', { level: 1, name: arrivalCopy.title })).toHaveFocus();
   });

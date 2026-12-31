@@ -3,35 +3,31 @@ import { LANDING_SURFACE_SECTION_IDS } from '../../model/landingPolicyCopy';
 import { SignupLink } from '../actions';
 import { HeroAsk } from '../HeroAsk';
 import { NoticeLines } from '../NoticeLines';
-import { heroNight } from '../sceneArt';
+import { heroNight, wideNightMedia } from '../sceneArt';
 import { ScenePicture } from '../ScenePicture';
 import { container } from '../sectionStyles';
-
-// The wide cut fills every screen 3:5 and wider; upright phones get the tall cut, bottom-aligned so the
-// bears stay low. Wider than a phone, the tall cut grows to the full width and puts the desk lamps and
-// the moon right behind the copy, so tablets take the middle of the wide cut. The aspect-ratio
-// condition is not a breakpoint token (screens/README.md, lint 한계).
-const wideHeroMedia = '(min-aspect-ratio: 3/5)';
 
 // The night picture sits in the page's dark palette with a white focus ring. No season badge: the
 // landing shows no season D-day (the main page owns it).
 // Where the tall cut shows (upright phones), a 12rem bottom padding sets the copy 4rem above the
 // middle: centered, the body ran over the moon. The pause toggle under the question box makes the copy
 // 3.25rem taller, and on short phones the sign-up note then lands on the bears; the picture's base
-// scrim (ScenePicture) holds the contrast there. Upright phones also get 6rem under the copy's full
+// scrim (ScenePicture), and on the living canvas the scene's own shade, holds the contrast there. Upright phones also get 6rem under the copy's full
 // screen, so the picture runs past the first screen's bottom edge: iPhone Safari shows the page under its
 // floating toolbar and home indicator, below every viewport unit, where the next section showed as a
 // band (Owner 2026-11-04). The copy keeps its place; the picture grows a little.
+// The header lies on the picture (Header), so the copy starts below it.
 export function HeroSection() {
   return (
     <section
       id={LANDING_SURFACE_SECTION_IDS.hero}
+      data-film="hero"
       aria-labelledby="tabs-hero-title"
-      className="relative isolate overflow-hidden bg-layer-basement text-fg-neutral focus-on-media [@media(max-aspect-ratio:3/5)]:pb-24"
+      className="relative isolate overflow-hidden bg-layer-basement film-give-way living:bg-transparent text-fg-neutral focus-on-media [@media(max-aspect-ratio:3/5)]:pb-24"
     >
-      <ScenePicture art={heroNight} media={wideHeroMedia} hero />
+      <ScenePicture art={heroNight} media={wideNightMedia} scene="night" hero />
       <div
-        className={`${container} flex min-h-svh flex-col items-center justify-center gap-6 py-16 text-center [@media(max-aspect-ratio:3/5)]:pb-48`}
+        className={`${container} flex min-h-svh flex-col items-center justify-center gap-6 pt-24 pb-16 text-center [@media(max-aspect-ratio:3/5)]:pb-48`}
       >
         <h1
           id="tabs-hero-title"
@@ -50,7 +46,7 @@ export function HeroSection() {
             </span>
           </span>
         </h1>
-        <p className="max-w-reading text-body-sm text-fg-muted break-keep text-pretty">
+        <p className="max-w-180 text-body-sm text-fg-muted break-keep text-balance">
           {landingCopy.body}
         </p>
         {/* The question box, the sign-up action and the notices rise together, so nothing overlaps. */}

@@ -15,7 +15,10 @@ import {
   heroAsk,
   landingCopy,
   landingSectionIds,
+  roomCopy,
 } from './model/landingCopy';
+import { exampleScreens } from './model/exampleScreens';
+import { roomHabits } from './model/roomHabits';
 import { LANDING_POLICY_COPY, LANDING_SURFACE_SECTION_IDS } from './model/landingPolicyCopy';
 
 type ImageSource = string | { src: string };
@@ -250,6 +253,31 @@ describe('LandingScreen', () => {
     );
   });
 
+  it('draws every screen of the service as an example, read out in one sentence', () => {
+    render(<LandingScreen />);
+
+    for (const { label } of Object.values(exampleScreens)) {
+      const drawing = screen.getByRole('img', { name: label });
+      expect(label).toContain(landingCopy.exampleTag);
+      // The word is only said, not shown.
+      const frame = drawing.closest('figure') ?? drawing.parentElement!;
+      expect(within(frame).queryByText(landingCopy.exampleTag)).toBeNull();
+      // A drawing has nothing to press or to jump to.
+      expect(drawing.querySelector('a, button, input, h1, h2, h3, h4')).toBeNull();
+      expect(drawing.textContent).not.toBe('');
+    }
+  });
+
+  it('links the notices, which open without a login, at the foot of the page', () => {
+    render(<LandingScreen />);
+
+    expect(
+      within(pageLandmark('contentinfo')).getByRole('link', {
+        name: landingCopy.footer.noticesLabel,
+      }),
+    ).toHaveAttribute('href', '/notices');
+  });
+
   it('brings a 무엇이 다른가요 window to the front only with its switch, not by hover or a tap on it', () => {
     render(<LandingScreen />);
 
@@ -275,6 +303,42 @@ describe('LandingScreen', () => {
     fireEvent.click(postSwitch);
     expect(postSwitch).toHaveAttribute('aria-pressed', 'true');
     expect(postWindow).not.toHaveAttribute('data-back');
+  });
+
+  it('changes the two answers over the room with the habit the visitor picks, and says them', () => {
+    render(<LandingScreen />);
+
+    const habits = screen.getByRole('group', { name: roomCopy.pickLabel });
+    const room = habits.closest('section')!;
+    // The answers are examples and said to be.
+    const answers = within(room).getByRole('group', { name: landingCopy.exampleTag });
+    // What the room shows by itself is not spoken.
+    const said = within(room).getByRole('status');
+    expect(said).toBeEmptyDOMElement();
+    for (const habit of roomHabits) {
+      const button = within(habits).getByRole('button', { name: habit.label });
+      fireEvent.click(button);
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+      expect(within(habits).getAllByRole('button', { pressed: true })).toHaveLength(1);
+      expect(answers).toHaveTextContent(
+        `${roomCopy.mine} ${habit.mine}${roomCopy.theirs} ${habit.theirs}`,
+      );
+      // Each answer with whose it is.
+      expect(said).toHaveTextContent(
+        `${roomCopy.mine} ${habit.mine} ${roomCopy.theirs} ${habit.theirs}`,
+      );
+    }
+  });
+
+  // That it stops them is in components/film/landingFilm.test.tsx.
+  it('has the one pause switch in the hero and in the room', () => {
+    render(<LandingScreen />);
+
+    const pauses = screen.getAllByRole('button', { name: landingCopy.pauseLabel });
+    expect(pauses).toHaveLength(2);
+    fireEvent.click(pauses[1]!);
+    expect(screen.queryByRole('button', { name: landingCopy.pauseLabel })).toBeNull();
+    expect(screen.getAllByRole('button', { name: landingCopy.playLabel })).toHaveLength(2);
   });
 
   it('calls no runtime API and shows no internal wording', () => {

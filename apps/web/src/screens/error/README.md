@@ -16,18 +16,18 @@
 
 ## 화면
 
-- 404와 같은 꼴입니다(Owner 2026-12-12 예외 화면 요청 "Arrival 처럼 더 디자인을 다듬기를 원해", 도착 화면과 같은 구조·그림). 위에 로고
-  막대(`@/screens/ui/frame/LogoBar`), 가운데 그림 카드(`@/screens/ui/frame/PictureCard`)의 액자에 입주 날 새벽 그림을, 그 아래 카드
-  면에 제목, 두 줄 안내, 새로고침 단추를 둡니다. 페이지와 카드는 OS 색 설정을 따르고 그림 액자만 두 판 모두 dark이며 글꼴은 본문
+- 없는 주소의 화면과 같은 모양입니다(Owner 2026-12-30, 2026-12-12의 그림 카드를 바꿈). 위에 로고
+  막대(`@/screens/ui/frame/LogoBar`), 그 아래 카드 없는 큰 그림(`@/screens/ui/frame/PictureStage`)에 입주 날 새벽 그림을
+  두고, 제목, 한 줄 안내, 새로고침 단추가 이어집니다. 세로 자리도 그 부품이 정합니다. 페이지는 OS 색 설정을 따르고 그림 자리만 두 판 모두 dark이며 글꼴은 본문
   글꼴입니다.
 - root는 404와 같이 [화면 root와 큰 창](../README.md#화면-root와-큰-창)을 따릅니다. 높이는 `min-h-svh`이고, page 밖은 root의
   `::before` 고정 층(`@/screens/ui/frame/pageBackdrop`)이 root 배경으로 칠합니다. 모든 page와 함께 내려받는 code를 늘리지 않게
   `DocumentBackground`를 쓰지 않습니다.
-- 새로고침 단추는 돌아가는 화살표 아이콘을 앞에 둔 brand 채움 알약 모양입니다(Owner 2026-12-12 "단순 border-radius 버튼말고", 후보 셋
-  가운데 "B 알약 채움"). 누르면 아이콘이 돕니다(움직임 줄이기 설정이면 돌지 않음). 회전 시간이 token 밖인 이유는
+- 새로고침 단추는 돌아가는 화살표 아이콘을 앞에 둔 `pictureStageAction`입니다(Owner 2026-12-30, 2026-12-12의 알약 모양을 바꿈). 누르면
+  아이콘이 돕니다(움직임 줄이기 설정이면 돌지 않음). 회전 시간이 token 밖인 이유는
   [Motion 문서](../../styles/tokens/__stories__/Motion.mdx)에 있습니다.
-- 문구는 `model/errorCopy.ts` 상수이고 해요체입니다. 두 화면은 제목만 다르고 안내는 문장마다 줄을 바꾼 같은 두 줄입니다(Owner
-  2026-12-12: 입력한 내용·오류 정보를 보이지 않는다는 문장은 빼기로).
+- 문구는 `model/errorCopy.ts` 상수이고 해요체입니다. 두 화면은 제목만 다르고 안내는 같은 한 줄입니다(Owner 2026-12-30.
+  입력한 내용·오류 정보를 보이지 않는다는 문장은 Owner 2026-12-12에 뺐습니다).
 - 서비스 오류는 root layout 대신 보이고 그 style을 받지 않으므로(Next.js `global-error`) route 파일이 global CSS와 글꼴 변수를
   직접 불러옵니다.
 
@@ -35,12 +35,13 @@
 
 오류 화면은 error boundary라 client component이고, 두 route 파일의 code가 저마다 이 화면을 담아 모든 page의 첫 방문과 함께
 내려받습니다. 그래서 `next/link`와 `next/image`(`getImageProps` 포함)를 import하지 않습니다(route test가 지킴). frame 부품은
-`next/link`가 든 frame 공개 entry 대신 파일 경로로 import하고, 로고의 홈 link는 일반 `<a>`, 로고(`BrandLogoDrawing`)와 카드 그림은
-이미지 파일 주소를 그대로 넘깁니다. 그림 변환 server에 기대지 않으므로 서비스가 흔들릴 때도 그림이 나옵니다. 404는 server에서 그리므로
+`next/link`가 든 frame 공개 entry 대신 파일 경로로 import하고, 로고의 홈 link는 일반 `<a>`이고, 그림은
+이미지 파일 주소를 그대로 넘깁니다. 로고의 곰은 전역 style 안에 있어 따로 받지 않습니다. 그림 변환 server에 기대지 않으므로 서비스가 흔들릴 때도 그림이 나옵니다. 404는 server에서 그리므로
 `getImageProps`를 씁니다.
 
-2026-12-12 측정(gzip, 랜딩 첫 방문 script, 이 화면을 두기 전과 비교): `getImageProps`로 그리면 +12.6KB, 파일 주소로 그리면 +5.0KB. 이
-화면에 부품을 더하려면 모든 page의 내려받는 양을 먼저 잽니다.
+2026-12-12 측정(gzip, 랜딩 첫 방문 script, 이 화면을 두기 전과 비교): `getImageProps`로 그리면 +12.6KB, 파일 주소로 그리면 +5.0KB.
+그림 카드를 큰 그림으로 바꾼 앞뒤(2026-12-31, gzip, 없는 주소의 첫 방문): script +80B, style +7B. 이 화면에 부품을 더하려면 모든 page의
+내려받는 양을 먼저 잽니다.
 
 ## 검사
 
@@ -50,4 +51,4 @@
   서비스 오류 문서는 global CSS·글꼴을 직접 불러오고, 두 파일이 닿는 module에 `next/link`·`next/image`가 없음), [`src/app/error-boundaries.test.tsx`](../../app/error-boundaries.test.tsx)(오류
   정보를 보이지 않음, 두 화면 모두 새로고침 기록 뒤 page를 다시 받음).
 - Storybook `Exception/Page/Route Error`·`Exception/Page/Service Error`(dark·light·auto): 렌더·axe, page 밖 배경 층의 계산 style
-  (`apps/web/e2e/storybook/exception.storybook.ts`, dark·light).
+  (`apps/web/e2e/storybook/exception.storybook.ts`, dark·light), 다섯 창 크기에서 그림과 글의 세로 자리(같은 파일, light).

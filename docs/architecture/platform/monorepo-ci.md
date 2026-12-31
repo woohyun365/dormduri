@@ -2,7 +2,7 @@
 
 ## 책임
 
-돔두리의 pull request와 `main`·`dev` push 검증은 `.github/workflows/ci.yml`이 진입점이다. `Plan CI rows` job이 비교 범위의 Nx task 단위 affected로 CI target을 고르고 행으로 묶어, 실행 자원 profile(static·db·browser·container·governance) matrix job 다섯이 그 행을 돌린다. `dev` push는 PR 선택과 별개로 모든 행을 돌리는 안전망이다: `dev`는 active ruleset이 PR-only integration과 green `CI summary`를 요구하지만, task 단위 선택이 target inputs 선언에 기대므로 merge된 tree 전체를 한 번 더 돌려 선택 누락을 찾는다. Pull request에서는 plan과 무관하게 `Lifecycle gate`도 실행하고, 항상 존재하는 `CI summary` job에서 plan 결과, profile별 행 수와 job 결과, `Lifecycle gate`의 성공 여부를 fail-closed로 판정한다.
+돔두리의 pull request와 `main`·`dev` push 검증은 `.github/workflows/ci.yml`이 진입점이다. `Plan CI rows` job이 비교 범위의 Nx task 단위 affected로 CI target을 고르고 행으로 묶어, 실행 자원 profile(static·db·browser·container·governance) matrix job 다섯이 그 행을 돌린다. `dev` push는 PR 선택과 별개로 모든 행을 돌리는 안전망이다: `dev`는 active ruleset이 PR-only integration과 green `CI summary`를 요구하지만, task 단위 선택이 target inputs 선언에 기대므로 merge된 tree 전체를 한 번 더 돌려 선택 누락과 두 PR이 합쳐져 깨지는 조합을 찾는다. Pull request에서는 plan과 무관하게 `Lifecycle gate`도 실행하고, 항상 존재하는 `CI summary` job에서 plan 결과, profile별 행 수와 job 결과, `Lifecycle gate`의 성공 여부를 fail-closed로 판정한다.
 
 이 문서의 CI workflow는 production deploy 권한을 갖지 않는다(`PRS-R47`). CD는 서비스마다 별도 workflow다. Web 단계는
 `.github/workflows/web-cd.yml`, API 단계는 `.github/workflows/api-cd.yml`, 백오피스 단계는 `.github/workflows/backoffice-cd.yml`이고,
@@ -33,7 +33,7 @@ repository를 분리하지 않고, 변경 surface 분류·준비 작업 재사�
 만들고, 모든 project의 CI target(`ci:*`)이 읽는 파일을 `inputs`로 선언한다(project 밖 파일은 `{workspaceRoot}` 항목과 named
 input). Plan job은 `nx affected -t <CI target> --explain`(task 단위, Nx 24 기본값)으로 바뀐 경로가 input에 걸린 task만 고르고,
 project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로 그 행의 affected target만 돌린다. 긴 target은 shard
-행으로 나눈다(API integration 2, Web unit 행 분리). Lockfile은 target의 `externalDependencies` 선언으로 바뀐 package를 쓰는 task만
+행으로 나누고(Web 화면 검사 3, API integration 3) Web unit test는 행을 따로 둔다. Lockfile은 target의 `externalDependencies` 선언으로 바뀐 package를 쓰는 task만
 고르고, 다른 app의 외부 package 판에 기대는 `type:e2e` project는 project 단위 affected(`nx show projects --affected`)로 더
 고른다. 어느 CI target input에도 없는 경로, Nx 실패와 비교 실패는 모든 행이다(fail-open). 행 target은 Nx task로 Nx cache 없이
 돈다.
@@ -59,8 +59,8 @@ project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로
 ```text
 plan               # root 설치 뒤 nx affected -t <CI target> --explain → profile별 행 JSON(dev push는 모든 행)
   ├─ static        # 서비스 없음: web-unit, infra-tests, (선택된 target에 따라) shared·web 등
-  ├─ db            # PostgreSQL: api, api-integration-1-of-2, api-integration-2-of-2, backoffice-api, shared(database)
-  ├─ browser       # PostgreSQL + Playwright headless shell: web, backoffice-web, e2e
+  ├─ db            # PostgreSQL: api, api-integration-1-of-3 ~ 3-of-3, backoffice-api, shared(database)
+  ├─ browser       # PostgreSQL + Playwright headless shell: web, web-storybook-1-of-3 ~ 3-of-3, backoffice-web, e2e
   ├─ container     # docker: infra-checks(container config 검사)
   └─ governance    # 도구 test·formatting: repo-policy, repo-tools, agent-workflow(PR은 pnpm·설치 없이 하위 선택, dev push는 설치·index)
 lifecycle-gate     # 모든 pull request(plan과 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
@@ -95,7 +95,9 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   맡김). PR은 비교 base(merge-base) commit의 `dev` push run이 올린 index artifact(`evidence-selector-index-<sha>`)를 행의 job
   token(governance job의 `actions: read`, `GH_TOKEN`은 이 행만)으로 받아, 읽기 trace가 닫혔고 base에서 exit 0이며 바뀐 경로가
   R1~R3(바뀐 test, 바뀐 경로 읽기(복사한 디렉터리 아래 경로 포함),
-  경로가 더해지거나 빠진 디렉터리 나열)로 닿지 않는 test만 뺀다. `node_modules/` 아래를 읽은 test는 `pnpm-lock.yaml`·
+  바로 아래 항목이 새로 생기거나 사라진 디렉터리 나열)로 닿지 않는 test만 뺀다. 새로 생긴 항목은 head에서 그 아래 파일이 모두 이번에
+  더해진 것이고, 사라진 항목은 head에서 그 아래 파일이 없는 것이다. 재귀로 나열한 디렉터리와 재귀 표시가 없는 index의 나열은 그 아래
+  어디든 경로가 더해지거나 빠지면 닿은 것으로 본다. `node_modules/` 아래를 읽은 test는 `pnpm-lock.yaml`·
   `pnpm-workspace.yaml`·어느 위치의 `package.json`이 바뀐 PR에서 돈다. Index를 받지 못하거나, 행의 Node.js 판이 index와 다르거나,
   선택 장치 경로(선택기·trace와 그 import, suite 실행기, CI plan·행 실행기와 그 import, agent target, `nx.json`, 이 workflow,
   `.github/actions/**`, root `package.json`)가 바뀌면 suite 전체를 돈다. 뺀 test와 이유는 행 step summary에 적는다. 이 제외는 base
@@ -104,8 +106,8 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   index를 만들어 artifact로 올리고(보존 30일, 같은 run의 재실행은 덮어씀), agent workflow test가 하나라도 실패하면 행 실패다.
   Trace 아래 실패한 repository policy test는 summary에만 적고 이 행을 실패시키지 않는다(그 suite 행이 trace 없이 돌아 판정). 같은 행은 push 범위(`before`..`after`)에 PR 하위 선택을 `before` commit index로 적용해 실패한 agent workflow test
   가운데 그 선택 밖인 것을 놓침으로 summary에 적고, `before` index가 없으면 대조하지 않았다고 적는다. 놓침이 나오면 선택 상수
-  `CI_SELECTION`을 `full`로 바꾸는 한 줄이 되돌림이다. Local 리뷰 runner도 같은 artifact를 `evidence-selector.mjs fetch`로 받아 run
-  plan에 쓴다([Claude same-host review](../../development/agent-workflows/adapters/claude-same-host-review.md)).
+  `CI_SELECTION`을 `full`로 바꾸는 한 줄이 되돌림이다. Agent 표면을 바꾼 PR의 local 리뷰 runner도 같은 artifact를
+  `evidence-selector.mjs fetch`로 받아 run plan에 쓴다([Claude same-host review](../../development/agent-workflows/adapters/claude-same-host-review.md)).
 - `Lifecycle gate`는 `pull_request` event 조건으로만 실행되고 `CI summary`도 같은 조건으로 선택 여부를 정한다. Job은 실행 시점의
   PR 본문을 REST API로 읽고(`pull-requests: read`는 이 job에만), event의 base·head merge-base부터 head까지의 diff에 정책 우선
   검사와 영역 기준 존재 검사, 경고만 내는 리뷰 snapshot 검사를 적용한다. 본문 API·경로 표 JSON·merge-base 오류와, 제품 경로를
@@ -159,7 +161,7 @@ Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared bui
 | Storybook static   | `pnpm web:storybook:build`            | Storybook 변경일 때 `ci:storybook:build` |
 
 API Integration의 local/full command는 suite별 UUID PostgreSQL schema와 fork process isolation을 전제로 worker 2를
-사용한다. Hosted CI는 두 runner가 각각 독립 PostgreSQL service와 Vitest shard 하나를 소유한다. API E2E는 `api` 행(`ci:test:e2e`)에서
+사용한다. Hosted CI는 세 runner가 각각 독립 PostgreSQL service와 Vitest shard 하나를 소유한다. API E2E는 `api` 행(`ci:test:e2e`)에서
 worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니라 local/staging rehearsal이 소유한다.
 
 ## Build와 cache 경계
@@ -207,8 +209,8 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   7일 미접근 삭제("GitHub will remove any cache entries that have not been accessed in over 7 days.")가 지운다. 선택 규칙은
   `scripts/ci/performance/github-actions-cache-prune.mjs`와 그 test가 고정한다.
 - Playwright browser binary는 cache하지 않는다("Caching browser binaries is not recommended, since the amount of time it
-  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web·백오피스
-  Web·`e2e`)은 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
+  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web·Web 화면
+  검사·백오피스 Web·`e2e`)은 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
   `channel`이 없고 쓰는 `Desktop Chrome`·`Pixel 5` descriptor도 두지 않아 test가 headless shell로 돌기 때문이다("If you are
   only running tests in headless shell (i.e. the `channel` option is **not** specified)", "you can avoid downloading the
   full Chromium browser by passing `--only-shell` during installation."). `--with-deps`의 OS 의존 설치는 그대로이고, 설치
@@ -279,10 +281,14 @@ Web unit은 current Web job에서 가장 긴 독립 cohort였고 production buil
 evidence에서 unit만 별도 runner로 이동했을 때 workflow wall은 460s에서 286s로 줄었고 raw compute와 rounded billing은
 bounded하게 증가했다. 상세 수치는 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이 소유한다.
 
-Static, build, Storybook, browser는 `web` 행에 남는다. Static/build/browser를 더 나누는 구조, Web Node/jsdom project별
-shard, `api` 행의 추가 split, 별도 nested summary runner는 duplicated install과 job rounding 대비 추가 acceptance 근거가
-없어 채택하지 않는다. `CI summary`가 plan 결과와 profile job 결과·행 수로 행의 failure나 cancellation을 fail-closed하게
-판정한다.
+Static, build, Storybook build, browser는 `web` 행에 남는다. Storybook 화면 검사는 `web` 행의 나머지를 모두 합친 것보다 오래 걸려
+행 셋으로 나누고, 행마다 runner 하나에서 Playwright worker 둘로 돌린다. 화면 검사 행은 `web` 행을 기다리지 않으려고 Storybook을
+저마다 먼저 build한다. API integration도 행 셋이다. 두 가지를 함께 나눈 까닭과 전후 측정은
+[PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)가 소유한다. 나눈 뒤 PR CI의 끝을 정하는 행은
+`e2e`(Cross-app e2e)와 `backoffice-web`이고, `e2e` 행을 둘로 나누는 안이 다음 후보다. Static/build/browser를 더 나누는 구조, Web
+Node/jsdom project별 shard, `api` 행(unit·E2E·stress·build)의 추가 split, 별도 nested summary runner는 duplicated install과 job
+rounding 대비 추가 acceptance 근거가 없어 채택하지 않는다. `CI summary`가 plan 결과와 profile job 결과·행 수로 행의 failure나
+cancellation을 fail-closed하게 판정한다.
 
 ## API integration database 경계
 
@@ -291,17 +297,17 @@ Integration spec은 UUID가 포함된 disposable schema를 생성하고 migratio
 정리한다. Local/full command는 이 process isolation을 이용해 worker 2를 사용한다.
 
 Hosted runner에서는 같은 job의 worker 2가 CPU와 PostgreSQL resource를 공유해 frozen p50 대비 목표 개선율을 충족하지
-못했다. CI는 Vitest `1/2`, `2/2` shard를 별도 runner와 PostgreSQL service에 배치하고 각 shard 내부를 worker 1로
+못했다. CI는 Vitest `1/3`, `2/3`, `3/3` shard를 별도 runner와 PostgreSQL service에 배치하고 각 shard 내부를 worker 1로
 유지한다. Vitest 기본 shard는 파일 경로 hash 순으로 파일 수만 나눠 실행 시간과 무관하므로("Vitest splits your test files, not
-your test cases, into shards."), 두 shard는 CI shard job log의 파일별 시간 중앙값 표
+your test cases, into shards."), 세 shard는 CI shard job log의 파일별 시간 중앙값 표
 (`apps/api/test/setup/integration-shard-durations.json`)로 가장 긴 파일부터 합이 작은 shard에 나눈다(`sequence.sequencer`,
 파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 표에만 남은 지운 spec은 sequencer test가 거부한다.
-Current inventory 33 files / 266 tests는 local shard 기준 14 files / 94 tests와 19 files / 172 tests로 정확히 합쳐진다.
-E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 두 shard 행과 `api` 행이 든 db profile job 결과를
+2026-12-27 inventory 87 files / 888 tests는 27 files / 283 tests, 29 files / 297 tests, 31 files / 308 tests로 정확히 합쳐진다.
+E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 세 shard 행과 `api` 행이 든 db profile job 결과를
 fail-closed로 판정한다.
 
-두 hosted 반복에서 느린 shard도 frozen integration p50 대비 acceptance를 넘었고 full-run job rounding 환산은 기존
-baseline의 20% 증가 상한 안에 남았다. API-only run은 15-minute advisory를 초과하므로 duplicated install/prepare와 artifact
+처음 둘로 나눌 때 두 hosted 반복에서 느린 shard도 frozen integration p50 대비 acceptance를 넘었고 full-run job rounding 환산은
+그때 baseline의 20% 증가 상한 안에 남았다. API-only run은 15-minute advisory를 초과하므로 duplicated install/prepare와 artifact
 reuse는 후속 DAG 최적화 대상이다. Timing과 cost 수치는
 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이 소유한다.
 
@@ -325,7 +331,8 @@ hash, event, change surface가 다른 표본을 하나의 cohort로 합치지 �
 - browser-install(browser profile 행)
 - 행의 target마다 그 target 이름(`scripts/ci/lanes/ci-targets.mjs` 표. 예: API 행은 `ci:lint`·`ci:typecheck`·`ci:test:unit`·
   `ci:test:e2e`·`ci:test:stress`·`ci:build`·`ci:schema-diff`·`ci:compose`, API integration shard 행은
-  `ci:test:integration:shard`). 행 밖 의존을 따로 돌린 단계는 그 task 이름(예: 백오피스 Web 행의 `backoffice-api:ci:build`)
+  `ci:test:integration:shard`, Web 화면 검사 shard 행은 `ci:storybook:visual:shard`이고 이 시간에는 그 행이 먼저 만드는
+  Storybook build도 든다). 행 밖 의존을 따로 돌린 단계는 그 task 이름(예: 백오피스 Web 행의 `backoffice-api:ci:build`)
 
 각 행의 timing 절은 전체 시간과 pnpm store 복원 여부를 남기고, Web 행은 Next build cache 복원 여부(`next_build_cache_hit`)도
 남긴다.
@@ -389,9 +396,9 @@ Docs-only wall(3m)과 Docs/config/tooling 분(6분)은 바꾼 경로가 모두 `
 이 값을 넘을 수 있고, 그 PR은 위 Agent workflow 값으로 판정한다.
 
 Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 행·profile 구조의
-상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 52분이다(옛 lane 구조에서 모든 lane을 돈 PR 표본 넷의 중앙값 48의 +10%, 설계 목표는
-48 이하). `dev` push 전체 실행의 job 분은 PR run 상한과 따로 적는다. 표본과 산출 근거는 `docs/evidence/ci/`에
-유지한다.
+상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 125분이다. 화면 검사와 API 통합 test를 셋씩 나눈 뒤 같은 commit에서 모든
+행이 성공한 세 번의 중앙값 114분의 +10%이고, 표본은 [PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)에 있다.
+`dev` push 전체 실행의 job 분은 PR run 상한과 따로 적는다. 표본과 산출 근거는 `docs/evidence/ci/`에 유지한다.
 
 비용 budget은 초기에는 advisory다. 지금 저장소는 public이라 표준 GitHub-hosted runner 사용은 무료다. PR별 list-price
 estimate는 private 전환 뒤 비용을 미리 보는 값이고, 표준 Linux 2-core `$0.006/min`·1-core `$0.002/min`(2026-11-01 공식 문서
@@ -410,8 +417,9 @@ list-price estimate와 account-level discount/net은 서로 다른 책임이므�
 - `pnpm github:account:evidence`는 billing token을 daily gh와 분리하고 account usage·repository resource의 sanitized
   snapshot만 `.artifacts/tools/github/`에 기록한다. 지금 유효한 billing token이 없어 쓸 때 새로 만든다
   ([GitHub authentication and operator access](../../development/github/authentication-and-operator-access.md#billing과-임시-권한)).
-- Concurrent contributor, stale-base failure, p95 budget 초과, cache 80% 이상 churn, test inventory drift 또는 default-branch
-  검증 공백, `dev` 전체 실행의 누락 행이 관측되면 target inputs·ruleset·job graph를 재검토한다.
+- Concurrent contributor, p95 budget 초과, cache 80% 이상 churn, test inventory drift 또는 default-branch
+  검증 공백, `dev` 전체 실행의 누락 행이 관측되면 target inputs·ruleset·job graph를 재검토한다. 두 PR이 합쳐져 `dev`가 깨진
+  실패는 작은 수정 PR로 고치고, strict up-to-date를 다시 켜는 자동 조건으로 삼지 않는다.
 - Repository 분리는 독립 release/data/ownership boundary가 실제로 생겼을 때, Turborepo/remote cache는 native 개선 후에도
   대표 narrow PR에서 비용을 포함한 추가 이득이 남을 때만 재검토한다.
 
@@ -420,16 +428,18 @@ list-price estimate와 account-level discount/net은 서로 다른 책임이므�
 Profile job은 plan에 따라 `skipped`되거나 matrix 행 이름이 PR마다 달라지므로 개별 job이 아니라 `CI summary` 하나를 required
 check로 사용한다.
 
-- `dev-integration-gate`: exact `dev`, PR 필수, conversation resolution, linear history, squash only, `CI summary`와 strict
-  up-to-date, force push/deletion 차단.
+- `dev-integration-gate`: exact `dev`, PR 필수, conversation resolution, linear history, squash only, `CI summary`, force
+  push/deletion 차단.
 - `main-release-gate`: default `main`, PR 필수, conversation resolution, merge commit only, `CI summary`, force push/deletion
   차단.
-- Strict up-to-date는 `dev`에서만 켠다. `dev`는 Renovate 자동 merge와 사람 PR로 자주 움직이고(Renovate 자동 merge 설정을 `main`에
-  올린 뒤 약 2.1일 동안 34번), PR CI가 검사한 base와 merge 시점의 `dev`가 달라지는 일이 잦다. Strict는 그런 PR의 merge를 막고 Update branch 뒤
-  `CI summary`를 다시 요구한다. Renovate PR의 GitHub 자동 merge(`platformAutomerge`)가 뒤처진 branch를 merge하지 않는 것도
-  이 strict에 기댄다([자동 merge 경계](./dependency-automation.md#자동-merge-경계)). 사람 PR의 추가 CI 수는 이전의 수동 확인 절차와 같다. `dev` push 전체 실행은 merge 전 판정을
-  대신하지 않는다: merge 뒤에야 깨진 조합을 알기 때문이다. 그 실행은 task 단위 선택의 누락을 찾는 안전망이고,
-  strict up-to-date가 merge 전 판정을 맡는다. 근거와 수치는
+- Strict up-to-date는 `dev`와 `main` 모두 끈다. `dev`에서는 2026-11-01에 켰다가 2026-12-27에 껐다(Owner). `dev`는 Renovate 자동
+  merge와 사람 PR로 자주 움직여, 켜 두면 PR이 merge를 기다리는 동안 `dev`를 받고 CI를 다시 돌리는 일이 잦다. 끄기 전 한 주에 그런 PR
+  CI가 103번 돌았지만 두 PR이 합쳐져 깨진 것을 잡은 일은 0건이었다. 끈 뒤에는 PR CI가 검사한 base와 merge 시점의 `dev`가 다른 조합을
+  merge 전에 required check로 막지 않는다. 사람 PR은 merge 직전에 PR head 뒤로 `dev`에 들어온 commit을 보고 겹칠 때만 `dev`를
+  받는다([PR과 merge](../../development/github/branch-and-pr-strategy.md#pr과-merge) 7). Renovate PR의 GitHub 자동
+  merge(`platformAutomerge`)는 뒤처진 branch도 merge한다([자동 merge 경계](./dependency-automation.md#자동-merge-경계)). 남는 조합 실패는
+  `dev` push 전체 실행이 merge 뒤에 찾고, 작은 수정 PR로 고친다([`dev` push CI
+  실패](../../development/github/branch-and-pr-strategy.md#dev-push-ci-실패)). 근거와 수치는
   [`dev` up-to-date gate evidence](../../evidence/ci/dev-up-to-date-gate-evidence.md)가 소유한다. `main`은 `dev`→`main` 승격
   PR만 받으므로 끈다.
 

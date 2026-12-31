@@ -1,26 +1,16 @@
-import {
-  Bell,
-  ChevronRight,
-  CircleHelp,
-  FileText,
-  Megaphone,
-  ScrollText,
-  UserX,
-  type LucideIcon,
-} from 'lucide-react';
+import { FileText, UserX, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { tallQuietButton } from '@/screens/ui/controls';
 import { Bar, LoadStatus, Skeleton, Spot, useFirstReading, WordsBar } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
-import { ItemList, ItemRow } from '@/screens/ui/list';
-import { activityCopy } from '@/screens/ui/model/activityCopy';
+import { PlainList, PlainRow } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, serviceRoute } from '@/screens/ui/nav';
-import { meSections, openMeRows, type MeRowKey } from '../model/meRows';
+import { meRows, type MeRow } from '../model/meRows';
 import { meCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
-import { SettingsSectionHeading } from './SettingsItem';
 
 /** What the member's hub shows of them: the nickname and the account-level school values. */
 export type MeSummary = {
@@ -29,128 +19,128 @@ export type MeSummary = {
   readonly college: string;
 };
 
-const icons: Readonly<Record<MeRowKey, LucideIcon>> = {
-  notifications: Bell,
-  notices: Megaphone,
-  support: CircleHelp,
-  request: FileText,
-  records: ScrollText,
-  blocks: UserX,
-};
+/** How many the member blocked: those of the list's first page, and whether it goes on. */
+export type BlockedCount = { readonly count: number; readonly more: boolean };
 
-// The member's own hub (/me) the bar's person icon opens before the gear (Owner 2026-12-16): the profile on top as the
-// one way in to it, then the activity pages with the data request beside the help center, and the safety
-// pages with the blocks (closer to the profile and the activity than to the settings). The notifications and
-// the help center keep their bar icons too. Only the profile card waits for the read, blank as a whole;
-// after a read that failed a row that opens the profile stands in its place.
+const icons: Readonly<Record<MeRow['key'], LucideIcon>> = { blocks: UserX, request: FileText };
+
+// The member's own hub (/me) the bar's person icon opens before the gear (Owner 2026-12-16), without boxes (Owner
+// 2026-12-28): the member with the one way in to the profile, then the pages with no other way in (meRows). On a phone the
+// member's name stands for the page's title, which a screen reader still hears. Only the member waits for the read; after
+// one that failed the way to the profile stands there alone. The number of blocks is left out until it is read and when it
+// cannot be, as its row leads there without it.
 export function MeScreen({
   me,
-  rows = openMeRows,
+  blocked = null,
   unreadCount = 0,
   onRetry,
   palette = 'auto',
 }: {
   me: LoadState<MeSummary>;
-  /** The rows whose pages are open. */
-  rows?: readonly MeRowKey[];
+  blocked?: BlockedCount | null;
   unreadCount?: number;
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
   const first = useFirstReading(me.status === 'loading');
+  const values: Partial<Record<MeRow['key'], string>> = {
+    blocks: blocked && blocked.count > 0 ? meCopy.blocked(blocked.count, blocked.more) : undefined,
+  };
   return (
     <ServicePage
-      layout="single"
+      layout="column"
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={meCopy.title}
+      titleOnPhone={false}
     >
-      <LoadStatus status={phaseOf(me)} copy={meCopy.load} onRetry={onRetry} />
+      <LoadStatus rowsStand status={phaseOf(me)} copy={meCopy.load} onRetry={onRetry} />
       {me.status === 'ready' ? (
-        <ProfileCard me={me.value} />
+        <Member me={me.value} />
       ) : first ? (
-        <ProfileCardSkeleton />
+        <MemberSkeleton />
       ) : (
-        <ItemList>
-          <ItemRow href={serviceRoute(mePaths.profile)} title={meCopy.profileLink} />
-        </ItemList>
+        <ProfileLink />
       )}
-      {meSections(rows).map((section) => (
-        <section
-          key={section.key}
-          aria-labelledby={`me-${section.key}`}
-          className="flex flex-col gap-2"
-        >
-          <SettingsSectionHeading id={`me-${section.key}`}>
-            {section.heading}
-          </SettingsSectionHeading>
-          <ItemList>
-            {section.rows.map((row) => (
-              <ItemRow
-                key={row.key}
-                href={serviceRoute(row.href)}
-                icon={icons[row.key]}
-                title={row.label}
-                description={row.note}
-                // Beside the name, not under it: the count comes later, and a line more would move the rows below.
-                trailing={
-                  row.key === 'notifications' && unreadCount > 0 ? (
-                    <span className="text-label text-fg-muted">
-                      {activityCopy.unread(unreadCount)}
+      <div className="border-t border-stroke-subtle pt-7">
+        <PlainList>
+          {meRows.map(({ key, label, href, note }) => {
+            const Icon = icons[key];
+            return (
+              <PlainRow
+                key={key}
+                href={serviceRoute(href)}
+                label={
+                  <span className="flex items-center gap-3.5">
+                    <Icon aria-hidden="true" className="size-5.5 shrink-0 text-fg-muted" />
+                    <span>
+                      {label}
+                      {note ? <span className="sr-only">. {note}</span> : null}
                     </span>
-                  ) : undefined
+                  </span>
                 }
+                value={values[key]}
+                valueTone="quiet"
               />
-            ))}
-          </ItemList>
-        </section>
-      ))}
+            );
+          })}
+        </PlainList>
+      </div>
     </ServicePage>
   );
 }
 
-const card =
-  'flex items-center gap-4 rounded-panel border border-stroke-subtle bg-layer-default p-4';
-const cardLines = 'flex min-w-0 flex-1 flex-col gap-1';
+const member = 'flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between md:pt-3';
+const face = 'size-18 shrink-0';
 
-function ProfileCardSkeleton() {
+function ProfileLink() {
   return (
-    <Skeleton className={card}>
-      <Spot className="size-14" />
-      <span className={cardLines}>
-        <span className="text-title-3">
-          <Bar className="w-28" />
-        </span>
-        <span className="text-body-sm">
-          <Bar className="w-40" />
-        </span>
-        <span className="text-body-sm">
-          <WordsBar of={meCopy.profileLink} />
-        </span>
-      </span>
-      <span className="size-4 shrink-0" />
+    <Link href={mePaths.profile} className={`${tallQuietButton} shrink-0`}>
+      {meCopy.profileLink}
+    </Link>
+  );
+}
+
+function MemberSkeleton() {
+  return (
+    <Skeleton className={member}>
+      <div className="flex items-center gap-5">
+        <Spot className={face} />
+        <div className="flex flex-col gap-0.5">
+          <div className="text-title-2">
+            <Bar className="w-32" />
+          </div>
+          <div className="text-body">
+            <Bar className="w-24" />
+          </div>
+        </div>
+      </div>
+      <div className={tallQuietButton}>
+        <WordsBar of={meCopy.profileLink} />
+      </div>
     </Skeleton>
   );
 }
 
-function ProfileCard({ me }: { me: MeSummary }) {
+function Member({ me }: { me: MeSummary }) {
   return (
-    <Link href={mePaths.profile} className={`${card} focus-visible:focus-ring`}>
-      <span
-        aria-hidden="true"
-        className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-weak text-title-3 font-bold text-fg-brand"
-      >
-        {me.nickname.slice(0, 1)}
-      </span>
-      <span className={cardLines}>
-        <span className="text-title-3 font-bold break-all">{me.nickname}</span>
-        <span className="text-body-sm text-fg-muted">
-          {me.campus} · {me.college}
+    <div className={member}>
+      <div className="flex min-w-0 items-center gap-5">
+        <span
+          aria-hidden="true"
+          className={`${face} flex items-center justify-center rounded-full bg-brand-weak text-title-1 font-bold text-fg-brand`}
+        >
+          {me.nickname.slice(0, 1)}
         </span>
-        <span className="text-body-sm font-medium text-fg-brand">{meCopy.profileLink}</span>
-      </span>
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
-    </Link>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-title-2 font-extrabold break-all">{me.nickname}</p>
+          <p className="text-body text-fg-quiet">
+            {me.campus} · {me.college}
+          </p>
+        </div>
+      </div>
+      <ProfileLink />
+    </div>
   );
 }

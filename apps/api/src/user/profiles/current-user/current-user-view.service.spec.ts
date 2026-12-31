@@ -101,6 +101,11 @@ function createServiceTestKit() {
   const prisma = {
     getDatabaseNow: vi.fn(),
     userAccount: { findUnique: accountRowMethodMock() },
+    // A member who never registered in a season and still has this year's college change.
+    userAcademicIdentityChangeAllowance: { findUnique: vi.fn().mockResolvedValue(null) },
+    season: { findFirst: vi.fn().mockResolvedValue({ academicYear: 2026 }) },
+    seasonParticipant: { findMany: vi.fn().mockResolvedValue([]) },
+    seasonParticipantProfileHistory: { findFirst: vi.fn().mockResolvedValue(null) },
   };
   const seasonStatusPort = { getCurrentUserSeasonStatus: vi.fn() };
   const seasonStatus = new CurrentUserSeasonStatusRegistry();

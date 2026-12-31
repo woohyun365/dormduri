@@ -15,6 +15,9 @@
 - 이미 로그인된 사용자가 `/login`에 접근하면 도착 화면으로 이동한다. session 확인 중에도 로그인 화면을 그리므로 로그인하지 않은
   사람은 바로 시작할 수 있다.
 
+- 이메일 찾기에서 '로그인하기'로 온 사람의 이메일 칸은 찾은 이메일로 채워 둔다. 탭의 메모리(`@/auth/foundLoginEmail`)에서 한 번 읽고 지우므로
+  새로고침하면 빈 칸이다.
+
 ## Non-owner boundary
 
 Login은 아래 정책과 데이터를 직접 소유하지 않는다.
@@ -46,7 +49,7 @@ Login 화면은 fail-closed 결과를 일반 사용자 문구로만 표시한다
 | `app/api/auth/login/route.ts`              | login body schema parse, upstream `/auth/login` forward, token response allowlist, auth cookie set                       |
 | `app/api/auth/session/resolve/route.ts`    | 명시적 POST bootstrap에서 access 검증, 필요 시 renewal, browser tri-state 응답을 조합                                    |
 | `apps/web/src/app/api/_bff/auth/*`         | auth cookie serialize/delete, upstream token body redaction boundary                                                     |
-| `auth/hooks/useRedirectIfAuthenticated.ts` | browser session tri-state로 authenticated redirect와 unavailable nonblocking flow를 분리                                 |
+| `auth/hooks/useRedirectIfAuthenticated.ts` | 로그인한 사람만 도착 화면으로 보내고, 확인이 답하기 전에는 흐름을 막지 않음                                              |
 | `hooks/useLoginRedirectTarget.ts`          | `next` query를 `@/screens/auth`의 보호 화면 허용 목록으로 normalize                                                      |
 
 Web login은 upstream access/renewal token을 React state, URL, log, response body에 노출하지 않는다.
@@ -111,7 +114,7 @@ pnpm --dir e2e exec playwright test main-home.spec.ts --project=desktop-chromium
 - 최상위 `e2e/`의 smoke는 DB/API/Web을 함께 띄워 실제 `/login` UI 입력 → BFF cookie → 도착 화면 handoff를 확인한다.
 - `e2e/auth-session.spec.ts`는 remember-off access 만료 후 renewal rotation과 logout 후 unauthenticated 수렴을 검증한다.
 - Browser 종료 시 session cookie 제거 자체는 jsdom/unit test로 재현하지 않는다. 자동화 테스트는 `Max-Age` 부재와 access 만료 후 renewal 복구를 검증하고, 실제 종료 동작은 browser smoke에서 확인한다.
-- 여러 tab이 같은 renewal token을 동시에 사용하면 한 요청만 cookie를 회전한다. 나머지는 stale 응답에서 cookie를 유지하고 browser session resolve를 한 번 재시도한다.
+- 여러 tab이 같은 renewal token을 동시에 사용하면 API가 모두에게 같은 새 token을 준다. 새 token이 쓰인 뒤에 닿은 요청은 stale 응답에서 cookie를 유지하고 browser session resolve를 한 번 재시도한다.
 - API 관측은 login outcome, real/dummy password verify p95·in-flight, renewal outcome만 low-cardinality metric으로 남기며 운영 절차는 `docs/runbooks/auth-session.md`를 따른다.
 
 ## Source of truth

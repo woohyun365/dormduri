@@ -56,7 +56,8 @@ test('the summary fails closed on the plan and on every profile that had rows', 
 test('a profile matrix job name gives its row, other jobs none', () => {
   assert.equal(rowOfJob('Browser · Web'), 'web');
   assert.equal(rowOfJob('Static · Web unit'), 'web-unit');
-  assert.equal(rowOfJob('Database · API integration 2/2'), 'api-integration-2-of-2');
+  assert.equal(rowOfJob('Database · API integration 2/3'), 'api-integration-2-of-3');
+  assert.equal(rowOfJob('Browser · Web storybook 1/3'), 'web-storybook-1-of-3');
   assert.equal(rowOfJob('Governance · Agent workflow'), 'agent-workflow');
   assert.equal(rowOfJob('Plan CI rows'), null);
   assert.equal(rowOfJob('Browser · Unknown row'), null);

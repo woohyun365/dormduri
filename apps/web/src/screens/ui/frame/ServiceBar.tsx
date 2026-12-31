@@ -1,9 +1,9 @@
 import type { Route } from 'next';
 import type { MouseEventHandler, ReactNode } from 'react';
 import { HomeLink } from './HomeLink';
+import { serviceBarWidth } from './serviceBarWidth';
 
-/** The bar's one width, whatever the page under it is wide. The bands over and under the bar take it too. */
-export const serviceBarWidth = 'max-w-reading lg:max-w-246';
+export { serviceBarWidth };
 
 // The bar on top of the service's pages: the logo home on the left and, when the page gives them, the bar's links on
 // the right (entry B of the arrival screen: notifications and the help center, as on the right of a service's header).
@@ -21,7 +21,7 @@ export function ServiceBar({
   return (
     <header
       data-spacing="steady"
-      className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
+      className="service-bar border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10"
     >
       <div
         className={`mx-auto flex h-14 w-full items-center justify-between gap-3 ${serviceBarWidth}`}

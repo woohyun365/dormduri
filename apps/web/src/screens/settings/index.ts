@@ -16,6 +16,8 @@ export {
   mapNicknameSaveRefusal,
   nicknameCheckOutcome,
 } from './model/saveRefusal';
+export { monthDay } from './model/settingsRows';
+export { correctionCopy, nicknameCopy, recoveryEmailCopy } from './model/settingsCopy';
 export { buildVersion } from './model/buildVersion';
 export { mePaths, settingsPaths } from './model/settingsPaths';
 export { RecoveryEmailScreen, type RecoveryEmailView } from './components/RecoveryEmailScreen';
@@ -42,4 +44,4 @@ export {
 } from './components/CorrectionScreen';
 export { MeScreen, type MeSummary } from './components/MeScreen';
 export type { AcademicEditBlock, NicknameLock, ProfileAccount } from './model/profileRows';
-export { AboutScreen, LicensesScreen, type LicenseEntry } from './components/AboutScreen';
+export { AboutScreen, type LicenseEntry } from './components/AboutScreen';

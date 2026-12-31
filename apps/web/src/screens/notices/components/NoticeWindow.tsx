@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 import {
   inlineLink,
-  primaryButton,
   quietButton,
-  secondaryButton,
+  tallPrimaryButton,
+  tallQuietButton,
 } from '@/screens/ui/controls/buttons';
 import { noticePath } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
-import { ModalLayer } from '@/screens/ui/overlay';
+import { ModalLayer, windowBox } from '@/screens/ui/overlay';
 import { noticeDetailCopy, noticeWindowCopy as copy } from '../model/noticeCopy';
 import type { WindowNotice } from '../model/noticeRows';
 import { NoticeBody } from './NoticeBody';
@@ -68,17 +68,13 @@ export function NoticeWindow({
       labelledBy={`${id}-place ${id}-title`}
       onDismiss={onDismiss}
       initialFocusRef={forward}
-      className="md:p-gutter"
     >
-      <div
-        data-spacing="steady"
-        className="mt-auto flex max-h-window w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:max-w-120 md:rounded-sheet md:pb-0"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-t-sheet border-b border-stroke-subtle bg-layer-basement py-2 pr-2 pl-5 short:py-0">
+      <div className={`${windowBox} notice-window-height md:max-w-120`}>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-stroke-subtle bg-control-fill py-2 pr-2 pl-5 short:py-0.5">
           <p id={`${id}-place`} className="flex flex-wrap items-baseline gap-x-2.5">
-            <span className="text-body-sm font-bold text-fg-danger">{copy.kind}</span>{' '}
+            <span className="text-body-sm font-semibold text-fg-danger">{copy.kind}</span>{' '}
             {shown.length > 1 ? (
-              <span className="shrink-0 text-label text-fg-muted">
+              <span className="shrink-0 text-label text-fg-quiet">
                 {copy.place(index + 1, shown.length)}
               </span>
             ) : null}
@@ -87,7 +83,8 @@ export function NoticeWindow({
             type="button"
             aria-label={copy.closeWindow}
             onClick={close}
-            className="flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+            // On a low screen it stands at the window's edge, which would cut a ring around it.
+            className="flex size-target-primary shrink-0 items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring short:focus-visible:focus-ring-inset"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
@@ -104,7 +101,7 @@ export function NoticeWindow({
             <h2 id={`${id}-title`} className="text-title-3 font-bold wrap-anywhere">
               {notice.title}
             </h2>
-            <p className="text-label text-fg-muted">
+            <p className="text-label text-fg-quiet">
               {noticeDetailCopy.published(notice.publishedAt)}
             </p>
           </div>
@@ -125,20 +122,23 @@ export function NoticeWindow({
             )}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stroke-subtle px-5 py-3 short:py-1">
+        {/* With large text the row keeps closer to the edges, and on a phone its buttons to their words, so that going back and
+            on stay side by side. A desktop screen enlarged to 400% (enlarged) does the same with all three, or a second row would
+            leave the text one line. */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stroke-subtle px-5 py-3 short:py-1 large-text:px-2.5 large-text:py-2 enlarged:gap-1 enlarged:px-2">
           <button
             type="button"
             onClick={() => hide(notice.id)}
-            className={`${quietButton} -ml-3 text-fg-muted`}
+            className={`${quietButton} -ml-3 text-fg-quiet large-text:ml-0 enlarged:ml-0 enlarged:px-2`}
           >
             {copy.hide}
           </button>
-          <div className="ml-auto flex flex-wrap justify-end gap-2">
+          <div className="ml-auto flex flex-wrap justify-end gap-2 large-text:gap-1 enlarged:gap-1">
             {index > 0 ? (
               <button
                 type="button"
                 onClick={() => setIndex((current) => current - 1)}
-                className={secondaryButton}
+                className={`${tallQuietButton} shrink-0 max-md:px-4 large-text:px-3 enlarged:px-2.5`}
               >
                 {copy.previous}
               </button>
@@ -149,7 +149,7 @@ export function NoticeWindow({
                 ref={forward}
                 type="button"
                 onClick={last ? close : () => setIndex((current) => current + 1)}
-                className={primaryButton}
+                className={`${tallPrimaryButton} max-md:px-4 large-text:px-3 enlarged:px-2.5`}
               >
                 {last ? copy.close : copy.next}
               </button>

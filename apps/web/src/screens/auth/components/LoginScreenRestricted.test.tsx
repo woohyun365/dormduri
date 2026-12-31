@@ -31,7 +31,6 @@ function restrictedProps(): LoginScreenProps {
     fieldErrors: {},
     uiError: { status: 'restricted', message: loginCopy.restricted },
     routeStatus: null,
-    sessionUnavailable: false,
     submitting: false,
     redirecting: false,
     locked: false,

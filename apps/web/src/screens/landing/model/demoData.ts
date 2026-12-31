@@ -4,21 +4,35 @@ import type {
   PublicProfileCompatibilityAxisId,
 } from '@repo/profile-contract';
 
-// Example data: the example visitor the community post fills in, and the comparison pairs the
-// statement's answer sheets lay together. Everyone here is an example, not a real user.
+// Example data: the example visitor and the comparison pairs the statement's answer sheets lay
+// together. Everyone here is an example, not a real user.
 
-export type ViewerField =
-  'bedtime' | 'wakeTime' | 'noiseSensitivity' | 'phoneTolerance' | 'cleanExpectation';
-export type ViewerAnswers = Pick<LifestyleData, ViewerField>;
-
-// "나": a fixed example visitor.
-export const exampleViewer: ViewerAnswers = {
+// "나": one fixed example visitor for the whole page. The community post's checklist, the example
+// screens (exampleScreens.ts) and what is compared with them all read these answers.
+export const exampleViewer = {
   bedtime: '24_02',
   wakeTime: '08_09',
+  sleepHabit: 'NONE',
+  sleepEnvironment: 'EARPHONE',
+  screenUsage: 'AUDIO',
   noiseSensitivity: 'SENSITIVE',
+  smokingBehavior: 'NO',
+  indoorEating: 'SNACK',
+  phoneBehavior: 'RARELY',
+  earphoneUsage: 'ALWAYS',
+  cleanLevel: 'WEEKLY_1_2',
+  drinkingFrequency: 'RARELY',
+  relationshipStyle: 'CASUAL',
+  temperatureSensitivity: 'HOT',
+  smokingTolerance: 'NO_ONLY',
+  indoorEatingTolerance: 'CLEAN_OK',
   phoneTolerance: 'BRIEF_OK',
+  earphoneExpectation: 'MUST',
   cleanExpectation: 'BASIC',
-};
+  drinkingTolerance: 'ANY',
+  sleepEnvPreference: 'SPEAKER_OK',
+  screenTolerance: 'LOW_OK',
+} as const satisfies LifestyleData;
 
 export interface ComparePair {
   readonly axis: PublicProfileCompatibilityAxisId;

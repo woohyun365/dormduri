@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type {
-  EnforcementActionType,
   EnforcementNotice,
   EnforcementNoticeDetailResponse,
   EnforcementNoticeListResponse,
@@ -20,68 +19,52 @@ import type { EnforcementNoticeRecord } from '../repositories/enforcement-notice
 type SanctionRecord = Extract<EnforcementNoticeRecord, { type: 'sanction' }>;
 type ContentMeasureRecord = Extract<EnforcementNoticeRecord, { type: 'content-measure' }>;
 
-interface NoticeText {
-  actionType: EnforcementActionType;
-  scope: string;
-  /** Whether the season name comes before the scope. */
-  seasonal: boolean;
-  basis: string;
-}
+// The notice sends codes; the member's Web writes the words (docs/architecture/decisions/fe.md, fe.ds.copy-authority).
+type NoticeCodes = Pick<EnforcementNotice, 'actionType' | 'scope' | 'policyBasis'>;
 
-const SUSPENSION_BASIS = '중대하거나 반복된 위반이 확인되면 이용을 정지할 수 있습니다.';
-const CONTENT_MEASURE_BASIS = '신고된 글은 검토하는 동안 다른 회원에게 보이지 않습니다.';
-
-const sanctionTexts: Record<SanctionRecord['kind'], NoticeText> = {
+const sanctionCodes: Record<SanctionRecord['kind'], NoticeCodes> = {
   FEEDBACK: {
     actionType: 'FEEDBACK',
-    scope: '안내만 하며 이용 제한은 없습니다',
-    seasonal: false,
-    basis: '프로필이 실제와 다르다는 의견이 있을 때 먼저 안내합니다.',
+    scope: 'NOTICE_ONLY',
+    policyBasis: 'PROFILE_MISMATCH_REPORTED',
   },
   WARNING: {
     actionType: 'WARNING',
-    scope: '기록만 남으며 이용 제한은 없습니다',
-    seasonal: false,
-    basis: '서비스 이용 기준 위반이 확인되면 경고할 수 있습니다.',
+    scope: 'RECORD_ONLY',
+    policyBasis: 'SERVICE_RULE_VIOLATION',
   },
   CONTENT_RESTRICTION: {
     actionType: 'CONTENT_RESTRICTION',
-    scope: '룸메 찾기·매칭',
-    seasonal: true,
-    basis: '위반이 확인된 콘텐츠나 프로필을 필요한 범위에서 제한합니다.',
+    scope: 'SEASON_MATCHING',
+    policyBasis: 'VIOLATING_CONTENT',
   },
   SUSPENSION: {
     actionType: 'SUSPENSION',
-    scope: '서비스 전체',
-    seasonal: false,
-    basis: SUSPENSION_BASIS,
+    scope: 'SERVICE',
+    policyBasis: 'SERIOUS_OR_REPEATED_VIOLATION',
   },
   PERMANENT_BAN: {
     actionType: 'PERMANENT_BAN',
-    scope: '서비스 전체',
-    seasonal: false,
-    basis: SUSPENSION_BASIS,
+    scope: 'SERVICE',
+    policyBasis: 'SERIOUS_OR_REPEATED_VIOLATION',
   },
 };
 
-const contentMeasureTexts: Record<ContentMeasureRecord['targetType'], NoticeText> = {
+const contentMeasureCodes: Record<ContentMeasureRecord['targetType'], NoticeCodes> = {
   SEASON_PROFILE_INTRO: {
     actionType: 'CONTENT_HIDDEN',
-    scope: '소개',
-    seasonal: true,
-    basis: CONTENT_MEASURE_BASIS,
+    scope: 'SEASON_PROFILE_INTRO',
+    policyBasis: 'REPORTED_CONTENT_UNDER_REVIEW',
   },
   MATCH_REQUEST_NOTE: {
     actionType: 'CONTENT_HIDDEN',
-    scope: '매칭 요청 메시지',
-    seasonal: true,
-    basis: CONTENT_MEASURE_BASIS,
+    scope: 'MATCH_REQUEST_NOTE',
+    policyBasis: 'REPORTED_CONTENT_UNDER_REVIEW',
   },
   NICKNAME: {
     actionType: 'NICKNAME_REPLACED',
-    scope: '닉네임',
-    seasonal: false,
-    basis: '이용 기준을 어긴 닉네임은 임시 닉네임으로 바꿀 수 있습니다.',
+    scope: 'NICKNAME',
+    policyBasis: 'NICKNAME_RULE_VIOLATION',
   },
 };
 
@@ -139,19 +122,13 @@ function toNotice(
   season: RecordSeason | null,
   now: Date,
 ): EnforcementNotice {
-  const text =
-    record.type === 'sanction'
-      ? sanctionTexts[record.kind]
-      : contentMeasureTexts[record.targetType];
-  const seasonLabel = season?.label ?? null;
-
   return {
     id: toEnforcementNoticeId({ type: record.type, recordId: record.id }),
-    actionType: text.actionType,
+    ...(record.type === 'sanction'
+      ? sanctionCodes[record.kind]
+      : contentMeasureCodes[record.targetType]),
     reasonCategory: record.reason,
-    seasonLabel,
-    scopeLabel: text.seasonal && seasonLabel ? `${seasonLabel} ${text.scope}` : text.scope,
-    policyBasisSummary: text.basis,
+    seasonLabel: season?.label ?? null,
     ...toPeriod(record, now),
     ...toClosure(record),
     createdAt: record.createdAt.toISOString(),

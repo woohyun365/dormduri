@@ -20,10 +20,9 @@ export function shownRestriction({
 // leads to a page the service refuses. Logging out cuts a session check still running, as on the arrival screen, and a
 // logout that failed starts that check again, as the page still waits for it.
 export function useLogoutBar({
-  status,
   cancel,
-  retry,
-}: Pick<AuthSession, 'status' | 'cancel' | 'retry'>): RestrictedBar {
+  resume,
+}: Pick<AuthSession, 'cancel' | 'resume'>): RestrictedBar {
   const [logout, setLogout] = useState<RestrictedBar['logout']>('idle');
 
   async function handleLogout() {
@@ -38,7 +37,7 @@ export function useLogoutBar({
       return;
     }
     setLogout('failed');
-    if (status === 'loading') retry();
+    resume();
   }
 
   return { logout, onLogout: () => void (logout === 'pending' ? undefined : handleLogout()) };

@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ImgHTMLAttributes } from 'react';
+import { StrictMode, type ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
+import { foundLoginEmail, sendFoundLoginEmail } from '@/auth/foundLoginEmail';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { loginCopy } from '@/screens/auth/login';
@@ -103,6 +104,24 @@ describe('LoginPageClient', () => {
     expect(container.querySelector('form')).not.toHaveAttribute('inert');
   });
 
+  it('opens with the address the email finding sent, once, and it can be changed', () => {
+    sendFoundLoginEmail('student@kangwon.ac.kr');
+    const first = render(
+      <StrictMode>
+        <LoginPageClient />
+      </StrictMode>,
+    );
+    expect(emailField()).toHaveValue('student@kangwon.ac.kr');
+    expect(passwordField()).toHaveValue('');
+    expect(foundLoginEmail()).toBe('');
+    fireEvent.change(emailField(), { target: { value: 'other@kangwon.ac.kr' } });
+    expect(emailField()).toHaveValue('other@kangwon.ac.kr');
+    first.unmount();
+
+    render(<LoginPageClient />);
+    expect(emailField()).toHaveValue('');
+  });
+
   // A late answer of the check can renew or clear the auth cookies, undoing the ones the login just set.
   it('cuts a session check still running when it sends the login, and only then', async () => {
     sessionIs('loading');
@@ -129,14 +148,17 @@ describe('LoginPageClient', () => {
     expect(screen.getByText(loginCopy.redirecting)).toHaveAttribute('role', 'status');
   });
 
-  it('an unconfirmed login state is one caution line; the form works and nothing logs out', async () => {
-    sessionIs('unavailable');
+  it('the form works while the login state is not confirmed, and nothing logs out', async () => {
+    sessionIs('loading');
     render(<LoginPageClient />);
-
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(
-      screen.getByText(loginCopy.sessionUnavailable).closest('[role="status"]'),
-    ).not.toBeNull();
-    expect(screen.queryByRole('button', { name: /다시 확인/ })).toBeNull();
+      screen
+        .queryAllByRole('status')
+        .map((line) => line.textContent)
+        .join(''),
+    ).toBe('');
+    expect(screen.queryByText(/로그인 상태를 확인하지 못했/)).toBeNull();
 
     await submitWith('student@kangwon.ac.kr', 'password123');
 
@@ -147,12 +169,12 @@ describe('LoginPageClient', () => {
   it('shows the password-reset notice only for reset=success', () => {
     resetStatus = 'success';
     const { unmount } = render(<LoginPageClient />);
-    expect(screen.getByText(loginCopy.passwordResetComplete.title)).toBeInTheDocument();
+    expect(screen.getByText(loginCopy.passwordResetComplete.description)).toBeInTheDocument();
     unmount();
 
     resetStatus = 'unknown';
     render(<LoginPageClient />);
-    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
+    expect(screen.queryByText(loginCopy.passwordResetComplete.description)).toBeNull();
   });
 
   it('checks empty fields on submit, moves focus to the first and does not call login', async () => {

@@ -10,13 +10,11 @@ import type { PasswordResetFlow } from '../hooks/usePasswordResetFlow';
 export function EmailStep({
   flow,
   restarted,
-  sessionUnavailable,
   redirecting,
   preparing,
 }: {
   flow: PasswordResetFlow;
   restarted: boolean;
-  sessionUnavailable: boolean;
   redirecting: boolean;
   preparing: boolean;
 }) {
@@ -25,6 +23,7 @@ export function EmailStep({
     lifetimeSeconds: RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
     request: authApi.sendResetCode,
     verify: authApi.verifyResetCode,
+    verifyWhenFull: true,
     onVerified: flow.verifyEmail,
   });
 
@@ -37,7 +36,6 @@ export function EmailStep({
       }}
       code={code.state}
       restarted={restarted}
-      sessionUnavailable={sessionUnavailable}
       redirecting={redirecting}
       preparing={preparing}
       arrived={flow.hasMoved}

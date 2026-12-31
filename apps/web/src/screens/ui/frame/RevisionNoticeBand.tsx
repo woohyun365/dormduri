@@ -7,8 +7,9 @@ import { revisionNoticeCopy, type RevisionLine } from '@/screens/ui/model/revisi
 // version announced and not yet in force; without one there is no band. The landing puts it above its sticky
 // header and the arrival screen above the account bar; `inner` lines the words up with the header under it.
 // It scrolls away. Each line looks as the notice band does (Owner PC9-Q61): the whole line is the link, on a phone with
-// its label over the sentence. The links are plain anchors: the legal page is a new document, as from the footer. The
-// privacy line names the policy by law and is bold, as in the footer (docs/policies/legal-basis.md LB-R1).
+// its label over the sentence. There the arrows stand at the right end, one under the other and over the close button of
+// the notice band (Owner 2026-12-30). The links are plain anchors: the legal page is a new document, as from the footer.
+// The privacy line names the policy by law and is bold, as in the footer (docs/policies/legal-basis.md LB-R1).
 export function RevisionNoticeBand({
   lines,
   inner,
@@ -47,7 +48,10 @@ export function RevisionNoticeBand({
                 )}
               </span>
             </span>
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 shrink-0 text-fg-subtle-large max-md:ml-auto"
+            />
           </a>
         ))}
       </div>

@@ -23,14 +23,15 @@ import {
 export function toReportRow(
   report: Pick<
     ReportListItem,
-    'id' | 'targetType' | 'targetLabel' | 'reason' | 'receivedAt' | 'status'
+    'id' | 'targetType' | 'targetNickname' | 'targetWithdrawn' | 'reason' | 'receivedAt' | 'status'
   >,
   now: Date,
 ): ReportRow {
   return {
     id: report.id,
     targetType: report.targetType,
-    targetLabel: report.targetLabel,
+    targetNickname: report.targetNickname,
+    targetWithdrawn: report.targetWithdrawn,
     reason: report.reason,
     receivedAt: formatDay(report.receivedAt, now),
     stage: report.status,
@@ -42,7 +43,6 @@ export function toMeasureRow(notice: EnforcementNotice, now: Date): MeasureRow {
     id: notice.id,
     action: notice.actionType,
     reason: notice.reasonCategory,
-    scopeLabel: notice.scopeLabel,
     start: formatDay(notice.effectiveFrom, now),
     end: notice.effectiveUntil && formatDay(notice.effectiveUntil, now),
     active: notice.status === 'ACTIVE',
@@ -79,7 +79,6 @@ export function toReportDetail(report: ReportAnswer, now: Date): ReportDetail {
   const row = toReportRow(report, now);
   return {
     ...row,
-    seasonLabel: submission.seasonLabel,
     // The contract takes an empty text for a report without words.
     detail: submission.detail || null,
     block: blockOf(submission),
@@ -97,8 +96,9 @@ export function toReportDetail(report: ReportAnswer, now: Date): ReportDetail {
 export function toMeasureDetail(notice: EnforcementNoticeDetail, now: Date): MeasureDetail {
   return {
     ...toMeasureRow(notice, now),
-    seasonLabel: notice.seasonLabel,
-    basis: notice.policyBasisSummary,
+    scope: notice.scope,
+    season: notice.seasonLabel,
+    basis: notice.policyBasis,
     appeal: toMeasureAppealLink(notice.appeal, now),
     ...(notice.fromAppealDecision ? { fromAppeal: true as const } : {}),
   };

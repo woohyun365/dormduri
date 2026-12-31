@@ -89,3 +89,53 @@ test('an output outside the repository is accepted', (t) => {
   const { root } = setup(t);
   assert.equal(resolveOutput(join(root, 'out'), { repoRoot }), join(root, 'out'));
 });
+
+// A checkout with an umbrella unit, a bounded unit below it, a finished unit and a unit directory without a plan. The
+// outputs below are written from its plans root.
+function planUnits(t) {
+  const { checkout } = setup(t);
+  const plans = join(checkout, '.plans');
+  for (const unit of ['program', 'program/bounded', 'finished/2026/12/area/old']) {
+    mkdirSync(join(plans, unit), { recursive: true });
+    writeFileSync(join(plans, unit, 'plan.md'), '# plan\n');
+  }
+  mkdirSync(join(plans, 'program/unplanned'));
+  return { checkout, plans };
+}
+
+test('an output below the work directory of a plan unit is accepted', (t) => {
+  const { checkout, plans } = planUnits(t);
+  for (const output of [
+    'program/work/2026-12-28/run',
+    'program/bounded/work/early',
+    'program/bounded/work/early/e1',
+  ])
+    assert.equal(
+      resolveOutput(join(plans, output), { repoRoot: checkout }),
+      join(plans, output),
+      output,
+    );
+});
+
+test('any other output under the plans root is refused', (t) => {
+  const { checkout, plans } = planUnits(t);
+  for (const output of [
+    '',
+    'work/e1',
+    'program',
+    'program/plan.md',
+    'program/work',
+    'program/work/',
+    'program/bounded/work',
+    'program/bounded/notes/e1',
+    'program/bounded/work/../notes',
+    'program/unplanned/work/e1',
+    'absent/work/e1',
+    'finished/2026/12/area/old/work/e1',
+  ])
+    assert.throws(
+      () => resolveOutput(`${plans}/${output}`, { repoRoot: checkout }),
+      { code: 'output-location', message: /: --output must point below .* plan\.md, outside /u },
+      output,
+    );
+});

@@ -5,17 +5,19 @@ import { loadCopy } from '../../ui/model/loadCopy';
 // (Owner 2026-12-16); the hub keeps the account, the legal documents and the service's information.
 export const settingsCopy = {
   title: '설정',
+  /** The page's name beside the settings' menu, where the menu holds the rest of the list. */
+  menuTitle: '계정',
   load: loadCopy('계정 정보를'),
   sections: {
-    account: '계정·보안',
-    legal: '약관·정책',
-    about: '정보',
+    account: '계정',
+    info: '약관과 정보',
   },
   rows: {
     email: '로그인 이메일',
     password: '비밀번호 변경',
     recoveryEmail: '복구 이메일',
     devices: '로그인한 기기',
+    thisDevice: '이 기기',
     delete: '탈퇴하기',
     terms: '이용약관',
     privacy: '개인정보 처리방침',
@@ -23,17 +25,19 @@ export const settingsCopy = {
   },
   values: {
     recoveryNone: '등록하지 않음',
+    devices: (count: number) => `${count}대`,
   },
   logout: '로그아웃',
   loggingOut: '로그아웃하고 있어요.',
   logoutFailed: '로그아웃하지 못했어요. 다시 눌러 주세요.',
 } as const;
 
-// The member's own profile page: the account-level values (PM-R1~R5) and where the season profile lives.
+// The member's own profile page: the account-level values (PM-R1~R5) and, where one cannot change now, why (Owner
+// 2026-12-29). The rules of a value that can change are on the page that changes it.
 export const profileCopy = {
   title: '내 프로필',
   load: loadCopy('프로필을'),
-  sections: { display: '표시 이름', academic: '학교·기본 정보' },
+  sections: { display: '표시 이름', academic: '학교 정보' },
   rows: {
     nickname: '닉네임',
     campus: '캠퍼스',
@@ -41,19 +45,13 @@ export const profileCopy = {
     college: '단과대',
     birthYear: '출생연도',
   },
-  notes: {
-    nicknameOpen: '30일에 한 번 바꿀 수 있어요.',
+  locks: {
+    season: '시즌 등록 중에는 바꿀 수 없어요.',
     nicknameCooldown: (date: string) => `${date}부터 다시 바꿀 수 있어요.`,
-    nicknameSeason: '시즌 등록 중에는 바꿀 수 없어요.',
-    askSupport: '바꾸려면 고객센터에 문의해 주세요.',
-    collegeOpen: '학년도마다 한 번 정정할 수 있어요.',
-    birthYearOpen: '첫 시즌 등록 뒤에는 고객센터에 문의해야 정정할 수 있어요.',
-    registrationLock: '시즌 등록 중에는 바꿀 수 없어요.',
-    birthYearLocked: '시즌에 등록한 뒤로는 고객센터 문의로만 정정해요.',
-    collegeExhausted: '이번 학년도 정정을 이미 했어요. 고객센터 문의로 정정해요.',
-    cycleUnavailable: '지금은 정정할 수 없어요. 잠시 후 다시 확인해 주세요.',
+    support: '고객센터에 문의하면 바꿀 수 있어요.',
+    collegeUsed: '이번 학년도 정정을 이미 했어요. 고객센터에 문의하면 정정할 수 있어요.',
+    noCycle: '다음 시즌 일정이 정해지면 정정할 수 있어요.',
   },
-  season: '생활 패턴·룸메 조건·자기소개는 시즌이 열리면 쓸 수 있어요.',
   birthYear: (year: number) => `${year}년`,
 } as const;
 
@@ -70,18 +68,14 @@ export const nicknameCopy = {
   title: '닉네임 변경',
   back: '내 프로필',
   current: '지금 닉네임',
-  label: '새 닉네임',
+  label: '닉네임',
+  clear: '닉네임 지우기',
   hint: '한글·영문 2~8자, 숫자 조합 가능',
   rule: '바꾸면 30일 동안 다시 바꿀 수 없어요.',
-  check: '중복 확인',
-  checked: '확인 완료',
   checking: '닉네임을 확인하고 있어요.',
-  available: '사용할 수 있는 닉네임이에요.',
-  edited: '닉네임을 수정했어요. 다시 확인해 주세요.',
-  unchecked: '닉네임 중복 확인을 완료해 주세요.',
   checkFailed: {
     title: '닉네임을 확인하지 못했어요',
-    detail: '잠시 후 다시 확인해 주세요.',
+    detail: '잠시 후 다시 시도해 주세요.',
   },
   submit: '바꾸기',
   saving: '바꾸고 있어요.',
@@ -92,7 +86,7 @@ export const nicknameCopy = {
     cancel: '취소',
   },
   saved: {
-    title: '닉네임을 바꿨어요.',
+    title: '닉네임을 바꿨어요',
     detail: (date: string) => `${date}부터 다시 바꿀 수 있어요.`,
   },
   backToProfile: '내 프로필로',
@@ -115,19 +109,20 @@ export const nicknameCopy = {
   },
 } as const;
 
-// The member's own hub the bar's person icon opens (Owner 2026-12-16): the profile, the activity pages with the data
-// request beside the help center, and the safety pages.
+// The member's own hub the bar's person icon opens (Owner 2026-12-16): the profile, the blocks and the data request.
 export const meCopy = {
   title: '내 정보',
   load: loadCopy('프로필을'),
-  profileLink: '내 프로필',
-  sections: { activity: '내 활동', safety: '안전' },
+  profileLink: '프로필 보기',
+  /** How many the member blocked, of a list read twenty at a time. */
+  blocked: (count: number, more: boolean) => (more ? `${count}명 이상` : `${count}명`),
   request: '내 정보 열람·정정 요청',
+  /** For a screen reader. */
   requestNote: '고객센터 문의로 접수해요.',
 } as const;
 
-// The corrections of the college and the birth year (PM-R50~R54), in the nickname change's frame: the value now, the
-// new one, the rule, and one question before it changes. A refusal that another try cannot change takes the form's place.
+// The corrections of the college and the birth year (PM-R50~R54), in the nickname change's frame: the value now, which
+// is picked anew in its place, the rule, and one question before it changes. A refusal that another try cannot change takes the form's place.
 export const correctionCopy = {
   back: '내 프로필',
   submit: '정정하기',
@@ -138,10 +133,9 @@ export const correctionCopy = {
   college: {
     title: '단과대 정정',
     current: '지금 단과대',
-    label: '새 단과대',
+    label: '단과대',
     placeholder: '단과대를 선택해요',
     rule: '단과대는 학년도마다 한 번 정정할 수 있어요.',
-    required: '새 단과대를 선택해 주세요.',
     same: '지금 단과대와 같아요.',
     unavailable: '선택할 수 없는 단과대예요. 다시 선택해 주세요.',
     confirm: {
@@ -149,15 +143,14 @@ export const correctionCopy = {
       detail: (next: string) =>
         `'${next}'${withRo(next)} 정정하면 이번 학년도에는 다시 정정할 수 없어요.`,
     },
-    saved: '단과대를 정정했어요.',
+    saved: '단과대를 정정했어요',
   },
   birthYear: {
     title: '출생연도 정정',
     current: '지금 출생연도',
-    label: '새 출생연도',
+    label: '출생연도',
     placeholder: '출생연도를 선택해요',
     rule: '출생연도는 첫 시즌 등록 전까지 정정할 수 있어요. 등록한 뒤에는 고객센터에 문의해 주세요.',
-    required: '새 출생연도를 선택해 주세요.',
     same: '지금 출생연도와 같아요.',
     unavailable: '선택할 수 없는 출생연도예요. 다시 선택해 주세요.',
     confirm: {
@@ -165,7 +158,7 @@ export const correctionCopy = {
       detail: (next: string) =>
         `${next}으로 정정해요. 첫 시즌 등록 뒤에 다시 바꾸려면 고객센터에 문의해야 해요.`,
     },
-    saved: '출생연도를 정정했어요.',
+    saved: '출생연도를 정정했어요',
   },
   blocked: {
     CURRENT_SEASON_REGISTRATION_LOCK: {
@@ -182,7 +175,7 @@ export const correctionCopy = {
     },
     ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE: {
       title: '지금은 정정할 수 없어요.',
-      detail: '잠시 후 다시 확인해 주세요.',
+      detail: '다음 시즌 일정이 정해지면 정정할 수 있어요.',
     },
   },
 } as const;
@@ -204,6 +197,8 @@ export const recoveryEmailCopy = {
     ],
     check: '위 내용에 동의합니다(선택)',
     hint: '동의하지 않아도 서비스를 이용할 수 있습니다. 이메일 찾기만 이용할 수 없습니다.',
+    // Why the button is off, told to a screen reader alone.
+    reason: '복구 이메일을 쓰려면 위 내용에 동의해 주세요.',
   },
   request: '인증 코드 받기',
   requesting: '인증 코드를 보내고 있어요.',
@@ -211,13 +206,12 @@ export const recoveryEmailCopy = {
   errors: {
     format: '이메일 주소 형식을 확인해 주세요.',
     school: '학교 이메일은 복구 이메일로 쓸 수 없어요. 다른 주소를 적어 주세요.',
-    consent: '복구 이메일을 쓰려면 위 내용에 동의해 주세요.',
     deleted: '지금 주소가 지워져 바꾸지 못했어요. 동의하고 다시 등록해 주세요.',
     inUse: '다른 계정에서 복구 이메일로 쓰고 있는 주소예요. 다른 주소를 적어 주세요.',
   },
   registered: {
-    saved: '복구 이메일을 등록했어요.',
-    replaced: '복구 이메일을 바꿨어요.',
+    saved: '복구 이메일을 등록했어요',
+    replaced: '복구 이메일을 바꿨어요',
     change: '다른 주소로 바꾸기',
     delete: '복구 이메일 지우기',
   },
@@ -235,7 +229,7 @@ export const recoveryEmailCopy = {
     deleting: '지우고 있어요.',
     failed: '지우지 못했어요. 다시 눌러 주세요.',
   },
-  deleted: '복구 이메일을 지웠어요.',
+  deleted: '복구 이메일을 지웠어요',
 } as const;
 
 // The service's own information: the version and the open source licenses the built service carries.
@@ -244,10 +238,5 @@ export const aboutCopy = {
   version: '버전',
   developmentVersion: '개발 판',
   licenses: '오픈소스 라이선스',
-} as const;
-
-export const licensesCopy = {
-  title: '오픈소스 라이선스',
-  back: '서비스 정보',
-  entry: (version: string, license: string) => `${version} · ${license}`,
+  license: (version: string, license: string) => `${version} · ${license}`,
 } as const;

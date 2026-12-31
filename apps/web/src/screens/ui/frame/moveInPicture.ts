@@ -6,15 +6,14 @@ import moveInDawn from './art/move-in-dawn-tall.webp';
 // bear with no school mascot, name or colors. The file is a webp copy (quality 80) of the Owner's PNG original.
 
 /**
- * The picture for a `PictureCard` in the sizes the card needs. The error screens pass the file itself instead. It is
- * the largest paint of the first screen on every screen that shows it (arrival, after leaving, not found), so it is
+ * The picture in the sizes its place needs. The error screens pass the file itself instead. It is the largest paint of the first screen on every screen that shows it (arrival, after leaving, not found), so it is
  * fetched at once and first rather than when it comes into view (Owner 2026-12-13).
  */
-export function moveInPicture() {
+export function moveInPicture(sizes = '(min-width: 480px) 416px, 100vw') {
   return getImageProps({
     src: moveInDawn,
     alt: '',
-    sizes: '(min-width: 480px) 416px, 100vw',
+    sizes,
     loading: 'eager',
     fetchPriority: 'high',
   }).props;

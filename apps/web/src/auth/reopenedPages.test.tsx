@@ -5,8 +5,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountApi, authApi } from '@/auth/api';
+import { cutSessionCheck } from '@/auth/api/session-check';
 import { dropMemory } from '@/auth/pageMemory';
 import AccountDevicesPageClient from '@/auth/flows/account-devices/AccountDevicesPageClient';
+import { expectDone } from '@/done/test-support/expectDone';
 import NoticeDetailPageClient from '@/notices/NoticeDetailPageClient';
 import NoticesPageClient from '@/notices/NoticesPageClient';
 import type { NotificationFeed } from '@/notifications/feed/notificationFeed';
@@ -24,7 +26,6 @@ import ProfilePageClient from '@/settings/ProfilePageClient';
 import RecoveryEmailPageClient from '@/settings/RecoveryEmailPageClient';
 import { blocksCopy } from '@/screens/safety';
 import SettingsPageClient from '@/settings/SettingsPageClient';
-import FaqPageClient from '@/support/FaqPageClient';
 import InquiriesPageClient from '@/support/InquiriesPageClient';
 import InquiryDetailPageClient from '@/support/InquiryDetailPageClient';
 import SupportHomePageClient from '@/support/SupportHomePageClient';
@@ -40,6 +41,8 @@ vi.mock('next/navigation', async (importOriginal) => ({
 
 const SESSION = 'POST /api/auth/session/resolve';
 const ME = 'GET /api/users/me';
+/** The service itself failed, unlike a connection that is gone (@/connection). */
+const FAILED = { status: 500, body: {} } as const;
 
 // What a page opened again shows first (fe.state.last-value-first, Owner 2026-12-26): its last values, or its blank places
 // when they may not be shown before the session is checked (AU-R76).
@@ -65,11 +68,14 @@ const reading: Record<string, readonly Opened[]> = {
   ],
   'safety/BlocksPageClient.tsx': [{ page: <BlocksPageClient />, words: '막은 회원' }],
   'safety/MeasureDetailPageClient.tsx': [
-    { page: <MeasureDetailPageClient id="sanction.e1" />, words: '범위 e1', blank: true },
+    {
+      page: <MeasureDetailPageClient id="sanction.e1" />,
+      words: '기록만 남으며 이용 제한은 없습니다',
+      blank: true,
+    },
   ],
-  'safety/RecordsPageClient.tsx': [
-    { page: <RecordsPageClient />, words: '프로필 r1', failures: 2 },
-  ],
+  // Its seasons start folded, so it reads none of their lists.
+  'safety/RecordsPageClient.tsx': [{ page: <RecordsPageClient />, words: '이번 시즌' }],
   'safety/ReportDetailPageClient.tsx': [
     { page: <ReportDetailPageClient id="r1" />, words: '프로필 r1' },
   ],
@@ -86,7 +92,6 @@ const reading: Record<string, readonly Opened[]> = {
   'settings/SettingsPageClient.tsx': [
     { page: <SettingsPageClient />, words: 'member@example.com' },
   ],
-  'support/FaqPageClient.tsx': [{ page: <FaqPageClient mayBeSignedIn />, words: '질문 q1' }],
   'support/InquiriesPageClient.tsx': [{ page: <InquiriesPageClient />, words: '문의 t1' }],
   'support/InquiryDetailPageClient.tsx': [
     { page: <InquiryDetailPageClient id="t1" justSent={false} />, words: '처음 글' },
@@ -97,7 +102,9 @@ const reading: Record<string, readonly Opened[]> = {
     },
   ],
   'support/SupportHomePageClient.tsx': [
-    { page: <SupportHomePageClient mayBeSignedIn />, words: '문의 t1', failures: 2 },
+    { page: <SupportHomePageClient mayBeSignedIn />, words: '질문 q1' },
+    { page: <SupportHomePageClient category="ACCOUNT" mayBeSignedIn />, words: '질문 q1' },
+    { page: <SupportHomePageClient openId="q1" mayBeSignedIn />, words: '질문 q1' },
   ],
 };
 // Pages with no value of a member's or of the service's to show again, and why.
@@ -127,14 +134,24 @@ const opened = Object.entries(reading).flatMap(([file, pages]) =>
 /** The places left blank on the page, without a tab's that is not open. */
 const blanks = () =>
   [...document.querySelectorAll('[data-skeleton]')].filter((place) => !place.closest('[hidden]'));
-const shows = (words: string) => document.body.textContent.includes(words);
+/** Whether the page has these words, in its text or in a field (the nickname's change holds the nickname now). */
+const shows = (words: string) =>
+  document.body.textContent.includes(words) ||
+  [...document.querySelectorAll('input')].some(({ value }) => value.includes(words));
 
 let bff: ReturnType<typeof memberBff>;
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 0)));
 
-/** Opens the page, waits for what it reads, and leaves it. */
-async function visit(page: ReactElement, words: string) {
+/** Presses the line of the season now in the records, whose list starts folded. */
+const openSeason = () => fireEvent.click(screen.getByRole('button', { name: /이번 시즌/ }));
+
+/** Opens the page, and in the records the season now, waits for what it reads, and leaves it. */
+async function visit(page: ReactElement, words: string, season = false) {
   const { unmount } = render(page);
+  if (season) {
+    await screen.findByRole('button', { name: /이번 시즌/ });
+    openSeason();
+  }
   await waitFor(() => expect(shows(words)).toBe(true));
   await waitFor(() => expect(blanks()).toEqual([]));
   await settle();
@@ -217,8 +234,10 @@ describe('a page opened again', () => {
         follow: () => () => undefined,
         unreadCount: () => count,
         onUnreadCount: () => () => undefined,
+        markSeen: () => Promise.resolve(true),
         onArrival: () => () => undefined,
         onStale: () => () => undefined,
+        onSeen: () => () => undefined,
       } as unknown as NotificationFeed;
       return (
         <NotificationFeedContext value={() => Promise.resolve(feed)}>
@@ -260,6 +279,7 @@ async function shownFirst() {
   await settle();
   const shown = shows('곰두리');
   unmount();
+  cutSessionCheck();
   bff.usual(SESSION);
   return shown;
 }
@@ -378,17 +398,17 @@ describe('the values a tab holds', () => {
   });
 
   it('leave what everyone may read', async () => {
-    await visit(<FaqPageClient mayBeSignedIn />, '질문 q1');
+    await visit(<SupportHomePageClient mayBeSignedIn />, '질문 q1');
     bff.instead('POST /api/auth/logout', () => ({ status: 200, body: { success: true } }));
     await authApi.logout();
     bff.hold(SESSION);
-    render(<FaqPageClient mayBeSignedIn={false} />);
+    render(<SupportHomePageClient mayBeSignedIn={false} />);
     expect(shows('질문 q1')).toBe(true);
   });
 });
 
 describe('a member of a computer others use too', () => {
-  const everyones = /^(notices|support\/Faq)/;
+  const everyones = /^(notices|support\/SupportHome)/;
   const members = opened.filter(({ file }) => !everyones.test(file));
   const visitAll = async () => {
     for (const { page, words } of members) await visit(page, words);
@@ -403,6 +423,7 @@ describe('a member of a computer others use too', () => {
       if (shows(words)) files.push(file);
       unmount();
     }
+    cutSessionCheck();
     return files;
   };
   /** Opens one page whose check answers this. */
@@ -410,10 +431,12 @@ describe('a member of a computer others use too', () => {
     bff.instead(SESSION, () => ({ status: 200, body: session }));
     // The next member's own values do not come: they read the same here.
     bff.hold(ME);
+    bff.hold('GET /api/blocks');
     const { unmount } = render(hub);
     await settle();
     unmount();
     bff.usual(ME);
+    bff.usual('GET /api/blocks');
   };
   const done = () => ({ status: 200, body: { success: true } });
 
@@ -459,10 +482,10 @@ describe('a press on values not checked yet', () => {
     const answer = bff.hold(SESSION);
     bff.instead(NICKNAME, () => ({ status: 200, body: { result: 'AVAILABLE' } }));
     render(<NicknamePageClient />);
-    fireEvent.change(screen.getByRole('textbox', { name: '새 닉네임' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: '닉네임' }), {
       target: { value: '새이름' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '중복 확인' }));
+    fireEvent.click(screen.getByRole('button', { name: '바꾸기' }));
     await settle();
     expect(bff.calls).not.toContain(NICKNAME);
     return answer;
@@ -479,7 +502,7 @@ describe('a press on values not checked yet', () => {
     await visit(<NotificationsPageClient />, '문의 t1');
     const answer = bff.hold(SESSION);
     bff.instead(ALL_READ, () => ({ status: 200, body: { readAt: '2026-12-20T04:00:00.000Z' } }));
-    const press = () => fireEvent.click(screen.getByRole('button', { name: '모두 읽음으로 표시' }));
+    const press = () => fireEvent.click(screen.getByRole('button', { name: '모두 읽음' }));
     render(
       <AtOnce press={press}>
         <NotificationsPageClient />
@@ -506,7 +529,7 @@ describe('a press on values not checked yet', () => {
 describe('a read again that fails', () => {
   it('keeps the last values under the failure the page already has, until it is read', async () => {
     await visit(<InquiriesPageClient />, '문의 t1');
-    bff.instead('GET /api/support/tickets', () => 'offline');
+    bff.instead('GET /api/support/tickets', () => FAILED);
     render(<InquiriesPageClient />);
     expect(await screen.findByRole('alert')).toHaveTextContent('문의를 불러오지 못했어요');
     expect(shows('문의 t1')).toBe(true);
@@ -520,7 +543,7 @@ describe('a read again that fails', () => {
     await settle();
     expect(asked()).toBe(before + 1);
     expect(shows('문의 t1')).toBe(true);
-    answer({ status: 503, body: {} });
+    answer(FAILED);
     await waitFor(() => expect(told).not.toBeInTheDocument());
     expect(screen.getByRole('alert')).toHaveTextContent('문의를 불러오지 못했어요');
     bff.usual('GET /api/support/tickets');
@@ -544,7 +567,7 @@ describe('a read again that fails', () => {
     async ({ page, words, failures }) => {
       await visit(page, words);
       const reads = [...new Set(bff.calls)].filter((call) => call.startsWith('GET '));
-      reads.forEach((call) => bff.instead(call, () => 'offline'));
+      reads.forEach((call) => bff.instead(call, () => FAILED));
       render(page);
       await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(failures));
       await settle();
@@ -562,7 +585,7 @@ describe('a read again that fails', () => {
       retryAll();
       await settle();
       stays();
-      answers.forEach((answer) => answer({ status: 503, body: {} }));
+      answers.forEach((answer) => answer(FAILED));
       await settle();
       await settle();
       await waitFor(stays);
@@ -588,7 +611,7 @@ describe('a read again that fails', () => {
     ],
   ])('takes %s off the page and out of the tab', async (_what, page, words, call) => {
     await visit(page, words);
-    bff.instead(call, () => 'offline');
+    bff.instead(call, () => FAILED);
     const { unmount } = render(page);
     expect(shows(words)).toBe(true);
     expect(await screen.findByRole('alert')).toBeVisible();
@@ -603,7 +626,8 @@ describe('a read again that fails', () => {
     const rows = Array.from({ length: 25 }, (_, index) => ({
       id: `e${index}`,
       targetType: 'PROFILE',
-      targetLabel: `끝난 신고 ${index}`,
+      targetNickname: `끝난 신고 ${index}`,
+      targetWithdrawn: false,
       reason: 'OTHER',
       receivedAt: '2026-12-20T03:00:00.000Z',
       status: 'RESOLVED',
@@ -613,9 +637,10 @@ describe('a read again that fails', () => {
     }));
     const list = { items: rows, pageInfo: { hasNextPage: false, nextCursor: null } };
     bff.instead('GET /api/reports', () => ({ status: 200, body: list }));
-    await visit(<RecordsPageClient />, '끝난 신고 0');
-    bff.instead('GET /api/reports', () => 'offline');
+    await visit(<RecordsPageClient />, '끝난 신고 0', true);
+    bff.instead('GET /api/reports', () => FAILED);
     render(<RecordsPageClient />);
+    openSeason();
     const line = screen.getByRole('button', { name: /이번 시즌/ });
     const season = within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
     const failure = '이 시즌 기록을 불러오지 못했어요';
@@ -643,29 +668,27 @@ describe('a read again that fails', () => {
     ).items;
     const items = Array.from({ length: 25 }, (_, index) => ({ ...record, id: `e${index}` }));
     bff.instead('GET /api/reports', () => ({ status: 200, body: list(items) }));
-    await visit(<RecordsPageClient />, '프로필 r1');
+    await visit(<RecordsPageClient />, '프로필 r1', true);
     const season = () => {
       const line = screen.getByRole('button', { name: /이번 시즌/ });
       return within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
     };
-    let shown = 0;
-    const press = () => {
-      shown = season().getAllByRole('listitem').length;
-      fireEvent.click(season().getByRole('button', { name: '더 보기' }));
-    };
     render(
-      <AtOnce press={press}>
+      <AtOnce press={openSeason}>
         <RecordsPageClient />
       </AtOnce>,
     );
+    const shown = season().getAllByRole('listitem').length;
     expect(shown).toBeGreaterThan(0);
+    fireEvent.click(season().getByRole('button', { name: '더 보기' }));
     await waitFor(() => expect(season().getAllByRole('listitem').length).toBeGreaterThan(shown));
   });
 
   it('stays under the records of a season when the login changes, with the way to read them', async () => {
-    await visit(<RecordsPageClient />, '프로필 r1');
-    bff.instead('GET /api/reports', () => 'offline');
+    await visit(<RecordsPageClient />, '프로필 r1', true);
+    bff.instead('GET /api/reports', () => FAILED);
     render(<RecordsPageClient />);
+    openSeason();
     const line = screen.getByRole('button', { name: /이번 시즌/ });
     const season = within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
     const failure = '이 시즌 기록을 불러오지 못했어요';
@@ -674,17 +697,21 @@ describe('a read again that fails', () => {
     // The page's own values went too, and come back with its way to read again.
     bff.usual('GET /api/reports');
     fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await screen.findByRole('button', { name: /이번 시즌/ });
+    openSeason();
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
     await waitFor(() => expect(shows('프로필 r1')).toBe(true));
     await waitFor(() => expect(blanks()).toEqual([]));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('keeps the way to read a season again when the login changes after only that season failed', async () => {
-    await visit(<RecordsPageClient />, '프로필 r1');
+    await visit(<RecordsPageClient />, '프로필 r1', true);
     bff.instead('GET /api/reports', (query) =>
-      query.get('progress') === 'OPEN' ? { status: 200, body: list([]) } : 'offline',
+      query.get('progress') === 'OPEN' ? { status: 200, body: list([]) } : FAILED,
     );
     render(<RecordsPageClient />);
+    openSeason();
     const failure = '이 시즌 기록을 불러오지 못했어요';
     await waitFor(() => expect(screen.getByText(failure)).toBeVisible());
     await settle();
@@ -697,35 +724,38 @@ describe('a read again that fails', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('stays in the help center while a check that failed runs again, until the values are read', async () => {
-    const page = <SupportHomePageClient mayBeSignedIn />;
-    await visit(page, '문의 t1');
-    bff.instead(SESSION, () => 'offline');
-    render(page);
-    const failure = '문의를 불러오지 못했어요';
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(failure));
-    const again = () =>
-      fireEvent.click(screen.getByRole('button', { name: '다시 불러오기', hidden: false }));
+  it.each([
+    ['the help center', <SupportHomePageClient key="h" mayBeSignedIn />, '질문 q1', 0],
+    ['the inquiries', <InquiriesPageClient key="i" />, '문의 t1', 1],
+  ])(
+    'stays in %s through checks that fail, and reads the values once one is answered',
+    async (_what, page, words, own) => {
+      await visit(page, words);
+      const reads = () => bff.calls.filter((call) => call === 'GET /api/support/tickets').length;
+      const before = reads();
+      expect(before).toBe(own);
+      bff.instead(SESSION, () => 'offline');
+      render(page);
+      await settle();
+      const stays = () => shows(words) && screen.queryByRole('alert') === null;
+      expect(stays()).toBe(true);
 
-    let answer = bff.hold(SESSION);
-    again();
-    await settle();
-    expect(screen.getByRole('alert')).toHaveTextContent(failure);
-    expect(shows('문의 t1')).toBe(true);
-    answer({ status: 503, body: {} });
-    await settle();
-    expect(screen.getByRole('alert')).toHaveTextContent(failure);
+      let answer = bff.hold(SESSION);
+      const again = () => act(async () => void window.dispatchEvent(new Event('online')));
+      await again();
+      answer(FAILED);
+      await settle();
+      expect(stays()).toBe(true);
+      expect(reads()).toBe(before);
 
-    answer = bff.hold(SESSION);
-    const read = bff.hold('GET /api/support/tickets');
-    again();
-    answer();
-    await settle();
-    expect(screen.getByRole('alert')).toHaveTextContent(failure);
-    read();
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(shows('문의 t1')).toBe(true);
-  });
+      answer = bff.hold(SESSION);
+      await again();
+      answer();
+      await waitFor(() => expect(reads()).toBe(before + own));
+      await settle();
+      expect(stays()).toBe(true);
+    },
+  );
 
   it('takes a record that is gone out of the tab', async () => {
     const page = <InquiryDetailPageClient id="t1" justSent={false} />;
@@ -758,7 +788,13 @@ describe('more of a list whose last rows are under a failure', () => {
       const rows =
         cursor === null
           ? body.items
-          : body.items.map((row) => ({ ...row, id: 'p2', [key]: '둘째 쪽' }));
+          : body.items.map((row) => ({
+              ...row,
+              // Of another inquiry: the inbox has one row for all that is about the same one.
+              ...('target' in row && { target: { type: 'SUPPORT_TICKET', id: 't2' } }),
+              id: 'p2',
+              [key]: '둘째 쪽',
+            }));
       return {
         status: 200,
         body: { ...body, items: rows, pageInfo: cursor === null ? next : list([]).pageInfo },
@@ -795,7 +831,7 @@ describe('more of a list whose last rows are under a failure', () => {
     await visit(page, words);
     bff.instead(call, (query) => {
       asked.push(query.get('cursor'));
-      return 'offline';
+      return FAILED;
     });
     render(page);
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
@@ -832,7 +868,7 @@ describe('more of a list whose last rows are under a failure', () => {
     const { asked, reply } = paged(call, key);
     bff.instead(call, reply);
     await visit(page, words);
-    bff.instead(call, () => 'offline');
+    bff.instead(call, () => FAILED);
     render(page);
     await screen.findByRole('alert');
     asked.length = 0;
@@ -853,16 +889,16 @@ describe('what the member changed or opened', () => {
     await visit(<NicknamePageClient />, '곰두리');
     const check = bff.hold(SESSION);
     render(<NicknamePageClient />);
-    const field = screen.getByRole('textbox', { name: '새 닉네임' });
+    const field = screen.getByRole('textbox', { name: '닉네임' });
     field.focus();
     fireEvent.change(field, { target: { value: '새이름' } });
     const before = bff.calls.length;
     const renamed = makeCurrentUser({ displayIdentity: { nickname: '바뀐이름' } });
     bff.instead(ME, () => ({ status: 200, body: renamed }));
     check();
-    await waitFor(() => expect(shows('바뀐이름')).toBe(true));
-    expect(bff.calls.slice(before)).toContain(ME);
-    expect(screen.getByRole('textbox', { name: '새 닉네임' })).toBe(field);
+    await waitFor(() => expect(bff.calls.slice(before)).toContain(ME));
+    await settle();
+    expect(screen.getByRole('textbox', { name: '닉네임' })).toBe(field);
     expect(field).toHaveValue('새이름');
     expect(field).toHaveFocus();
   });
@@ -876,22 +912,32 @@ describe('what the member changed or opened', () => {
       'GET /api/notices',
     ],
     ['the blocks', <BlocksPageClient key="b" />, '막은 회원', 'GET /api/blocks'],
-    ['the records of a season', <RecordsPageClient key="r" />, '프로필 r1', 'GET /api/reports'],
+    [
+      'the records of a season',
+      <RecordsPageClient key="r" />,
+      '프로필 r1',
+      'GET /api/reports',
+      true,
+    ],
     ['the notifications', <NotificationsPageClient key="m" />, '문의 t1', 'GET /api/notifications'],
-  ])('keeps the focus where it is when %s got one more', async (_what, page, words, call) => {
-    await visit(page, words);
-    const check = bff.hold(SESSION);
-    bff.grow(call);
-    render(page);
-    const rows = () => document.querySelectorAll('main li').length;
-    const before = rows();
-    const bell = document.querySelector<HTMLElement>('a[href="/notifications"]');
-    bell?.focus();
-    check();
-    await waitFor(() => expect(rows()).toBeGreaterThan(before));
-    await settle();
-    expect(bell).toHaveFocus();
-  });
+  ])(
+    'keeps the focus where it is when %s got one more',
+    async (_what, page, words, call, season = false) => {
+      await visit(page, words, season);
+      const check = bff.hold(SESSION);
+      bff.grow(call);
+      render(page);
+      if (season) openSeason();
+      const rows = () => document.querySelectorAll('main li').length;
+      const before = rows();
+      const bell = document.querySelector<HTMLElement>('a[href="/notifications"]');
+      bell?.focus();
+      check();
+      await waitFor(() => expect(rows()).toBeGreaterThan(before));
+      await settle();
+      expect(bell).toHaveFocus();
+    },
+  );
 
   it('is there the next time: a notification that was read', async () => {
     const page = <NotificationsPageClient />;
@@ -968,12 +1014,13 @@ describe('a block taken off under a failure', () => {
   async function unblockingFirst(ids: readonly string[], nextCursor: string | null) {
     bff.instead(LIST, () => blocks(ids, nextCursor));
     await visit(<BlocksPageClient />, '회원 a');
-    bff.instead(LIST, () => 'offline');
+    bff.instead(LIST, () => FAILED);
     render(<BlocksPageClient />);
     expect(await screen.findByText(failure)).toBeVisible();
     const answer = bff.hold('DELETE /api/blocks/u-a');
-    press(/^회원 a/);
     press(`${blocksCopy.unblock}: 회원 a`);
+    const question = within(screen.getByRole('alertdialog'));
+    fireEvent.click(question.getByRole('button', { name: `${blocksCopy.unblock}: 회원 a` }));
     await settle();
     return () =>
       answer({
@@ -986,7 +1033,7 @@ describe('a block taken off under a failure', () => {
     const answer = await unblockingFirst(['a', 'b'], null);
     bff.instead(LIST, () => blocks(['b']));
     answer();
-    expect(await screen.findByText(blocksCopy.unblocked('회원 a'))).toBeVisible();
+    await expectDone(blocksCopy.unblocked('회원 a'));
     await waitFor(() => expect(screen.queryByText(failure)).toBeNull());
     expect(shows('회원 b')).toBe(true);
   });
@@ -1004,7 +1051,7 @@ describe('a block taken off under a failure', () => {
     answer();
     await settle();
     await settle();
-    expect(shows(blocksCopy.unblocked('회원 a'))).toBe(true);
+    await expectDone(blocksCopy.unblocked('회원 a'));
     expect(blanks()).toEqual([]);
     read.resolve();
     await waitFor(() => expect(shows('회원 b')).toBe(true));

@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import { beforeStack, landingCopy, pairSheets } from '@/screens/landing/model/landingCopy';
+import {
+  beforeStack,
+  landingCopy,
+  pairSheets,
+  roomCopy,
+} from '@/screens/landing/model/landingCopy';
 import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy';
+import { roomHabits } from '@/screens/landing/model/roomHabits';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
+import { noticesCopy } from '@/screens/notices/model/noticeCopy';
+import { questionName } from '@/screens/auth/model/question';
 import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
 
 // A route other than the landing keeps the app document: the default viewport (no viewport-fit=cover)
@@ -68,6 +76,25 @@ test.describe('Landing public experience', () => {
     const heroBox = (await hero.boundingBox())!;
     expect(heroBox.y + heroBox.height).toBeGreaterThanOrEqual(844 + 96);
   });
+
+  for (const viewport of [
+    { width: 360, height: 640 },
+    { width: 390, height: 664 },
+  ]) {
+    test(`${viewport.width}×${viewport.height} 작은 첫 화면에도 고지 두 문장과 가입 행동이 있다`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      const hero = page.locator('#hero');
+      for (const words of [
+        '돔두리는 학교 공식 서비스가 아닙니다.',
+        '기숙사 배정·호실 선택을 보장하지 않습니다.',
+      ])
+        await expect(hero.getByText(words)).toBeInViewport({ ratio: 1 });
+      await expect(hero.locator('a[href="/signup"]')).toBeInViewport({ ratio: 1 });
+    });
+  }
 
   test('가입·로그인 행동은 44×44px 이상이고 keyboard focus에 2px 테두리가 생긴다', async ({
     page,
@@ -253,13 +280,115 @@ test.describe('Landing public experience', () => {
     ).toHaveAttribute('href', '/support');
   });
 
+  test('WebGL이 없으면 첫 화면 그림과 섹션 배경이 그대로 남는다', async ({ page }) => {
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    const asked = page.waitForRequest(/livingScene|_next\/static\/chunks/);
+    await page.goto('/');
+    await asked;
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.locator('[data-living]')).toHaveCount(0);
+    const picture = page.locator('[data-scene-picture="night"]');
+    await expect(picture).toHaveCSS('opacity', '1');
+    expect(
+      await picture.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth),
+    ).toBeGreaterThan(0);
+    for (const selector of ['#hero', '#before']) {
+      expect(
+        await page.locator(selector).evaluate((area) => getComputedStyle(area).backgroundColor),
+        selector,
+      ).toMatch(/^rgb\(/);
+    }
+  });
+
+  test('누르는 방은 keyboard로 고르고 두 사람의 답이 함께 바뀐다', async ({ page }) => {
+    await page.goto('/');
+
+    const habits = page.getByRole('group', { name: roomCopy.pickLabel });
+    const first = habits.getByRole('button', { name: roomHabits[0]!.label });
+    await first.focus();
+    await waitForScrollToSettle(page);
+    const room = page.locator('[data-film="room"]');
+    for (const habit of roomHabits.slice(1)) {
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      const button = habits.getByRole('button', { name: habit.label });
+      await expect(button).toBeFocused();
+      await expect(button).toHaveCSS('outline-style', 'solid');
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44 - 0.01);
+      await expect(room.getByText(habit.mine, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(room.getByText(habit.theirs, { exact: true })).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test('방을 지난 뒤 keyboard로 되돌아가도 focus가 있는 버튼이 보인다', async ({ page }) => {
+    await page.goto('/');
+    const room = page.locator('[data-film="room"]');
+    // From the first control after the room, back into it.
+    await page.locator('[data-film="items"]').getByRole('button').first().focus();
+    await waitForScrollToSettle(page);
+    for (let step = 0; step <= roomHabits.length; step += 1) {
+      await page.keyboard.press('Shift+Tab');
+      const focused = room.locator('button:focus');
+      await expect(focused).toBeInViewport({ ratio: 1 });
+      // Nothing around it fades it out.
+      await expect
+        .poll(() =>
+          focused.evaluate((button) => {
+            let opacity = 1;
+            for (let at: Element | null = button; at; at = at.parentElement) {
+              opacity *= Number(getComputedStyle(at).opacity);
+            }
+            return opacity;
+          }),
+        )
+        .toBe(1);
+    }
+  });
+
+  test('첫 화면 글이 header에 닿기 전에 header가 배경을 갖는다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const header = page.getByRole('banner');
+    const background = () => header.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const clear = await background();
+    await page.evaluate(() => {
+      const title = document.querySelector('h1')!.getBoundingClientRect().top;
+      const bar = document.querySelector('header')!.getBoundingClientRect().bottom;
+      window.scrollTo({ top: title - bar, behavior: 'instant' });
+    });
+    await expect.poll(background).not.toBe(clear);
+    expect(await background()).not.toMatch(/, 0\)$|\/ 0\)$|transparent/);
+  });
+
+  test('footer의 공지사항은 로그인 없이 공지 화면을 연다', async ({ page }) => {
+    await page.goto('/');
+
+    await page
+      .getByRole('contentinfo')
+      .getByRole('link', { name: landingCopy.footer.noticesLabel })
+      .click();
+    await expect(page).toHaveURL(/\/notices$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: noticesCopy.title, exact: true }),
+    ).toBeVisible();
+  });
+
   test('CTA links route to signup and login', async ({ page }) => {
     await page.goto('/');
 
     await page.locator('#hero a[href="/signup"]').click();
     await expect(page).toHaveURL(/\/signup$/);
     await expect(
-      page.getByRole('heading', { level: 1, name: signupEmailCopy.title, exact: true }),
+      page.getByRole('heading', {
+        level: 1,
+        name: questionName(signupEmailCopy.title),
+        exact: true,
+      }),
     ).toBeVisible();
 
     await page.goto('/');

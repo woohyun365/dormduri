@@ -12,16 +12,24 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     ready: ['support-page-home--usual-faqs'],
   },
   {
-    loading: 'support-page-faq--loading',
-    ready: ['support-page-faq--usual'],
+    loading: 'support-page-inquiries--loading',
+    ready: ['support-page-inquiries--list', 'support-page-inquiries--empty'],
+  },
+  {
+    loading: 'notifications-page-inbox--loading',
+    ready: ['notifications-page-inbox--list', 'notifications-page-inbox--empty'],
+  },
+  {
+    loading: 'notices-page-list--loading',
+    ready: ['notices-page-list--member', 'notices-page-list--empty'],
   },
   {
     loading: 'support-page-inquirydetail--loading',
     ready: [
-      ['support-page-inquirydetail--open', 108],
-      ['support-page-inquirydetail--resolved', 37],
-      ['support-page-inquirydetail--appeal-revoked', 243],
-      ['support-page-inquirydetail--report-appeal-sent', 264],
+      'support-page-inquirydetail--open',
+      'support-page-inquirydetail--resolved',
+      'support-page-inquirydetail--appeal-revoked',
+      'support-page-inquirydetail--report-appeal-sent',
     ],
   },
   {
@@ -36,7 +44,7 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     loading: 'settings-page-profile--loading',
     ready: [
       'settings-page-profile--open',
-      ['settings-page-profile--registered', 22],
+      'settings-page-profile--registered',
       'settings-page-profile--after-registration',
     ],
   },
@@ -63,8 +71,8 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
   {
     loading: 'safety-page-reportdetail--loading',
     ready: [
-      ['safety-page-reportdetail--received', 37],
-      ['safety-page-reportdetail--action-taken', 390],
+      'safety-page-reportdetail--received',
+      ['safety-page-reportdetail--action-taken', 222],
       'safety-page-reportdetail--bare',
     ],
   },
@@ -79,16 +87,16 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
   {
     loading: 'safety-page-restricted--loading',
     ready: [
-      ['safety-page-restricted--suspended', 22],
-      ['safety-page-restricted--with-others', 160],
-      ['safety-page-restricted--from-appeal', 57],
+      ['safety-page-restricted--suspended', 26],
+      ['safety-page-restricted--with-others', 168],
+      ['safety-page-restricted--from-appeal', 40],
     ],
   },
   {
     loading: 'safety-page-restricted--checking',
     ready: [
-      ['safety-page-restricted--suspended', 56],
-      ['safety-page-restricted--banned', 55],
+      ['safety-page-restricted--suspended', 26],
+      ['safety-page-restricted--banned', 26],
     ],
   },
   {

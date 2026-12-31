@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
@@ -14,7 +14,6 @@ import {
   RecordsScreen,
   ReportDetailScreen,
   RestrictedScreen,
-  WithdrawalRequestScreen,
 } from '@/screens/safety';
 import {
   blocks,
@@ -34,7 +33,6 @@ import {
 } from '@/screens/settings';
 import { LOADING_QUIET_MS } from '@/screens/ui/model/loadState';
 import {
-  FaqScreen,
   InquiriesScreen,
   InquiryDetailScreen,
   SupportHomeScreen,
@@ -77,9 +75,6 @@ const restrictedPage = (
   restriction: Exclude<Read<typeof restrictedSuspended>, typeof missing>,
   session: typeof summary | null = summary,
 ) => <RestrictedScreen summary={session} restriction={restriction} bar={bar} />;
-const withdrawalPage = (restriction: 'SUSPENDED' | null) => (
-  <WithdrawalRequestScreen restriction={restriction} bar={bar} />
-);
 const inboxPage = (read: InboxList['read']) => (
   <NotificationsScreen
     all={{ read, more: 'idle' }}
@@ -88,14 +83,10 @@ const inboxPage = (read: InboxList['read']) => (
   />
 );
 
-type HomeReads = Parameters<typeof SupportHomeScreen>[0]['reads'];
-const helpPage = (reads: HomeReads) => (
-  <SupportHomeScreen
-    viewer={reads.inquiries ? { signedIn: true, unreadCount: 0 } : visitor}
-    reads={reads}
-  />
+type HomeProps = Parameters<typeof SupportHomeScreen>[0];
+const helpPage = (read: HomeProps['faqs'], props: Partial<HomeProps> = {}) => (
+  <SupportHomeScreen viewer={{ signedIn: true, unreadCount: 0 }} {...props} faqs={read} />
 );
-const faqPage = (read: HomeReads['faqs']) => <FaqScreen viewer={visitor} faqs={read} />;
 const account: ProfileAccount = {
   nickname: '새벽의룸메',
   nicknameLock: { kind: 'open' },
@@ -125,12 +116,6 @@ describe('the end of a read that took a while', () => {
       'the restriction',
       restrictedPage(loading, null),
       restrictedPage(ready(restrictedSuspended)),
-      '조치 내용을 불러왔어요.',
-    ],
-    [
-      'the withdrawal',
-      withdrawalPage(null),
-      withdrawalPage('SUSPENDED'),
       '조치 내용을 불러왔어요.',
     ],
     [
@@ -181,7 +166,6 @@ const nicknamePage = (state: Parameters<typeof NicknameScreen>[0]['member']) => 
     check={{ status: 'unchecked' }}
     submit={{ status: 'idle' }}
     onChange={nothing}
-    onCheck={nothing}
     onSubmit={nothing}
     onConfirm={nothing}
     onCancel={nothing}
@@ -257,8 +241,6 @@ const blocksPage = (state: Parameters<typeof BlocksScreen>[0]['blocks']) => (
 );
 const bundle = seedActiveLegalDocumentsBundle();
 const owed = { kind: 'TERMS_OF_SERVICE', document: bundle.termsOfService } as const;
-const members = (state: HomeReads['faqs'], own: HomeReads['inquiries']) =>
-  helpPage({ faqs: state, inquiries: own });
 
 const besideInquiry = (list: Parameters<typeof InquiryDetailScreen>[0]['list']) => (
   <InquiryDetailScreen {...chrome} inquiry={ready(openInquiry)} list={list} />
@@ -319,24 +301,19 @@ const pages: Record<string, Phases> = {
     ready: [reconsentPage({ status: 'ready', pending: [owed] })],
   },
   'the help center': {
-    loading: members(loading, loading),
-    failed: members(failed, failed),
-    ready: [members(ready(faqs), ready(inquiries)), members(ready([]), ready([]))],
-  },
-  'the help center whose inquiries were read': {
-    loading: members(loading, ready(inquiries)),
-    failed: members(failed, ready(inquiries)),
-    ready: [members(ready(faqs), ready(inquiries))],
+    loading: helpPage(loading),
+    failed: helpPage(failed),
+    ready: [helpPage(ready(faqs)), helpPage(ready([]))],
   },
   'the help center of a visitor': {
-    loading: helpPage({ faqs: loading }),
-    failed: helpPage({ faqs: failed }),
-    ready: [helpPage({ faqs: ready(faqs) })],
+    loading: helpPage(loading, { viewer: visitor }),
+    failed: helpPage(failed, { viewer: visitor }),
+    ready: [helpPage(ready(faqs), { viewer: visitor })],
   },
-  'the questions': {
-    loading: faqPage(loading),
-    failed: faqPage(failed),
-    ready: [faqPage(ready(faqs)), faqPage(ready([]))],
+  'the questions of a topic': {
+    loading: helpPage(loading, { category: 'SEASON' }),
+    failed: helpPage(failed, { category: 'SEASON' }),
+    ready: [helpPage(ready(faqs), { category: 'SEASON' })],
   },
   'the inquiries': {
     loading: inquiriesPage(loading),
@@ -411,10 +388,6 @@ const pages: Record<string, Phases> = {
     loading: restrictedPage(loading, null),
     ready: [restrictedPage(ready(restrictedSuspended))],
   },
-  'the withdrawal request': {
-    loading: withdrawalPage(null),
-    ready: [withdrawalPage('SUSPENDED')],
-  },
   'the inquiries beside an inquiry': {
     loading: besideInquiry(loading),
     ready: [besideInquiry(ready({ rows: inquiries, hasMore: false }))],
@@ -475,13 +448,18 @@ describe('a page while it is read', () => {
     },
   );
 
-  it.each<[string, ReactElement, string]>([
-    ['the settings', pages.settings!.failed!, '비밀번호 변경'],
-    ['the profile', pages['the profile']!.failed!, '단과대'],
-    ['the hub', pages['the hub']!.failed!, '내 프로필'],
-  ])('opens the rows of %s after a read that failed', (_what, page, name) => {
+  it.each<[string, ReactElement, string, string]>([
+    ['the settings', pages.settings!.failed!, '계정', '비밀번호 변경'],
+    ['the profile', pages['the profile']!.failed!, '학교 정보', '단과대'],
+  ])('opens the rows of %s after a read that failed', (_what, page, section, name) => {
     render(page);
-    expect(screen.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+    const rows = within(screen.getByRole('region', { name: section }));
+    expect(rows.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+  });
+
+  it('opens the rows of the hub after a read that failed', () => {
+    render(pages['the hub']!.failed!);
+    expect(screen.getByRole('link', { name: '프로필 보기' })).toBeVisible();
   });
 
   // The page's own read and one beside it alike: a reader who does not see the bars hears that something is read, that it
@@ -532,13 +510,4 @@ describe('a page while it is read', () => {
       expect(screen.getByRole('textbox', { name: '추가 문의' })).toBeVisible();
     },
   );
-
-  it('tells of the inquiries of the help center on their own', () => {
-    const { rerender } = render(helpPage({ faqs: loading, inquiries: loading }));
-    act(() => vi.advanceTimersByTime(LOADING_QUIET_MS));
-    const line = screen.getByText('내 문의를 불러오고 있어요.');
-    rerender(helpPage({ faqs: ready(faqs), inquiries: ready(inquiries) }));
-    expect(line).toBeInTheDocument();
-    expect(line).toHaveTextContent('내 문의를 불러왔어요.');
-  });
 });

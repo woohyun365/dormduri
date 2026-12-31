@@ -8,7 +8,17 @@ export type Choice<Value extends string> = { readonly value: Value; readonly lab
 // A few choices side by side, one of them picked (campus, gender): native radios, so the arrow keys move the choice.
 // On a phone too narrow for all of them (the three campuses under 375px) the last ones take the next row.
 // The picked one has the brand edge, fill and a heavier name besides its dot. Many or long choices stand one under
-// another (`stacked`), two by two on a phone on its side. Where the answer is optional, pressing the picked one again takes it back (`onClear`).
+// another as `rows` without a box (Owner 2026-12-29), the words on the left and the radio on the right, two by two on a phone on
+// its side. `chips` are words of their own width on a faint face, for more
+// choices than fit a row (what an inquiry is about, Owner 2026-12-28): the picked one takes the brand's faint face and
+// color, and forced colors, which take both away, show the radio. Where the answer is optional, pressing the picked one again takes it back (`onClear`).
+const looks = {
+  edge: 'min-h-target-primary flex-1 rounded-control bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium has-focus-visible:focus-ring has-focus-visible:outline-offset-0',
+  rows: '-mx-2 min-h-11.5 justify-between rounded-control px-2 text-body font-medium has-checked:font-bold has-checked:text-fg-brand has-focus-visible:focus-ring-inset',
+  chips:
+    'min-h-target-primary rounded-panel bg-control-fill px-4 text-body font-semibold text-fg-muted has-checked:bg-brand-weak has-checked:text-fg-brand has-focus-visible:focus-ring',
+};
+
 export function ChoiceGroup<Value extends string>({
   label,
   options,
@@ -17,7 +27,7 @@ export function ChoiceGroup<Value extends string>({
   error,
   note,
   readHint,
-  stacked = false,
+  look = 'edge',
   onClear,
   disabled = false,
   firstRef,
@@ -31,7 +41,7 @@ export function ChoiceGroup<Value extends string>({
   note?: ReactNode;
   /** What the group does beyond a usual one, said to a screen reader only. */
   readHint?: string;
-  stacked?: boolean;
+  look?: keyof typeof looks;
   onClear?: () => void;
   disabled?: boolean;
   /** The first choice, which takes the focus when the group is missing an answer. */
@@ -53,20 +63,20 @@ export function ChoiceGroup<Value extends string>({
       disabled={disabled}
       className="flex min-w-0 flex-col gap-2"
     >
-      <legend id={`${id}-label`} className="mb-2 text-body-sm font-medium">
+      <legend id={`${id}-label`} className="mb-2 text-body-sm font-semibold">
         {label}
       </legend>
       <div
         className={
-          stacked
-            ? 'flex flex-col gap-1.5 on-side:grid on-side:grid-cols-2'
+          look === 'rows'
+            ? 'flex flex-col on-side:grid on-side:grid-cols-2 on-side:gap-x-8'
             : 'flex flex-wrap gap-2'
         }
       >
         {options.map((option, at) => (
           <label
             key={option.value}
-            className={`flex min-h-target-primary flex-1 cursor-pointer items-center gap-2 rounded-control border bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium ${error ? 'border-danger-stroke' : 'border-stroke-neutral'}`}
+            className={`flex cursor-pointer items-center gap-2 border ${looks[look]} ${error ? 'border-danger-stroke focus-on-danger' : look === 'edge' ? 'border-stroke-neutral' : 'border-transparent'}`}
           >
             <input
               ref={at === 0 ? firstRef : undefined}
@@ -83,7 +93,11 @@ export function ChoiceGroup<Value extends string>({
                 event.preventDefault();
                 onClear();
               }}
-              className="size-4 shrink-0 appearance-none rounded-full border border-stroke-neutral bg-layer-default checked:border-4 checked:border-brand-solid focus-visible:focus-ring"
+              className={
+                look === 'chips'
+                  ? 'sr-only forced-colors:not-sr-only'
+                  : `size-4 shrink-0 appearance-none rounded-full border border-stroke-neutral bg-layer-default checked:border-4 checked:border-brand-solid focus-visible:outline-hidden ${look === 'rows' ? 'order-last' : ''}`
+              }
             />
             {option.label}
           </label>

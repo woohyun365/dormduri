@@ -23,29 +23,29 @@ pnpm web:check
 - `web:typecheck`: shared package를 빌드한 뒤 Web product/test/e2e TypeScript 타입을 각각 확인합니다.
 - `web:test`: Vitest 기반 컴포넌트/훅/BFF route 테스트를 실행합니다.
 - `web:test:coverage`: Vitest coverage report(`apps/web/coverage/`)를 생성합니다.
-- `web:build`: shared package 빌드 후 Next.js production build를 실행합니다. build와 `next dev` 앞에서 `scripts/write-open-source-licenses.mjs`가 설치된 production 의존의 이름·판·라이선스를 `.generated/open-source-licenses.json`(버전 관리하지 않음)에 쓰고 `/settings/about/licenses`가 그것을 그립니다.
+- `web:build`: shared package 빌드 후 Next.js production build를 실행합니다. build와 `next dev` 앞에서 `scripts/write-open-source-licenses.mjs`가 설치된 production 의존의 이름·판·라이선스를 `.generated/open-source-licenses.json`(버전 관리하지 않음)에 쓰고 `/settings/about`이 그것을 그립니다.
 - `web:e2e`: Playwright Chromium desktop/mobile project로 production-like standalone browser smoke를 실행합니다.
 - `e2e:test`: 최상위 [`e2e/`](../../e2e/README.md) workspace가 local Postgres의 일회용 schema와 API·Web dev server, 백오피스를 띄워 로그인 사용자 `/main`과 법적 문서 게시·열람 흐름을 실행합니다. 기본 PR gate는 아니지만 `/main`/Home/Auth handoff를 마감할 때는 final-readiness evidence로 실행합니다.
 - `web:storybook`: 로그인/DB 없이 HomeTab의 주요 시즌·매칭 UI 상태를 비교하는 visual workshop을 실행합니다.
 - `web:storybook:build`: HomeTab Storybook surface가 정적으로 빌드되는지 확인합니다. API/BFF/auth/DB 통합 정합성 근거는 아닙니다.
-- `web:check`: Web PR 기본 gate와 같은 순서로 lint, typecheck, test, build를 실행합니다. 최상위 `e2e/` 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 root `pnpm lint`·`pnpm typecheck`·`pnpm check`에 들고, CI에서는 `ci.yml`의 `e2e` 행이 plan이 고른 e2e target(정적 검사, browser 실행)을 돌립니다([`e2e/README.md`](../../e2e/README.md#ci-실행)).
+- `web:check`: Web 전체의 lint, typecheck, test, build를 차례로 실행합니다. Push 전에는 바뀐 곳만 검사하므로 꼭 돌 필요는 없습니다([Pre-PR CI lane preflight](../../docs/development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight)). 최상위 `e2e/` 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 root `pnpm lint`·`pnpm typecheck`·`pnpm check`에 들고, CI에서는 `ci.yml`의 `e2e` 행이 plan이 고른 e2e target(정적 검사, browser 실행)을 돌립니다([`e2e/README.md`](../../e2e/README.md#ci-실행)).
 
 각 public 명령은 fresh checkout에서 단독 실행할 수 있도록 Shared build를 포함합니다. GitHub Actions는 `pnpm web:prepare`를 한 번 실행한 뒤 prepared command를 단계별로 실행해 준비 작업을 반복하지 않고 구간별 시간을 남깁니다.
 
-| 목적                 | 로컬 public command                                       | CI prepared command                 |
-| -------------------- | --------------------------------------------------------- | ----------------------------------- |
-| 준비                 | public command가 자동 수행                                | `pnpm web:prepare`                  |
-| lint                 | `pnpm web:lint`                                           | `pnpm web:lint:prepared`            |
-| typecheck            | `pnpm web:typecheck`                                      | `pnpm web:typecheck:prepared`       |
-| e2e lint             | `pnpm e2e:lint`                                           | `pnpm e2e:lint:prepared`            |
-| e2e typecheck        | `pnpm e2e:typecheck`                                      | `pnpm e2e:typecheck:prepared`       |
-| unit                 | `pnpm web:test`                                           | `pnpm web:test:prepared`            |
-| build                | `pnpm web:build`                                          | `pnpm web:build:prepared`           |
-| browser smoke        | `pnpm web:e2e`                                            | `pnpm web:e2e:prepared`             |
-| Storybook static     | `pnpm web:storybook:build`                                | 관련 변경에서 `ci:storybook:build`  |
-| Storybook story 검사 | static build 뒤 `pnpm --dir apps/web ci:storybook:visual` | 관련 변경에서 `ci:storybook:visual` |
+| 목적                 | 로컬 public command                                       | CI prepared command                       |
+| -------------------- | --------------------------------------------------------- | ----------------------------------------- |
+| 준비                 | public command가 자동 수행                                | `pnpm web:prepare`                        |
+| lint                 | `pnpm web:lint`                                           | `pnpm web:lint:prepared`                  |
+| typecheck            | `pnpm web:typecheck`                                      | `pnpm web:typecheck:prepared`             |
+| e2e lint             | `pnpm e2e:lint`                                           | `pnpm e2e:lint:prepared`                  |
+| e2e typecheck        | `pnpm e2e:typecheck`                                      | `pnpm e2e:typecheck:prepared`             |
+| unit                 | `pnpm web:test`                                           | `pnpm web:test:prepared`                  |
+| build                | `pnpm web:build`                                          | `pnpm web:build:prepared`                 |
+| browser smoke        | `pnpm web:e2e`                                            | `pnpm web:e2e:prepared`                   |
+| Storybook static     | `pnpm web:storybook:build`                                | 관련 변경에서 `ci:storybook:build`        |
+| Storybook story 검사 | static build 뒤 `pnpm --dir apps/web ci:storybook:visual` | 관련 변경에서 `ci:storybook:visual:shard` |
 
-Prepared command는 CI 내부 capability다. CI의 `web` 행은 Next production build를 한 번만 만들고 같은 standalone artifact로 desktop/mobile Chromium smoke를 실행합니다. Storybook static build는 Storybook target을 고르는 변경에서만 추가합니다.
+Prepared command는 CI 내부 capability다. CI의 `web` 행은 Next production build를 한 번만 만들고 같은 standalone artifact로 desktop/mobile Chromium smoke를 실행합니다. Storybook static build는 Storybook target을 고르는 변경에서만 추가합니다. Storybook story 검사는 같은 변경에서 화면 검사 행 셋(`web-storybook-1-of-3`~`3-of-3`)이 나눠 돌고, 행마다 Storybook을 먼저 build합니다.
 
 Playwright browser가 로컬에 없으면 먼저 아래 명령을 실행합니다.
 

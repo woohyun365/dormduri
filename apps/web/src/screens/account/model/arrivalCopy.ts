@@ -4,9 +4,7 @@
 export const arrivalCopy = {
   title: '서비스 준비 중이에요',
   description: '첫 시작까지 잠시만 기다려 주세요.',
-  logout: '로그아웃',
-  loggingOut: '로그아웃하고 있어요.',
-  // One sentence with only what to do; the red alert box and its mark say it failed (Owner 2026-12-12: "retry 포함해서
-  // 한 문장으로", chosen "할 일만").
-  logoutFailed: '잠시 후 다시 로그아웃해 주세요.',
+  /** The link to every notice; a screen reader hears of what. */
+  all: '모두 보기',
+  allNotices: '공지 모두 보기',
 } as const;

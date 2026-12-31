@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useId, useRef, type RefObject } from 'react';
-import { inlineLink, primaryButton } from '@/screens/ui/controls';
+import { inlineLink, tallPrimaryButton } from '@/screens/ui/controls';
 import {
   Callout,
   FormField,
@@ -21,19 +21,18 @@ import {
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
-import { FormColumn, formStack } from '@/screens/ui/frame';
+import { TitleFocus } from '@/screens/ui/frame';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import type { PasswordChangeField, PasswordChangeMode } from '../model/passwordChange';
 import { passwordChangeCopy, passwordChangeResultCopy } from '../model/passwordChangeCopy';
-import { AccountFrame } from './AccountFrame';
-import { AccountMenu } from './AccountMenu';
+import { AccountFrame, accountForm } from './AccountFrame';
 
 export type PasswordChangeSubmitState = 'idle' | 'pending' | 'changed';
 export type PasswordChangeFocusTarget =
-  PasswordChangeField | 'result' | 'changed' | 'reauthenticate' | 'request' | 'restarted';
+  PasswordChangeField | 'result' | 'reauthenticate' | 'request' | 'restarted';
 
 /** The email-code change's proof: the code step until the code checks, then the new password. */
 export type PasswordChangeEmailStep = {
@@ -70,13 +69,14 @@ export type PasswordChangeScreenProps = {
   palette?: AuthPalette;
 } & EmailCodeFormHandlers;
 
-// The password change (frame K): the current password, then the new one twice with its rules.
+// The password change: the current password, then the new one twice with its rules.
 // A wrong current password says so at that field and nothing else happens (no lock, no logout); a refused new password
 // says the service's reason at its field. When the session behind the change no longer counts, the message sits right
 // above the button that resolves it, which becomes the way to log in again (Owner 2026-12-09). A member who does not
 // know the current password proves the change with a code mailed to the account's address instead: the address
 // partly hidden, the shared code step, then the new password; a proof that is gone by then starts again at the code.
-// Either way the change ends the other devices' logins, which the success box says.
+// Either way the change ends the other devices' logins, which a line over the form says; that it is done is told over the
+// page (done/DoneWatch.tsx).
 export function PasswordChangeScreen({
   email,
   mode,
@@ -102,7 +102,6 @@ export function PasswordChangeScreen({
   const passwordRef = useRef<HTMLInputElement>(null);
   const passwordConfirmRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
-  const changedRef = useRef<HTMLDivElement>(null);
   const reauthRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<HTMLButtonElement>(null);
   const restartedRef = useRef<HTMLDivElement>(null);
@@ -111,7 +110,6 @@ export function PasswordChangeScreen({
     password: passwordRef,
     passwordConfirm: passwordConfirmRef,
     result: resultRef,
-    changed: changedRef,
     reauthenticate: reauthRef,
     request: requestRef,
     restarted: restartedRef,
@@ -131,7 +129,7 @@ export function PasswordChangeScreen({
       <Link
         href={reauthenticate.loginHref as Route}
         aria-describedby={reauthId}
-        className={primaryButton}
+        className={tallPrimaryButton}
       >
         {copy.login}
       </Link>
@@ -139,141 +137,130 @@ export function PasswordChangeScreen({
   ) : null;
 
   return (
-    <AccountFrame
-      palette={palette}
-      back
-      menu={<AccountMenu current="password" />}
-      unreadCount={unreadCount}
-    >
-      <FormColumn
-        title={copy.title}
-        secondary={
-          byEmail ? (
-            <SwitchWay
-              before={copy.email.back.before}
-              action={copy.email.back.action}
-              holding={pending}
-              onPress={onUseCurrent}
-            />
-          ) : (
-            <SwitchWay
-              before={copy.forgot.before}
-              action={copy.forgot.action}
-              holding={pending}
-              onPress={onUseEmail}
-            />
-          )
-        }
-      >
-        {codeStep ? (
-          reauthentication ? (
-            <div className={formStack}>{reauthentication}</div>
-          ) : (
-            <div className={formStack}>
-              {emailStep.restarted ? (
-                <Callout
-                  tone="caution"
-                  role="alert"
-                  focusRef={restartedRef}
-                  title={copy.email.restarted.title}
-                  detail={copy.email.restarted.detail}
-                />
-              ) : null}
-              {emailStep.code.phase === 'code' ? (
-                <EmailCodeForm
-                  code={emailStep.code}
-                  addressLabel={copy.email.addressLabel}
-                  onRequestCode={onRequestCode}
-                  onVerifyCode={onVerifyCode}
-                  onCodeChange={onCodeChange}
-                />
-              ) : (
-                <CodeRequest
-                  address={emailStep.address}
-                  code={emailStep.code}
-                  buttonRef={requestRef}
-                  onRequestCode={onRequestCode}
-                />
-              )}
-            </div>
-          )
+    <AccountFrame current="password" title={copy.title} unreadCount={unreadCount} palette={palette}>
+      {codeStep ? (
+        reauthentication ? (
+          <div className={accountForm}>{reauthentication}</div>
         ) : (
-          <form
-            method="post"
-            noValidate
-            aria-busy={pending ? 'true' : undefined}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!holding && !reauthenticate) onSubmit();
-            }}
-            className={formStack}
-          >
-            {submit === 'changed' ? (
+          <div className={accountForm}>
+            {emailStep.restarted ? (
               <Callout
-                tone="positive"
-                role="status"
-                focusRef={changedRef}
-                title={copy.changed.title}
-                detail={copy.changed.detail}
+                tone="caution"
+                role="alert"
+                focusRef={restartedRef}
+                title={copy.email.restarted.title}
+                detail={copy.email.restarted.detail}
               />
             ) : null}
-            {byEmail ? (
-              <AuthValue
-                label={copy.email.addressLabel}
-                value={emailStep.address}
-                badge={copy.email.verifiedBadge}
+            {emailStep.code.phase === 'code' ? (
+              <EmailCodeForm
+                code={emailStep.code}
+                addressLabel={copy.email.addressLabel}
+                onRequestCode={onRequestCode}
+                onVerifyCode={onVerifyCode}
+                onCodeChange={onCodeChange}
               />
             ) : (
-              <FormField
-                label={copy.currentLabel}
-                type="password"
-                name="currentPassword"
-                autoComplete="current-password"
-                value={values.currentPassword}
-                onChange={(value) => onChange('currentPassword', value)}
-                error={errors.currentPassword}
-                disabled={pending}
-                inputRef={currentRef}
+              <CodeRequest
+                address={emailStep.address}
+                code={emailStep.code}
+                buttonRef={requestRef}
+                onRequestCode={onRequestCode}
               />
             )}
-            <NewPasswordFields
-              copy={copy}
-              email={email}
-              values={values}
-              errors={errors}
-              disabled={pending}
-              onChange={onChange}
-              passwordRef={passwordRef}
-              passwordConfirmRef={passwordConfirmRef}
+          </div>
+        )
+      ) : (
+        <form
+          method="post"
+          noValidate
+          aria-busy={pending ? 'true' : undefined}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!holding && !reauthenticate) onSubmit();
+          }}
+          className={accountForm}
+        >
+          {submit === 'changed' ? (
+            <>
+              <TitleFocus />
+              <p className="text-body-sm text-fg-quiet">{copy.changed.detail}</p>
+            </>
+          ) : null}
+          {byEmail ? (
+            <AuthValue
+              look="row"
+              label={copy.email.addressLabel}
+              value={emailStep.address}
+              badge={copy.email.verifiedBadge}
             />
-            {result ? (
-              <SubmitResultMessage
-                id={resultId}
-                result={result}
-                copy={passwordChangeResultCopy}
-                focusRef={resultRef}
-              />
-            ) : null}
-            {reauthentication ?? (
-              <button
-                type="submit"
-                aria-disabled={holding ? 'true' : undefined}
-                aria-describedby={result ? resultId : undefined}
-                className={primaryButton}
-              >
-                {result?.kind === 'throttled' ? (
-                  <WaitLabel named label={copy.throttledSubmit} seconds={result.waitSeconds} />
-                ) : (
-                  copy.submit
-                )}
-              </button>
-            )}
-            <p role="status" className="sr-only">
-              {pending ? copy.submitting : ''}
-            </p>
-          </form>
-        )}
-      </FormColumn>
+          ) : (
+            <FormField
+              label={copy.currentLabel}
+              type="password"
+              name="currentPassword"
+              autoComplete="current-password"
+              value={values.currentPassword}
+              onChange={(value) => onChange('currentPassword', value)}
+              error={errors.currentPassword}
+              disabled={pending}
+              inputRef={currentRef}
+              look="tall"
+            />
+          )}
+          <NewPasswordFields
+            copy={copy}
+            email={email}
+            values={values}
+            errors={errors}
+            disabled={pending}
+            onChange={onChange}
+            passwordRef={passwordRef}
+            passwordConfirmRef={passwordConfirmRef}
+            look="tall"
+          />
+          {result ? (
+            <SubmitResultMessage
+              id={resultId}
+              result={result}
+              copy={passwordChangeResultCopy}
+              focusRef={resultRef}
+            />
+          ) : null}
+          {reauthentication ?? (
+            <button
+              type="submit"
+              aria-disabled={holding ? 'true' : undefined}
+              aria-describedby={result ? resultId : undefined}
+              className={tallPrimaryButton}
+            >
+              {result?.kind === 'throttled' ? (
+                <WaitLabel named label={copy.throttledSubmit} seconds={result.waitSeconds} />
+              ) : (
+                copy.submit
+              )}
+            </button>
+          )}
+          <p role="status" className="sr-only">
+            {pending ? copy.submitting : ''}
+          </p>
+        </form>
+      )}
+      {byEmail ? (
+        <SwitchWay
+          before={copy.email.back.before}
+          action={copy.email.back.action}
+          holding={pending}
+          onPress={onUseCurrent}
+        />
+      ) : (
+        <SwitchWay
+          before={copy.forgot.before}
+          action={copy.forgot.action}
+          holding={pending}
+          onPress={onUseEmail}
+        />
+      )}
     </AccountFrame>
   );
 }
@@ -300,15 +287,15 @@ function CodeRequest({
       noValidate
       onSubmit={submitUnlessLocked(onRequestCode, holding)}
       aria-busy={code.requesting ? 'true' : undefined}
-      className={formStack}
+      className={accountForm}
     >
-      <AuthValue label={passwordChangeCopy.email.addressLabel} value={address} />
+      <AuthValue look="row" label={passwordChangeCopy.email.addressLabel} value={address} />
       <CodeNotice notice={code.notice} focusRef={noticeRef} />
       <button
         ref={buttonRef}
         type="submit"
         aria-disabled={holding ? 'true' : undefined}
-        className={primaryButton}
+        className={tallPrimaryButton}
       >
         <WaitLabel label={emailCodeCopy.request} seconds={code.requestWaitSeconds} />
       </button>
@@ -319,7 +306,7 @@ function CodeRequest({
   );
 }
 
-// The line under the title that switches how the change is proven. It holds while a change runs.
+// The line under the form that switches how the change is proven. It holds while a change runs.
 function SwitchWay({
   before,
   action,
@@ -332,13 +319,13 @@ function SwitchWay({
   onPress: () => void;
 }) {
   return (
-    <p className="text-body-sm text-fg-muted">
+    <p className="text-body-sm text-fg-quiet">
       {before}
       <button
         type="button"
         onClick={holding ? undefined : onPress}
         aria-disabled={holding ? 'true' : undefined}
-        className={`${inlineLink} text-left`}
+        className={`${inlineLink} text-left font-semibold`}
       >
         {action}
       </button>

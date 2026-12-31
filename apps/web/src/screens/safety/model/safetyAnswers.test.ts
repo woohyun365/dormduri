@@ -7,7 +7,8 @@ const now = new Date('2026-12-23T03:00:00.000Z');
 const report: ReportDetail = {
   id: 'r1',
   targetType: 'PROFILE',
-  targetLabel: '푸른고래님',
+  targetNickname: '푸른고래',
+  targetWithdrawn: false,
   reason: 'FALSE_PROFILE',
   receivedAt: '2026-12-09T15:30:00.000Z',
   status: 'RESOLVED',
@@ -26,6 +27,8 @@ const report: ReportDetail = {
 describe('the answers as the safety pages draw them', () => {
   it('draws a report with the Korean day of each stage it went through', () => {
     expect(toReportDetail(report, now)).toMatchObject({
+      targetNickname: '푸른고래',
+      targetWithdrawn: false,
       receivedAt: '12월 10일',
       stage: 'RESOLVED',
       stages: { RECEIVED: '12월 10일', IN_REVIEW: null, RESOLVED: '12월 11일' },
@@ -53,8 +56,8 @@ describe('the answers as the safety pages draw them', () => {
       reasonCategory: 'THREAT',
       status: 'ACTIVE',
       seasonLabel: null,
-      scopeLabel: '서비스 전체',
-      policyBasisSummary: '근거',
+      scope: 'SERVICE',
+      policyBasis: 'SERIOUS_OR_REPEATED_VIOLATION',
       effectiveFrom: '2026-12-10T03:00:00.000Z',
       effectiveUntil: null,
       createdAt: '2026-12-10T03:00:00.000Z',
@@ -64,7 +67,9 @@ describe('the answers as the safety pages draw them', () => {
       start: '12월 10일',
       end: null,
       active: true,
-      basis: '근거',
+      scope: 'SERVICE',
+      season: null,
+      basis: 'SERIOUS_OR_REPEATED_VIOLATION',
       appeal: null,
     });
   });
@@ -78,8 +83,8 @@ describe('the answers as the safety pages draw them', () => {
         reasonCategory: 'THREAT',
         status: 'ENDED',
         seasonLabel: null,
-        scopeLabel: '서비스 전체',
-        policyBasisSummary: '근거',
+        scope: 'SERVICE',
+        policyBasis: 'SERIOUS_OR_REPEATED_VIOLATION',
         effectiveFrom: '2026-12-10T03:00:00.000Z',
         effectiveUntil: '2026-12-11T03:00:00.000Z',
         createdAt: '2026-12-10T03:00:00.000Z',

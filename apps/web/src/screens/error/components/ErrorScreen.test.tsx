@@ -6,9 +6,6 @@ import { errorCopy } from '../model/errorCopy';
 import { ErrorScreen } from './ErrorScreen';
 
 // Static image imports are file paths in tests; the build gives an object with the served address.
-vi.mock('@/screens/ui/brand/art/logo-mark.png', () => ({
-  default: { src: '/media/logo-mark.png' },
-}));
 vi.mock('@/screens/ui/frame/art/move-in-dawn-tall.webp', () => ({
   default: { src: '/media/move-in-dawn-tall.webp' },
 }));
@@ -21,8 +18,7 @@ describe('ErrorScreen', () => {
 
     const heading = screen.getByRole('heading', { level: 1, name: errorCopy.route.title });
     await waitFor(() => expect(heading).toHaveFocus());
-    // One sentence a line: the text runs on with the line break as a space.
-    expect(screen.getByRole('alert')).toHaveTextContent(errorCopy.description.replace('\n', ' '));
+    expect(screen.getByRole('alert')).toHaveTextContent(errorCopy.description);
     const main = screen.getByRole('main');
     expect(within(main).getAllByRole('button')).toHaveLength(1);
     expect(within(main).queryByRole('link')).not.toBeInTheDocument();
@@ -50,21 +46,22 @@ describe('ErrorScreen', () => {
       screen.getByRole('heading', { level: 1, name: errorCopy.global.title }),
     ).toBeInTheDocument();
     expect(container.firstElementChild).toHaveAttribute('data-palette', 'light');
-    // The picture card follows the palette; only the frame of the dark picture stays dark.
-    const card = container.querySelector('main > section');
-    expect(card).not.toHaveAttribute('data-palette');
-    expect(card?.querySelector('[data-palette="dark"] img')).toHaveAttribute('alt', '');
+    // The section follows the palette; only the ground behind the dark picture stays dark.
+    const section = container.querySelector('main > section');
+    expect(section).not.toHaveAttribute('data-palette');
+    expect(section?.querySelector('[data-palette="dark"] img')).toHaveAttribute('alt', '');
     expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
 
-  it('draws the logo mark and the picture from their files, not from the image server', () => {
+  it('draws the picture from its file with the words, and asks for no logo file or image server', () => {
     const { container } = render(<ErrorScreen scope="global" onReload={vi.fn()} />);
 
     const pictures = [...container.querySelectorAll('img')];
     expect(pictures.map((picture) => picture.getAttribute('src'))).toEqual([
-      '/media/logo-mark.png',
       '/media/move-in-dawn-tall.webp',
     ]);
-    expect(pictures.filter((picture) => picture.hasAttribute('srcset'))).toEqual([]);
+    expect(pictures[0]).not.toHaveAttribute('srcset');
+    expect(pictures[0]).toHaveAttribute('decoding', 'sync');
+    expect(pictures[0]).toHaveAttribute('fetchpriority', 'high');
   });
 });

@@ -519,6 +519,29 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     rationale: 'chat realtime replay listing stays ordered, bounded, and generated.',
   }),
   sqlEntry({
+    path: 'prisma/sql/findNotificationLines.sql',
+    owner: 'engagement/notifications/queries',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /WHERE\s+"recipientUserId"\s+=\s+\$1/i,
+      /\$4::timestamptz\s+IS\s+NULL\s+OR\s+"createdAt"\s+<=\s+\$4/i,
+      /\("createdAt",\s*id\)\s+<\s+\(\$5,\s*\$6::text\)/i,
+      /ORDER\s+BY\s+"createdAt"\s+DESC,\s*id\s+DESC\s+LIMIT\s+\$7::int/i,
+    ],
+    rationale:
+      'one keyset page of a member inbox by line; a target of the given types is one line, which Prisma cannot group and page in one read.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/countUnreadNotificationLines.sql',
+    owner: 'engagement/notifications/queries',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /COUNT\(DISTINCT\s+\("targetType",\s*"targetId"\)\)/i,
+      /WHERE\s+"recipientUserId"\s+=\s+\$1\s+AND\s+"readAt"\s+IS\s+NULL/i,
+    ],
+    rationale: 'the unread count of a member is the number of lines the unread list holds.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/countAuthEventsByDay.sql',
     owner: 'backoffice-api/users',
     category: 'typedsql-query',

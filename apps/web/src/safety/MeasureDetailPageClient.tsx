@@ -6,6 +6,7 @@ import { GatedPage } from '@/components/GatedPage';
 import { readRecordAs, usePageRead } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
+import { seenMeasure } from '@/hooks/seenTargets';
 import { MeasureDetailScreen, toMeasureDetail } from '@/screens/safety';
 import { measurePath } from '@/screens/ui/model/servicePaths';
 import { safetyApi } from './api/safetyApi';
@@ -17,7 +18,6 @@ export default function MeasureDetailPageClient({ id }: { id: string }) {
   const session = useAuthSession();
   const page = useSignedInPage(session, { path });
   const restricted = useRestrictedBar(session);
-  const unreadCount = useUnreadNotifications(page.signedIn && !restricted);
   const sendAway = useSendAway(path);
   const read = useCallback((signal: AbortSignal) => safetyApi.measure(id, signal), [id]);
   const { state, retry } = usePageRead(read, {
@@ -25,6 +25,10 @@ export default function MeasureDetailPageClient({ id }: { id: string }) {
     when: page.signedIn,
     onRefused: sendAway,
   });
+  const unreadCount = useUnreadNotifications(
+    page.signedIn && !restricted,
+    state.status === 'ready' ? seenMeasure(state.value.notice) : null,
+  );
 
   return (
     <GatedPage page={page}>

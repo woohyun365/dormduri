@@ -7,6 +7,7 @@ import {
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { sayDone } from '@/done/doneNotice';
 import { accountApi } from '@/auth/api';
 import type { AccountResult } from '@/auth/api/account-result';
 import type { AuthCodeRequestResult } from '@/auth/api/auth-api.types';
@@ -39,7 +40,6 @@ import {
   RESTRICTED_PATH,
   type SubmitFailure,
 } from '@/screens/auth';
-import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 
 const PATH = accountPaths.password;
 const emptyValues: Record<PasswordChangeField, string> = {
@@ -195,11 +195,13 @@ export default function AccountPasswordPageClient() {
       setVerified(false);
       code.reset();
       setSubmit('changed');
-      askFocus('changed');
+      sayDone(passwordChangeCopy.changed.title, passwordChangeCopy.changed.detail);
+      session.resume();
       return;
     }
     setSubmit('idle');
     if (sentAway(failed)) return;
+    session.resume();
     if (failed.kind === 'reauthenticate') {
       setReauthenticate(true);
       askFocus('reauthenticate');
@@ -223,9 +225,6 @@ export default function AccountPasswordPageClient() {
   }
 
   if (page.view === 'none') return null;
-  if (page.view === 'recovery') {
-    return <SessionRecoveryScreen check={page.recovery} onRetry={page.retry} />;
-  }
   return (
     <PasswordChangeScreen
       email={email}

@@ -37,15 +37,15 @@ Version 값은 이 문서에 복사하지 않는다. Renovate가 갱신하는 �
 
 루트에서 실행한다.
 
-| 명령                     | 책임                                      | 비고                                                                                          |
-| ------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `pnpm web:lint`          | Web ESLint + Next lint config 확인        | shared package build를 선행한다.                                                              |
-| `pnpm web:typecheck`     | product/test/e2e TypeScript boundary 확인 | `tsconfig.json`, `tsconfig.test.json`, `tsconfig.e2e.json`을 순차 실행한다.                   |
-| `pnpm web:test`          | Vitest unit/component/BFF route test      | `src/**/*.{test,spec}.{ts,tsx}`와 정적 계약 `test/**/*.spec.ts`를 대상으로 한다.              |
-| `pnpm web:test:coverage` | Vitest coverage 산출                      | `apps/web/coverage/`는 산출물이다.                                                            |
-| `pnpm web:build`         | shared build + Next production build      | `output: 'standalone'` artifact를 생성한다.                                                   |
-| `pnpm web:e2e`           | Playwright Chromium desktop/mobile smoke  | production-like standalone server smoke다.                                                    |
-| `pnpm web:check`         | Web PR 기본 gate                          | lint, typecheck, test, build를 순차 실행한다. Browser smoke는 비용 때문에 별도 명령으로 둔다. |
+| 명령                     | 책임                                      | 비고                                                                                                                                     |
+| ------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm web:lint`          | Web ESLint + Next lint config 확인        | shared package build를 선행한다.                                                                                                         |
+| `pnpm web:typecheck`     | product/test/e2e TypeScript boundary 확인 | `tsconfig.json`, `tsconfig.test.json`, `tsconfig.e2e.json`을 순차 실행한다.                                                              |
+| `pnpm web:test`          | Vitest unit/component/BFF route test      | `src/**/*.{test,spec}.{ts,tsx}`와 정적 계약 `test/**/*.spec.ts`를 대상으로 한다.                                                         |
+| `pnpm web:test:coverage` | Vitest coverage 산출                      | `apps/web/coverage/`는 산출물이다.                                                                                                       |
+| `pnpm web:build`         | shared build + Next production build      | `output: 'standalone'` artifact를 생성한다.                                                                                              |
+| `pnpm web:e2e`           | Playwright Chromium desktop/mobile smoke  | production-like standalone server smoke다.                                                                                               |
+| `pnpm web:check`         | Web 전체 lint·typecheck·test·build        | 네 가지를 순차 실행한다. Push 전 필수는 아니다([아래 4](#fe-featurerefactor-preflight)). Browser smoke는 비용 때문에 별도 명령으로 둔다. |
 
 Public `web:*` 명령은 fresh checkout에서 단독 실행할 수 있도록 Shared build를 포함한다. CI aggregate는 `pnpm web:prepare`를 한 번 실행한 뒤 `pnpm web:check:prepared`를 사용한다. `*:prepared`는 workflow 전용 capability이며 준비 작업을 다시 수행하지 않는다.
 
@@ -106,7 +106,7 @@ API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상
 
 ## Web CI/test/config와 production deploy 경계
 
-이 문서는 Web 개발/검증 기준을 고정하지만 production deploy 구현을 제공하지 않는다. `.github/workflows/ci.yml`의 plan job이 PR/push 변경으로 Web target을 고르고 `web`·`web-unit` 행이 lint, typecheck, Vitest, build, prebuilt Playwright smoke를 실행하지만(최상위 `e2e/` 정적 검사는 `e2e` 행) environment 승인, deployment identity, artifact publish, rollout, rollback을 수행하지 않는다.
+이 문서는 Web 개발/검증 기준을 고정하지만 production deploy 구현을 제공하지 않는다. `.github/workflows/ci.yml`의 plan job이 PR/push 변경으로 Web target을 고르고 `web`·`web-unit`·`web-storybook-1-of-3`~`3-of-3` 행이 lint, typecheck, Vitest, build, prebuilt Playwright smoke, Storybook story 검사를 실행하지만(최상위 `e2e/` 정적 검사는 `e2e` 행) environment 승인, deployment identity, artifact publish, rollout, rollback을 수행하지 않는다.
 
 `apps/web/next.config.ts`의 `output: 'standalone'` artifact는 `apps/web/docker/Dockerfile`이 Web runtime image로 묶는다. Image의 runtime 계약과 후보 검증은 [Runtime container candidates](../../../infra/user-host/README.md)가 소유한다. `.next/standalone`이 생성되고 Playwright smoke가 통과해도 Web이 production에 배포되었다는 뜻은 아니다.
 
@@ -157,7 +157,7 @@ FE 기능 계획이나 Web/BFF 리팩토링을 시작하기 전 최소 확인 �
 1. `pnpm-workspace.yaml`, root `package.json`, `apps/web/package.json`의 version/script baseline 확인.
 2. 대상 route/component/BFF/helper와 관련 test/fixture 위치 확인.
 3. BFF 변경이면 focused route tests를 먼저 고정한다.
-4. 일반 Web 변경은 `pnpm web:check`을 완료 조건으로 둔다.
+4. 일반 Web 변경은 push 전에 [Pre-PR CI lane preflight](../../development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight)의 표대로 바뀐 곳만 검사하고, PR CI의 Web 행 통과를 완료 조건으로 둔다.
 5. Browser runtime 또는 route shell을 건드리면 `pnpm web:e2e`도 완료 조건에 포함한다.
 6. API-backed 실제 사용자 journey가 acceptance라면 Web-only smoke와 별도로 full-stack/API gate를 계획한다.
 7. 문서/README는 현재 기준과 명시적인 후속 범위를 구분해 설명하고, 계획 단계에만 유효한 표현을 제품 문서에 남기지 않는다.

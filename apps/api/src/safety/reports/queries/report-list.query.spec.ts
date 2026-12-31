@@ -64,7 +64,8 @@ describe('ReportListQuery', () => {
       items: [
         {
           id: 'report-2',
-          targetLabel: '신고한 사용자',
+          targetNickname: null,
+          targetWithdrawn: false,
           reason: 'FALSE_PROFILE',
           status: 'RECEIVED',
         },

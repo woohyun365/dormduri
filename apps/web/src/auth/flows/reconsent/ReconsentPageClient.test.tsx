@@ -6,7 +6,6 @@ import { authApi, reconsentApi } from '@/auth/api';
 import { leaveFor, leaveForLanding, useAuthSession } from '@/auth/hooks';
 import { requestCopy } from '@/screens/auth';
 import { reconsentCopy } from '@/screens/auth/reconsent';
-import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import ReconsentPageClient from './ReconsentPageClient';
 
 const mockReplace = vi.fn();
@@ -48,9 +47,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: status === 'unavailable' ? 'AUTH_SESSION_UNAVAILABLE' : undefined,
     reconsentRequired: status === 'authenticated',
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }
@@ -235,12 +233,13 @@ describe('ReconsentPageClient', () => {
     expect(mockLeaveForLanding).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the recovery screen when the session could not be confirmed', () => {
-    sessionIs('unavailable');
+  it('waits without the form while the session is not confirmed, and sends the member nowhere', () => {
+    sessionIs('loading');
     render(<ReconsentPageClient />);
 
     expect(screen.queryByRole('button', { name: reconsentCopy.submit })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(mockPending).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: sessionRecoveryCopy.retry })).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

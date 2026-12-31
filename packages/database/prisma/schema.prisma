@@ -2595,6 +2595,9 @@ model AuthSession {
   refreshTokenHash               String?
   previousRefreshTokenHash       String?
   previousRefreshTokenValidUntil DateTime?             @db.Timestamptz(3)
+  // Random value the latest renewal made its tokens from, together with the token it replaced (AU-R85). It is no token
+  // and none can be made from this row alone. The first use of the renewed tokens clears it.
+  renewalSeed                    String?
   expiresAt                      DateTime              @db.Timestamptz(3)
   revokedAt                      DateTime?             @db.Timestamptz(3)
   // Device list columns (AU-R155): shown to the member, never used for access. The raw user agent and IP are not

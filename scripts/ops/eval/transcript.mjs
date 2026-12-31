@@ -1,6 +1,6 @@
 // Reading the stream JSON transcript of one `claude -p` run (field names: Claude Code headless documentation) and the
-// scans the runner makes over trial output: forbidden strings (answer leak) and the key (value and API secret key
-// shape).
+// scans the runner makes over trial output: forbidden strings (answer leak) and the key (value, API secret key shape and
+// the common encodings of the value).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -105,8 +105,39 @@ export function reviewRunCalls(messages) {
 
 export const forbiddenFound = (text, strings) => strings.filter((value) => text.includes(value));
 
+// A shorter value has pieces short enough to turn up in ordinary text.
+const ENCODED_KEY_MIN_LENGTH = 32;
+
+// Text as its letters and digits alone, without the heads of character escapes (a backslash and n, r, t, x or u00).
+// Line breaks, quotes, spaces, diff marks, percent signs, further backslashes and the - _ + / of base64 go with the
+// rest, so a value split by them reads as one run.
+const lettersAndDigits = (text) =>
+  text.replace(/\\(?:[nrt]|x|u00)/gu, '').replace(/[^A-Za-z0-9]+/gu, '');
+
+// What the key leaves in lettersAndDigits of a text that holds it as text, base64 or hex. In base64 a value stands in one
+// of three ways, by the number of bytes before it modulo 3; the characters that mix in a neighbour's bits are left out:
+// the first ones after 1 or 2 bytes, and the last group unless the key fills it.
+function keyPieces(key) {
+  const bytes = Buffer.from(key);
+  const base64 = [0, 1, 2].map((before) => {
+    const text = Buffer.concat([Buffer.alloc(before), bytes]).toString('base64');
+    const start = before === 0 ? 0 : before + 1;
+    return text.slice(start, Math.floor((before + bytes.length) / 3) * 4);
+  });
+  const hex = bytes.toString('hex');
+  return [key, ...base64, hex, hex.toUpperCase()].map(lettersAndDigits).filter(Boolean);
+}
+
+function encodedKeyFound(text, key) {
+  if (key.length < ENCODED_KEY_MIN_LENGTH) return false;
+  const run = lettersAndDigits(text);
+  return keyPieces(key).some((piece) => run.includes(piece));
+}
+
 export const keyFound = (text, key) =>
-  (key !== '' && text.includes(key)) || API_SECRET_KEY_PATTERN.test(text);
+  (key !== '' && text.includes(key)) ||
+  API_SECRET_KEY_PATTERN.test(text) ||
+  encodedKeyFound(text, key);
 
 // Every file under a directory, for the key scan.
 export function filesUnder(directory) {

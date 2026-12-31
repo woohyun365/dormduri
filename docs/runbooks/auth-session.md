@@ -29,7 +29,7 @@ sum by (outcome) (rate(api_auth_session_renewals_total[5m]))
 api_auth_mail_outbox_lag_seconds
 ```
 
-`target`은 `real` 또는 `dummy`, renewal `outcome`은 `renewed`, `required`, `stale`, `reused`만 허용한다. 사용자 식별자나 raw route를 label로 추가하지 않는다.
+`target`은 `real` 또는 `dummy`, renewal `outcome`은 `renewed`, `recovered`, `required`, `stale`, `reused`만 허용한다. 사용자 식별자나 raw route를 label로 추가하지 않는다.
 
 ## Password verify saturation
 
@@ -44,10 +44,10 @@ api_auth_mail_outbox_lag_seconds
 
 ## Renewal token reuse
 
-`AuthSessionRenewalReuseDetected`는 previous-token grace에 포함되지 않는 갱신 토큰이 사용되어 해당 session family가 revoke됐음을 의미한다.
+`AuthSessionRenewalReuseDetected`는 다시 받기(`recovered`)와 previous-token grace에 포함되지 않는 갱신 토큰이 사용되어 해당 session family가 revoke됐음을 의미한다.
 
 1. `api_auth_session_renewals_total`에서 `reused`가 단발인지 반복인지 확인한다.
-2. 같은 시간대의 `stale` 증가는 정상적인 다중 tab rotation 경합일 수 있으므로 `reused`와 분리한다.
+2. 같은 시간대의 `recovered`·`stale` 증가는 정상적인 다중 tab rotation 경합이나 불안정한 연결일 수 있으므로 `reused`와 분리한다.
 3. `SESSION_TOKEN_REUSE_DETECTED` security event의 bounded metadata만 확인한다. token/cookie 원문은 조회·복사하지 않는다.
 4. 반복 재사용이 확인되면 영향을 받은 session family는 이미 fail-closed revoke되므로 전체 사용자 세션을 일괄 revoke하지 않는다.
 5. 광범위한 재사용, cookie transport 이상, 배포 직후 급증이면 auth 배포를 중단하고 `infra/release/runbooks/release-rollback.md` 절차로 전환한다.
@@ -120,7 +120,7 @@ DB 행을 고치지 않고(잠금을 풀거나 코드를 다시 보내지 않음
 
 Release 전 다음 결과를 함께 보관한다.
 
-- concurrent renewal integration: 동일 token에서 성공 1개, 나머지 stale, family revoke 없음
+- concurrent renewal integration: 동일 token의 모든 요청이 같은 새 token을 받음, family revoke 없음
 - full-stack browser renewal: remember-off access 만료 후 access/renewal cookie rotation
 - k6 auth login capacity: real/dummy 1:1, p95·p99·check rate
 - Grafana readout: login outcome, password verify p95/in-flight, renewal outcome

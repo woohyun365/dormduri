@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountApi } from '@/auth/api';
 import { useAuthSession } from '@/auth/hooks';
+import { expectDone } from '@/done/test-support/expectDone';
 import { devicesCopy } from '@/screens/account/devices';
-import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import AccountDevicesPageClient from './AccountDevicesPageClient';
 
 const mockReplace = vi.fn();
@@ -58,7 +58,7 @@ async function endSafari() {
   fireEvent.click(
     await screen.findByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` }),
   );
-  const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
+  const question = screen.getByRole('alertdialog', { name: devicesCopy.confirmTitle });
   await act(async () => {
     fireEvent.click(within(question).getByRole('button', { name: devicesCopy.logout }));
   });
@@ -66,7 +66,7 @@ async function endSafari() {
 
 async function endOthers() {
   fireEvent.click(await screen.findByRole('button', { name: devicesCopy.logoutOthers }));
-  const question = screen.getByRole('group', { name: devicesCopy.othersConfirmTitle });
+  const question = screen.getByRole('alertdialog', { name: devicesCopy.othersConfirmTitle });
   await act(async () => {
     fireEvent.click(within(question).getByRole('button', { name: devicesCopy.othersConfirm }));
   });
@@ -77,13 +77,14 @@ function sessionOf(overrides: Partial<ReturnType<typeof useAuthSession>> = {}) {
     user: null,
     status: 'authenticated' as const,
     isLoading: false,
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel: vi.fn(),
     ...overrides,
   } as ReturnType<typeof useAuthSession>;
 }
+
+const title = () => screen.getByRole('heading', { level: 1, name: devicesCopy.title });
 
 // The device list page (/account/devices).
 describe('AccountDevicesPageClient', () => {
@@ -106,7 +107,8 @@ describe('AccountDevicesPageClient', () => {
     expect(
       screen.queryByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` }),
     ).toBeNull();
-    expect(document.activeElement).toHaveTextContent(devicesCopy.loggedOut('Safari · iOS'));
+    await expectDone(devicesCopy.loggedOut('Safari · iOS'));
+    expect(title()).toHaveFocus();
   });
 
   // The session check renews the 15-minute access cookie, so the list read waits for it (AU-R76).
@@ -174,7 +176,7 @@ describe('AccountDevicesPageClient', () => {
   });
 
   it('stops at a way to read the list again when it could not load, and reads it again', async () => {
-    mockList.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    mockList.mockResolvedValueOnce({ ok: false, status: 500, code: 'X' });
     render(<AccountDevicesPageClient />);
 
     const retry = await screen.findByRole('button', { name: devicesCopy.loadFailed.retry });
@@ -186,19 +188,15 @@ describe('AccountDevicesPageClient', () => {
     expect(await screen.findByText('Safari · iOS')).toBeInTheDocument();
   });
 
-  // A session check that failed shows the recovery screen, which checks again and never
-  // logs out.
-  it('shows the recovery screen when the session could not be confirmed', () => {
-    const retry = vi.fn();
-    mockSession.mockReturnValue(
-      sessionOf({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE', retry }),
-    );
+  // A session not confirmed yet is not a logout: the page stays as it is.
+  it('keeps the page and reads no list while the session is not confirmed', () => {
+    mockSession.mockReturnValue(sessionOf({ status: 'loading', isLoading: true }));
     render(<AccountDevicesPageClient />);
 
-    expect(screen.queryByRole('heading', { name: devicesCopy.title })).toBeNull();
+    expect(screen.getByRole('heading', { name: devicesCopy.title })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(mockList).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: sessionRecoveryCopy.retry }));
-    expect(retry).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('ends every other device after the question, says how many ended and reads the list again', async () => {
@@ -210,11 +208,11 @@ describe('AccountDevicesPageClient', () => {
     await endOthers();
 
     expect(mockRevokeOthers).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toHaveTextContent(devicesCopy.loggedOutOthers(1));
+    await expectDone(devicesCopy.loggedOutOthers(1));
+    expect(title()).toHaveFocus();
     expect(screen.queryByText('Safari · iOS')).toBeNull();
     expect(screen.queryByRole('button', { name: devicesCopy.logoutOthers })).toBeNull();
     await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
-    expect(screen.getByText(devicesCopy.loggedOutOthers(1))).toBeInTheDocument();
   });
 
   it('says no other device was left when the service ended none, still a success', async () => {
@@ -237,7 +235,7 @@ describe('AccountDevicesPageClient', () => {
 
     await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
     expect(screen.getByText('Chrome · macOS')).toBeInTheDocument();
-    expect(screen.getByText(devicesCopy.loggedOutOthers(1))).toBeInTheDocument();
+    await expectDone(devicesCopy.loggedOutOthers(1));
     expect(screen.queryByRole('button', { name: devicesCopy.loadFailed.retry })).toBeNull();
   });
 
@@ -265,17 +263,6 @@ describe('AccountDevicesPageClient', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(devicesCopy.logoutNetwork.title);
     await waitFor(() => expect(screen.queryByText('Safari · iOS')).toBeNull());
     expect(screen.getByRole('alert')).toHaveTextContent(devicesCopy.logoutNetwork.title);
-  });
-
-  it('moves the focus to the row question when a row is asked while every other device is asked', async () => {
-    render(<AccountDevicesPageClient />);
-    fireEvent.click(await screen.findByRole('button', { name: devicesCopy.logoutOthers }));
-
-    fireEvent.click(screen.getByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` }));
-
-    expect(screen.queryByRole('group', { name: devicesCopy.othersConfirmTitle })).toBeNull();
-    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
-    expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
   });
 
   it.each([

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { decodeHash } from './jumpToHeading';
+import { decodeHash } from '@/screens/ui/legal';
 
 // Opening an address with an article (#…) lands on that heading. The browser jumps while the page is
 // still loading, and the fonts that arrive afterwards reflow the text above, so the heading ends up

@@ -24,6 +24,8 @@ describe('notifications contract export surface', () => {
       'receivedNotificationSchema',
       'listNotificationsQuerySchema',
       'markNotificationsReadRequestSchema',
+      'markNotificationTargetReadRequestSchema',
+      'NOTIFICATION_LINE_TARGET_TYPES',
       'notificationListResponseSchema',
       'notificationUnreadCountResponseSchema',
       'markNotificationReadResponseSchema',

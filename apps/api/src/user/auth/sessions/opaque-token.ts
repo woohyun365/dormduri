@@ -11,7 +11,11 @@ export interface ParsedOpaqueToken {
 }
 
 export function createOpaqueToken(sessionId: string) {
-  return `${OPAQUE_TOKEN_VERSION}.${sessionId}.${randomBytes(OPAQUE_TOKEN_BYTES).toString('base64url')}`;
+  return formatOpaqueToken(sessionId, randomBytes(OPAQUE_TOKEN_BYTES));
+}
+
+export function formatOpaqueToken(sessionId: string, secret: Buffer) {
+  return `${OPAQUE_TOKEN_VERSION}.${sessionId}.${secret.toString('base64url')}`;
 }
 
 export function hashOpaqueToken(token: string) {

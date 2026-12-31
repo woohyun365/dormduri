@@ -15,6 +15,7 @@ import {
   generalNotification,
   newerNotification,
   occurredAt,
+  sentLines,
   sentList,
   sentSamples,
 } from './notification-samples.js';
@@ -96,15 +97,28 @@ describe('클라이언트가 받는 응답과 event', () => {
   const pageInfo = { hasNextPage: true, nextCursor: 'cursor-1' };
 
   it('모르는 종류가 하나 섞인 목록에서 나머지를 그대로 읽고, 같은 목록을 내보내는 schema는 거절한다', () => {
-    const list = { items: [sentList[0], newerNotification, ...sentList.slice(1)], pageInfo };
+    const list = { items: [sentLines[0], newerNotification, ...sentLines.slice(1)], pageInfo };
     const read = receivedNotificationListResponseSchema.parse(list);
 
     expect(read).toEqual({
-      items: [sentList[0], generalNotification, ...sentList.slice(1)],
+      items: [sentLines[0], generalNotification, ...sentLines.slice(1)],
       pageInfo,
     });
     expect(receivedNotificationListResponseSchema.parse(read)).toEqual(read);
     expect(notificationListResponseSchema.safeParse(list).success).toBe(false);
+  });
+
+  it('줄 정보가 없는 옛 응답도 읽고, 줄의 모르는 칸은 버린다', () => {
+    const line = { count: 2, report: null, muted: false };
+    const read = receivedNotificationListResponseSchema.parse({
+      items: [...sentList, { ...sentSamples.SUPPORT_TICKET_REPLIED, line }],
+      pageInfo,
+    });
+
+    expect(read.items).toEqual([
+      ...sentList,
+      { ...sentSamples.SUPPORT_TICKET_REPLIED, line: { count: 2, report: null } },
+    ]);
   });
 
   it('아는 종류의 잘못된 알림이 섞인 목록은 거절한다', () => {

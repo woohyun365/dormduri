@@ -13,6 +13,13 @@
         "value": 2.75,
         "unit": "rem"
       }
+    },
+    "control": {
+      "$description": "Height of a field and of a page's main button (Owner 2026-12-29).",
+      "$value": {
+        "value": 3.375,
+        "unit": "rem"
+      }
     }
   },
   "focus-ring": {

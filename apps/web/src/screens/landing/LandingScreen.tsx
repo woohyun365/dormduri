@@ -14,8 +14,9 @@ import { Header } from './components/sections/Header';
 import { HeroSection } from './components/sections/HeroSection';
 import { ItemsSection } from './components/sections/ItemsSection';
 import { NoticesSection } from './components/sections/NoticesSection';
+import { RoomSection } from './components/sections/RoomSection';
 import { SeasonSection } from './components/sections/SeasonSection';
-import { StepSection } from './components/sections/StepSection';
+import { StepsSection } from './components/sections/StepsSection';
 import { container } from './components/sectionStyles';
 
 // The landing on the Glide structure (glideapps.com), drawn dark only. In page order: what the service is, how it differs from the old way, what
@@ -40,15 +41,20 @@ export function LandingScreen({
 }) {
   return (
     <LandingFrame className="min-h-screen">
+      {/* The night behind the page, drawn once the page has loaded (components/film). */}
+      <canvas
+        aria-hidden="true"
+        data-scene="night"
+        className="pointer-events-none fixed inset-x-0 top-0 -z-10 w-full opacity-0 film-sky living:opacity-100"
+      />
       <RevisionNoticeBand lines={toRevisionLines(revisionNotices)} inner={container} />
       <Header logo={logo} />
       <main>
         <HeroSection />
         <BeforeSection />
+        <RoomSection />
         <ItemsSection />
-        <StepSection step="search" />
-        <StepSection step="chat" />
-        <StepSection step="match" />
+        <StepsSection />
         <SeasonSection />
         <NoticesSection />
         <FaqSection items={faqs} />

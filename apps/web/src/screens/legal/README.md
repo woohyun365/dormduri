@@ -2,13 +2,14 @@
 
 `apps/web/src/screens/legal`은 공개 법적 문서 화면 `/privacy`(개인정보 처리방침)와 `/terms`(이용약관)를 소유합니다. route 파일
 (`src/app/{privacy,terms}/page.tsx`·`not-found.tsx`)은 공개 entry `index.ts`만 렌더링합니다. 화면 계층 공통 규칙(구조, import,
-lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서 읽기(공개 열람 API, 마지막 성공본, load 상태)와 가입 동의 화면은
+lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서 본문을 그리는 부품은 가입·재동의 문서 창과 함께 쓰므로
+`@/screens/ui/legal`에 있습니다. 문서 읽기(공개 열람 API, 마지막 성공본, load 상태)와 가입 동의 화면은
 [Web legal](../../legal/README.md)이 소유합니다.
 
 ## 제품 책임
 
-- 문서 본문은 게시된 판의 section 그대로입니다. 순서와 글자를 바꾸지 않고 줄이거나 숨기지 않습니다. 접힌 목차는 펼치면 같은
-  글자입니다.
+- 문서 본문은 게시된 판의 section 그대로입니다. 순서와 글자를 바꾸지 않고 줄이거나 숨기지 않습니다. 표를 이름과 값으로 풀 때 같은
+  이름과 값이 되풀이되면 한 번만 쓰고, 빠지는 글자는 없습니다(아래 '표').
 - 한 page는 한 판입니다. 시행 중 판은 문서 주소(`/privacy`·`/terms`)에서, 시행 예정 판과 이전 판은
   `?version=<versionKey>`(시행일 `YYYY-MM-DD`)에서 엽니다. 어느 판이 시행 중인지, 무엇이 바뀌었는지는 API가 답하고 화면은 다시
   계산하지 않습니다.
@@ -35,34 +36,44 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
   전환은 방문 기록을 바꾸므로(replace) '이전 화면으로'와 브라우저 뒤로 가기는 Legal에 들어오기 전 화면으로 갑니다. '이전 화면으로'는
   두 문서 주소를 같은 자리로 넘기고(`@/screens/ui/controls`의 `BackButton`), 직접 열었거나 외부에서 왔으면 홈으로 갑니다. header는
   lg부터 붙고 그 아래에서는 스크롤로 사라집니다. footer는 문의 주소와 독립 서비스 고지 한 줄입니다.
-- 순서: 안내(다른 판·새 판 공지·마지막으로 확인한 판) → 제목·서문·문서 정보 띠·변경 요약(판 주소에서만)·주요 내용 → 목차 → 본문
-  → 이전 판과 달라진 조항(판 주소에서만) → 판 목록 한 줄. lg부터 목차는 오른쪽 rail(sticky)이고, 그 아래에서는 서문 뒤에 접혀 있습니다.
+- 한 열입니다(본문 최대 860px, `components/LegalFrame.tsx`의 `legalColumn`, Owner 2026-12-28). 글꼴은 Pretendard(`font-auth`)이고
+  `src/app/{privacy,terms}/layout.tsx`가 싣습니다. 본문은 17px(`text-body-lg`)입니다.
+- 순서: 안내(다른 판·새 판 공지·마지막으로 확인한 판) → 제목 → 시행일 고르기와 문서 도구 → 주요 변경(판 주소에서만) → 주요 내용 → 목차
+  → 본문 → 이전 판과 달라진 조항(판 주소에서만) → 최종 수정일 한 줄. 이 문서가 무엇인지 설명하는 서문은 화면 읽기 프로그램에만
+  말합니다.
+- 상자로 묶지 않고 여백과 얇은 선으로 나눕니다. 상태는 색 글자로 적습니다. 새 법적 문서 화면도 이 모양을 따릅니다(Owner 2026-12-28).
+- 시행일 고르기(`components/VersionPicker.tsx`): 보고 있는 판의 시행일이 단추이고, 누르면 모든 판의 시행일과 맨 아래 '판 목록' link가
+  나옵니다(LB-R6, Owner 2026-12-28). script가 없어도 열리는 `<details>`이고, Esc와 바깥 누름, 초점이 나가면 닫힙니다. 인쇄물에는 시행일만
+  남습니다.
 - 안내: 시행 중 판 화면은 새 판이 공지되어 있으면 '새 판 공지'와 그 판 link를 냅니다. link는 md부터 문장 뒤에 오고 그 아래에서는
   다음 줄입니다. 시행 예정 판·이전 판 화면은 맨 위에 그 판이 무엇인지 알리고 '지금 판 보기'를 둡니다. 첫 문장은 제목 옆, 다음
   문장과 link는 각자 새 줄에서 시작합니다. 안내의 link는 안에서 끊기지 않습니다(Owner 2026-11-26).
-- 문서 정보 띠(`components/DocumentInfoBand.tsx`): 시행일·최종 수정일과 문서 도구(인쇄, 링크 복사)를 가는 선 두 줄 사이에 둡니다. sm
-  아래에서는 도구가 다음 줄에서 반씩 차지합니다. 링크를 복사하면 단추가 2초 동안 '복사했습니다'로 바뀌고 화면 읽기 프로그램에는 따로
-  알립니다. 브라우저가 복사를 막으면 띠 아래에 알립니다(Owner 2026-12-26).
+- 문서 도구(`components/DocumentInfoBand.tsx`): 인쇄와 링크 복사입니다. sm부터 시행일 고르기의 오른쪽, 그 아래에서는 다음 줄입니다. 링크를
+  복사하면 단추가 2초 동안 '복사했습니다'로 바뀌고 화면 읽기 프로그램에는 따로 알립니다. 브라우저가 복사를 막으면 단추 아래에
+  알립니다(Owner 2026-12-26).
 - 변경 요약(LB-R10, `components/DocumentIntro.tsx`): 판 주소(`?version=`)에서만 보입니다. 백오피스가 쓴 글이고 화면은 글자를 빼거나 바꾸지 않고 나누기만 합니다
   (`toLegalChangeSummaryView`). 글에 `주요 변경:`이 있으면 그 앞 문장은 보통 글, 뒤는 '주요 변경' 제목 아래 문장(`…다.`)마다 한
-  항목인 목록입니다. 없으면 '변경 요약' 제목 한 줄 아래에 글이 옵니다. 제목은 상자마다 하나이고 모든 폭에서 같은 모양입니다
-  (Owner 2026-11-26).
+  항목인 목록입니다. 없으면 '변경 요약' 제목 한 줄 아래에 글이 옵니다. 제목은 하나이고 뒤에 오는 '주요 내용'과 같은
+  모양입니다(Owner 2026-11-26·2026-12-28).
 - 조항 대조표(`components/VersionComparison.tsx`): 변경 요약처럼 판 주소에서만 보입니다. 문서 주소에는 둘 다 없고
-  판 목록의 '변경 내용 보기'가 그 판 주소를 엽니다(LB-R10, Owner 2026-12-26). 바뀐·더한·뺀 조항만 원래 순서로 싣고, 조항마다 '이전 판'·'이 판' 두 칸을 둡니다
+  판 목록의 한 줄이 그 판 주소를 엽니다(LB-R10, Owner 2026-12-26·2026-12-28). 바뀐·더한·뺀 조항만 원래 순서로 싣고, 조항마다 '이전 판'·'이 판' 두 칸을 둡니다
   (lg부터 좌우). 칸 안은 본문과 같은 renderer이고 heading 단계를 절 h2 아래로 내리며 목차에 넣지 않습니다. 바뀐 조항이 없으면
   한 줄, 첫 판이면 절이 없고, 불러올 수 없으면 안내 한 줄이며 문서는 그대로 냅니다. 변경 요약 안 '변경 내용 보기'가 절로 갑니다.
-- 판 목록 한 줄(`components/VersionListLink.tsx`): 문서 끝에서 판 목록 화면을 여는 link입니다. 지금 판 번호와 이전 판 수를 함께
-  적고, 판이 하나뿐이어도 둡니다(LB-R6, Owner 2026-12-26). 인쇄물에는 없습니다.
-- 판 목록(`LegalVersionsScreen.tsx`, `/privacy/versions`·`/terms/versions`): 모든 폭에서 표입니다. 가장 오래된 판이 1판이고, 판 번호는 그 판의 문서를,
-  '변경 내용 보기'는 그 판 주소의 대조표를 엽니다. 첫 판은 변경 내용이 비어 있습니다. 자료는 문서 주소와 같은 응답의 판 목록이라 API가
-  답하지 않으면 마지막으로 확인한 판의 목록을 냅니다.
+- 판 목록(`LegalVersionsScreen.tsx`, `/privacy/versions`·`/terms/versions`): 판마다 시행일, 판 번호와 마지막 적용일(지금 적용하는 판과 시행
+  예정인 판은 그 표시), 주요 변경 앞 두 개와 '외 N가지'를 보입니다. 한 줄에 link는 하나이고 그 판 주소를 엽니다(Owner 2026-12-28). 가장 오래된
+  판이 1판이고 '주요 변경'을 나눠 적지 않은 판(첫 판)은 변경 요약을 그대로 한 줄로
+  보입니다. 자료는 문서 주소와 같은 응답의 판 목록이라 API가 답하지 않으면 마지막으로 확인한
+  판의 목록을 냅니다.
+- 목차(`TocOpen`)는 조 제목만 담고 본문 앞에 펼쳐져 있으며 md부터 두 줄입니다(Owner 2026-12-28).
 - 목차 이동은 방문 기록을 쌓지 않고(`replaceState`) 주소 #만 바꾸며 그 heading에 focus를 둡니다. 주소 #로 열면 load와 글꼴 뒤에 한
   번 더 맞춥니다. lg에서 heading은 sticky header 아래에 옵니다.
-- 표는 화면보다 넓으면 자기 영역 안에서만 가로로 스크롤하고, 넘칠 때만 keyboard focus를 받습니다(`components/ScrollRegion.tsx`).
-- 인쇄하면 header·footer·목차를 숨기고 본문 전체를 냅니다. 문서 정보 띠는 날짜만 남습니다.
+- 표(`ui/model/legalDocument.ts`의 `toLegalTableView`, `ui/legal/DocumentTable.tsx`): 이름과 값으로 풀어 위에서 아래로 읽고, 휴대전화에서
+  가로로 밀지 않습니다(Owner 2026-12-28). 두 칸 표는 이름과 값, 한 회사가 여러 줄에 되풀이되는 표(재수탁자)는 회사마다 묶음, 나머지는 줄마다
+  첫 칸을 이름으로 둡니다. 묶음 안에서 모든 줄이 같은 값(공개 주소)은 회사 이름 아래에 한 번 씁니다. 칸 이름은 화면에 남깁니다. 이 규칙이
+  모르는 모양의 표는 게시된 표 그대로 그리고, 넓으면 자기 영역 안에서만 가로로 스크롤합니다(`ui/legal/ScrollRegion.tsx`).
+- 인쇄하면 header·footer·목차·문서 도구를 숨기고 본문 전체를 냅니다. 시행일과 최종 수정일은 남습니다.
 - 안내·주의 callout과 화면 안내는 색만이 아니라 굵은 글 label로 구분합니다.
-- motion은 rail에서 화면에 보이는 조를 표시하는 색 전환(150ms, `motion-safe`) 하나입니다. 등장 효과는 없습니다. 150ms가 duration
-  token 밖인 이유는 [Motion 문서](../../styles/tokens/__stories__/Motion.mdx)에 있습니다.
+- 움직이는 효과는 없습니다.
 
 ## 문구 규칙
 
@@ -89,8 +100,8 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
 
 ## client 부품
 
-client 부품은 문서 정보 띠(`DocumentInfoBand`), 표 영역(`ScrollRegion`), 목차(`Toc`, `useVisibleHeadings`), 주소 # 맞춤
-(`InitialHashJump`), 대조표 link(`HeadingLink`)와 `@/screens/ui/controls`의 '이전 화면으로'입니다. 나머지는 server에서 그립니다.
+client 부품은 시행일 고르기(`VersionPicker`), 문서 도구(`DocumentInfoBand`), 주소 # 맞춤(`InitialHashJump`), 대조표 link(`HeadingLink`),
+`@/screens/ui/legal`의 목차(`Toc`)와 표 영역(`ScrollRegion`), `@/screens/ui/controls`의 '이전 화면으로'입니다. 나머지는 server에서 그립니다.
 React Compiler는 이 디렉터리의 component를 모두 compile합니다(건너뛴 파일 없음, 2026-11-26).
 
 ## Storybook
@@ -100,6 +111,7 @@ React Compiler는 이 디렉터리의 component를 모두 compile합니다(건�
 - 기본, 마지막으로 확인한 판, 새 판 공지, 판이 여섯 개(처리방침만)
 - 달라진 조항 열기(처리방침만, 시행 중 약관은 첫 판), 시행 예정 판 보기, 이전 판 보기, 대조표 불러올 수 없음
 - 없는 판, 문서 없음, section 종류 견본
+- 표를 푸는 모양 넷은 `UI/Legal document`가 보입니다
 - 판 목록 화면(`Legal/Versions`): 판이 여섯 개, 새 판 공지, 첫 판, 마지막으로 확인한 판 목록
 
 입력은 `__stories__/storyDocuments.ts`가 개발 seed(`@/legal/test-support/`, story·test만 import)로 만든 계약 모양이고, 공유 schema로
@@ -111,9 +123,11 @@ story 안 link는 `__stories__/storyLinks.tsx`가 그 주소를 보이는 story�
 
 | 무엇                                                                                                                                                       | 어디                                                                                                          |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| 입력 → 화면 model(본문 보존, 목차, 판 목록, 안내, 대조표, 문구)                                                                                            | `model/legalDocumentModel.test.ts`                                                                            |
-| 화면(본문·대조표 글자, h1, 읽는 순서, 목차, label, 날짜, 판 목록 한 줄, 안내, 대조표 상태, 인쇄·링크 복사, 메시지 화면, header, 로고, 출처 표시)           | `LegalDocumentScreen.test.tsx`                                                                                |
-| 문서 끝의 판 목록 한 줄과 판 목록 화면(판 번호, 기간, 지금 판, 변경 내용 link, 경로, 마지막으로 확인한 판)                                                 | `LegalVersionsScreen.test.tsx`                                                                                |
+| 본문 글자와 순서 보존, 목차, 표를 푸는 규칙(모르는 표는 그대로)                                                                                            | `src/screens/ui/model/legalDocument.test.ts`, `src/screens/ui/legal/DocumentBody.test.tsx`                    |
+| 입력 → 화면 model(판 목록, 안내, 대조표, 문구)                                                                                                             | `model/legalDocumentModel.test.ts`                                                                            |
+| 화면(본문·대조표 글자, h1, 읽는 순서, 목차, label, 날짜, 최종 수정일, 안내, 대조표 상태, 인쇄·링크 복사, 메시지 화면, header, 로고, 출처 표시)             | `LegalDocumentScreen.test.tsx`                                                                                |
+| 시행일 고르기(모든 판, 판 목록 link, 닫기)                                                                                                                 | `components/VersionPicker.test.tsx`                                                                           |
+| 판 목록 화면(판 번호, 마지막 적용일, 지금 판, 주요 변경, 한 줄에 link 하나, 경로, 마지막으로 확인한 판)                                                    | `LegalVersionsScreen.test.tsx`                                                                                |
 | route(공개 entry import, load 상태별 화면, Proxy 표시(없는 판 화면, API가 답하지 않은 판의 보관본만 읽기), `notFound()`, 탭 제목)                          | `src/app/legal-routes.test.tsx`·`legal-version-list-routes.test.tsx`                                          |
 | 화면 계층 밖 `@/` import 없음(옛 화면 부품·data 읽기 포함)                                                                                                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
 | '이전 화면으로' 판단, 판 주소·날짜                                                                                                                         | `src/screens/ui/model/backTarget.test.ts`·`legalAddress.test.ts`                                              |

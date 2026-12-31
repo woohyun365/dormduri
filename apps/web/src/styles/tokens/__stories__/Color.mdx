@@ -12,19 +12,37 @@ import * as TokenSamples from './Tokens.stories';
 <ColorPalette>
   <ColorItem
     title="층"
-    subtitle="page 바탕 → panel·card → sheet·popover"
+    subtitle="page 바탕 → panel·card → 창·popover"
     colors={{
       'layer-basement': 'var(--color-layer-basement)',
       'layer-default': 'var(--color-layer-default)',
       'layer-floating': 'var(--color-layer-floating)',
+      'layer-bubble': 'var(--color-layer-bubble)',
+      'layer-plain': 'var(--color-layer-plain)',
+    }}
+  />
+  <ColorItem
+    title="알림"
+    subtitle="안 읽은 줄의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자"
+    colors={{
+      'unread-weak': 'var(--color-unread-weak)',
+      'mark-inquiry': 'var(--color-mark-inquiry)',
+      'mark-report': 'var(--color-mark-report)',
+      'mark-measure': 'var(--color-mark-measure)',
+      'mark-positive': 'var(--color-mark-positive)',
+      'mark-profile': 'var(--color-mark-profile)',
+      'fg-on-mark-positive': 'var(--color-fg-on-mark-positive)',
     }}
   />
   <ColorItem
     title="글자"
-    subtitle="본문 → 보조 글자, 강조 링크, 주 행동 위 글자"
+    subtitle="본문 → 보조 글자 → 설명 글자, 입력 안내(큰 것은 24px부터)와 작은 그림, 강조 링크, 주 행동 위 글자"
     colors={{
       'fg-neutral': 'var(--color-fg-neutral)',
       'fg-muted': 'var(--color-fg-muted)',
+      'fg-quiet': 'var(--color-fg-quiet)',
+      'fg-subtle': 'var(--color-fg-subtle)',
+      'fg-subtle-large': 'var(--color-fg-subtle-large)',
       'fg-brand': 'var(--color-fg-brand)',
       'fg-on-brand': 'var(--color-fg-on-brand)',
     }}
@@ -57,16 +75,31 @@ import * as TokenSamples from './Tokens.stories';
   />
   <ColorItem
     title="반전 띠·사진·빈 자리"
-    subtitle="반전 띠와 그 위 글자, 그림 위 scrim과 글자, 캡처 자리"
+    subtitle="반전 띠와 떠 있는 안내, 그 위 글자, 그림 위 scrim과 글자, 캡처 자리"
     colors={{
       'layer-inverse': 'var(--color-layer-inverse)',
+      'layer-notice': 'var(--color-layer-notice)',
       'fg-on-inverse': 'var(--color-fg-on-inverse)',
       'fg-on-inverse-muted': 'var(--color-fg-on-inverse-muted)',
       'media-scrim': 'var(--color-media-scrim)',
       'fg-on-media': 'var(--color-fg-on-media)',
       'placeholder-fill': 'var(--color-placeholder-fill)',
-      'fg-placeholder': 'var(--color-fg-placeholder)',
     }}
+  />
+  <ColorItem
+    title="편지"
+    subtitle="찾은 이메일을 적는 편지의 종이와 그 위 글자(두 문맥에서 같음), 편지의 그림자"
+    colors={{
+      'letter-paper': 'var(--color-letter-paper)',
+      'fg-on-letter': 'var(--color-fg-on-letter)',
+      'fg-on-letter-muted': 'var(--color-fg-on-letter-muted)',
+      'letter-shade': 'var(--color-letter-shade)',
+    }}
+  />
+  <ColorItem
+    title="옅은 control"
+    subtitle="선 없이 면으로 그리는 입력 칸과 회색 단추(설정 화면). 칸은 이름표가 늘 보이고, focus와 오류에는 선을 보임"
+    colors={{ 'control-fill': 'var(--color-control-fill)' }}
   />
   <ColorItem
     title="창 단추"

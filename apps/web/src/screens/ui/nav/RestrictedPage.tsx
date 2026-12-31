@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { quietButton } from '../controls/buttons';
 import { FormMessage, type AuthPalette } from '../form';
-import { ServicePage, type PageBack } from '../frame/ServicePage';
+import { ServicePage, type PageBack, type ServicePageLayout } from '../frame/ServicePage';
 import { restrictedPageCopy as copy } from '../model/restrictedPageCopy';
 import { servicePaths } from '../model/servicePaths';
 import { serviceRoute } from './serviceRoute';
@@ -56,19 +56,25 @@ export function LogoutProgress({ logout }: Pick<RestrictedBar, 'logout'>) {
 // The page of a suspended or banned member that no one else opens.
 export function RestrictedPage({
   bar,
+  layout,
   back,
+  eyebrow,
   title,
   reading,
-  description,
+  titleLines,
   palette = 'auto',
   children,
 }: {
   bar: RestrictedBar;
+  /** The restriction's own page is the wider column of names and values. */
+  layout?: Extract<ServicePageLayout, 'single' | 'column'>;
   back?: PageBack;
-  title: string;
-  /** The title is still being read (ServicePage). */
+  /** The state over the title. */
+  eyebrow?: ReactNode;
+  title: ReactNode;
+  /** The title is still being read (ServicePage), and the lines it takes. */
   reading?: boolean;
-  description?: ReactNode;
+  titleLines?: 1 | 2;
   palette?: AuthPalette;
   children: ReactNode;
 }) {
@@ -76,11 +82,13 @@ export function RestrictedPage({
   return (
     <ServicePage
       {...frame}
+      layout={layout ?? frame.layout}
       back={back ?? frame.back}
+      eyebrow={eyebrow}
       palette={palette}
       title={title}
-      reading={reading}
-      description={description}
+      reading={reading ? 'title' : false}
+      titleLines={titleLines}
     >
       <LogoutProgress logout={bar.logout} />
       {children}

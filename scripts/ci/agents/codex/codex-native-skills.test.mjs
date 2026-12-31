@@ -482,6 +482,39 @@ test('the Codex skills and registry document carry the round 4 table file (OSS-R
   assert.ok(rounds.includes('`--stop-analysis`'), 'codex-same-host-review.md --stop-analysis');
 });
 
+const LATER_ROUND_PHRASES = [
+  // Off the agent surface the plan holds the changed tests, and the suites are one CI row each.
+  'PR의 run plan은 `reason: no-agent-surface`이고 local 목록이 바뀐 test와 `--add` test뿐입니다',
+  '그 PR의 CI가 도는 suite마다 받는 곳 `ci` 공백 행이 하나 들고',
+  'CI 계획 함수가 답하지 못하면 plan을 쓰지 않고 exit 1입니다',
+  // The base ref the CI list is built from is fetched before every runner.
+  '매 회차 runner 전에 `git fetch origin`을 합니다',
+  // Round 2 and later: what runs again, how it is chosen, how the rest is recorded, and what widens it.
+  '1회차에는 해당하는 것을 모두 돌고, 2회차부터는 이번 고침이 닿는 것만 다시 돕니다',
+  '`node scripts/htyc.mjs common:evidence-selector ci-targets --base <직전 회차 head> --out <새 .json 파일>`',
+  '이유 "직전 회차에 통과, 그 뒤 변경이 닿지 않음"',
+  'Lockfile·공유 계약·`package.json`이 바뀌면 1회차 범위를, 인증·DB migration·배포 설정이 바뀌면 관련 통합 test를 다시 돌고',
+  'CI가 돌지 않는 검사(mutation, evidence 재현 등)는 늘 다시 돕니다',
+  // The narrowed list never enters a runner record: the check would refuse the rows outside it.
+  '이 좁힌 목록은 고르는 데만 쓰고 record `outputPaths`에 넣지 않습니다',
+  '`ci-target-unknown`으로 거부됩니다',
+];
+// The Codex runner follows the same two rules as the Claude skill: off-surface suites go to CI, later rounds are narrowed.
+test('the Codex review skill leaves off-surface suites to CI and narrows later rounds (R15-7)', () => {
+  const environment = dispatchSection(read(skillPath('knu-review')))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  assert.deepEqual(
+    LATER_ROUND_PHRASES.filter((phrase) => !environment.includes(phrase)),
+    [],
+    'R15-7: Codex Runner 환경',
+  );
+  assert.ok(
+    !environment.includes('은 매 회차 돌고 local 상한에 들지 않습니다'),
+    'R15-7: old Codex Runner 환경 sentence',
+  );
+});
+
 // OSS-RL P7 ② RED R6 (plan 3.8 "② 기본값 전환 PR contract" goals 5·8·9): the Codex runner
 // follows the same run plan and runner rules, review-run takes the runner evidence and the QA packet names the summary
 // file the settle step measures again.
@@ -498,7 +531,7 @@ test('the Codex review and settle skills carry the run plan and the evidence sum
     '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
     '포맷·lint는 CI와 같은 바뀐 경로 범위로 돌리며',
     '무거운 suite끼리 병렬로 돌리지 않습니다',
-    '은 매 회차 돌고 local 상한에 들지 않습니다',
+    '은 local 상한에 들지 않습니다',
     'local 목록이 비면 그 실행을 건너뜁니다',
   ])
     assert.ok(environment.includes(phrase), `P7② R6: Codex Runner 환경: ${phrase}`);

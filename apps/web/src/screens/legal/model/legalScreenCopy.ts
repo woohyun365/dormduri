@@ -1,6 +1,7 @@
 // Type-only import: the Legal e2e imports this copy, and the Playwright loader cannot load the
 // @repo/shared build (e2e/support/legal-last-success-fixture.ts).
 import type { PublicLegalDocumentKind } from '../../ui/model/legalAddress';
+import { legalDocumentCopy } from '../../ui/model/legalDocumentCopy';
 import {
   serviceIndependentNotice,
   serviceInquiryAddress,
@@ -24,14 +25,16 @@ export const legalDocumentIntros = {
 } satisfies Record<PublicLegalDocumentKind, string>;
 
 export const legalScreenCopy = {
+  // The words around the document's text, shared with the window over signup and reconsent.
+  ...legalDocumentCopy,
   homeLabel: '돔두리 홈으로',
   backLabel: '이전 화면으로',
   documentNavLabel: '문서',
-  summaryLabel: '주요 내용',
-  effectiveLabel: '시행일',
+  // Read after the effective date on the button that opens the versions.
+  versionPickerLabel: '시행일 고르기',
+  versionPickerStatus: { scheduled: '시행 예정', current: '지금' },
   lastModifiedLabel: '최종 수정일',
   changeSummaryLabel: '변경 요약',
-  tocLabel: '목차',
   actionsLabel: '문서 도구',
   printLabel: '인쇄',
   copyLinkLabel: '링크 복사',
@@ -39,7 +42,6 @@ export const legalScreenCopy = {
   copyLinkDoneShort: '복사했습니다',
   copyLinkUnavailable:
     '이 브라우저에서는 링크 복사를 쓸 수 없습니다. 주소창의 주소를 복사해 주세요.',
-  noticeLabel: { INFO: '안내', WARNING: '주의' },
   // A copy this server kept from the last answer of the public reading API: what is shown, then when it
   // was checked under its own label (two short lines, Owner 2026-11-26).
   lastSuccessNotice: '최신 판을 확인할 수 없어 마지막으로 확인한 판을 보여 드립니다.',
@@ -50,9 +52,8 @@ export const legalScreenCopy = {
     previous: '이전 판',
   },
   versionListTitle: '판 목록',
-  versionCounts: (current: number, previous: number) =>
-    previous > 0 ? `지금 ${current}판 · 이전 판 ${previous}개` : `지금 ${current}판`,
-  versionListColumns: { version: '판', period: '시행 기간', changes: '변경 내용' },
+  appliesUntil: (date: string) => `${date}까지`,
+  moreChanges: (count: number) => `외 ${count}가지`,
   versionNumber: (number: number) => `${number}판`,
   scheduledLabel: '새 판 공지',
   scheduledNotice: (date: string, name: string) =>

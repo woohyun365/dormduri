@@ -17,7 +17,8 @@ const closedTime = '2026-12-21T00:00:00.000Z';
 const receivedItem = {
   id: 'report-1',
   targetType: 'PROFILE',
-  targetLabel: '지우님',
+  targetNickname: '지우',
+  targetWithdrawn: false,
   reason: 'FALSE_PROFILE',
   receivedAt: serverTime,
   status: 'RECEIVED',
@@ -37,8 +38,8 @@ const ledgerNotice = {
   reasonCategory: 'THREAT',
   status: 'ACTIVE',
   seasonLabel: null,
-  scopeLabel: '계정 전체',
-  policyBasisSummary: '서비스 이용 기준에 따라 필요한 범위에서 적용된 조치예요.',
+  scope: 'SERVICE',
+  policyBasis: 'SERIOUS_OR_REPEATED_VIOLATION',
   effectiveFrom: serverTime,
   effectiveUntil: '2026-12-27T00:00:00.000Z',
   createdAt: serverTime,
@@ -67,7 +68,18 @@ describe('member report contract', () => {
     ).toMatchObject({ closedAt: closedTime, outcome: 'ACTION_TAKEN' });
   });
 
-  it.each(['reviewStartedAt', 'closedAt', 'outcome'] as const)(
+  it('신고한 상대는 닉네임과 탈퇴 여부로만 받고, 글로 만든 이름은 거절한다', () => {
+    const nobody = { ...receivedItem, targetNickname: null };
+    for (const item of [nobody, { ...nobody, targetWithdrawn: true }]) {
+      expect(reportListResponseSchema.parse(listOf(item)).items[0]).toEqual(item);
+    }
+    expect(
+      reportListResponseSchema.safeParse(listOf({ ...receivedItem, targetLabel: '지우님' }))
+        .success,
+    ).toBe(false);
+  });
+
+  it.each(['targetNickname', 'targetWithdrawn', 'reviewStartedAt', 'closedAt', 'outcome'] as const)(
     '신고 목록 항목은 %s 칸이 빠지면 거절한다',
     (missing) => {
       const item = Object.fromEntries(

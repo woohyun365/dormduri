@@ -63,3 +63,39 @@ for (const id of STORIES) {
     expect(layer.right).toBeLessThanOrEqual(-layer.width);
   });
 }
+
+// The picture, title and button stand a little above the middle: from md the room left under the bar is shared 2 above
+// to 3 below, on a phone they start at the top, and a low window keeps the 36px above and scrolls. The static pages
+// nginx serves share these numbers (infra/user-host/ingress/html).
+const TOP = 36;
+for (const [what, width, height] of [
+  ['PC', 1440, 900],
+  ['큰 PC', 1920, 1080],
+  ['태블릿', 834, 1112],
+  ['낮은 창', 1280, 600],
+  ['휴대전화', 390, 844],
+] as const) {
+  test(`${what}에서 예외 화면의 그림과 글이 정한 높이에 선다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const id of STORIES.filter((story) => story.endsWith('--light'))) {
+      await openStory(page, id);
+      const room = await page.locator('main:has(h1)').evaluate((main) => {
+        const box = main.getBoundingClientRect();
+        const parts = [...main.querySelectorAll('*')]
+          .map((part) => part.getBoundingClientRect())
+          .filter((part) => part.height > 1);
+        return {
+          above: Math.min(...parts.map((part) => part.top)) - box.top,
+          below: box.bottom - Math.max(...parts.map((part) => part.bottom)),
+          scrolls: document.documentElement.scrollHeight > window.innerHeight,
+        };
+      });
+      if (width < 768 || room.scrolls) expect(room.above, id).toBeCloseTo(TOP, 0);
+      else {
+        expect(room.above, id).toBeGreaterThan(TOP);
+        expect((room.above - TOP) / (room.below - TOP), id).toBeCloseTo(2 / 3, 1);
+      }
+      expect(room.scrolls, id).toBe(what === '낮은 창');
+    }
+  });
+}

@@ -9,7 +9,7 @@ const options = [
   { value: 'law', label: '법과대학' },
 ];
 const LABEL = '단과대';
-const SHEET = '단과대 선택';
+const TITLE = '단과대 선택';
 
 function Example({ disabled = false, error }: { disabled?: boolean; error?: string }) {
   const [value, setValue] = useState<string | null>(null);
@@ -18,7 +18,7 @@ function Example({ disabled = false, error }: { disabled?: boolean; error?: stri
       <Select
         label={LABEL}
         placeholder="단과대를 선택해요"
-        sheetTitle={SHEET}
+        windowTitle={TITLE}
         closeLabel="닫기"
         hint="소속 단과대를 선택해요."
         error={error}
@@ -34,7 +34,7 @@ function Example({ disabled = false, error }: { disabled?: boolean; error?: stri
 
 const realMatchMedia = window.matchMedia;
 
-/** The width decides the form: a list beside the field from md, a sheet on phones. */
+/** The width decides the form: a list beside the field from md, a window on phones. */
 function widthIs(wide: boolean) {
   window.matchMedia = (query: string) => ({ ...realMatchMedia(query), matches: wide });
 }
@@ -118,16 +118,16 @@ describe('Select', () => {
     });
   });
 
-  describe('as a sheet on phones', () => {
+  describe('as a window on phones', () => {
     it('takes the focus to the choices and gives it back with the picked one', () => {
       widthIs(false);
       render(<Example />);
       field().focus();
       fireEvent.click(field());
 
-      const sheet = screen.getByRole('dialog', { name: SHEET });
-      expect(within(sheet).getByRole('listbox')).toHaveFocus();
-      fireEvent.click(within(sheet).getByRole('option', { name: '법과대학' }));
+      const opened = screen.getByRole('dialog', { name: TITLE });
+      expect(within(opened).getByRole('listbox')).toHaveFocus();
+      fireEvent.click(within(opened).getByRole('option', { name: '법과대학' }));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(field()).toHaveTextContent('법과대학');

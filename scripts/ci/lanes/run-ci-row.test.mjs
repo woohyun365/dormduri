@@ -79,7 +79,12 @@ test('a row runs each task once as its own timed Nx call, its dependencies first
       .filter((step) => step.includes('--excludeTaskDependencies'))
       .map(([stage]) => stage)
       .sort(),
-    ['ci:e2e', 'ci:sentry:verify', 'ci:storybook:visual'],
+    ['ci:e2e', 'ci:sentry:verify'],
+  );
+  // The story check's build is in the Web row, not in the shard rows, so each shard's call runs the build with it.
+  assert.deepEqual(
+    nxCalls(byId['web-storybook-1-of-3'].tasks, (task) => taskDependencies(graph, task)),
+    [call('web:ci:storybook:visual:shard')],
   );
   const backofficeWeb = nxCalls(byId['backoffice-web'].tasks, (task) =>
     taskDependencies(graph, task),

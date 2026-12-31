@@ -1,8 +1,8 @@
 # FE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-27
-**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21), [#1413](https://github.com/woohyun365/dormduri/issues/1413)(공지 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-22), [#1467](https://github.com/woohyun365/dormduri/issues/1467)(이메일 찾기·복구 이메일 화면을 더할 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-23), [#1507](https://github.com/woohyun365/dormduri/issues/1507)(`fe.ds.copy-style`의 말투 기준·넣지 않을 글·적용 범위, 2026-12-25), [#1563](https://github.com/woohyun365/dormduri/issues/1563)(`fe.ds.member-bar`, 2026-12-26, `fe.state.last-value-first`, 2026-12-27)
+**확인일**: 2026-12-31
+**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21), [#1413](https://github.com/woohyun365/dormduri/issues/1413)(공지 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-22), [#1467](https://github.com/woohyun365/dormduri/issues/1467)(이메일 찾기·복구 이메일 화면을 더할 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-23), [#1507](https://github.com/woohyun365/dormduri/issues/1507)(`fe.ds.copy-style`의 말투 기준·넣지 않을 글·적용 범위, 2026-12-25), [#1563](https://github.com/woohyun365/dormduri/issues/1563)(`fe.ds.member-bar`, 2026-12-26, `fe.state.last-value-first`, 2026-12-27), [#1603](https://github.com/woohyun365/dormduri/issues/1603)(`fe.ds.loading-skeleton`의 비어 있을 수 있는 목록, `fe.ds.picture-with-words`, 2026-12-28), [#1606](https://github.com/woohyun365/dormduri/issues/1606)(`fe.state.talk-opens-last`, 2026-12-30), [#1624](https://github.com/woohyun365/dormduri/issues/1624)(`fe.ds.windows-and-notices`, 2026-12-29), [#1636](https://github.com/woohyun365/dormduri/issues/1636)(`fe.ds.copy-authority`의 값이 든 글, `fe.ds.windows-and-notices`의 알리는 자리, 2026-12-31)
 **근거**: [새 화면 계층](../../../apps/web/src/screens/README.md), [시각 값 token](../../../apps/web/src/styles/tokens/README.md), [Landing 화면](../../../apps/web/src/screens/landing/README.md), [Legal 화면](../../../apps/web/src/screens/legal/README.md), [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md), [Domain/SWE/Web/FE pack](../../development/agent-workflows/domain/swe-web/fe.md)
 
 `Domain/SWE/Web/FE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -127,9 +127,9 @@
   `apps/web/src/app/legal-version-list-routes.test.tsx`: `/privacy/versions`·`/terms/versions`도 같음,
   `apps/web/src/app/auth-routes.test.ts`: `/login`·`/find-email`·`/signup`·`/password-reset`·`/reconsent`·`/account`·`/account/{password,devices,delete}`는
   `src/auth` controller에 page를 넘기고 그 route 파일과 auth controller는 공개 entry(`@/screens/auth`와 흐름마다 하나인
-  `@/screens/auth/{login,find-email,signup,password-reset,reconsent,session-recovery}`, `@/screens/account`와 화면마다 하나인
+  `@/screens/auth/{login,find-email,signup,password-reset,reconsent}`, `@/screens/account`와 화면마다 하나인
   `@/screens/account/{password,devices,delete}`)와 `@/screens/ui/**`만 import하고 한 흐름·화면은 다른 흐름·화면의 entry를 import하지 않음,
-  `apps/web/src/app/settings-routes.test.ts`: `/settings`·`/settings/recovery-email`·`/settings/about`·`/settings/about/licenses`·`/me`·`/me/nickname`·
+  `apps/web/src/app/settings-routes.test.ts`: `/settings`·`/settings/recovery-email`·`/settings/about`·`/me`·`/me/nickname`·
   `/me/profile`·`/me/profile/{college,birth-year}`는 `src/settings` controller로 로그인을 확인하고 그 route 파일과 controller는
   공개 entry(`@/screens/settings`)와 `@/screens/ui/**`만 import함(계정·인증 화면의 공개 entry는 이동 경로와 거절 판단),
   `apps/web/src/app/support-routes.test.ts`: `/support`·`/support/faq`·`/support/faq/[id]`·`/support/inquiries`·`/support/inquiries/new`·
@@ -146,11 +146,11 @@
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
   `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
 - 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, 그 판 목록 둘(`/privacy/versions`, `/terms/versions`), `/login`, `/find-email`, `/signup`, `/password-reset`,
-  `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 아홉(`/settings`, `/settings/recovery-email`, `/settings/about`,
-  `/settings/about/licenses`, `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
+  `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 여덟(`/settings`, `/settings/recovery-email`, `/settings/about`,
+  `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
   `/support/faq`, `/support/faq/[id]`, `/support/inquiries`, `/support/inquiries/new`, `/support/inquiries/[id]`), 알림함(`/notifications`), 공지
   둘(`/notices`, `/notices/[noticeId]`), 신고·제재 기록과 차단 관리 넷(`/account/records`, `/account/records/reports/[id]`,
-  `/account/records/measures/[id]`, `/account/blocks`), 정지된 회원의 화면 둘(`/restricted`, `/restricted/withdrawal`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 마흔하나다.
+  `/account/records/measures/[id]`, `/account/blocks`), 정지된 회원의 화면 둘(`/restricted`, `/restricted/withdrawal`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 마흔이다.
   모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 문서 두 route와 판 목록 두 route는 각각 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정·고객센터·알림함·공지·신고 기록·차단 관리 route는
   화면 계층 밖 controller(`src/auth`, `src/settings`, `src/support`, `src/notifications`, `src/notices`, `src/safety`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다. 인증 화면의 공개 entry는 흐름마다 나눈다: entry 하나이면 세 화면이 모든 인증 화면의 code를 함께 받아 `/login` 첫 script가
@@ -220,6 +220,39 @@
 - 출처: #1563, Owner 확인 2026-12-27
 - pack 결정: 없음
 
+#### fe.state.quiet-retry
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 서비스가 답하지 않은 접속 확인과 읽기는 실패로 보이지 않고 보던 화면 뒤에서 답을 받을 때까지 다시 한다. 다시 하는 간격은 늘리고 회원마다 흩뜨리며, 다시
+  연결되거나 회원이 탭으로 돌아오면 바로 한다. 기다림이 길어질 때만 화면 아래의 작은 안내 하나가 알리고, 더 길어지면 '다시 시도' 단추를 준다. 한 탭의 접속 확인은 하나로
+  모은다. 회원에게 보장하는 것은 [인증 정책](../../policies/authentication.md) `AU-R54`가, 화면에서 쓰는 방법은
+  [새 화면 계층](../../../apps/web/src/screens/README.md#연결이-느리거나-끊길-때)이 갖는다
+- 예외: 저장·보내기·탈퇴처럼 바꾸는 요청은 저절로 다시 보내지 않고 누른 자리에서 실패를 알린다. 서비스가 거부한 답은 다시 묻지 않고 화면의 실패 안내가 보인다.
+  `/main`의 확인 실패 화면은 그대로 둔다
+- 근거: 잠깐의 끊김에 화면 전체를 실패 화면으로 바꾸면 회원이 보던 것과 하던 일을 잃고, 대부분은 몇 초 뒤 저절로 풀린다. 안내가 layout 한 곳에 있어 새 화면도 따로 만들지 않고
+  같은 말을 한다. 비가역이 아니고 revert로 되돌린다
+- 기각한 대안: 화면마다 실패 화면과 '다시 확인'(짧은 끊김에도 화면이 바뀐다), 읽기 library의 재시도(접속 확인과 읽기의 기다림을 한 안내로 모으지 못하고 dependency가
+  는다), 처음부터 보이는 안내(짧은 끊김마다 깜빡인다), 화면 위의 띠(화면을 민다)
+- 재검토 조건: 앱으로 옮겨 연결 상태를 기기가 알려 줄 때, 바꾸는 요청을 모아 두었다 보내는 기능이 필요할 때
+- 출처: #1605, Owner 확인 2026-12-28
+- pack 결정: 없음
+
+#### fe.state.talk-opens-last
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 글이 차례로 쌓이는 대화 화면은 마지막 글에서 연다. 글이 처음 화면에 놓일 때 한 번만 옮기고, 열어 둔 사이 온 글은 화면을 옮기지 않는다. 마지막 글이 맨 위에서도
+  보이면 맨 위에 그대로 둔다. 초점은 옮기지 않아 화면 읽기 프로그램과 키보드는 제목부터 시작한다. 지금은 문의 상세가 쓰고, 나중의 채팅도 같은 부품을 쓴다. 화면에서
+  쓰는 방법은 [새 화면 계층](../../../apps/web/src/screens/README.md#대화를-여는-자리)이 갖는다
+- 예외: 맨 위에 먼저 읽을 것이 있으면 맨 위에서 연다(이의 결과, 방금 보낸 뒤의 안내)
+- 근거: 대화를 다시 여는 회원은 대개 새로 온 글을 보러 온다. 채팅에서 익숙한 자리와 같다. 비가역이 아니고 revert로 되돌린다
+- 기각한 대안: 처음 글부터 열기(대화가 길수록 새 글이 멀다), 주소의 `#`으로 마지막 글을 가리키기(목록·알림·메일의 모든 link가 마지막 글을 알아야 하고 초점까지 옮긴다),
+  글을 거꾸로 쌓기(화면 읽기 프로그램이 읽는 차례가 보이는 차례와 어긋난다)
+- 재검토 조건: 글을 나누어 읽는 긴 채팅을 만들 때, 읽지 않은 첫 글에서 여는 기능을 만들 때
+- 출처: #1606, Owner 확인 2026-12-30
+- pack 결정: 없음
+
 ## design-system
 
 이 절의 값은 [시각 값 token](../../../apps/web/src/styles/tokens/README.md)·[Landing 화면](../../../apps/web/src/screens/landing/README.md)·
@@ -233,7 +266,7 @@
 - 고른 선택지: semantic token 파일. DTCG JSON(`apps/web/src/styles/tokens/*.tokens.json`과 resolver `knu.resolver.json`)이 원본이고
   생성기가 Tailwind `@theme`·`:root` CSS(`tokens.generated.css`)를 만든다. 색 기본 문맥은 라이트이고 `palette: dark`는 nestable
   선택자 `[data-palette='dark']`와 `prefers-color-scheme: dark` 안 `[data-palette='auto']`(인증·계정·설정·내 정보·고객센터·공지 화면 root가 OS
-  색 설정을 따름) 문맥 하나, `motion: reduced`는 `prefers-reduced-motion` 문맥이다. 글꼴 역할은 `font-body`와 인증·계정·설정·내 정보·고객센터·공지
+  색 설정을 따름) 문맥 하나, `motion: reduced`는 `prefers-reduced-motion` 문맥이다. 글꼴 역할은 `font-body`와 인증·계정·설정·내 정보·고객센터·공지·법적 문서
   화면의 `font-auth`(Pretendard Variable self-host, 그 화면들의 route layout만 load)다. 새 화면 계층만 쓰고 기존 화면
   theme(`globals.css`·`knu.css`)은 바꾸지 않는다. 지금 화면이 쓰는 역할만 둔다
 - 근거: 영향은 새 화면 계층 style 전체이고 되돌림은 `costly`(모든 style 참조)다. 값이 한 곳에 있고 원본과 생성 CSS의 차이는 drift
@@ -283,15 +316,27 @@
   따른다. 그 밖 화면 문구는 `model/landingCopy.ts`에 둔다. 여러 기능이 함께 보이는 독립 서비스 고지와 문의 이름·주소의 글자는
   `src/screens/ui/model/serviceNotices.ts` 하나가 원본이고 Landing·Legal model과 Auth 바닥 고지가 import한다(고지 항목의 원본 정책
   경로와 보일 영역은 그대로 `landingPolicyCopy.ts`)
+- 값이 든 글을 만드는 자리: API는 code와 값(시각, 수, 이름)만 보내고 문장은 화면이 만든다. 새 응답과 고치는 응답은 다음을 따른다. 조치 고지의
+  범위와 근거(`scope`·`policyBasis`)가 이렇게 하고, 아직 문장을 보내는 응답은 그 응답을 고칠 때 옮긴다
+  - code 목록은 그 domain의 contract library 한 곳에 둔다. 화면은 code마다의 글을 model의 `Record<Code, string>` 하나에 두어, code가 늘거나 줄면
+    typecheck가 빠진 글을 알린다
+  - 정책이 정한 수는 contract의 상수 하나를 API의 판정과 화면의 글이 함께 쓴다. 회원마다 다른 수는 응답에 값으로 싣는다
+  - 오류는 code로 나누고 오류의 message는 화면에 보이지 않는다. 모르는 오류 code에는 기본 글을 보인다. 성공한 응답의 모르는 code에는 기본 글이
+    없다. 사용자 Web은 그런 응답을 받지 않으므로, code를 더하거나 뺄 때의 배포 차례는
+    [safety contract](../../../packages/safety/contract/README.md#공개-surface)의 규칙을 따른다
+  - 예외: 메일은 API가 문장을 완성한다. 회원과 운영자가 쓴 글, DB에 있는 이름, 법적 문서는 받은 그대로 보인다
 - 근거: 화면이 정책과 다른 말을 하지 않게 하고, 고지와 법이 정한 처리방침 명칭([legal-basis.md LB-R1](../../policies/legal-basis.md):
   Landing·Legal의 처리방침 링크 이름과 `/privacy` 문서 제목) 밖 문구는 test가 글자로 고정하지 않아 다시 다듬을 수 있다. 같은 고지를
   두 화면이 사본으로 두면 한쪽만 바뀌므로 원본을 하나로 둔다. 원본 정책 경로는
   `scripts/ci/contracts/policy-source-links.test.mjs`가 확인한다. 세 번째 화면인 Auth도 같은 원본을 import해 원본 위치를 바꾸지
-  않았다. 새 정책 문서는 더하지 않는다. 되돌림은 `easy`
-- 기각한 대안: design 초안 문구를 그대로 쓰기, component 안에 문구를 직접 쓰기(둘 다 `web-fe-design-system.md F3` 결함)
+  않았다. 새 정책 문서는 더하지 않는다. API가 문장을 완성하면 글자 하나를 고칠 때도 API를 고쳐 배포해야 하고, 화면이 code 없이 문장만 정하면
+  정책이 늘거나 줄 때 어긋난다. code 목록을 함께 쓰면 둘 다 막는다. 되돌림은 `easy`
+- 기각한 대안: design 초안 문구를 그대로 쓰기, component 안에 문구를 직접 쓰기(둘 다 `web-fe-design-system.md F3` 결함), API가
+  완성한 문장을 보내기(글자를 고칠 때마다 API 배포가 필요하다)
 - 재검토 조건: 고지 시점·뜻을 바꾸는 정책 개정, 고지 글자가 화면마다 달라져야 할 때(원본 위치)
 - 출처: #671, Owner 확인 2026-10-26. 처리방침 링크 명칭 예외는 #898, Owner 확인 2026-11-12. 문서 제목으로 넓힌 명칭 예외와 공용 고지
-  원본은 #1012, Owner 확인 2026-11-17. 세 번째 화면(Auth)에서 원본 하나 유지는 #1198, Owner 확인 2026-12-12
+  원본은 #1012, Owner 확인 2026-11-17. 세 번째 화면(Auth)에서 원본 하나 유지는 #1198, Owner 확인 2026-12-12. 값이 든 글을
+  만드는 자리는 #1636, Owner 확인 2026-12-31
 - pack 결정: [fe.ds.copy-authority](../../development/agent-workflows/domain/swe-web/fe.md#fedscopy-authority)
 
 #### fe.ds.copy-style
@@ -327,19 +372,38 @@
 - 상태: validated
 - 고른 선택지: 등장 효과는 내용만 떠오르게 한다. 섹션 글자는 스크롤로 들어올 때 투명한 흐림에서 또렷해지고, 첫 화면 제목 줄과 그 밖
   효과는 글자를 불투명하게 둔 채 transform·장식만 움직인다. 처음 그린 화면과 대비 검사는 늘 최종 상태를 본다. 시간은 token
-  duration·easing으로 쓰고, token 밖 시간(깜빡임·떠다님 길이, 질문 상자 타이핑 timer)은 이유와 함께 Foundations/Motion에 적는다.
+  duration·easing으로 쓰고, token 밖 시간(떠다님 길이, 질문 상자 타이핑 timer, 방의 답을 넘기는 간격)은 이유와 함께 Foundations/Motion에 적는다.
   motion 줄이기 설정에서는 모든 duration이 0ms가 되어 바로 끝나고 스크롤 등장도 걸리지 않는다. 스스로 반복하는 움직임(첫 화면 질문
-  넘김)에는 멈춤 버튼을 둔다(WCAG 2.2.2). 예외는 일이 끝날 때까지만 도는 진행 표시(오류 화면의 새로고침 아이콘, 읽는 동안의
+  넘김, 랜딩의 그림과 방의 답)에는 멈춤 버튼을 둔다(WCAG 2.2.2). 할 일을 하러 온 인증 화면의 그림은 버튼 대신 5초 안에 저절로 멎고, 회원이 무엇을 했을 때만 다시 움직인다(Owner 2026-12-29). 스크롤을 따라 움직이는 랜딩의 그림은 `fe.ds.living-picture`가 정한다. 예외는 일이 끝날 때까지만 도는 진행 표시(오류 화면의 새로고침 아이콘, 읽는 동안의
   스켈레톤)이고, 이유는 Foundations/Motion에 적는다
 - 근거: 섹션이 바뀌는 것을 보이되 읽을 때는 글자가 최종 상태로 있다. 동작 원본이 token 문맥 하나라 설정 하나로 모든 움직임이
-  멈춘다. 두 번째 화면인 Legal은 등장 효과가 없고, 상태 전환은 목차 rail의 표시 색(150ms, token 밖 시간이라 Foundations/Motion에
-  이유를 적음) 하나라 같은 결정 안에 든다. 세 번째인 Auth(로그인·도착·로그인 상태 확인 실패)는 탐색 확정 화면처럼 움직임 utility가
-  없어 같은 결정 안에 든다. 예외 화면(404·오류)도 등장 효과가 없고 움직임은 새로고침 아이콘의 회전 하나다. 비가역이 아니고 utility revert로 되돌린다
+  멈춘다. 두 번째 화면인 Legal은 등장 효과도 상태 전환도 없어 같은 결정 안에 든다. 세 번째인 Auth는 질문이 바뀔 때 새 질문이
+  그 방향에서 들어오는 움직임 하나이고, 글자는 불투명하게 둔 채 자리만 움직인다. 예외 화면(404·오류)도 등장 효과가 없고 움직임은 새로고침 아이콘의 회전 하나다. 비가역이 아니고 utility revert로 되돌린다
 - 기각한 대안: 상태 변화에만 짧게(120ms·200ms), 등장·scroll motion 없음(2026-10-22 고른 것. 탐색에서 Owner가 등장 효과를 골랐다),
   섹션 띠가 펼쳐지는 등장(Owner가 고르지 않음)
 - 재검토 조건: 등장 효과가 LCP·CLS 측정을 나쁘게 할 때, 다른 화면이 새 계층으로 올 때
 - 출처: #671, Owner 확인 2026-10-23·2026-10-26·2026-10-27(글자가 흐림에서 들어오는 지금 화면을 기록에 맞춤). Legal 사례는 #1012, Owner
-  확인 2026-11-17. Auth·예외 화면 사례는 #1198, Owner 확인 2026-12-12
+  확인 2026-11-17(목차 rail과 그 색 전환은 #1614, Owner 확인 2026-12-28에 없앰). Auth·예외 화면 사례는 #1198, Owner 확인 2026-12-12
+- pack 결정: 없음
+
+#### fe.ds.living-picture
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 랜딩의 그림은 저장소의 밤·새벽 그림을 WebGL shader 하나로 움직이고, 스크롤 위치가 장면을 정해 밤에서 아침으로 이어진다. 서버가 그린
+  `<img>`가 먼저 나오고, 그리는 code는 문서를 다 읽은 뒤 따로 받아 그 그림 위에 겹친다. WebGL이 없거나 소프트웨어로만 그리거나 기기가 따라오지 못하면
+  그림으로 남는다. 멈춤 버튼 하나가 저절로 움직이는 것을 모두 멈추고, motion 줄이기에서는 처음부터 멈춰 있다. 화면을 고정하는 구간은 낮은 화면에서
+  보통 흐름으로 선다. 구조와 새 섹션이 따를 규칙은 [Landing 화면](../../../apps/web/src/screens/landing/README.md#하룻밤)이 소유한다.
+  인증 화면의 그림도 같은 code로 움직인다. 화면이 열릴 때와 단계가 바뀔 때 등불·김·눈이 5초 안쪽으로 움직이다 저절로 멎고, 비밀번호를 적는 동안 곰이 눈을 감고, 마지막 화면에서는 아침 빛이 든다.
+  할 일을 하러 온 화면이라 motion 줄이기와 데이터 절약에서는 그리는 code도 받지 않는다. 다른 화면이 따를 규칙은
+  [살아 있는 그림](../../../apps/web/src/screens/README.md#살아-있는-그림)이 소유한다
+- 근거: 첫 방문 학생이 두 사람의 습관이 어떻게 다른지 글보다 먼저 본다. 첫 그림이 보이는 때는 전과 같고(CPU를 4배 느리게 해도 차이 20ms 안), 처음 받는
+  script는 13KB 늘며, 스크롤하는 동안 초당 59장 이상, CPU를 4배 느리게 한 PC에서는 55~59장을 그린다(2026-12-29 측정). 그림이 없어도 모든 섹션이
+  자기 배경으로 읽힌다. 비가역이 아니고 화면 code revert로 되돌린다
+- 기각한 대안: three.js(그림 한 장을 움직이는 데 새 dependency와 큰 script), 영상 파일(스크롤로 장면을 정하지 못하고 받는 크기가 크다), 멈춘 그림 그대로
+  두기(Owner가 시안에서 고르지 않음)
+- 재검토 조건: 첫 그림이 보이는 때나 스크롤 장면 수가 나빠질 때, 그림을 바꿀 때(장면 좌표를 다시 잼), 랜딩과 인증 밖의 화면이 살아 있는 그림을 쓰려 할 때
+- 출처: #1613, Owner 확인 2026-12-28(시안)·2026-12-29(화면). 인증 화면은 #1614, Owner 확인 2026-12-29
 - pack 결정: 없음
 
 #### fe.ds.loading-skeleton
@@ -353,50 +417,104 @@
   있으면(막 나타나는 중이어도) 막대가 옅어지며 같은 자리에 글이 0.2초 동안 나타나고, 보인 적이 없으면 움직임 없이 바로 놓인다. '빠르다'는
   이 0.5초이고, 빈 자리가 그려진 때부터 답이 온 때까지 센다. 읽는 동안 모든 막대가 2초마다 함께
   은은하게 밝아졌다(밝은 화면에서는 진해졌다) 돌아오고, 한쪽으로 흐르지는 않으며, motion 줄이기에서는 가만히 있다. 읽지 못하면 아는 줄 이름과 메뉴를 보이고 그 위에 실패
-  안내를 두며, 다시 불러올 때 이미 보인 것은 사라지지 않는다. 같은 자리의 다른 자료를 읽을 때(공지 종류)는 앞 목록을 두고 바꾼다. 화면
-  읽기 프로그램에는 0.5초를 넘긴 읽기의 시작과 끝, 5초를 넘겨 오래 걸린다는 것을 글로 알린다. 화면에는 오래 걸린다는 글을 그리지 않는다. 만드는 방법은
+  안내를 두며, 다시 불러올 때 이미 보인 것은 사라지지 않는다. 비어 있을 수 있는 목록(알림함, 내 문의, 공지, 신고·조치 기록, 차단 목록)은 막대와
+  상자를 그리지 않고 비워 두며, 0.5초를 넘기면 빈 안내의 그림이 설 자리에 작은 원 하나가 돈다. 시간과 알림은 막대와 같다. 있을지 답이 와야 아는
+  것(알림함의 탭)은 목록과 함께 놓는다. 늘 내용이 있는 목록(자주 묻는 질문)과 줄 수를 아는 목록(시즌 안의 기록), 칸이 정해진 화면은 막대를 쓴다. 같은 자리의 다른 자료를 읽을 때(공지 종류)는 앞 목록을 두고 바꾼다. 화면
+  읽기 프로그램에는 0.5초를 넘긴 읽기의 시작과 끝, 5초를 넘겨 오래 걸린다는 것을 글로 알린다. 화면마다 오래 걸린다는 글을 그리지는 않고, 답이 없어 다시 하는 동안은 모든 화면이 함께 쓰는 안내 하나(`fe.state.quiet-retry`)가 알린다. 만드는 방법은
   [새 화면 계층](../../../apps/web/src/screens/README.md#불러오는-동안)이 갖는다
-- 예외: 메뉴 줄 옆에 따로 늦게 더해지는 수(내 정보의 안 읽은 알림. 메뉴를 처음부터 누를 수 있어야 한다), 단추를 누른 뒤의 처리 중
+- 예외: 메뉴 줄이나 아이콘 옆에 따로 늦게 더해지는 수(막대 종의 안 읽은 알림. 처음부터 누를 수 있어야 한다), 단추를 누른 뒤의 처리 중
   표시(그 단추가 말한다), session 확인만 기다리고 그릴 값이 없는 순간, 오류 화면. 실패는 스켈레톤이 아니라 글과 다시 시도로 알린다
 - 근거: 앞 화면은 읽기가 시작하자마자 '불러오고 있어요' 카드를 그려, 0.1초도 안 걸리는 읽기마다 카드가 깜빡이고 내용이 오면 화면이
   밀렸다. 읽기가 빠를 때는 표시도 움직임도 없는 편이 낫고(화면을 옮길 때마다 움직이면 거슬린다), 느릴 때는 올 내용의 자리를 미리 잡아야 화면이 밀리지 않는다. 한 상자 안에서 아는 글과
   빈 값이 섞이면 빠른 읽기마다 값만 끼어들고, 느린 읽기에서는 글과 막대가 뒤섞여 보인다. 읽기가 끝난 상자가 한꺼번에 채워지면 그
-  섞임이 없고, 테두리와 칸 이름이 남아 본문이 텅 비지 않는다. 읽기는 길어도 11초쯤(session 확인 3초, API 8초)에서 끊겨 실패 안내로
-  바뀌므로, 5초 뒤에 글을 더하면 몇 초만 보이고 본문을 가리거나 밀 자리가 필요하다. 막대가 움직이면 그 글 없이도 멈춘 화면이 아님을 안다.
+  섞임이 없고, 테두리와 칸 이름이 남아 본문이 텅 비지 않는다. 5초 뒤에 화면마다 글을 더하면 본문을 가리거나 밀 자리가 필요하다. 막대가 움직이면 그 글 없이도 멈춘 화면이 아님을 안다.
   0.5초는 다음에서 골랐다. 사람은 0.1초까지 바로, 1초까지 흐름이 이어진다고 느끼고 그 사이에는 따로 알릴 것이
   없다([NN/g](https://www.nngroup.com/articles/response-times-3-important-limits/)). 표시를 늦추는 시간으로는
   [Vercel](https://vercel.com/design/guidelines)이 0.15~0.3초를, [spin-delay](https://github.com/smeijer/spin-delay)가 0.5초를 쓰고,
   [Primer](https://primer.style/product/ui-patterns/loading/)는 1초 안에는 표시하지 않는다. 운영에서 화면을 옮길 때 빈 시간은 화면마다
   가운데 값이 0.06~0.12초, 가장 긴 값이 0.19초였다(2026-12-26, 로그인한 한 사람이 21번 옮김). 로그인한 화면은 session 확인 뒤에 자료를
-  읽어 왕복이 두 번이라, 왕복에 0.17초쯤 걸리는 4G(개발자 도구의 제한)에서도 0.4초쯤으로 0.5초 안에 든다고 본다(어림). 0.3초로 두면 그런 읽기가 막대를 잠깐 보이고 0.6초까지 늦춰진다. 비가역이 아니고 부품과 utility revert로 되돌린다
+  읽어 왕복이 두 번이라, 왕복에 0.17초쯤 걸리는 4G(개발자 도구의 제한)에서도 0.4초쯤으로 0.5초 안에 든다고 본다(어림). 0.3초로 두면 그런 읽기가 막대를 잠깐 보이고 0.6초까지 늦춰진다. 비어 있을 수 있는 목록에서는 막대가 올 줄을 약속하는데, 답이 없음이면 줄 여럿이 빈 안내 하나로 바뀌어 다른 화면이 끼어든 것처럼 보인다. 빠른 읽기에서도 흰
+  상자의 테두리가 먼저 보였다가 빈 안내가 된다. 무엇이 올지 모르는 자리라 자리를 잡아 둘 수 없고, 목록이 화면의 마지막 묶음이라 비워 두어도 아래로 밀릴 것이 없다. 비가역이 아니고 부품과 utility revert로 되돌린다
 - 기각한 대안: 막대가 보인 적이 없어도 0.2초 바뀜(처음 넣은 것. 빠른 망에서 화면을 옮길 때마다 움직였다), 막대를 0.3초(처음 값)나 1초
   뒤에 보이기(0.3초는 위의 이유, 1초는 느린 망에서 빈 상자만 오래 보인다), 값만 비우고 줄 이름은 처음부터 보이기(처음 고른 안. 한
   상자에 글과 막대가 섞인다), 제목 아래를 모두 비우기(읽을 값이 없는
-  상자와 칸 이름까지 사라진다), 카드를 늦게만 보이기(느린 읽기에서 내용이 올 때 화면이 여전히 밀린다), 가운데 돌아가는 표시(무엇이 올지
-  알리지 못하고 화면이 밀린다), 빛이 한쪽으로 흐르는 스켈레톤과 움직이지 않는 스켈레톤(흐르면
+  상자와 칸 이름까지 사라진다), 카드를 늦게만 보이기(느린 읽기에서 내용이 올 때 화면이 여전히 밀린다), 칸이 정해진 화면에 가운데 돌아가는 표시(무엇이 올지
+  알리지 못하고 화면이 밀린다. 비어 있을 수 있는 목록은 무엇이 올지 막대도 알릴 수 없고 밀릴 것이 없어 이 까닭이 맞지 않는다), 그 목록에서 빈 상자
+  하나만 먼저 그리기(빈 안내와 줄 목록 가운데 어느 쪽도 아닌 상자가 한 번 더 바뀐다), 빛이 한쪽으로 흐르는 스켈레톤과 움직이지 않는 스켈레톤(흐르면
   눈길을 끌고, 가만히 있으면 오래 걸릴 때 멈춘 화면처럼 보인다), 5초를 넘기면 화면에 글을 더하기(막대 위 상자, 머리 아래 띠와 선, 아래쪽
   알림. 겹치지 않는 자리가 화면마다 다르다)
+- 이전 선택: 2026-12-26에는 모든 목록에 줄 모양 막대를 썼다. 2026-12-28에 비어 있을 수 있는 목록만 비워 두기와 원 표시로 바꿨다(위의 근거, #1603).
+  같은 날 답이 없어 다시 하는 동안에만 화면 아래 안내를 두기로 했다. 설 자리는 안내가 화면을 재서 고른다(#1605)
 - 재검토 조건: 화면을 서버에서 자료와 함께 그리게 될 때, 읽기 대부분이 0.5초를 넘을 때
-- 출처: #1528, Owner 확인 2026-12-26
+- 출처: #1528, Owner 확인 2026-12-26. #1603·#1605, Owner 확인 2026-12-28
+- pack 결정: 없음
+
+#### fe.ds.picture-with-words
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 처음 보이는 자리의 그림은 글자와 같은 장면에 그린다. 큰 그림(첫 화면·탈퇴를 마친 화면·예외 화면의 그림, 로그인 그림 면)은
+  `decoding="sync"`로 그리고 바로 받는다(`fetchPriority="high"`). 인증 화면의 그림은 1024px 미만에서 로그인과 가입·비밀번호 찾기의 마침 화면만 띠로 그리고
+  받는다. 그 밖의 인증 화면은 1024px 이상을 조건으로 한 `<source>`에만 주소를 두어 좁은 화면에서 받지 않는다(Owner 2026-12-29). 로고의 곰은 40px의 3배인 120px webp로 줄여 전역 style 안에 넣는다. 어두운 면의 흰 곰은 파일로 둔다. 만드는 방법은
+  [새 화면 계층](../../../apps/web/src/screens/README.md#그림)이 갖는다
+- 예외: 스크롤해야 보이는 그림은 `next/image`의 기본(늦게 받고 따로 푼다)을 쓴다. 랜딩 첫 그림은 재 보니 비는 장면이 없어 그대로 둔다. nginx가 그리는 정적
+  안내 화면은 이 결정의 대상이 아니다
+- 근거: 그림이 저장돼 있어도 `decoding="async"`(`next/image`의 기본)이면 browser가 글자를 먼저 그리고 그림을 다음 장면에 그려 첫 방문과 새로고침마다
+  깜빡였다. 로고는 파일이라 첫 방문에는 글자가 먼저 보였다. 화면 배율 2의 Chrome에서 15번씩 재면(2026-12-28, 로컬 build) 로고는
+  첫 방문마다, 첫 화면과 찾을 수 없음의 그림과 로그인 그림은 첫 방문과 새로고침마다 비었다. 가운데 값은 로고가 화면에 따라 17~50ms(가장 긴 값 67ms), 첫 화면과 찾을 수
+  없음의 그림이 17ms, 로그인 그림이 새로고침 17ms(33ms)와 첫 방문 50ms(83ms)다. 바꾼 뒤에는 로그인 그림의 첫 방문에서만 15번에 2번, 17ms 비었다(그림이 글자보다 늦게 도착한 때). 로고를 style에
+  넣으면 모든 page가 처음 한 번 7KB(압축한 크기)를 더 받고, 그 뒤로는 저장된 style을 쓴다. HTML이나 script에 넣으면 page를 열 때마다, 또는 오류 화면의 code마다
+  같은 양이 붙는다. 비가역이 아니고 부품 revert로 되돌린다
+- 기각한 대안: 저장 기간 늘리기(이미 바뀌지 않는 파일로 1년 저장한다. 저장된 그림도 한 장면 늦었다), service worker(첫 방문을 돕지 못하고 배포한 화면이 옛것으로
+  남을 수 있다), 로고를 HTML이나 script 안에 넣기(위의 이유), 로고를 미리 받기만 하기(style보다 늦게 오면 여전히 빈다), 그림이 올 때까지 화면을 늦추기(글자까지
+  늦어진다), 흐린 그림을 먼저 보이기(한 번 더 바뀌어 깜빡임이 남는다), 흰 곰도 style에 넣기(운영 화면이 쓰지 않는데 모든 page가 5KB쯤 더 받는다)
+- 재검토 조건: 로고 그림이 바뀔 때, 흰 곰을 운영 화면이 쓸 때, 첫 방문의 LCP가 나빠질 때, `next/image`가 그림을 푸는 때의 기본을 바꿀 때
+- 출처: #1603, Owner 확인 2026-12-28
+- pack 결정: 없음
+
+#### fe.ds.windows-and-notices
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 회원 화면의 확인 창, 고르는 창, 상자, 빈 화면, 못 불러온 화면, 끝났다는 안내는 부품 하나씩으로 그린다. 창은 모든 폭에서 화면 가운데에
+  서고(모서리 24px, 테두리 없음) 두 단추를 나란히 둔다. 끝났다는 말은 화면 위에 5초 떴다 사라지는 알약이 하고, 놓치면 안 되는 말은 화면에 남긴다. 상자와 주 행동
+  곁의 단추는 테두리 없이 옅은 면만 쓴다. 알리는 자리가 모양을 정한다. 본문을 대신하면 가운데 그림, 누른 일이 실패했거나 막혔으면 그 단추 바로 위의 바탕 없는 글, 본문 곁에서 계속 알리면 상자다.
+  빈 화면과 본문에 보일 것이 하나도 없는 실패는 가운데 그림으로, 본문에 무엇이든 남아 있는 실패는 그 위 상자로 알린다. PC의
+  왼쪽 메뉴는 세지 않는다. 만드는 방법은 [새 화면 계층](../../../apps/web/src/screens/README.md#창과-안내)이 갖는다
+- 예외: 글을 읽는 창은 휴대폰에서 화면을 채운다. 글을 읽는 창은 768px부터 모서리 16px과 옅은 테두리를 그대로 쓴다. 768px부터 고르는 목록은 칸 아래에 펼친다. PC 상세 옆의 목록과 이의 신청 화면의 신청 대상은 읽지 못하면
+  회색 한 줄로 알린다. 글 위에 떠 있는 '새 답변 보기'는 흰 면과 그림자를 쓴다. 로그인 뒤 핵심 화면(`/main`)은 아직 자기 창과 안내를 쓴다.
+  정지 안내, 탈퇴 요청, 탈퇴하기가 이 나눔을 먼저 따르고, 나머지 화면은 누른 일의 결과와 본문을 대신하는 막힘도 아직 상자다
+- 근거: 화면마다 창의 자리, 단추의 높이와 차례, 상자의 테두리가 달랐고, 끝났다는 초록 상자는 내용을 밀고 다음 일을 할 때까지 남았다. Owner가 실제 화면에
+  입힌 시안을 보고 골랐다(2026-12-29). 5초는 가장 긴 말(기기 이름이 든 한 문장)을 천천히 읽을 수 있는 시간이다. 알약은 연결 안내와 같은 방식(늘 있는
+  `role="status"` 한 줄과 보이는 상자)으로 그려 초점 자리를 만들지 않는다. 비가역이 아니고 부품 revert로 되돌린다.
+  긴 화면에서 위의 상자는 누른 단추에서 멀어 보이지 않는다. Owner가 시안을 보고 셋으로 나눴다(2026-12-31)
+- 기각한 대안: 휴대폰에서 아래에서 올라오는 창(Owner가 쓰지 않기로 함), 끝났다는 말을 상자로 남기기(내용을 밀고 다음 일과 섞인다), 놓치면 안 되는 말까지 알약에
+  넣기(사라지면 다시 볼 수 없다), 이미 있는 `sonner`를 쓰기(이름 없는 초점 자리를 만들고 읽는 방법이 연결 안내와 달라진다), 읽지 못한 때마다 가운데 그림을 쓰기(남아
+  있는 값과 줄 이름을 가린다)
+- 재검토 조건: `/main`의 창과 안내를 새 계층으로 옮길 때, 알약을 놓쳤다는 문의가 이어질 때, 알약에 되돌리기 같은 누를 것이 필요할 때
+- 출처: #1624, Owner 확인 2026-12-29, 셋으로 나눔 #1636, Owner 확인 2026-12-31
 - pack 결정: 없음
 
 #### fe.ds.member-bar
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: 서비스 화면의 상단 막대는 본문 폭과 상관없이 한 폭이다(1024px 이상에서 984px, 그보다 좁으면 창을 따르고 720px까지). 로고는 그
+- 고른 선택지: 서비스 화면의 상단 막대는 본문 폭과 상관없이 한 폭이다(1024px 이상에서 984px, 그보다 좁으면 창을 따르고 640px까지). 로고는 그
   왼쪽 끝, 회원의 알림·고객센터·내 정보·설정은 오른쪽 끝에 둔다. 접속 기기, 비밀번호 변경, 탈퇴에도 같은 아이콘을 둔다. 막대 위의 개정 예고 띠와
-  아래의 공지 띠도 막대의 폭을 따른다. 폭은 막대 부품이 갖고 화면은 고르지 않는다. 쓰는 방법은
+  아래의 공지 띠도 막대의 폭을 따른다. 폭은 막대 부품이 갖고 화면은 고르지 않는다. 막대는 화면을 내려도 맨 위에 붙어 있고, 위아래의 띠는 함께
+  올라간다. 높이 480px보다 낮은 창에서는 막대도 함께 올라간다. 쓰는 방법은
   [새 화면 계층](../../../apps/web/src/screens/README.md#회원-머리)이 갖는다
 - 예외: 정지된 회원의 막대에는 로그아웃만, 로그인하지 않은 사람의 막대에는 로그인만 둔다. 탈퇴를 마친 화면에는 로고만 있다. 재동의를 기다리는 회원의
-  탈퇴 화면에는 아이콘을 두되 안 읽은 수는 없다. 로고의 자리는 모두 같다. 옆 목록까지 넓어지는 상세 화면(1536px 이상)에서도 막대는 넓어지지 않는다. 랜딩, 법적 문서, 인증 화면은 저마다의 머리를 쓴다
+  탈퇴 화면에는 아이콘을 두되 안 읽은 수는 없다. 로고의 자리는 모두 같다. 옆 목록까지 넓어지는 상세 화면(1536px 이상)에서도 막대는 넓어지지 않는다. 랜딩, 법적 문서, 재동의를 뺀 인증 화면은 저마다의 머리를 쓴다
 - 근거: 막대가 본문 폭을 따르던 때는 1280px 창에서 로고가 화면에 따라 148, 288, 420px에 서서 화면을 옮길 때마다 최대 272px 뛰었고, 계정
   화면에서는 아이콘이 사라졌다. 화면은 옮길 때마다 새로 만들어지지만, 같은 자리에 같은 막대를 그리면 눈에는 머물러 있는 것으로 보인다. 비가역이
-  아니고 막대 부품의 revert로 되돌린다
+  아니고 막대 부품의 revert로 되돌린다. 긴 대화를 내린 뒤 알림이나 설정으로 가려면 맨 위까지 올라가야 했다. 막대 57px은 높이 844px 화면의 7%이고
+  480px에서 12%다. 가로로 든 휴대전화(높이 360~440px)에서는 13~16%라 붙이지 않는다
 - 기각한 대안: 막대를 layout으로 올려 화면 사이에 남겨 두기(같은 자리에 그리면 눈에 보이는 차이가 없고, 화면마다 다른 지금 화면 표시와 정지 때의
-  막대를 layout이 알아야 한다), 막대가 본문 폭을 따르기(앞의 것. 위의 이유), 본문 폭을 하나로 맞추기(글과 form은 좁아야 읽기 쉽다)
+  막대를 layout이 알아야 한다), 막대가 본문 폭을 따르기(앞의 것. 위의 이유), 본문 폭을 하나로 맞추기(글과 form은 좁아야 읽기 쉽다), 막대가 함께
+  올라가기(앞의 것. 읽는 자리는 가장 넓지만 다른 곳으로 가려면 맨 위까지 올라가야 한다), 문의 제목만 붙이기(그 화면에만 있는 모양이 된다)
 - 재검토 조건: 옛 `/main` 화면이 새 화면 계층으로 올 때, 막대에 둘 것이 넷보다 늘 때
-- 출처: #1563, Owner 확인 2026-12-26
+- 출처: #1563, Owner 확인 2026-12-26. 1024px보다 좁은 화면의 640px은 #1615, Owner 확인 2026-12-29. 맨 위에 붙이는 것은 #1629, Owner 확인 2026-12-30
 - pack 결정: 없음
 
 #### fe.ds.anti-slop-review

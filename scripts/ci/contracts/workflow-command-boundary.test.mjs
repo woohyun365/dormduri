@@ -888,7 +888,7 @@ test('infrastructure checks separate static and container-backed validation', ()
 });
 
 test('API integration shards own isolated runners and PostgreSQL services', () => {
-  for (const shard of ['1/2', '2/2']) {
+  for (const shard of ['1/3', '2/3', '3/3']) {
     const row = fullRows[`api-integration-${shard.replace('/', '-of-')}`];
     assert.equal(row.profile, 'db');
     assert.deepEqual(row.tasks, ['api:ci:test:integration:shard']);
@@ -905,6 +905,39 @@ test('API integration shards own isolated runners and PostgreSQL services', () =
   const db = workflowJob(read('.github/workflows/ci.yml'), 'db');
   assertIncludesAll(db, ['fail-fast: false', 'POSTGRES_DB: dormduri']);
   assert.equal(occurrences(db, 'services:'), 1);
+});
+
+test('Web storybook shards own isolated runners and build the Storybook they check', () => {
+  const [task] = fullRows['web-storybook-1-of-3'].tasks;
+  assert.equal(task, 'web:ci:storybook:visual:shard');
+  for (const shard of ['1/3', '2/3', '3/3']) {
+    const row = fullRows[`web-storybook-${shard.replace('/', '-of-')}`];
+    assert.equal(row.profile, 'browser');
+    assert.deepEqual(row.tasks, [task]);
+    assert.deepEqual(row.browsers, ['apps/web']);
+    assert.deepEqual(row.prepare, ['pnpm shared:build']);
+    // The environment of the Web unit row, without the Sentry artifact check's sentinel, and the shard.
+    assert.deepEqual(row.env, {
+      ...fullRows['web-unit'].env,
+      DORMDURI_WEB_STORYBOOK_SHARD: shard,
+    });
+    // One Nx call that also runs the static build, the check's dependency.
+    const calls = nxCalls(row.tasks, (name) => taskDependencies(graph, name));
+    assert.deepEqual(
+      calls.map(([stage]) => stage),
+      ['ci:storybook:visual:shard'],
+    );
+    assert.ok(!calls[0].includes('--excludeTaskDependencies'));
+  }
+  assert.deepEqual(taskDependencies(graph, task), ['web:ci:storybook:build']);
+  assert.ok(!fullRows.web.tasks.includes(task));
+  assert.ok(fullRows.web.tasks.includes('web:ci:storybook:build'));
+  // The shard runs the local command's check with its shard added.
+  assert.equal(
+    taskCommands[task].replace(/ --shard=\$\{DORMDURI_WEB_STORYBOOK_SHARD:\?[^}]+\}$/u, ''),
+    scriptValue(webScripts, 'ci:storybook:visual'),
+  );
+  assert.ok(taskCommands[task] !== scriptValue(webScripts, 'ci:storybook:visual'));
 });
 
 test('profile jobs publish comparable stage timing and cache evidence', () => {

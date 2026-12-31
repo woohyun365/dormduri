@@ -61,7 +61,9 @@ test.describe('Auth account security journeys', () => {
     await here.page.getByLabel(passwordChangeCopy.confirmLabel, { exact: true }).fill(NEW_PASSWORD);
     const mark = markStubMail();
     await here.page.getByRole('button', { name: passwordChangeCopy.submit, exact: true }).click();
-    await expect(here.page.getByText(passwordChangeCopy.changed.title)).toBeVisible();
+    await expect(
+      here.page.getByRole('status').filter({ hasText: passwordChangeCopy.changed.title }),
+    ).toBeVisible();
     await expectStubMail('password-changed', mark);
 
     // This device keeps its session and its keep-signed-in choice; the other device is signed out.
@@ -90,10 +92,10 @@ test.describe('Auth account security journeys', () => {
     await otherItem
       .getByRole('button', { name: new RegExp(`^${devicesCopy.logout}`, 'u') })
       .click();
-    const confirm = here.page.getByRole('group', { name: devicesCopy.confirmTitle });
+    const confirm = here.page.getByRole('alertdialog', { name: devicesCopy.confirmTitle });
     await confirm.getByRole('button', { name: devicesCopy.logout, exact: true }).click();
     await expect(
-      here.page.getByRole('status').filter({ hasText: /에서 로그아웃했어요\.$/u }),
+      here.page.getByRole('status').filter({ hasText: /에서 로그아웃했어요$/u }),
     ).toBeVisible();
     await expect(list.getByRole('listitem')).toHaveCount(1);
 
@@ -111,7 +113,7 @@ test.describe('Auth account security journeys', () => {
 
     await here.page.goto('/account/devices');
     await here.page.getByRole('button', { name: devicesCopy.logoutOthers, exact: true }).click();
-    const confirm = here.page.getByRole('group', { name: devicesCopy.othersConfirmTitle });
+    const confirm = here.page.getByRole('alertdialog', { name: devicesCopy.othersConfirmTitle });
     await expect(confirm.getByText(devicesCopy.othersConfirmBody(2))).toBeVisible();
     await confirm.getByRole('button', { name: devicesCopy.othersConfirm, exact: true }).click();
     await expect(

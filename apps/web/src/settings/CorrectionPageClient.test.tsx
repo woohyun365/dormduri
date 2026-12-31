@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { makeCurrentUser } from '@/test/current-user';
+import { expectDone } from '@/done/test-support/expectDone';
 import CorrectionPageClient from './CorrectionPageClient';
 import { offline, ok, refused, stubBff } from './test-support/memberPage';
 
@@ -20,9 +21,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }
@@ -39,8 +39,8 @@ const saved = (academicIdentity: Parameters<typeof makeCurrentUser>[0] = {}) =>
   });
 
 const names = {
-  college: { label: '새 단과대', question: '단과대를 정정할까요?', now: 'IT대' },
-  birthYear: { label: '새 출생연도', question: '출생연도를 정정할까요?', now: '2004년' },
+  college: { label: '단과대', question: '단과대를 정정할까요?', now: 'IT대' },
+  birthYear: { label: '출생연도', question: '출생연도를 정정할까요?', now: '2004년' },
 } as const;
 type Field = keyof typeof names;
 
@@ -75,12 +75,15 @@ describe('CorrectionPageClient', () => {
   beforeEach(() => sessionIs('authenticated'));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('asks for a new value and for one that is not the value now before the question', async () => {
+  it('starts with the value now and asks for another one before the question', async () => {
     const calls = await open('college', { [ME]: [ok(makeCurrentUser())] });
 
+    expect(picker('college')).toHaveTextContent('IT대');
     submit();
-    expect(picker('college')).toHaveAccessibleDescription(/새 단과대를 선택해 주세요/);
+    expect(picker('college')).toHaveAccessibleDescription(/지금 단과대와 같아요/);
     expect(picker('college')).toHaveFocus();
+    pick('college', '간호대');
+    expect(picker('college')).not.toHaveAccessibleDescription(/지금 단과대와 같아요/);
     pick('college', 'IT대');
     submit();
     expect(picker('college')).toHaveAccessibleDescription(/지금 단과대와 같아요/);
@@ -99,7 +102,7 @@ describe('CorrectionPageClient', () => {
     expect(calls).toHaveLength(1);
     confirm('college');
 
-    expect(await screen.findByText('단과대를 정정했어요.')).toBeInTheDocument();
+    await expectDone('단과대를 정정했어요');
     expect(calls.at(-1)).toEqual({
       call: SAVE,
       body: { academicIdentity: { collegeCode: 'CHUNCHEON_NURSING', birthYear: 2004 } },
@@ -120,7 +123,7 @@ describe('CorrectionPageClient', () => {
     submit();
     confirm('birthYear');
 
-    expect(await screen.findByText('출생연도를 정정했어요.')).toBeInTheDocument();
+    await expectDone('출생연도를 정정했어요');
     expect(calls.at(-1)?.body).toEqual({
       academicIdentity: { collegeCode: 'CHUNCHEON_NURSING', birthYear: 2005 },
     });

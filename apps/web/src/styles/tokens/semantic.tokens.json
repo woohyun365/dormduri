@@ -11,11 +11,23 @@
     "layer-floating": {
       "$value": "{primitive.color.ink.0}"
     },
+    "layer-bubble": {
+      "$description": "A small bubble that says why a row is locked. In the dark it is lighter than every layer under it.",
+      "$value": "{primitive.color.ink.0}"
+    },
+    "layer-plain": {
+      "$value": "{primitive.color.ink.0}",
+      "$description": "The page of a screen whose parts stand without boxes (the notifications): white, and in the dark palette the same as layer-basement."
+    },
     "fg-neutral": {
       "$value": "{primitive.color.ink.950}"
     },
     "fg-muted": {
       "$value": "{primitive.color.ink.700}"
+    },
+    "fg-quiet": {
+      "$value": "{primitive.color.ink.600}",
+      "$description": "Words that go with others: a description, a date, a trail, a section's name, a count, a menu's other ways. The dark palette gives it the value of fg-muted."
     },
     "fg-brand": {
       "$value": "{primitive.color.ultramarine.500}"
@@ -41,6 +53,34 @@
     "brand-stroke": {
       "$value": "{primitive.color.ultramarine.500}"
     },
+    "unread-weak": {
+      "$value": "{primitive.color.ultramarine.25}",
+      "$description": "The face of an unread notification. In the dark palette brand-weak is as dark as the window it would lie on."
+    },
+    "mark-inquiry": {
+      "$value": "{primitive.color.ultramarine.100}",
+      "$description": "The circle behind the picture of a notification about an inquiry, and of a kind this build does not know."
+    },
+    "mark-report": {
+      "$value": "{primitive.color.orange.100}",
+      "$description": "The same circle for a report."
+    },
+    "mark-measure": {
+      "$value": "{primitive.color.red.100}",
+      "$description": "The same circle for a measure and the result of an appeal."
+    },
+    "mark-positive": {
+      "$value": "{primitive.color.green.100}",
+      "$description": "The same circle for a measure taken back and for a chat, where the letter of the other member stands in it."
+    },
+    "mark-profile": {
+      "$value": "{primitive.color.violet.100}",
+      "$description": "The same circle for a nickname or a profile."
+    },
+    "fg-on-mark-positive": {
+      "$value": "{primitive.color.green.800}",
+      "$description": "The letter on mark-positive."
+    },
     "annotation-marker": {
       "$description": "Highlighter ink in a depicted screenshot (a hand-marked checklist). Same in every palette.",
       "$value": "{primitive.color.amber.300}"
@@ -64,6 +104,10 @@
     "layer-inverse": {
       "$value": "{primitive.color.ink.1000}"
     },
+    "layer-notice": {
+      "$description": "The notice that floats over any page. In the dark it is lighter than every layer under it, unlike the inverse band.",
+      "$value": "{primitive.color.ink.900}"
+    },
     "fg-on-inverse": {
       "$value": "{primitive.color.ink.0}"
     },
@@ -76,11 +120,38 @@
     "fg-on-media": {
       "$value": "{primitive.color.ink.0}"
     },
+    "letter-paper": {
+      "$description": "The paper of the drawn letter (the email found). The same in both palettes, as the picture is.",
+      "$value": "{primitive.color.paper.100}"
+    },
+    "fg-on-letter": {
+      "$value": "{primitive.color.ink.950}"
+    },
+    "fg-on-letter-muted": {
+      "$value": "{primitive.color.paper.700}"
+    },
+    "letter-shade": {
+      "$description": "The shadow the letter throws on the page. In the dark it is a glow, as black would not show.",
+      "$value": "{primitive.color.ultramarine.950}"
+    },
     "placeholder-fill": {
       "$value": "{primitive.color.ink.150}"
     },
-    "fg-placeholder": {
-      "$value": "{primitive.color.ink.650}"
+    "fg-subtle": {
+      "$description": "Faint words smaller than 24px that a page can do without: the hint inside a field.",
+      "$value": "{primitive.color.ink.550}"
+    },
+    "fg-subtle-large": {
+      "$description": "The same words from 24px (title-2) up, and the small pictures beside words. It meets 3:1, not 4.5:1.",
+      "$value": "{primitive.color.ink.450}"
+    },
+    "control-fill": {
+      "$value": "{primitive.color.ink.25}",
+      "$description": "Face of a field or a gray button (tallQuietButton) drawn without an edge, on layer-plain (the settings). A field's label always stands over it."
+    },
+    "control-fill-floating": {
+      "$value": "{primitive.color.ink.25}",
+      "$description": "control-fill inside a window (the on-floating utility): in the dark palette lighter than layer-floating, where control-fill is darker and looks like a hole."
     },
     "fg-danger": {
       "$description": "Text and icons of a blocking state: a field error, a failed request.",
@@ -111,7 +182,7 @@
       "$value": "{primitive.color.amber.50}"
     },
     "caution-stroke": {
-      "$description": "Edge of a caution notice, bright on purpose (Owner 2026-12-12): the notice reads as a caution at a glance.",
+      "$description": "Edge of a caution mark (StatusBadge), bright on purpose: it reads as a caution at a glance.",
       "$value": "{primitive.color.amber.600}"
     },
     "fg-positive": {
@@ -123,7 +194,7 @@
       "$value": "{primitive.color.green.50}"
     },
     "positive-stroke": {
-      "$description": "Edge of a success notice, bright on purpose (Owner 2026-12-12): the notice reads as done at a glance.",
+      "$description": "Edge of a success mark (StatusBadge), bright on purpose: it reads as done at a glance.",
       "$value": "{primitive.color.green.600}"
     }
   },
@@ -145,7 +216,7 @@
       "$root": {
         "$type": "dimension",
         "$value": {
-          "value": 0.875,
+          "value": 0.9375,
           "unit": "rem"
         }
       },
@@ -158,13 +229,26 @@
       "$root": {
         "$type": "dimension",
         "$value": {
-          "value": 1,
+          "value": 1.0625,
           "unit": "rem"
         }
       },
       "line-height": {
         "$type": "number",
-        "$value": 1.6
+        "$value": 1.5
+      }
+    },
+    "body-lg": {
+      "$root": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1.0625,
+          "unit": "rem"
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "$value": 1.75
       }
     },
     "title-3": {
@@ -198,6 +282,20 @@
         "$type": "dimension",
         "$value": {
           "value": 1.75,
+          "unit": "rem"
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "$value": 1.3
+      }
+    },
+    "page": {
+      "$description": "The name of a member's page from md (Owner 2026-12-29); below md it is title-1. Both take the 800 weight.",
+      "$root": {
+        "$type": "dimension",
+        "$value": {
+          "value": 2.25,
           "unit": "rem"
         }
       },
@@ -271,7 +369,7 @@
       }
     },
     "auth": {
-      "$description": "The auth, account, settings, member and help center screens (login, signup, password reset, reconsent, account, settings, me, support). Pretendard Variable is self-hosted from src/styles/fonts/pretendard and loaded only by those routes.",
+      "$description": "The auth, account, settings, member, help center and legal document screens (login, signup, password reset, reconsent, account, settings, me, support, privacy, terms). Pretendard Variable is self-hosted from src/styles/fonts/pretendard and loaded only by those routes.",
       "$value": ["Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", "sans-serif"]
     }
   },
@@ -312,7 +410,7 @@
     },
     "reading": {
       "$value": {
-        "value": 45,
+        "value": 40,
         "unit": "rem"
       }
     },
@@ -343,9 +441,22 @@
         "unit": "rem"
       }
     },
+    "action": {
+      "$value": {
+        "value": 0.875,
+        "unit": "rem"
+      }
+    },
     "sheet": {
       "$value": {
         "value": 1,
+        "unit": "rem"
+      }
+    },
+    "window": {
+      "$description": "A window that asks, is chosen from or tells in the middle of the screen.",
+      "$value": {
+        "value": 1.5,
         "unit": "rem"
       }
     }

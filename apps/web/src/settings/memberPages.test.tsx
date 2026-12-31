@@ -1,12 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
-import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import { makeCurrentUser } from '@/test/current-user';
 import MePageClient from './MePageClient';
 import ProfilePageClient from './ProfilePageClient';
 import SignedInGate from './SignedInGate';
-import { offline, ok, stubBff } from './test-support/memberPage';
+import { offline, ok, refused, stubBff } from './test-support/memberPage';
 
 const mockReplace = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -23,36 +22,74 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
     user: null,
     status,
     isLoading: status === 'loading',
-    code: undefined,
     reconsentRequired: false,
-    retry: vi.fn(),
+    resume: vi.fn(),
     cancel,
   });
 }
 
 const ME = 'GET /api/users/me';
+const BLOCKS = 'GET /api/blocks';
 
 // The member's hub (/me), the profile (/me/profile) and the gate alone (/settings/about and its licenses).
 describe('member pages', () => {
   beforeEach(() => sessionIs('authenticated'));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the profile card and only the rows whose page is there', async () => {
+  it('shows the member, the way to the profile and the pages with no other way in', async () => {
     stubBff({ [ME]: [ok(makeCurrentUser())] });
     render(<MePageClient />);
 
-    const card = await screen.findByRole('link', { name: /곰두리/ });
-    expect(card).toHaveAttribute('href', '/me/profile');
-    expect(card).toHaveTextContent('춘천 · IT대');
-    const sections = screen.getAllByRole('region').map((section) =>
-      within(section)
-        .getAllByRole('link')
-        .map((row) => row.getAttribute('href')),
+    expect(await screen.findByText('곰두리')).toBeVisible();
+    expect(screen.getByText('춘천 · IT대')).toBeVisible();
+    expect(screen.getByRole('link', { name: '프로필 보기' })).toHaveAttribute(
+      'href',
+      '/me/profile',
     );
-    expect(sections).toEqual([
-      ['/notifications', '/notices', '/support', '/support/inquiries/new?category=PRIVACY_REQUEST'],
-      ['/account/records', '/account/blocks'],
+    const rows = within(within(screen.getByRole('main')).getByRole('list')).getAllByRole('link');
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+      '/account/blocks',
+      '/support/inquiries/new?category=PRIVACY_REQUEST',
     ]);
+  });
+
+  it.each([
+    ['2명', 2, null],
+    ['20명 이상', 20, 'next'],
+    ['', 0, null],
+  ])('says how many are blocked on their row (%s)', async (words, count, nextCursor) => {
+    const items = Array.from({ length: count }, (_, at) => ({
+      id: `b${at}`,
+      blockedUserId: `u${at}`,
+      blockedAt: '2026-12-13T03:00:00.000Z',
+      note: null,
+      visibility: 'VISIBLE',
+      displayName: `회원 ${at}`,
+    }));
+    const calls = stubBff({
+      [ME]: [ok(makeCurrentUser())],
+      [BLOCKS]: [
+        ok({
+          items,
+          pageInfo: { hasNextPage: nextCursor !== null, nextCursor },
+          emptyState: count === 0 ? { code: 'NO_BLOCKS' } : null,
+          serverTime: '2026-12-29T03:00:00.000Z',
+        }),
+      ],
+    });
+    render(<MePageClient />);
+    const row = screen.getByRole('link', { name: /차단 관리/ });
+    await waitFor(() => expect(row).toHaveTextContent(new RegExp(`^차단 관리${words}$`)));
+    await waitFor(() => expect(calls.map(({ call }) => call)).toContain(BLOCKS));
+    expect(row).toHaveAttribute('href', '/account/blocks');
+  });
+
+  it('leaves only the number out when the blocks cannot be read', async () => {
+    stubBff({ [ME]: [ok(makeCurrentUser())], [BLOCKS]: [offline] });
+    render(<MePageClient />);
+    expect(await screen.findByText('곰두리')).toBeVisible();
+    expect(screen.getByRole('link', { name: '차단 관리' })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows the profile values with the pages that change them', async () => {
@@ -75,7 +112,7 @@ describe('member pages', () => {
   });
 
   it('says a failed read in the card place', async () => {
-    stubBff({ [ME]: [offline] });
+    stubBff({ [ME]: [refused(500, 'X')] });
     render(<MePageClient />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('프로필을 불러오지 못했어요');
@@ -88,10 +125,10 @@ describe('member pages', () => {
     expect(screen.getByText('서비스 정보')).toBeInTheDocument();
     expect(calls).toEqual([]);
 
-    sessionIs('unavailable');
+    sessionIs('loading');
     rerender(<SignedInGate path="/settings/about">서비스 정보</SignedInGate>);
-    expect(screen.queryByText('서비스 정보')).toBeNull();
-    expect(screen.getByRole('heading', { name: sessionRecoveryCopy.title })).toBeInTheDocument();
+    expect(screen.getByText('서비스 정보')).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
 
     sessionIs('unauthenticated');
     rerender(<SignedInGate path="/settings/about">서비스 정보</SignedInGate>);

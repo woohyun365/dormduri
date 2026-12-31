@@ -10,6 +10,8 @@ import {
   type NotificationKind,
   type NotificationTargetType,
 } from './notification.js';
+import { receivedNotificationLineSchema } from './line.js';
+import { withField } from './options.js';
 
 // The kind a client gives a notification whose kind its build does not know. The API never sends it.
 export const UNKNOWN_NOTIFICATION_KIND = 'UNKNOWN' as const;
@@ -116,5 +118,16 @@ export const receivedNotificationSchema = z.union([
   unknownNotificationSchema,
 ]);
 
+// One line of the inbox as a client reads it. `line` is missing only from an API older than the lines: the item is then one
+// notification.
+export const receivedNotificationListItemSchema = z.union([
+  z.discriminatedUnion(
+    'kind',
+    withField(knownNotificationSchema.options, { line: receivedNotificationLineSchema.optional() }),
+  ),
+  unknownNotificationSchema,
+]);
+
 export type ReceivedNotification = z.infer<typeof receivedNotificationSchema>;
+export type ReceivedNotificationListItem = z.infer<typeof receivedNotificationListItemSchema>;
 export type ReceivedNotificationKind = ReceivedNotification['kind'];

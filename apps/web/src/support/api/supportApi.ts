@@ -30,10 +30,6 @@ export const supportApi = {
       besideCheck: true,
     }),
 
-  /** The newest three, for the home. */
-  latestInquiries: (signal?: AbortSignal): Promise<AccountResult<SupportTicketListResponse>> =>
-    readTickets('?limit=3', signal),
-
   /** The first twenty, newest first. */
   inquiries: (signal?: AbortSignal): Promise<AccountResult<SupportTicketListResponse>> =>
     readTickets('', signal),

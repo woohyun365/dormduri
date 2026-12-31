@@ -1,70 +1,76 @@
 import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
-import type { NoticeDetail, NoticeRow } from '../model/noticeRows';
+import type { ListedNotice, NoticeDetail } from '../model/noticeRows';
 
 // One notice of each kind, two critical ones for the window, and a long body.
-export const maintenance: NoticeRow = {
+export const maintenance: ListedNotice = {
   id: 'n-12',
   title: '12월 20일(토) 새벽 서비스 점검',
   summary: '오전 2시부터 4시까지 로그인과 매칭 요청을 쓸 수 없어요.',
   severity: 'MAINTENANCE',
   publishedAt: '12월 14일',
-  until: '12월 20일 오전 4:00',
   maintenance: '12월 20일 오전 2:00~4:00',
+  month: '2026년 12월',
 };
 
-export const warning: NoticeRow = {
+export const warning: ListedNotice = {
   id: 'n-11',
   title: '시즌 신청 마감이 사흘 남았어요',
   summary:
     '12월 17일 자정에 2027학년도 1학기 시즌 신청이 끝나요. 신청서를 아직 내지 않았다면 서둘러 주세요.',
   severity: 'WARNING',
   publishedAt: '12월 14일',
-  until: '12월 18일 오전 12:00',
   maintenance: null,
+  month: '2026년 12월',
 };
 
-export const critical: NoticeRow = {
+export const critical: ListedNotice = {
   id: 'n-10',
   title: '학교 메일 인증 방식이 바뀌어요',
   summary: '12월 21일부터 로그인할 때 학교 메일로 받은 코드를 한 번 더 확인해요.',
   severity: 'CRITICAL',
   publishedAt: '12월 13일',
-  until: '12월 31일 오후 11:59',
   maintenance: null,
+  month: '2026년 12월',
 };
 
-export const critical2: NoticeRow = {
+export const critical2: ListedNotice = {
   id: 'n-9',
   title: '개인정보 처리방침이 바뀌어요',
   summary: '보존 기간 표가 새로 정리돼요. 바뀌는 내용을 확인해 주세요.',
   severity: 'CRITICAL',
   publishedAt: '12월 12일',
-  until: null,
   maintenance: null,
+  month: '2026년 12월',
 };
 
-export const info: NoticeRow = {
+export const info: ListedNotice = {
   id: 'n-8',
   title: '고객센터가 새로 열렸어요',
   summary: '자주 묻는 질문을 보고, 로그인하면 문의를 남길 수 있어요.',
   severity: 'INFO',
   publishedAt: '12월 10일',
-  until: null,
   maintenance: null,
+  month: '2026년 12월',
 };
 
-export const olderInfo: NoticeRow = {
+export const olderInfo: ListedNotice = {
   id: 'n-5',
   title: '돔두리를 시작해요',
   summary: '같은 기숙사에서 함께 지낼 룸메이트를 찾는 서비스예요.',
   severity: 'INFO',
   publishedAt: '11월 28일',
-  until: null,
   maintenance: null,
+  month: '2026년 11월',
 };
 
-export const noticeRows: readonly NoticeRow[] = [maintenance, warning, critical, critical2, info];
-export const moreNoticeRows: readonly NoticeRow[] = [...noticeRows, olderInfo];
+export const noticeRows: readonly ListedNotice[] = [
+  maintenance,
+  warning,
+  critical,
+  critical2,
+  info,
+];
+export const moreNoticeRows: readonly ListedNotice[] = [...noticeRows, olderInfo];
 
 export const maintenanceDetail: NoticeDetail = {
   ...maintenance,

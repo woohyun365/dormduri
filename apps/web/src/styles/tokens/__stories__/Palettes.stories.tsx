@@ -24,17 +24,40 @@ const autoPalette = {
 };
 
 const roleGroups: Array<{ title: string; roles: string[] }> = [
-  { title: '층', roles: ['layer-basement', 'layer-default', 'layer-floating'] },
-  { title: '글자', roles: ['fg-neutral', 'fg-muted', 'fg-brand'] },
+  {
+    title: '층',
+    roles: ['layer-basement', 'layer-default', 'layer-floating', 'layer-bubble', 'layer-plain'],
+  },
+  {
+    title: '글자',
+    roles: ['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-subtle', 'fg-subtle-large', 'fg-brand'],
+  },
   { title: '선', roles: ['stroke-neutral', 'stroke-subtle', 'stroke-focus'] },
   { title: '주 행동', roles: ['brand-solid', 'brand-weak', 'brand-stroke', 'fg-on-brand'] },
   { title: '형광펜 표시', roles: ['annotation-marker', 'fg-on-annotation'] },
-  { title: '반전 띠', roles: ['layer-inverse', 'fg-on-inverse', 'fg-on-inverse-muted'] },
+  {
+    title: '반전 띠',
+    roles: ['layer-inverse', 'layer-notice', 'fg-on-inverse', 'fg-on-inverse-muted'],
+  },
   {
     title: '사진·빈 자리',
-    roles: ['media-scrim', 'fg-on-media', 'placeholder-fill', 'fg-placeholder'],
+    roles: ['media-scrim', 'fg-on-media', 'placeholder-fill'],
   },
+  { title: '편지', roles: ['letter-paper', 'fg-on-letter', 'fg-on-letter-muted', 'letter-shade'] },
+  { title: '옅은 control', roles: ['control-fill', 'control-fill-floating'] },
   { title: '창 단추', roles: ['window-close', 'window-minimize', 'window-zoom'] },
+  {
+    title: '알림',
+    roles: [
+      'unread-weak',
+      'mark-inquiry',
+      'mark-report',
+      'mark-measure',
+      'mark-positive',
+      'mark-profile',
+      'fg-on-mark-positive',
+    ],
+  },
   {
     title: '상태',
     roles: [
@@ -58,8 +81,20 @@ const swatchClassName: Record<string, string> = {
   'layer-basement': 'bg-layer-basement',
   'layer-default': 'bg-layer-default',
   'layer-floating': 'bg-layer-floating',
+  'layer-bubble': 'bg-layer-bubble',
+  'layer-plain': 'bg-layer-plain',
+  'unread-weak': 'bg-unread-weak',
+  'mark-inquiry': 'bg-mark-inquiry',
+  'mark-report': 'bg-mark-report',
+  'mark-measure': 'bg-mark-measure',
+  'mark-positive': 'bg-mark-positive',
+  'mark-profile': 'bg-mark-profile',
+  'fg-on-mark-positive': 'bg-fg-on-mark-positive',
   'fg-neutral': 'bg-fg-neutral',
   'fg-muted': 'bg-fg-muted',
+  'fg-quiet': 'bg-fg-quiet',
+  'fg-subtle': 'bg-fg-subtle',
+  'fg-subtle-large': 'bg-fg-subtle-large',
   'fg-brand': 'bg-fg-brand',
   'stroke-neutral': 'bg-stroke-neutral',
   'stroke-subtle': 'bg-stroke-subtle',
@@ -71,12 +106,18 @@ const swatchClassName: Record<string, string> = {
   'annotation-marker': 'bg-annotation-marker',
   'fg-on-annotation': 'bg-fg-on-annotation',
   'layer-inverse': 'bg-layer-inverse',
+  'layer-notice': 'bg-layer-notice',
   'fg-on-inverse': 'bg-fg-on-inverse',
   'fg-on-inverse-muted': 'bg-fg-on-inverse-muted',
   'media-scrim': 'bg-media-scrim',
   'fg-on-media': 'bg-fg-on-media',
   'placeholder-fill': 'bg-placeholder-fill',
-  'fg-placeholder': 'bg-fg-placeholder',
+  'letter-paper': 'bg-letter-paper',
+  'fg-on-letter': 'bg-fg-on-letter',
+  'fg-on-letter-muted': 'bg-fg-on-letter-muted',
+  'letter-shade': 'bg-letter-shade',
+  'control-fill': 'bg-control-fill',
+  'control-fill-floating': 'bg-control-fill-floating',
   'window-close': 'bg-window-close',
   'window-minimize': 'bg-window-minimize',
   'window-zoom': 'bg-window-zoom',
@@ -93,9 +134,9 @@ const swatchClassName: Record<string, string> = {
   'positive-stroke': 'bg-positive-stroke',
 };
 
-const layers = ['layer-basement', 'layer-default', 'layer-floating'];
+const layers = ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'];
 const contrastPairs: Array<[string, string, number]> = [
-  ...['fg-neutral', 'fg-muted', 'fg-brand'].flatMap((fg) =>
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].flatMap((fg) =>
     layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
   ),
   ['fg-on-brand', 'brand-solid', 4.5],
@@ -110,11 +151,45 @@ const contrastPairs: Array<[string, string, number]> = [
     ]),
   ),
   ['fg-muted', 'brand-weak', 4.5],
+  ['fg-quiet', 'brand-weak', 4.5],
   ['fg-brand', 'brand-weak', 4.5],
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].map((fg): [string, string, number] => [
+    fg,
+    'unread-weak',
+    4.5,
+  ]),
+  ['brand-stroke', 'unread-weak', 3],
+  ['fg-on-mark-positive', 'mark-positive', 4.5],
   ['fg-on-inverse', 'layer-inverse', 4.5],
   ['fg-on-inverse-muted', 'layer-inverse', 4.5],
+  ['fg-on-inverse', 'layer-notice', 4.5],
+  ['fg-on-inverse-muted', 'layer-notice', 4.5],
   ['fg-on-media', 'media-scrim', 4.5],
-  ['fg-placeholder', 'placeholder-fill', 4.5],
+  ['fg-on-letter', 'letter-paper', 4.5],
+  ['fg-on-letter-muted', 'letter-paper', 4.5],
+  ['fg-neutral', 'layer-bubble', 4.5],
+  ['fg-brand', 'layer-bubble', 4.5],
+  ['stroke-focus', 'layer-bubble', 3],
+  ...['layer-default', 'layer-plain'].flatMap((layer): Array<[string, string, number]> => [
+    ['fg-subtle', layer, 4.5],
+    ['fg-subtle-large', layer, 3],
+  ]),
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-subtle'].map((fg): [string, string, number] => [
+    fg,
+    'control-fill',
+    4.5,
+  ]),
+  ...['stroke-focus', 'danger-stroke'].map((stroke): [string, string, number] => [
+    stroke,
+    'control-fill',
+    3,
+  ]),
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-danger'].map((fg): [string, string, number] => [
+    fg,
+    'control-fill-floating',
+    4.5,
+  ]),
+  ['stroke-focus', 'control-fill-floating', 3],
   ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
     layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
   ),

@@ -1,18 +1,7 @@
-import type { Metadata } from 'next';
-import { LicensesScreen, settingsPaths } from '@/screens/settings';
-import { readOpenSourceLicenses } from '@/settings/server/openSourceLicenses';
-import SignedInGate from '@/settings/SignedInGate';
+import { redirect } from 'next/navigation';
+import { settingsPaths } from '@/screens/settings';
 
-export const metadata: Metadata = { title: '오픈소스 라이선스' };
-
-// Drawn once at build time: the list is the one the build wrote.
-export const dynamic = 'force-static';
-
-export default async function LicensesPage() {
-  const entries = await readOpenSourceLicenses();
-  return (
-    <SignedInGate path={settingsPaths.licenses}>
-      <LicensesScreen entries={entries} />
-    </SignedInGate>
-  );
+// The licenses are on the service's information page (Owner 2026-12-28); their old address leads there.
+export default function LicensesPage() {
+  redirect(settingsPaths.about);
 }

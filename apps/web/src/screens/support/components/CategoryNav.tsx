@@ -1,44 +1,66 @@
-import { supportTicketCategorySchema, type SupportTicketCategory } from '@repo/shared/support';
+import type { SupportTicketCategory } from '@repo/shared/support';
 import Link from 'next/link';
-import { servicePaths } from '@/screens/ui/model/servicePaths';
+import { Select } from '@/screens/ui/form';
+import { faqCategoryPath } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
 import { faqCopy, supportCategoryLabels, supportCopy } from '../model/supportCopy';
 
-// The FAQ kinds as links to the FAQ page (Zendesk's categories). On the FAQ page the kind shown is marked as the
-// current page and '전체' leads back to every kind; on the home there is no current kind.
-export function CategoryNav({
-  current,
-  withAll = false,
-}: {
-  current?: SupportTicketCategory | null;
-  withAll?: boolean;
-}) {
-  const kinds = supportTicketCategorySchema.options;
-  const items: readonly (SupportTicketCategory | null)[] = withAll ? [null, ...kinds] : kinds;
+const ALL = 'ALL';
+const nameOf = (topic: SupportTicketCategory | null) =>
+  topic === null ? faqCopy.all : supportCategoryLabels[topic];
+
+type Topics = {
+  topics: readonly SupportTicketCategory[];
+  /** The topic shown; none is all of them. */
+  current: SupportTicketCategory | null;
+};
+
+// The topics of the questions, each an address of its own. From lg they are links in the page's left column with the one
+// shown marked; under that they are one large word that opens the list (Owner 2026-12-28, as Toss' help center).
+export function CategoryNav({ topics, current, onLeave }: Topics & { onLeave: () => void }) {
   return (
-    <nav aria-label={supportCopy.categoriesName}>
-      <ul className="flex flex-wrap gap-2">
-        {items.map((category) => {
-          const here = withAll && (current ?? null) === category;
-          const href =
-            category === null ? servicePaths.faq : `${servicePaths.faq}?category=${category}`;
-          return (
-            <li key={category ?? 'all'}>
-              <Link
-                href={serviceRoute(href)}
-                aria-current={here ? 'page' : undefined}
-                className={`inline-flex min-h-target-min items-center rounded-full border px-3 py-1.5 text-body-sm focus-visible:focus-ring ${
-                  here
-                    ? 'border-brand-stroke bg-brand-weak font-medium text-fg-brand'
-                    : 'border-stroke-subtle bg-layer-default'
-                }`}
-              >
-                {category === null ? faqCopy.all : supportCategoryLabels[category]}
-              </Link>
-            </li>
-          );
-        })}
+    <nav aria-label={supportCopy.categoriesName} className="hidden w-50 shrink-0 lg:block">
+      <ul className="flex flex-col">
+        {[null, ...topics].map((topic) => (
+          <li key={topic ?? ALL}>
+            <Link
+              href={serviceRoute(faqCategoryPath(topic))}
+              onClick={onLeave}
+              aria-current={topic === current ? 'page' : undefined}
+              className={`flex min-h-12 items-center text-body font-semibold focus-visible:focus-ring ${
+                topic === current ? 'text-fg-brand' : 'text-fg-quiet hover:text-fg-neutral'
+              }`}
+            >
+              {nameOf(topic)}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
+  );
+}
+
+export function CategorySelect({
+  topics,
+  current,
+  onPick,
+}: Topics & {
+  /** The address of the topic picked. */
+  onPick: (path: string) => void;
+}) {
+  return (
+    <div className="md:max-w-72 lg:hidden">
+      <Select
+        look="title"
+        label={supportCopy.categoriesName}
+        labelHidden
+        placeholder={faqCopy.all}
+        windowTitle={supportCopy.categoriesName}
+        closeLabel={faqCopy.closeTopics}
+        options={[null, ...topics].map((topic) => ({ value: topic ?? ALL, label: nameOf(topic) }))}
+        value={current ?? ALL}
+        onChange={(picked) => onPick(faqCategoryPath(picked === ALL ? null : picked))}
+      />
+    </div>
   );
 }

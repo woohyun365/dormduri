@@ -2,8 +2,10 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
   listNotificationsQuerySchema,
   markNotificationsReadRequestSchema,
+  markNotificationTargetReadRequestSchema,
   type ListNotificationsQuery,
   type MarkNotificationsReadRequest,
+  type MarkNotificationTargetReadRequest,
 } from '@repo/notifications-contract';
 import {
   AllowSyntheticAccount,
@@ -62,6 +64,23 @@ export class NotificationsController {
     body: MarkNotificationsReadRequest,
   ) {
     return this.notificationsService.markManyRead(authUser, body.notificationIds);
+  }
+
+  @Post('read-target')
+  markTargetRead(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @Body(
+      new ZodRequestPipe((body: unknown) =>
+        parseRequestBody(
+          markNotificationTargetReadRequestSchema,
+          body ?? {},
+          '알림 읽음 요청 본문이 올바르지 않습니다.',
+        ),
+      ),
+    )
+    body: MarkNotificationTargetReadRequest,
+  ) {
+    return this.notificationsService.markTargetRead(authUser, body);
   }
 
   @Post('read-all')

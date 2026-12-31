@@ -735,6 +735,13 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
   {
     controller: NotificationsController,
+    handler: 'markTargetRead',
+    method: RequestMethod.POST,
+    path: 'api/notifications/read-target',
+    access: 'protected',
+  },
+  {
+    controller: NotificationsController,
     handler: 'markAllRead',
     method: RequestMethod.POST,
     path: 'api/notifications/read-all',

@@ -8,30 +8,19 @@ export const legalLinkCopy = {
 } as const;
 
 // The whole text of a document over a consent (signup, reconsent).
-export const legalDocumentWindowCopy = {
-  eyebrow: '법적 안내 전문',
-  summary: '핵심 요약',
-  effective: (date: string) => `시행일 ${date}`,
-  close: '문서 닫기',
+export const legalDocumentWindowCopy = { close: '문서 닫기' } as const;
+
+// What a screen reader hears of the step bar: how far the member is, and the word after the name of the step they are on.
+export const stepBarCopy = {
+  current: '지금 단계',
+  place: (index: number, count: number) => `${count}단계 중 ${index}단계`,
 } as const;
 
-// The step bar's word for the step the member is on, read after that step's name.
-export const stepBarCopy = { current: '지금 단계' } as const;
+// The arrow over a question: back a question, or out of a flow whose first question it stands over.
+export const flowMoveCopy = { previous: '이전', toLogin: '로그인으로 돌아가기' } as const;
 
-// The login state could not be confirmed on a service or account page: the
-// member stays signed in and checks again; there is no logout here.
-export const sessionRecoveryCopy = {
-  title: '로그인 상태를 확인하지 못했어요',
-  retry: '다시 확인',
-  // While the check runs: the button's words, and the sentence a screen reader hears.
-  checking: '확인하고 있어요',
-  checkingStatus: '로그인 상태를 다시 확인하고 있어요.',
-  failedAgain: '아직 확인하지 못했어요.',
-} as const;
-
-// Signup, password reset and the email finding say this of the login state over their first form.
+// Signup, password reset and the email finding tell a screen reader this of the login state.
 export const sessionNoticeCopy = {
-  unavailable: '로그인 상태를 확인하지 못했어요.',
   // A signed-in member who opens them goes to the arrival screen.
   redirecting: '이미 로그인했어요. 이동하고 있어요.',
 } as const;

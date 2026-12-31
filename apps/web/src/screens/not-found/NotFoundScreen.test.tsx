@@ -15,16 +15,19 @@ vi.mock('next/image', () => ({
   }),
 }));
 
-// The screen for an address this site does not have (Owner 2026-12-12: no buttons on the card, home by the logo).
+// The screen for an address this site does not have: one way on, home (Owner 2026-12-28).
 describe('NotFoundScreen', () => {
-  it('says what happened and leaves the way home to the logo, with no link or button on the card', () => {
+  it('says what happened and has one way on, home, as the logo does', () => {
     render(<NotFoundScreen />);
 
     expect(screen.getByRole('heading', { level: 1, name: notFoundCopy.title })).toBeInTheDocument();
     const main = screen.getByRole('main');
-    // One sentence a line: the text runs on with the line break as a space.
-    expect(main).toHaveTextContent(notFoundCopy.description.replace('\n', ' '));
-    expect(within(main).queryByRole('link')).not.toBeInTheDocument();
+    expect(main).toHaveTextContent(notFoundCopy.description);
+    expect(within(main).getAllByRole('link')).toHaveLength(1);
+    expect(within(main).getByRole('link', { name: notFoundCopy.home })).toHaveAttribute(
+      'href',
+      '/',
+    );
     expect(within(main).queryByRole('button')).not.toBeInTheDocument();
     expect(
       within(screen.getByRole('banner')).getByRole('link', { name: brandName }),
@@ -36,8 +39,8 @@ describe('NotFoundScreen', () => {
     const { container } = render(<NotFoundScreen palette="light" />);
 
     expect(container.firstElementChild).toHaveAttribute('data-palette', 'light');
-    const card = container.querySelector('main > section');
-    expect(card).not.toHaveAttribute('data-palette');
-    expect(card?.querySelector('[data-palette="dark"] img')).toHaveAttribute('alt', '');
+    const main = screen.getByRole('main');
+    expect(main.querySelector('h1')?.closest('[data-palette]')).toBe(container.firstElementChild);
+    expect(main.querySelector('[data-palette="dark"] img')).toHaveAttribute('alt', '');
   });
 });

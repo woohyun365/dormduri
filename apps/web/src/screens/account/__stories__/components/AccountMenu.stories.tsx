@@ -3,8 +3,8 @@ import '@/styles/authFont';
 import { authRootProps } from '@/screens/ui/form';
 import { AccountMenu } from '../../components/AccountMenu';
 
-// The account menu beside the card from lg (frame K): the page the member is on marked, leaving the service apart in
-// danger words (Owner 2026-12-09).
+// The settings' menu left of the page from lg (Owner 2026-12-28): the page the member is on in heavy ink, leaving the
+// service apart in danger words.
 const meta = {
   title: 'Account/Components/Account Menu',
   component: AccountMenu,
@@ -22,12 +22,21 @@ const meta = {
     },
   ],
   args: { current: 'password' },
-  argTypes: { current: { control: 'radio', options: ['password', 'devices', 'delete'] } },
+  argTypes: {
+    current: {
+      control: 'radio',
+      options: ['account', 'password', 'recoveryEmail', 'devices', 'about', 'delete'],
+    },
+  },
 } satisfies Meta<typeof AccountMenu>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
 export const Password: Story = { name: '비밀번호 변경에 있음' };
+export const RecoveryEmail: Story = {
+  name: '복구 이메일에 있음',
+  args: { current: 'recoveryEmail' },
+};
 export const Devices: Story = { name: '로그인한 기기에 있음', args: { current: 'devices' } };
 export const Delete: Story = { name: '탈퇴하기에 있음', args: { current: 'delete' } };

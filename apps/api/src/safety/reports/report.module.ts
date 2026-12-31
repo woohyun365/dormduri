@@ -7,6 +7,7 @@ import { MemberAppealQuery } from '../queries/member-appeal.query.js';
 import { RecordSeasonQuery } from '../queries/record-season.query.js';
 import { ReportIntakeService } from './application/report-intake.service.js';
 import { CreateReportCommand } from './commands/create-report.command.js';
+import { ReportNotificationNameRegistration } from './notifications/report-notification-name.registration.js';
 import { ReportNotificationService } from './notifications/report-notification.service.js';
 import { ReportPresenter } from './presenters/report.presenter.js';
 import { ReportDetailQuery } from './queries/report-detail.query.js';
@@ -31,6 +32,7 @@ import { ReportController } from './report.controller.js';
     ReportRepository,
     MemberAppealQuery,
     ReportNotificationService,
+    ReportNotificationNameRegistration,
     ReportRetentionReferenceService,
     ReportPresenter,
   ],

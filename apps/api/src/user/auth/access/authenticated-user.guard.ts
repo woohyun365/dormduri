@@ -57,6 +57,11 @@ export class AuthenticatedUserGuard implements CanActivate {
       throw unauthorizedError('UNAUTHENTICATED', '로그인이 필요합니다.');
     }
 
+    // A route that needs a sign-in is called with the token the client keeps, also when the call is refused below.
+    if (authUser.renewalUnconfirmed && accessMode === 'protected') {
+      await this.authActorContextResolver.confirmRenewal(token);
+    }
+
     // A synthetic account reaches only the routes marked for it, so it never enters another member's data or the
     // member lists (D-ADB10).
     if (authUser.accountKind !== 'MEMBER' && !this.allowsSyntheticAccount(context)) {

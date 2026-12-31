@@ -6,6 +6,11 @@ export type AccountRefusal = {
   readonly code?: string;
   readonly fieldErrors?: Readonly<Record<string, string>>;
   readonly retryAfterSeconds?: number;
+  /**
+   * The wait the server before the BFF asked for while it is closed. It is meant for crawlers too, so no form counts it down;
+   * only what is asked again behind the page keeps to it (@/connection/readUntilReached.ts).
+   */
+  readonly closedSeconds?: number;
   /** When the service takes the request again, for a limit that names the time (a member's inquiries). */
   readonly retryAt?: string;
 };
@@ -28,12 +33,14 @@ export function refusalOf(
 ): { readonly ok: false } & AccountRefusal {
   const retryAfterSeconds = resolveRetryAfterSeconds(status, body, headerSeconds);
   const fieldErrors = stringRecord(body.fieldErrors);
+  const closed = status === 503 && typeof body.code !== 'string' && retryAfterSeconds === undefined;
   return {
     ok: false,
     status,
     ...(typeof body.code === 'string' ? { code: body.code } : {}),
     ...(fieldErrors ? { fieldErrors } : {}),
     ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+    ...(closed && headerSeconds !== undefined ? { closedSeconds: headerSeconds } : {}),
     ...(typeof body.retryAt === 'string' ? { retryAt: body.retryAt } : {}),
   };
 }

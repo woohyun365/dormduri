@@ -134,6 +134,7 @@ function makeExecutionContext(
 describe('AuthenticatedUserGuard access metadata', () => {
   const authSessionService = {
     resolveCurrentUserContext: vi.fn(),
+    confirmRenewal: vi.fn(),
   };
   const guard = new AuthenticatedUserGuard(authSessionService as never, new Reflector());
 
@@ -261,6 +262,54 @@ describe('AuthenticatedUserGuard access metadata', () => {
       'authUser',
       expect.objectContaining({ capabilities: [AUTH_CAPABILITIES.USER_READ_SELF] }),
     );
+  });
+
+  describe('first use of renewed tokens', () => {
+    const renewed = { ...actorContext, renewalUnconfirmed: true as const };
+    const withToken = () => ({ headers: { authorization: 'Bearer renewed-token' } });
+
+    it('is recorded when a route that needs a sign-in is called', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(renewed);
+
+      await expect(
+        guard.canActivate(makeExecutionContext('protectedRoute', withToken())),
+      ).resolves.toBe(true);
+
+      expect(authSessionService.confirmRenewal).toHaveBeenCalledExactlyOnceWith('renewed-token');
+    });
+
+    it('is recorded also when that route refuses the member', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue({
+        ...renewed,
+        reconsentRequired: true,
+      });
+
+      await expect(
+        guard.canActivate(makeExecutionContext('protectedRoute', withToken())),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(authSessionService.confirmRenewal).toHaveBeenCalledExactlyOnceWith('renewed-token');
+    });
+
+    it('is not recorded by an optional route', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(renewed);
+
+      await expect(
+        guard.canActivate(makeExecutionContext('optionalRoute', withToken())),
+      ).resolves.toBe(true);
+
+      expect(authSessionService.confirmRenewal).not.toHaveBeenCalled();
+    });
+
+    it('is not recorded again once the renewal is confirmed', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(actorContext);
+
+      await expect(
+        guard.canActivate(makeExecutionContext('protectedRoute', withToken())),
+      ).resolves.toBe(true);
+
+      expect(authSessionService.confirmRenewal).not.toHaveBeenCalled();
+    });
   });
 
   describe('reconsent gate', () => {

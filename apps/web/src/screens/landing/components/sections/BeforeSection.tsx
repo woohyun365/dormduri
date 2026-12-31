@@ -9,13 +9,14 @@ export function BeforeSection() {
   return (
     <section
       id={landingSectionIds.before}
+      data-film="before"
       tabIndex={-1}
       aria-labelledby="tabs-before-title"
       data-reveal-section=""
-      className={`scroll-mt-16 bg-layer-default ${targetSection} ${revealSection}`}
+      className={`scroll-mt-16 bg-layer-default film-give-way living:bg-transparent ${targetSection} ${revealSection}`}
     >
       <div className={`${container} flex flex-col gap-10 py-section md:py-section-desktop`}>
-        <div className={`flex max-w-reading flex-col gap-4 ${soft}`}>
+        <div className={`flex max-w-180 flex-col gap-4 ${soft}`}>
           <p className="text-label font-bold text-fg-brand">{beforeTitle.eyebrow}</p>
           <h2 id="tabs-before-title">
             <span className="text-title-1 font-bold break-keep text-lift md:text-display-3">

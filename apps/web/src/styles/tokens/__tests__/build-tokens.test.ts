@@ -37,7 +37,9 @@ describe('token source and generated CSS', () => {
 
     expect(css).not.toContain('--primitive');
     expect(css).toMatch(/@theme \{\n[^}]*--color-layer-basement: #[0-9a-f]{6};/);
-    expect(css).toMatch(/@theme \{\n[^}]*--text-body: 1rem;\n {2}--text-body--line-height: 1\.6;/);
+    expect(css).toMatch(
+      /@theme \{\n[^}]*--text-body: 1\.0625rem;\n {2}--text-body--line-height: 1\.5;/,
+    );
     expect(css).toMatch(/@theme inline \{\n[^}]*--font-body: var\(--font-noto-sans-kr\), /);
     expect(css).toMatch(/:root \{\n[^}]*--focus-ring-width: 2px;/);
   });
@@ -72,6 +74,7 @@ describe('token source and generated CSS', () => {
 
     expect(steady.map(([name]) => name).sort()).toEqual([
       'spacing.$root',
+      'spacing.control',
       'spacing.gutter',
       'spacing.target-min',
       'spacing.target-primary',
@@ -86,6 +89,20 @@ describe('token source and generated CSS', () => {
     expect(buildTokenCss(tokensDir)).toContain(
       `@media ${width} {\n  [data-spacing='steady'] {\n    --spacing: 4px;`,
     );
+  });
+
+  it('keeps every corner at its 100% size with steady spacing, so a corner does not cut the words and buttons in it', () => {
+    const corners = (input: Record<string, string>) =>
+      [...loadTokens(tokensDir, input).values()]
+        .filter(({ path: name }) => name.startsWith('radius.'))
+        .map(({ path: name, value }) => [name, value as { value: number; unit: string }] as const);
+    const scaled = corners({}).filter(([, { unit }]) => unit === 'rem');
+
+    expect(scaled.map(([name]) => name)).toContain('radius.window');
+    const steady = new Map(corners({ spacing: 'steady' }));
+    for (const [name, { value }] of scaled) {
+      expect(steady.get(name), name).toEqual({ value: value * 16, unit: 'px' });
+    }
   });
 
   it('emits the light and dark palette contexts as data-palette overrides', () => {
@@ -427,9 +444,9 @@ describe('token format validation', () => {
 describe('contrast pairs', () => {
   // Both palette contexts must pass the same pairs; light is the default set.
   const palettes = ['light', 'dark'] as const;
-  const layers = ['layer-basement', 'layer-default', 'layer-floating'];
+  const layers = ['layer-basement', 'layer-default', 'layer-floating', 'layer-plain'];
   const pairs: Array<[string, string, number]> = [
-    ...['fg-neutral', 'fg-muted', 'fg-brand'].flatMap((fg) =>
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].flatMap((fg) =>
       layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
     ),
     ['fg-on-brand', 'brand-solid', 4.5],
@@ -446,11 +463,49 @@ describe('contrast pairs', () => {
     ),
     // Inverse bands, the scrim over pictures and the capture placeholders.
     ['fg-muted', 'brand-weak', 4.5],
+    ['fg-quiet', 'brand-weak', 4.5],
     ['fg-brand', 'brand-weak', 4.5],
+    // An unread notification: its words, its time and its dot; and the letter in a member's circle.
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].map((fg): [string, string, number] => [
+      fg,
+      'unread-weak',
+      4.5,
+    ]),
+    ['brand-stroke', 'unread-weak', 3],
+    ['fg-on-mark-positive', 'mark-positive', 4.5],
     ['fg-on-inverse', 'layer-inverse', 4.5],
     ['fg-on-inverse-muted', 'layer-inverse', 4.5],
+    ['fg-on-inverse', 'layer-notice', 4.5],
+    ['fg-on-inverse-muted', 'layer-notice', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
-    ['fg-placeholder', 'placeholder-fill', 4.5],
+    // The bubble of a locked row: its reason, the way to ask and that link's focus.
+    ['fg-neutral', 'layer-bubble', 4.5],
+    ['fg-brand', 'layer-bubble', 4.5],
+    ['stroke-focus', 'layer-bubble', 3],
+    // The hint inside a field. The lighter one is only for words from 24px up (WCAG 1.4.3 large text) and for the small
+    // pictures beside words (1.4.11).
+    ...['layer-default', 'layer-plain'].flatMap((layer): Array<[string, string, number]> => [
+      ['fg-subtle', layer, 4.5],
+      ['fg-subtle-large', layer, 3],
+    ]),
+    // A field drawn as a face with no edge: its words, and the edges it takes when it is focused or invalid.
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-subtle'].map((fg): [string, string, number] => [
+      fg,
+      'control-fill',
+      4.5,
+    ]),
+    ...['stroke-focus', 'danger-stroke'].map((stroke): [string, string, number] => [
+      stroke,
+      'control-fill',
+      3,
+    ]),
+    // The same face inside a window: the words of its buttons and head, the kind of a critical notice, and the focus.
+    ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-danger'].map((fg): [string, string, number] => [
+      fg,
+      'control-fill-floating',
+      4.5,
+    ]),
+    ['stroke-focus', 'control-fill-floating', 3],
     // Status roles: their text on every layer and on their own faint surface, body text on that surface,
     // the text on the danger fill, and the edges (an invalid field, a caution or success notice) against the page.
     ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
@@ -483,7 +538,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(47);
+    expect(pairs).toHaveLength(84);
   });
 
   it('computes the WCAG contrast ratio', () => {
@@ -506,6 +561,15 @@ describe('contrast pairs', () => {
       ).toBeGreaterThanOrEqual(minimum);
     },
   );
+
+  it.each(palettes)('keeps the words on the drawn letter readable in palette %s', (palette) => {
+    const tokens = loadTokens(tokensDir, { palette });
+    for (const words of ['fg-on-letter', 'fg-on-letter-muted']) {
+      expect(
+        contrastRatio(colorOf(tokens, words), colorOf(tokens, 'letter-paper')),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 
   it.each(palettes)('keeps every color opaque in palette %s', (palette) => {
     const colors = [...loadTokens(tokensDir, { palette }).values()].filter(

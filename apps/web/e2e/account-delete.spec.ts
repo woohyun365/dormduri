@@ -8,12 +8,14 @@ import { makeCurrentUser } from '@/test/current-user';
 // do with that entry is checked here: going back closes only the question, and a refusal that sends the member to
 // another page gets there.
 const question = (page: Page) => page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+const agreeBox = (page: Page) => page.getByRole('checkbox', { name: deleteCopy.agree });
 const passwordField = (page: Page) => page.getByLabel(deleteCopy.passwordLabel, { exact: true });
 
 const holdsQuestionEntry = (page: Page) =>
   page.evaluate(() => 'dormduriWindow' in (history.state ?? {}));
 
 async function askToLeave(page: Page) {
+  await agreeBox(page).check();
   await passwordField(page).fill('sample-password');
   await page.getByRole('button', { name: deleteCopy.submit }).click();
   await expect(question(page)).toBeVisible();
@@ -55,6 +57,7 @@ test.describe('탈퇴 확인 창', () => {
   });
 
   test('비밀번호 칸에서 Enter로 연 창을 Esc로 닫으면 초점이 단추로 간다', async ({ page }) => {
+    await agreeBox(page).check();
     await passwordField(page).fill('sample-password');
     await passwordField(page).press('Enter');
     await expect(question(page)).toBeVisible();

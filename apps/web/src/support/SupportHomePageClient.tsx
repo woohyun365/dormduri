@@ -1,53 +1,48 @@
 'use client';
 
-import type { SupportTicketListResponse } from '@repo/shared/support';
-import { useState } from 'react';
-import { SupportHomeScreen, toInquiryRows } from '@/screens/support';
-import type { LoadState } from '@/screens/ui/model/loadState';
-import { servicePaths } from '@/screens/ui/model/servicePaths';
+import type { SupportTicketCategory } from '@repo/shared/support';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { SupportHomeScreen } from '@/screens/support';
+import { faqCategoryPath, faqQuestionPath } from '@/screens/ui/model/servicePaths';
+import { serviceRoute } from '@/screens/ui/nav';
+import { afterWindowReturn } from '@/screens/ui/overlay';
+import { useOpenPageVisitor } from '@/hooks/useOpenPageVisitor';
 import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { supportApi } from './api/supportApi';
-import { faqsKeep, latestInquiriesKeep } from './keptReads';
-import { useOpenPageVisitor } from '@/hooks/useOpenPageVisitor';
+import { faqsKeep } from './keptReads';
 
-const toRows = ({ items }: SupportTicketListResponse) => toInquiryRows(items, new Date());
-
-/** The help center home's controller (/support): the FAQ for everyone, and the newest inquiries for a member. */
-export default function SupportHomePageClient({ mayBeSignedIn }: { mayBeSignedIn: boolean }) {
-  const { viewer, ownReads, refuse, retrySession } = useOpenPageVisitor(
-    servicePaths.support,
+/** The help center's controller (/support, /support/faq?category= and /support/faq/[id] with that question open). */
+export default function SupportHomePageClient({
+  category = null,
+  openId = null,
+  mayBeSignedIn,
+}: {
+  category?: SupportTicketCategory | null;
+  openId?: string | null;
+  mayBeSignedIn: boolean;
+}) {
+  const { push } = useRouter();
+  const { viewer, owesReconsent } = useOpenPageVisitor(
+    openId === null ? faqCategoryPath(category) : faqQuestionPath(openId),
     mayBeSignedIn,
   );
   const faqs = usePageRead(supportApi.faqs, { keep: faqsKeep });
-  const latest = usePageRead(supportApi.latestInquiries, {
-    keep: latestInquiriesKeep,
-    when: ownReads === 'read',
-    onRefused: refuse,
-  });
-  // A check that failed keeps the member's own values from being read, like a read that failed: the last ones stay under
-  // that failure while it is checked again, until they are read.
-  const [checksAgain, setChecksAgain] = useState(false);
-  const { state, unchecked } = latest;
-  const checkFailed = ownReads === 'failed';
-  const shown: LoadState<SupportTicketListResponse> =
-    state.status === 'ready' && !state.failed && unchecked && (checkFailed || checksAgain)
-      ? { ...state, failed: true, retrying: checkFailed ? undefined : true }
-      : checkFailed && state.status !== 'ready'
-        ? { status: 'unavailable' }
-        : state;
+  // The list a topic is picked from on a phone closes with the pick and goes back over its own history entry.
+  const [topic, setTopic] = useState<{ readonly path: string } | null>(null);
+  useEffect(
+    () => (topic ? afterWindowReturn(() => push(serviceRoute(topic.path))) : undefined),
+    [topic, push],
+  );
   return (
     <SupportHomeScreen
       viewer={viewer}
-      reads={{
-        faqs: readAs(faqs.state, ({ items }) => items),
-        inquiries: ownReads === 'none' ? undefined : readAs(shown, toRows),
-      }}
-      onRetryFaqs={faqs.retry}
-      onRetryInquiries={() => {
-        if (!checkFailed) return latest.retry();
-        setChecksAgain(true);
-        retrySession();
-      }}
+      category={category}
+      openId={openId}
+      faqs={readAs(faqs.state, ({ items }) => items)}
+      owesReconsent={owesReconsent}
+      onTopic={(path) => setTopic({ path })}
+      onRetry={faqs.retry}
     />
   );
 }
