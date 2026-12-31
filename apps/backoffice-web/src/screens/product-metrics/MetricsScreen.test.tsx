@@ -214,6 +214,18 @@ describe('제품 분석', () => {
       expect(card(name)).toHaveTextContent('전체 캠퍼스');
     }
     expect(card('주간 활성 회원')).not.toHaveTextContent('전체 캠퍼스');
+    const table = screen.getByRole('region', { name: '주마다의 값', hidden: true });
+    expect(
+      within(table)
+        .getAllByRole('columnheader', { hidden: true })
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      '주 시작',
+      '방문 · 전체 캠퍼스',
+      '가입 · 전체 캠퍼스',
+      '주간 활성 회원',
+      '4주 뒤 남은 회원',
+    ]);
   });
 
   it('gives every metric a name and a meaning', () => {

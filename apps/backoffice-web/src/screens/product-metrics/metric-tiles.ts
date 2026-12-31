@@ -5,6 +5,7 @@ import {
   type ProductMetricsResponse,
 } from '@repo/product-metrics-contract';
 import {
+  allCampusName,
   count,
   countOrNot,
   difference,
@@ -65,17 +66,15 @@ export function tilesOf(report: ProductMetricsResponse): readonly Tile[] {
   const { steps, previousSteps, weeks, campus } = report;
   const sum = (value: number, unit: string) =>
     countOrNot(nothingCounted(report) ? null : value, unit);
-  // A campus changes the members only; these two stay the sums of all campuses.
-  const every = campus === null ? '' : ' · 전체 캠퍼스';
   return [
     {
-      label: `${METRIC_TEXT.visited.name}${every}`,
+      label: allCampusName(METRIC_TEXT.visited.name, campus),
       value: sum(steps.visited, '번'),
       note: sumNote(report, steps.visited, previousSteps.visited, '번'),
       trend: weeks.map(({ visited }) => visited),
     },
     {
-      label: `가입${every}`,
+      label: allCampusName('가입', campus),
       value: sum(steps.signedUp, '명'),
       note: sumNote(report, steps.signedUp, previousSteps.signedUp, '명'),
       trend: weeks.map(({ signedUp }) => signedUp),

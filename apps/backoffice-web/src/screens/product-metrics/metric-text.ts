@@ -35,6 +35,11 @@ export const CHANNEL_NAMES: Record<EntryChannel, string> = {
   UNKNOWN: '알 수 없음',
 };
 
+/** The name of a number that stays the sum of all campuses, so that it says so while a campus is chosen. */
+export function allCampusName(name: string, campus: Campus | null): string {
+  return campus === null ? name : `${name} · 전체 캠퍼스`;
+}
+
 /** The name of every metric on the page and what it counts. A metric of the contract without a line here does not compile. */
 export const METRIC_TEXT: Record<
   ProductMetricName,

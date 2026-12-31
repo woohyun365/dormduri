@@ -1,6 +1,7 @@
 import type { ProductMetricsResponse } from '@repo/product-metrics-contract';
 import { ValuesTable } from '@/ui/chart/ValuesTable';
 import {
+  allCampusName,
   countOrNot,
   METRIC_TEXT,
   monthDay,
@@ -12,7 +13,7 @@ import {
 
 /** The values of the small lines in the four cards above it, week by week. */
 export function WeeklyValues({ report }: { readonly report: ProductMetricsResponse }) {
-  const { weeks } = report;
+  const { weeks, campus } = report;
   // One week draws no line.
   if (weeks.length < 2) return null;
   return (
@@ -21,8 +22,8 @@ export function WeeklyValues({ report }: { readonly report: ProductMetricsRespon
         label="주마다의 값"
         head={[
           '주 시작',
-          METRIC_TEXT.visited.name,
-          '가입',
+          allCampusName(METRIC_TEXT.visited.name, campus),
+          allCampusName('가입', campus),
           METRIC_TEXT.member_active.name,
           '4주 뒤 남은 회원',
         ]}
