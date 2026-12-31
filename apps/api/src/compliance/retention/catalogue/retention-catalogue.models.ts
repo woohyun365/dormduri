@@ -82,7 +82,32 @@ function reference(group: 'G24'): RetentionModelEntry {
   };
 }
 
+function productMetricTotals(): RetentionModelEntry {
+  return {
+    group: 'G26',
+    personalData: false,
+    policyRows: ['DR-R29'],
+    privacyPolicyRows: [USAGE_STATISTICS],
+    rules: [
+      {
+        scope: '센 하루나 한 주의 첫날부터 3년이 지난 합계',
+        basis: { kind: 'column', column: 'startsOn', index: 'leading' },
+        period: { kind: 'days', days: THREE_YEARS_DAYS },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'product-metrics',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
+      },
+    ],
+  };
+}
+
 const ACCOUNT_ACTIVE = '계정·프로필 활성 정보';
+const USAGE_STATISTICS = '서비스 이용 통계';
+const SIGNUP_SOURCE = '가입 경로';
 const RECOVERY_EMAIL = '복구 이메일(선택)';
 const WITHDRAWAL_IDENTITY = '정상 탈퇴 식별 정보';
 const AUTH_RECORDS = '로그인·인증·보안 기록';
@@ -1294,6 +1319,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   LegalDocumentDraft: reference('G24'),
   GlobalNotice: reference('G24'),
   ModerationTerm: reference('G24'),
+  PromotionLink: reference('G24'),
 
   // G25 회원 의견 건수
   MemberFeedbackPeriod: {
@@ -1322,5 +1348,31 @@ export const RETENTION_MODEL_CATALOGUE = {
     policyRows: ['DR-R28'],
     privacyPolicyRows: [WITHDRAWAL_REASONS],
     rules: [withParent('MemberFeedbackPeriod')],
+  },
+
+  // G26 서비스 이용 통계와 가입 경로
+  ProductMetricCount: productMetricTotals(),
+  ProductMetricCohort: productMetricTotals(),
+  ProductMetricPeriod: productMetricTotals(),
+  SignupAttribution: {
+    group: 'G26',
+    personalData: true,
+    policyRows: ['DR-R30'],
+    privacyPolicyRows: [SIGNUP_SOURCE],
+    rules: [
+      atWithdrawal('delete', ['SELECT', 'DELETE']),
+      {
+        scope: '가입한 지 1년이 지난 가입 경로와, 탈퇴한 뒤에도 남은 가입 경로',
+        basis: { kind: 'column', column: 'createdAt', index: 'leading' },
+        period: { kind: 'days', days: ONE_YEAR_DAYS },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'signup-attributions',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
+      },
+    ],
   },
 } as const satisfies Readonly<Record<RetentionModelName, RetentionModelEntry>>;
