@@ -271,9 +271,9 @@ describe('approval requests of every kind', () => {
       .reduce((sum, line) => sum + Number(line.split(' ').at(-1)), 0);
   };
 
-  const selfApprovals = async () =>
+  const securityEvents = async (event: string) =>
     Number(
-      /backoffice_security_events_total\{event="self_approval"[^}]*\} (\d+)/u.exec(
+      new RegExp(`backoffice_security_events_total\\{event="${event}"[^}]*\\} (\\d+)`, 'u').exec(
         await test.metrics.render(),
       )?.[1] ?? 0,
     );
@@ -296,7 +296,7 @@ describe('approval requests of every kind', () => {
         });
       await approve('not alone').expect(403);
       const [eventsBefore, decisionsBefore] = [
-        await selfApprovals(),
+        await securityEvents('self_approval'),
         await legalDecisions('publish_approved'),
       ];
       await setSecondOwner('now()');
@@ -331,12 +331,119 @@ describe('approval requests of every kind', () => {
               }
             : null,
       });
-      expect(await selfApprovals()).toBe(eventsBefore + 1);
+      expect(await securityEvents('self_approval')).toBe(eventsBefore + 1);
       expect(await legalDecisions('publish_approved')).toBe(
         decisionsBefore + (name === 'legal' ? 1 : 0),
       );
     },
   );
+
+  it('records and counts the grant and the revoke of an approved role change beside the approval', async () => {
+    const before = [await securityEvents('role_granted'), await securityEvents('role_revoked')];
+    const change = { role: 'AUDITOR', accountId: roleTarget.accountId };
+    const byDecider = {
+      actorType: 'ADMIN',
+      actorAccountId: secondOwner.accountId,
+      result: 'SUCCEEDED',
+      selfApproved: false,
+      reason: null,
+    };
+    let assignmentId: string | undefined;
+    for (const [index, action] of (['ROLE_GRANT', 'ROLE_REVOKE'] as const).entries()) {
+      const { body } = await post(owner, '/access/requests', {
+        kind: action,
+        targetAccountId: roleTarget.accountId,
+        targetRole: 'AUDITOR',
+      }).expect(200);
+      const made = body as Made;
+      await send('role', 'approve', made).expect(200);
+      const held = await sandbox.admin.query<{ id: string }>(
+        `SELECT "id" FROM ${sandbox.table('AdminRoleAssignment')} WHERE "accountId" = $1 AND "revokedAt" IS NULL`,
+        [roleTarget.accountId],
+      );
+      expect(held.rows).toHaveLength(action === 'ROLE_GRANT' ? 1 : 0);
+      assignmentId ??= held.rows[0]!.id;
+      const audit = await auditOf(made);
+      expect(audit).toHaveLength(2);
+      expect(audit).toContainEqual({
+        ...byDecider,
+        action,
+        targetType: 'ADMIN_ROLE_ASSIGNMENT',
+        targetId: assignmentId,
+        metadata: change,
+      });
+      expect(audit).toContainEqual({
+        ...byDecider,
+        action: 'ACCESS_REQUEST_APPROVE',
+        targetType: 'ADMIN_APPROVAL_REQUEST',
+        targetId: made.id,
+        metadata: null,
+      });
+      expect([await securityEvents('role_granted'), await securityEvents('role_revoked')]).toEqual([
+        before[0]! + 1,
+        before[1]! + index,
+      ]);
+    }
+  });
+
+  it('records and counts the rejected and the approved withdrawal of a version', async () => {
+    const published = await legalRequest('PRIVACY_POLICY');
+    const { body } = await send('legal', 'approve', published).expect(200);
+    const version = (body as { version: { id: string } }).version;
+    // Only a scheduled version that is not the first of its kind is withdrawn.
+    const { rows } = await sandbox.admin.query<{ effectiveDate: string }>(
+      `UPDATE ${sandbox.table('LegalDocumentVersion')}
+       SET "noticeClass" = 'GENERAL', "effectiveDate" = (now() + interval '30 days')::date
+       WHERE "id" = $1 RETURNING to_char("effectiveDate", 'YYYY-MM-DD') AS "effectiveDate"`,
+      [version.id],
+    );
+    const counts = async () => [
+      await legalDecisions('withdraw_rejected'),
+      await legalDecisions('withdraw_approved'),
+    ];
+    const [rejectedBefore, approvedBefore] = await counts();
+    const row = {
+      actorType: 'ADMIN',
+      actorAccountId: secondOwner.accountId,
+      targetType: 'LEGAL_DOCUMENT_VERSION',
+      targetId: version.id,
+      result: 'SUCCEEDED',
+      selfApproved: false,
+    };
+    const ask = async () => {
+      const made = await post(owner, `/legal/versions/${version.id}/withdraw-requests`).expect(200);
+      return made.body as Made;
+    };
+
+    const rejected = await ask();
+    await send('legal', 'reject', rejected).expect(200);
+    expect(await auditOf(rejected)).toEqual([
+      {
+        ...row,
+        action: 'LEGAL_WITHDRAW_REJECT',
+        reason: kinds.legal.rejectReason,
+        metadata: { kind: 'PRIVACY_POLICY', noticeClass: 'GENERAL' },
+      },
+    ]);
+    expect(await counts()).toEqual([rejectedBefore! + 1, approvedBefore]);
+
+    const approved = await ask();
+    await send('legal', 'approve', approved).expect(200);
+    expect(await auditOf(approved)).toEqual([
+      {
+        ...row,
+        action: 'LEGAL_WITHDRAW_APPROVE',
+        reason: null,
+        metadata: {
+          kind: 'PRIVACY_POLICY',
+          noticeClass: 'GENERAL',
+          effectiveDate: rows[0]!.effectiveDate,
+          draftId: null,
+        },
+      },
+    ]);
+    expect(await counts()).toEqual([rejectedBefore! + 1, approvedBefore! + 1]);
+  });
 
   describe.each(['role', 'legal', 'retention'] as const)('%s', (name) => {
     const kind = kinds[name];

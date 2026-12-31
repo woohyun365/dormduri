@@ -101,7 +101,7 @@ export class ApprovalRequestsService {
 
   /**
    * Newest first, a keyset page at a time. A pending request past its expiry is closed only when
-   * someone tries to decide it, so the list shows it as EXPIRED and filters it that way.
+   * someone tries to decide or cancel it, so the list shows it as EXPIRED and filters it that way.
    */
   async list(query: AccessRequestListQuery) {
     const now = this.clock.now();
