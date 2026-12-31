@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import type {
-  RetentionHoldReason,
-  RetentionLegalHoldReason,
-  RetentionRequestCreate,
+import {
+  RETENTION_HOLD_MAX_YEARS,
+  RETENTION_HOLD_REVIEW_YEARS,
+  type RetentionHoldReason,
+  type RetentionLegalHoldReason,
+  type RetentionRequestCreate,
 } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
@@ -24,7 +26,7 @@ const LEGAL_KINDS = Object.entries(RETENTION_LEGAL_HOLD_LABELS) as [
   string,
 ][];
 const ENDS = [
-  { endless: true, label: '기한 없음(1년마다 다시 검토)' },
+  { endless: true, label: `기한 없음(${RETENTION_HOLD_REVIEW_YEARS}년마다 다시 검토)` },
   { endless: false, label: '날짜 정하기' },
 ] as const;
 
@@ -158,7 +160,7 @@ export function HoldRequestForm({
             name="until"
             type="date"
             label="보존할 마지막 날"
-            hint={`${legal ? '' : '오늘부터 3년 안에서 정합니다. '}1년을 넘으면 1년마다 다시 검토합니다.`}
+            hint={`${legal ? '' : `오늘부터 ${RETENTION_HOLD_MAX_YEARS}년 안에서 정합니다. `}${RETENTION_HOLD_REVIEW_YEARS}년을 넘으면 ${RETENTION_HOLD_REVIEW_YEARS}년마다 다시 검토합니다.`}
             required
             min={days.min}
             max={legal ? undefined : days.max}

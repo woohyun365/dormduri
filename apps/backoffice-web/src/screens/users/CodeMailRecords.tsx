@@ -1,4 +1,7 @@
-import type { BackofficeCodeMailLookupResponse } from '@repo/shared/backoffice';
+import {
+  CODE_MAIL_REQUEST_DAYS,
+  type BackofficeCodeMailLookupResponse,
+} from '@repo/shared/backoffice';
 import { Card } from '@/ui/Card';
 import { formatKstShort, formatThreshold, formatWait } from '@/ui/format';
 import { RecordTable } from '@/ui/RecordTable';
@@ -43,7 +46,7 @@ export function CodeMailRecords({
           empty="적용 중인 제한이 없습니다."
         />
       </Card>
-      <Card id="code-mail-requests" title="최근 7일의 요청" flush>
+      <Card id="code-mail-requests" title={`최근 ${CODE_MAIL_REQUEST_DAYS}일의 요청`} flush>
         <RecordTable
           label="코드 메일 요청 기록"
           columns={['요청한 때(KST)', '용도', '메일', '보낸 횟수', '실패 구분', '끝난 때(KST)']}
@@ -64,7 +67,7 @@ export function CodeMailRecords({
               <TimeText key="done" text={formatKstShort(request.mail?.completedAt ?? null)} />,
             ],
           }))}
-          empty="최근 7일 동안 요청한 기록이 없습니다."
+          empty={`최근 ${CODE_MAIL_REQUEST_DAYS}일 동안 요청한 기록이 없습니다.`}
           truncated={codeMail.requests.truncated}
           minWidth="min-w-160"
         />

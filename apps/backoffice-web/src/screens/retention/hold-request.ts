@@ -1,7 +1,8 @@
-import type {
-  RetentionHold,
-  RetentionRequest,
-  RetentionRequestCreate,
+import {
+  RETENTION_HOLD_MAX_YEARS,
+  type RetentionHold,
+  type RetentionRequest,
+  type RetentionRequestCreate,
 } from '@repo/shared/backoffice';
 import { RETENTION_HOLD_REASON_LABELS, RETENTION_LEGAL_HOLD_LABELS } from '@/ui/labels';
 import type { Meaning } from '@/ui/status';
@@ -105,10 +106,10 @@ export function requestTargetText(request: HoldRequest): string {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KST_DAY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
 
-/** The days a hold with an end can end on: from tomorrow to the last whole day within three years of `now` (KST). */
+/** The days a hold with an end can end on: from tomorrow to the last whole day within RETENTION_HOLD_MAX_YEARS of `now` (KST). */
 export function holdUntilDays(now: string): { readonly min: string; readonly max: string } {
   const end = new Date(now);
-  end.setUTCFullYear(end.getUTCFullYear() + 3);
+  end.setUTCFullYear(end.getUTCFullYear() + RETENTION_HOLD_MAX_YEARS);
   return {
     min: KST_DAY.format(new Date(Date.parse(now) + DAY_MS)),
     max: KST_DAY.format(new Date(end.getTime() - DAY_MS)),

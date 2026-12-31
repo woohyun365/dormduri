@@ -16,3 +16,7 @@ export const AUTH_KEPT_SESSION_DAYS = 7;
 
 export const LOGIN_FAILURE_LIMIT = 5;
 export const LOGIN_LOCKOUT_SECONDS = 60 * 5;
+
+/** How far back an operator sees one member's auth events, and the code requests of one address. */
+export const MEMBER_AUTH_EVENT_DAYS = 30;
+export const CODE_MAIL_REQUEST_DAYS = 7;

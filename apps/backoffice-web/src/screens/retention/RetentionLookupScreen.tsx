@@ -2,13 +2,14 @@
 
 import type { Route } from 'next';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type {
-  PageCursor,
-  RetainedVaultObjectTarget,
-  RetentionLookupRequest,
-  RetentionLookupResponse,
-  RetentionVaultObjectLookupRequest,
-  RetentionVaultObjectLookupResponse,
+import {
+  RETENTION_DISCLOSURE_WINDOW_HOURS,
+  type PageCursor,
+  type RetainedVaultObjectTarget,
+  type RetentionLookupRequest,
+  type RetentionLookupResponse,
+  type RetentionVaultObjectLookupRequest,
+  type RetentionVaultObjectLookupResponse,
 } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
@@ -362,7 +363,10 @@ export function RetentionLookupScreen({
               pending={requesting}
               onPending={setRequesting}
               onRequested={() =>
-                requested('open', '요청을 보냈습니다. 승인되면 24시간 안에 한 번 열 수 있습니다.')
+                requested(
+                  'open',
+                  `요청을 보냈습니다. 승인되면 ${RETENTION_DISCLOSURE_WINDOW_HOURS}시간 안에 한 번 열 수 있습니다.`,
+                )
               }
             />
           )}

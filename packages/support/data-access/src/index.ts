@@ -29,7 +29,6 @@ export {
   nextStatusChangedAt,
   OPEN_SUPPORT_TICKET_STATUSES,
   OPERATOR_WAITING_SUPPORT_TICKET_STATUSES,
-  SUPPORT_TICKET_AUTO_CLOSE_DAYS,
   type OperatorReplyStatus,
   type OperatorResolveStatus,
 } from './ticket-status.js';

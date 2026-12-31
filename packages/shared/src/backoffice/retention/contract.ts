@@ -96,6 +96,15 @@ export const RETENTION_REQUEST_MAX_TARGETS = 1000;
 /** How long after its approval a disclosure request can be opened, once (OA-R11). */
 export const RETENTION_DISCLOSURE_WINDOW_HOURS = 24;
 
+/** A hold that is not a legal hold ends within this many years of its request (OA-R11). */
+export const RETENTION_HOLD_MAX_YEARS = 3;
+/** A hold with no end or a later one is reviewed again this many years after its decision. */
+export const RETENTION_HOLD_REVIEW_YEARS = 1;
+/** An approved hold request that has not reached its targets is tried again this often. */
+export const RETENTION_HOLD_RETRY_MINUTES = 10;
+/** One that still waits after this long raises the alert (infra/observability/prometheus/rules/retention-alerts.yml). */
+export const RETENTION_HOLD_OVERDUE_MINUTES = 30;
+
 const targetIdsSchema = z
   .array(idSchema)
   .min(1)

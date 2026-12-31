@@ -11,7 +11,10 @@ import {
   type RestrictedWithdrawalRequest,
   type RestrictedWithdrawalState,
 } from '@repo/shared/backoffice';
-import { SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID } from '@repo/shared/support';
+import {
+  SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+  SUPPORT_TICKET_AUTO_CLOSE_DAYS,
+} from '@repo/shared/support';
 import { postBff, readBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
 import {
@@ -64,11 +67,11 @@ type Act = 'replies' | 'resolve' | 'withdrawal';
 const NEXT_STATUS: Record<NextStatus, { readonly option: string; readonly effect: string }> = {
   WAITING_USER: {
     option: '회원 답 기다림',
-    effect: '회원이 이어서 쓸 수 있습니다. 14일 동안 글이 없으면 저절로 닫힙니다.',
+    effect: `회원이 이어서 쓸 수 있습니다. ${SUPPORT_TICKET_AUTO_CLOSE_DAYS}일 동안 글이 없으면 저절로 닫힙니다.`,
   },
   RESOLVED: {
     option: '해결',
-    effect: '회원이 다시 쓰면 열립니다. 14일 동안 글이 없으면 저절로 닫힙니다.',
+    effect: `회원이 다시 쓰면 열립니다. ${SUPPORT_TICKET_AUTO_CLOSE_DAYS}일 동안 글이 없으면 저절로 닫힙니다.`,
   },
   CLOSED: { option: '닫힘', effect: '닫으면 다시 열 수 없습니다.' },
 };

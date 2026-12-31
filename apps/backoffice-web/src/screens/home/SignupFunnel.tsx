@@ -48,12 +48,11 @@ export function SignupFunnel({ funnels }: { readonly funnels: Exclude<SignupFunn
               <th scope="col" className={TH}>
                 단계
               </th>
-              <th scope="col" className={`${TH} text-right`}>
-                최근 7일
-              </th>
-              <th scope="col" className={`${TH} text-right`}>
-                최근 30일
-              </th>
+              {[week, month].map((funnel) => (
+                <th key={funnel.days} scope="col" className={`${TH} text-right`}>
+                  최근 {funnel.days}일
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-stroke-row">

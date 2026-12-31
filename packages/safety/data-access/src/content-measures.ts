@@ -1,4 +1,5 @@
 import type { ContentMeasureTargetType, Prisma, ReportReason } from '@repo/database/client';
+import { CONTENT_MEASURE_APPEAL_DAYS } from '@repo/safety-util';
 import { SafetyStateError } from './safety-state-error.js';
 
 export type ContentMeasureClient = Pick<
@@ -6,8 +7,6 @@ export type ContentMeasureClient = Pick<
   'contentMeasure' | 'seasonParticipantProfile' | 'seasonParticipantProfileHistory' | 'matchRequest'
 >;
 
-/** How long a member may appeal before a hidden text is deleted (docs/policies/incident-enforcement.md). */
-export const CONTENT_MEASURE_APPEAL_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 /** A text a measure hides: the intro of a participation or the note of a match request. */

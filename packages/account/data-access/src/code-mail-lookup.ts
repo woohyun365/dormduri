@@ -1,3 +1,4 @@
+import { CODE_MAIL_REQUEST_DAYS } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
 import {
   VerificationCodePurpose,
@@ -7,7 +8,7 @@ import {
 import { getVerificationBackstopRetryAfterSeconds } from '@repo/database/sql';
 import { newestFirst, type NewestFirst } from './newest-first.js';
 
-export const CODE_MAIL_REQUEST_PERIOD_MS = 7 * 24 * 60 * 60 * 1_000;
+export const CODE_MAIL_REQUEST_PERIOD_MS = CODE_MAIL_REQUEST_DAYS * 24 * 60 * 60 * 1_000;
 export const CODE_MAIL_REQUEST_LIMIT = 100;
 export const CODE_MAIL_PURPOSES: readonly CodeMailPurpose[] =
   Object.values(VerificationCodePurpose);

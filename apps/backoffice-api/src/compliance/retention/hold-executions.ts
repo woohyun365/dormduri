@@ -7,6 +7,11 @@ import {
   type RetentionHoldSubject,
 } from '@repo/retention-data-access';
 import {
+  RETENTION_HOLD_OVERDUE_MINUTES,
+  RETENTION_HOLD_RETRY_MINUTES,
+  RETENTION_HOLD_REVIEW_YEARS,
+} from '@repo/shared/backoffice';
+import {
   adminActor,
   type AdminAuditWriter,
   type AuditActor,
@@ -32,11 +37,11 @@ import {
   type RetentionRequestRow,
 } from './retention-request-records.js';
 
-export const HOLD_EXECUTIONS_INTERVAL_MS = 10 * MINUTE_MS;
+export const HOLD_EXECUTIONS_INTERVAL_MS = RETENTION_HOLD_RETRY_MINUTES * MINUTE_MS;
 export const HOLD_EXECUTIONS_FIRST_RUN_DELAY_MS = 2 * MINUTE_MS;
 
 /** An approved request that still waits after this long raises the alert. */
-const OVERDUE_AFTER_MS = 30 * MINUTE_MS;
+const OVERDUE_AFTER_MS = RETENTION_HOLD_OVERDUE_MINUTES * MINUTE_MS;
 /** One transaction changes this many holds at most, so an opening never waits long for the single connection. */
 const HOLDS_PER_TRANSACTION = 50;
 
@@ -291,12 +296,12 @@ function executionEvent({ id, kind }: Pick<RetentionRequestRow, 'id' | 'kind'>) 
 }
 
 /**
- * When a hold is reviewed again: a year after its decision, if it has no end or a later one. It follows the decision
+ * When a hold is reviewed again: RETENTION_HOLD_REVIEW_YEARS after its decision, if it has no end or a later one. It follows the decision
  * time, so a run that comes later writes the same.
  */
 function reviewDueAt(decidedAt: Date, holdUntil: Date | null): Date | null {
   const due = new Date(decidedAt);
-  due.setUTCFullYear(due.getUTCFullYear() + 1);
+  due.setUTCFullYear(due.getUTCFullYear() + RETENTION_HOLD_REVIEW_YEARS);
   return holdUntil === null || holdUntil > due ? due : null;
 }
 

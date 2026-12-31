@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import type { BackofficeUserDetailResponse, BackofficeViewPurpose } from '@repo/shared/backoffice';
+import {
+  MEMBER_AUTH_EVENT_DAYS,
+  type BackofficeUserDetailResponse,
+  type BackofficeViewPurpose,
+} from '@repo/shared/backoffice';
 import { Card } from '@/ui/Card';
 import { formatKstSeconds, formatKstShort, shortId } from '@/ui/format';
 import { RecordTable } from '@/ui/RecordTable';
@@ -78,7 +82,7 @@ export function MemberRecords({
                 event.emailHashPrefix ?? '—',
               ],
             }))}
-            empty="최근 30일 동안 인증 사건이 없습니다."
+            empty={`최근 ${MEMBER_AUTH_EVENT_DAYS}일 동안 인증 사건이 없습니다.`}
             truncated={authEvents.truncated}
           />
         </Card>
