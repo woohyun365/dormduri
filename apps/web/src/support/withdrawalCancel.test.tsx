@@ -69,15 +69,22 @@ async function takeBack() {
   fireEvent.click(screen.getByRole('button', { name: '철회하기' }));
 }
 
+/**
+ * Waits for a window that closed to give its history entry back (useBackDismiss): that return comes later, and one
+ * opened before it would be closed by it.
+ */
+async function windowReturned() {
+  await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
+  await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
+}
+
 beforeEach(() => {
   mockReplace.mockReset();
   sessionIs(true);
 });
 afterEach(async () => {
   cleanup();
-  // The window gives its history entry back after it closes (useBackDismiss); a case must not end before that.
-  await waitFor(() => expect(history.state ?? {}).not.toHaveProperty('dormduriWindow'));
-  await waitFor(() => expect(history.scrollRestoration).not.toBe('manual'));
+  await windowReturned();
   vi.unstubAllGlobals();
 });
 
@@ -136,6 +143,7 @@ describe('taking a withdrawal request back on its inquiry', () => {
     stubBff({ [DETAIL]: [open(), closed()], [CANCEL]: [offline, ok({ cancelled: true })] });
     await takeBack();
     expect(await screen.findByRole('alert')).toHaveTextContent('탈퇴 요청을 철회하지 못했어요');
+    await windowReturned();
     fireEvent.click(screen.getByRole('button', { name: ACTION }));
     fireEvent.click(screen.getByRole('button', { name: '철회하기' }));
     expect(await screen.findByText(TAKEN)).toBeVisible();
