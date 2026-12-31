@@ -10,6 +10,7 @@ import {
   ticketOpen,
   ticketPrivacy,
   ticketResolved,
+  ticketWithdrawal,
 } from '../../../ui/__stories__/support-fixtures';
 import { TicketScreen } from '../TicketScreen';
 
@@ -88,6 +89,27 @@ export const MeasureAppeal: Story = {
 
 /** A privacy request with its deadline. */
 export const PrivacyRequest: Story = { args: { detail: ticketPrivacy } };
+
+/** The withdrawal a restricted member asks for: run here by an operator who decides measures. */
+export const Withdrawal: Story = { args: { detail: ticketWithdrawal, canRunWithdrawal: true } };
+
+const runWithdrawal: Play = async ({ canvas, userEvent }) => {
+  await userEvent.click(canvas.getByRole('button', { name: '탈퇴 실행하기' }));
+  await userEvent.type(canvas.getByLabelText('이유(필수)'), '11월 19일에 받은 요청');
+};
+export const WithdrawalConfirm: Story = { ...Withdrawal, play: runWithdrawal };
+
+const withdrawalPath =
+  `/api/users/${ticketWithdrawal.ticket.requesterUserId}/restricted-withdrawal` as const;
+export const WithdrawalRun: Story = {
+  ...Withdrawal,
+  beforeEach: () => answerBff({ [withdrawalPath]: { requestedAt: ANSWERED_AT, skipped: null } }),
+  play: async (context) => {
+    await runWithdrawal(context);
+    await context.userEvent.click(context.canvas.getByRole('button', { name: '탈퇴 실행' }));
+    await context.canvas.findByText(/탈퇴를 요청했습니다/u);
+  },
+};
 
 export const Resolved: Story = { args: { detail: ticketResolved } };
 

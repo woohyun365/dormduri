@@ -238,6 +238,29 @@ describe('API Sentry SDK 기록', { timeout: 60_000 }, () => {
     expect(outgoing[0]).not.toHaveProperty('baggage');
   });
 
+  it('요청에 실린 비밀번호를 trace에도 오류 event에도 싣지 않는다', async () => {
+    const url = await withSentry();
+    const password = 'Typed-Pass-9871';
+    const post = (path: string) =>
+      fetch(`${url}${path}`, {
+        method: 'POST',
+        headers: { ...sampled(TRACE_ID), 'content-type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+    expect((await post('/probe/withdrawals')).status).toBe(201);
+    expect((await post('/probe/withdrawals?fails=1')).status).toBe(500);
+    await vi.waitFor(() => {
+      expect(spans().filter((span) => span.is_segment)).toHaveLength(2);
+      expect(events()).toHaveLength(1);
+    }, 10_000);
+
+    const flushed = new Promise((resolve) => probe?.once('message', resolve));
+    probe?.send('flush');
+    await flushed;
+    expect(spans().map(({ name }) => name)).toContain('POST /probe/withdrawals');
+    expect(envelopes.join('\n')).not.toContain(password);
+  });
+
   it('다른 조직이 시작한 trace는 이어받지 않는다', async () => {
     const url = await withSentry();
     const foreign = 'c'.repeat(32);

@@ -9,6 +9,7 @@ import {
 } from './account-deletion-hold-source.port.js';
 import { AccountDeletionReasonRegistry } from './account-deletion-reason.port.js';
 import { AccountDeletionSeasonRegistry } from './account-deletion-season.port.js';
+import { WithdrawalRequestRegistry } from './withdrawal-request.port.js';
 import { SignupSourceEraseRegistry, SignupSourceRecordRegistry } from './signup-source.port.js';
 
 const PORTS = [
@@ -18,6 +19,7 @@ const PORTS = [
   AccountDeletionReasonRegistry,
   SafetyCarryoverSourceRegistry,
   SeasonCarryoverSourceRegistry,
+  WithdrawalRequestRegistry,
   SignupSourceRecordRegistry,
   SignupSourceEraseRegistry,
 ];

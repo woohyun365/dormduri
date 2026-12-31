@@ -369,7 +369,7 @@ describe('Restricted account HTTP boundaries', () => {
           if (response.status === 403) {
             expect(response.body, name).toMatchObject({ code: 'AUTH_ACCOUNT_RESTRICTED' });
           } else {
-            expect([200, 201, 204, 400, 404], `${name} ${response.status}`).toContain(
+            expect([200, 201, 204, 400, 404, 409], `${name} ${response.status}`).toContain(
               response.status,
             );
             reached.push(name);

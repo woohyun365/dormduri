@@ -6,22 +6,23 @@ import {
 
 describe('backoffice restricted withdrawal contract', () => {
   const reason = 'asked on 24 December';
+  const seen = { expectedStatusChangedAt: '2026-12-24T03:00:00.000Z' };
 
   it('takes the ticket or the address the member asked with, and trims it', () => {
-    expect(restrictedWithdrawalRequestSchema.parse({ ticketId: ' ticket-1 ', reason })).toEqual({
-      ticketId: 'ticket-1',
-      reason,
-    });
+    expect(
+      restrictedWithdrawalRequestSchema.parse({ ticketId: ' ticket-1 ', ...seen, reason }),
+    ).toEqual({ ticketId: 'ticket-1', ...seen, reason });
     expect(
       restrictedWithdrawalRequestSchema.parse({ email: ' member@school.test ', reason }),
     ).toEqual({ email: 'member@school.test', reason });
   });
 
   it.each([
-    ['both', { ticketId: 'ticket-1', email: 'member@school.test', reason }],
+    ['both', { ticketId: 'ticket-1', ...seen, email: 'member@school.test', reason }],
     ['neither', { reason }],
-    ['a blank ticket', { ticketId: ' ', reason }],
-    ['no reason', { ticketId: 'ticket-1' }],
+    ['a blank ticket', { ticketId: ' ', ...seen, reason }],
+    ['a ticket without the state the operator read', { ticketId: 'ticket-1', reason }],
+    ['no reason', { ticketId: 'ticket-1', ...seen }],
   ])('refuses %s', (_, request) => {
     expect(restrictedWithdrawalRequestSchema.safeParse(request).success).toBe(false);
   });

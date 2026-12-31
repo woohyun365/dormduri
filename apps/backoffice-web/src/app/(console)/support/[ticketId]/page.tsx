@@ -31,6 +31,7 @@ export default async function SupportTicketPage({
       detail={detail.data}
       canReply={hasPermission(session, 'admin:support:reply')}
       canDecideAppeal={hasPermission(session, 'admin:appeal:decide')}
+      canRunWithdrawal={hasPermission(session, 'admin:sanction:decide')}
       operatorName={session.account.displayName}
     />
   );

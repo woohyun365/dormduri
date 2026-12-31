@@ -1,23 +1,55 @@
 import type { SupportTicketCategory } from '@repo/database/enums';
 import type { Prisma } from '@repo/database/client';
-import { OPEN_SUPPORT_TICKET_STATUSES } from './ticket-status.js';
+import { nextStatusChangedAt, OPEN_SUPPORT_TICKET_STATUSES } from './ticket-status.js';
 
-/** The ticket an operator names, and what it must be: the member's own, of that category, about that thing. */
-export interface OpenSupportTicketQuery {
-  readonly ticketId: string;
+type TicketClient = Pick<Prisma.TransactionClient, 'supportTicket'>;
+
+/** What the tickets must be: the member's own, of that category, about that thing. */
+export interface OpenSupportTicketsQuery {
   readonly requesterUserId: string;
   readonly category: SupportTicketCategory;
   readonly relatedEntityId: string;
 }
 
-/** Whether the ticket is all of that and is neither resolved nor closed, read in the caller's transaction. */
-export async function isOpenSupportTicket(
-  tx: Pick<Prisma.TransactionClient, 'supportTicket'>,
-  { ticketId, ...ticket }: OpenSupportTicketQuery,
-): Promise<boolean> {
-  const found = await tx.supportTicket.findFirst({
-    where: { ...ticket, id: ticketId, status: { in: [...OPEN_SUPPORT_TICKET_STATUSES] } },
-    select: { id: true },
+const OPEN_TICKET_SELECT = {
+  id: true,
+  status: true,
+  statusChangedAt: true,
+} as const satisfies Prisma.SupportTicketSelect;
+
+export type OpenSupportTicket = Prisma.SupportTicketGetPayload<{
+  select: typeof OPEN_TICKET_SELECT;
+}>;
+
+/** The tickets that are all of that and are neither resolved nor closed, always in the same order. */
+export function readOpenSupportTickets(
+  tx: TicketClient,
+  tickets: OpenSupportTicketsQuery,
+): Promise<OpenSupportTicket[]> {
+  return tx.supportTicket.findMany({
+    where: { ...tickets, status: { in: [...OPEN_SUPPORT_TICKET_STATUSES] } },
+    orderBy: { id: 'asc' },
+    select: OPEN_TICKET_SELECT,
   });
-  return found !== null;
+}
+
+/**
+ * Moves the stamp of the tickets and leaves their status, and returns the one stamp they all get: `now`, or just after the
+ * latest stamp it replaces. A writer that read one of them before then finds another stamp and does not write. The caller
+ * read them in this same Serializable transaction, so a ticket written meanwhile makes the transaction run again.
+ */
+export async function moveOpenSupportTickets(
+  tx: TicketClient,
+  tickets: readonly OpenSupportTicket[],
+  now: Date,
+): Promise<Date> {
+  const statusChangedAt = tickets.reduce(
+    (stamp, ticket) => nextStatusChangedAt(ticket.statusChangedAt, stamp),
+    now,
+  );
+  await tx.supportTicket.updateMany({
+    where: { id: { in: tickets.map(({ id }) => id) } },
+    data: { statusChangedAt, updatedAt: now },
+  });
+  return statusChangedAt;
 }

@@ -16,6 +16,7 @@ export {
   type InquirySubmit,
 } from './components/InquiryFormScreen';
 export { SupportHomeScreen } from './components/SupportHomeScreen';
+export type { WithdrawalCancel } from './components/WithdrawalCancelPart';
 export {
   inquiryFormPath,
   isAppealWithoutRecord,
@@ -34,3 +35,4 @@ export {
   type InquiryAnnouncement,
 } from './model/supportRows';
 export { formatWaitEnd } from './model/supportTime';
+export { mapCancelRefusal, type WithdrawalCancelState } from './model/withdrawalCancel';

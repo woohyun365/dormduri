@@ -4,6 +4,7 @@ import { AuthAddressRecordEraser } from '../application/auth-address-record-eras
 import { AuthPasswordHasher } from '../application/auth-password-hasher.service.js';
 import { AuthPasswordVerifier } from '../application/auth-password-verifier.service.js';
 import { AuthService } from '../application/auth.service.js';
+import { AccountPasswordAdmission } from '../credentials/account-password-admission.service.js';
 import { AuthCredentialMetricsService } from '../credentials/auth-credential-metrics.service.js';
 import { AuthPasswordPolicyService } from '../credentials/password-policy/auth-password-policy.service.js';
 import { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
@@ -21,6 +22,7 @@ export const AUTH_EXPORTS = [
   AuthService,
   AuthActorContextResolver,
   AuthPasswordVerifier,
+  AccountPasswordAdmission,
   AuthAddressRecordEraser,
   AuthenticatedUserGuard,
   REALTIME_TICKET_CONSUMER_PORT,

@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { getStorageToken, type ThrottlerStorageService } from '@nestjs/throttler';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
@@ -105,6 +106,8 @@ export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
 
   beforeEach(async () => {
     await truncateIntegrationSchema(prisma);
+    // Tests seed the same members again, so what one test counted for a member does not go on in the next.
+    app.get<ThrottlerStorageService>(getStorageToken()).onApplicationShutdown();
     await seedBaseSeasonFixtures(prisma);
   });
 
