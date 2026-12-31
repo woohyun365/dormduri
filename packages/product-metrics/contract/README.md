@@ -6,8 +6,9 @@
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 세는 규칙의 원본은
 [운영 관측 정책](../../../docs/policies/operational-observability.md)입니다.
 
-사용자 API(`apps/api/src/engagement/product-metrics`)가 이 목록대로 세고 굳힙니다. 백오피스 API(`apps/backoffice-api/src/engagement/product-metrics`)가 보고서와 홍보 링크를 이 모양으로
-답하고 백오피스 Web이 보입니다. 사용자 Web도 이 library를 의존할 수 있습니다.
+사용자 API(`apps/api/src/engagement/product-metrics`)가 이 목록대로 세고 굳힙니다. 사용자 Web은 신호와 가입
+경로를 이 모양으로 보냅니다. 백오피스 API(`apps/backoffice-api/src/engagement/product-metrics`)가 보고서와 홍보 링크를 이 모양으로
+답하고 백오피스 Web이 보입니다.
 
 ## 공개 surface
 
@@ -34,7 +35,7 @@
 
 ## 명령
 
-- build: `pnpm --dir packages/product-metrics/contract build`(tsc로 `dist`, `exports`가 `dist`를 가리킴). root `pnpm shared:build`, 두 API와
+- build: `pnpm --dir packages/product-metrics/contract build`(tsc로 `dist`, `exports`가 `dist`를 가리킴). root `pnpm shared:build`, 사용자 Web과 두 API,
   cross-app e2e의 `ci:prepare`가 build합니다.
 - test: `pnpm --dir packages/product-metrics/contract test`(build 뒤 Vitest). contract spec은 `test/contracts/`, 경계·export spec은
   `test/architecture/`에 있고 package 이름(build된 `dist`)으로 import합니다.

@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2027-01-01",
-    "basis": "#1651"
+    "basis": "#1639"
   },
   "productRoots": [
     "apps/**",
@@ -526,7 +526,7 @@
       "domains": ["notification-inbox"]
     },
     {
-      "globs": ["packages/product-metrics/**"],
+      "globs": ["packages/product-metrics/**", "apps/web/src/app/api/entry/**"],
       "domains": ["operational-observability", "data-retention"]
     },
     {
