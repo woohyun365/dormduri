@@ -21,6 +21,7 @@ import { LegalModule } from '#compliance/legal/legal.module.js';
 import { SeasonParticipantsModule } from '#matching/season-participants/season-participants.module.js';
 import { SocialSafetyModule } from '#safety/social-safety.module.js';
 import { MemberFeedbackModule } from '#engagement/member-feedback/member-feedback.module.js';
+import { ProductMetricsModule } from '#engagement/product-metrics/product-metrics.module.js';
 import { SupportModule } from '#engagement/support/support.module.js';
 import { API_CONFIG_MODULE_OPTIONS } from './config/composition/api-config.registry.js';
 import { RequiredPortsCheckModule } from '#platform/composition/required-ports-check.module.js';
@@ -59,6 +60,7 @@ import { RealtimeModule } from '#platform/realtime/realtime.module.js';
     SocialSafetyModule,
     SupportModule,
     MemberFeedbackModule,
+    ProductMetricsModule,
     NoticesModule,
     // Closes open connections when their session ends; auth binds the judgment.
     RealtimeConnectionLifetimeModule.register({ imports: [AuthModule] }),
