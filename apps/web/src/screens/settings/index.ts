@@ -44,4 +44,4 @@ export {
 } from './components/CorrectionScreen';
 export { MeScreen, type MeSummary } from './components/MeScreen';
 export type { AcademicEditBlock, NicknameLock, ProfileAccount } from './model/profileRows';
-export { AboutScreen, type LicenseEntry } from './components/AboutScreen';
+export { AboutScreen } from './components/AboutScreen';

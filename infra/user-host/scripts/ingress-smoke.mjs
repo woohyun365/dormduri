@@ -210,7 +210,6 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/notifications',
     '/settings',
     '/settings/about',
-    '/settings/about/licenses',
     '/notifications?x=1',
   ].map((path) => ({
     mode: 'serving',

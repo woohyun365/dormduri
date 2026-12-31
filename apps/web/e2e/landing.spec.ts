@@ -506,6 +506,15 @@ test.describe('Landing runtime SEO boundary', () => {
     await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   });
 
+  test('serves the notice file of the open source packages', async ({ request }) => {
+    const notice = await request.get('/_next/static/open-source-licenses.txt');
+    expect(notice.ok()).toBe(true);
+    expect(notice.headers()['content-type']).toContain('text/plain');
+    const body = await notice.text();
+    expect(body).toMatch(/^react, .*\nCopyright \(c\) Meta Platforms/m);
+    expect(body.match(/Permission is hereby granted, free of charge/g)?.length).toBeLessThan(5);
+  });
+
   test('robots.txt excludes API and protected app shell routes', async ({ request }) => {
     const response = await request.get('/robots.txt');
     expect(response.ok()).toBe(true);

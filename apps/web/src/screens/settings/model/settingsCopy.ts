@@ -235,11 +235,9 @@ export const recoveryEmailCopy = {
   deleted: '복구 이메일을 지웠어요',
 } as const;
 
-// The service's own information: the version and the open source licenses the built service carries.
+// The service's own information: the version the built service carries.
 export const aboutCopy = {
   title: '서비스 정보',
   version: '버전',
   developmentVersion: '개발 판',
-  licenses: '오픈소스 라이선스',
-  license: (version: string, license: string) => `${version} · ${license}`,
 } as const;
