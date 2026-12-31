@@ -137,6 +137,7 @@ const WORKSPACE_EDGES = [
   ['@repo/product-metrics-contract', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/product-metrics-contract'],
   ['backoffice-api', '@repo/product-metrics-contract'],
+  ['web', '@repo/product-metrics-contract'],
   ['@repo/account-data-access', '@repo/eslint-config'],
   ['@repo/account-data-access', '@repo/account-contract'],
   ['@repo/account-data-access', '@repo/database'],

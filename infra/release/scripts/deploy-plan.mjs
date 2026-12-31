@@ -155,6 +155,7 @@ export const SERVICES = Object.freeze({
       'packages/profile/util/**',
       'packages/account/contract/**',
       'packages/notifications/contract/**',
+      'packages/product-metrics/contract/**',
       'packages/safety/contract/**',
       'packages/shared/**',
       'packages/tsconfig/**',

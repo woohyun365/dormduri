@@ -124,6 +124,8 @@ describe('the quiet retry', () => {
       'legal/api/legal-document.api.ts',
       // The signup documents, read through readUntilReached; its other read is the BFF's.
       'legal/api/legal-documents-bundle.api.ts',
+      // Counts a step of a visitor who is not logged in: the page shows nothing of it.
+      'observability/entry/entry-signal.client.ts',
       // Counts a step of a journey: the page shows nothing of it.
       'observability/journey/journey-signal.client.ts',
     ]);

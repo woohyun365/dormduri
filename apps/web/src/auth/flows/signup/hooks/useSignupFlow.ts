@@ -9,6 +9,7 @@ import {
 } from '@repo/account-contract';
 import type { ActiveLegalDocumentsBundleResponse } from '@repo/legal-contract';
 import { useSubmitWait } from '@/auth/hooks';
+import { sendEntrySignal } from '@/observability/entry/entry-signal.client';
 import {
   sendJourneySignal,
   watchJourneyScreen,
@@ -239,6 +240,7 @@ export function useSignupFlow({
       setEmail(verified);
       dispatch({ type: 'EMAIL_VERIFIED', verifiedAt: new Date().toISOString() });
       dispatch({ type: 'GO_NEXT' });
+      sendEntrySignal('school_email_verified');
     },
     restartEmailEntry: () => dispatch({ type: 'EMAIL_ENTRY_RESTARTED' }),
     /** Lets the refusal of the submit go: a newer answer for the address takes its place. */
