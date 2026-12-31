@@ -40,7 +40,7 @@ import {
   type ChatThreadListCursorBoundary,
   createChatThreadListCursorOwner,
 } from '../queries/chat-thread-list-cursor.js';
-import { createChatThreadSupportOwner } from '../policies/chat-thread-policy.js';
+import { createChatThreadSupportOwner } from './chat-thread-support.js';
 import { createChatPairEntryQuery } from '../pairs/chat-pair-entry.query.js';
 import { ChatRealtimeReplayService } from '../outbox/chat-realtime-replay.service.js';
 import {

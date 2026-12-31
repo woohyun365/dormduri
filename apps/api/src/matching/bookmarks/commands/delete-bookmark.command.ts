@@ -4,7 +4,7 @@ import type { AuthenticatedUserContext } from '#platform/security/access/auth-ac
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { BookmarkPresenter } from '../presenters/bookmark.presenter.js';
 import { BookmarkRepository } from '../repositories/bookmark.repository.js';
-import { BookmarkTargetPolicyEvaluator } from '../policies/bookmark-target-policy.evaluator.js';
+import { BookmarkTargetPolicyEvaluator } from '../eligibility/bookmark-target.evaluator.js';
 
 @Injectable()
 export class DeleteBookmarkCommand {

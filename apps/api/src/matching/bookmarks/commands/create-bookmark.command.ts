@@ -5,7 +5,7 @@ import { PrismaService } from '#platform/database/prisma.service.js';
 import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
 import { BookmarkPresenter } from '../presenters/bookmark.presenter.js';
 import { BookmarkRepository } from '../repositories/bookmark.repository.js';
-import { BookmarkTargetPolicyEvaluator } from '../policies/bookmark-target-policy.evaluator.js';
+import { BookmarkTargetPolicyEvaluator } from '../eligibility/bookmark-target.evaluator.js';
 
 @Injectable()
 export class CreateBookmarkCommand {

@@ -3,7 +3,7 @@ import type { CreateBlockResponse } from '@repo/shared/social-safety/block';
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
-import { BlockTargetPolicyEvaluator } from '../policies/block-target-policy.evaluator.js';
+import { BlockTargetPolicyEvaluator } from '../eligibility/block-target.evaluator.js';
 import { BlockPresenter } from '../presenters/block.presenter.js';
 import { BlockRepository } from '../repositories/block.repository.js';
 import { BlockSideEffectService } from '../side-effects/block-side-effect.service.js';

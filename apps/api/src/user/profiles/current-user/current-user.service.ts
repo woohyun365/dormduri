@@ -8,7 +8,7 @@ import { createDismissOnboardingNoticeCommand } from '../../accounts/onboarding/
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { DisplayIdentityNicknamePolicyService } from '../identity/display/display-identity-nickname-policy.service.js';
-import { ReplacedNicknamePolicy } from '../identity/display/replaced-nickname.policy.js';
+import { ReplacedNicknamePolicy } from '../identity/display/replaced-nickname-policy.service.js';
 import { IdentityEditLockRegistry } from '../ports/identity-edit-lock.port.js';
 import { CurrentUserViewService } from './current-user-view.service.js';
 import { createUserUpdateOwner, type UpdateCurrentUserInput } from './user-update-owner.js';

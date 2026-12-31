@@ -15,7 +15,7 @@ import type {
   ChatLifecycleSweepPort,
   ChatLifecycleSweepResult,
 } from '../application/ports/chat-lifecycle-sweep.port.js';
-import { createChatThreadSupportOwner } from '../policies/chat-thread-policy.js';
+import { createChatThreadSupportOwner } from '../application/chat-thread-support.js';
 import { formatKstDate } from '#platform/time/kst-date.js';
 import { threadSelect, type ThreadRecord } from '../persistence/chat-thread.select.js';
 import { toConversationThreadLifecycleTransitionMetadata } from '../lifecycle-events/conversation-thread-lifecycle-event.transition.js';

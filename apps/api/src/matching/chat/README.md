@@ -27,7 +27,7 @@
 - `outbox/`: transactional outbox persistence, claim, replay owner. payload allowlist와 replay window/prune 정책을 유지한다.
 - `pairs/`: actor-target pair entry query/use-case. `GET /threads/with/:targetUserId`의 target validation, existing thread snapshot, send eligibility 조합을 소유하며 guard나 send transaction으로 분산하지 않는다.
 - `persistence/`: advisory lock and Prisma select shape helpers.
-- `policies/`: pure policy/helper 우선. Nest provider나 Prisma mutation을 넣지 않는다. DB가 필요한 orchestration은 command/query/lifecycle owner에 둔다.
+- `policies/`: pure policy/helper 우선. Nest provider나 Prisma mutation을 넣지 않는다. DB가 필요한 orchestration은 command/query/lifecycle owner에 둔다. 상대에게 보낼 수 있는지를 DB에서 읽어 이 policy에 넘기는 일은 `application/chat-thread-support.ts`가 한다.
 - `queries/`: thread list/detail/subscription/read-only query owner. message body over-fetch를 피하고 pagination/cursor boundary를 유지한다.
 - `realtime/`: chat namespace/thread 구독 판정/subscribe/gateway adapter, `ChatRealtimeMetricsService`, ChatModule이 등록하는 realtime metric definition catalog를 함께 둔다. Domain-neutral metrics/config token은 `apps/api/src/platform/realtime`에 둔다. 채팅이 닫힌 동안 `ChatModule`은 gateway·구독 판정·publisher·dispatcher·config를 등록하지 않고(`CHAT_REALTIME_PROVIDERS`), HTTP 전송이 쓰는 빈도 제한과 그 counter만 등록한다. `/chat` 연결은 거부되고 전달 기록을 읽거나 지우는 timer도 없다.
 - `retention/`: 대화 보존 archive handler와 retained body owner. 계정 삭제 보존 판정(`DR-R7`)이 읽는 탈퇴자 메시지의 운영 삭제 표시 조회와, 그 조회를 account-lifecycle의 port에 넣는 등록도 둔다.
