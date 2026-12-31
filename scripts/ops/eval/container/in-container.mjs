@@ -226,6 +226,9 @@ const recordGit = ({ repo, gitDir }, args, { input, indexFile } = {}) => {
       ...(indexFile && { GIT_INDEX_FILE: indexFile }),
     },
   });
+  // git did not start: the directory of the copy itself is closed to it, for one. It said nothing then.
+  if (result.error)
+    throw new InputError(`git ${args[0]} failed in ${repo}: ${result.error.message}`);
   const said = String(result.stderr ?? '').trim();
   if (result.status !== 0) throw new InputError(`git ${args[0]} failed: ${said}`);
   const leftOut = said.split('\n').filter((line) => LEFT_OUT.test(line));

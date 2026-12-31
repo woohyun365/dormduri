@@ -1202,6 +1202,14 @@ for (const { name, work, path, modes, says, expected } of [
     expected: [],
   },
   {
+    name: 'the copy itself',
+    work: (copy) => copy.write('repo/apps/y/c.txt', 'changed c\n'),
+    path: '.',
+    modes: [0o000, 0o311, 0o444, 0o644],
+    says: /\/repo: \S.*EACCES|open directory '\.'/u,
+    expected: ['apps/y/c.txt=y'],
+  },
+  {
     name: 'a changed file',
     work: (copy) => copy.write('repo/apps/y/c.txt', 'changed c\n'),
     path: 'apps/y/c.txt',
