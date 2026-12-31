@@ -34,7 +34,7 @@ function Example({ disabled = false, error }: { disabled?: boolean; error?: stri
 
 const realMatchMedia = window.matchMedia;
 
-/** The width decides the form: a list beside the field from md, a sheet on phones. */
+/** The width decides the form: a list beside the field from md, a window on phones. */
 function widthIs(wide: boolean) {
   window.matchMedia = (query: string) => ({ ...realMatchMedia(query), matches: wide });
 }

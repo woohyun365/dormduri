@@ -156,7 +156,7 @@ export const RestrictedPrivacyRequest: Story = {
   args: { address: { ...plain, category: 'PRIVACY_REQUEST' }, restricted, palette: 'light' },
 };
 
-// The form, then the inquiry it made: the route sends the member to the new inquiry with the sent line on top.
+// The form, then the inquiry it made: the route sends the member to the new inquiry, with what comes next on top.
 function WriteFlowDemo(args: Parameters<typeof InquiryFormScreen>[0]) {
   const [sent, setSent] = useState<FilledInquiry | null>(null);
   const [pending, setPending] = useState(false);

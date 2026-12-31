@@ -101,6 +101,8 @@ test('a report ends in a warning, and the warned member appeals it', async ({
   await expect(
     receiver.getByRole('status').filter({ hasText: inquiryDetailCopy.sent.appeal }),
   ).toBeVisible();
+  // The notice comes up before the page moves on, so the id is read once the inquiry's own address is there.
+  await expect(receiver).toHaveURL(new RegExp(`${servicePaths.inquiries}/(?!new)[^/]+$`, 'u'));
   const appealId = new URL(receiver.url()).pathname.split('/').at(-1)!;
 
   await decideAppeal(operator, appealId, 'UPHELD', ANSWER);
