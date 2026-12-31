@@ -51,28 +51,34 @@ overrides:
   # regression is Prisma validate, migrate and generate --sql. Remove it when a stable prisma
   # declares mysql2 3.25.0 or newer.
   'prisma>mysql2': 3.27.0
-  # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the docgen plugin 0.7 (^13.0.1,
+  # GHSA-w4g8-mp59-hhc3 is fixed only in glob 15.0.14, but the docgen plugin 0.7 (^13.0.1,
   # react-docgen-typescript only) admits only glob 13. Storybook 11 names the plugin as an
   # optional peer of @storybook/react-vite and @storybook/nextjs-vite and pnpm still installs
   # it, so without this line the lock falls back to glob 13. It calls globSync() with options
-  # glob 14 keeps, and Storybook keeps react-docgen, so the builds hardly test it; the
+  # glob 15 keeps, and Storybook keeps react-docgen, so the builds hardly test it; the
   # regression is its real options on a Web build output under the old and new glob, rerun
   # before a new glob major. Remove the line when @storybook/react-vite declares docgen 0.9.1+
   # or the lock no longer installs the plugin.
-  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.9
+  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 15.0.14
+  # @sentry/bundler-plugins 11 declares glob ^14.0.6, also in its latest release, below the same
+  # fix. It calls glob() with absolute, nodir, ignore and root, escape(), and an Ignore instance
+  # with its own path object, all of which glob 15 keeps. The regression is those calls on both Web
+  # build outputs under the old and new glob, rerun before a new glob major. Remove the line when
+  # @sentry/bundler-plugins declares glob 15.0.14 or newer.
+  '@sentry/bundler-plugins>glob': 15.0.14
   # @swc/cli 0.8.2 (Nest SWC builder) declares minimatch ^9.0.3, below the
-  # GHSA-g3hv-75wg-m249 fix (11.0.1). It calls only minimatch(), which 11 keeps, and only
+  # GHSA-p9q2-3w37-w9wr fix (11.0.25). It calls only minimatch(), which 11 keeps, and only
   # in watch mode (nest start --watch applies the nest-cli.json ignore list) and for
   # --only; nest build hands ignore to tinyglobby. The regression is the watch ignore
   # verdicts for both API sources under the old and new minimatch. Remove it when
-  # @swc/cli declares minimatch 11.0.1 or newer.
+  # @swc/cli declares minimatch 11.0.25 or newer.
   '@swc/cli>minimatch': 11.0.28
-  # Nx 24.1 and the Nest CLI 12.0.15 pin minimatch exactly (11.0.8 and 11.0.9), inside the
-  # GHSA-3924-r96c-gp9w range that 11.0.10 fixes, and their latest releases keep those pins.
+  # Nx 24.2 and the Nest CLI 12.1, their latest releases, pin minimatch exactly (11.0.8 and
+  # 11.0.10), inside the GHSA-p9q2-3w37-w9wr range that 11.0.25 fixes.
   # Both run only in development (Nx task graph and affected, nest build and start), never in
   # a production image. The regression is the Nx project graph and affected set and both API
   # builds under the old and new minimatch. Remove each line when that parent declares
-  # minimatch 11.0.10 or newer.
+  # minimatch 11.0.25 or newer.
   '@nestjs/cli>minimatch': 11.0.28
   'nx>minimatch': 11.0.28
   # The Sentry bundler plugins name rollup and webpack as optional peers and never import
