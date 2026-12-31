@@ -51,8 +51,10 @@ function sessionIs({ reconsentRequired = false } = {}) {
 const question = () => screen.queryByRole('alertdialog', { name: deleteCopy.confirm.title });
 const pageButton = () => screen.getAllByRole('button', { name: deleteCopy.submit })[0]!;
 
-/** Types the password and presses '탈퇴하기' on the page. */
+/** Ticks the box, types the password and presses '탈퇴하기' on the page. */
 async function askToLeave(password: string) {
+  const box = screen.getByRole('checkbox', { name: deleteCopy.agree });
+  if (!(box as HTMLInputElement).checked) fireEvent.click(box);
   fireEvent.change(screen.getByLabelText(deleteCopy.passwordLabel), {
     target: { value: password },
   });
@@ -286,7 +288,7 @@ describe('AccountDeletePageClient', () => {
     expect(screen.getByLabelText(deleteCopy.passwordLabel)).toHaveFocus();
   });
 
-  it('shows the season box and turns the field and the button off when the service answers 409', async () => {
+  it('says the season is why and turns the field and the button off when the service answers 409', async () => {
     mockDelete.mockResolvedValue({
       ok: false,
       status: 409,

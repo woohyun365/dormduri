@@ -35,6 +35,7 @@ function renderScreen(props: Partial<DeleteAccountScreenProps> = {}) {
       reason={null}
       submitting={false}
       focus={null}
+      startChecked
       {...handlers}
       {...props}
     />,
@@ -65,6 +66,39 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  // Owner 2026-12-31: no words on the screen say why the button is off, a screen reader alone is told.
+  it('is off until the box is ticked, and pressed then moves the focus to the box', () => {
+    const { onSubmit } = renderScreen({ startChecked: false });
+
+    const box = screen.getByRole('checkbox', { name: deleteCopy.agree });
+    expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(submitButton()).toHaveAccessibleDescription(deleteCopy.agreeReason);
+    expect(screen.getByText(deleteCopy.agreeReason)).toHaveClass('sr-only');
+    fireEvent.click(submitButton());
+    expect(box).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.click(box);
+    expect(submitButton()).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByText(deleteCopy.agreeReason)).toBeNull();
+    fireEvent.click(submitButton());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['the season', { blocked: true }],
+    ['a check account', { synthetic: true }],
+    ['a failure', { result: { kind: 'server', waitSeconds: 0 } }],
+  ] as const)('says why right over the button, after the password (%s)', (_why, props) => {
+    renderScreen(props);
+
+    const { DOCUMENT_POSITION_FOLLOWING } = Node;
+    const said = screen.getByRole('alert');
+    const field = screen.getByLabelText(deleteCopy.passwordLabel);
+    expect(field.compareDocumentPosition(said)).toBe(DOCUMENT_POSITION_FOLLOWING);
+    expect(said.nextElementSibling).toBe(submitButton());
+  });
+
   it('marks leaving as the page shown in the account menu', () => {
     renderScreen();
 
@@ -80,12 +114,13 @@ describe('DeleteAccountScreen', () => {
     );
   });
 
-  it('a member in the season (409) gets the box with one line each, the field and the button off', () => {
+  it('a member in the season (409) is told in one line each, the box, the field and the button off', () => {
     const { onSubmit } = renderScreen({ blocked: true });
 
     const box = screen.getByRole('alert');
     expect(box).toHaveTextContent(deleteCopy.seasonBlocked.title);
     expect(box).toHaveTextContent(deleteCopy.seasonBlocked.detail);
+    expect(screen.getByRole('checkbox')).toBeDisabled();
     expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeDisabled();
     expect(submitButton()).toBeDisabled();
     expect(submitButton()).toHaveAccessibleDescription(
@@ -95,7 +130,7 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('an operator check account (403) gets the box at the button, the field and the button stay on', () => {
+  it('an operator check account (403) is told at the button, the field and the button stay on', () => {
     const { onSubmit } = renderScreen({ synthetic: true });
 
     const box = screen.getByRole('alert');

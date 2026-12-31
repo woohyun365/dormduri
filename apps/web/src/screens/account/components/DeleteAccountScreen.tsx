@@ -1,13 +1,14 @@
 'use client';
 
 import { accountDeletionReasonSchema, type AccountDeletionReason } from '@repo/account-contract';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { tallDangerButton } from '@/screens/ui/controls';
 import {
   authRootProps,
-  Callout,
+  Checkbox,
   ChoiceGroup,
   FormField,
+  ResultNote,
   type AuthPalette,
 } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
@@ -48,13 +49,15 @@ export type DeleteAccountScreenProps = {
   submitting: boolean;
   focus: FocusRequest<DeleteAccountFocusTarget> | null;
   onChange: (value: string) => void;
-  /** '탈퇴하기' on the page: opens the question once the password is entered. */
+  /** '탈퇴하기' on the page with the box ticked: opens the question once the password is entered. */
   onSubmit: () => void;
   onReasonChange: (reason: AccountDeletionReason | null) => void;
   onConfirm: () => void;
   onCancel: () => void;
   /** The unread notifications the bar's bell shows. */
   unreadCount?: number;
+  /** A story's or a test's box, already on. */
+  startChecked?: boolean;
   palette?: AuthPalette;
 };
 
@@ -69,9 +72,12 @@ const reasons = accountDeletionReasonSchema.options.map((value) => ({
   label: deleteCopy.reason.options[value],
 }));
 
-// Leaving the service: what the service does afterwards in its own voice (Owner 2026-12-09), then the
-// password again and the danger button. A wrong password says so at the field. A member in the current season is told
-// in a box over the facts, one line each, why they cannot leave now and when they can; the field and the button are
+// Leaving the service: what the service does afterwards in its own voice (Owner 2026-12-09), then under a thin line the box
+// that says it was read, the password again and the danger button. The button is off until the box is ticked, as on the
+// request of a restricted member (screens/safety/components/WithdrawalRequestScreen.tsx, Owner 2026-12-31): no words on the
+// screen say why, a screen reader is told, and pressed then it moves the focus to the box. A wrong password says so at the
+// field. Everything else the service answered stands right over the button. A member in the current season reads there, one
+// line each, why they cannot leave now and when they can; the box, the field and the button are
 // off then (Owner 2026-12-09). The button asks once more in a window before anything is sent (Owner 2026-12-26), and
 // there why the member leaves, which they may skip (Owner 2026-12-27). The reconsent gate lets this page through
 // (AU-R156), so a member who owes consent can leave instead.
@@ -91,9 +97,12 @@ export function DeleteAccountScreen({
   onConfirm,
   onCancel,
   unreadCount,
+  startChecked = false,
   palette = 'auto',
 }: DeleteAccountScreenProps) {
   const copy = deleteCopy;
+  const [checked, setChecked] = useState(startChecked);
+  const boxRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -105,7 +114,7 @@ export function DeleteAccountScreen({
     blocked: blockedRef,
   });
   const factsId = useId();
-  const blockedId = useId();
+  const reasonId = useId();
   const resultId = useId();
   // Off while the question is open too: the answer is there now, not here.
   const holding = confirming || submitting || (result !== null && result.waitSeconds > 0);
@@ -118,20 +127,12 @@ export function DeleteAccountScreen({
         aria-busy={submitting ? 'true' : undefined}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!holding && !blocked) onSubmit();
+          if (holding || blocked) return;
+          if (checked) onSubmit();
+          else boxRef.current?.focus();
         }}
         className="flex flex-col gap-7"
       >
-        {blocked ? (
-          <Callout
-            id={blockedId}
-            tone="danger"
-            role="alert"
-            focusRef={blockedRef}
-            title={copy.seasonBlocked.title}
-            detail={copy.seasonBlocked.detail}
-          />
-        ) : null}
         <section aria-labelledby={factsId}>
           <h2 id={factsId} className="sr-only">
             {copy.factsTitle}
@@ -140,6 +141,14 @@ export function DeleteAccountScreen({
         </section>
         <div className="border-t border-stroke-subtle pt-7">
           <div className={accountForm}>
+            <Checkbox
+              look="plain"
+              label={copy.agree}
+              checked={checked}
+              onChange={setChecked}
+              disabled={blocked || submitting}
+              inputRef={boxRef}
+            />
             <FormField
               label={copy.passwordLabel}
               type="password"
@@ -152,14 +161,13 @@ export function DeleteAccountScreen({
               inputRef={passwordRef}
               look="tall"
             />
-            {synthetic ? (
-              <Callout
+            {blocked || synthetic ? (
+              <ResultNote
                 id={resultId}
                 tone="danger"
-                role="alert"
-                focusRef={resultRef}
-                title={copy.synthetic.title}
-                detail={copy.synthetic.detail}
+                focusRef={blocked ? blockedRef : resultRef}
+                title={(blocked ? copy.seasonBlocked : copy.synthetic).title}
+                detail={(blocked ? copy.seasonBlocked : copy.synthetic).detail}
               />
             ) : null}
             {result ? (
@@ -168,14 +176,17 @@ export function DeleteAccountScreen({
                 result={result}
                 copy={deleteResultCopy}
                 focusRef={resultRef}
+                look="note"
               />
             ) : null}
             <button
               ref={submitRef}
               type="submit"
               disabled={blocked}
-              aria-disabled={!blocked && holding ? 'true' : undefined}
-              aria-describedby={blocked ? blockedId : result || synthetic ? resultId : undefined}
+              aria-disabled={!blocked && (holding || !checked) ? 'true' : undefined}
+              aria-describedby={
+                blocked || result || synthetic ? resultId : checked ? undefined : reasonId
+              }
               className={tallDangerButton}
             >
               {result?.kind === 'throttled' ? (
@@ -184,6 +195,11 @@ export function DeleteAccountScreen({
                 copy.submit
               )}
             </button>
+            {checked ? null : (
+              <p id={reasonId} className="sr-only">
+                {copy.agreeReason}
+              </p>
+            )}
           </div>
         </div>
       </form>

@@ -11,7 +11,7 @@ import {
   WordsBar,
   type BadgeTone,
 } from '@/screens/ui/feedback';
-import { FormMessage, type AuthPalette } from '@/screens/ui/form';
+import type { AuthPalette } from '@/screens/ui/form';
 import { PlainList, PlainRow, PlainSection } from '@/screens/ui/list';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import {
@@ -60,6 +60,8 @@ export function RestrictedScreen({
   palette?: AuthPalette;
 }) {
   const measure = restriction.status === 'ready' ? restriction.value : null;
+  // Without a measure the page has nothing to show either, so it is told as a read that failed, in words of its own.
+  const unknown = restriction.status === 'ready' && !measure;
   const shown = measure ?? summary;
   const checking = !shown && restriction.status === 'loading';
   return (
@@ -86,9 +88,8 @@ export function RestrictedScreen({
       reading={checking}
     >
       <LoadStatus
-        // No measure to show says so in its own alert.
-        status={restriction.status === 'ready' && !measure ? 'missing' : restriction.status}
-        copy={copy.load}
+        status={unknown ? 'unavailable' : restriction.status}
+        copy={unknown ? copy.unknown : copy.load}
         onRetry={onRetry}
       >
         <MeasureReading />
@@ -98,8 +99,6 @@ export function RestrictedScreen({
           <Measure measure={measure} />
           <Appeal measure={measure} />
         </>
-      ) : restriction.status === 'ready' ? (
-        <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
       ) : null}
       <div className="border-t border-stroke-subtle pt-6">
         {measure && measure.others.length > 0 ? (

@@ -7,6 +7,7 @@ export { FieldError } from './FieldError';
 export { FormField, type FieldLook } from './FormField';
 export { NewPasswordFields, type NewPasswordField } from './NewPasswordFields';
 export { PasswordRules } from './PasswordRules';
+export { ResultNote } from './ResultNote';
 export { Select } from './Select';
 export { Switch } from './Switch';
 export { TextAreaField } from './TextAreaField';

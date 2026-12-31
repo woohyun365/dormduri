@@ -108,7 +108,7 @@ describe('the restriction', () => {
     // Why, what it limits, from when to when and on what ground come with the read.
     await screen.findByText(/성희롱/);
     expect(facts()).toEqual([
-      ['이유', '성희롱·성적 불쾌감'],
+      ['사유', '성희롱·성적 불쾌감'],
       ['범위', '서비스 전체'],
       ['시작일', '2026년 12월 16일 오후 3:00'],
       ['종료일', '2027년 1월 15일 오후 3:00'],
@@ -148,9 +148,7 @@ describe('the restriction', () => {
     expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
     expect(facts()).toContainEqual(['종료일', words]);
-    expect(
-      screen.getByText('한 번만 신청할 수 있고, 7일 안에 결과를 알려 드립니다.'),
-    ).toBeVisible();
+    expect(screen.getByText('한 번만 신청 가능 · 7일 안에 결과 안내')).toBeVisible();
   });
 
   it.each([
@@ -205,6 +203,17 @@ describe('the restriction', () => {
     expect(await screen.findByText('조치 내용을 불러오지 못했어요')).toBeVisible();
     expect(screen.queryByRole('link', { name: /^이의 신청하기/ })).toBeNull();
     expect(hrefOf(/내 문의/)).toBe('/support/inquiries');
+  });
+
+  it('reads again for a measure the service did not have', async () => {
+    sessionIs('authenticated', suspended);
+    const calls = stubBff({ [ACTIVE]: [list(), list(notice())], [MEASURE]: [read()] });
+    render(<RestrictedPageClient />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/문의 메일/);
+    fireEvent.click(button('다시 불러오기'));
+    expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(calls.map(({ call }) => call)).toEqual([ACTIVE, ACTIVE, MEASURE]);
   });
 
   it.each([
@@ -267,6 +276,7 @@ describe('the withdrawal request', () => {
     sessionIs('authenticated', restriction);
     render(<WithdrawalRequestPageClient />);
     expect(screen.getByText('다시 가입')).toBeVisible();
+    expect(screen.getByText('주고받은 채팅')).toBeVisible();
     expect(screen.getByText(signUpAgain)).toBeVisible();
     expect(hrefOf(/정지 안내/)).toBe('/restricted');
   });
@@ -328,6 +338,41 @@ describe('the withdrawal request', () => {
     await waitFor(() => expect(reason).toHaveFocus());
     expect(screen.getByRole('checkbox')).toBeChecked();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('holds the button over the limit until its time, and then lets it go by itself', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-21T12:00:00.000Z') });
+    try {
+      sessionIs('authenticated', suspended);
+      const calls = stubBff({
+        [CREATE]: [
+          {
+            status: 429,
+            body: { code: 'SUPPORT_TICKET_RATE_LIMITED', retryAt: '2026-12-21T12:09:30.000Z' },
+          },
+        ],
+      });
+      render(<WithdrawalRequestPageClient />);
+      agree();
+      send();
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      const submit = button('탈퇴 요청 보내기');
+      expect(screen.getByRole('alert')).toHaveTextContent(/오후 9:10부터 다시 보낼 수 있어요/);
+      expect(submit).toHaveAttribute('aria-disabled', 'true');
+      expect(submit).toHaveAccessibleDescription(/오후 9:10부터/);
+      send();
+      expect(screen.getByRole('alert')).toHaveFocus();
+      expect(calls).toHaveLength(1);
+
+      await act(async () => vi.advanceTimersByTimeAsync(9 * 60_000));
+      expect(submit).toHaveAttribute('aria-disabled', 'true');
+      await act(async () => vi.advanceTimersByTimeAsync(31_000));
+      expect(submit).not.toHaveAttribute('aria-disabled');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByRole('checkbox')).toBeChecked();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // Its words are the same for every restriction, so nothing waits for the check but the request itself.

@@ -7,11 +7,7 @@ function CalloutTones() {
   return (
     <div className="flex max-w-110 flex-col gap-4">
       <FormMessage>이메일 또는 비밀번호를 확인해 주세요.</FormMessage>
-      <Callout
-        tone="danger"
-        title="시즌 참여 중에는 탈퇴할 수 없어요."
-        detail="시즌 참여를 철회할 수 있는지 먼저 확인하고, 철회할 수 없으면 시즌이 끝난 뒤 탈퇴해 주세요."
-      />
+      <Callout tone="danger" title="로그아웃하지 못했어요" detail="잠시 후 다시 시도해 주세요." />
       <Callout
         tone="caution"
         title="로그인이 잠시 지연되고 있어요."
@@ -47,7 +43,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림 상자: 위험(form 결과·막힘), 주의, 성공, 안내. 종류는 색만이 아니라 아이콘으로도 구분되고, 위험은 제목 글자도 빨간색입니다. 테두리 없이 옅은 바탕만 씁니다(Owner 2026-12-29). form 결과는 alert로 읽힙니다.',
+          '알림 상자: 본문 곁에서 알릴 것. 위험(form 결과·막힘), 주의, 성공, 안내. 종류는 색만이 아니라 아이콘으로도 구분되고, 위험은 제목 글자도 빨간색입니다. 테두리 없이 옅은 바탕만 씁니다(Owner 2026-12-29). form 결과는 alert로 읽힙니다. 누른 단추 바로 위에서 말하는 바탕 없는 글은 UI/ResultNote이고, 탈퇴하기와 탈퇴 요청부터 씁니다(Owner 2026-12-31).',
       },
     },
   },

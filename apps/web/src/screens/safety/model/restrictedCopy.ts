@@ -1,6 +1,9 @@
 import { loadCopy } from '../../ui/model/loadCopy';
 import { serviceInquiryAddress } from '../../ui/model/serviceNotices';
 import { withdrawalNotices } from '../../ui/model/withdrawalNotices';
+import { appealCopy, measureDetailCopy } from './safetyCopy';
+
+const load = loadCopy('조치 내용을');
 
 // The restricted member's page (/restricted): what the measure is, why, until when, the one appeal and the ways that
 // stay open. Nothing of the reporter, the report, the severity or the operator's note (incident-enforcement.md).
@@ -13,7 +16,7 @@ export const restrictedCopy = {
   },
   badge: { suspended: '정지 중', banned: '영구 정지' },
   content: '조치 내용',
-  reason: '이유',
+  reason: measureDetailCopy.reason,
   scope: '범위',
   start: '시작일',
   end: '종료일',
@@ -23,7 +26,7 @@ export const restrictedCopy = {
   others: '함께 진행 중인 조치',
   // Where the appeal written stands; the row itself is appealCopy's (safetyCopy.ts).
   appeal: {
-    once: '한 번만 신청할 수 있고, 7일 안에 결과를 알려 드립니다.',
+    once: appealCopy.once,
     reviewing: '7일 안에 결과를 알려 드립니다.',
     asked: '운영팀이 추가 확인을 요청했습니다. 이의 신청에서 답변해 주세요.',
     reviewed: '검토를 마쳤습니다. 결과는 이의 신청에서 확인해 주세요.',
@@ -39,11 +42,15 @@ export const restrictedCopy = {
     notices: '공지',
     faq: '자주 묻는 질문',
   },
-  load: loadCopy('조치 내용을'),
-  // The service has no measure for the restriction, which only a broken record leaves: reading again is no help for long.
+  load,
+  // The service has no measure for the restriction, which only a broken record leaves: reading again may not help, so the
+  // words lead on to the operators.
   unknown: {
-    title: '조치 내용을 불러오지 못했어요',
-    detail: `잠시 후 다시 시도해 주세요. 계속 보이지 않으면 문의 메일(${serviceInquiryAddress})로 알려 주세요.`,
+    ...load,
+    failed: {
+      ...load.failed,
+      detail: `잠시 후 다시 시도해 주세요. 계속 보이지 않으면 문의 메일(${serviceInquiryAddress})로 알려 주세요.`,
+    },
   },
 } as const;
 
@@ -54,6 +61,7 @@ export const withdrawalCopy = {
   factNames: {
     review: '처리 기한',
     identity: withdrawalNotices.identityName,
+    chats: withdrawalNotices.chatsName,
     records: '제재 기록·이의 신청',
     signUpAgain: '다시 가입',
     rejoin: withdrawalNotices.rejoinName,
@@ -62,11 +70,12 @@ export const withdrawalCopy = {
     review:
       '운영팀이 확인하고 10일 안에 처리합니다. 바로 처리할 수 없으면 처리 예정일을 알려 드립니다.',
     identity: withdrawalNotices.identity,
+    chats: withdrawalNotices.chats,
     records: '처리방침이 정한 기간 동안 따로 보관합니다.',
     signUpAgain: '제한 기간(탈퇴 후 최대 3년) 동안 같은 학교 이메일로 가입할 수 없습니다.',
     rejoin: withdrawalNotices.rejoin,
   },
-  agree: '위 내용을 확인했습니다',
+  agree: withdrawalNotices.agree,
   // Why the button is off, told to a screen reader alone.
   agreeReason: '위 내용을 확인하고 체크하면 보낼 수 있어요.',
   submit: '탈퇴 요청 보내기',

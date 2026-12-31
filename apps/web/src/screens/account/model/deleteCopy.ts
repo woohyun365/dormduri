@@ -5,7 +5,7 @@ import { withdrawalNotices } from '../../ui/model/withdrawalNotices';
 // The words of leaving the service (src/screens/account/README.md). What happens afterwards is said as what the
 // service does (Owner 2026-12-09); a member in a season is told why they cannot leave now and when they can
 // (Owner 2026-12-09). Withdrawing from the season is not open to every such member (not after the matching, not
-// with a confirmed roommate: docs/policies/season-participation.md), so the box asks them to check it first and
+// with a confirmed roommate: docs/policies/season-participation.md), so the words ask them to check it first and
 // otherwise to leave after the season (Owner 2026-12-13). The words after leaving are the screen's own.
 export const deleteCopy = {
   title: '탈퇴하기',
@@ -13,13 +13,13 @@ export const deleteCopy = {
   // What each line is about, and what the service does with it.
   factNames: {
     identity: withdrawalNotices.identityName,
-    chats: '주고받은 채팅',
+    chats: withdrawalNotices.chatsName,
     records: '신고·분쟁 기록',
     rejoin: withdrawalNotices.rejoinName,
   },
   facts: {
     identity: withdrawalNotices.identity,
-    chats: '지우지 않으며, 상대에게는 탈퇴한 사용자로 표시됩니다.',
+    chats: withdrawalNotices.chats,
     records: '법령과 처리방침이 정한 사유가 있으면 따로 보관합니다.',
     rejoin: withdrawalNotices.rejoin,
   },
@@ -33,6 +33,9 @@ export const deleteCopy = {
     title: '이 계정은 탈퇴할 수 없어요',
     detail: '운영 점검용 계정은 운영자가 관리해요.',
   },
+  agree: withdrawalNotices.agree,
+  // Why the button is off, told to a screen reader alone.
+  agreeReason: '위 내용을 확인하고 체크하면 탈퇴할 수 있어요.',
   passwordLabel: '비밀번호',
   passwordEmpty: '비밀번호를 입력해 주세요.',
   wrongPassword: '비밀번호가 일치하지 않아요.',
