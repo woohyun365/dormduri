@@ -11,7 +11,6 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useAuthSession, useFocusRequests, useRestrictedBar, useSignedInPage } from '@/auth/hooks';
 import {
-  formatWaitEnd,
   inquiryFormPath,
   InquiryDetailScreen,
   mapInquiryRefusal,
@@ -31,6 +30,7 @@ import { GatedPage } from '@/components/GatedPage';
 import { supportApi } from './api/supportApi';
 import { carryInquiry } from './carriedInquiry';
 import { useOpenInquiry } from './hooks/useOpenInquiry';
+import { useSendLimit } from './hooks/useSendLimit';
 
 const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailResponse => ({
   ...read,
@@ -81,12 +81,13 @@ export default function InquiryDetailPageClient({
   const ticket = state.status === 'ready' ? state.value.ticket : null;
   const appealed = useAppealedRecord(ticket);
   const [reply, setReply] = useState<ReplySubmit>('idle');
-  const [replyLimitedUntil, setReplyLimitedUntil] = useState<string | null>(null);
+  const limit = useSendLimit();
   const [sentCount, setSentCount] = useState(0);
   const [mail, setMail] = useState<MailChange>('idle');
   const { focus, askFocus } = useFocusRequests<InquiryFocusTarget>();
 
   async function handleReply(body: string) {
+    limit.clear();
     setReply('pending');
     const answer = await whileSending(() => supportApi.reply(id, { body }).catch(() => null));
     if (answer?.ok) {
@@ -108,9 +109,7 @@ export default function InquiryDetailPageClient({
       return;
     }
     const failure = answer && mapInquiryRefusal(answer);
-    setReplyLimitedUntil(
-      failure?.kind === 'limited' ? formatWaitEnd(failure.retryAt, new Date()) : null,
-    );
+    if (failure?.kind === 'limited') limit.begin(failure.retryAt);
     setReply('failed');
     askFocus('replyResult');
   }
@@ -152,8 +151,8 @@ export default function InquiryDetailPageClient({
         unreadCount={unreadCount}
         restricted={restricted}
         justSent={justSent}
-        reply={reply}
-        replyLimitedUntil={replyLimitedUntil}
+        reply={limit.over ? 'idle' : reply}
+        replyLimit={limit.limit}
         sentCount={sentCount}
         announcement={announcement}
         mail={mail}

@@ -2,7 +2,7 @@
 
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { FormMessage } from '@/screens/ui/form';
+import { ResultNote } from '@/screens/ui/form';
 import { useNextRowFocus } from './useNextRowFocus';
 
 // A list read a page at a time, with its way to more as the list's own last row: as wide as the list, under the one line
@@ -33,7 +33,7 @@ export function MoreRows({
       <div ref={listRef}>{children}</div>
       {more === 'failed' ? (
         <div className="py-4">
-          <FormMessage detail={copy.moreFailed.detail}>{copy.moreFailed.title}</FormMessage>
+          <ResultNote tone="danger" title={copy.moreFailed.title} detail={copy.moreFailed.detail} />
         </div>
       ) : null}
       {hasMore ? (

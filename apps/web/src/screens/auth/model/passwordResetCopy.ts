@@ -40,8 +40,8 @@ export const newPasswordCopy = {
 export const newPasswordResultCopy = {
   network: { title: '새 비밀번호를 저장하지 못했어요', detail: requestCopy.network },
   server: { title: '새 비밀번호를 저장하지 못했어요', detail: requestCopy.retryLater },
-  capacity: { title: '비밀번호 변경이 잠시 지연되고 있어요.', detail: requestCopy.retryLater },
-  throttled: { title: '비밀번호 변경 요청이 반복되어 변경이 제한됐어요.', detail: null },
+  capacity: { title: '비밀번호 변경이 잠시 지연되고 있어요', detail: requestCopy.retryLater },
+  throttled: { title: '비밀번호 변경 요청이 반복되어 변경이 제한됐어요', detail: null },
 } as const;
 
 export const passwordResetCompleteCopy = {

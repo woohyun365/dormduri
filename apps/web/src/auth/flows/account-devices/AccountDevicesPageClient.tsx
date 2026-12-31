@@ -96,7 +96,7 @@ export default function AccountDevicesPageClient() {
       remove(id);
       setNotice({ kind: 'gone' });
     } else {
-      setNotice({ kind: failed.kind === 'network' ? 'network' : 'failed' });
+      setNotice({ kind: failed.kind === 'network' ? 'network' : 'failed', id });
     }
     askFocus('notice');
   }

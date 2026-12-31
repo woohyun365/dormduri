@@ -84,7 +84,7 @@ export default function BlocksPageClient() {
       askFocus('title');
       return;
     }
-    setNotice({ kind: answer ? 'failed' : 'network' });
+    setNotice({ kind: answer ? 'failed' : 'network', id });
     askFocus('notice');
   }
 

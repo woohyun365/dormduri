@@ -25,7 +25,7 @@ describe('login-result mapper', () => {
       ),
     ).toEqual({
       status: 'locked',
-      message: '반복된 로그인 실패로 계정이 잠겼어요.',
+      message: '반복된 로그인 실패로 계정이 잠겼어요',
       lockedEmail: 'student@kangwon.ac.kr',
       remainingSeconds: 300,
     });
@@ -44,7 +44,7 @@ describe('login-result mapper', () => {
       ),
     ).toMatchObject({
       status: 'throttled',
-      message: '로그인 요청이 반복되어 로그인이 제한됐어요.',
+      message: '로그인 요청이 반복되어 로그인이 제한됐어요',
       retryAfterSeconds: 42,
     });
   });
@@ -59,7 +59,7 @@ describe('login-result mapper', () => {
         },
         'student@kangwon.ac.kr',
       ),
-    ).toEqual({ status: 'invalid', message: '이메일 또는 비밀번호를 확인해 주세요.' });
+    ).toEqual({ status: 'invalid', message: '이메일 또는 비밀번호를 확인해 주세요' });
   });
 
   it.each([

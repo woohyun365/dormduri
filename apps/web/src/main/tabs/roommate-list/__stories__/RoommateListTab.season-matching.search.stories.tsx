@@ -3,7 +3,7 @@ import { createRoommateStory, RoommateListTabStorySurface } from './roommate-sto
 import { roommateStoryScenarios } from './roommate-story-scenarios';
 
 const meta = {
-  title: 'Main/RoommateTab/Season Matching/Search',
+  title: 'Old/Main/RoommateTab/Season Matching/Search',
   component: RoommateListTabStorySurface,
   parameters: {
     docs: {

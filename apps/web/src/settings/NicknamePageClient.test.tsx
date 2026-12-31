@@ -268,6 +268,16 @@ describe('NicknamePageClient', () => {
     },
   );
 
+  it('moves the focus to why the check failed, with the nickname kept', async () => {
+    await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [refused(500, 'INTERNAL')] });
+    type('감자두리');
+    press('바꾸기');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('닉네임을 확인하지 못했어요');
+    await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
+    expect(field()).toHaveValue('감자두리');
+  });
+
   it('says a hold it read first without an alert and without moving the focus', async () => {
     await open({
       [ME]: [
@@ -281,7 +291,7 @@ describe('NicknamePageClient', () => {
       ],
     });
 
-    expect(screen.getByText('시즌 등록 중에는 닉네임을 바꿀 수 없어요.')).toBeInTheDocument();
+    expect(screen.getByText('시즌 등록 중에는 닉네임을 바꿀 수 없어요')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();
   });

@@ -64,7 +64,7 @@ apps/web/src/auth/
 - 이용이 정지된 회원의 session(AU-R164)은 같은 자리들이 `/restricted`로 보낸다. 정지가 재동의보다 먼저다. 그 session으로 여는 page는
   `@/screens/auth` `isOpenWhileRestricted` 한 곳이 정한다(정지 안내, 고객센터와 내 문의, 공지, 조치 하나의 상세). 받을 수 있다는 요청
   header는 BFF의 공통 header(`app/api/_bff/security.ts`)와 server read가 싣는다. header를 받지 않는 이전 API의 답은 지금처럼 로그인 화면의
-  제한 상자가 받는다. 화면을 열어 둔 사이 정지되면 로그인한 호출이 403 `AUTH_ACCOUNT_RESTRICTED`를 받을 때 `api/session-renewal.ts`가 알리고
+  단추 위 글이 받는다. 화면을 열어 둔 사이 정지되면 로그인한 호출이 403 `AUTH_ACCOUNT_RESTRICTED`를 받을 때 `api/session-renewal.ts`가 알리고
   `useAuthSession`이 확인을 한 번 더 해 같은 gate를 지난다. 다른 403은 알리지 않는다. 그래서 화면은 이 거부를 따로 처리하지 않아도 된다.
   스스로 `/restricted`로 보내는 화면(비밀번호 변경, 탈퇴, 로그인한 기기, 재동의)은 그대로 둔다. 정지 중에도 열리는 새 문의 화면은 gate가
   옮기지 않으므로 스스로 보내야 한다.

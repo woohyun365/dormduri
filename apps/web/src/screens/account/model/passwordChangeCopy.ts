@@ -19,7 +19,7 @@ export const passwordChangeCopy = {
   submit: '비밀번호 변경',
   submitting: '비밀번호를 바꾸고 있어요.',
   throttledSubmit: '비밀번호 변경 제한 중',
-  reauthenticate: '다시 로그인한 뒤 시도해 주세요.',
+  reauthenticate: '다시 로그인한 뒤 시도해 주세요',
   login: '다시 로그인',
   changed: {
     title: '비밀번호를 바꿨어요',
@@ -46,6 +46,6 @@ export const passwordChangeCopy = {
 export const passwordChangeResultCopy = {
   network: { title: '비밀번호를 바꾸지 못했어요', detail: requestCopy.network },
   server: { title: '비밀번호를 바꾸지 못했어요', detail: requestCopy.retryLater },
-  capacity: { title: '비밀번호 변경이 잠시 지연되고 있어요.', detail: requestCopy.retryLater },
-  throttled: { title: '비밀번호 변경 요청이 반복되어 변경이 제한됐어요.', detail: null },
+  capacity: { title: '비밀번호 변경이 잠시 지연되고 있어요', detail: requestCopy.retryLater },
+  throttled: { title: '비밀번호 변경 요청이 반복되어 변경이 제한됐어요', detail: null },
 } as const;

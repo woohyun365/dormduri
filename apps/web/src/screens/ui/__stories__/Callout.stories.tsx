@@ -6,12 +6,11 @@ import { inAuthRoot } from './authRootDecorator';
 function CalloutTones() {
   return (
     <div className="flex max-w-110 flex-col gap-4">
-      <FormMessage>이메일 또는 비밀번호를 확인해 주세요.</FormMessage>
-      <Callout tone="danger" title="로그아웃하지 못했어요" detail="잠시 후 다시 시도해 주세요." />
+      <FormMessage detail="앞에 읽은 내용을 보이고 있어요.">알림을 불러오지 못했어요</FormMessage>
       <Callout
         tone="caution"
-        title="로그인이 잠시 지연되고 있어요."
-        detail="잠시 후 다시 시도해 주세요."
+        title="운영팀이 확인을 요청했어요"
+        detail="아래에 답을 남기면 이어서 확인해요."
       />
       <Callout
         tone="positive"
@@ -43,7 +42,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림 상자: 본문 곁에서 알릴 것. 위험(form 결과·막힘), 주의, 성공, 안내. 종류는 색만이 아니라 아이콘으로도 구분되고, 위험은 제목 글자도 빨간색입니다. 테두리 없이 옅은 바탕만 씁니다(Owner 2026-12-29). form 결과는 alert로 읽힙니다. 누른 단추 바로 위에서 말하는 바탕 없는 글은 UI/ResultNote이고, 탈퇴하기와 탈퇴 요청부터 씁니다(Owner 2026-12-31).',
+          '알림 상자: 본문 곁에서 계속 알릴 것. 위험, 주의, 성공, 안내. 종류는 색만이 아니라 아이콘으로도 구분되고, 위험은 제목 글자도 빨간색입니다. 테두리 없이 옅은 바탕만 씁니다(Owner 2026-12-29). 누른 일이 실패했거나 막힌 이유는 상자가 아니라 단추 곁의 글(UI/ResultNote)이고, 본문을 대신하는 말은 가운데 그림(UI/Feedback)입니다(Owner 2026-12-31).',
       },
     },
   },

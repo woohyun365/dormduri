@@ -4,7 +4,7 @@ import type { CollegeCode } from '@repo/profile-contract';
 import { useId, useRef } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
 import { Select } from '@/screens/ui/form';
-import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
+import { useArrivalTitle, useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -55,12 +55,14 @@ export function SignupSchoolStep({
   const collegeRef = useRef<HTMLButtonElement>(null);
   const birthYearRef = useRef<HTMLButtonElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   useFocusRequest(focus, {
     collegeCode: collegeRef,
     birthYear: birthYearRef,
     result: resultRef,
   });
   const resultId = useId();
+  useFocusAfterResult(result !== null, submitting, submitRef);
   const holding = submitting || (result !== null && result.waitSeconds > 0);
 
   return (
@@ -126,6 +128,7 @@ export function SignupSchoolStep({
             />
           ) : null}
           <button
+            ref={submitRef}
             type="submit"
             aria-disabled={holding ? 'true' : undefined}
             aria-describedby={result ? resultId : undefined}

@@ -114,6 +114,15 @@ const appealedReport = {
 const detail = (status: SupportTicketStatus = 'OPEN') =>
   ok({ ticket: ticket('t1', status), messages: [message('m1', '처음 글')] });
 
+/** The refusal of a send over the limit that ends in so many seconds. */
+const limitedFor = (seconds: number) => ({
+  status: 429,
+  body: {
+    code: 'SUPPORT_TICKET_RATE_LIMITED',
+    retryAt: new Date(Date.now() + seconds * 1000).toISOString(),
+  },
+});
+
 const button = (name: string) => screen.getByRole('button', { name });
 
 beforeEach(() => {
@@ -303,6 +312,18 @@ describe('writing an inquiry', () => {
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('본문');
   });
 
+  it('holds the button until the limit is over, then takes the words away and gives it the focus', async () => {
+    stubBff({ [CREATE]: [limitedFor(1)] });
+    render(<NewInquiryPageClient query={query} />);
+    fill();
+    const reason = await screen.findByRole('alert');
+    expect(button('문의 보내기')).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(reason).toHaveFocus());
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), { timeout: 3000 });
+    expect(button('문의 보내기')).not.toHaveAttribute('aria-disabled');
+    expect(button('문의 보내기')).toHaveFocus();
+  });
+
   it.each([
     [offline, /네트워크를 확인한 뒤/],
     [refused(500, 'INTERNAL'), /잠시 후 다시 보내 주세요/],
@@ -368,6 +389,18 @@ describe('one inquiry', () => {
     fireEvent.click(button('보내기'));
     expect(await screen.findByText('추가 문의를 보내지 못했어요')).toBeVisible();
     expect(screen.queryByText(/오후 9:10부터/)).toBeNull();
+  });
+
+  it('holds the button until the limit is over, then takes the words away and gives it the focus', async () => {
+    stubBff({ [DETAIL]: [detail()], [REPLY]: [limitedFor(1)] });
+    await open();
+    answer();
+    const reason = await screen.findByRole('alert');
+    expect(button('보내기')).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(reason).toHaveFocus());
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), { timeout: 3000 });
+    expect(button('보내기')).not.toHaveAttribute('aria-disabled');
+    expect(button('보내기')).toHaveFocus();
   });
 
   it.each([

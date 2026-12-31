@@ -116,7 +116,7 @@ describe('mapDeleteAccountRefusal', () => {
     ).toEqual({ kind: 'season-blocked' });
   });
 
-  it('keeps an operator check account that the service refused to delete on the screen with its box (403)', () => {
+  it('keeps an operator check account that the service refused to delete on the screen with its reason (403)', () => {
     expect(
       mapDeleteAccountRefusal({
         status: 403,

@@ -5,7 +5,7 @@ import { offSeasonHistoryContent, offSeasonStoryState } from './matching-off-sea
 import { matchingSeasonStory } from './matching-season-story-fixtures';
 
 const meta = {
-  title: 'Main/MatchingTab/Off Season/History',
+  title: 'Old/Main/MatchingTab/Off Season/History',
   component: MatchingTabView,
   parameters: {
     docs: {

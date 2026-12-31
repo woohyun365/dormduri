@@ -17,7 +17,8 @@ export function useArrivalTitle(
   const onMount = useRef({ arrived, fieldRef });
   useEffect(() => {
     if (!onMount.current.arrived) return;
-    window.scrollTo(0, 0);
+    // At once: the page's own smooth scrolling would slide the new step up from where the last one was left.
+    window.scrollTo({ top: 0, behavior: 'instant' });
     const field = onMount.current.fieldRef?.current;
     const types = field && window.matchMedia?.('(pointer: fine)').matches;
     (types ? field : titleRef.current)?.focus({ preventScroll: true });

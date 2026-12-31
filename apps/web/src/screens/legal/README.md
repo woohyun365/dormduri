@@ -48,7 +48,7 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
 - 안내: 시행 중 판 화면은 새 판이 공지되어 있으면 '새 판 공지'와 그 판 link를 냅니다. link는 md부터 문장 뒤에 오고 그 아래에서는
   다음 줄입니다. 시행 예정 판·이전 판 화면은 맨 위에 그 판이 무엇인지 알리고 '지금 판 보기'를 둡니다. 첫 문장은 제목 옆, 다음
   문장과 link는 각자 새 줄에서 시작합니다. 안내의 link는 안에서 끊기지 않습니다(Owner 2026-11-26).
-- 문서 도구(`components/DocumentInfoBand.tsx`): 인쇄와 링크 복사입니다. sm부터 시행일 고르기의 오른쪽, 그 아래에서는 다음 줄입니다. 링크를
+- 문서 도구(`components/DocumentTools.tsx`): 인쇄와 링크 복사입니다. sm부터 시행일 고르기의 오른쪽, 그 아래에서는 다음 줄입니다. 링크를
   복사하면 단추가 2초 동안 '복사했습니다'로 바뀌고 화면 읽기 프로그램에는 따로 알립니다. 브라우저가 복사를 막으면 단추 아래에
   알립니다(Owner 2026-12-26).
 - 변경 요약(LB-R10, `components/DocumentIntro.tsx`): 판 주소(`?version=`)에서만 보입니다. 백오피스가 쓴 글이고 화면은 글자를 빼거나 바꾸지 않고 나누기만 합니다
@@ -100,7 +100,7 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
 
 ## client 부품
 
-client 부품은 시행일 고르기(`VersionPicker`), 문서 도구(`DocumentInfoBand`), 주소 # 맞춤(`InitialHashJump`), 대조표 link(`HeadingLink`),
+client 부품은 시행일 고르기(`VersionPicker`), 문서 도구(`DocumentTools`), 주소 # 맞춤(`InitialHashJump`), 대조표 link(`HeadingLink`),
 `@/screens/ui/legal`의 목차(`Toc`)와 표 영역(`ScrollRegion`), `@/screens/ui/controls`의 '이전 화면으로'입니다. 나머지는 server에서 그립니다.
 React Compiler는 이 디렉터리의 component를 모두 compile합니다(건너뛴 파일 없음, 2026-11-26).
 

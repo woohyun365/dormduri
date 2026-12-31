@@ -14,7 +14,7 @@ import {
 import { offSeasonHistoryContent } from './matching-off-season-story-support';
 
 const meta = {
-  title: 'Main/MatchingTab/Season Matching/Action/Profile',
+  title: 'Old/Main/MatchingTab/Season Matching/Action/Profile',
   component: MatchingTabView,
 } satisfies Meta<typeof MatchingTabView>;
 

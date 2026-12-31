@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '차단 관리(`/account/blocks`). 신고·제재 기록과 따로 둔, 계속 관리하는 목록(OUX-Q6). 줄마다 이름과 차단한 날, 끝에 차단 해제. 누르면 확인 창이 뜨고, 차단할 때 남긴 이유가 있으면 그 안에 보임. 더 이상 볼 수 없는 회원은 이름 없이 남김. 해제했다는 말은 화면 위 알약(UI/Feedback)이 하고, 실패한 이유만 목록 위에 남김. 20개씩, 더 보기.',
+          '차단 관리(`/account/blocks`). 신고·제재 기록과 따로 둔, 계속 관리하는 목록(OUX-Q6). 줄마다 이름과 차단한 날, 끝에 차단 해제. 누르면 확인 창이 뜨고, 차단할 때 남긴 이유가 있으면 그 안에 보임. 더 이상 볼 수 없는 회원은 이름 없이 남김. 해제했다는 말은 화면 위 알약(UI/Feedback)이 하고, 실패한 이유는 누른 줄 아래에 둠. 20개씩, 더 보기.',
       },
     },
   },
@@ -54,7 +54,7 @@ export const MoreFailed: Story = {
 };
 export const UnblockFailed: Story = {
   name: '해제 실패',
-  args: { notice: { kind: 'network' } },
+  args: { notice: { kind: 'network', id: 'b3' } },
 };
 export const Empty: Story = { name: '빈 상태', args: { blocks: ready([]) } };
 export const Loading: Story = { name: '불러오는 중', args: { blocks: { status: 'loading' } } };

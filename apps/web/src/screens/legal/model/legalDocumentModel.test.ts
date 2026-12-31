@@ -83,9 +83,8 @@ describe('toLegalDocumentView', () => {
   it('shows user dates, not raw ids (G-LU5, G-LU10)', () => {
     const { viewing } = privacyPage;
     const view = toLegalDocumentView(viewing);
-    expect(view.effectiveDate).toBe(formatLegalDate(viewing.effectiveAt));
     expect(view.lastModifiedDate).toBe('2026년 11월 20일');
-    const shown = JSON.stringify([view.effectiveDate, view.lastModifiedDate]);
+    const shown = JSON.stringify([view.lastModifiedDate]);
     for (const raw of [viewing.id, viewing.version, viewing.versionKey]) {
       expect(shown).not.toContain(raw);
     }

@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, type FormEvent, type Ref } from 'react';
+import { useEffect, useId, useRef, type FormEvent, type ReactNode, type Ref } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
-import { Callout, Checkbox, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { Checkbox, FormField, ResultNote, type AuthPalette } from '@/screens/ui/form';
+import { useFocusAfterResult } from '@/screens/ui/form/focus';
 import { loginCopy } from '../model/loginCopy';
 import type {
   LoginFieldErrors,
@@ -53,7 +54,7 @@ export type LoginScreenProps = {
 // the button the same way with their exact time left (Owner 2026-12-12). The password-hash capacity (503) asks to
 // try again a little later and rests the button for the service's short wait without a count (Owner
 // 2026-12-12). A suspended or banned account (told only after the right password, by an API that makes no restricted
-// session) says so with the inquiry address, in the same box as a failed login. A server or network failure keeps what was typed and the button stays
+// session) says so with the inquiry address, in the same place as a failed login. A server or network failure keeps what was typed and the button stays
 // on for another try. After a password change what is left to do stands above the form as words, and that it was changed is
 // the notice's to say (src/done, Owner 2026-12-29). Under the button only links follow, find password and the help center first and signup last, so that a
 // tap that misses the button does not open signup (Owner 2026-12-21). The independent-service notice and the legal
@@ -81,7 +82,6 @@ export function LoginScreen({
   const passwordRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
-  const resultShown = useRef(false);
   const messageId = useId();
   const schoolEmailId = useId();
 
@@ -92,15 +92,11 @@ export function LoginScreen({
 
   const pending = submitting || redirecting;
 
-  // The fields and the button are off while a login runs, which drops the focus, so its result takes it. When a
-  // lock or a wait ends and its message leaves with the focus, the button takes it.
+  // The fields and the button are off while a login runs, which drops the focus, so its result takes it.
   useEffect(() => {
     if (uiError) resultRef.current?.focus();
-    else if (resultShown.current && !pending && document.activeElement === document.body) {
-      submitRef.current?.focus({ preventScroll: true });
-    }
-    resultShown.current = uiError !== null;
   }, [uiError, pending]);
+  useFocusAfterResult(uiError !== null, pending, submitRef);
 
   const time = formatRemainingTime(waitSeconds);
   const holding = locked || waiting;
@@ -253,49 +249,37 @@ function LoginResult({
       {loginCopy.remaining} {spokenTime}
     </span>
   ) : null;
-  if (error.status === 'capacity') {
-    return (
-      <Callout
-        id={id}
-        tone="caution"
-        role="alert"
-        focusRef={focusRef}
-        title={error.message}
-        detail={loginCopy.retryLater}
-      />
-    );
-  }
-  if (error.status === 'restricted') {
-    return (
-      <FormMessage
-        id={id}
-        focusRef={focusRef}
-        detail={<span className="break-words">{loginCopy.restrictedInquiry}</span>}
-      >
-        {error.message}
-      </FormMessage>
-    );
-  }
-  if (error.status === 'throttled') {
-    return (
-      <Callout
-        id={id}
-        tone="caution"
-        role="alert"
-        focusRef={focusRef}
-        title={
-          <>
-            {error.message}
-            {remaining}
-          </>
-        }
-      />
-    );
-  }
+  const { title, detail } = said(error);
   return (
-    <FormMessage id={id} focusRef={focusRef}>
-      {error.message}
-      {error.status === 'locked' ? remaining : null}
-    </FormMessage>
+    <ResultNote
+      id={id}
+      tone={error.status === 'capacity' || error.status === 'throttled' ? 'caution' : 'danger'}
+      focusRef={focusRef}
+      title={
+        <>
+          {title}
+          {error.status === 'locked' || error.status === 'throttled' ? remaining : null}
+        </>
+      }
+      detail={detail}
+    />
   );
+}
+
+/** What went wrong, and what to do when that is not the same words. */
+function said({ status, message }: LoginUiErrorState): { title: string; detail?: ReactNode } {
+  switch (status) {
+    case 'network-error':
+    case 'server-error':
+      return { title: loginCopy.failed, detail: message };
+    case 'capacity':
+      return { title: message, detail: loginCopy.retryLater };
+    case 'restricted':
+      return {
+        title: message,
+        detail: <span className="break-words">{loginCopy.restrictedInquiry}</span>,
+      };
+    default:
+      return { title: message };
+  }
 }
