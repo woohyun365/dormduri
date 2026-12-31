@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 export const DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH = 2;
 export const DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH = 8;
+/** Days a member waits after a nickname change before the next one (docs/policies/profile-model.md PM-R21). */
+export const DISPLAY_IDENTITY_NICKNAME_CHANGE_INTERVAL_DAYS = 30;
 const HANGUL_NICKNAME_REGEX = /^(?=.*[가-힣])[가-힣0-9]+$/u;
 const LATIN_NICKNAME_REGEX = /^(?=.*[A-Za-z])[A-Za-z0-9]+$/u;
 const HANGUL_CHARACTER_REGEX = /[가-힣]/u;
