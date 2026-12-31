@@ -162,5 +162,19 @@ describe('days and weeks of a product report', () => {
           .size,
       ).toBe(0);
     });
+
+    it('has no week of the season before once that season had ended', () => {
+      const plan = planReport({ range: 'FOUR_WEEKS', campus: 'CHUNCHEON' }, '2027-03-22', counted, [
+        season({}),
+        season({
+          id: 'short',
+          academicYear: 2026,
+          semester: 2,
+          matchingStartsOn: '2026-09-02',
+          endsOn: '2026-09-13',
+        }),
+      ]);
+      expect([...plan.previousSeasonWeeks.keys()]).toEqual(['2027-03-01', '2027-03-08']);
+    });
   });
 });

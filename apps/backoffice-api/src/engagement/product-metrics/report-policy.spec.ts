@@ -200,6 +200,7 @@ describe('product report', () => {
         cohort({ ...search, startsOn: WEEKS[0], cohort: '2027-01-04', initialCount: 7 }),
         cohort({ ...search, startsOn: WEEKS[1], cohort: '2027-01-11', initialCount: 5 }),
         cohort({ ...search, startsOn: WEEKS[1], cohort: '2027-01-18', weeksLater: 3 }),
+        cohort({ ...search, startsOn: WEEKS[1], cohort: '2027-01-04', weeksLater: 5 }),
       ],
     });
     expect(channels).toEqual([
