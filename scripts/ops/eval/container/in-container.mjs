@@ -201,9 +201,15 @@ const insideCopy = (repo, target) => {
   return path;
 };
 
+// What git says when it goes on without a directory it cannot open or a file it may not look at. It exits 0 all the
+// same, and what is in there would be missing from the lists. Its other words (line endings, a repository in the copy)
+// leave nothing out.
+const LEFT_OUT = /^warning: could not open directory '|: Permission denied$/u;
+
 // git over the copy's files with the runner's git directory. The env is built here, so git reads no config, attributes,
 // excludes, hooks, index marks or replace refs of the copy, of HOME or of the system; of the copy only the files count,
-// the .gitignore and .gitattributes files among them. Returns stdout as bytes.
+// the .gitignore and .gitattributes files among them. LC_ALL keeps git's words the ones LEFT_OUT knows. Returns stdout
+// as bytes.
 const recordGit = ({ repo, gitDir }, args, { input, indexFile } = {}) => {
   const result = run('git', args, {
     cwd: repo,
@@ -216,11 +222,17 @@ const recordGit = ({ repo, gitDir }, args, { input, indexFile } = {}) => {
       GIT_WORK_TREE: repo,
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_ATTR_NOSYSTEM: '1',
+      LC_ALL: 'C',
       ...(indexFile && { GIT_INDEX_FILE: indexFile }),
     },
   });
-  if (result.status !== 0)
-    throw new InputError(`git ${args[0]} failed: ${String(result.stderr ?? '').trim()}`);
+  // git did not start: the directory of the copy itself is closed to it, for one. It said nothing then.
+  if (result.error)
+    throw new InputError(`git ${args[0]} failed in ${repo}: ${result.error.message}`);
+  const said = String(result.stderr ?? '').trim();
+  if (result.status !== 0) throw new InputError(`git ${args[0]} failed: ${said}`);
+  const leftOut = said.split('\n').filter((line) => LEFT_OUT.test(line));
+  if (leftOut.length) throw new InputError(`git ${args[0]} left files out: ${leftOut.join('; ')}`);
   return result.stdout;
 };
 
@@ -362,8 +374,9 @@ function runPlans(repo, root) {
   return plans.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
-// No external diff and no textconv, whatever attribute names one.
-const PLAIN_DIFF = ['diff', '--no-ext-diff', '--no-textconv'];
+// No external diff and no textconv, whatever attribute names one, and every repository in the copy, whatever its
+// .gitmodules says to ignore.
+const PLAIN_DIFF = ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=none'];
 
 // The files of the produced diff that git judges binary (numstat `-`), each with the sha256 and size of its content in
 // the produced tree, or null for both when the file was removed. Listed without rename pairing, by path.

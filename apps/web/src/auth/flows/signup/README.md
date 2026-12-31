@@ -59,12 +59,14 @@ API 실패는 문구가 아니라 error code로 나눕니다(`@/screens/auth` `m
 
 ## BFF
 
-| 경로                                    | 책임                                                                                      |
-| --------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `app/api/auth/send-signup-code`         | 인증 코드 요청 전달                                                                       |
-| `app/api/auth/verify-email-code`        | 인증 코드 확인 전달. 통과하면 인증 증명을 HttpOnly cookie로만 둠                          |
-| `app/api/auth/signup/validate-nickname` | 이메일을 인증한 브라우저의 닉네임 형식·금칙어·사용 가능 여부 확인                         |
-| `app/api/auth/signup`                   | shared `signupRequestSchema`로 body를 검증해 전달. token은 JSON에 담지 않고 cookie로만 둠 |
+| 경로                                    | 책임                                                                                                                                                        |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/api/auth/send-signup-code`         | 인증 코드 요청 전달                                                                                                                                         |
+| `app/api/auth/verify-email-code`        | 인증 코드 확인 전달. 통과하면 인증 증명을 HttpOnly cookie로만 둠                                                                                            |
+| `app/api/auth/signup/validate-nickname` | 이메일을 인증한 브라우저의 닉네임 형식·금칙어·사용 가능 여부 확인                                                                                           |
+| `app/api/auth/signup`                   | shared `signupRequestSchema`로 body를 검증해 전달. token은 JSON에 담지 않고 cookie로만 둠. 방문자의 경로 cookie가 있으면 header로 넘기고 가입이 끝나면 지움 |
+
+가입 화면을 연 것과 학교 이메일 인증은 [경로 신호](../../../../../../docs/architecture/frontend/web-observability.md#경로-신호)로 셉니다. 가입 요청을 보내기 바로 앞에서 신호를 멈추며, 신호의 결과는 화면과 가입에 닿지 않습니다.
 
 가입이 끝났거나 인증 증명이 더는 쓸모없는 답(만료·없음·이미 가입됨·베타 허용 목록 밖)이면 signup BFF가 증명 cookie를 지웁니다.
 
@@ -74,7 +76,8 @@ API 실패는 문구가 아니라 error code로 나눕니다(`@/screens/auth` `m
 - `hooks/__tests__/`: 흐름 상태, 이탈 확인과 browser history. `../../hooks/__tests__/useEmailCode.dom.test.ts`: 코드 요청·확인,
   `useEmailCode.whenFull.dom.test.ts`: 여섯째 숫자에서 한 번 확인하고 틀리면 비움.
 - 화면과 순수 규칙: [`@/screens/auth`](../../../screens/auth/README.md)의 검사 절.
-- BFF: `app/api/auth/__tests__/signup-route.test.ts`, `signup-nickname-route.test.ts`.
+- BFF: `app/api/auth/__tests__/signup-route.test.ts`, `signup-nickname-route.test.ts`, `signup-entry-source.test.ts`.
+- 경로 신호: `SignupPageClient.entry.test.tsx`.
 
 ## 기준
 

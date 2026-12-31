@@ -16,11 +16,12 @@
 | `main-routes.spec.ts`           | `/main` 다섯 목적지의 deep link·새로고침·뒤로가기, 로그아웃 뒤 닫힘                                                                                                                                                                                                                                       |
 | `auth-signup.spec.ts`           | 학교 이메일 code·필수 동의·로그인 정보·학적 정보로 가입하면 계정과 첫 session이 생김(VS-01), 다시 받은 code만 통과하고 앞 code는 틀림(VS-06)                                                                                                                                                              |
 | `auth-login.spec.ts`            | 로그인 유지의 7일 renewal cookie와 browser를 다시 연 뒤 로그인 상태(VL-10), 보호 화면은 로그인 뒤 그 화면으로·밖 주소 `next`는 도착 화면으로(VL-21)                                                                                                                                                       |
+| `entry-source.spec.ts`          | 처리방침에 행이 없으면 경로 cookie가 없음, 행이 있으면 방문·가입 화면·학교 이메일 인증을 한 번씩 세고 가입 경로가 남으며 가입 뒤 cookie가 없음, 신호가 느리다가 실패해도 가입이 끝남. 처리방침 행은 끝날 때 되돌림                                                                                        |
 | `auth-password-reset.spec.ts`   | 재설정 뒤 새 비밀번호만 로그인(VP-01), 재설정이 모든 기기 session을 끝내고 어느 기기도 로그인시키지 않음(VP-11)                                                                                                                                                                                           |
 | `auth-account-security.spec.ts` | 비밀번호 변경이 이 기기는 유지·다른 기기는 로그아웃·알림 메일(VP-16), 기기 목록에서 다른 기기 로그아웃(VL-19), 다른 기기 모두 로그아웃(VL-33)                                                                                                                                                             |
 
 `setup/main-home-auth.setup.ts`가 Home seed 사용자로 로그인한 상태를 `playwright/.auth/`에 남기고(git에 올리지 않음), 사용자
-흐름 열은 Chromium desktop·mobile project에서 돈다. 게시 journey는 그 둘이 끝난 뒤 desktop 하나에서 돈다. 새 판을 게시하면
+흐름 열은 Chromium desktop·mobile project에서 돈다. `entry-source.spec.ts`는 처리방침 행을 잠시 바꾸므로 desktop에서만 돈다. 게시 journey는 그 둘이 끝난 뒤 desktop 하나에서 돈다. 새 판을 게시하면
 `legal.spec.ts`가 보는 처리방침 판 목록과 새 판 공지가 바뀌고, 재동의가 필요한 이용약관 판은 다른 spec의 로그인을 재동의 화면으로
 보내기 때문이다. 백오피스 owner 등록 code는 run마다 하나라 게시 journey 둘은 한 파일에서 `beforeAll`로 등록한 owner를 함께 쓰고
 순서대로 retry 없이 돈다(retry는 이미 쓴 code로 다시 등록하게 된다). 재동의 회원은 판을 시행하기 전에 device context마다 하나씩

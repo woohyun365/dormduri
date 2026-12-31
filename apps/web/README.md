@@ -96,6 +96,7 @@ Playwright는 desktop/mobile Chromium smoke를 제공하고, trace/screenshot/vi
 - Playwright config/spec: `apps/web/playwright.config.ts`, `apps/web/playwright.storybook.config.ts`, `apps/web/e2e/*`, `apps/web/e2e/storybook/*`(여러 app을 잇는 흐름은 `e2e/playwright.config.ts`)
 - Storybook config/spec: `apps/web/.storybook/*`, `apps/web/tsconfig.storybook.json`, `apps/web/src/main/tabs/home/__stories__/*`, `apps/web/src/styles/tokens/__stories__/*`, `apps/web/src/screens/**/*.stories.tsx`
 - Web Vitals seam: `apps/web/src/observability/*`
+- 방문자의 경로 신호: `apps/web/src/observability/entry/*`, `apps/web/src/app/api/entry/route.ts`([규칙](../../docs/architecture/frontend/web-observability.md#경로-신호)). 새 비로그인 화면을 더하면 `entry-source.ts`의 첫 화면 목록에도 더합니다(`entry-source.test.ts`가 확인).
 
 ## Authoring rules
 
