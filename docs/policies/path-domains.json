@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-30",
-    "basis": "#1636"
+    "date": "2026-12-31",
+    "basis": "#1639"
   },
   "productRoots": [
     "apps/**",
