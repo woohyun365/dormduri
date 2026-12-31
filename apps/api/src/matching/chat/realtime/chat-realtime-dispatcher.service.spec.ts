@@ -435,11 +435,9 @@ describe('ChatRealtimeDispatcherService', () => {
       });
       try {
         await expect(dispatcher.dispatchOnce(now)).resolves.toMatchObject({ failedCount: 1 });
-        expect(prisma.chatRealtimeOutboxEvent.update).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            data: expect.objectContaining({ availableAt: new Date(now.getTime() + delayMs) }),
-          }),
-        );
+        expect(prisma.chatRealtimeOutboxEvent.update.mock.calls).toMatchObject([
+          [{ data: { availableAt: new Date(now.getTime() + delayMs) } }],
+        ]);
       } finally {
         warn.mockRestore();
       }

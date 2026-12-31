@@ -11,6 +11,7 @@ import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
 } from '#platform/background-jobs/background-job-metrics.service.js';
+import { retryDelayMs } from '#platform/background-jobs/retry-delay.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   REALTIME_DISPATCHER_CONFIG_PORT,
@@ -204,11 +205,11 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
   }
 
   private resolveRetryDelayMs(publishAttempts: number) {
-    const exponent = Math.max(0, Math.min(publishAttempts - 1, 8));
-    return Math.min(
-      this.settings.dispatcherRetryMaxMs,
-      this.settings.dispatcherRetryBaseMs * 2 ** exponent,
-    );
+    return retryDelayMs(publishAttempts, {
+      baseMs: this.settings.dispatcherRetryBaseMs,
+      maxMs: this.settings.dispatcherRetryMaxMs,
+      maxDoublings: 8,
+    });
   }
 }
 

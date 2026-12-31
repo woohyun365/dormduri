@@ -13,6 +13,7 @@ import {
   drainBackgroundJob,
   runBackgroundJobTick,
 } from '#platform/background-jobs/background-job-metrics.service.js';
+import { runWithTimeLimit } from '#platform/background-jobs/time-limit.js';
 import authConfig from '../config/auth.config.js';
 import { isLegalRevisionNoticeLive } from '#compliance/legal/queries/legal-revision-notice.query.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
@@ -316,9 +317,12 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     const record = (outcome: 'accepted' | 'failed' | 'unknown') =>
       this.metrics?.recordSendDuration(outcome, (performance.now() - startedAt) / 1_000);
     try {
-      const receipt = await withTimeout(
-        this.sendPayload(eventId, payload),
-        this.settings.mailSendTimeoutMs,
+      const receipt = await runWithTimeLimit(
+        (abortSignal) => this.sendPayload(eventId, payload, abortSignal),
+        {
+          timeoutMs: this.settings.mailSendTimeoutMs,
+          onTimeout: () => new AuthMailProviderTimeoutError(),
+        },
       );
       record('accepted');
       return receipt;
@@ -328,7 +332,15 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     }
   }
 
-  private sendPayload(eventId: string, payload: AuthMailEnvelope): Promise<EmailSendReceipt> {
+  /**
+   * A code mail is cut off at the time limit: its code no longer works then, and the member asks for a new one. The two
+   * notices are never sent again, so they get no signal and a slow one can still arrive.
+   */
+  private sendPayload(
+    eventId: string,
+    payload: AuthMailEnvelope,
+    abortSignal: AbortSignal,
+  ): Promise<EmailSendReceipt> {
     switch (payload.mailKind) {
       case 'SIGNUP_VERIFICATION':
         return this.emailSender.sendVerificationCode({
@@ -336,6 +348,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'PASSWORD_RESET_VERIFICATION':
         return this.emailSender.sendPasswordResetCode({
@@ -343,6 +356,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'PASSWORD_CHANGE_VERIFICATION':
         return this.emailSender.sendPasswordChangeCode({
@@ -350,6 +364,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'RECOVERY_EMAIL_VERIFICATION':
         return this.emailSender.sendRecoveryEmailCode({
@@ -357,6 +372,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'FIND_EMAIL_VERIFICATION':
         return this.emailSender.sendFindEmailCode({
@@ -364,6 +380,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           code: payload.code,
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
+          abortSignal,
         });
       case 'PASSWORD_CHANGED':
         return this.emailSender.sendPasswordChanged({
@@ -425,23 +442,6 @@ class AuthMailProviderTimeoutError extends Error {
   constructor() {
     super('[AuthMailDispatcher] provider acceptance timeout');
     this.name = 'AuthMailProviderTimeoutError';
-  }
-}
-
-async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
-  let timeout: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      operation,
-      new Promise<never>((_resolve, reject) => {
-        timeout = setTimeout(() => reject(new AuthMailProviderTimeoutError()), timeoutMs);
-        timeout.unref?.();
-      }),
-    ]);
-  } finally {
-    if (timeout) {
-      clearTimeout(timeout);
-    }
   }
 }
 

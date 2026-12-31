@@ -366,13 +366,9 @@ describe('NotificationOutboxDispatcherService', () => {
       });
       try {
         await expect(dispatcher.dispatchOnce()).resolves.toMatchObject({ failedCount: 1 });
-        expect(prisma.notificationOutboxEvent.update).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            data: expect.objectContaining({
-              availableAt: new Date(claimedAt.getTime() + delayMs),
-            }),
-          }),
-        );
+        expect(prisma.notificationOutboxEvent.update.mock.calls).toMatchObject([
+          [{ data: { availableAt: new Date(claimedAt.getTime() + delayMs) } }],
+        ]);
       } finally {
         warn.mockRestore();
       }

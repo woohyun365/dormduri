@@ -257,6 +257,7 @@ describe('AuthMailDispatcherService', () => {
       code: '123456',
       expiresInSeconds: 600,
       correlationId: 'mail-1',
+      abortSignal: expect.any(AbortSignal) as AbortSignal,
     });
     expect(emailSender.sendVerificationCode).not.toHaveBeenCalled();
     expect(emailSender.sendPasswordResetCode).not.toHaveBeenCalled();
@@ -282,6 +283,7 @@ describe('AuthMailDispatcherService', () => {
       code: '123456',
       expiresInSeconds: 600,
       correlationId: 'mail-1',
+      abortSignal: expect.any(AbortSignal) as AbortSignal,
     });
     expect(emailSender.sendVerificationCode).not.toHaveBeenCalled();
     expect(emailSender.sendPasswordResetCode).not.toHaveBeenCalled();
@@ -483,6 +485,83 @@ describe('AuthMailDispatcherService', () => {
       warn.mockRestore();
     }
   });
+
+  it.each([
+    ['SIGNUP_VERIFICATION', 'sendVerificationCode'],
+    ['PASSWORD_RESET_VERIFICATION', 'sendPasswordResetCode'],
+    ['PASSWORD_CHANGE_VERIFICATION', 'sendPasswordChangeCode'],
+    ['RECOVERY_EMAIL_VERIFICATION', 'sendRecoveryEmailCode'],
+    ['FIND_EMAIL_VERIFICATION', 'sendFindEmailCode'],
+  ] as const)(
+    '%s 메일은 시간이 지나면 발송을 끊고, 끊긴 오류가 아니라 TIMEOUT으로 한 번만 끝낸다',
+    async (mailKind, method) => {
+      const { service, repository, emailSender, envelopeReader } = createFixture();
+      repository.claimBatch.mockResolvedValue([{ ...event, mailKind }]);
+      envelopeReader.decrypt.mockReturnValue({
+        schemaVersion: 1,
+        mailKind,
+        email: 'student@kangwon.ac.kr',
+        code: '123456',
+        expiresInSeconds: 600,
+      });
+      const cut = vi.fn();
+      emailSender[method].mockImplementation(
+        ({ abortSignal }: { abortSignal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            abortSignal.addEventListener('abort', () => {
+              cut();
+              reject(new SesEmailSenderError('TRANSIENT'));
+            });
+          }),
+      );
+
+      await expect(service.dispatchOnce(now)).resolves.toMatchObject({ unknownCount: 1 });
+
+      expect(cut).toHaveBeenCalledOnce();
+      expect(emailSender[method]).toHaveBeenCalledOnce();
+      expect(repository.markAccepted).not.toHaveBeenCalled();
+      expect(repository.markDeliveryFailure).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({ status: 'UNKNOWN', providerErrorCategory: 'TIMEOUT' }),
+      );
+    },
+  );
+
+  it.each([
+    ['PASSWORD_CHANGED', 'sendPasswordChanged', {}],
+    [
+      'LEGAL_REVISION_NOTICE',
+      'sendLegalRevisionNotice',
+      {
+        legalVersionId: 'version-1',
+        documentKind: 'PRIVACY_POLICY',
+        appliesFrom: '2026-09-01',
+        changeSummary: '주요 변경',
+      },
+    ],
+  ] as const)(
+    '다시 보낼 길이 없는 %s 메일은 끊는 신호 없이 보내고, 기다림만 UNKNOWN으로 끝낸다',
+    async (mailKind, method, fields) => {
+      const { service, repository, emailSender, envelopeReader } = createFixture();
+      repository.claimBatch.mockResolvedValue([{ ...event, mailKind, verificationCodeId: null }]);
+      envelopeReader.decrypt.mockReturnValue({
+        schemaVersion: 1,
+        mailKind,
+        email: 'student@kangwon.ac.kr',
+        ...fields,
+      });
+      emailSender[method].mockReturnValue(new Promise(() => undefined));
+
+      await expect(service.dispatchOnce(now)).resolves.toMatchObject({ unknownCount: 1 });
+
+      expect(emailSender[method]).toHaveBeenCalledOnce();
+      expect(emailSender[method].mock.calls[0]![0]).not.toHaveProperty('abortSignal');
+      expect(repository.markDeliveryFailure).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({ status: 'UNKNOWN', providerErrorCategory: 'TIMEOUT' }),
+      );
+    },
+  );
 
   it('provider의 definitive rejection은 FAILED로 종료한다', async () => {
     const { service, repository, emailSender } = createFixture();

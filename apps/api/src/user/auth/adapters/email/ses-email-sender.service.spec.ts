@@ -136,6 +136,26 @@ describe('SesEmailSenderService', () => {
     });
   });
 
+  it.each([
+    'sendVerificationCode',
+    'sendPasswordResetCode',
+    'sendPasswordChangeCode',
+    'sendRecoveryEmailCode',
+    'sendFindEmailCode',
+  ] as const)('%s는 끊는 신호를 SES client까지 넘긴다', async (method) => {
+    const send = vi.fn<SesEmailClient['send']>().mockResolvedValue({ $metadata: {} });
+    const abortSignal = new AbortController().signal;
+
+    await new SesEmailSenderService(settings, { send })[method]({
+      email: 'student@kangwon.ac.kr',
+      code: '123456',
+      expiresInSeconds: 600,
+      abortSignal,
+    });
+
+    expect(send.mock.calls[0]?.[1]?.abortSignal).toBe(abortSignal);
+  });
+
   it('returns SES receipt and applies configuration set plus bounded outbox tags', async () => {
     const send = vi.fn<SesEmailClient['send']>().mockResolvedValue({
       MessageId: 'ses-message-id',

@@ -254,6 +254,35 @@ describe('NotificationMailDispatcherService', () => {
     });
   });
 
+  it('시간이 지나면 발송을 끊고, 다음 차례에 같은 행을 새 신호로 다시 보낸 뒤 지운다', async () => {
+    vi.useFakeTimers({ now });
+    const { dispatcher, prisma, send } = createFixture();
+    const cut = vi.fn();
+    send.mockImplementationOnce(
+      ({ abortSignal }) =>
+        new Promise((_resolve, reject) => {
+          abortSignal?.addEventListener('abort', () => {
+            cut();
+            reject(new SesEmailSenderError('TRANSIENT'));
+          });
+        }),
+    );
+
+    const first = dispatcher.dispatchOnce(now);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(first).resolves.toMatchObject({ failed: 1 });
+    expect(cut).toHaveBeenCalledOnce();
+    expect(prisma.notificationMailOutboxEvent.deleteMany).not.toHaveBeenCalled();
+    expect(JSON.stringify(logged.mock.calls)).toContain('category=TIMEOUT');
+
+    prisma.$queryRawTyped.mockResolvedValueOnce([claimedRow({ sendAttempts: 2 })]);
+    await expect(dispatcher.dispatchOnce(now)).resolves.toMatchObject({ accepted: 1 });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0]).toMatchObject({ correlationId: 'mail-1' });
+    expect(send.mock.calls[1]![0].abortSignal?.aborted).toBe(false);
+    expect(prisma.notificationMailOutboxEvent.deleteMany).toHaveBeenCalledOnce();
+  });
+
   it('한 메일의 실패가 다음 메일을 막지 않는다', async () => {
     const { dispatcher, send } = createFixture({
       claimed: [claimedRow(), claimedRow({ id: 'mail-2', notificationId: 'notification-2' })],
