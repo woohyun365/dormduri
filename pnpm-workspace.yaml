@@ -59,7 +59,7 @@ overrides:
   # regression is its real options on a Web build output under the old and new glob, rerun
   # before a new glob major. Remove the line when @storybook/react-vite declares docgen 0.9.1+
   # or the lock no longer installs the plugin.
-  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 15.0.14
+  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 15.0.17
   # @sentry/bundler-plugins 11 declares glob ^14.0.6, also in its latest release, below the same
   # fix. It calls glob() with absolute, nodir, ignore and root, escape(), and an Ignore instance
   # with its own path object, all of which glob 15 keeps. The regression is those calls on both Web
