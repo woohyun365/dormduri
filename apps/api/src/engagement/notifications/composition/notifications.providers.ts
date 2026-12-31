@@ -13,6 +13,7 @@ import { NOTIFICATION_SUBJECT_READERS } from '../application/ports/notification-
 import { NOTIFICATION_WRITER } from '../application/ports/notification-writer.port.js';
 import { CreateChatThreadNotificationCommand } from '../commands/create-chat-thread-notification.command.js';
 import { CreateNotificationCommand } from '../commands/create-notification.command.js';
+import { MarkNotificationsReadCommand } from '../commands/mark-notifications-read.command.js';
 import { NotificationEnforcementMails } from '../mail/notification-enforcement-mails.js';
 import { NotificationMailChoices } from '../mail/notification-mail-choices.js';
 import { NotificationMailDispatcherService } from '../mail/notification-mail-dispatcher.service.js';
@@ -31,6 +32,7 @@ import { NotificationRealtimePublisher } from '../realtime/notification-realtime
 export const NOTIFICATIONS_APPLICATION_PROVIDERS: Provider[] = [
   NotificationsService,
   NotificationQueryService,
+  MarkNotificationsReadCommand,
   NotificationSubjectReaders,
   {
     provide: NOTIFICATION_SUBJECT_READERS,
