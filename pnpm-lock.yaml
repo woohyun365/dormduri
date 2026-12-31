@@ -248,7 +248,7 @@ overrides:
   postcss: 8.5.35
   '@prisma/config>effect': 3.22.6
   prisma>mysql2: 3.27.0
-  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 15.0.14
+  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 15.0.17
   '@sentry/bundler-plugins>glob': 15.0.14
   '@swc/cli>minimatch': 11.0.28
   '@nestjs/cli>minimatch': 11.0.28
@@ -5912,6 +5912,10 @@ packages:
     resolution: {integrity: sha512-JkjkvDiWnQ5FkEJrS8ttopgKak3MZMshiBVQBEEiisSdiw1bcE8rGmAz/WkfLXNU9XljJwpWyqvZQIlyg5YTgw==}
     engines: {node: 20 || >=22}
 
+  glob@15.0.17:
+    resolution: {integrity: sha512-ZClFXPgIQl/n2mIs2fLmWdbzqW73zXTxz3woo0+UkRHC+eN3HqP/y52rWgDtjjXdTJr/lG8gbExvZBAQKWvLHw==}
+    engines: {node: 20 || >=22}
+
   globals@16.4.0:
     resolution: {integrity: sha512-ob/2LcVVaVGCYN+r14cnwnoDPUufjiYgSqRhiFD0Q1iI4Odora5RE8Iv1D24hAz5oMophRGkGz+yuvQmmUMnMw==}
     engines: {node: '>=18'}
@@ -9146,7 +9150,7 @@ snapshots:
 
   '@joshwooding/vite-plugin-react-docgen-typescript@0.7.0(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
-      glob: 15.0.14
+      glob: 15.0.17
       react-docgen-typescript: 2.4.0(typescript@6.0.3)
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
     optionalDependencies:
@@ -13273,6 +13277,12 @@ snapshots:
     dependencies:
       minimatch: 11.0.28
       path-scurry: 4.1.8
+
+  glob@15.0.17:
+    dependencies:
+      minimatch: 11.0.28
+      path-scurry: 4.1.8
+    optional: true
 
   globals@16.4.0: {}
 
