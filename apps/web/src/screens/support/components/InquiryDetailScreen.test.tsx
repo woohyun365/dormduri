@@ -76,7 +76,7 @@ describe('InquiryDetailScreen', () => {
     expect(screen.getByRole('heading', { level: 1, name: subject })).toBeVisible();
   });
 
-  it('drops the sent line once the inquiry moved on', () => {
+  it('drops what comes next once the inquiry moved on', () => {
     show({ ...inquiry, status: 'WAITING_USER' }, { justSent: true });
     expect(screen.queryByText(copy.next.inquiry)).toBeNull();
   });

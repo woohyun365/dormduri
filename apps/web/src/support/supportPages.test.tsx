@@ -824,7 +824,7 @@ describe("a restricted member's inquiries", () => {
     },
   );
 
-  it('shows one inquiry with the answers, and no sent line of a restricted member', async () => {
+  it('shows a restricted member one inquiry with the answers, and does not say again that it was sent', async () => {
     stubBff({ [DETAIL]: [detail()] });
     render(<InquiryDetailPageClient id="t1" justSent />);
     expect(await screen.findByText('처음 글')).toBeVisible();
