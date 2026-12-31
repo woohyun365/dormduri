@@ -86,9 +86,14 @@ const ADMIN_RETENTION_DELETE_TABLES = [
   'AdminPasswordReset',
 ];
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
-// Backoffice-owned content tables where backoffice_runtime may delete rows: notices, and where an FAQ article is shown.
+// Backoffice-owned content tables where backoffice_runtime may delete rows: notices, where an FAQ article is shown, and the
+// notes members wrote when leaving, which the owner removes one at a time (data-retention.md DR-R31).
 // The article itself stays; every other table outside the admin tables is deleted by retention_worker only.
-const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice', 'SupportFaqPlacement'];
+const BACKOFFICE_CONTENT_TABLES: readonly string[] = [
+  'GlobalNotice',
+  'SupportFaqPlacement',
+  'MemberFeedbackNote',
+];
 // Hashes of a member's request IP and browser; an operator sees neither (operator-access.md OA-R12).
 // "LegalAcceptanceRecord" names the IP hash `ipHash`, and the code request tables `requestIpKey`.
 const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'requestIpKey', 'userAgentHash'];
@@ -528,6 +533,8 @@ describe('DB role grant table', () => {
       'AccountCarryover,retention_worker,SELECT INSERT DELETE,',
       'MemberFeedbackPeriod,retention_worker,SELECT,id endsOn',
       'MemberFeedbackPeriod,retention_worker,DELETE,',
+      'MemberFeedbackNote,retention_worker,SELECT,id periodId',
+      'MemberFeedbackNote,retention_worker,DELETE,',
       'ProductMetricCount,retention_worker,SELECT DELETE,',
       'ProductMetricCohort,retention_worker,SELECT DELETE,',
       'ProductMetricPeriod,retention_worker,SELECT DELETE,',
@@ -593,7 +600,8 @@ describe('DB role grant table', () => {
     // and asks the user API for the retained rows. It takes a sanction or a content measure back by its closing columns
     // only and reads what became of a withdrawal it asked for; it never deletes a record or changes what a sanction was.
     // The member detail reads which accounts one person signed up with again and until when the link is kept, never the
-    // email hash that found it. The feedback screen reads the counts, which name no member. The product metrics screen reads
+    // email hash that found it. The feedback screen reads the counts and the notes, which name no member, and deletes one note at
+    // a time. The product metrics screen reads
     // the totals and the campus, semester and matching start of a season, never the signup source of a member; it adds
     // promotion links and ends them, and deletes none.
     expect(
@@ -613,6 +621,8 @@ describe('DB role grant table', () => {
       'AccountCarryover,backoffice_runtime,SELECT,withdrawnUserId currentUserId keepUntil',
       'MemberFeedbackPeriod,backoffice_runtime,SELECT,',
       'MemberFeedbackCount,backoffice_runtime,SELECT,',
+      'MemberFeedbackNote,backoffice_runtime,SELECT,id periodId body',
+      'MemberFeedbackNote,backoffice_runtime,DELETE,',
       'ProductMetricCount,backoffice_runtime,SELECT,',
       'ProductMetricCohort,backoffice_runtime,SELECT,',
       'ProductMetricPeriod,backoffice_runtime,SELECT,',

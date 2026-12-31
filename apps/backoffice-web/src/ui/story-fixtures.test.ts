@@ -39,6 +39,7 @@ import {
   invitationCreatedResponseSchema,
   issuedTotpSchema,
   loginPasswordResponseSchema,
+  memberFeedbackNotesResponseSchema,
   memberFeedbackResponseSchema,
   operationsOverviewResponseSchema,
   passwordResetIssuedResponseSchema,
@@ -190,6 +191,7 @@ import {
   collectingFeedback,
   firstFeedbackPeriod,
   memberFeedback,
+  memberFeedbackNotes,
   noFeedback,
 } from './__stories__/member-feedback-fixtures';
 import {
@@ -511,6 +513,7 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
       [`product metrics with ${name}`, productMetricsResponseSchema, report] as const,
   ),
   ['promotion links', promotionLinkListResponseSchema, promotionLinks],
+  ['member feedback notes', memberFeedbackNotesResponseSchema, memberFeedbackNotes],
 ];
 
 describe('story fixtures', () => {

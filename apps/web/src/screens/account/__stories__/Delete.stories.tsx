@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import '@/styles/authFont';
 import { DeleteAccountDoneScreen, DeleteAccountScreen } from '../components/DeleteAccountScreen';
@@ -15,7 +16,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '탈퇴하기(`/account/delete`). 탈퇴 뒤 돔두리가 하는 일을 이름과 설명의 줄로 상자 없이 두고(Owner 2026-12-29), 가는 선 아래에서 확인 칸을 켜고 비밀번호를 다시 받습니다. 켜기 전에는 단추가 회색이고 이유는 화면 읽기 프로그램에만 말합니다(Owner 2026-12-31). 서비스가 받지 않은 이유는 단추 바로 위의 글입니다. 시즌에 참여 중이면(409) 거기에 한 줄씩 막힌 이유와 풀리는 때를 두고 확인 칸·입력·단추를 막습니다(Owner 2026-12-09). 재동의를 기다리는 회원도 이 화면은 열 수 있습니다(AU-R156). 운영 점검용 계정은 탈퇴가 거절되면(403) 이유를 두고 확인 칸·입력·단추를 막습니다(Owner 2026-12-31). 단추를 누르면 확인 창이 뜨고 거기서 확인해야 요청이 나갑니다. 창이 뜬 동안 뒤의 단추는 회색입니다(Owner 2026-12-26). 창에서 탈퇴하는 이유를 하나 고를 수 있고, 다시 누르면 해제되며, 고르지 않아도 됩니다(Owner 2026-12-27).',
+          "탈퇴하기(`/account/delete`). 탈퇴 뒤 돔두리가 하는 일을 이름과 설명의 줄로 상자 없이 두고(Owner 2026-12-29), 가는 선 아래에서 확인 칸을 켜고 비밀번호를 다시 받습니다. 켜기 전에는 단추가 회색이고 이유는 화면 읽기 프로그램에만 말합니다(Owner 2026-12-31). 서비스가 받지 않은 이유는 단추 바로 위의 글입니다. 시즌에 참여 중이면(409) 거기에 한 줄씩 막힌 이유와 풀리는 때를 두고 확인 칸·입력·단추를 막습니다(Owner 2026-12-09). 재동의를 기다리는 회원도 이 화면은 열 수 있습니다(AU-R156). 운영 점검용 계정은 탈퇴가 거절되면(403) 이유를 두고 확인 칸·입력·단추를 막습니다(Owner 2026-12-31). 단추를 누르면 확인 창이 뜨고 거기서 확인해야 요청이 나갑니다. 창이 뜬 동안 뒤의 단추는 회색입니다(Owner 2026-12-26). 창에서 탈퇴하는 이유를 하나 고를 수 있고, 다시 누르면 해제되며, 고르지 않아도 됩니다(Owner 2026-12-27). '그 밖의 이유'를 고르면 바로 아래에 200자까지 쓰는 칸이 생기고, 쓰지 않아도 됩니다. 시행 중인 처리방침이 이 글을 적고 있지 않으면 칸이 없습니다(Owner 2026-12-31).",
       },
     },
   },
@@ -29,6 +30,7 @@ const meta = {
     onChange: fn(),
     onSubmit: fn(),
     onReasonChange: fn(),
+    onNoteChange: fn(),
     onConfirm: fn(),
     onCancel: fn(),
     unreadCount: 3,
@@ -107,6 +109,57 @@ export const ReasonChosenLight: Story = {
     password: 'sample-password',
     confirming: true,
     reason: 'HARD_TO_USE',
+    palette: 'light',
+  },
+};
+export const NoteEmpty: Story = {
+  name: '확인 창 · 그 밖의 이유',
+  args: {
+    password: 'sample-password',
+    confirming: true,
+    reason: 'OTHER',
+    note: '',
+    palette: 'light',
+  },
+};
+export const NoteWritten: Story = {
+  name: '확인 창 · 그 밖의 이유에 쓴 글',
+  args: {
+    password: 'sample-password',
+    confirming: true,
+    reason: 'OTHER',
+    note: '채팅 알림이 늦게 와서 답을 놓친 적이 많았어요. 알림을 고를 수 있으면 다시 쓸 것 같아요.',
+    palette: 'light',
+  },
+};
+export const NoteWrittenDark: Story = {
+  name: '확인 창 · 그 밖의 이유에 쓴 글 · dark',
+  args: { ...NoteWritten.args, palette: 'dark' },
+};
+export const NoteChoosing: Story = {
+  name: '확인 창 · 그 밖의 이유를 고르고 쓰기',
+  args: { password: 'sample-password', confirming: true, note: '', palette: 'light' },
+  render: function Render(args) {
+    const [reason, setReason] = useState(args.reason);
+    const [note, setNote] = useState(args.note ?? '');
+    return (
+      <DeleteAccountScreen
+        {...args}
+        reason={reason}
+        note={note}
+        onReasonChange={setReason}
+        onNoteChange={setNote}
+      />
+    );
+  },
+};
+export const NotNoted: Story = {
+  name: '확인 창 · 그 밖의 이유 · 글을 받지 않는 동안',
+  args: {
+    password: 'sample-password',
+    confirming: true,
+    reason: 'OTHER',
+    note: null,
     palette: 'light',
   },
 };

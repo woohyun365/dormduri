@@ -1,6 +1,13 @@
-import { memberFeedbackResponseSchema } from '@repo/shared/backoffice';
+import {
+  memberFeedbackNotesResponseSchema,
+  memberFeedbackResponseSchema,
+} from '@repo/shared/backoffice';
 import { describe, expect, it } from 'vitest';
-import { summarizeFeedback, type StoredFeedbackPeriod } from './feedback-periods.js';
+import {
+  notesOfShownPeriods,
+  summarizeFeedback,
+  type StoredFeedbackPeriod,
+} from './feedback-periods.js';
 
 const TODAY = '2027-04-15';
 
@@ -104,5 +111,52 @@ describe('member feedback periods (DR-R28)', () => {
         surveys: [],
       },
     );
+  });
+});
+
+describe('member feedback notes (DR-R31)', () => {
+  const FIRST = { id: '1a7c3e90-0000-4000-8000-000000000001', body: 'first' };
+  const SECOND = { id: '9b8d4fa1-0000-4000-8000-000000000002', body: 'second' };
+  const withNotes = (of: StoredFeedbackPeriod, notes = [SECOND, FIRST]) => ({ ...of, notes });
+
+  it('shows the notes of a shown period by their random ids, whatever order they were read in', () => {
+    const answer = notesOfShownPeriods([withNotes(period({ OTHER: 10 }))], TODAY);
+
+    expect(memberFeedbackNotesResponseSchema.parse(answer)).toEqual({
+      periods: [
+        {
+          survey: 'WITHDRAWAL',
+          question: 'REASON',
+          startsOn: '2027-03-01',
+          endsOn: '2027-03-31',
+          notes: [FIRST, SECOND],
+        },
+      ],
+    });
+    expect(notesOfShownPeriods([withNotes(period({ OTHER: 10 }), [FIRST, SECOND])], TODAY)).toEqual(
+      answer,
+    );
+  });
+
+  it('shows notes of exactly the periods whose counts are shown', () => {
+    const days = { startsOn: '2027-04-01', endsOn: '2027-04-30' };
+    for (const [stored, today] of [
+      [period({ OTHER: 9 }), TODAY],
+      [period({ OTHER: 40 }, days), '2027-04-30'],
+      [period({ OTHER: 40 }, days), '2027-05-01'],
+      [period({ OTHER: 10 }), TODAY],
+    ] as const) {
+      const shown = summarizeFeedback([stored], today).surveys[0]?.periods ?? [];
+      expect(
+        notesOfShownPeriods([withNotes(stored)], today).periods.map(({ startsOn }) => startsOn),
+      ).toEqual(shown.map(({ startsOn }) => startsOn));
+    }
+    expect(notesOfShownPeriods([withNotes(period({ OTHER: 9 }))], TODAY)).toEqual({ periods: [] });
+  });
+
+  it('leaves out a period without a note', () => {
+    expect(notesOfShownPeriods([withNotes(period({ OTHER: 10 }), [])], TODAY)).toEqual({
+      periods: [],
+    });
   });
 });

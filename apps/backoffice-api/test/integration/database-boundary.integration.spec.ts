@@ -197,6 +197,25 @@ describe('backoffice database boundary', () => {
     }
   });
 
+  it('lets dormduri_backoffice read and delete feedback notes, and neither write one nor see when one came in', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    for (const sql of [
+      'SELECT "id", "periodId", "body" FROM "MemberFeedbackNote" LIMIT 1',
+      'DELETE FROM "MemberFeedbackNote" WHERE "id" = \'none\'',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      'INSERT INTO "MemberFeedbackNote" ("id", "periodId", "body") VALUES (\'n\', \'p\', \'b\')',
+      'UPDATE "MemberFeedbackNote" SET "body" = "body"',
+      // The row version of PostgreSQL grows with time.
+      'SELECT xmin FROM "MemberFeedbackNote" LIMIT 1',
+      'SELECT ctid FROM "MemberFeedbackNote" LIMIT 1',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+  });
+
   it('lets dormduri_backoffice replace a nickname where it is shown, and never change what was recorded of it', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     const userId = randomUUID();

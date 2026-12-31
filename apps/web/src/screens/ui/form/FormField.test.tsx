@@ -155,4 +155,26 @@ describe('FormField', () => {
       .filter((name) => name.startsWith('min-h-'));
     expect(heights).toEqual(['min-h-36']);
   });
+
+  it('a short box says its hint and its count under it', () => {
+    render(
+      <TextAreaField
+        label="내용"
+        value="쓴 글"
+        onChange={vi.fn()}
+        short
+        hint="안내"
+        count="4/200"
+      />,
+    );
+
+    const box = screen.getByRole('textbox', { name: '내용' });
+    expect(box).toHaveClass('min-h-26');
+    expect(box).toHaveAccessibleDescription('안내 4/200');
+    const { DOCUMENT_POSITION_FOLLOWING } = Node;
+    for (const words of ['안내', '4/200'])
+      expect(box.compareDocumentPosition(screen.getByText(words))).toBe(
+        DOCUMENT_POSITION_FOLLOWING,
+      );
+  });
 });

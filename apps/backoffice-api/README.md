@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 의견 건수, 제품 분석 보고서와 홍보 링크, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 의견의 건수와 글, 제품 분석 보고서와 홍보 링크, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
 열기·보존 걸기와 풀기, 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
@@ -17,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17), 회원 의견의 기간과 건수(§18), 제품 분석 합계와 홍보 링크(§19)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17), 회원 의견의 기간·건수·글(§18), 제품 분석 합계와 홍보 링크(§19)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -62,7 +62,7 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
 | `src/user/users`                                    | 회원 찾기·상세, 코드 메일 조회, 접속 모두 끝내기, 학업 변경 기회 열기, 인증 사건 목록·집계(§11)                                                                                   |
 | `src/compliance/retention`                          | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람·보존 요청과 결정, 한 번 열기, 보존 반영과 목록, 거부·실패의 열람 기록 짝(§12)                                                          |
 | `src/engagement/faq`                                | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
-| `src/engagement/member-feedback`                    | 회원 의견의 끝난 기간별 건수와 적은 수 합치기(§18)                                                                                                                                |
+| `src/engagement/member-feedback`                    | 회원 의견의 끝난 기간별 건수와 적은 수 합치기, 직접 쓴 글 읽기와 지우기(§18)                                                                                                      |
 | `src/engagement/product-metrics`                    | 제품 분석 보고서와 홍보 링크의 목록·만들기·끝내기(§19)                                                                                                                            |
 | `src/moderation`                                    | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
 | `src/safety/reports`                                | 신고 목록·상세·검토 시작·결정, 끝난 정지 풀기와 임시조치 글 삭제 주기 작업(§15)                                                                                                   |
@@ -107,7 +107,7 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
   DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
   `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
 - 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ(§13) 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의·
-  회원 운영, 운영 요약과 회원 의견 보기)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
+  회원 운영, 운영 요약과 회원 의견의 건수 보기)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
   `admin:user:*`·`admin:moderation:*`·`admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
 - 회원 개인정보(`column-classes.csv`의 content 열과 회원 메일·닉네임)를 응답에 담는 route는 `TargetViewAudit.open`(`src/operator/audit/target-view-audit.ts`) 안에서
@@ -579,10 +579,14 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 
 ## 18. 회원 의견
 
-무엇을 세고 얼마나 두는지의 원본은 [data-retention.md](../../docs/policies/data-retention.md) `DR-R28`이고, 답을 세는 일과 기간을 정하는 일은 사용자 API가 한다. 이 API(`src/engagement/member-feedback`)는
-건수를 읽어 보이기만 한다. 화면은 [백오피스 Web §18](../backoffice-web/README.md#18-회원-의견)이다.
+무엇을 세고 얼마나 두는지의 원본은 [data-retention.md](../../docs/policies/data-retention.md) `DR-R28`·`DR-R31`이고, 답을 세고 글을 두고 기간을 정하는 일은 사용자 API가 한다. 이 API(`src/engagement/member-feedback`)는
+건수를 읽어 보이고, 직접 쓴 글은 소유자에게 보이고 한 건씩 지운다. 화면은 [백오피스 Web §18](../backoffice-web/README.md#18-회원-의견)이다.
 
-- 권한: `GET /member-feedback` 하나이고 `admin:feedback:read`다(owner와 `SUPPORT_OPERATOR`). 회원을 가리키는 값이 없어 열람 감사가 없다.
+- 건수: `GET /member-feedback`(`admin:feedback:read`, owner와 `SUPPORT_OPERATOR`). 글이 있는지도 담지 않는다.
+- 글: `GET /member-feedback/notes`와 `POST /member-feedback/notes/:noteId/delete`(`admin:feedback:note-review`, owner만, `OA-R9`). 건수가 보이는 기간의 글만 주고, 늘어놓는 차례는 무작위
+  id의 차례다. 지우기는 글과 감사 행 `MEMBER_FEEDBACK_NOTE_DELETE`를 transaction 하나에서 쓰고, metadata는 그 글의 기간뿐이다. 이미 없는 글은 `not_found`이고 감사가 남지 않는다.
+- 글 목록에는 쪽 나누기와 상한이 없다. 탈퇴하면서 그 이유를 고르고 글까지 쓴 것만 200자 안에서 1년 동안 두므로 수가 적고, 소유자가 한 기간의 글을 모두 훑어 지울 것을 찾는다.
+- 둘 다 회원을 가리키는 값이 없어 열람 감사가 없다(`OA-R12`). 글은 log에 담지 않는다.
 - 순수 함수 `summarizeFeedback`(`feedback-periods.ts`)만 저장된 건수를 응답으로 바꾼다. 규칙은 설문과 무관하고, 기준 수는 계약(`@repo/shared/backoffice`)의 상수다.
   - 한국 날짜로 마지막 날이 지난 기간만 보인다. 합이 10건 미만이거나 아직 끝나지 않은 기간에 답이 있으면 수 없이 `collecting`만 켠다.
   - 5건 미만인 보기는 `smallChoicesTotal` 하나로 합친다. 그 합도 5건 미만이면 남은 보기 가운데 가장 적은 것을 더 넣는다.

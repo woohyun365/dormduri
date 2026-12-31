@@ -67,13 +67,17 @@ export function useAccountRejoinFixture(schemaPrefix: string) {
 
     async withdraw(
       userId: string,
-      input: { email?: string; reason?: AccountDeletionReason } = {},
+      input: { email?: string; reason?: AccountDeletionReason; note?: string } = {},
     ): Promise<Date> {
       const token = await accessToken(userId, input.email ?? emailOf(userId));
       const response = await request(auth.server())
         .post('/api/users/me/delete')
         .set('Authorization', `Bearer ${token}`)
-        .send({ password: SIGNUP_PASSWORD, ...(input.reason ? { reason: input.reason } : {}) })
+        .send({
+          password: SIGNUP_PASSWORD,
+          ...(input.reason ? { reason: input.reason } : {}),
+          ...(input.note === undefined ? {} : { note: input.note }),
+        })
         .expect(201);
       return new Date((response.body as { deletedAt: string }).deletedAt);
     },

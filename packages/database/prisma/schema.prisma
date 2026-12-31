@@ -1534,6 +1534,7 @@ model MemberFeedbackPeriod {
   /// Moves to a later month while the period has too few answers to be shown.
   endsOn   DateTime              @db.Date
   counts   MemberFeedbackCount[]
+  notes    MemberFeedbackNote[]
 
   @@unique([survey, question, startsOn])
   @@index([endsOn, id])
@@ -1546,6 +1547,17 @@ model MemberFeedbackCount {
   period   MemberFeedbackPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
 
   @@id([periodId, choice])
+}
+
+/// What a member wrote with an answer, with nothing but its period (docs/policies/data-retention.md DR-R31): no member, no
+/// time and no order. The id is a random UUID (version 4) because one that grows with time would tell when a row came in.
+model MemberFeedbackNote {
+  id       String               @id @default(uuid(4))
+  periodId String
+  body     String               @db.VarChar(200)
+  period   MemberFeedbackPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+
+  @@index([periodId])
 }
 
 /// Sums of the product metrics, one row per split value of a day or a week in Korea time
@@ -2931,6 +2943,7 @@ enum AdminAuditAction {
   APPEAL_RECORD
   PROMOTION_LINK_CREATE
   PROMOTION_LINK_END
+  MEMBER_FEEDBACK_NOTE_DELETE
 }
 
 enum AdminAuditTargetType {

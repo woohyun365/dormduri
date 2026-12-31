@@ -57,6 +57,12 @@ const PRODUCT_PERMISSIONS: readonly BackofficePermission[] = [
 ];
 
 /**
+ * What members wrote in a survey, read and deleted. It names no member unless the member did, so only the owner holds it
+ * (OA-R9).
+ */
+const FEEDBACK_NOTE_PERMISSIONS: readonly BackofficePermission[] = ['admin:feedback:note-review'];
+
+/**
  * Role bundles. The owner role also holds both legal permissions and every operation permission. The content role
  * holds no permission that opens member personal data (inquiries, reports, appeals, members, the operations summary). Only the
  * retention officer holds the restricted permissions; the owner decides its requests and never opens retained data (OA-R11).
@@ -74,6 +80,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePer
     'admin:legal:approve',
     'admin:retention:approve',
     ...PRODUCT_PERMISSIONS,
+    ...FEEDBACK_NOTE_PERMISSIONS,
     ...CONTENT_PERMISSIONS,
     ...SUPPORT_PERMISSIONS,
   ],

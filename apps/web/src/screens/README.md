@@ -135,7 +135,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 단추에 딸린 안내: 누르기 전에 알아야 하는 권리나 기한은 숨기지 않고 `Info` 그림과 글 한 짝으로 둡니다. 한 줄에 들어가는 폭(`sm`)부터는 단추 옆, 휴대전화는 단추 아래입니다(이의 신청의 `appealWay`와 `AppealKnown`, Owner 2026-12-29).
 - 입력 칸: 회원 화면의 form은 `FormField`의 `look="tall"`(선 없는 회색 칸)입니다. 선은 초점과 오류에만 있습니다([token](../styles/tokens/README.md)). 값 하나를 바꾸는
   화면(`field`)과 한 화면에 한 가지를 묻는 인증 화면(로그인·가입·찾기)의 칸은 큰 글자와 밑줄 하나로 된 `look="line"`이고, 높이는 어느 화면에서나 54px, `md`부터 60px입니다(Owner 2026-12-30).
-  여러 줄 칸은 `TextAreaField`이고(모양은 회색 칸 하나) 쓴 만큼 늘며 크기를 끄는 손잡이가 없습니다. 쓴 글자 수는 이름 줄 끝의 `count`입니다. 몇 가지 가운데 하나를 고르는 칸은 `ChoiceGroup`의 `look="chips"`입니다. 고른 것만 브랜드 색이고
+  여러 줄 칸은 `TextAreaField`이고(모양은 회색 칸 하나) 쓴 만큼 늘며 크기를 끄는 손잡이가 없습니다. 쓴 글자 수는 이름 줄 끝의 `count`입니다. 다른 선택 옆에 짧게 쓰는 칸은 낮은 `short`이고, 안내와 글자 수가 칸 아래 양쪽에 있습니다. 몇 가지 가운데 하나를 고르는 칸은 `ChoiceGroup`의 `look="chips"`입니다. 고른 것만 브랜드 색이고
   검은 바탕을 쓰지 않습니다(Owner 2026-12-28).
 - 단추: 할 일 하나는 `tallPrimaryButton`, 지우는 일은 `tallDangerButton`, 그 밖은 `tallQuietButton`입니다(`@/screens/ui/controls`). 큰 단추의 모서리는 어느 화면에서나 `rounded-action`입니다(Owner 2026-12-30). 휴대전화에서 값 하나를 바꾸는 화면의 단추는
   `BottomAction`이 화면 아래에 둡니다.

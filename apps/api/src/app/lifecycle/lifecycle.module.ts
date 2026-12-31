@@ -13,7 +13,10 @@ import { BookmarkModule } from '#matching/bookmarks/bookmark.module.js';
 import { ChatModule } from '#matching/chat/chat.module.js';
 import { LegalModule } from '#compliance/legal/legal.module.js';
 import { MatchesModule } from '#matching/matches/matches.module.js';
-import { memberFeedbackDisposalTask } from '#engagement/member-feedback/retention/member-feedback-disposal.task.js';
+import {
+  memberFeedbackDisposalTask,
+  memberFeedbackNoteDisposalTask,
+} from '#engagement/member-feedback/retention/member-feedback-disposal.task.js';
 import { ProductMetricsModule } from '#engagement/product-metrics/product-metrics.module.js';
 import { PRODUCT_METRICS_DISPOSAL_TASKS } from '#engagement/product-metrics/retention/product-metrics-disposal.tasks.js';
 import { userNotificationDisposalTask } from '#engagement/notifications/retention/user-notification-disposal.task.js';
@@ -158,6 +161,7 @@ const RETENTION_REQUEST_TASKS = Symbol('RETENTION_REQUEST_TASKS');
           userBlockDisposalTask,
           userNotificationDisposalTask,
           memberFeedbackDisposalTask,
+          memberFeedbackNoteDisposalTask,
           ...PRODUCT_METRICS_DISPOSAL_TASKS,
           // Last: an account row goes once the records above it that name the member are gone.
           userAccountDisposalTask,

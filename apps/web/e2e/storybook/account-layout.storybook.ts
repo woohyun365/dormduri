@@ -174,6 +174,31 @@ for (const viewport of [
   });
 }
 
+// The field under the last reason (Owner 2026-12-31): it comes into view as the reason is chosen, with what it says under
+// it, and the answers stay on the screen.
+for (const viewport of [
+  { width: 390, height: 664 },
+  { width: 360, height: 560 },
+  { width: 667, height: 331 },
+]) {
+  test(`the field for the last reason is on the screen once it is chosen at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/iframe.html?id=account-page-delete--note-choosing&viewMode=story');
+    const dialog = page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
+    await dialog.getByRole('radio', { name: deleteCopy.reason.options.OTHER }).check();
+    const field = dialog.getByRole('textbox', { name: deleteCopy.note.label });
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByText(deleteCopy.note.hint)).toBeInViewport({ ratio: 1 });
+    for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit])
+      await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    await field.fill('직접 쓴 글\n'.repeat(20).trim());
+    for (const name of [deleteCopy.confirm.cancel, deleteCopy.confirm.submit])
+      await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  });
+}
+
 // A phone on its side: the reasons stand two by two and the answers side by side, so four reasons are read without
 // scrolling and the rest are reached under them (Owner 2026-12-27). The smallest phones keep both answers under the
 // browser's bars too, with a row of reasons above them (all but its last line at 232).

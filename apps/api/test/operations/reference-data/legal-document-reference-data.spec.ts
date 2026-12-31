@@ -70,7 +70,9 @@ const PRIVACY_THIRD_REVISION_DRAFT_FILE = 'privacy-policy-third-revision.draft.j
 const PRIVACY_FOURTH_REVISION_DRAFT_FILE = 'privacy-policy-fourth-revision.draft.json';
 const PRIVACY_FIFTH_REVISION_DRAFT_FILE = 'privacy-policy-fifth-revision.draft.json';
 const PRIVACY_SIXTH_REVISION_DRAFT_FILE = 'privacy-policy-sixth-revision.draft.json';
-// The terms of service revision that adds the steps of a restriction and the appeal procedure (Article 8-2, #1489).
+const PRIVACY_SEVENTH_REVISION_DRAFT_FILE = 'privacy-policy-seventh-revision.draft.json';
+// The terms of service revision that adds the steps of a restriction and the appeal procedure (Article 8-2, #1489) and
+// the advertising article (Article 10-2, #1658).
 const TERMS_SECOND_REVISION_DRAFT_FILE = 'terms-of-service-second-revision.draft.json';
 
 function readDraftFile(file: string): Record<string, unknown> {
@@ -220,6 +222,7 @@ describe('legal document reference seed data', () => {
       'privacy-policy-fourth-revision.draft.json',
       'privacy-policy-historical-2026-06-22.json',
       'privacy-policy-second-revision.draft.json',
+      'privacy-policy-seventh-revision.draft.json',
       'privacy-policy-sixth-revision.draft.json',
       'privacy-policy-third-revision.draft.json',
       'terms-of-service-first-revision.draft.json',
@@ -242,6 +245,7 @@ describe('legal document reference seed data', () => {
         PRIVACY_FOURTH_REVISION_DRAFT_FILE,
         PRIVACY_FIFTH_REVISION_DRAFT_FILE,
         PRIVACY_SIXTH_REVISION_DRAFT_FILE,
+        PRIVACY_SEVENTH_REVISION_DRAFT_FILE,
         TERMS_SECOND_REVISION_DRAFT_FILE,
         'version-seed-rows.json',
       ].sort(),
@@ -979,6 +983,54 @@ describe('legal document reference seed data', () => {
     );
   });
 
+  it('처리방침 일곱째 개정 초안은 여섯째 개정 초안에 탈퇴할 때 직접 쓴 글의 목적·항목·보유기간 세 줄만 더한 글이다', () => {
+    const sixth = readDraftFile(PRIVACY_SIXTH_REVISION_DRAFT_FILE);
+    const seventh = readDraftFile(PRIVACY_SEVENTH_REVISION_DRAFT_FILE);
+
+    expect(requireSharedSchema('legalDocumentDraftImportSchema').safeParse(seventh).success).toBe(
+      true,
+    );
+    const expected = structuredClone(sixth.sections) as Array<{
+      caption?: string;
+      items?: string[];
+      rows?: string[][];
+    }>;
+    const addAfter = (list: unknown[] | undefined, at: number | undefined, added: unknown) => {
+      if (list === undefined || at === undefined || at < 0) throw new Error('no place to add to');
+      list.splice(at + 1, 0, added);
+    };
+    const purposes = expected[1]?.items;
+    addAfter(
+      purposes,
+      purposes?.indexOf('탈퇴할 때 고른 이유의 건수로 서비스 개선점 확인'),
+      '탈퇴할 때 직접 쓴 글로 서비스 개선점 확인',
+    );
+    for (const [caption, text] of [
+      [
+        '처리하는 개인정보 항목',
+        "탈퇴할 때 '그 밖의 이유'를 고른 회원이 쓴 글(200자까지)과 그 글을 받은 기간. 누가 언제 썼는지는 남기지 않음",
+      ],
+      ['주요 보유기간과 파기 기준', '글을 모은 기간이 끝난 뒤 1년 보관 후 삭제'],
+    ]) {
+      const rows = expected.find((section) => section.caption === caption)?.rows;
+      addAfter(
+        rows,
+        rows?.findIndex(([name]) => name === '탈퇴 이유(선택)'),
+        ['탈퇴할 때 직접 쓴 글(선택)', text],
+      );
+    }
+    // The whole draft, so nothing else of the sixth moves. A published summary is final (LB-R6).
+    expect(seventh).toEqual({
+      ...sixth,
+      sections: expected,
+      noticeClass: 'SIGNIFICANT',
+      consentRequired: false,
+      proposedEffectiveDate: '2027-01-15',
+      changeSummary:
+        "주요 변경: 탈퇴할 때 '그 밖의 이유'를 고른 회원이 쓴 글(선택)을 처리하는 항목에 더하고, 서비스 개선점을 확인하는 데 쓴다고 적었습니다. 글은 받은 기간만 함께 남기고 누가 언제 썼는지는 남기지 않으며, 글을 모은 기간이 끝난 뒤 1년까지 보관하고 삭제한다는 내용을 더했습니다. 글은 이 처리방침이 시행되고 이 기능을 연 뒤부터 받습니다.",
+    });
+  });
+
   it('약관 첫 개정 초안은 시행 중 약관에서 제11조만 LB-R10·LB-R11 기준으로 바꾼 일반 고지 초안이다', () => {
     const draft = readFirstRevisionDraft('TERMS_OF_SERVICE');
     const importSchema = requireSharedSchema('legalDocumentDraftImportSchema');
@@ -1024,7 +1076,7 @@ describe('legal document reference seed data', () => {
     expect(articleText).not.toContain('요청할 수 있습니다');
   });
 
-  it('약관 둘째 개정 초안은 첫 개정에서 제8조의 이의 항목을 고치고 제8조의2를 더한 중대 고지·재동의 초안이다', () => {
+  it('약관 둘째 개정 초안은 첫 개정에서 제8조의 이의 항목을 고치고 제8조의2와 제10조의2를 더한 중대 고지·재동의 초안이다', () => {
     type Section = { type: string; text?: string; items?: string[] };
     const first = readFirstRevisionDraft('TERMS_OF_SERVICE');
     const second = readDraftFile(TERMS_SECOND_REVISION_DRAFT_FILE);
@@ -1050,7 +1102,10 @@ describe('legal document reference seed data', () => {
       ({ text }) => text === '제8조의2(이용 제한과 이의 신청)',
     );
     expect(secondSections[added - 2]?.text).toBe('제8조(신고, 차단 및 운영 조치)');
-    const kept = secondSections.filter((_, index) => index !== added && index !== added + 1);
+    const advertising = secondSections.findIndex(({ text }) => text === '제10조의2(광고)');
+    expect(secondSections[advertising - 2]?.text).toBe('제10조(서비스 변경, 중단 및 책임 제한)');
+    const additions = [added, added + 1, advertising, advertising + 1];
+    const kept = secondSections.filter((_, index) => !additions.includes(index));
     expect(kept).toHaveLength(firstSections.length);
     const changed = kept.flatMap((section, index) =>
       isDeepStrictEqual(section, firstSections[index]) ? [] : [index],
@@ -1063,7 +1118,20 @@ describe('legal document reference seed data', () => {
     ]);
 
     const article = secondSections[added + 1]?.items ?? [];
-    expect(article).toHaveLength(6);
+    expect(article).toHaveLength(7);
+    expect(article[6]).toBe(
+      '탈퇴한 뒤 같은 이메일로 다시 가입하면 앞 계정의 이용 제한 이력, 다른 회원이 건 차단, 끝나지 않은 시즌의 참여 철회가 새 계정에 이어집니다. 이어진 이용 제한 이력은 다음 이용 제한의 단계를 정할 때 함께 셉니다.',
+    );
+    expect(secondSections[advertising + 1]?.items).toEqual([
+      '운영자는 서비스를 운영하는 데 필요한 비용을 마련하기 위해 서비스 화면에 광고를 실을 수 있습니다. 광고에는 광고임을 알 수 있게 표시합니다.',
+      '광고를 보이는 데 쓰는 쿠키와 개인정보의 처리는 개인정보 처리방침에 적습니다. 동의가 필요한 것은 따로 동의를 받으며, 동의하지 않아도 서비스를 이용할 수 있습니다.',
+      '회원이 광고를 보고 다른 사업자의 상품이나 서비스를 이용하는 것은 회원과 그 사업자 사이의 거래입니다. 다만 운영자의 고의나 과실로 생긴 손해에 대한 책임은 줄어들지 않습니다.',
+      '광고를 이메일이나 알림으로 보내려면 법령에 따라 미리 따로 동의를 받습니다.',
+    ]);
+    // A published summary is final (LB-R6), so all of it is pinned.
+    expect(second.changeSummary).toBe(
+      '주요 변경: 제8조의2를 더해 이용 제한의 단계와 알리는 방법, 정지된 회원이 이용할 수 있는 기능, 이의 신청 횟수와 결과 기한, 탈퇴 뒤 재가입 제한과 다시 가입한 계정에 이어지는 기록을 적었습니다. 서비스 화면에 광고를 실을 수 있다는 조항(제10조의2)을 더했습니다.',
+    );
     expect(article.join('\n')).toContain('조치마다 한 번 이의를 신청할 수 있습니다');
     expect(article.join('\n')).toContain('7일 안에 다시 검토한 결과를 알리며');
     expect(flattenText(second).join('\n')).not.toMatch(
