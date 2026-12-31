@@ -55,6 +55,8 @@ const RETENTION_SWEEP_TASKS = [
   'content-measure',
   'user-block',
   'user-notification',
+  'product-metrics',
+  'signup-attributions',
   'user-account',
 ] as const;
 

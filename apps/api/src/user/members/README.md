@@ -15,6 +15,9 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   select와 `toMemberBasics`·`isWithdrawnMember`·`memberWithdrawnAt`, 누가 했는지 보여 주는 기능(알림의 보낸 사람)이 쓰는 표시 이름 select
   (`memberDisplayNameRelationSelect`)와 `toMemberDisplayName`(탈퇴했거나 계정이 지워진 회원은 탈퇴 표시). 탈퇴 transaction이 기본 정보 행을 지우므로 탈퇴한 회원도 찾는
   읽기는 성별·캠퍼스를 시즌 참여 snapshot(`campusCodeSnapshot`·`genderSnapshot`)으로 맞추고, `toMemberBasics`는 탈퇴 판정 뒤에 부른다.
+- `activity/member-activity.query.ts`: 제품 분석이 세는 회원을 읽는 함수. 한 기간에 접속한 회원(`findSeenMembers`), 가입한 회원(`findSignedUpMembers`),
+  탈퇴한 회원 수(`countWithdrawnMembers`)와, 세지 않는 계정의 id(`findUncountedAccountIds`)를 낸다. 합성 계정과 통계에서 뺀 회원은 모두
+  빠진다. 어떤 인증 사건을 접속으로 보는지는 `activity/member-activity.policy.ts`가 사건 종류마다 정하고, 새 종류를 더하면 정할 때까지 compile되지 않는다.
 - `current-user/current-user-view.ts`(service)·`current-user/current-user-view.module.ts`(Nest module): 현재 사용자 read model(profiles)
   재수출. service만 쓰는 파일이 module graph를 불러오지 않도록 둘로 나눈다.
 - 다른 회원의 공개 프로필은 여기 없다. matching의 [public-profiles](../../matching/public-profiles/README.md)가 소유한다.
@@ -35,6 +38,7 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
 - 기능 domain이 relation으로 고르거나 거르는 회원 열과 '활성 회원' 조건: `relations/member-relation.fragments.ts`.
 - 기능 domain이 읽는 회원 문맥 field나 목록 조건: `context/member-context.reader.ts`. 계정 module 안 읽기(`user/accounts/records/account-records.reader.ts`)와
   같은 field면 그 port를 재사용한다.
+- 제품 분석이 세는 회원과 접속의 뜻: `activity/`.
 - 재수출 surface: `current-user/`의 재수출 파일.
 
 ## Useful verification

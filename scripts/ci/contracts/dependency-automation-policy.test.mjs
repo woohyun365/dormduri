@@ -36,6 +36,7 @@ function collectDependencyDeclarations() {
     'packages/safety/util/package.json',
     'packages/moderation/util/package.json',
     'packages/notifications/contract/package.json',
+    'packages/product-metrics/contract/package.json',
     'packages/shared/package.json',
     'packages/eslint-config/package.json',
     'packages/tsconfig/package.json',

@@ -15,6 +15,10 @@ import { AccountDeletionPortsModule } from '../ports/account-deletion-ports.modu
 import { AccountDeletionReasonRegistry } from '../ports/account-deletion-reason.port.js';
 import { AccountDeletionSeasonRegistry } from '../ports/account-deletion-season.port.js';
 import {
+  SignupSourceEraseRegistry,
+  SignupSourceRecordRegistry,
+} from '../ports/signup-source.port.js';
+import {
   ACCOUNT_DELETION_HOLD_SOURCES_QUERY_PROVIDER,
   AccountDeletionHoldSourcesQuery,
 } from './account-deletion-hold-sources.query.js';
@@ -31,6 +35,8 @@ const OTHER_PORTS: readonly Type[] = [
   SafetyCarryoverSourceRegistry,
   SeasonCarryoverSourceRegistry,
   AccountDeletionReasonRegistry,
+  SignupSourceRecordRegistry,
+  SignupSourceEraseRegistry,
 ];
 const PORTS: readonly Type[] = [...ACCOUNT_DELETION_HOLD_SOURCES, ...OTHER_PORTS];
 

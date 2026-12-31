@@ -69,6 +69,7 @@ const trackedPrometheusQueryMetricFamilies = [
   'api_chat_realtime_rejections_total',
   'api_db_table_dead_tuple_ratio',
   'api_db_table_dead_tuples',
+  'api_entry_signal_total',
   'api_exceptions_total',
   'api_health_readiness_total',
   'api_http_request_duration_seconds_bucket',
@@ -89,6 +90,7 @@ const trackedPrometheusQueryMetricFamilies = [
   'api_retention_sweep_duration_seconds_bucket',
   'api_retention_task_disposed_total',
   'api_retention_task_overdue_seconds',
+  'api_signup_source_total',
   'process_resident_memory_bytes',
   'process_start_time_seconds',
 ] as const;

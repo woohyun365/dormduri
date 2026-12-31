@@ -505,6 +505,16 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     rationale: '회원 의견 건수는 같은 기간에 겹쳐 온 답을 기간 하나에 빠짐없이 더한다.',
   }),
   entry({
+    path: 'src/engagement/product-metrics/closing/close-product-metric-periods.command.ts',
+    owner: 'engagement/product-metrics/closing',
+    coverageClass: 'concurrency-race',
+    coverageRefs: [
+      'test/integration/engagement/product-metrics/close-product-metric-periods.integration.spec.ts',
+    ],
+    rationale:
+      '끝난 하루나 한 주의 합계는 기간 행과 함께 쓰고, 겹쳐 돈 실행은 기간 행에서 기다린 뒤 아무것도 쓰지 않는다.',
+  }),
+  entry({
     path: 'src/user/account-lifecycle/account-deletion/request-account-deletion.command.ts',
     owner: 'user/account-lifecycle/account-deletion',
     coverageClass: 'side-effect-rollback',
