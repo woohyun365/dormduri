@@ -304,7 +304,7 @@
     {
       "id": 8,
       "title": "방문 신호를 셌는지",
-      "description": "로그인하지 않은 browser의 신호를 셌는지(counted), 처리방침이 세도록 정하지 않은 때인지(not_counting), 실패했는지(failed). 무엇을 셌는지는 백오피스에서 본다.",
+      "description": "로그인하지 않은 browser의 신호를 셌는지(counted), 처리방침이 세도록 정하지 않은 때인지(not_counting), 형식이 틀려 거절했는지(refused), 너무 잦아 받지 않았는지(limited), 실패했는지(failed). 무엇을 셌는지는 백오피스에서 본다.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
