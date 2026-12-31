@@ -1,10 +1,17 @@
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Writes the one notice file of the open source packages in the browser's files. It runs right after `next build`:
-// the build's browser source maps name every module that went out, so a package that only the server uses is not in
-// the file. A license text stands once, under the names and copyright lines of the packages that share it.
+// the build's browser source maps name every module and stylesheet that went out, so a package that only the server
+// uses is not in the file. A license text stands once, under the names and copyright lines of the packages that share it.
 //
 // The fonts and the old browsers' polyfill are not in it: their files carry their own copyright and license lines.
 // The source maps are only read here. Unless the build is one that keeps them for the error tracker
@@ -40,14 +47,41 @@ export function packageDirectory(source) {
   return copied ? `${directory}/dist/compiled/${copied[1]}` : directory;
 }
 
+/**
+ * The packages a stylesheet of the workspace takes in with `@import`. A source map names only the stylesheet that
+ * imports, though the package's rules go out with it.
+ */
+function importedPackages(source, root) {
+  const stylesheet = /\[project\]\/(.+\.css)$/.exec(source)?.[1];
+  if (!stylesheet || stylesheet.includes('node_modules/')) return [];
+  const within = path.dirname(stylesheet);
+  const imports = readFileSync(path.join(root, stylesheet), 'utf8').matchAll(
+    /@import\s+(?:url\()?["']([^"']+)["']/g,
+  );
+  return [...imports].flatMap(([, target]) => {
+    if (/^(?:https?:)?\/\//.test(target)) return [];
+    if (target.startsWith('.')) {
+      return importedPackages(`[project]/${path.join(within, target)}`, root);
+    }
+    const name = /^(?:@[^/]+\/)?[^/]+/.exec(target)[0];
+    for (let at = within; ; at = path.dirname(at)) {
+      const installed = path.join(root, at, 'node_modules', name);
+      if (existsSync(installed)) {
+        return [path.relative(realpathSync(root), realpathSync(installed))];
+      }
+      if (at === '.') throw new Error(`stylesheet가 가져오는 package가 없습니다: ${name}`);
+    }
+  });
+}
+
 /** Every package in the browser's files: `{ name, directory }` in a fixed order. */
-export function browserPackages(staticRoot) {
+export function browserPackages(staticRoot, root) {
   const maps = filesOf(staticRoot, '.map');
   if (maps.length === 0) throw new Error(`browser source map이 없습니다: ${staticRoot}`);
   const directories = new Set(
     maps
       .flatMap((file) => sourcesOf(JSON.parse(readFileSync(file, 'utf8'))))
-      .map(packageDirectory)
+      .flatMap((source) => [packageDirectory(source), ...importedPackages(source, root)])
       .filter((directory) => directory !== null),
   );
   return [...directories]
@@ -137,7 +171,7 @@ export function writeOpenSourceLicenses({
   root = workspaceRoot,
   keepSourceMaps,
 }) {
-  const packages = browserPackages(staticRoot);
+  const packages = browserPackages(staticRoot, root);
   const target = path.join(staticRoot, noticeFile);
   writeFileSync(target, renderNotice(packages.map((entry) => readLicense(entry, root))));
   if (!keepSourceMaps) dropSourceMaps(staticRoot);

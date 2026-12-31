@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { heroAsk, pairSheets } from '@/screens/landing/model/landingCopy';
 import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy';
 import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 
@@ -174,5 +175,59 @@ test.describe('Landing steps', () => {
       })),
     );
     expect(seen.together).toBe(0);
+  });
+
+  test('brings the step a question of the first screen goes to, alone and with the focus', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
+    await expect(page.locator('[data-film-step]')).toHaveCount(3);
+    // The box types one question after another; the third is the first that a step answers.
+    const box = page.getByRole('button', { name: heroAsk.items[2].question });
+    // A jump of the clock is one letter typed or taken away.
+    for (let letter = 0; letter < 150 && (await box.count()) === 0; letter += 1) {
+      await page.clock.fastForward(1800);
+    }
+    await box.focus();
+    await page.keyboard.press('Enter');
+
+    const step = page.locator('[data-film-step]').first();
+    await expect(step).toBeFocused();
+    await expect(step).toHaveAttribute('data-film-step', 'here');
+    await expect(step.locator('.film-words')).toHaveCSS('opacity', '1');
+    await expect(step.locator('.film-words')).toBeInViewport({ ratio: 1 });
+    for (const other of [1, 2]) {
+      const words = page.locator('[data-film-step]').nth(other).locator('.film-words');
+      await expect(words).toHaveCSS('opacity', '0');
+    }
+  });
+
+  test('leaves the cards apart where the keyboard finds their button, at any window height', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 760 });
+    await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
+    const part = page.locator('[data-film="items"]');
+    await expect(part.getByRole('button', { name: pairSheets.join })).toBeAttached();
+
+    // The page stops at whole pixels, so the place is a hair before or past its share of the stage.
+    for (const height of [760, 766, 775]) {
+      await page.setViewportSize({ width: 1280, height });
+      const at = await part.evaluate(async (element) => {
+        const button = element.querySelector('button')!;
+        const stage = element.querySelector('[data-film-stage]')!;
+        const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+        button.blur();
+        const top = element.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: top - 100, behavior: 'instant' });
+        await sleep(600);
+        button.focus();
+        await sleep(600);
+        return -element.getBoundingClientRect().top / (element.clientHeight - stage.clientHeight);
+      });
+      expect(at).toBeCloseTo(0.6, 2);
+      await expect(part.locator('[data-film-stage] button').first()).toHaveText(pairSheets.join);
+    }
   });
 });

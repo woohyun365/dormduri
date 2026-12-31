@@ -239,8 +239,9 @@ export function StatementFields({
   useFilmWatch(({ run }) => {
     const at = run('items');
     // All the way or not at all: between the two the names of one sheet lie on those of the other, and there
-    // the scroll may stop.
-    if (at !== null && !moved) setOverlap(at > 0.6 ? 1 : 0);
+    // the scroll may stop. Past the place where the keyboard finds the button (0.6, film/landingFilm.ts): the
+    // cards are still apart there, and the button does what its name said.
+    if (at !== null && !moved) setOverlap(at > 0.66 ? 1 : 0);
   });
 
   const met = overlap >= 1;

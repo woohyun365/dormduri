@@ -257,8 +257,9 @@ describe('the landing film', () => {
         .style.getPropertyValue('--overlap');
     };
     expect(await at(0.5)).toBe('0');
-    expect(await at(0.59)).toBe('0');
-    expect(await at(0.62)).toBe('1');
+    // Where the keyboard finds the button, a pixel more or less.
+    expect(await at(0.605)).toBe('0');
+    expect(await at(0.67)).toBe('1');
     expect(within(part('items')).getByRole('button', { name: pairSheets.part })).toBeVisible();
     expect(await at(0.5)).toBe('0');
   });

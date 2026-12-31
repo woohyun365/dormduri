@@ -3,7 +3,7 @@ export type PackageLicense = { name: string; copyright: string; text: string };
 
 export const noticeFile: string;
 export function packageDirectory(source: string): string | null;
-export function browserPackages(staticRoot: string): BrowserPackage[];
+export function browserPackages(staticRoot: string, root: string): BrowserPackage[];
 export function splitLicense(source: string): {
   copyright: string[];
   text: string;

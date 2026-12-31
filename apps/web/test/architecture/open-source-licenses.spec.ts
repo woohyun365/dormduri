@@ -5,6 +5,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,6 +42,7 @@ const installed: Record<string, string> = {
   [`${store}/@scope+b@2.0.0/node_modules/@scope/b/license.md`]: `(The MIT License)\n\nCopyright (c) 2021 Ben\n\n${mit("'").replaceAll('\n', ' ')}\n\nA word of its own.\n`,
   [`${store}/c@3.0.0/node_modules/c/LICENSE`]: apache('Copyright 2022 Cho'),
   [`${next}/dist/compiled/react/LICENSE`]: `MIT License\n\nCopyright (c) Meta Platforms, Inc.\n\n${mit()}\n`,
+  [`${store}/styles@1.0.0/node_modules/styles/LICENSE`]: `MIT License\n\nCopyright (c) Eun\n\n${mit()}\n`,
   [`${store}/server-only@1.0.0/node_modules/server-only/LICENSE`]: `MIT License\n\nCopyright (c) 2023 Dan\n\n${mit()}\n`,
 };
 const from = (file: string) => `turbopack:///[project]/${file}`;
@@ -74,7 +76,15 @@ describe('open source notice file', () => {
     const parts = [
       from(`${store}/@scope+b@2.0.0/node_modules/@scope/b/index.js`),
       from(`${next}/dist/compiled/react/index.js`),
+      from('apps/web/src/app/globals.css'),
     ];
+    write('apps/web/src/app/globals.css', "@import '../styles/all.css';\na{}\n");
+    write('apps/web/src/styles/all.css', "@import 'styles/base.css';\n");
+    mkdirSync(path.join(root, 'apps/web/node_modules'), { recursive: true });
+    symlinkSync(
+      path.join(root, store, 'styles@1.0.0/node_modules/styles'),
+      path.join(root, 'apps/web/node_modules/styles'),
+    );
     write(
       'static/chunks/two.css.map',
       JSON.stringify({ sections: parts.map((part) => ({ map: { sources: [part] } })) }),
@@ -84,12 +94,13 @@ describe('open source notice file', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('names the packages whose modules went to the browser, and no other', () => {
-    expect(browserPackages(staticRoot).map(({ name }) => name)).toEqual([
+  it('names the packages whose modules or stylesheets went to the browser, and no other', () => {
+    expect(browserPackages(staticRoot, root).map(({ name }) => name)).toEqual([
       '@scope/b',
       'a',
       'c',
       'react',
+      'styles',
     ]);
     run();
     expect(notice()).not.toContain('server-only');
