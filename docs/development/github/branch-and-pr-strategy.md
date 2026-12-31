@@ -316,10 +316,12 @@ Agent 표면은 `nx.json`의 `agentSurface`와 `scripts/ci/agents/**`입니다. 
    W-REVIEW의 PR 쪽 파일이 그 PASS 뒤 처분 기록(`fixed-mechanical`)의 파일뿐인지 확인합니다([QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)).
    리뷰 증거 공백에 받는 곳 `post-run` 행이 있으면 그 background 결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다. Run
    plan으로 리뷰한 PR에서 run plan이 고르지 않은 대상 test가 그 sha의 CI에서 실패하면 놓친 회귀로 PR Review evidence와 작업 노트에
-   한 줄로 적습니다. 새 강제 수단은 두지 않고 이 확인으로 대신합니다. Merge 확인을 사람에게 물을 때는 "dev를 다시 받아도 PR 자신의
-   diff가 리뷰 판과 같고 CI가 통과하면 다시 묻지 않고 merge"를 선택지로 둡니다. 답을 기다리는 동안 Renovate lockfile 갱신처럼 위
-   확인에서 `dev`를 다시 받게 하는 commit이 들어올 수 있기 때문입니다. PR 자신의 diff는 전체 diff의 sha 하나가 아니라 파일마다
-   견줍니다. 리뷰한 diff에 있던 파일이 빠졌으면 `dev`의 그 파일이 리뷰한 판과 바이트까지 같을 때만(같은 고침이 먼저 들어온 경우)
+   한 줄로 적습니다. Agent 표면을 바꾸지 않아 run plan이 정책·agent test를 모두 CI로 넘긴 PR(run plan의 `reason`이
+   `no-agent-surface`)의 실패는 놓친 회귀로 적지 않고 다른 CI 실패처럼 고칩니다. 새 강제 수단은 두지 않고 이 확인으로 대신합니다.
+   Merge 확인을 사람에게 물을 때는 "dev를 다시 받아도 PR 자신의 diff가 리뷰 판과 같고 CI가 통과하면 다시 묻지 않고 merge"를
+   선택지로 둡니다. 답을 기다리는 동안 Renovate lockfile 갱신처럼 위 확인에서 `dev`를 다시 받게 하는 commit이 들어올 수 있기
+   때문입니다. PR 자신의 diff는 전체 diff의 sha 하나가 아니라 파일마다 견줍니다. 리뷰한 diff에 있던 파일이
+   빠졌으면 `dev`의 그 파일이 리뷰한 판과 바이트까지 같을 때만(같은 고침이 먼저 들어온 경우)
    같은 것으로 봅니다. `dev`가 같은 파일의 다른 곳을 고쳐 `index` 줄과 `@@` 줄만 달라졌으면 같은 diff이고, 더하거나 뺀 줄이나 앞뒤
    줄이 다르면 같은 diff가 아닙니다.
 8. merge 후 그 commit의 [`dev` push CI](#dev-push-ci-실패)가 끝날 때까지 보고, local `dev`를 fast-forward하고
