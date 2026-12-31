@@ -117,6 +117,12 @@ describe('taking a withdrawal request back on its inquiry', () => {
     expect(screen.queryByRole('textbox', { name: '추가 문의' })).toBeNull();
   });
 
+  it('moves the focus to the words that say it is closed when nothing came after its text', async () => {
+    stubBff({ [DETAIL]: [open(), offline], [CANCEL]: [ok({ cancelled: true })] });
+    await takeBack();
+    await waitFor(() => expect(screen.getByText('닫힌 문의라 더 쓸 수 없어요.')).toHaveFocus());
+  });
+
   it('shows one that was taken back in another tab closed', async () => {
     stubBff({
       [DETAIL]: [open(), closed()],

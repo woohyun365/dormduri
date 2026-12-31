@@ -98,14 +98,21 @@ export default function InquiryDetailPageClient({
     whileSending,
     sendAway,
     onClosed: async (taken) => {
-      const latest = await supportApi.inquiry(id).catch(() => null);
-      if (latest?.ok) show(latest.data);
-      else if (taken) change(closedNow);
-      else return false;
+      if (!(await showLatest())) {
+        if (!taken) return false;
+        change(closedNow);
+      }
       askFocus('lastMessage');
       return true;
     },
   });
+
+  /** Reads the inquiry again after it was closed under the page; false when it could not be read. */
+  async function showLatest(): Promise<boolean> {
+    const latest = await supportApi.inquiry(id).catch(() => null);
+    if (latest?.ok) show(latest.data);
+    return latest?.ok === true;
+  }
 
   async function handleReply(body: string) {
     limit.clear();
@@ -122,9 +129,7 @@ export default function InquiryDetailPageClient({
     }
     if (answer && sendAway(answer)) return;
     if (answer?.code === 'SUPPORT_TICKET_CLOSED') {
-      const latest = await supportApi.inquiry(id).catch(() => null);
-      if (latest?.ok) show(latest.data);
-      else change(closedNow);
+      if (!(await showLatest())) change(closedNow);
       setReply('idle');
       askFocus('closed');
       return;
