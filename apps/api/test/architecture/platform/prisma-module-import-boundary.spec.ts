@@ -14,6 +14,7 @@ const prismaModuleImportBaseline = [
   'src/engagement/member-feedback/member-feedback.module.ts',
   'src/engagement/notices/notices.module.ts',
   'src/engagement/notifications/notifications.module.ts',
+  'src/engagement/product-metrics/product-metrics.module.ts',
   'src/engagement/support/support.module.ts',
   'src/matching/bookmarks/bookmark.module.ts',
   'src/matching/chat/chat.module.ts',
