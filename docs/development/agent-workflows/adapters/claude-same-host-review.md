@@ -133,7 +133,8 @@ exit라서 안에서 가린 실패는 거기 드러나지 않습니다(log의 �
 봅니다). 뜻밖의 exit는 evidence에 그대로 남고 도구가 exit 1을 냅니다. 결과 조각을 뽑지 못했거나 기록이 모자란 step이 있으면
 evidence를 쓰지 않습니다. 저장소나 회차의 값(명령, 시간 상한, 잠금 자리)은 도구에 없고 spec이 줍니다. Spec 형식은 그 파일 상단
 주석이 소유합니다. Spec `gaps`에 `targets`를 적은 행이 있으면 먼저 `base` step의 ref로 CI 목록(아래 `ci-targets`)을 만들어
-evidence에 넣습니다. 그 step이 없거나 ref가 둘 이상이면 어느 step도 돌기 전에 exit 2입니다. Reviewer를 보내기 전에는
+evidence에 넣습니다. 그 step이 없거나 ref가 둘 이상이면 어느 step도 돌기 전에 exit 2입니다. 목록에 없는 이름이 있으면 다른
+step을 돌기 전에 고를 이름을 화면에 내고 exit 1로 끝나며(`ci-target-unknown`) evidence를 쓰지 않습니다. Reviewer를 보내기 전에는
 [`dispatch-stability.mjs`](../../../../scripts/agents/common/dispatch-stability.mjs)가 조율 기록에 같은 checkout의
 `writer-active` 줄이 없고 HEAD·branch·status(index만 바뀐 것 포함)가 정한 시간 동안 그대로인지 봅니다. 마지막 칸이 checkout 이름도
 시각도 아니거나, 칸이 모자란 줄이 checkout 이름으로 끝나면 `main`으로 읽고 `checkout-name-unread`로 이유와 함께 알립니다. `--checkout`으로

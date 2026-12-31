@@ -10,7 +10,7 @@ describe('the notices of a measure, a report result and leaving under a restrict
     Object.entries({
       titles,
       appeal: [appeal.reviewing, appeal.asked, appeal.reviewed],
-      withdrawal: [withdrawalCopy.facts, withdrawalCopy.agree, withdrawalCopy.inquiry.body],
+      withdrawal: [withdrawalCopy.facts, withdrawalCopy.agree],
       records: recordsCopy.description,
       report: reportDetailCopy.results,
       measure: measureDetailCopy.closures,

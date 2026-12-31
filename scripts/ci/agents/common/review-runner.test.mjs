@@ -611,16 +611,62 @@ test('a spec with targets gets the CI target list of its base ref (OSS-RL P12 R1
     spec: { gaps: [{ ...CI_ROW, targets: ['web:ci:e2e'] }] },
   });
   assert.equal(wrong.code, 1);
-  assert.deepEqual(wrong.problems, ['runner-log-check evidence']);
-  assert.match(
-    wrong.read('runner-log-check.log'),
-    /^gaps\[0\]\tci-target-unknown\t.*web:ci:check/mu,
-  );
+  assert.deepEqual(wrong.problems, ['ci-target-unknown ci-targets']);
+  assert.equal(wrong.read('good.log'), null, 'R17-6: no other step ran');
+  assert.equal(wrong.evidence, null);
   assert.match(
     wrong.stdout,
     /^gaps\[0\]\tci-target-unknown\t.*web:ci:check/mu,
     'R12-2: the names to choose from are on the screen',
   );
+});
+
+test('a CI target that is not in the list ends the run before the other steps, also for a check of the run plan (OSS-RL P17 R17-6)', async (t) => {
+  const root = ciFixture(t);
+  const handed = { check: CI_ROW.check, reason: 'the plan hands it to the CI', receiver: 'ci' };
+  const plan = planStep({ schema: PLAN_SCHEMA, gaps: [handed], local: [] });
+  const steps = [BASE_STEP, plan, good()];
+  const next = (out, gaps) => run(root, steps, { out, spec: { gaps } });
+  const image = { check: 'image', reason: 'after the merge', receiver: 'post-merge' };
+  // The end check leaves a row about a check of the run plan to the plan, so this name went through.
+  const planned = await next('.artifacts/r0', [{ ...CI_ROW, targets: ['web:ci:e2e'] }]);
+  assert.equal(planned.code, 1, `R17-6: a check of the run plan: ${planned.stdout}`);
+  assert.deepEqual(planned.problems, ['ci-target-unknown ci-targets']);
+  assert.match(
+    planned.stdout,
+    /^gaps\[0\]\tci-target-unknown\t.*it runs web:ci:check, web:ci:test;/mu,
+  );
+  assert.equal(planned.read('good.log'), null);
+  // The second and the fourth row are wrong, each with a name of its own.
+  const wrong = await next('.artifacts/r1', [
+    image,
+    { ...CI_ROW, targets: ['web:ci:test', 'web:ci:e2e'] },
+    CI_ROW,
+    { ...CI_ROW, check: 'api unit', targets: ['api:ci:unit'] },
+  ]);
+  assert.equal(wrong.code, 1, `R17-6: ${wrong.stdout}${wrong.stderr}`);
+  assert.deepEqual(wrong.problems, ['ci-target-unknown ci-targets'], 'R17-6');
+  assert.deepEqual(
+    [...wrong.stdout.matchAll(/^gaps\[(\d+)\]\tci-target-unknown\t.*does not run ([^;]+);/gmu)].map(
+      ([, gap, names]) => [gap, names],
+    ),
+    [
+      ['1', 'web:ci:e2e'],
+      ['3', 'api:ci:unit'],
+    ],
+  );
+  for (const log of ['run-plan.log', 'plan.log', 'good.log', 'runner-log-check.log'])
+    assert.equal(wrong.read(log), null, `R17-6: ${log}`);
+  assert.equal(wrong.evidence, null);
+  // The right name, and the row of the run plan as it is.
+  const right = await next('.artifacts/r2', [CI_ROW, image]);
+  assert.equal(right.code, 0, `R17-6: ${right.stdout}${right.stderr}`);
+  assert.deepEqual(right.evidence.gaps, [CI_ROW, image, handed]);
+  assert.ok(right.read('good.log'));
+  // A copy of that row has no targets, and beside a row with targets it passes as before.
+  const copied = await next('.artifacts/r3', [handed, { ...CI_ROW, check: 'web e2e' }]);
+  assert.equal(copied.code, 0, `R17-6: ${copied.stdout}${copied.stderr}`);
+  assert.deepEqual(copied.problems, []);
 });
 
 test('a spec with targets and no single base ref, or a ci-targets step of its own, is an input error (OSS-RL P12 R12-2)', async (t) => {
@@ -653,6 +699,21 @@ test('a spec with targets and no single base ref, or a ci-targets step of its ow
   });
   assert.equal(none.code, 0, none.stderr);
   assert.equal(none.read('ci-targets.json'), null);
+});
+
+test('a step of the spec with the id ci-targets is no list to compare names with (OSS-RL P17 R17-6)', async (t) => {
+  const root = fixture(t);
+  const row = { check: 'web unit', reason: 'the CI runs it', receiver: 'post-merge' };
+  for (const [index, gaps] of [undefined, [], [row]].entries()) {
+    const result = await run(root, [print('ci-targets', 'a'), print('own', 'b')], {
+      spec: { gaps },
+      out: `.artifacts/own-${index}`,
+    });
+    const says = `R17-6: gaps ${JSON.stringify(gaps)}: ${result.stdout}${result.stderr}`;
+    assert.equal(result.code, 0, says);
+    assert.deepEqual(result.problems, [], says);
+    assert.equal(result.evidence.records.length, 2, says);
+  }
 });
 
 test('a CI plan Nx did not answer ends the run before the other steps (OSS-RL P12 R12-2)', async (t) => {

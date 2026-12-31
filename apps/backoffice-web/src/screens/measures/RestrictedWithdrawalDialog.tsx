@@ -1,41 +1,40 @@
 import { useState, type FormEvent } from 'react';
-import type { RestrictedWithdrawalRequest } from '@repo/shared/backoffice';
 import { Button } from '@/ui/Button';
-import { SelectField, TextAreaField, TextField } from '@/ui/fields';
+import { TextAreaField, TextField } from '@/ui/fields';
 import { Notice } from '@/ui/Notice';
 import { Overlay } from '@/ui/Overlay';
 import type { ResultMessage } from '@/ui/result-message';
 
-type Ground = 'ticket' | 'email';
+export const WITHDRAWAL_REQUESTED = '탈퇴를 요청했습니다. 보통 15분 안에 처리합니다.';
+
+interface RestrictedWithdrawalDialogProps {
+  readonly pending: boolean;
+  readonly failure: ResultMessage | null;
+  readonly onClose: () => void;
+}
 
 /**
- * The withdrawal of a member under a suspension or a ban (incident-enforcement.md IE-R8). The operator names what the
- * member asked with: the request sent signed in, or the address the member wrote from, which the API compares with the
- * account's and keeps nowhere.
+ * The withdrawal of a member under a suspension or a ban (incident-enforcement.md IE-R8). A request the member sent signed
+ * in is run from its inquiry, so nothing more names it. For one that came by email the operator writes the address it came
+ * from, which the API compares with the account's and keeps nowhere.
  */
 export function RestrictedWithdrawalDialog({
   pending,
   failure,
-  onConfirm,
   onClose,
-}: {
-  readonly pending: boolean;
-  readonly failure: ResultMessage | null;
-  readonly onConfirm: (request: RestrictedWithdrawalRequest) => void;
-  readonly onClose: () => void;
-}) {
-  const [ground, setGround] = useState<Ground>('ticket');
-  const [asked, setAsked] = useState('');
+  ...asked
+}: RestrictedWithdrawalDialogProps &
+  (
+    | { readonly by: 'inquiry'; readonly onConfirm: (reason: string) => void }
+    | { readonly by: 'email'; readonly onConfirm: (reason: string, email: string) => void }
+  )) {
+  const [email, setEmail] = useState('');
   const [reason, setReason] = useState('');
-  const ready = asked.trim() !== '' && reason.trim() !== '';
+  const ready = reason.trim() !== '' && (asked.by === 'inquiry' || email.trim() !== '');
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready) return;
-    const why = { reason: reason.trim() };
-    onConfirm(
-      ground === 'ticket' ? { ticketId: asked.trim(), ...why } : { email: asked.trim(), ...why },
-    );
+    if (ready) asked.onConfirm(reason.trim(), email.trim());
   }
   return (
     <Overlay
@@ -62,31 +61,7 @@ export function RestrictedWithdrawalDialog({
         className="flex flex-col gap-4"
         onSubmit={submit}
       >
-        <SelectField
-          id="restricted-withdrawal-ground"
-          label="요청을 받은 곳"
-          disabled={pending}
-          value={ground}
-          onChange={(event) => {
-            setGround(event.target.value as Ground);
-            setAsked('');
-          }}
-        >
-          <option value="ticket">로그인해서 보낸 문의</option>
-          <option value="email">학교 이메일</option>
-        </SelectField>
-        {ground === 'ticket' ? (
-          <TextField
-            id="restricted-withdrawal-ticket"
-            label="문의 id"
-            hint="문의 화면에 있는 문의 id를 적으세요."
-            autoComplete="off"
-            required
-            disabled={pending}
-            value={asked}
-            onChange={(event) => setAsked(event.target.value)}
-          />
-        ) : (
+        {asked.by === 'email' ? (
           <TextField
             id="restricted-withdrawal-email"
             label="요청 메일을 보낸 주소"
@@ -95,10 +70,10 @@ export function RestrictedWithdrawalDialog({
             autoComplete="off"
             required
             disabled={pending}
-            value={asked}
-            onChange={(event) => setAsked(event.target.value)}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
           />
-        )}
+        ) : null}
         <TextAreaField
           id="restricted-withdrawal-reason"
           label="이유(필수)"

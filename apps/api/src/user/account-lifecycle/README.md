@@ -9,6 +9,7 @@
 - `AccountLifecycleModule`: 가입·탈퇴 route와 provider wiring. app module이 import한다.
 - `RegistrationController`(`POST /auth/signup/validate-nickname`, `POST /auth/signup`)와 `AccountDeletionController`
   (`POST /api/users/me/delete`): route 경로·응답·오류 code는 옮기기 전과 같다.
+- `WithdrawalRequestController`(`POST /api/users/me/withdrawal-request`, `POST /api/users/me/withdrawal-request/cancel`): 이용이 제한된 회원의 탈퇴 요청과 철회.
 - `SyntheticAccountService`(module export): 합성 계정 만들기와 비밀번호 다시 두기 command(`docs/policies/account.md` AC-R20). route로 열지 않는다.
 - `ports/account-deletion-ports.module.ts`(`AccountDeletionPortsModule`): 아래 port 파일의 registry를 내보낸다. 구현하는 module이 이 module을 import하고
   등록 provider의 constructor에서 구현을 넣는다. 하나라도 등록되지 않으면 API가 시작하지 않는다.
@@ -21,6 +22,7 @@
 - `ports/account-carryover-source.port.ts`: 탈퇴한 계정이 다시 가입한 계정에 이을 기록이 있는지 답하고, 가입할 때 새 계정에 잇는 port다
   (`docs/policies/incident-enforcement.md` IE-R10). 제재·임시조치와 차단은 social-safety, 시즌 참여 철회는 season-participants가 등록한다.
 - `ports/account-deletion-reason.port.ts`: 회원이 고른 탈퇴 이유를 건수로 세는 port다(`docs/policies/account.md` AC-R23). engagement의 `member-feedback`이 등록한다.
+- `ports/withdrawal-request.port.ts`: 탈퇴 요청 문의를 만들고 읽고 닫는 port다. engagement의 `support`가 등록한다.
 - `ports/signup-source.port.ts`: 새 회원의 가입 경로를 남기는 port와 탈퇴 transaction에서 지우는 port다(`docs/policies/data-retention.md` DR-R30). engagement의
   `product-metrics`가 둘 다 등록한다.
 - `ports/restricted-member-deregistration.port.ts`: 이용이 제한된 회원의 시즌 참여를 탈퇴 앞에서 철회하는 interface다. season-participants가 구현하고
@@ -39,6 +41,10 @@
   transaction 몸통을 쓰며, 계정 변경 기록에 운영자 행위자와 관리자 감사 사건 id를 남긴다. `account-deletion-request.task.ts`가 백오피스가 남긴 요청을
   처리한다. 시즌 참여를 먼저 철회하고 탈퇴시키며, 할 수 없으면 이유를 요청 행에 적고 스스로 다시 시도하지 않는다. 적힌 결과를 지우는 때는
   `docs/policies/data-retention.md`가 정한다.
+- `withdrawal-request/`: 이용이 제한된 회원이 운영자에게 하는 탈퇴 요청과 그 철회(`docs/policies/incident-enforcement.md` IE-R8). 비밀번호를 확인한 뒤
+  `ports/withdrawal-request.port.ts`로 문의를 만들고, 문의의 글은 서버가 쓴다. 철회할 수 있는지는 백오피스의 실행과 같은
+  `@repo/support-data-access`의 `judgeWithdrawalRequest`가 정한다. 실행은 요청 문의의 시각을 옮기므로, 철회는 요청을 먼저 읽고 실행
+  여부(`AccountDeletionService.readWithdrawalRun`)를 읽은 뒤 문의가 읽은 그대로일 때만 닫는다. 이 차례를 바꾸면 실행한 요청이 철회된다.
 - `rejoin/`: 탈퇴 transaction에서 이을 기록이 있을 때만 재가입 기록을 남기고, 가입 transaction에서 계정 행 뒤에 앞 계정의 기록을 잇는 service.
 - `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
   `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다. 같은 이유로
@@ -89,6 +95,7 @@
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/account-lifecycle
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
   test/integration/user/account-lifecycle/account-deletion.integration.spec.ts \
+  test/integration/user/account-lifecycle/withdrawal-request.integration.spec.ts \
   test/integration/compliance/retention/withdrawn-member-auth-records.integration.spec.ts \
   test/integration/user/auth/auth-lifecycle.integration.spec.ts
 pnpm --dir apps/api exec eslint src/user/account-lifecycle

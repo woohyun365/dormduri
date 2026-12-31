@@ -492,7 +492,8 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
   세션 첫 hook 처리 때의 기준선(`git diff --name-status HEAD`의 삭제 행)에 없던 test 삭제 표시입니다. Child의 편집은 편집 직후
   피드백만 받고 Parent의 끝내기 직전 검사 대상이 아닙니다(지금 `knu_*` 역할은 모두 읽기 전용입니다).
 - 상한은 그 행의 지점과 상한 칸입니다. 넘으면 `timeout`, 필요한 생성물(shared build·Prisma client·Next type)이나 도구가 없으면
-  `skipped`로 기록하고 통과합니다. 센서는 그 생성물을 만들지 않습니다.
+  `skipped`로 기록하고 통과합니다. `sensor.typecheck`가 실패했는데 도는 동안 그 생성물이 사라지거나 다시 만들어졌을 때도
+  바뀐 경로를 적고 `skipped`입니다. 센서는 그 생성물을 만들지 않습니다.
 - 돌려주는 곳: Claude는 편집 직후 PostToolUse `additionalContext`, 끝내기 직전 Stop `hookSpecificOutput.additionalContext`
   한 번이고 `stop_hook_active`가 true인 Stop은 기록만 합니다. Codex는 편집 직후 PostToolUse `additionalContext`, Stop은
   `systemMessage`(사용자 표시)입니다. 메시지는 센서 키, 도구 출력 요약, 그 센서를 `- 센서:`로 가리키는 항목의 `- 지침:`과

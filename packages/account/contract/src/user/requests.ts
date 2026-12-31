@@ -77,6 +77,14 @@ export const accountDeletionRequestAcceptedSchema = z.strictObject({
   deletedAt: z.string(),
 });
 
+/** A suspended or banned member asks the operators to withdraw the account (incident-enforcement.md IE-R8). */
+export const requestAccountWithdrawalSchema = z.strictObject({ password: z.string().min(1) });
+/** The inquiry the request became, where the operators answer and the member takes it back. */
+export const accountWithdrawalRequestedSchema = z.strictObject({ ticketId: z.string().min(1) });
+export const accountWithdrawalCancelledSchema = z.strictObject({ cancelled: z.literal(true) });
+/** An operator ran the withdrawal first, so the member cannot take the request back any more. */
+export const ACCOUNT_WITHDRAWAL_ALREADY_RUN_CODE = 'ACCOUNT_WITHDRAWAL_ALREADY_RUN';
+
 export type UpdateCurrentUserDisplayIdentityRequest = z.infer<
   typeof updateCurrentUserDisplayIdentityRequestSchema
 >;
@@ -106,3 +114,6 @@ export type CurrentUserNicknameCheckResponse = z.infer<
 export type AccountDeletionReason = z.infer<typeof accountDeletionReasonSchema>;
 export type RequestAccountDeletion = z.infer<typeof requestAccountDeletionSchema>;
 export type AccountDeletionRequestAccepted = z.infer<typeof accountDeletionRequestAcceptedSchema>;
+export type RequestAccountWithdrawal = z.infer<typeof requestAccountWithdrawalSchema>;
+export type AccountWithdrawalRequested = z.infer<typeof accountWithdrawalRequestedSchema>;
+export type AccountWithdrawalCancelled = z.infer<typeof accountWithdrawalCancelledSchema>;

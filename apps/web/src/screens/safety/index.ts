@@ -7,6 +7,7 @@ export { ReportDetailScreen } from './components/ReportDetailScreen';
 export { RestrictedScreen } from './components/RestrictedScreen';
 export {
   WithdrawalRequestScreen,
+  type WithdrawalFocusTarget,
   type WithdrawalSubmit,
 } from './components/WithdrawalRequestScreen';
 export { withdrawalCopy } from './model/restrictedCopy';
@@ -28,3 +29,4 @@ export {
   toSeasonLines,
   type SeasonPages,
 } from './model/seasonRecords';
+export { mapWithdrawalRefusal } from './model/withdrawalRefusal';
