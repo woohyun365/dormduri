@@ -4,6 +4,7 @@ import {
   signupRequestSchema,
   signupResponseSchema,
 } from '@repo/account-contract';
+import { SIGNUP_SOURCE_HEADER, formatSignupSource } from '@repo/product-metrics-contract';
 import {
   buildJsonResponse,
   clearVerificationGrantCookie,
@@ -13,6 +14,7 @@ import {
   parseStrictJsonRequest,
   setAuthTransportCookies,
 } from '@/app/api/_bff/auth';
+import { clearEntryCookie, readEntryCookie } from '@/app/api/_bff/entry/entry-cookie';
 
 const signupUpstreamResponseSchema = signupResponseSchema.superRefine((value, context) => {
   if (value.success !== true) {
@@ -46,6 +48,7 @@ export async function POST(request: NextRequest) {
     return parsed.response;
   }
 
+  const entry = readEntryCookie(request);
   const { response, json, failureKind } = await forwardAuthRequest(
     'POST',
     '/auth/signup',
@@ -54,6 +57,8 @@ export async function POST(request: NextRequest) {
       headers: getForwardHeaders(request, {
         [AUTH_VERIFICATION_GRANT_HEADER]:
           getVerificationGrantCookie(request, 'signup') ?? undefined,
+        // Where the visitor came from. Without it the signup is the same, and is counted as one from an unknown place.
+        [SIGNUP_SOURCE_HEADER]: entry ? formatSignupSource(entry.source) : undefined,
       }),
     },
     {
@@ -93,6 +98,7 @@ export async function POST(request: NextRequest) {
       login: { request, restricted: false },
     });
     clearVerificationGrantCookie(nextResponse, 'signup');
+    clearEntryCookie(nextResponse);
   } else if (
     // The proof of the address has no use left: the service did not take it, the address has an account, or the
     // beta allowlist does not take the address (the screen asks for a new code from the first step).
