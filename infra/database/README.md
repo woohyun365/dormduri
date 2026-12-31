@@ -390,6 +390,8 @@ Secret value는 출력하지 않고 env key name과 pass/fail status만 남긴�
 - 회원이 가입 경로의 처리를 멈춰 달라고 하면 Owner가 break-glass로 그 회원의 `SignupAttribution` 행을 지운다. 이 행은 가입할 때만
   생겨서 다시 생기지 않는다. 이 표를 모르는 앞 판 API로 되돌린 동안 탈퇴한 회원의 행도 같은 방법으로 지운다. 새 판이 돌아오면 파기 작업이
   남은 행을 지운다([data-retention.md](../../docs/policies/data-retention.md)). 이런 요청이 한 해에 셋을 넘으면 백오피스 기능을 다시 견준다.
+- 회원이 접속·탈퇴·신고·차단 같은 기록을 이용 통계에 쓰지 말아 달라고 하면 Owner가 break-glass로 그 회원의 `UserAccount.uncountedAt`에 그때 시각을
+  적고 가입 경로 행도 지운다. 그 뒤에 세는 수에서 빠지고, 이미 센 합계는 회원을 가리키는 값이 없어 그대로 둔다.
 - 두 기록 모두 식별자·query 내용·데이터 값·비밀번호를 적지 않는다.
 
 ## Dry-run

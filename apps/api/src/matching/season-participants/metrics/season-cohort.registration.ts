@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SeasonCohortSourceRegistry } from '#engagement/product-metrics/ports/metric-sources.port.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { toDateColumn } from '#platform/time/kst-date.js';
-import { findCheckAccountIds } from '#user/members/activity/member-activity.query.js';
+import { findUncountedAccountIds } from '#user/members/activity/member-activity.query.js';
 
 /**
  * Tells the product metrics who registered for the seasons a week belongs to. Withdrawing from the season or the service
@@ -13,7 +13,7 @@ export class SeasonCohortRegistration {
   constructor(sources: SeasonCohortSourceRegistry, prisma: PrismaService) {
     sources.register({
       findSeasonCohorts: async ({ firstDay, lastDay, until }) => {
-        const checkAccountIds = await findCheckAccountIds(prisma);
+        const uncountedAccountIds = await findUncountedAccountIds(prisma);
         const seasons = await prisma.season.findMany({
           where: {
             matchingStartDate: { lte: toDateColumn(lastDay) },
@@ -24,7 +24,7 @@ export class SeasonCohortRegistration {
             id: true,
             matchingStartDate: true,
             participants: {
-              where: { registeredAt: { lt: until }, userId: { notIn: checkAccountIds } },
+              where: { registeredAt: { lt: until }, userId: { notIn: uncountedAccountIds } },
               select: { userId: true },
             },
           },

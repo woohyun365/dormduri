@@ -982,6 +982,8 @@ model UserAccount {
   suspendedUntil          DateTime?                                @db.Timestamptz(3)
   kind                    UserAccountKind                          @default(MEMBER)
   deletedAt               DateTime?                                @db.Timestamptz(3)
+  /// Set when the member asked not to be counted; the product metrics leave the account out from then on.
+  uncountedAt             DateTime?                                @db.Timestamptz(3)
   createdAt               DateTime                                 @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
   profileBasics           UserProfileBasics?

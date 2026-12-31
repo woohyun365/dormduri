@@ -62,6 +62,7 @@ UserAccount,status,operational
 UserAccount,suspendedUntil,operational
 UserAccount,kind,operational
 UserAccount,deletedAt,operational
+UserAccount,uncountedAt,operational
 UserAccount,createdAt,operational
 UserAccount,updatedAt,operational
 UserPasswordCredential,userId,reference

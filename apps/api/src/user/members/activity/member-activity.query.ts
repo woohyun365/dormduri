@@ -17,7 +17,13 @@ export interface SeenMember {
   readonly signedUpAt: Date;
 }
 
-/** Members who used the service in the span and have not withdrawn since. Check accounts are left out (AC-R18). */
+/**
+ * Accounts the numbers are about: members, without the accounts the service checks itself with (AC-R18) and without those
+ * who asked not to be counted (docs/policies/operational-observability.md OO-R6).
+ */
+const COUNTED = { kind: 'MEMBER', uncountedAt: null } as const;
+
+/** Counted members who used the service in the span and have not withdrawn since. */
 export function findSeenMembers(
   client: ActivityReadClient,
   { from, until }: TimeSpan,
@@ -27,13 +33,13 @@ export function findSeenMembers(
   );
 }
 
-/** Members whose account was made in the span, withdrawn since or not. A withdrawn member has no campus any more. */
+/** Counted members whose account was made in the span, withdrawn since or not. A withdrawn member has no campus any more. */
 export async function findSignedUpMembers(
   client: ActivityReadClient,
   { from, until }: TimeSpan,
 ): Promise<{ userId: string; campus: Campus | null }[]> {
   const rows = await client.userAccount.findMany({
-    where: { kind: 'MEMBER', createdAt: { gte: from, lt: until } },
+    where: { ...COUNTED, createdAt: { gte: from, lt: until } },
     select: { id: true, profileBasics: { select: { campus: true } } },
   });
   return rows.map(({ id, profileBasics }) => ({
@@ -47,16 +53,16 @@ export function countWithdrawnMembers(
   { from, until }: TimeSpan,
 ): Promise<number> {
   return client.userAccount.count({
-    where: { kind: 'MEMBER', deletedAt: { gte: from, lt: until } },
+    where: { ...COUNTED, deletedAt: { gte: from, lt: until } },
   });
 }
 
-/** The accounts the service checks itself with. There are a handful, so a feature leaves them out by id. */
-export async function findCheckAccountIds(
+/** Every account that is not counted. There are a handful, so a feature leaves them out by id. */
+export async function findUncountedAccountIds(
   client: Pick<Prisma.TransactionClient, 'userAccount'>,
 ): Promise<string[]> {
   const rows = await client.userAccount.findMany({
-    where: { kind: { not: 'MEMBER' } },
+    where: { NOT: COUNTED },
     select: { id: true },
   });
   return rows.map(({ id }) => id);

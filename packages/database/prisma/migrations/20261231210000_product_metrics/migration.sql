@@ -1,8 +1,11 @@
 -- Counts how the service is used, as sums that name no member, and keeps where a member came from for a year
--- (docs/policies/operational-observability.md OO-R6, docs/policies/data-retention.md DR-R29, DR-R30). New tables only: no
--- existing row or column changes and an API of the release before keeps working. One explicit transaction keeps a failed
--- run from leaving half of it.
+-- (docs/policies/operational-observability.md OO-R6, docs/policies/data-retention.md DR-R29, DR-R30). New tables and one
+-- empty column: no existing value changes and an API of the release before keeps working. One explicit transaction keeps a
+-- failed run from leaving half of it.
 BEGIN;
+
+-- AlterTable
+ALTER TABLE "UserAccount" ADD COLUMN     "uncountedAt" TIMESTAMPTZ(3);
 
 -- CreateTable
 CREATE TABLE "ProductMetricCount" (
