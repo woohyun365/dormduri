@@ -1,4 +1,4 @@
-import { PRIVACY_REQUEST_DUE_DAYS } from '@repo/shared/backoffice';
+import { PRIVACY_REQUEST_DUE_DAYS } from '@repo/shared/support';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 /** Korea keeps UTC+9 all year. */

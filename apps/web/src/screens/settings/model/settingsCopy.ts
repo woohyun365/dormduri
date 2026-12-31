@@ -1,4 +1,11 @@
+import {
+  DISPLAY_IDENTITY_NICKNAME_CHANGE_INTERVAL_DAYS as CHANGE_INTERVAL_DAYS,
+  DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH,
+  DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH,
+} from '@repo/account-contract';
 import { loadCopy } from '../../ui/model/loadCopy';
+
+const NICKNAME_LENGTH = `${DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH}~${DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH}자`;
 
 // The settings hub's words. Each section names what its rows change; a row's line under its
 // name is its value now or what the row is for. The profile, the blocks and the data request are the member's hub's
@@ -70,8 +77,8 @@ export const nicknameCopy = {
   current: '지금 닉네임',
   label: '닉네임',
   clear: '닉네임 지우기',
-  hint: '한글·영문 2~8자, 숫자 조합 가능',
-  rule: '바꾸면 30일 동안 다시 바꿀 수 없어요.',
+  hint: `한글·영문 ${NICKNAME_LENGTH}, 숫자 조합 가능`,
+  rule: `바꾸면 ${CHANGE_INTERVAL_DAYS}일 동안 다시 바꿀 수 없어요.`,
   checking: '닉네임을 확인하고 있어요.',
   checkFailed: {
     title: '닉네임을 확인하지 못했어요',
@@ -81,7 +88,8 @@ export const nicknameCopy = {
   saving: '바꾸고 있어요.',
   confirm: {
     title: '닉네임을 바꿀까요?',
-    detail: (next: string) => `'${next}'${withRo(next)} 바꾸면 30일 동안 다시 바꿀 수 없어요.`,
+    detail: (next: string) =>
+      `'${next}'${withRo(next)} 바꾸면 ${CHANGE_INTERVAL_DAYS}일 동안 다시 바꿀 수 없어요.`,
     confirm: '바꾸기',
     cancel: '취소',
   },
@@ -91,7 +99,7 @@ export const nicknameCopy = {
   },
   backToProfile: '내 프로필로',
   errors: {
-    format: '한글이나 영문 한 가지로 2~8자를 써 주세요. 숫자는 함께 쓸 수 있어요.',
+    format: `한글이나 영문 한 가지로 ${NICKNAME_LENGTH}를 써 주세요. 숫자는 함께 쓸 수 있어요.`,
     taken: '이미 사용 중인 닉네임이에요.',
     notAllowed: '쓸 수 없는 닉네임이에요. 다른 닉네임을 써 주세요.',
     same: '지금 닉네임과 같아요.',
@@ -100,7 +108,7 @@ export const nicknameCopy = {
   locked: {
     cooldown: (date: string) => ({
       title: '지금은 닉네임을 바꿀 수 없어요',
-      detail: `마지막으로 바꾼 지 30일이 지나야 해요. ${date}부터 바꿀 수 있어요.`,
+      detail: `마지막으로 바꾼 지 ${CHANGE_INTERVAL_DAYS}일이 지나야 해요. ${date}부터 바꿀 수 있어요.`,
     }),
     season: {
       title: '시즌 등록 중에는 닉네임을 바꿀 수 없어요',
