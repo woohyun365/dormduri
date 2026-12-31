@@ -18,7 +18,7 @@ describe('WithdrawalReasonRegistration', () => {
     reasons,
     { execute: count } as never,
     { execute: keep } as never,
-    { recordNoteFailure } as never,
+    { recordNoteFailure },
     { isOpen: vi.fn() } as never,
   );
   const withdraw = () =>
