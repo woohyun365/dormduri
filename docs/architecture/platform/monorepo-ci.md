@@ -310,8 +310,8 @@ Hosted runner에서는 같은 job의 worker 2가 CPU와 PostgreSQL resource를 �
 your test cases, into shards."), 세 shard는 CI shard job log의 파일별 시간 중앙값 표
 (`apps/api/test/setup/integration-shard-durations.json`)로 가장 긴 파일부터 합이 작은 shard에 나눈다(`sequence.sequencer`,
 파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 shard log가 그 이름을 한 줄로 알린다. 표에만 남은
-지운 spec은 sequencer test가 거부한다. 2026-12-31 inventory 89 files / 914 tests는 27 files / 252 tests, 31 files / 311 tests, 31 files /
-351 tests로 정확히 합쳐진다.
+지운 spec은 sequencer test가 거부한다. 2026-12-31 inventory 92 files / 953 tests는 28 files / 260 tests, 31 files / 325 tests, 33 files /
+368 tests로 정확히 합쳐진다.
 E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 세 shard 행과 `api` 행이 든 db profile job 결과를
 fail-closed로 판정한다.
 
