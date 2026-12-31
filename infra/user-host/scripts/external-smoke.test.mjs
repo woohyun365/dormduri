@@ -284,7 +284,6 @@ test('the external smoke takes the login redirect or the previous coming-soon an
     '/notifications?x=1',
     '/settings',
     '/settings/about',
-    '/settings/about/licenses',
     '/support/inquiries',
     '/support/inquiries/new',
     '/support/inquiries/ticket-1',

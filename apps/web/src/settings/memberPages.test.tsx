@@ -31,7 +31,7 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
 const ME = 'GET /api/users/me';
 const BLOCKS = 'GET /api/blocks';
 
-// The member's hub (/me), the profile (/me/profile) and the gate alone (/settings/about and its licenses).
+// The member's hub (/me), the profile (/me/profile) and the gate alone (/settings/about).
 describe('member pages', () => {
   beforeEach(() => sessionIs('authenticated'));
   afterEach(() => vi.unstubAllGlobals());

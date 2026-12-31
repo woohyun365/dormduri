@@ -41,9 +41,6 @@ const pages: Readonly<Record<string, string>> = {
   'app/me/profile/birth-year/page.tsx': '@/settings/CorrectionPageClient',
 };
 
-// The licenses' old address: its list is on the service's information now (Owner 2026-12-28).
-const moved = 'app/settings/about/licenses/page.tsx';
-
 describe('settings and member routes on the new screen layer', () => {
   it('finds deep, relative and public imports of the screens', () => {
     expect(publicEntry.test('@/screens/settings')).toBe(true);
@@ -55,16 +52,11 @@ describe('settings and member routes on the new screen layer', () => {
   it('puts every page behind the signed-in gate of its controller', () => {
     const files = [...productFiles('app/settings'), ...productFiles('app/me')];
     expect(files.filter((file) => file.endsWith('/page.tsx')).sort()).toEqual(
-      [...Object.keys(pages), moved].sort(),
+      Object.keys(pages).sort(),
     );
     for (const [file, controller] of Object.entries(pages)) {
       expect([file, source(file)]).toEqual([file, expect.stringContaining(`from '${controller}'`)]);
     }
-  });
-
-  it('sends the old address of the licenses to the page that holds them, and draws nothing there', () => {
-    expect(source(moved)).toContain('redirect(settingsPaths.about)');
-    expect(source(moved)).not.toContain('Screen');
   });
 
   it('loads the auth font in both layouts', () => {

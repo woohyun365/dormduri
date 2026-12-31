@@ -114,9 +114,7 @@ export function createLandingFilm(): LandingFilm {
       steps.forEach((step, index) => {
         if (stepsRun === null) return;
         const look = stepLook(stepsRun, index, steps.length);
-        step.style.setProperty('--film-say', look.say.toFixed(3));
-        step.style.setProperty('--film-in', look.in.toFixed(3));
-        step.style.setProperty('--film-out', look.out.toFixed(3));
+        if (step.dataset.filmStep !== look.place) step.dataset.filmStep = look.place;
         step.style.setProperty('--film-turn', look.turn.toFixed(3));
       });
       if (scrolled) for (const watcher of watchers) watcher(view);
