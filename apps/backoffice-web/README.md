@@ -166,7 +166,7 @@ header, 가짜 시계로 16분을 보낸 page의 요청 0과 idle 안내, 비활
 `DORMDURI_BACKOFFICE_E2E_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
 `DORMDURI_BACKOFFICE_E2E_DISPOSABLE_DATABASE=yes`가 있어야 돈다. API port는 `BACKOFFICE_E2E_API_PORT`(기본 4311)와 seed 운영자 검사의
 `BACKOFFICE_E2E_OPERATOR_API_PORT`(기본 4312)다. 다른 server가 쓰는 port면 API를 띄우지 않고 실패하고, 띄운 API는 test process와 함께 끝난다. CI는
-`.github/workflows/ci.yml`의 browser profile job이 `backoffice-web` 행으로 이 순서를 돌린다.
+`.github/workflows/ci.yml`의 browser profile job이 `backoffice-web` 행으로 이 순서를 돌린다. Storybook story 검사는 `backoffice-web-storybook` 행이 따로 돌린다.
 
 ```sh
 pnpm db:up

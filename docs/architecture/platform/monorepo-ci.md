@@ -33,8 +33,9 @@ repository를 분리하지 않고, 변경 surface 분류·준비 작업 재사�
 만들고, 모든 project의 CI target(`ci:*`)이 읽는 파일을 `inputs`로 선언한다(project 밖 파일은 `{workspaceRoot}` 항목과 named
 input). Plan job은 `nx affected -t <CI target> --explain`(task 단위, Nx 24 기본값)으로 바뀐 경로가 input에 걸린 task만 고르고,
 project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로 그 행의 affected target만 돌린다. 긴 target은 shard
-행으로 나누고(Web 화면 검사 3, API integration 3) Web unit test는 행을 따로 둔다. Lockfile은 target의 `externalDependencies` 선언으로 바뀐 package를 쓰는 task만
-고르고, 다른 app의 외부 package 판에 기대는 `type:e2e` project는 project 단위 affected(`nx show projects --affected`)로 더
+행으로 나누고(Web 화면 검사 3, API integration 3, Web browser smoke 2), Web unit test와 백오피스 Web story 검사는 행을 따로 둔다.
+Cross-app e2e의 browser 실행은 회원 흐름과 게시·운영 여정으로 갈라 행 둘이 돈다. Lockfile은 target의 `externalDependencies` 선언으로
+바뀐 package를 쓰는 task만 고르고, 다른 app의 외부 package 판에 기대는 `type:e2e` project는 project 단위 affected(`nx show projects --affected`)로 더
 고른다. 어느 CI target input에도 없는 경로, Nx 실패와 비교 실패는 모든 행이다(fail-open). 행 target은 Nx task로 Nx cache 없이
 돈다.
 
@@ -58,9 +59,10 @@ project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로
 
 ```text
 plan               # root 설치 뒤 nx affected -t <CI target> --explain → profile별 행 JSON(dev push는 모든 행)
-  ├─ static        # 서비스 없음: web-unit, infra-tests, (선택된 target에 따라) shared·web 등
+  ├─ static        # 서비스 없음: web, web-unit, infra-tests, (선택된 target에 따라) shared 등
   ├─ db            # PostgreSQL: api, api-integration-1-of-3 ~ 3-of-3, backoffice-api, shared(database)
-  ├─ browser       # PostgreSQL + Playwright headless shell: web, web-storybook-1-of-3 ~ 3-of-3, backoffice-web, e2e
+  ├─ browser       # PostgreSQL + Playwright headless shell: web-browser-1-of-2 ~ 2-of-2, web-storybook-1-of-3 ~ 3-of-3,
+  │                #   backoffice-web, backoffice-web-storybook, e2e, e2e-operations
   ├─ container     # docker: infra-checks(container config 검사)
   └─ governance    # 도구 test·formatting: repo-policy, repo-tools, agent-workflow(PR은 pnpm·설치 없이 하위 선택, dev push는 설치·index)
 lifecycle-gate     # 모든 pull request(plan과 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
@@ -74,8 +76,8 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   돌았으면(백오피스 Web e2e는 행의 백오피스 Web build와 행 밖 백오피스 API build에 기댐) 행 밖 의존을 먼저 따로 돌린다.
   Nx는 `FORCE_COLOR`가 없으면 task에 색 강제(`FORCE_COLOR=true`)를 넣어 자식 process 출력 값에 색을 입히므로, 행의 Nx 호출은
   `FORCE_COLOR=0`으로 돌아 Nx 없이 script를 돌리던 옛 lane step과 같은 출력을 낸다.
-- Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 e2e 행에서
-  cross-app e2e target도 돌리고, app test 파일만 바꾼 변경은 e2e 행에서 project graph 경계 검사만 돌린다(아래 graph 검사 문단).
+- Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 `e2e`·`e2e-operations`
+  행에서 cross-app e2e도 돌리고, app test 파일만 바꾼 변경은 `e2e` 행에서 project graph 경계 검사만 돌린다(아래 graph 검사 문단).
 - 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*`·`packages/account/contract`·`packages/profile/contract`·
   `packages/retention/data-access`·`packages/notifications/*`·`packages/support/data-access`·`packages/account/data-access`·`packages/moderation/*` 변경은 그
   production input을 `^production`으로 읽는 app target을 함께 고른다. 사용자 app만 쓰는 `packages/profile/util`
@@ -142,23 +144,23 @@ type의 외부 runtime 의존(`zod`만)을 대조한다(표는 그 script의 상
 
 Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared build나 Prisma generation을 포함한다. CI는 행마다 prepare를 한 번만 실행하고 이후 각 project의 준비 없는 `ci:*` script를 Nx target으로 돌린다. 아래 표의 CI command는 같은 일을 하는 root prepared command이고, CI 행은 그 command가 부르는 project `ci:*` script를 target으로 직접 돌린다.
 
-| 목적               | Local public command                  | CI command                               |
-| ------------------ | ------------------------------------- | ---------------------------------------- |
-| API 준비           | public command가 자동 수행            | `pnpm api:prepare`                       |
-| API static         | `pnpm api:check`                      | `pnpm api:check:prepared`                |
-| API unit           | `pnpm api:test`                       | `pnpm api:test:prepared`                 |
-| API integration    | `pnpm api:test:integration`           | `pnpm api:test:integration:prepared`     |
-| API E2E            | `pnpm api:test:e2e`                   | `pnpm api:test:e2e:prepared`             |
-| API stress harness | `pnpm api:test:stress`                | `pnpm api:test:stress:prepared`          |
-| API build          | `pnpm api:build`                      | `pnpm api:build:prepared`                |
-| Web 준비           | public command가 자동 수행            | `pnpm web:prepare`                       |
-| Web static         | `pnpm web:lint`, `pnpm web:typecheck` | 각 prepared command                      |
-| e2e static         | `pnpm e2e:lint`, `pnpm e2e:typecheck` | 각 prepared command(e2e 행)              |
-| Cross-app e2e      | `pnpm e2e:test`                       | `pnpm e2e:test`(e2e 행)                  |
-| Web unit           | `pnpm web:test`                       | `pnpm web:test:prepared`                 |
-| Web build          | `pnpm web:build`                      | `pnpm web:build:prepared`                |
-| Web browser smoke  | `pnpm web:e2e`                        | `pnpm web:e2e:prepared`                  |
-| Storybook static   | `pnpm web:storybook:build`            | Storybook 변경일 때 `ci:storybook:build` |
+| 목적               | Local public command                  | CI command                                               |
+| ------------------ | ------------------------------------- | -------------------------------------------------------- |
+| API 준비           | public command가 자동 수행            | `pnpm api:prepare`                                       |
+| API static         | `pnpm api:check`                      | `pnpm api:check:prepared`                                |
+| API unit           | `pnpm api:test`                       | `pnpm api:test:prepared`                                 |
+| API integration    | `pnpm api:test:integration`           | `pnpm api:test:integration:prepared`                     |
+| API E2E            | `pnpm api:test:e2e`                   | `pnpm api:test:e2e:prepared`                             |
+| API stress harness | `pnpm api:test:stress`                | `pnpm api:test:stress:prepared`                          |
+| API build          | `pnpm api:build`                      | `pnpm api:build:prepared`                                |
+| Web 준비           | public command가 자동 수행            | `pnpm web:prepare`                                       |
+| Web static         | `pnpm web:lint`, `pnpm web:typecheck` | 각 prepared command                                      |
+| e2e static         | `pnpm e2e:lint`, `pnpm e2e:typecheck` | 각 prepared command(`e2e` 행)                            |
+| Cross-app e2e      | `pnpm e2e:test`                       | `pnpm e2e:test`(`e2e`·`e2e-operations` 행이 조각 하나씩) |
+| Web unit           | `pnpm web:test`                       | `pnpm web:test:prepared`                                 |
+| Web build          | `pnpm web:build`                      | `pnpm web:build:prepared`                                |
+| Web browser smoke  | `pnpm web:e2e`                        | `pnpm web:e2e:prepared`(행 둘이 반씩)                    |
+| Storybook static   | `pnpm web:storybook:build`            | Storybook 변경일 때 `ci:storybook:build`                 |
 
 API Integration의 local/full command는 suite별 UUID PostgreSQL schema와 fork process isolation을 전제로 worker 2를
 사용한다. Hosted CI는 세 runner가 각각 독립 PostgreSQL service와 Vitest shard 하나를 소유한다. API E2E는 `api` 행(`ci:test:e2e`)에서
@@ -176,9 +178,9 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   private runtime app이므로 declaration emit을 build artifact로 사용하지 않는다.
 - DB를 쓰는 행은 public CI schema migration을 한 번 적용한 뒤 TypedSQL/Prisma prepare를 실행한다. Integration/E2E suite의
   owner-local disposable schema migration은 별도 test isolation 경계다.
-- Web 행은 Next production build를 한 번 수행하고 같은 workspace의 standalone artifact로 desktop/mobile Chromium smoke를
-  실행한다(browser smoke와 Sentry 검사 target이 build에 의존하고 같은 행에서 다시 돌리지 않음). Web unit 행은 독립적으로 실행되어
-  static/build/browser와 wall time을 공유하지 않는다.
+- `web` 행과 Web browser smoke 행 둘은 저마다 Next production build를 한 번 수행한다. `web` 행은 그 build로 Sentry 검사를, smoke 행은
+  같은 workspace의 standalone artifact로 desktop/mobile Chromium smoke의 절반을 실행한다(두 target이 build에 의존하고 같은 행에서 다시
+  build하지 않음). Web unit 행은 독립적으로 실행되어 static/build/browser와 wall time을 공유하지 않는다.
 - pnpm을 쓰는 job은 local composite action `.github/actions/setup-workspace`로 pnpm·Node를 설정하고, pnpm store를 복원한 뒤
   `pnpm install --frozen-lockfile`을 한 step에서 실행한다. 설치가 필요 없는 PR의 agent workflow 행은 이 action 없이 Node.js만
   설정한다(`dev` push 행은 index를 만들려고 설치함).
@@ -209,9 +211,10 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   7일 미접근 삭제("GitHub will remove any cache entries that have not been accessed in over 7 days.")가 지운다. 선택 규칙은
   `scripts/ci/performance/github-actions-cache-prune.mjs`와 그 test가 고정한다.
 - Playwright browser binary는 cache하지 않는다("Caching browser binaries is not recommended, since the amount of time it
-  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web·Web 화면
-  검사·백오피스 Web·`e2e`)은 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
-  `channel`이 없고 쓰는 `Desktop Chrome`·`Pixel 5` descriptor도 두지 않아 test가 headless shell로 돌기 때문이다("If you are
+  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web browser
+  smoke·Web 화면 검사·백오피스 Web과 그 story 검사·`e2e`·`e2e-operations`)은 Chromium headless shell만
+  받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에 `channel`이 없고 쓰는
+  `Desktop Chrome`·`Pixel 5` descriptor도 두지 않아 test가 headless shell로 돌기 때문이다("If you are
   only running tests in headless shell (i.e. the `channel` option is **not** specified)", "you can avoid downloading the
   full Chromium browser by passing `--only-shell` during installation."). `--with-deps`의 OS 의존 설치는 그대로이고, 설치
   step 시간의 큰 편차는 그 apt 받기에서 온다([Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md)
@@ -219,20 +222,20 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
 - Web TypeScript build-info는 architecture, lockfile, config, source-aware exact key와 config-compatible restore prefix를
   사용한다. 상대 경로만 포함하는 약 865KB 파일이며 stateful DB나 secret을 포함하지 않는다. API build-info는 hosted
   static stage를 줄이지 못해 cache하지 않는다.
-- Web `.next/cache`는 `web` 행이 `actions/cache/restore`로 복원하고 `next_build_cache_hit`을 summary에 남긴다. Key는
+- Web `.next/cache`는 `web` 행과 Web browser smoke 행이 `actions/cache/restore`로 복원하고 `next_build_cache_hit`을 summary에 남긴다. Key는
   OS/architecture, lockfile, Next/package/tsconfig toolchain으로 고정하고 source hash를 포함하지 않는다. Turbopack이 changed
   source를 invalidation하며, key 입력이 바뀐 `dev` push에서만 cache-warm이 새 entry를 만든다.
 - Cache는 repository별 10GiB 경계와 7일 retention을 사용한다. 기대 상태는 `refs/heads/dev`에 family(pnpm store·Next·Web
   TypeScript)마다 entry 하나이고 PR ref entry가 0이다. Family를 별도로 측정하며, 80%부터 eviction churn 검토 신호로
   사용한다.
 - Routine 성공 artifact는 downstream consumer가 없으면 업로드하지 않는다. Playwright report와 failure evidence는
-  browser failure에서만 업로드하고 7일 안에 만료한다. 예외는 사람이 열어 보는 운영 기초 여정의 녹화로, `e2e` 행이 통과해도
+  browser failure에서만 업로드하고 7일 안에 만료한다. 예외는 사람이 열어 보는 운영 기초 여정의 녹화로, `e2e-operations` 행이 통과해도
   업로드하고 7일 안에 만료한다([최상위 e2e](../../../e2e/README.md#ci-실행)). Cache와 달리 Actions artifact/Packages shared
   allowance에 포함된다.
 
-Web standalone output은 약 54MiB uncompressed이고 browser consumer가 하나뿐이다. Build와 browser를 별도 runner로 나누면
-artifact upload/download와 두 번째 install이 생기지만 production build 11초를 제거하지 못한다. 따라서 build artifact를
-Actions storage로 전송하지 않고 `web` 행 job의 workspace에서 직접 재사용한다.
+Web standalone output은 약 54MiB uncompressed이고 `web` 행의 Sentry 검사와 browser smoke 행 둘이 쓴다. 한 행이 만든 build를 나머지가
+받게 하면 production build(행마다 약 25초)는 줄지만 upload/download와 그 행을 기다리는 시간이 생긴다. 따라서 build artifact를
+Actions storage로 전송하지 않고 행마다 자기 job의 workspace에서 만들어 바로 쓴다.
 
 ## Compiler와 runner 경계
 
@@ -281,13 +284,18 @@ Web unit은 current Web job에서 가장 긴 독립 cohort였고 production buil
 evidence에서 unit만 별도 runner로 이동했을 때 workflow wall은 460s에서 286s로 줄었고 raw compute와 rounded billing은
 bounded하게 증가했다. 상세 수치는 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이 소유한다.
 
-Static, build, Storybook build, browser는 `web` 행에 남는다. Storybook 화면 검사는 `web` 행의 나머지를 모두 합친 것보다 오래 걸려
-행 셋으로 나누고, 행마다 runner 하나에서 Playwright worker 둘로 돌린다. 화면 검사 행은 `web` 행을 기다리지 않으려고 Storybook을
-저마다 먼저 build한다. API integration도 행 셋이다. 두 가지를 함께 나눈 까닭과 전후 측정은
-[PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)가 소유한다. 나눈 뒤 PR CI의 끝을 정하는 행은
-`e2e`(Cross-app e2e)와 `backoffice-web`이고, `e2e` 행을 둘로 나누는 안이 다음 후보다. Static/build/browser를 더 나누는 구조, Web
-Node/jsdom project별 shard, `api` 행(unit·E2E·stress·build)의 추가 split, 별도 nested summary runner는 duplicated install과 job
-rounding 대비 추가 acceptance 근거가 없어 채택하지 않는다. `CI summary`가 plan 결과와 profile job 결과·행 수로 행의 failure나
+Static, build, Storybook build는 `web` 행에 남고 이 행은 browser 없이 static job에서 돈다. Storybook 화면 검사는 `web` 행의 나머지를 모두
+합친 것보다 오래 걸려 행 셋으로 나누고, 행마다 runner 하나에서 Playwright worker 둘로 돌린다. 화면 검사 행은 `web` 행을 기다리지 않으려고
+Storybook을 저마다 먼저 build한다. API integration도 행 셋이다.
+
+그다음으로 PR CI의 끝을 정하던 긴 행 셋도 나눈다. Web browser smoke는 `ci:e2e:shard` 행 둘이 Playwright `--shard`로 반씩 돌고, 행마다 production
+build를 먼저 한다. 백오피스 Web의 story 검사(`ci:storybook:check`)는 그 행의 나머지와 이어지지 않아 행을 따로 둔다. Cross-app e2e는 project가
+`dependencies` 사슬로 이어져 `--shard`를 주면 첫 shard가 test를 모두 고르므로 `--shard`로 나누지 않는다. `e2e/playwright.config.ts`가 조각(회원 흐름,
+게시·운영 여정)의 project 목록을 가지고, 행이 준 `DORMDURI_E2E_PART`로 조각 하나를 고른다. 어느 조각에도 들지 않거나 두 조각에 든 project가 있으면 config가 멈춘다. 나눈
+까닭과 전후 측정은 [PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)가 소유한다.
+
+`web` 행의 static/build를 더 나누는 구조, Web Node/jsdom project별 shard, `api` 행(unit·E2E·stress·build)의 추가 split, 별도
+nested summary runner는 duplicated install과 job rounding 대비 추가 acceptance 근거가 없어 채택하지 않는다. `CI summary`가 plan 결과와 profile job 결과·행 수로 행의 failure나
 cancellation을 fail-closed하게 판정한다.
 
 ## API integration database 경계
@@ -301,8 +309,9 @@ Hosted runner에서는 같은 job의 worker 2가 CPU와 PostgreSQL resource를 �
 유지한다. Vitest 기본 shard는 파일 경로 hash 순으로 파일 수만 나눠 실행 시간과 무관하므로("Vitest splits your test files, not
 your test cases, into shards."), 세 shard는 CI shard job log의 파일별 시간 중앙값 표
 (`apps/api/test/setup/integration-shard-durations.json`)로 가장 긴 파일부터 합이 작은 shard에 나눈다(`sequence.sequencer`,
-파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 표에만 남은 지운 spec은 sequencer test가 거부한다.
-2026-12-27 inventory 87 files / 888 tests는 27 files / 283 tests, 29 files / 297 tests, 31 files / 308 tests로 정확히 합쳐진다.
+파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 shard log가 그 이름을 한 줄로 알린다. 표에만 남은
+지운 spec은 sequencer test가 거부한다. 2026-12-31 inventory 89 files / 914 tests는 27 files / 252 tests, 31 files / 311 tests, 31 files /
+351 tests로 정확히 합쳐진다.
 E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 세 shard 행과 `api` 행이 든 db profile job 결과를
 fail-closed로 판정한다.
 
@@ -331,11 +340,12 @@ hash, event, change surface가 다른 표본을 하나의 cohort로 합치지 �
 - browser-install(browser profile 행)
 - 행의 target마다 그 target 이름(`scripts/ci/lanes/ci-targets.mjs` 표. 예: API 행은 `ci:lint`·`ci:typecheck`·`ci:test:unit`·
   `ci:test:e2e`·`ci:test:stress`·`ci:build`·`ci:schema-diff`·`ci:compose`, API integration shard 행은
-  `ci:test:integration:shard`, Web 화면 검사 shard 행은 `ci:storybook:visual:shard`이고 이 시간에는 그 행이 먼저 만드는
-  Storybook build도 든다). 행 밖 의존을 따로 돌린 단계는 그 task 이름(예: 백오피스 Web 행의 `backoffice-api:ci:build`)
+  `ci:test:integration:shard`, Web 화면 검사 shard 행은 `ci:storybook:visual:shard`, Web browser smoke shard 행은
+  `ci:e2e:shard`, 백오피스 story 행은 `ci:storybook:check`이고 이 세 시간에는 그 행이 먼저 만드는
+  Storybook·production build도 든다). 행 밖 의존을 따로 돌린 단계는 그 task 이름(예: 백오피스 Web 행의 `backoffice-api:ci:build`)
 
-각 행의 timing 절은 전체 시간과 pnpm store 복원 여부를 남기고, Web 행은 Next build cache 복원 여부(`next_build_cache_hit`)도
-남긴다.
+각 행의 timing 절은 전체 시간과 pnpm store 복원 여부를 남기고, `web` 행과 Web browser smoke 행은 Next build cache
+복원 여부(`next_build_cache_hit`)도 남긴다.
 
 ## Historical baseline과 performance budget
 

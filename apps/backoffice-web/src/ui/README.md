@@ -237,7 +237,7 @@
 - story 검사(`playwright.storybook.config.ts`, `e2e/storybook/`)는 static build의 모든 story를 Chromium으로 열어 `play`까지 끝난
   뒤 render 오류 0과 axe(`wcag2a`·`wcag2aa`·`wcag21a`·`wcag21aa`·`wcag22aa`) 위반 0을 봅니다. `play`의 단언 실패도 render 오류로
   잡습니다(`UI/Parts` `Drawer`·`Confirm`의 focus 복귀). 스크린샷 비교와 기준 이미지는 두지 않습니다. CI에서는
-  `backoffice-web` 행의 `ci:storybook:check` target이 돌립니다.
+  `backoffice-web-storybook` 행의 `ci:storybook:check` target이 돌립니다.
 - Owner 확인용 캡처와 비교 이미지는 `.artifacts/plans/<umbrella>/<plan>/<phase>/` 아래에만 두고 git에 올리지 않습니다. PR diff에
   image 파일이 더해지지 않습니다.
 
