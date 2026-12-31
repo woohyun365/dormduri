@@ -13,6 +13,7 @@
     "packages/matching/**",
     "packages/moderation/**",
     "packages/notifications/**",
+    "packages/product-metrics/**",
     "packages/profile/**",
     "packages/retention/**",
     "packages/safety/**",
@@ -523,6 +524,10 @@
     {
       "globs": ["packages/shared/src/notices/**", "packages/notifications/**"],
       "domains": ["notification-inbox"]
+    },
+    {
+      "globs": ["packages/product-metrics/**"],
+      "domains": ["operational-observability", "data-retention"]
     },
     {
       "globs": ["packages/shared/src/roommate-search/**"],

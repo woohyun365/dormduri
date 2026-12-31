@@ -128,6 +128,13 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:shared', 'type:data-access-api'],
     ),
   },
+  // The product metrics domain (the metric names and the requests and answers both API apps and both Web apps share)
+  // builds on its own domain and the profile contract for the campus names (docs/architecture/decisions/infra.md
+  // `infra.arch.code-unit`).
+  {
+    sourceTag: 'scope:product-metrics',
+    allowed: only(['scope:product-metrics'], ['scope:tooling'], ['scope:profile', 'type:contract']),
+  },
   // The support domain (the ticket status rules and operator actions both API apps share) builds on its own domain and the
   // database package for its data-access library (docs/architecture/decisions/infra.md `infra.arch.code-unit`).
   {
@@ -176,6 +183,7 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:retention'],
       ['scope:safety'],
       ['scope:notifications'],
+      ['scope:product-metrics'],
       ['scope:support'],
       ['scope:moderation'],
       ['scope:shared'],
@@ -192,6 +200,7 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:retention'],
       ['scope:safety'],
       ['scope:notifications'],
+      ['scope:product-metrics'],
       ['scope:support'],
       ['scope:moderation'],
       ['scope:matching'],

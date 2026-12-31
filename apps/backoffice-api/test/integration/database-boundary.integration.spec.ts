@@ -275,10 +275,7 @@ describe('backoffice database boundary', () => {
       'SELECT "mbti" FROM "SeasonParticipantProfileHistory" LIMIT 1',
       'UPDATE "SeasonParticipantProfileHistory" SET "source" = "source"',
       'DELETE FROM "SeasonParticipantProfileHistory"',
-      'SELECT "campusCode" FROM "Season" LIMIT 1',
-      'SELECT "semester" FROM "Season" LIMIT 1',
       'SELECT "preparationStartDate" FROM "Season" LIMIT 1',
-      'SELECT "matchingStartDate" FROM "Season" LIMIT 1',
       'UPDATE "Season" SET "academicYear" = "academicYear"',
       'DELETE FROM "Season"',
     ]) {
@@ -291,6 +288,35 @@ describe('backoffice database boundary', () => {
         [userId],
       ),
     ).rejects.toThrow(/birthYearCorrection_check/u);
+  });
+
+  it('lets dormduri_backoffice read the product metrics and hand out a promotion link, and reach no signup source', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    const linkId = randomUUID();
+    for (const sql of [
+      'SELECT * FROM "ProductMetricCount" LIMIT 1',
+      'SELECT * FROM "ProductMetricCohort" LIMIT 1',
+      'SELECT * FROM "ProductMetricPeriod" LIMIT 1',
+      'SELECT "id", "campusCode", "academicYear", "semester", "name", "matchingStartDate", "seasonEndDate" FROM "Season" LIMIT 1',
+      `INSERT INTO "PromotionLink" ("id", "name", "channel", "page", "utmSource", "utmMedium", "utmCampaign")
+       VALUES ('${linkId}', 'poster', 'PRINT', 'LANDING', 'dormitory', 'poster', 'spring')`,
+      'SELECT * FROM "PromotionLink" LIMIT 1',
+      `UPDATE "PromotionLink" SET "endedAt" = now() WHERE "id" = '${linkId}'`,
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      'SELECT 1 FROM "SignupAttribution" LIMIT 1',
+      'DELETE FROM "SignupAttribution"',
+      `INSERT INTO "ProductMetricCount" ("startsOn", "metric", "axis", "value", "count") VALUES (now(), 'visited', 'ALL', 'ALL', 1)`,
+      'UPDATE "ProductMetricCount" SET "count" = 0',
+      'UPDATE "ProductMetricCohort" SET "stayedCount" = 0',
+      'DELETE FROM "ProductMetricPeriod"',
+      'UPDATE "PromotionLink" SET "channel" = "channel"',
+      'DELETE FROM "PromotionLink"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
   });
 
   it('lets dormduri_backoffice end a session and append its records, and refuses a record without its audit event', async () => {

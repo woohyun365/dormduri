@@ -16,6 +16,7 @@ import {
 import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
 import { BookmarkLifecycleService } from '#matching/bookmarks/application/bookmark-lifecycle.service.js';
 import { CloseIdleSupportTicketsCommand } from '#engagement/support/commands/close-idle-support-tickets.command.js';
+import { CloseProductMetricPeriodsCommand } from '#engagement/product-metrics/closing/close-product-metric-periods.command.js';
 import type { LifecycleSweepTaskPort } from '../lifecycle-sweep-task.port.js';
 
 @Injectable()
@@ -118,6 +119,19 @@ export class LegalRevisionNoticeSweepTask implements LifecycleSweepTaskPort<'leg
   }
 }
 
+// Last: the other tasks change what members see, and this only counts what already happened.
+@Injectable()
+export class ProductMetricPeriodsSweepTask implements LifecycleSweepTaskPort<'productMetricPeriods'> {
+  readonly name = 'productMetricPeriods' as const;
+  readonly order = 120;
+
+  constructor(private readonly closePeriods: CloseProductMetricPeriodsCommand) {}
+
+  run(now: Date) {
+    return this.closePeriods.execute(now);
+  }
+}
+
 export const LIFECYCLE_SWEEP_TASK_PROVIDERS = [
   MatchLifecycleTransitionSweepTask,
   ChatThreadLifecycleSweepTask,
@@ -126,4 +140,5 @@ export const LIFECYCLE_SWEEP_TASK_PROVIDERS = [
   SocialSafetyBookmarkCleanupSweepTask,
   SupportTicketAutoCloseSweepTask,
   LegalRevisionNoticeSweepTask,
+  ProductMetricPeriodsSweepTask,
 ] as const;
