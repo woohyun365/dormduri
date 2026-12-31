@@ -1,6 +1,8 @@
 import type {
   EnforcementActionType,
+  EnforcementPolicyBasis,
   EnforcementReasonCategory,
+  EnforcementScope,
   ReportMemberStatus,
   ReportReason,
 } from '@repo/safety-contract';
@@ -155,6 +157,36 @@ export const measureReasonLabels: Record<EnforcementReasonCategory, string> = {
   POLICY_VIOLATION: '정책 위반',
   SAFETY_REVIEW: '운영 검토',
   ADMIN_ACTION: '운영 조치',
+};
+
+const scopeLabels: Record<EnforcementScope, string> = {
+  NOTICE_ONLY: '안내만 하며 이용 제한은 없습니다',
+  RECORD_ONLY: '기록만 남으며 이용 제한은 없습니다',
+  SEASON_MATCHING: '룸메 찾기·매칭',
+  SERVICE: '서비스 전체',
+  SEASON_PROFILE_INTRO: '소개',
+  MATCH_REQUEST_NOTE: '매칭 요청 메시지',
+  NICKNAME: '닉네임',
+};
+
+const seasonScopes: ReadonlySet<EnforcementScope> = new Set([
+  'SEASON_MATCHING',
+  'SEASON_PROFILE_INTRO',
+  'MATCH_REQUEST_NOTE',
+]);
+
+/** What a measure limits, after the name of its season when it limits a season's part. */
+export const measureScope = (scope: EnforcementScope, season: string | null): string =>
+  season && seasonScopes.has(scope) ? `${season} ${scopeLabels[scope]}` : scopeLabels[scope];
+
+/** The ground of a measure, in nouns (Owner 2026-12-31). */
+export const measureBasisLabels: Record<EnforcementPolicyBasis, string> = {
+  PROFILE_MISMATCH_REPORTED: '실제와 다르다는 의견이 접수된 프로필',
+  SERVICE_RULE_VIOLATION: '서비스 이용 기준 위반',
+  VIOLATING_CONTENT: '위반이 확인된 콘텐츠 또는 프로필',
+  SERIOUS_OR_REPEATED_VIOLATION: '서비스 이용 기준의 중대한 위반 또는 반복 위반',
+  REPORTED_CONTENT_UNDER_REVIEW: '신고된 글의 검토 중 임시 가림',
+  NICKNAME_RULE_VIOLATION: '서비스 이용 기준을 위반한 닉네임',
 };
 
 export const blocksCopy = {

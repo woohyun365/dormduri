@@ -7,22 +7,21 @@ import { withdrawalNotices } from '../../ui/model/withdrawalNotices';
 export const restrictedCopy = {
   // The title until the session says which restriction it is.
   loadingTitle: '정지 안내',
-  suspended: {
-    title: '계정 이용이 정지되었습니다',
-    // After the end, which stands before it in heavy words.
-    until: '까지 룸메 찾기, 매칭, 채팅을 이용할 수 없습니다.',
-    openEnded:
-      '정지 기간에는 룸메 찾기, 매칭, 채팅을 이용할 수 없습니다. 정지 해제 시점은 운영팀 검토 후 안내해 드립니다.',
-  },
-  banned: {
-    title: '영구 이용 정지된 계정입니다',
-    detail: '이 계정으로는 룸메 찾기, 매칭, 채팅을 더 이상 이용할 수 없습니다.',
+  titles: {
+    SUSPENSION: '계정 이용이 정지되었습니다',
+    PERMANENT_BAN: '영구 이용 정지된 계정입니다',
   },
   badge: { suspended: '정지 중', banned: '영구 정지' },
   content: '조치 내용',
   reason: '이유',
-  start: '시작',
+  scope: '범위',
+  start: '시작일',
+  end: '종료일',
   basis: '근거',
+  /** In the place of the last day of a restriction without one (Owner 2026-12-31). */
+  noEnd: { SUSPENSION: '미정 (운영팀 검토 후 안내)', PERMANENT_BAN: '해당 없음' },
+  /** The last day where the measure cannot be read: the session still tells it. */
+  endsOn: (when: string) => `종료일은 ${when}입니다.`,
   others: '함께 진행 중인 조치',
   // Where the appeal written stands; the row itself is appealCopy's (safetyCopy.ts).
   appeal: {
@@ -52,24 +51,23 @@ export const restrictedCopy = {
 
 export const withdrawalCopy = {
   title: '탈퇴 요청',
-  // What each line is about, and what happens to it (Owner 2026-12-30). Signing up again differs by the restriction
-  // (`suspended`, `banned`), so it is not among the facts that stand for both.
+  // What each line is about, and what happens to it (Owner 2026-12-30), the same for a suspended and a banned member
+  // (Owner 2026-12-31).
   factNames: {
     review: '처리 기한',
     identity: withdrawalNotices.identityName,
     records: '제재 기록·이의 신청',
     signUpAgain: '다시 가입',
-    rejoin: '이어지는 기록',
+    rejoin: withdrawalNotices.rejoinName,
   },
   facts: {
     review:
       '운영팀이 확인하고 10일 안에 처리합니다. 바로 처리할 수 없으면 처리 예정일을 알려 드립니다.',
     identity: withdrawalNotices.identity,
     records: '처리방침이 정한 기간 동안 따로 보관합니다.',
+    signUpAgain: '제한 기간(탈퇴 후 최대 3년) 동안 같은 학교 이메일로 가입할 수 없습니다.',
     rejoin: withdrawalNotices.rejoin,
   },
-  suspended: '정지 기간에는 같은 학교 이메일로 할 수 없습니다.',
-  banned: '탈퇴한 날부터 3년 동안 같은 학교 이메일로 할 수 없습니다.',
   agree: '위 내용을 확인했습니다',
   // Why the button is off, told to a screen reader alone.
   agreeReason: '위 내용을 확인하고 체크하면 보낼 수 있어요.',

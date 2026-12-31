@@ -152,9 +152,11 @@ describe('enforcement ledger integration', () => {
       status: 'ACTIVE',
       effectiveFrom: at(1).toISOString(),
       effectiveUntil: FAR_FUTURE.toISOString(),
+      seasonLabel: expect.any(String),
+      scope: 'SEASON_MATCHING',
+      policyBasis: 'VIOLATING_CONTENT',
       appeal: null,
     });
-    expect(restriction.scopeLabel).toBe(`${restriction.seasonLabel} 룸메 찾기·매칭`);
 
     const note = await detail('content-measure.note');
     expect(note).toMatchObject({
@@ -162,8 +164,10 @@ describe('enforcement ledger integration', () => {
       status: 'ACTIVE',
       effectiveFrom: at(2).toISOString(),
       effectiveUntil: null,
+      seasonLabel: expect.any(String),
+      scope: 'MATCH_REQUEST_NOTE',
+      policyBasis: 'REPORTED_CONTENT_UNDER_REVIEW',
     });
-    expect(note.scopeLabel).toBe(`${note.seasonLabel} 매칭 요청 메시지`);
 
     const list = await get('/api/enforcements');
     for (const body of [restriction, note, list.body]) {

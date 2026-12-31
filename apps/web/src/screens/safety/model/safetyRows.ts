@@ -1,6 +1,8 @@
 import type {
   EnforcementActionType,
+  EnforcementPolicyBasis,
   EnforcementReasonCategory,
+  EnforcementScope,
   MemberAppealDecision,
   MemberAppealTicketStatus,
   ReportMemberOutcome,
@@ -33,7 +35,6 @@ export type MeasureRow = {
   readonly id: string;
   readonly action: EnforcementActionType;
   readonly reason: EnforcementReasonCategory;
-  readonly scopeLabel: string;
   readonly start: string;
   readonly end: string | null;
   readonly active: boolean;
@@ -138,8 +139,10 @@ export type ReportDetail = ReportRow & {
 
 /** One measure on the member (Owner OUX-Q27). */
 export type MeasureDetail = MeasureRow & {
-  /** The policy it rests on in short (the contract's policyBasisSummary). */
-  readonly basis: string;
+  readonly scope: EnforcementScope;
+  /** The name of the season it belongs to; none for a measure of no season. */
+  readonly season: string | null;
+  readonly basis: EnforcementPolicyBasis;
   readonly appeal: AppealLink | null;
   /** It came from the decision on an appeal, so it takes none (IE-R9). */
   readonly fromAppeal?: true;

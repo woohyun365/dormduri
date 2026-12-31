@@ -40,6 +40,29 @@ export const EnforcementNoticeStatus = enforcementNoticeStatusSchema.enum;
  */
 export const enforcementClosureSchema = z.enum(['REVOKED', 'REPLACED', 'RESTORED']);
 
+/** What a measure limits. The member's Web writes the words, with the season's name before those of a season. */
+export const enforcementScopeSchema = z.enum([
+  'NOTICE_ONLY',
+  'RECORD_ONLY',
+  'SEASON_MATCHING',
+  'SERVICE',
+  'SEASON_PROFILE_INTRO',
+  'MATCH_REQUEST_NOTE',
+  'NICKNAME',
+]);
+export const EnforcementScope = enforcementScopeSchema.enum;
+
+/** The ground of a measure in the policy, told to the member. The member's Web writes the words. */
+export const enforcementPolicyBasisSchema = z.enum([
+  'PROFILE_MISMATCH_REPORTED',
+  'SERVICE_RULE_VIOLATION',
+  'VIOLATING_CONTENT',
+  'SERIOUS_OR_REPEATED_VIOLATION',
+  'REPORTED_CONTENT_UNDER_REVIEW',
+  'NICKNAME_RULE_VIOLATION',
+]);
+export const EnforcementPolicyBasis = enforcementPolicyBasisSchema.enum;
+
 const enforcementCursorSchema = z.string().trim().min(1).max(512);
 
 export const listEnforcementNoticesQuerySchema = z
@@ -59,8 +82,8 @@ export const enforcementNoticeSchema = z.strictObject({
   status: enforcementNoticeStatusSchema,
   closure: enforcementClosureSchema.optional(),
   seasonLabel: z.string().trim().min(1).max(80).nullable(),
-  scopeLabel: z.string().trim().min(1).max(120),
-  policyBasisSummary: z.string().trim().min(1).max(240),
+  scope: enforcementScopeSchema,
+  policyBasis: enforcementPolicyBasisSchema,
   effectiveFrom: isoDateTimeStringSchema,
   effectiveUntil: isoDateTimeStringSchema.nullable(),
   createdAt: isoDateTimeStringSchema,
@@ -99,6 +122,8 @@ export type EnforcementActionType = z.infer<typeof enforcementActionTypeSchema>;
 export type EnforcementReasonCategory = z.infer<typeof enforcementReasonCategorySchema>;
 export type EnforcementNoticeStatus = z.infer<typeof enforcementNoticeStatusSchema>;
 export type EnforcementClosure = z.infer<typeof enforcementClosureSchema>;
+export type EnforcementScope = z.infer<typeof enforcementScopeSchema>;
+export type EnforcementPolicyBasis = z.infer<typeof enforcementPolicyBasisSchema>;
 export type ListEnforcementNoticesQuery = z.infer<typeof listEnforcementNoticesQuerySchema>;
 export type EnforcementNotice = z.infer<typeof enforcementNoticeSchema>;
 export type EnforcementNoticeListResponse = z.infer<typeof enforcementNoticeListResponseSchema>;

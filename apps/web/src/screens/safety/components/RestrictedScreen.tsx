@@ -24,7 +24,13 @@ import { RestrictedPage, serviceRoute, type RestrictedBar } from '@/screens/ui/n
 import { AppealDecisionNotice, appealDecisionCopy, inquiryFormPath } from '@/screens/support';
 import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
-import { appealCopy, measureLabels, measureReasonLabels } from '../model/safetyCopy';
+import {
+  appealCopy,
+  measureBasisLabels,
+  measureLabels,
+  measureReasonLabels,
+  measureScope,
+} from '../model/safetyCopy';
 import { AppealKnown, appealWay } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
@@ -33,11 +39,11 @@ const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }>
   reviewed: { tone: 'neutral', label: copy.appeal.reviewedBadge },
 };
 
-// The one page a suspended or banned member lands on (/restricted, docs/policies/authentication.md AU-R164): until
-// when first (Owner 2026-12-28), then why, since when and on what ground, its one appeal, the other measures in force
-// and the ways that stay open. The title and the end come from the session, so they stand while the measure is read and
-// when it cannot be. Nothing of the reporter, the report or how the measure was weighed is here
-// (docs/policies/incident-enforcement.md).
+// The one page a suspended or banned member lands on (/restricted, docs/policies/authentication.md AU-R164): why, what
+// it limits, from when to when and on what ground (Owner 2026-12-31), its one appeal, the other measures in force and the
+// ways that stay open. The title comes from the session, so it stands while the measure is read and when it cannot be; then
+// the words of the failure tell the end the session knows. Nothing of the reporter, the report or how the measure was
+// weighed is here (docs/policies/incident-enforcement.md).
 export function RestrictedScreen({
   summary,
   restriction,
@@ -55,7 +61,7 @@ export function RestrictedScreen({
 }) {
   const measure = restriction.status === 'ready' ? restriction.value : null;
   const shown = measure ?? summary;
-  const banned = shown?.kind === 'PERMANENT_BAN';
+  const endKnown = summary?.end ? `${copy.endsOn(summary.end)} ` : '';
   const checking = !shown && restriction.status === 'loading';
   return (
     <RestrictedPage
@@ -68,7 +74,7 @@ export function RestrictedScreen({
           <p className="text-body-sm font-bold text-fg-caution">
             {checking ? (
               <WordsBar of={copy.badge.suspended} />
-            ) : banned ? (
+            ) : shown?.kind === 'PERMANENT_BAN' ? (
               copy.badge.banned
             ) : (
               copy.badge.suspended
@@ -76,36 +82,17 @@ export function RestrictedScreen({
           </p>
         ) : null
       }
-      title={
-        shown ? (
-          <TitleLines of={(banned ? copy.banned : copy.suspended).title} />
-        ) : (
-          copy.loadingTitle
-        )
-      }
+      title={shown ? <TitleLines of={copy.titles[shown.kind]} /> : copy.loadingTitle}
       titleLines={2}
       reading={checking}
-      description={
-        shown ? (
-          <span className="block pt-2 text-body-lg break-keep text-fg-muted">
-            {banned ? (
-              copy.banned.detail
-            ) : shown.end ? (
-              <>
-                <strong className="font-bold text-fg-neutral">{shown.end}</strong>
-                {copy.suspended.until}
-              </>
-            ) : (
-              copy.suspended.openEnded
-            )}
-          </span>
-        ) : undefined
-      }
     >
       <LoadStatus
         // No measure to show says so in its own alert.
         status={restriction.status === 'ready' && !measure ? 'missing' : restriction.status}
-        copy={copy.load}
+        copy={{
+          ...copy.load,
+          failed: { ...copy.load.failed, detail: endKnown + copy.load.failed.detail },
+        }}
         onRetry={onRetry}
       >
         <MeasureReading />
@@ -116,7 +103,7 @@ export function RestrictedScreen({
           <Appeal measure={measure} />
         </>
       ) : restriction.status === 'ready' ? (
-        <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
+        <FormMessage detail={endKnown + copy.unknown.detail}>{copy.unknown.title}</FormMessage>
       ) : null}
       <div className="border-t border-stroke-subtle pt-6">
         {measure && measure.others.length > 0 ? (
@@ -150,7 +137,7 @@ function TitleLines({ of }: { of: string }) {
   );
 }
 
-const factLabels = [copy.reason, copy.start, copy.basis];
+const factLabels = [copy.reason, copy.scope, copy.start, copy.end, copy.basis];
 
 // The measure while it is read: its names and values blank, and the room of the way to appeal it.
 function MeasureReading() {
@@ -173,7 +160,17 @@ function MeasureReading() {
 }
 
 function Measure({ measure }: { measure: Restriction }) {
-  const values = [measureReasonLabels[measure.reason], measure.start, measure.basis];
+  const values = [
+    measureReasonLabels[measure.reason],
+    measureScope(measure.scope, measure.season),
+    measure.start,
+    measure.end ?? (
+      <span key="end" className="font-normal text-fg-quiet">
+        {copy.noEnd[measure.kind]}
+      </span>
+    ),
+    measureBasisLabels[measure.basis],
+  ];
   return (
     <section aria-labelledby="restricted-measure">
       <h2 id="restricted-measure" className="sr-only">

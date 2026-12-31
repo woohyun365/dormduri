@@ -43,7 +43,6 @@ export function toMeasureRow(notice: EnforcementNotice, now: Date): MeasureRow {
     id: notice.id,
     action: notice.actionType,
     reason: notice.reasonCategory,
-    scopeLabel: notice.scopeLabel,
     start: formatDay(notice.effectiveFrom, now),
     end: notice.effectiveUntil && formatDay(notice.effectiveUntil, now),
     active: notice.status === 'ACTIVE',
@@ -97,7 +96,9 @@ export function toReportDetail(report: ReportAnswer, now: Date): ReportDetail {
 export function toMeasureDetail(notice: EnforcementNoticeDetail, now: Date): MeasureDetail {
   return {
     ...toMeasureRow(notice, now),
-    basis: notice.policyBasisSummary,
+    scope: notice.scope,
+    season: notice.seasonLabel,
+    basis: notice.policyBasis,
     appeal: toMeasureAppealLink(notice.appeal, now),
     ...(notice.fromAppealDecision ? { fromAppeal: true as const } : {}),
   };

@@ -10,8 +10,8 @@ const measure = (patch: Partial<EnforcementNotice> = {}): EnforcementNotice => (
   reasonCategory: 'SEXUAL_HARASSMENT',
   status: 'ACTIVE',
   seasonLabel: null,
-  scopeLabel: '서비스 이용',
-  policyBasisSummary: '이용약관 제8조',
+  scope: 'SERVICE',
+  policyBasis: 'SERIOUS_OR_REPEATED_VIOLATION',
   effectiveFrom: '2026-12-16T06:00:00.000Z',
   effectiveUntil: until,
   createdAt: '2026-12-16T06:00:00.000Z',
@@ -65,7 +65,8 @@ describe("the restriction's page model", () => {
       reason: 'SEXUAL_HARASSMENT',
       start: '2026년 12월 16일 오후 3:00',
       end: '2027년 1월 15일 오후 3:00',
-      basis: '이용약관 제8조',
+      scope: 'SERVICE',
+      basis: 'SERIOUS_OR_REPEATED_VIOLATION',
       appeal: null,
     });
     expect(restriction.others.map(({ id }) => id)).toEqual(['restriction.e2']);

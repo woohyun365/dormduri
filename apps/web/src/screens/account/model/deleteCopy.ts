@@ -15,7 +15,7 @@ export const deleteCopy = {
     identity: withdrawalNotices.identityName,
     chats: '주고받은 채팅',
     records: '신고·분쟁 기록',
-    rejoin: '다시 가입할 때',
+    rejoin: withdrawalNotices.rejoinName,
   },
   facts: {
     identity: withdrawalNotices.identity,
@@ -40,7 +40,7 @@ export const deleteCopy = {
   // The question before leaving (Owner 2026-12-26), short: the facts are on the page under it.
   confirm: {
     title: '탈퇴하시겠습니까?',
-    detail: '탈퇴하면 되돌릴 수 없습니다.',
+    detail: '계정이 즉시 탈퇴되며 철회가 불가능합니다.',
     cancel: '취소',
     submit: '탈퇴하기',
   },
