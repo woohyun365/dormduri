@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Building2, CalendarDays, IdCard, UserRound } from 'lucide-react';
 import type { PreviousSeasonProfileFull } from '@repo/shared/season/participation';
+import { seasonProfileEmptyMessages } from '@/main/model/profileUnavailableCopy';
 import { BaseBottomSheet } from '@/main/components/overlays/BaseBottomSheet';
 import type { MatchHistorySelfProfileState } from '../../hooks/useMatchHistorySelfProfile';
 import {
@@ -43,7 +44,7 @@ export function HistorySelfProfileDialog({
           <DialogNotice
             icon={<UserRound className="h-6 w-6" aria-hidden />}
             title="확인할 수 있는 프로필이 없어요"
-            description={state.profile.message}
+            description={seasonProfileEmptyMessages[state.profile.reason]}
           />
         ) : null}
         {state.status === 'success' && state.profile.detailState === 'FULL' ? (

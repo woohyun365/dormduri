@@ -23,7 +23,8 @@ export const seasonProfileHistoryFullSchema = seasonProfileDraftResponseSchema.e
 export const seasonProfileHistoryEmptySchema = z.strictObject({
   detailState: z.literal('EMPTY'),
   reason: seasonProfileHistoryEmptyReasonSchema,
-  message: z.string(),
+  /** The Web says the reason in its own words; only a Web built before that reads this. */
+  message: z.string().optional(),
 });
 
 export const seasonProfileHistoryResponseSchema = z.discriminatedUnion('detailState', [

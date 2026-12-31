@@ -272,7 +272,7 @@ describe('useRoommateActions', () => {
       actionKind: 'report',
       title: '신고를 접수했어요.',
       message:
-        '스팸/광고 신고가 접수됐어요.\n검토가 완료되면 알림으로 안내드려요.\n내부 검토 과정과 세부 조치 내용은 공개하지 않아요.',
+        '스팸·광고 신고가 접수됐어요.\n검토가 완료되면 알림으로 안내드려요.\n내부 검토 과정과 세부 조치 내용은 공개하지 않아요.',
       counterpartNickname: '테스트 룸메이트',
     });
     expect(result.current.activeDialog.kind).toBe('closed');

@@ -29,9 +29,6 @@ export const MEASURE_APPEAL_CATEGORIES = [
   'TEMPORARY_RESTRICTION',
 ] as const satisfies readonly z.infer<typeof supportAppealCategorySchema>[];
 
-/** Days an appeal may take from the time it was received. */
-export const APPEAL_DUE_DAYS = 7;
-
 const memberServiceIdSchema = z.string().min(1).max(128);
 const isoDateTimeSchema = z.iso.datetime({ offset: true });
 

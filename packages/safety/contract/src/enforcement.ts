@@ -40,6 +40,12 @@ export const EnforcementNoticeStatus = enforcementNoticeStatusSchema.enum;
  */
 export const enforcementClosureSchema = z.enum(['REVOKED', 'REPLACED', 'RESTORED']);
 
+/**
+ * Years after the withdrawal at most during which the email of a member who withdrew while banned, suspended or reported
+ * cannot open a new account (docs/policies/incident-enforcement.md IE-R5).
+ */
+export const REGISTRATION_BLOCK_MAX_YEARS = 3;
+
 /** What a measure limits. The member's Web writes the words, with the season's name before those of a season. */
 export const enforcementScopeSchema = z.enum([
   'NOTICE_ONLY',

@@ -325,6 +325,9 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 - ESLint 규칙 `api/context-imports`는 같은 판정 code로 고치는 파일의 위반을 import 줄에 보인다. manifest가 실제 파일과 맞는지는 graph test만 본다.
   그 밖에 ESLint가 직접 막는 것은 모든 `src/` 파일의 `forwardRef`, auth 밖의 `@repo/account-contract` auth 정책 export, spec 파일의
   `node:fs`·`node:fs/promises`다.
+- 응답 contract의 글 칸은 `test/architecture/platform/response-copy-boundary.spec.ts`가 본다. 형식이나 값의 목록이 없는 문자열 칸은 옆 fixture에 남기는
+  이유와 함께 있어야 하고, 적히지 않은 칸이 생기거나 적힌 칸이 사라지면 실패한다. 화면에 보일 문장은 칸을 더하지 않고 code를 보내 Web이 쓴다([FE 결정
+  `fe.ds.copy-authority`](../../docs/architecture/decisions/fe.md#fedscopy-authority)).
 - 백오피스 API와 함께 쓰는 server code는 domain data-access library(`@repo/<domain>-data-access`)에 둔다. module은 그 함수에
   transaction client를 넘겨 부르고, library는 이 API code와 framework를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice)).
 

@@ -451,7 +451,9 @@ describe('RoommateProfileDetailDialog', () => {
 
     const dialog = screen.getByRole('dialog', { name: '룸메이트 상세 정보' });
     expect(dialog).toHaveTextContent('상대가 시즌 참여를 철회했어요.');
-    expect(dialog).toHaveTextContent('상대가 시즌 참여를 철회해 프로필을 볼 수 없어요.');
+    expect(dialog).toHaveTextContent(
+      '상대가 시즌 참여를 철회했거나 더 이상 공개 가능한 상태가 아닙니다.',
+    );
     expect(dialog).toHaveTextContent('목록을 새로고침해 현재 참여 중인 후보만 다시 확인해 주세요.');
     expect(dialog).not.toHaveTextContent('다음 행동');
     expect(dialog).not.toHaveTextContent('retained payload');

@@ -62,7 +62,7 @@ export const DeidentifiedCounterpart: OffSeasonHistoryProfileStory = {
     );
     await expect(canvas.getByText('탈퇴한 사용자')).toBeInTheDocument();
     await expect(
-      canvas.getByText('탈퇴하거나 비식별 처리된 상대의 프로필은 당시 기록에서도 공개하지 않아요.'),
+      canvas.getByText('이 상세 프로필 진입 경로가 더 이상 유효하지 않습니다.'),
     ).toBeInTheDocument();
   },
 };

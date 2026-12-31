@@ -605,7 +605,9 @@ describe('MatchingTab canonical runtime', () => {
     const dialog = await screen.findByRole('dialog', { name: '요청 상대 프로필' });
     expect(await within(dialog).findByText('상대가 시즌 참여를 철회했어요.')).toBeInTheDocument();
     expect(
-      within(dialog).getByText('상대가 시즌 참여를 철회해 프로필을 볼 수 없어요.'),
+      within(dialog).getByText(
+        '상대가 시즌 참여를 철회했거나 더 이상 공개 가능한 상태가 아닙니다.',
+      ),
     ).toBeInTheDocument();
   });
 

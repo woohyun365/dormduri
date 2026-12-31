@@ -645,6 +645,9 @@ importers:
       '@repo/legal-util':
         specifier: workspace:*
         version: link:../../packages/legal/util
+      '@repo/safety-util':
+        specifier: workspace:*
+        version: link:../../packages/safety/util
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared

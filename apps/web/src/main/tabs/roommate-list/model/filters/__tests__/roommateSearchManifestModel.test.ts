@@ -79,6 +79,40 @@ describe('roommateSearchManifestModel', () => {
     });
   });
 
+  it.each([
+    [
+      '기준 연도가 오면 글 없이도 나이의 글을 만든다',
+      2026,
+      '20세 (2007년생), 25세 이상 (2002년생 이하)',
+    ],
+    ['기준 연도가 없는 시즌에는 나이만 보인다', null, '20세, 25세 이상'],
+    ['기준 연도 칸도 글도 없으면 나이만 보인다', undefined, '20세, 25세 이상'],
+  ])('%s', (_name, seasonReferenceYear, valueLabel) => {
+    const response = createManifest();
+    const fields = Object.fromEntries(
+      Object.entries(response.filters.fields).map(([key, field]) => [
+        key,
+        { ...field, options: field.options?.map(({ code }) => ({ code })) },
+      ]),
+    );
+    const manifest = mapRoommateSearchManifest({
+      ...response,
+      ...(seasonReferenceYear === undefined ? {} : { seasonReferenceYear }),
+      filters: { ...response.filters, fields },
+    });
+
+    expect(
+      buildRoommateSearchActiveFilterChips(
+        {
+          scope: 'SAME_BUILDING_ONLY',
+          sort: 'MATCH_SCORE',
+          filters: { ageBand: { values: ['25_PLUS', '20'] } },
+        },
+        manifest,
+      ),
+    ).toContainEqual({ key: 'ageBand', label: '나이대', valueLabel });
+  });
+
   it('sleepHabit filter는 사용자 선택 가능한 잠버릇 없음만 유지하고 HAS는 제거한다', () => {
     const manifest = mapRoommateSearchManifest(createManifest());
     const result = sanitizeRoommateSearchQueryForManifest(
