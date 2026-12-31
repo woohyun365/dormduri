@@ -276,7 +276,7 @@ job이나 artifact로 나누지 않는다. Unit cohort 전체만 static/build/br
 
 Hosted Web-only evidence는 동일 221 files / 1,232 cases에서 Web unit 181s와 one-time rerun 184s를 기록했다. 이전 full-PR
 stage provisional p50 267s 대비 각각 32.2%, 31.1% 감소했고 default first-attempt Web-only run은 12 rounded billed minutes로
-15-minute advisory boundary 안에 있다. 자연 발생 post-change sample이 추가되기 전에는 이 두 observation을 안정된 p50이나
+그때의 Web-only 15-minute advisory 안에 있었다. 자연 발생 post-change sample이 추가되기 전에는 이 두 observation을 안정된 p50이나
 p95로 승격하지 않는다.
 
 ## Web workflow DAG 경계
@@ -370,14 +370,18 @@ Rollout budget:
 
 Job-rounded billed-minute advisory budget:
 
-| 분류                | p95 budget |
-| ------------------- | ---------: |
-| Full/shared fan-out | 30 minutes |
-| API-only            | 15 minutes |
-| Web-only            | 15 minutes |
-| Infra-only          | 10 minutes |
-| Docs/config/tooling |  6 minutes |
-| Agent workflow      | 14 minutes |
+| 분류                |                       p95 budget |
+| ------------------- | -------------------------------: |
+| Full/shared fan-out |                      156 minutes |
+| API-only            | 표본이 모일 때까지 판정하지 않음 |
+| Web-only            | 표본이 모일 때까지 판정하지 않음 |
+| Infra-only          | 표본이 모일 때까지 판정하지 않음 |
+| Docs/config/tooling |                        6 minutes |
+| Agent workflow      |                       14 minutes |
+
+Full/shared fan-out 값은 p95 표본이 아니라 아래 행·profile 구조의 상한과 같은 값, 곧 모든 행을 돈 PR run 세 번의 중앙값 +10%다.
+성능 보고서는 이 값을 여러 run의 p95와 견주므로 중앙값이 상한 안이어도 초과로 적을 수 있고, 그 표시는 CI를 막지 않는다. 숫자가 없는
+세 분류는 보고서가 읽는 fixture에서도 `null`이라 표본 부족으로 적힌다.
 
 Product 영역이 없는 PR(Docs-only, Docs/config/tooling, Agent workflow)은 plan, governance job의 repository policy·repository
 tools·agent workflow 행, CI summary를 실행한다(pull request에서는 Lifecycle gate도). project 안 code(agent test `scripts/ci/agents/**`,
@@ -407,8 +411,9 @@ Docs-only wall(3m)과 Docs/config/tooling 분(6분)은 바꾼 경로가 모두 `
 이 값을 넘을 수 있고, 그 PR은 위 Agent workflow 값으로 판정한다.
 
 Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 행·profile 구조의
-상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 125분이다. 화면 검사와 API 통합 test를 셋씩 나눈 뒤 같은 commit에서 모든
-행이 성공한 세 번의 중앙값 114분의 +10%이고, 표본은 [PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md)에 있다.
+상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 156분이다. 앱 연결 e2e, 백오피스 story 검사, 회원 Web 브라우저 검사를
+나눈 22행 구성에서 모든 행이 성공하고 행의 runner 대기가 30초 이하인 세 번의 중앙값 142분의 +10%이고, 표본은
+[PR CI 행 shard evidence](../../evidence/ci/pr-ci-row-shards-evidence.md) §9에 있다.
 `dev` push 전체 실행의 job 분은 PR run 상한과 따로 적는다. 표본과 산출 근거는 `docs/evidence/ci/`에 유지한다.
 
 비용 budget은 초기에는 advisory다. 지금 저장소는 public이라 표준 GitHub-hosted runner 사용은 무료다. PR별 list-price

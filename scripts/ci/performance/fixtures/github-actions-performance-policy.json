@@ -26,10 +26,10 @@
     "allowanceDriftRequiresOwnerReview": false
   },
   "advisoryBudgets": {
-    "full": { "wallP95Seconds": 480, "roundedBilledMinutesP95": 30 },
-    "api-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": 15 },
-    "web-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": 15 },
-    "infra-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": 10 },
+    "full": { "wallP95Seconds": 480, "roundedBilledMinutesP95": 156 },
+    "api-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": null },
+    "web-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": null },
+    "infra-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": null },
     "docs-config-tooling-only": {
       "wallP95Seconds": 180,
       "roundedBilledMinutesP95": 6
