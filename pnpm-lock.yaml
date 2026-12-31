@@ -249,7 +249,7 @@ overrides:
   '@prisma/config>effect': 3.22.6
   prisma>mysql2: 3.27.0
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 15.0.17
-  '@sentry/bundler-plugins>glob': 15.0.14
+  '@sentry/bundler-plugins>glob': 15.0.17
   '@swc/cli>minimatch': 11.0.28
   '@nestjs/cli>minimatch': 11.0.28
   nx>minimatch: 11.0.28
@@ -652,6 +652,9 @@ importers:
       '@repo/legal-util':
         specifier: workspace:*
         version: link:../../packages/legal/util
+      '@repo/product-metrics-contract':
+        specifier: workspace:*
+        version: link:../../packages/product-metrics/contract
       '@repo/safety-util':
         specifier: workspace:*
         version: link:../../packages/safety/util
@@ -676,6 +679,9 @@ importers:
       recharts:
         specifier: ^3.11.3
         version: 3.11.3(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)
+      uqr:
+        specifier: ^0.1.3
+        version: 0.1.3
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -5904,10 +5910,6 @@ packages:
   glob-to-regexp@0.4.1:
     resolution: {integrity: sha512-lkX1HJXwyMcprw/5YUZc2s7DrpAiHB21/V+E1rHUrVNokkvB6bqMzT0VfV6/86ZNabt1k14YOIaT7nDvOX3Iiw==}
 
-  glob@15.0.14:
-    resolution: {integrity: sha512-JkjkvDiWnQ5FkEJrS8ttopgKak3MZMshiBVQBEEiisSdiw1bcE8rGmAz/WkfLXNU9XljJwpWyqvZQIlyg5YTgw==}
-    engines: {node: 20 || >=22}
-
   glob@15.0.17:
     resolution: {integrity: sha512-ZClFXPgIQl/n2mIs2fLmWdbzqW73zXTxz3woo0+UkRHC+eN3HqP/y52rWgDtjjXdTJr/lG8gbExvZBAQKWvLHw==}
     engines: {node: 20 || >=22}
@@ -7851,6 +7853,9 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
+
+  uqr@0.1.3:
+    resolution: {integrity: sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==}
 
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
@@ -10405,7 +10410,7 @@ snapshots:
   '@sentry/bundler-plugins@11.29.0':
     dependencies:
       '@sentry/core': 11.29.0
-      glob: 15.0.14
+      glob: 15.0.17
       magic-string: 1.4.5
       oxc-parser: 0.152.0
       sentry: 0.50.0
@@ -13269,16 +13274,10 @@ snapshots:
   glob-to-regexp@0.4.1:
     optional: true
 
-  glob@15.0.14:
-    dependencies:
-      minimatch: 11.0.28
-      path-scurry: 4.1.8
-
   glob@15.0.17:
     dependencies:
       minimatch: 11.0.28
       path-scurry: 4.1.8
-    optional: true
 
   globals@16.4.0: {}
 
@@ -15527,6 +15526,8 @@ snapshots:
       browserslist: 4.28.8
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  uqr@0.1.3: {}
 
   uri-js@4.4.1:
     dependencies:

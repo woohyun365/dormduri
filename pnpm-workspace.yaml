@@ -65,7 +65,7 @@ overrides:
   # with its own path object, all of which glob 15 keeps. The regression is those calls on both Web
   # build outputs under the old and new glob, rerun before a new glob major. Remove the line when
   # @sentry/bundler-plugins declares glob 15.0.14 or newer.
-  '@sentry/bundler-plugins>glob': 15.0.14
+  '@sentry/bundler-plugins>glob': 15.0.17
   # @swc/cli 0.8.2 (Nest SWC builder) declares minimatch ^9.0.3, below the
   # GHSA-p9q2-3w37-w9wr fix (11.0.25). It calls only minimatch(), which 11 keeps, and only
   # in watch mode (nest start --watch applies the nest-cli.json ignore list) and for

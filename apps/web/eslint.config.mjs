@@ -497,9 +497,9 @@ const eslintConfig = defineConfig([
     // Test fixtures are dev-only data; exclude from lint
     'src/__fixtures__/**',
     // The Node scripts around the build: one prepares the Next.js standalone output (web Dockerfile), one writes the
-    // open source license list before the build. They stay outside the type-aware lint (the default project holds at
-    // most eight files); prettier and their tests (test/contracts/prepare-next-standalone.test.mjs,
-    // test/architecture/open-source-licenses.spec.ts) check them.
+    // notice file of the open source packages after the build. They stay outside the type-aware lint (the default
+    // project holds at most eight files); prettier and their tests
+    // (test/contracts/prepare-next-standalone.test.mjs, test/architecture/open-source-licenses.spec.ts) check them.
     'scripts/**',
     // Playwright runtime artifacts are regenerated locally/CI.
     'playwright-report/**',

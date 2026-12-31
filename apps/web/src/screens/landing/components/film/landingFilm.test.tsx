@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LandingScreen } from '../../LandingScreen';
-import { landingCopy, landingSectionIds, roomCopy } from '../../model/landingCopy';
+import { landingCopy, landingSectionIds, pairSheets, roomCopy } from '../../model/landingCopy';
 import { LANDING_SURFACE_SECTION_IDS } from '../../model/landingPolicyCopy';
 import { roomHabits } from '../../model/roomHabits';
 import type { LivingSceneOptions } from './livingScene';
@@ -229,6 +229,39 @@ describe('the landing film', () => {
     places = { hero: { top: -290, height: 900 }, title: { top: 10, height: 100 } };
     await scroll();
     expect(root).not.toHaveAttribute('data-at-top');
+  });
+
+  it('changes to one whole step at a time, in both directions and past one', async () => {
+    await open();
+    pin('steps');
+    const steps = [...document.querySelectorAll<HTMLElement>('[data-film-step]')];
+    const at = async (run: number) => {
+      places = { steps: { top: -run * screenHeight, height: 2 * screenHeight } };
+      await scroll();
+      return steps.map((step) => step.dataset.filmStep);
+    };
+    expect(await at(0.25)).toEqual(['here', 'ahead', 'ahead']);
+    expect(await at(0.41)).toEqual(['behind', 'here', 'ahead']);
+    expect(await at(0.4)).toEqual(['here', 'ahead', 'ahead']);
+    expect(await at(0.9)).toEqual(['behind', 'behind', 'here']);
+  });
+
+  it('lays the cards on one another whole or not at all as the page scrolls', async () => {
+    await open();
+    pin('items');
+    const at = async (run: number) => {
+      places = { items: { top: -run * screenHeight, height: 2 * screenHeight } };
+      await scroll();
+      return part('items')
+        .querySelector<HTMLElement>('[style*="--overlap"]')!
+        .style.getPropertyValue('--overlap');
+    };
+    expect(await at(0.5)).toBe('0');
+    // Where the keyboard finds the button, a pixel more or less.
+    expect(await at(0.605)).toBe('0');
+    expect(await at(0.67)).toBe('1');
+    expect(within(part('items')).getByRole('button', { name: pairSheets.part })).toBeVisible();
+    expect(await at(0.5)).toBe('0');
   });
 
   it('opens a stage for the control the keyboard reaches, not for a link to the section', async () => {

@@ -23,7 +23,7 @@ pnpm web:check
 - `web:typecheck`: shared package를 빌드한 뒤 Web product/test/e2e TypeScript 타입을 각각 확인합니다.
 - `web:test`: Vitest 기반 컴포넌트/훅/BFF route 테스트를 실행합니다.
 - `web:test:coverage`: Vitest coverage report(`apps/web/coverage/`)를 생성합니다.
-- `web:build`: shared package 빌드 후 Next.js production build를 실행합니다. build와 `next dev` 앞에서 `scripts/write-open-source-licenses.mjs`가 설치된 production 의존의 이름·판·라이선스를 `.generated/open-source-licenses.json`(버전 관리하지 않음)에 쓰고 `/settings/about`이 그것을 그립니다.
+- `web:build`: shared package 빌드 후 Next.js production build를 실행합니다. build 바로 뒤에 `scripts/write-open-source-licenses.mjs`가 browser source map(과 거기 나온 stylesheet의 `@import`)에서 브라우저로 나가는 package를 뽑아 고지 파일 `.next/static/open-source-licenses.txt`(주소 `/_next/static/open-source-licenses.txt`)를 씁니다. 같은 허락 글은 한 번만, 저작권 줄은 package마다 적습니다. 서버만 쓰는 package와, 파일 안에 저작권 줄이 든 글꼴·옛 browser용 polyfill은 담지 않습니다. 라이선스 파일이나 저작권 줄이 없는 package가 나가면 build가 실패합니다. Source map은 읽은 뒤 지우고, Sentry에 올리는 build에서만 남깁니다.
 - `web:e2e`: Playwright Chromium desktop/mobile project로 production-like standalone browser smoke를 실행합니다.
 - `e2e:test`: 최상위 [`e2e/`](../../e2e/README.md) workspace가 local Postgres의 일회용 schema와 API·Web dev server, 백오피스를 띄워 로그인 사용자 `/main`과 법적 문서 게시·열람 흐름을 실행합니다. 기본 PR gate는 아니지만 `/main`/Home/Auth handoff를 마감할 때는 final-readiness evidence로 실행합니다.
 - `web:storybook`: 로그인/DB 없이 HomeTab의 주요 시즌·매칭 UI 상태를 비교하는 visual workshop을 실행합니다.

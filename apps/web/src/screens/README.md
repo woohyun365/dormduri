@@ -93,7 +93,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   내용은 root layout의 provider가 넘깁니다([notifications](../notifications/README.md)). provider가 없는 자리(story·test)에서는 어느 폭에서나 link입니다.
 - 고객센터 메뉴: 고객센터, 내 문의, 신고·제재 기록 셋은 `ActivityPage`가 제목 위(1024px부터 오른쪽 위)에 글자 셋으로 된 메뉴(`ActivityMenu`)를 두고
   뒤로 가기는 두지 않습니다(Owner 2026-12-28). 그 아래 화면(문의·신고·조치 하나)은 메뉴 대신 '고객센터 ›'로 시작하는 경로입니다. 로그인하지 않은
-  사람과 이용이 제한된 회원에게는 메뉴가 없습니다. 화면마다 들어가는 길은 하나입니다. 알림은 종, 공지는 도착 화면, 차단 관리는 내 정보에서만
+  사람과 이용이 제한된 회원에게는 메뉴가 없습니다. 화면마다 들어가는 길은 하나입니다(1024 미만의 약관 두 화면만 예외, [설정](settings/README.md)). 알림은 종, 공지는 도착 화면, 차단 관리는 내 정보에서만
   엽니다.
 - 안 읽은 수: controller가 `useUnreadNotifications(page.signedIn)`으로 읽어 `unreadCount`로 넘깁니다. 서비스가 거절할 회원(재동의를 기다리는 회원의 탈퇴
   화면)에는 읽지 않습니다.

@@ -40,7 +40,6 @@ import {
 import { flushSync } from 'react-dom';
 import type { ComparePair } from '../model/demoData';
 import { pairSheets } from '../model/landingCopy';
-import { smooth } from './film/filmLook';
 import { useFilmWatch } from './film/LandingMotion';
 
 // The fields the service compares, as icon coins on two sheets the visitor lays together, under the
@@ -239,8 +238,10 @@ export function StatementFields({
 
   useFilmWatch(({ run }) => {
     const at = run('items');
-    // In fiftieths: a finer step would draw the sheets again for nothing the eye can see.
-    if (at !== null && !moved) setOverlap(Math.round(smooth(0.45, 0.78, at) * 50) / 50);
+    // All the way or not at all: between the two the names of one sheet lie on those of the other, and there
+    // the scroll may stop. Past the place where the keyboard finds the button (0.6, film/landingFilm.ts): the
+    // cards are still apart there, and the button does what its name said.
+    if (at !== null && !moved) setOverlap(at > 0.66 ? 1 : 0);
   });
 
   const met = overlap >= 1;
