@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { ConnectionWatch } from '@/connection/ConnectionWatch';
 import { DoneWatch } from '@/done/DoneWatch';
 import { NotificationFeedProvider } from '@/notifications/NotificationFeedProvider';
+import { EntryWatch } from '@/observability/entry/EntryWatch';
 import { WebVitalsReporter } from '@/observability/web-vitals/WebVitalsReporter';
 import { fontVariablesClassName } from '@/styles/fonts';
 import './globals.css';
@@ -34,6 +35,7 @@ export default function RootLayout({
         <NotificationFeedProvider>{children}</NotificationFeedProvider>
         <ConnectionWatch />
         <DoneWatch />
+        <EntryWatch />
         <Toaster position="top-center" richColors closeButton duration={3000} />
         {process.env.NODE_ENV !== 'production' ? <WebVitalsReporter /> : null}
       </body>

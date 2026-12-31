@@ -2,7 +2,7 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-31",
+    "date": "2027-01-01",
     "basis": "#1639"
   },
   "productRoots": [
@@ -519,7 +519,7 @@
       "domains": ["notification-inbox"]
     },
     {
-      "globs": ["packages/product-metrics/**"],
+      "globs": ["packages/product-metrics/**", "apps/web/src/app/api/entry/**"],
       "domains": ["operational-observability", "data-retention"]
     },
     {

@@ -761,6 +761,9 @@ importers:
       '@repo/notifications-contract':
         specifier: workspace:*
         version: link:../../packages/notifications/contract
+      '@repo/product-metrics-contract':
+        specifier: workspace:*
+        version: link:../../packages/product-metrics/contract
       '@repo/profile-contract':
         specifier: workspace:*
         version: link:../../packages/profile/contract
