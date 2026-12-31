@@ -224,6 +224,8 @@ const ADVISORY_RANGES = [
   ['form-data', '>= 4.0.0, < 4.0.6', ['GHSA-hmw2-7cc7-3qxx']],
   ['glob', '>= 9.0.0, < 13.0.7', ['GHSA-3g3m-2fjr-6pw4']],
   ['glob', '>= 13.0.5, <= 14.0.5', ['GHSA-qxr8-q827-836c']],
+  ['glob', '>= 10.4.0, <= 15.0.4', ['GHSA-ph72-6qx5-m2gq']],
+  ['glob', '>= 9.2.0, < 15.0.14', ['GHSA-w4g8-mp59-hhc3']],
   [
     'hono',
     '< 4.12.21',
@@ -256,6 +258,8 @@ const ADVISORY_RANGES = [
   ['lodash', '>= 4.0.0, <= 4.17.23', ['GHSA-r5fr-rjxr-66jc']],
   ['minimatch', '>= 7.0.0, < 11.0.1', ['GHSA-g3hv-75wg-m249']],
   ['minimatch', '>= 11.0.6, <= 11.0.9', ['GHSA-3924-r96c-gp9w']],
+  ['minimatch', '>= 11.0.0, <= 11.0.22', ['GHSA-69rp-mmxg-f33g']],
+  ['minimatch', '>= 11.0.0, < 11.0.25', ['GHSA-p9q2-3w37-w9wr']],
   ['multer', '= 2.2.0', ['GHSA-qfvm-cv95-jqjf']],
   ['multer', '>= 1.0.0, < 2.2.0', ['GHSA-72gw-mp4g-v24j']],
   ['multer', '>= 2.0.0-alpha.1, < 2.2.0', ['GHSA-3p4h-7m6x-2hcm']],
@@ -351,6 +355,8 @@ const ADVISORY_RANGES = [
   ],
   ['ws', '>= 8.0.0, < 8.21.0', ['GHSA-96hv-2xvq-fx4p']],
   ['ws', '>= 8.0.0, < 8.23.0', ['GHSA-37g9-w4hg-h9qr']],
+  ['ws', '>= 8.0.0, < 8.23.2', ['GHSA-rx28-c24h-x234', 'GHSA-w7p6-25gg-jppr']],
+  ['ws', '>= 8.0.0, < 8.23.4', ['GHSA-25qv-j4h4-x525', 'GHSA-8862-65x6-997w']],
   ['yaml', '>= 2.0.0, < 2.8.3', ['GHSA-48c2-rrv3-qjmp']],
   ['zod', '< 4.6.6', ['GHSA-mrhx-c7xc-m3w5']],
 ];
@@ -397,16 +403,17 @@ test('retained security overrides and resolved lock entries keep the known vulne
       workspace,
       lockfile,
       minimumWorkspaceOverrides: {
-        // The Storybook docgen plugin 0.7 (^13.0.1) admits only glob 13; 14.0.6 carries the
-        // GHSA-qxr8-q827-836c fix.
-        '@joshwooding/vite-plugin-react-docgen-typescript>glob': '14.0.6',
+        // The Storybook docgen plugin 0.7 (^13.0.1) and the Sentry bundler plugins (^14.0.6) admit no
+        // glob 15; 15.0.14 carries the GHSA-w4g8-mp59-hhc3 and GHSA-ph72-6qx5-m2gq fixes.
+        '@joshwooding/vite-plugin-react-docgen-typescript>glob': '15.0.14',
+        '@sentry/bundler-plugins>glob': '15.0.14',
         // @prisma/config pins effect exactly; 3.22.1 carries the GHSA-7589-6fvf-x4pw fix.
         '@prisma/config>effect': '3.22.1',
-        // @swc/cli 0.8.2 declares ^9.0.3, below the GHSA-g3hv-75wg-m249 fix (11.0.1); the Nest CLI and Nx
-        // pin 11.0.9 and 11.0.8 exactly. 11.0.10 carries the GHSA-3924-r96c-gp9w fix (11.0.6 to 11.0.9).
-        '@nestjs/cli>minimatch': '11.0.10',
-        '@swc/cli>minimatch': '11.0.10',
-        'nx>minimatch': '11.0.10',
+        // @swc/cli 0.8.2 declares ^9.0.3, and the Nest CLI and Nx pin 11.0.10 and 11.0.8 exactly. 11.0.25
+        // carries the GHSA-p9q2-3w37-w9wr fix and the earlier 11.x fixes.
+        '@nestjs/cli>minimatch': '11.0.25',
+        '@swc/cli>minimatch': '11.0.25',
+        'nx>minimatch': '11.0.25',
         // prisma 7.10.1 pins mysql2 3.24.4 exactly; 3.25.0 carries the GHSA-f763-mv98-7rv9 fix.
         'prisma>mysql2': '3.25.0',
         // 8.5.28 is the repository floor, not an advisory fix: the newest PostCSS advisory
@@ -427,9 +434,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
         // socket.io 4.8.4 declares ~6.6.0; 6.6.12 carries the GHSA-v775-f652-7rv6 fix.
         'engine.io': '6.6.12',
         'fast-uri': '3.1.9',
-        // The glob override above and the Sentry bundler plugins (^14.0.6) resolve 14.0.6 or newer, which
-        // also carries the GHSA-3g3m-2fjr-6pw4 fix.
-        glob: '14.0.6',
+        // The two glob overrides above resolve every glob in the graph.
+        glob: '15.0.14',
         // js-yaml has a conditional floor below: ESLint 10 dropped @eslint/eslintrc, its only parent.
         multer: '2.5.0',
         mysql2: '3.24.3',
@@ -440,7 +446,9 @@ test('retained security overrides and resolved lock entries keep the known vulne
         qs: '6.16.1',
         sharp: '0.35.5',
         'source-map-js': '1.2.2',
-        ws: '8.21.3',
+        // engine.io, engine.io-client and socket.io-adapter declare ^8.23.0; 8.23.4 carries the
+        // GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525 fixes.
+        ws: '8.23.4',
       },
     }),
     [],
