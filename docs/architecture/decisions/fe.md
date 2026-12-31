@@ -316,15 +316,27 @@
   따른다. 그 밖 화면 문구는 `model/landingCopy.ts`에 둔다. 여러 기능이 함께 보이는 독립 서비스 고지와 문의 이름·주소의 글자는
   `src/screens/ui/model/serviceNotices.ts` 하나가 원본이고 Landing·Legal model과 Auth 바닥 고지가 import한다(고지 항목의 원본 정책
   경로와 보일 영역은 그대로 `landingPolicyCopy.ts`)
+- 값이 든 글을 만드는 자리: API는 code와 값(시각, 수, 이름)만 보내고 문장은 화면이 만든다. 새 응답과 고치는 응답은 다음을 따른다. 조치 고지의
+  범위와 근거(`scope`·`policyBasis`)가 이렇게 하고, 아직 문장을 보내는 응답은 그 응답을 고칠 때 옮긴다
+  - code 목록은 그 domain의 contract library 한 곳에 둔다. 화면은 code마다의 글을 model의 `Record<Code, string>` 하나에 두어, code가 늘거나 줄면
+    typecheck가 빠진 글을 알린다
+  - 정책이 정한 수는 contract의 상수 하나를 API의 판정과 화면의 글이 함께 쓴다. 회원마다 다른 수는 응답에 값으로 싣는다
+  - 오류는 code로 나누고 오류의 message는 화면에 보이지 않는다. 모르는 오류 code에는 기본 글을 보인다. 성공한 응답의 모르는 code에는 기본 글이
+    없다. 사용자 Web은 그런 응답을 받지 않으므로, code를 더하거나 뺄 때의 배포 차례는
+    [safety contract](../../../packages/safety/contract/README.md#공개-surface)의 규칙을 따른다
+  - 예외: 메일은 API가 문장을 완성한다. 회원과 운영자가 쓴 글, DB에 있는 이름, 법적 문서는 받은 그대로 보인다
 - 근거: 화면이 정책과 다른 말을 하지 않게 하고, 고지와 법이 정한 처리방침 명칭([legal-basis.md LB-R1](../../policies/legal-basis.md):
   Landing·Legal의 처리방침 링크 이름과 `/privacy` 문서 제목) 밖 문구는 test가 글자로 고정하지 않아 다시 다듬을 수 있다. 같은 고지를
   두 화면이 사본으로 두면 한쪽만 바뀌므로 원본을 하나로 둔다. 원본 정책 경로는
   `scripts/ci/contracts/policy-source-links.test.mjs`가 확인한다. 세 번째 화면인 Auth도 같은 원본을 import해 원본 위치를 바꾸지
-  않았다. 새 정책 문서는 더하지 않는다. 되돌림은 `easy`
-- 기각한 대안: design 초안 문구를 그대로 쓰기, component 안에 문구를 직접 쓰기(둘 다 `web-fe-design-system.md F3` 결함)
+  않았다. 새 정책 문서는 더하지 않는다. API가 문장을 완성하면 글자 하나를 고칠 때도 API를 고쳐 배포해야 하고, 화면이 code 없이 문장만 정하면
+  정책이 늘거나 줄 때 어긋난다. code 목록을 함께 쓰면 둘 다 막는다. 되돌림은 `easy`
+- 기각한 대안: design 초안 문구를 그대로 쓰기, component 안에 문구를 직접 쓰기(둘 다 `web-fe-design-system.md F3` 결함), API가
+  완성한 문장을 보내기(글자를 고칠 때마다 API 배포가 필요하다)
 - 재검토 조건: 고지 시점·뜻을 바꾸는 정책 개정, 고지 글자가 화면마다 달라져야 할 때(원본 위치)
 - 출처: #671, Owner 확인 2026-10-26. 처리방침 링크 명칭 예외는 #898, Owner 확인 2026-11-12. 문서 제목으로 넓힌 명칭 예외와 공용 고지
-  원본은 #1012, Owner 확인 2026-11-17. 세 번째 화면(Auth)에서 원본 하나 유지는 #1198, Owner 확인 2026-12-12
+  원본은 #1012, Owner 확인 2026-11-17. 세 번째 화면(Auth)에서 원본 하나 유지는 #1198, Owner 확인 2026-12-12. 값이 든 글을
+  만드는 자리는 #1636, Owner 확인 2026-12-31
 - pack 결정: [fe.ds.copy-authority](../../development/agent-workflows/domain/swe-web/fe.md#fedscopy-authority)
 
 #### fe.ds.copy-style
