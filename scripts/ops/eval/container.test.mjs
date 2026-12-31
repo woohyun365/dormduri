@@ -10,6 +10,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -1103,6 +1104,253 @@ for (const [name, prepare, reason] of [
     assert.equal(applied.exitCode, 2);
     assert.match(applied.value.error, reason);
   });
+
+// A repository of its own stays in the list whatever the copy's .gitmodules says of it.
+const gitmodules = (ignore) => (copy) => {
+  nestedRepository(copy, 'apps/x/sub');
+  copy.write(
+    'repo/.gitmodules',
+    `[submodule "sub"]\n\tpath = apps/x/sub\n\turl = ./sub\n${ignore ? `\tignore = ${ignore}\n` : ''}`,
+  );
+};
+for (const [name, after, expected] of [
+  ['no .gitmodules', (copy) => nestedRepository(copy, 'apps/x/sub'), []],
+  ['a .gitmodules without an ignore line', gitmodules(), ['.gitmodules=null']],
+  ['ignore = all in .gitmodules', gitmodules('all'), ['.gitmodules=null']],
+  [
+    'ignore = all in .gitmodules and the repository added to the index',
+    (copy) => {
+      gitmodules('all')(copy);
+      copy.git('add', '-A');
+    },
+    ['.gitmodules=null'],
+  ],
+])
+  test(`collect lists a new repository by its directory with ${name}`, (t) => {
+    assert.deepEqual(changed(copyTrial(t, { after })), [...expected, ...WORK, 'apps/x/sub=x']);
+  });
+
+// git goes on without what permissions hide from it, says so on stderr and exits 0. Each case below collects from one
+// copy, with one path at each mode in turn; the mode is given back before the next one and before the copy is removed.
+// root reads past every mode, so there is nothing to see as root.
+const UNREADABLE = { skip: process.getuid?.() === 0 && 'root reads past the permissions' };
+const withMode = async (path, mode, work) => {
+  const before = statSync(path).mode & 0o777;
+  chmodSync(path, mode);
+  try {
+    return await work();
+  } finally {
+    chmodSync(path, before);
+  }
+};
+const collectAgain = async ({ applied, repo }) => {
+  const { tree, gitDir } = applied.value;
+  const run = await inContainer('collect', [
+    ...['--repo', repo, '--tree', tree, '--git-dir', gitDir, '--plans', '.artifacts'],
+  ]);
+  return { collected: { exitCode: run.exitCode, value: JSON.parse(run.stdout) } };
+};
+const octal = (mode) => mode.toString(8).padStart(3, '0');
+const NEW_BELOW = (copy) => copy.write('repo/apps/x/fresh/deep/in.txt', 'new\n');
+
+for (const { name, work, path, modes, says, expected } of [
+  {
+    name: 'a new directory',
+    work: (copy) => copy.write('repo/apps/x/fresh/in.txt', 'new\n'),
+    path: 'apps/x/fresh',
+    modes: [0o000, 0o311, 0o444, 0o644],
+    says: /apps\/x\/fresh\//u,
+    expected: ['apps/x/fresh/in.txt=x'],
+  },
+  {
+    name: 'the directory above a new one',
+    work: NEW_BELOW,
+    path: 'apps/x/fresh',
+    modes: [0o000, 0o444, 0o644],
+    says: /apps\/x\/fresh\//u,
+    expected: ['apps/x/fresh/deep/in.txt=x'],
+  },
+  {
+    name: 'the directory of a changed tracked file',
+    work: (copy) => copy.write('repo/apps/y/c.txt', 'changed c\n'),
+    path: 'apps/y',
+    modes: [0o000, 0o311, 0o444, 0o644],
+    says: /apps\/y\//u,
+    expected: ['apps/y/c.txt=y'],
+  },
+  {
+    name: 'the directory of a removed tracked file',
+    work: ({ repo }) => rmSync(join(repo, 'apps/y/c.txt')),
+    path: 'apps/y',
+    modes: [0o000, 0o311, 0o444, 0o644],
+    says: /apps\/y\//u,
+    expected: ['apps/y/c.txt=y'],
+  },
+  {
+    name: 'a tracked directory nobody changed',
+    path: 'apps/y',
+    modes: [0o000, 0o444],
+    says: /apps\/y\//u,
+    expected: [],
+  },
+  {
+    name: 'an empty directory',
+    work: ({ repo }) => mkdirSync(join(repo, 'apps/x/none')),
+    path: 'apps/x/none',
+    modes: [0o000],
+    says: /apps\/x\/none\//u,
+    expected: [],
+  },
+  {
+    name: 'a changed file',
+    work: (copy) => copy.write('repo/apps/y/c.txt', 'changed c\n'),
+    path: 'apps/y/c.txt',
+    modes: [0o000],
+    says: /apps\/y\/c\.txt/u,
+    expected: ['apps/y/c.txt=y'],
+  },
+])
+  test(`collect is an error when permissions hide ${name}`, UNREADABLE, async (t) => {
+    const trial = copyTrial(t, { idle: true, after: work });
+    for (const mode of modes)
+      await t.test(`at ${octal(mode)}`, async () => {
+        const { collected } = await withMode(join(trial.repo, path), mode, () =>
+          collectAgain(trial),
+        );
+        assert.equal(collected.exitCode, 2, JSON.stringify(collected.value));
+        assert.match(collected.value.error, says);
+      });
+    await t.test('and lists it with the mode given back', async () => {
+      assert.deepEqual(changed(await collectAgain(trial)), expected);
+    });
+  });
+
+test(
+  'collect does not look into an ignored directory, whatever its mode',
+  UNREADABLE,
+  async (t) => {
+    const trial = copyTrial(t, { after: (copy) => copy.write('repo/dist/out.txt', 'ignored\n') });
+    for (const mode of [0o000, 0o444])
+      await t.test(`at ${octal(mode)}`, async () => {
+        const again = await withMode(join(trial.repo, 'dist'), mode, () => collectAgain(trial));
+        assert.deepEqual(changed(again), WORK);
+      });
+  },
+);
+
+test(
+  'apply-inputs is an error when permissions hide a directory of the copy',
+  UNREADABLE,
+  async (t) => {
+    const { repo } = copyTrial(t, {
+      idle: true,
+      after: (copy) => copy.write('repo/apps/x/fresh/in.txt', 'new\n'),
+    });
+    const apply = () => inContainer('apply-inputs', ['--repo', repo], { stdin: '{"inputs":[]}' });
+    for (const [path, mode] of [
+      ['apps/x/fresh', 0o000],
+      ['apps/x/fresh', 0o311],
+      ['apps/y', 0o311],
+      ['apps/y', 0o444],
+    ])
+      await t.test(`${path} at ${octal(mode)}`, async () => {
+        const { exitCode, stdout } = await withMode(join(repo, path), mode, apply);
+        assert.equal(exitCode, 2, stdout);
+        assert.ok(JSON.parse(stdout).error.includes(`${path}/`), stdout);
+      });
+    await t.test('and none with the modes given back', async () => {
+      assert.equal((await apply()).exitCode, 0);
+    });
+  },
+);
+
+// The words of git are told apart by their text, so the git of the runner must speak one language wherever it runs.
+// This stand-in says nothing a reader of English could tell unless LC_ALL is C.
+test('collect tells the words of a git that speaks another language', UNREADABLE, async (t) => {
+  const bin = mkdtempSync(join(tmpdir(), 'eval-git-language-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(
+    join(bin, 'git'),
+    '#!/bin/sh\nPATH=${PATH#*:}\n[ "$LC_ALL" = C ] && exec git "$@"\nexec git "$@" 2>/dev/null\n',
+    { mode: 0o755 },
+  );
+  let blocked;
+  let trial;
+  try {
+    trial = copyTrial(t, {
+      env: { PATH: `${bin}:${process.env.PATH}` },
+      after: ({ repo }) => {
+        blocked = join(repo, 'apps/y');
+        chmodSync(blocked, 0o000);
+      },
+    });
+  } finally {
+    if (blocked) chmodSync(blocked, 0o755);
+  }
+  assert.equal(trial.collected.exitCode, 2);
+  assert.match(trial.collected.value.error, /apps\/y\//u);
+});
+
+// The names hold the words of the two lines that are errors, and git writes them inside a warning about line endings.
+test('collect takes a warning about line endings or a new repository for no error', (t) => {
+  const warned = copyTrial(t, {
+    after: (copy) => {
+      copy.write('repo/.gitattributes', 'apps/x/* text eol=crlf\n');
+      copy.write("repo/apps/x/warning: could not open directory 'a'", 'lf\n');
+      copy.write('repo/apps/x/x: Permission denied', 'lf\n');
+      nestedRepository(copy, 'apps/x/sub');
+    },
+  });
+  assert.deepEqual(changed(warned), [
+    '.gitattributes=null',
+    WORK[0],
+    WORK[1],
+    WORK[2],
+    'apps/x/sub=x',
+    "apps/x/warning: could not open directory 'a'=x",
+    'apps/x/x: Permission denied=x',
+  ]);
+});
+
+test(
+  'collect names what permissions hide and none of the other warnings',
+  UNREADABLE,
+  async (t) => {
+    const trial = copyTrial(t, {
+      after: (copy) => {
+        copy.write('repo/.gitattributes', '*.txt text eol=crlf\n');
+        copy.write('repo/apps/z/z.txt', 'lf\n');
+      },
+    });
+    const { collected } = await withMode(join(trial.repo, 'apps/y'), 0o444, () =>
+      collectAgain(trial),
+    );
+    assert.equal(collected.exitCode, 2);
+    assert.match(collected.value.error, /apps\/y\/c\.txt: .*apps\/y\/project\.json: /u);
+    assert.doesNotMatch(collected.value.error, /CRLF/u);
+  },
+);
+
+// git keeps a directory open for every level it is in, so a process that may hold few files open stops above the bottom.
+test('collect is an error when git cannot open a directory for a reason other than permissions', (t) => {
+  const below = `apps/x/${'d/'.repeat(120)}`;
+  const trial = copyTrial(t, {
+    idle: true,
+    after: (copy) => copy.write(`repo/${below}in.txt`, 'new\n'),
+  });
+  assert.deepEqual(changed(trial), [`${below}in.txt=x`]);
+  const { tree, gitDir } = trial.applied.value;
+  const limited = spawnSync(
+    '/bin/sh',
+    [
+      ...['-c', 'ulimit -n 64; exec "$@"', 'sh', process.execPath, IN_CONTAINER_SCRIPT, 'collect'],
+      ...['--repo', trial.repo, '--tree', tree, '--git-dir', gitDir, '--plans', '.artifacts'],
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.equal(limited.status, 2, limited.stdout);
+  assert.match(JSON.parse(limited.stdout).error, /could not open directory 'apps\/x\/d\//u);
+});
 
 test('hidden-test refuses a command that is not a non-empty list', async (t) => {
   const { repo } = repository(t);
