@@ -108,6 +108,24 @@ describe('BFF 요청 log의 trace 번호', () => {
     expect(JSON.stringify(logs)).not.toMatch(PRIVATE_VALUES);
   });
 
+  it('성능 측정을 끄고 오류만 모을 때도 번호가 남는다', async () => {
+    const { started, logs, read, recorded } = await startBff({
+      NEXT_PUBLIC_SENTRY_LOCAL_RECORDING: '1',
+      NEXT_PUBLIC_SENTRY_PERFORMANCE_ENABLED: '0',
+    });
+    expect(started).toBe(true);
+
+    await nextRequest(async () => {
+      await read();
+      Sentry.captureException(new TypeError('member@example.com'));
+    });
+    await Sentry.flush(1_000);
+
+    const [event] = recorded('event') as Sentry.ErrorEvent[];
+    expect(logs.map(traceIdOf)).toEqual([event?.contexts?.trace?.trace_id]);
+    expect(traceIdOf(logs[0])).toMatch(/^[0-9a-f]{32}$/u);
+  });
+
   it('server가 받은 요청마다 번호가 다르다', async () => {
     const { logs, read } = await withSentry('0');
     // The SDK gives a request its number where Node's HTTP server hands it over.
