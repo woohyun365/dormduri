@@ -35,6 +35,12 @@ export const supportAppealCategorySchema = z.enum([
 ]);
 export const SupportAppealCategory = supportAppealCategorySchema.enum;
 
+/** Days an appeal may take from the time it was received (docs/policies/incident-enforcement.md 이의 신청). */
+export const APPEAL_DUE_DAYS = 7;
+
+/** Days a privacy request may take from the day it was received (docs/policies/support-communication.md SC-R4). */
+export const PRIVACY_REQUEST_DUE_DAYS = 10;
+
 export const supportMessageSenderTypeSchema = z.enum(['USER', 'OPERATOR', 'SYSTEM']);
 export const SupportMessageSenderType = supportMessageSenderTypeSchema.enum;
 

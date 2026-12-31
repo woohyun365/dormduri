@@ -102,6 +102,18 @@ export function getRoommateSearchFilterFieldCopy(
   return FIELD_COPY[key];
 }
 
+/** An age as Koreans count it in the season's year, with the birth years it covers; the age alone without a year. */
+export function formatRoommateSearchAgeBandLabel(
+  code: string,
+  referenceYear: number | null,
+): string {
+  const oldest = code === '25_PLUS';
+  const age = oldest ? 25 : Number(code);
+  const ageLabel = oldest ? '25세 이상' : `${code}세`;
+  if (!referenceYear || !Number.isInteger(age)) return ageLabel;
+  return `${ageLabel} (${referenceYear - age + 1}년생${oldest ? ' 이하' : ''})`;
+}
+
 export function formatRoommateSearchFilterOptionLabel(
   key: RoommateSearchCriteriaFilterKey,
   code: string,
@@ -125,7 +137,7 @@ export function formatRoommateSearchFilterOptionLabel(
   }
 
   if (key === 'ageBand') {
-    return fallback !== code ? fallback : code === '25_PLUS' ? '25세 이상' : `${code}세`;
+    return fallback !== code ? fallback : formatRoommateSearchAgeBandLabel(code, null);
   }
 
   if (key === 'minScore') {

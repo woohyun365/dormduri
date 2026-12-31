@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@repo/database/client';
 import type { AdminAuditAction } from '@repo/database/enums';
-import type {
-  BackofficeNoticeDetailResponse,
-  BackofficeNoticeDraftCreateRequest,
-  BackofficeNoticeDraftUpdateRequest,
-  BackofficeNoticeListQuery,
-  BackofficeNoticeListResponse,
-  BackofficeNoticePublishedUpdateRequest,
-  BackofficeNoticePublishRequest,
-  BackofficeNoticeRevisionRequest,
+import {
+  newEndProblem,
+  noticeStage,
+  publicationTimesProblem,
+  type BackofficeNoticeDetailResponse,
+  type BackofficeNoticeDraftCreateRequest,
+  type BackofficeNoticeDraftUpdateRequest,
+  type BackofficeNoticeListQuery,
+  type BackofficeNoticeListResponse,
+  type BackofficeNoticePublishedUpdateRequest,
+  type BackofficeNoticePublishRequest,
+  type BackofficeNoticeRevisionRequest,
+  type NoticeStage,
 } from '@repo/shared/backoffice';
 import { adminActor, type AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import type {
@@ -20,7 +24,6 @@ import { transactionNow } from '#platform/database/transaction-now.js';
 import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { AdminRequestSession } from '#platform/http/request-context.js';
 import { decodeNoticeCursor, encodeNoticeCursor } from './notice-cursor.js';
-import { acceptsNewEnd, noticeStage, publicationStart, type NoticeStage } from './notice-policy.js';
 import {
   NOTICE_DETAIL_SELECT,
   NOTICE_SELECT,
@@ -169,14 +172,14 @@ export class NoticesService {
         stages: ['draft'],
       },
       (row, now) => {
-        const publishedAt = publicationStart(toDate(input.publishedAt), row.expiresAt, now);
-        if (publishedAt === null) {
+        const planned = toDate(input.publishedAt);
+        if (publicationTimesProblem(planned, row.expiresAt, now) !== null) {
           throw new BackofficeApiError(
             'invalid_request',
             'a planned start is ahead of now and the end is after the start',
           );
         }
-        return { status: 'PUBLISHED', publishedAt };
+        return { status: 'PUBLISHED', publishedAt: planned ?? now };
       },
     );
   }
@@ -219,7 +222,7 @@ export class NoticesService {
       },
       (row, now) => {
         const columns = noticeContentColumns(input);
-        if (!acceptsNewEnd(row.publishedAt, columns.expiresAt, now)) {
+        if (newEndProblem(row.publishedAt, columns.expiresAt, now) !== null) {
           throw new BackofficeApiError(
             'invalid_request',
             'the end is ahead of now and after the start',

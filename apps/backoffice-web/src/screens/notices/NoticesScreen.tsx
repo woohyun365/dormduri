@@ -2,10 +2,11 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import type {
-  BackofficeNotice,
-  BackofficeNoticeListQuery,
-  BackofficeNoticeStatus,
+import {
+  noticeStage,
+  type BackofficeNotice,
+  type BackofficeNoticeListQuery,
+  type BackofficeNoticeStatus,
 } from '@repo/shared/backoffice';
 import { noticeSeveritySchema } from '@repo/shared/notices';
 import { Button } from '@/ui/Button';
@@ -14,7 +15,6 @@ import { EmptyState } from '@/ui/EmptyState';
 import { formatKstShort } from '@/ui/format';
 import { Icon } from '@/ui/icons';
 import { NOTICE_SEVERITY_LABELS, NOTICE_STAGE_LABELS } from '@/ui/labels';
-import { noticeStage } from '@/ui/notice-stage';
 import { PageHeader } from '@/ui/PageHeader';
 import { NOTICE_STAGE_MEANING, StatusBadge } from '@/ui/status';
 import { StatusFilter } from '@/ui/StatusFilter';

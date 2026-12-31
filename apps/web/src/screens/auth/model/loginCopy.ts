@@ -1,3 +1,4 @@
+import { AUTH_KEPT_SESSION_DAYS } from '@repo/account-contract';
 import { requestCopy } from '../../ui/model/requestCopy';
 import { serviceInquiryAddress } from '../../ui/model/serviceNotices';
 
@@ -11,7 +12,7 @@ export const loginCopy = {
   // The fields' names, which stand in them as their placeholders. An address that is not a school one is not refused.
   emailLabel: '학교 이메일',
   passwordLabel: '비밀번호',
-  keepSignedIn: '로그인 유지(최대 7일)',
+  keepSignedIn: `로그인 유지(최대 ${AUTH_KEPT_SESSION_DAYS}일)`,
   keepSignedInHint: '개인 기기에서만 권장해요',
   submit: '로그인',
   // Read by a screen reader while the request runs and after it succeeds.

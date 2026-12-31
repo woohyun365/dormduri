@@ -1,3 +1,4 @@
+import { MATCH_REQUEST_VALID_DAYS } from '@repo/shared/match/contract';
 import { useState } from 'react';
 import { RoommateActionConfirmationDialog } from './RoommateActionConfirmationDialog';
 import type {
@@ -37,7 +38,7 @@ export function RoommateMatchRequestDialog({
       headline={target ? `${target.nickname}님에게 매칭 요청을 보낼까요?` : ''}
       noticeTitle="매칭 요청 전 알아야 할 사항"
       noticeItems={[
-        '요청은 최대 5일 동안 유효해요.',
+        `요청은 최대 ${MATCH_REQUEST_VALID_DAYS}일 동안 유효해요.`,
         '상대가 수락하면 바로 매칭이 확정돼요.',
         '보낸 요청은 매칭 탭에서 상태를 확인할 수 있어요.',
       ]}

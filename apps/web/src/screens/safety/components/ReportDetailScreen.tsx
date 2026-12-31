@@ -4,17 +4,15 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Bar, LoadStatus, Skeleton, Spot, useFirstReading, WordsBar } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { phaseOf } from '@/screens/ui/model/loadState';
-import { reportedMember, reportTargetLabels } from '@/screens/ui/model/reportNames';
+import {
+  reportedMember,
+  reportReasonLabels,
+  reportTargetLabels,
+} from '@/screens/ui/model/reportNames';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import { reportPageTitle } from '../model/recordNames';
-import {
-  appealCopy,
-  recordsCopy,
-  reportDetailCopy,
-  reportReasonLabels,
-  reportStageLabels,
-} from '../model/safetyCopy';
+import { appealCopy, recordsCopy, reportDetailCopy, reportStageLabels } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
 import {
   AppealPart,

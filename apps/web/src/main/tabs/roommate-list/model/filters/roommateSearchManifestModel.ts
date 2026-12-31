@@ -1,4 +1,5 @@
 import {
+  formatRoommateSearchAgeBandLabel,
   formatRoommateSearchFilterOptionLabel,
   getRoommateSearchFilterFieldCopy,
 } from './roommateSearchFilterCopy';
@@ -202,7 +203,13 @@ function mapKnownFields(manifest: RoommateSearchManifest): RoommateSearchManifes
       key,
       enabled: manifest.filters.enabled && field.enabled,
       operators: field.operators ?? [],
-      options: field.options ?? [],
+      options: (field.options ?? []).map(({ code, label }) => ({
+        code,
+        label:
+          key === 'ageBand' && manifest.seasonReferenceYear !== undefined
+            ? formatRoommateSearchAgeBandLabel(code, manifest.seasonReferenceYear)
+            : (label ?? code),
+      })),
       disabledReason: field.disabledReason ?? null,
     };
   }
