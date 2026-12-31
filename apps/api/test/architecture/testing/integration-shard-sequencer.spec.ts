@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { ViteUserConfig } from 'vitest/config';
@@ -166,6 +166,31 @@ describe('API integration shard sequencer', () => {
     expectEachFileOnce(shards, files);
     for (const [index, shard] of shards.entries()) {
       expect(shard.filter((path) => unlisted.includes(path))).toEqual(hashed[index]);
+    }
+  });
+
+  it('names the specs missing from the table in one line and stays quiet when the table lists every spec', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const sequencer = new IntegrationShardSequencer(context(1, 2), fixtureDurations);
+      await sequencer.shard(specs(fixtureFiles));
+      expect(warn).not.toHaveBeenCalled();
+
+      await sequencer.shard(
+        specs([
+          'test/integration/new/second.integration.spec.ts',
+          ...fixtureFiles,
+          'test/integration/new/first.integration.spec.ts',
+        ]),
+      );
+      expect(warn.mock.calls).toEqual([
+        [
+          'integration shard durations: 2 specs not in test/setup/integration-shard-durations.json: ' +
+            'test/integration/new/first.integration.spec.ts, test/integration/new/second.integration.spec.ts',
+        ],
+      ]);
+    } finally {
+      warn.mockRestore();
     }
   });
 
