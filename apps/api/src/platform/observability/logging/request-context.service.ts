@@ -8,6 +8,8 @@ export interface RequestContextStore {
   actorHash?: string;
   correlationId: string;
   requestId: string;
+  /** The Sentry trace of the request; missing while Sentry is off. */
+  traceId?: string;
 }
 
 @Injectable()

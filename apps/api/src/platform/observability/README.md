@@ -6,6 +6,7 @@
 
 - requestId/correlationId를 생성하거나 안전한 inbound 값을 수용한다.
 - `X-Request-Id` response header를 반환한다.
+- 요청의 trace 번호를 `traceId` field로 그 요청의 log에 남긴다.
 - Nest logger를 Pino 기반 single-line JSON stdout logger로 교체한다.
 - request 완료 로그와 exception 로그를 structured event로 남긴다.
 - `/internal/metrics` Prometheus scrape endpoint를 제공한다.
@@ -88,6 +89,9 @@ Adapter import 예외는 `test/architecture/platform/http-transport-boundary.spe
   parameter, SQL 문장과 값, local variable은 보내지 않는다. 기준은
   [운영 관측 정책](../../../../../docs/policies/operational-observability.md) `OO-R4`가 소유한다.
 - Trace: 우리 조직 번호가 있는 trace header만 이어받고, 밖으로 나가는 요청에는 trace header를 붙이지 않는다.
+- Log의 trace 번호: `start-sentry.ts`가 SDK를 켤 때 번호를 읽는 함수를 `request-trace.ts`에 넣고, request-context middleware가
+  요청이 시작할 때 한 번 읽는다. 표본에 들지 않은 요청에도 번호가 있고, 그 요청의 오류 event와 같은 번호다. Sentry가 꺼져 있거나
+  요청 밖에서 도는 일의 log에는 field가 없다. 번호를 읽다가 실패해도 요청은 그대로 진행한다.
 
 `sentry/sentry-recording.spec.ts`가 작은 API를 운영과 같은 순서로 새 process에 띄워 실제로 나가는 envelope을 검사한다.
 
@@ -103,7 +107,7 @@ Adapter import 예외는 `test/architecture/platform/http-transport-boundary.spe
 다음 값은 label로 쓰지 않는다.
 
 - raw path/query/body/payload/params
-- userId/email/threadId/messageId/sessionId/requestId/correlationId/IP
+- userId/email/threadId/messageId/sessionId/requestId/correlationId/traceId/IP
 - token/cookie/authorization/password 같은 credential성 값
 
 `route`는 Nest path metadata로 만든 route template 또는 `UNKNOWN_ROUTE`만 사용한다.

@@ -60,6 +60,8 @@ export type WebBffRequestCompletedEvent = OperationalEventEnvelope &
     authenticated: boolean;
     requestCorrelationPresent: boolean;
     requestId?: string;
+    /** The Sentry trace of the request, in the server log only; missing while Sentry is off. */
+    traceId?: string;
   }>;
 
 export type WebVitalMeasuredEvent = OperationalEventEnvelope &
@@ -143,4 +145,5 @@ export const OPERATIONAL_FORBIDDEN_KEY_PARTS = [
   'chat',
   'userid',
   'sessionid',
+  'traceid',
 ] as const;

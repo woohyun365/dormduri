@@ -53,7 +53,13 @@ Host compose(`infra/user-host/compose.yml`)의 Web service 이름은 `web`이다
 {service="web"} | json | requestId="<support-correlation-id>"
 ```
 
-requestId는 Loki label로 승격하지 않는다.
+```logql
+{service=~"web|api"} | json | traceId="<Sentry 오류의 trace ID>"
+```
+
+requestId와 traceId는 Loki label로 승격하지 않는다. traceId는 Sentry가 켜져 있을 때만 있고, 표본에 들지 않은 요청에도 남는다.
+BFF가 API를 부를 때 trace를 이어 주므로 두 쪽 모두 Sentry가 켜져 있으면 같은 번호로 Web과 API log를 함께 찾는다. 한쪽이 꺼져 있으면
+requestId로 찾는다.
 
 ## Alert와 incident
 

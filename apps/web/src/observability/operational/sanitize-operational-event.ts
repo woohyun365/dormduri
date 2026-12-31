@@ -18,6 +18,7 @@ const LEGAL_DOCUMENT_KINDS = [
   'AGE_14_OR_ABOVE_NOTICE',
 ];
 const LEGAL_EVENT_VERSION_KEY = /^(?:current|\d{4}-\d{2}-\d{2})$/u;
+const TRACE_ID = /^[0-9a-f]{32}$/u;
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u;
 
 type SanitizationOptions = Readonly<{
@@ -38,10 +39,10 @@ function containsForbiddenKey(value: unknown, options: SanitizationOptions): boo
 
   for (const [key, child] of Object.entries(value)) {
     const normalized = normalizedKey(key);
-    const isAllowedRequestId =
-      options.allowLogCorrelationFields === true && normalized === 'requestid';
+    const isAllowedCorrelationId =
+      options.allowLogCorrelationFields === true && ['requestid', 'traceid'].includes(normalized);
     if (
-      !isAllowedRequestId &&
+      !isAllowedCorrelationId &&
       OPERATIONAL_FORBIDDEN_KEY_PARTS.some((part) => normalized.includes(part))
     ) {
       return true;
@@ -126,7 +127,9 @@ export function sanitizeOperationalEvent(
       typeof value.authenticated !== 'boolean' ||
       typeof value.requestCorrelationPresent !== 'boolean' ||
       (value.requestId !== undefined &&
-        (!options.allowLogCorrelationFields || !isNonEmptyString(value.requestId)))
+        (!options.allowLogCorrelationFields || !isNonEmptyString(value.requestId))) ||
+      (value.traceId !== undefined &&
+        (typeof value.traceId !== 'string' || !TRACE_ID.test(value.traceId)))
     ) {
       return null;
     }
