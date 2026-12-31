@@ -112,6 +112,7 @@
       "@joshwooding/vite-plugin-react-docgen-typescript>glob",
       "@nestjs/cli>minimatch",
       "@prisma/config>effect",
+      "@sentry/bundler-plugins>glob",
       "@sentry/bundler-plugins>rollup",
       "@sentry/bundler-plugins>webpack",
       "@swc/cli>minimatch",
