@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import * as deletion from './account/model/deleteCopy';
 import * as devices from './account/model/devicesCopy';
 import * as passwordChange from './account/model/passwordChangeCopy';
+import * as codeStep from './auth/model/codeStepCopy';
+import * as findEmail from './auth/model/findEmailCopy';
 import * as login from './auth/model/loginCopy';
 import * as passwordReset from './auth/model/passwordResetCopy';
 import * as reconsent from './auth/model/reconsentCopy';
 import * as signup from './auth/model/signupCopy';
 import * as notices from './notices/model/noticeCopy';
 import * as notifications from './notifications/model/notificationCopy';
+import * as restricted from './safety/model/restrictedCopy';
 import * as safety from './safety/model/safetyCopy';
 import * as settings from './settings/model/settingsCopy';
 import * as support from './support/model/supportCopy';
@@ -16,30 +19,35 @@ import { connectionCopy } from './ui/model/connectionCopy';
 import * as emailCode from './ui/model/emailCodeCopy';
 import * as restrictedPage from './ui/model/restrictedPageCopy';
 
-// A notice is a title with the lines under it, `{ title, detail }`. Its title is a heading, so it ends without a
-// full stop, in every shape of notice (Owner 2026-12-31). A loading line has no detail and stays a sentence.
+// The title of a notice or a page is a heading, so it ends without a full stop, in every shape of notice (Owner
+// 2026-12-31). It is a `title` in the copy, in one line, in several, or one for each outcome. Only the words of a read that
+// runs (`loading`) are a sentence.
 function noticeTitles(value: unknown, path: string): [string, string][] {
-  if (typeof value !== 'object' || value === null) return [];
-  const own: [string, string][] =
-    'title' in value && 'detail' in value && typeof value.title === 'string'
-      ? [[path, value.title]]
-      : [];
-  return [
-    ...own,
-    ...Object.entries(value).flatMap(([key, inner]) => noticeTitles(inner, `${path}.${key}`)),
-  ];
+  if (typeof value !== 'object' || value === null || path.endsWith('.loading')) return [];
+  return Object.entries(value).flatMap(([key, inner]): [string, string][] => {
+    const at = `${path}.${key}`;
+    if (key !== 'title') return noticeTitles(inner, at);
+    const lines: unknown[] =
+      typeof inner === 'object' && inner !== null ? Object.values(inner) : [inner];
+    return lines.flatMap((line): [string, string][] =>
+      typeof line === 'string' ? [[at, line]] : [],
+    );
+  });
 }
 
 const titles = Object.entries({
   deletion,
   devices,
   passwordChange,
+  codeStep,
+  findEmail,
   login,
   passwordReset,
   reconsent,
   signup,
   notices,
   notifications,
+  restricted,
   safety,
   settings,
   support,
@@ -50,15 +58,27 @@ const titles = Object.entries({
 describe('notice titles', () => {
   it('finds the notices of every screen', () => {
     const screens = new Set(titles.map(([path]) => path.split('.')[0]));
-    expect(screens.size).toBeGreaterThanOrEqual(12);
+    expect(screens.size).toBeGreaterThanOrEqual(15);
   });
 
   it.each(titles)('%s ends without a full stop', (_path, title) => {
     expect(title).not.toMatch(/\.$/);
   });
 
-  it.each(['noOthers', 'gone'] as const)('devicesCopy.%s ends without a full stop', (title) => {
-    expect(devices.devicesCopy[title]).not.toMatch(/\.$/);
+  // The titles the copy keeps as words of their own, whose lines come from somewhere else or not at all.
+  it.each([
+    devices.devicesCopy.noOthers,
+    devices.devicesCopy.gone,
+    passwordChange.passwordChangeCopy.reauthenticate,
+    login.loginCopy.invalidCredentials,
+    login.loginCopy.locked,
+    login.loginCopy.throttled,
+    login.loginCopy.capacity,
+    login.loginCopy.restricted,
+    login.loginCopy.failed,
+    signup.signupCredentialsCopy.nicknameUnavailable,
+  ])('the title "%s" ends without a full stop', (title) => {
+    expect(title).not.toMatch(/\.$/);
   });
 
   // A short line that stands alone, the grey words of an empty field and the words of the connection pill (Owner 2026-12-31).

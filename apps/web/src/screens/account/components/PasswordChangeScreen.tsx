@@ -280,6 +280,7 @@ function CodeRequest({
 }) {
   const noticeRef = useRef<HTMLDivElement>(null);
   useFocusRequest(code.focus, { email: buttonRef, code: buttonRef, notice: noticeRef });
+  useFocusAfterResult(code.notice !== null, code.requesting, buttonRef);
   const holding = code.requesting || code.requestWaitSeconds > 0;
   return (
     <form

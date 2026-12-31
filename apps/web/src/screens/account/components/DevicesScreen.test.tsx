@@ -129,7 +129,7 @@ describe('DevicesScreen', () => {
     );
   });
 
-  it('says over the list that a device was gone already, or that its logout failed', () => {
+  it('says over the list that a device was gone already, and says that a logout failed', () => {
     renderScreen({ notice: { kind: 'gone' } });
     expect(screen.getByText(devicesCopy.gone)).toBeInTheDocument();
     cleanup();

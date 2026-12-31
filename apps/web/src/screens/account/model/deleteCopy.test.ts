@@ -5,9 +5,9 @@ import { deleteCopy, deleteResultCopy } from './deleteCopy';
 
 // A member in the current season cannot leave (409). Withdrawing from the season is the way out only while the season
 // allows it: not after the matching (SEASON_POST_MATCH) and not with a confirmed roommate
-// (docs/policies/season-participation.md, '시즌 참여 철회 / 재등록 / 계정 삭제와의 분리'). The box must not send every
+// (docs/policies/season-participation.md, '시즌 참여 철회 / 재등록 / 계정 삭제와의 분리'). The notice must not send every
 // such member to withdraw: it names the case where withdrawing is not possible and the end of the season.
-describe('the season box of leaving the service', () => {
+describe('the season notice of leaving the service', () => {
   it('tells a member who cannot withdraw to leave after the season', () => {
     const { detail } = deleteCopy.seasonBlocked;
 

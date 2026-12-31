@@ -56,6 +56,32 @@ const forms: readonly [string, (limited: boolean) => ReactElement][] = [
     ),
   ],
   [
+    'the code asked for to change the password',
+    (limited) => (
+      <PasswordChangeScreen
+        email="student@kangwon.ac.kr"
+        mode="email"
+        emailStep={{
+          address: 'student@kangwon.ac.kr',
+          code: code('request', limited ? 'request-wait' : null),
+          verified: false,
+          restarted: false,
+        }}
+        values={{ currentPassword: '', password: '', passwordConfirm: '' }}
+        errors={{}}
+        result={null}
+        submit="idle"
+        reauthenticate={null}
+        focus={null}
+        onChange={none}
+        onSubmit={none}
+        onUseEmail={none}
+        onUseCurrent={none}
+        {...codeHandlers}
+      />
+    ),
+  ],
+  [
     'the password reset',
     (limited) => (
       <NewPasswordStep

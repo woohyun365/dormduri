@@ -27,7 +27,7 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
   읽힙니다(`@/screens/ui/model/remainingTime.ts`). 처리 용량 초과는 시간 없이 '잠시 후'라고 합니다.
 - 이용이 정지된 회원은 로그인하면 정지 안내(`/restricted`, [Safety](../safety/README.md))로 갑니다(AU-R164). 돌아올 주소가 정지 중에 열리는
   화면이면 그 화면으로 갑니다. 어느 화면이 열리는지는 `model/restricted.ts`가 정합니다.
-- 제한된 session을 주지 않는 이전 API는 제한 code(`AUTH_ACCOUNT_RESTRICTED`와 `restriction`)로 거부합니다. 이때 실패 상자는 이용이 정지된
+- 제한된 session을 주지 않는 이전 API는 제한 code(`AUTH_ACCOUNT_RESTRICTED`와 `restriction`)로 거부합니다. 이때 단추 위의 글은 이용이 정지된
   계정이라는 것과 문의 주소만 보입니다. 계약이 아는 `restriction`이 없는 제한 code는 서버 실패 문장입니다.
 - 약관 재동의를 기다리는 사람(AU-R156)은 서비스 대신 재동의 화면 `/reconsent?next=<돌아올 경로>`에 섭니다. 화면은 다시 동의할 문서만
   보이고, 모두 동의하면 `next`로 돌아갑니다. `next`는 로그인 뒤 `next`와 같은 허용 목록을 따르고, 재동의 화면 자신은 그 목록에 있어

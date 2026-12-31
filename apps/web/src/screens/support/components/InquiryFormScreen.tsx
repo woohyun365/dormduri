@@ -52,8 +52,8 @@ export type FilledInquiry = InquiryValues & {
 // the same form opened with that record in the address (OUX-Q3, OUX-Q24): the description says what it is about, the kind is
 // fixed and the appeal's own kind is the one the address names, or is asked when it names none. Both kinds are words
 // side by side, all in view (Owner 2026-12-28, instead of the list of OUX-Q18). A subject carried over from an older inquiry may be longer than the limit: it stays
-// whole and says why it must be shorter. Sending is never held: a missing field says why under itself and takes the focus. A
-// failed send keeps what was written and its reason takes the focus.
+// whole and says why it must be shorter. Only a limit holds the button, until the time the service names.
+// Else it can be pressed: a missing field says why under itself and takes the focus, and a failed send keeps what was written and its reason takes the focus.
 export function InquiryFormScreen({
   address,
   unreadCount,

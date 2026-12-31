@@ -47,8 +47,8 @@ export type ReconsentScreenProps = {
 };
 
 // The reconsent gate (frame A): the documents the member owes, each one row with a box to agree, its effective date and
-// its whole text to read; '동의하고 계속' looks off with its reason under it until every box is checked (as the
-// signup's consent step), and pressed then moves the focus to the first box left. Under it the only other ways, both in
+// its whole text to read; '동의하고 계속' looks off until every box is checked, with its reason for a screen
+// reader only (as the signup's consent step), and pressed then moves the focus to the first box left. Under it the only other ways, both in
 // words alone (Owner 2026-12-28): logging out, and leaving the service in danger words. Without the list
 // there is nothing to agree to, so the screen stops at a way to read it again; the ways out stay.
 export function ReconsentScreen({
