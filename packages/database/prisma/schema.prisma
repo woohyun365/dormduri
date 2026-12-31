@@ -2929,6 +2929,8 @@ enum AdminAuditAction {
   USER_NICKNAME_ENFORCE
   APPEAL_DECIDE
   APPEAL_RECORD
+  PROMOTION_LINK_CREATE
+  PROMOTION_LINK_END
 }
 
 enum AdminAuditTargetType {
@@ -2951,6 +2953,7 @@ enum AdminAuditTargetType {
   MODERATION_TERM
   SANCTION
   CONTENT_MEASURE
+  PROMOTION_LINK
 }
 
 enum AdminAuditResult {

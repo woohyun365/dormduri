@@ -15,6 +15,7 @@ const report = {
     signupDaysNotCounted: 0,
   },
   steps: { visited: 120, signupOpened: 60, schoolEmailVerified: 40, signedUp: 30 },
+  previousSteps: { visited: 90, signedUp: null },
   channels: [
     {
       channel: 'SEARCH',
@@ -26,7 +27,10 @@ const report = {
   weeks: [
     {
       startsOn: '2027-01-04',
+      visited: null,
+      signedUp: 0,
       active: 0,
+      stayedAfterFourWeeks: null,
       previousSeasonActive: null,
       withdrew: 0,
       reportsReceived: null,

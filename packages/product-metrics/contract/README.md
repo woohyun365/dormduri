@@ -6,7 +6,8 @@
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 세는 규칙의 원본은
 [운영 관측 정책](../../../docs/policies/operational-observability.md)입니다.
 
-사용자 API(`apps/api/src/engagement/product-metrics`)가 이 목록대로 세고 굳힙니다. 두 Web과 백오피스 API도 이 library를 의존할 수 있습니다.
+사용자 API(`apps/api/src/engagement/product-metrics`)가 이 목록대로 세고 굳힙니다. 백오피스 API(`apps/backoffice-api/src/engagement/product-metrics`)가 보고서와 홍보 링크를 이 모양으로
+답하고 백오피스 Web이 보입니다. 사용자 Web도 이 library를 의존할 수 있습니다.
 
 ## 공개 surface
 
