@@ -72,6 +72,14 @@
   --color-chart-synthetic: #e0701a;
   --color-chart-none: #0b9e80;
   --color-chart-grid: #e2e5f0;
+  /* What a series is compared with (the season before, the weeks before), and five steps of how many stayed: one hue from
+     light to dark. The lightest step is close to the card, so a cell always has its share and count in words. */
+  --color-chart-compare: #878ca6;
+  --color-chart-level-1: #e6e9ff;
+  --color-chart-level-2: #c3caff;
+  --color-chart-level-3: #97a2ff;
+  --color-chart-level-4: #5463f2;
+  --color-chart-level-5: #3240c9;
 
   /* Filled quiet buttons (secondary, danger) without a border. */
   --color-tint-neutral: #edeff6;
@@ -178,4 +186,9 @@
 /* The keyboard focus outline of every control and link: 2px of the focus stroke, 2px apart. */
 @utility focus-ring {
   @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus;
+}
+
+/* A chart takes the keyboard's focus, so it shows the ring of every other control. */
+.recharts-surface {
+  @apply focus-ring;
 }
