@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -202,7 +202,7 @@ describe('a decision', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     await press('유지로 결정');
     const done = await screen.findByText('유지로 결정하고 이의를 끝냈습니다.');
-    expect(done.closest('[role="status"]')).toHaveFocus();
+    await waitFor(() => expect(done.closest('[role="status"]')).toHaveFocus());
     expect(sent()).toEqual([
       [DECIDE, { decision: 'UPHELD', message: ANSWER, expectedStatusChangedAt: SEEN }],
     ]);

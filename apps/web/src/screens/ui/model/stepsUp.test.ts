@@ -9,10 +9,8 @@ describe('stepsUp', () => {
   });
 
   it('finds a page further up through the pages of the trail', () => {
-    const entries = at('/settings', '/settings/about', '/settings/about/licenses');
-    expect(stepsUp({ entries, index: 2, target: '/settings', between: ['/settings/about'] })).toBe(
-      2,
-    );
+    const entries = at('/me', '/me/profile', '/me/profile/college');
+    expect(stepsUp({ entries, index: 2, target: '/me', between: ['/me/profile'] })).toBe(2);
   });
 
   it('passes the entries of this same page: a window over it, another filter', () => {
@@ -31,7 +29,7 @@ describe('stepsUp', () => {
   });
 
   it('does not pass a page above the target', () => {
-    const entries = at('/settings/about', '/settings', '/settings/about/licenses');
-    expect(stepsUp({ entries, index: 2, target: '/settings/about' })).toBeNull();
+    const entries = at('/me/profile', '/me', '/me/profile/college');
+    expect(stepsUp({ entries, index: 2, target: '/me/profile' })).toBeNull();
   });
 });

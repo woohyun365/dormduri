@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackofficeUserSanctionsResponse } from '@repo/shared/backoffice';
@@ -134,7 +134,7 @@ describe('a measure without a report', () => {
     fetchMock.mockResolvedValueOnce(Response.json(warned));
     await press('조치하기');
     const done = await screen.findByText(/조치했습니다\./u);
-    expect(done.closest('[role="status"]')).toHaveFocus();
+    await waitFor(() => expect(done.closest('[role="status"]')).toHaveFocus());
     expect(calls().slice(1)).toEqual([
       [
         '/api/sanctions',

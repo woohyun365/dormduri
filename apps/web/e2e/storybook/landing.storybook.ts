@@ -96,29 +96,27 @@ test.describe('Landing revision band', () => {
 // The three steps lie on one another on their pinned stage: wherever the scroll stops and however it gets there, one
 // step at most is on the screen (Owner 2026-12-31).
 test.describe('Landing steps', () => {
-  test('shows one step at a time at every stop, in quick passes and back', async ({ page }) => {
+  // Scrolls the stage through `places` (how far it has run, and the step that is there) and then through `passes` (how
+  // far, and how long it rests there), and counts the frames that had more than one step.
+  async function runThrough(
+    page: Page,
+    asked: {
+      places: readonly (readonly [run: number, there: number])[];
+      passes: readonly (readonly [run: number, rest: number])[];
+    },
+  ) {
     await page.goto('/iframe.html?id=landing-page--default&viewMode=story');
     await expect(page.locator('body')).toHaveClass(/sb-show-main/);
     await expect(page.locator('[data-film-step]')).toHaveCount(3);
 
-    // Around the two borders, then back: how far the stage has run, and the step that is there.
-    const stops = [
-      [0.2, 0],
-      [0.4, 0],
-      [0.41, 1],
-      [0.69, 1],
-      [0.7, 2],
-      [1, 2],
-      [0.69, 1],
-      [0.4, 0],
-    ] as const;
-    const seen = await page.evaluate(async (places) => {
+    return page.evaluate(async ({ places, passes }) => {
       const part = document.querySelector<HTMLElement>('[data-film="steps"]')!;
       const stage = part.querySelector<HTMLElement>('[data-film-stage]')!;
       const steps = [...part.querySelectorAll('[data-film-step]')].map((step) => [
         ...step.querySelectorAll('.film-words, .film-phones'),
       ]);
       const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
       const go = (run: number) =>
         window.scrollTo({
           top:
@@ -131,7 +129,10 @@ test.describe('Landing steps', () => {
         steps.map((parts) => parts.map((element) => Number(getComputedStyle(element).opacity)));
       const alone = (there: number) =>
         shown().every((parts, step) => parts.every((value) => value === (step === there ? 1 : 0)));
+      // Where the step stays the same it is alone before the scroll is painted, so what is read is of a later frame.
       const settle = async (there: number) => {
+        await frame();
+        await frame();
         const until = performance.now() + 1500;
         while (performance.now() < until && !alone(there)) await sleep(20);
       };
@@ -152,23 +153,46 @@ test.describe('Landing steps', () => {
         await settle(there);
         stops.push({ run, opacities: shown() });
       }
-      for (const wait of [16, 60, 130]) {
-        for (const run of [0.2, 0.55, 0.9, 0.2, 0.42, 0.39]) {
-          go(run);
-          await sleep(wait);
-        }
+      for (const [run, rest] of passes) {
+        go(run);
+        await sleep(rest);
       }
       running = false;
       return { pinned: getComputedStyle(stage).position, stops, together };
-    }, stops);
+    }, asked);
+  }
+
+  test('shows one step alone at every stop, forward and back', async ({ page }) => {
+    // Around the two borders, then back.
+    const places = [
+      [0.2, 0],
+      [0.4, 0],
+      [0.41, 1],
+      [0.69, 1],
+      [0.7, 2],
+      [1, 2],
+      [0.69, 1],
+      [0.4, 0],
+    ] as const;
+    const seen = await runThrough(page, { places, passes: [] });
 
     expect(seen.pinned).toBe('sticky');
     expect(seen.stops).toEqual(
-      stops.map(([run, there]) => ({
+      places.map(([run, there]) => ({
         run,
         opacities: [0, 1, 2].map((step) => (step === there ? [1, 1] : [0, 0])),
       })),
     );
+    expect(seen.together).toBe(0);
+  });
+
+  test('never shows two steps together in quick passes', async ({ page }) => {
+    const passes = [16, 60, 130].flatMap((rest) =>
+      [0.2, 0.55, 0.9, 0.2, 0.42, 0.39].map((run) => [run, rest] as const),
+    );
+    const seen = await runThrough(page, { places: [], passes });
+
+    expect(seen.pinned).toBe('sticky');
     expect(seen.together).toBe(0);
   });
 
