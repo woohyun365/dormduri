@@ -54,19 +54,23 @@ test.describe('Entry source journeys', () => {
     await browseAsAPerson(page);
     const email = uniqueAuthE2eEmail('entry');
 
+    let answered = 0;
+    page.on('response', (response) => {
+      if (new URL(response.url()).pathname === '/api/entry') answered += 1;
+    });
     await page.goto('/signup?gclid=journey');
     await expect
       .poll(async () => (await entryCookie(page))?.value)
       .toMatch(/^AD\.SIGNUP\..*\.visited~signup_opened$/u);
     expect(await entryCookie(page)).toMatchObject({ httpOnly: true, sameSite: 'Lax' });
 
-    // Opened again, the page tells both steps again and neither is counted twice.
-    let answered = 0;
-    page.on('response', (response) => {
-      if (new URL(response.url()).pathname === '/api/entry') answered += 1;
-    });
-    await page.reload();
+    // The cookie is there before the page hears of the answer that set it: one heard only after the reload would pass for
+    // an answer to the page opened again.
     await expect.poll(() => answered).toBe(2);
+
+    // Opened again, the page tells both steps again and neither is counted twice.
+    await page.reload();
+    await expect.poll(() => answered).toBe(4);
     expect(countsOfChannel('AD')).toEqual({ visited: 1, signup_opened: 1 });
 
     await signUp(page, { email, nickname: uniqueAuthE2eNickname() });
