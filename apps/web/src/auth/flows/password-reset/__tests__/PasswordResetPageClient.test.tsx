@@ -22,6 +22,7 @@ import {
   passwordResetEmailCopy,
 } from '@/screens/auth/model/passwordResetCopy';
 import { questionName } from '@/screens/auth/model/question';
+import { newPasswordRefusalCopy } from '@/screens/ui/model/formCopy';
 import { requestCopy } from '@/screens/ui/model/requestCopy';
 import PasswordResetPageClient from '../PasswordResetPageClient';
 
@@ -238,15 +239,17 @@ describe('PasswordResetPageClient', () => {
     });
 
     it.each([
-      ['AUTH_PASSWORD_UNCHANGED', '현재 비밀번호와 동일한 비밀번호는 사용할 수 없습니다.'],
-      ['AUTH_PASSWORD_POLICY_VIOLATION', '다른 비밀번호를 입력해 주세요.'],
+      ['AUTH_PASSWORD_UNCHANGED', newPasswordRefusalCopy.unchanged],
+      ['AUTH_PASSWORD_POLICY_VIOLATION', newPasswordRefusalCopy.policy],
     ])('says why the service refused it at the field (%s)', async (code, reason) => {
-      mockReset.mockResolvedValue({ success: false, code, fieldErrors: { newPassword: reason } });
+      const written = '서버 문장';
+      mockReset.mockResolvedValue({ success: false, code, fieldErrors: { newPassword: written } });
       render(<PasswordResetPageClient />);
       await toNewPassword();
       await submitPassword();
 
       expect(screen.getByText(reason)).toBeInTheDocument();
+      expect(screen.queryByText(written)).not.toBeInTheDocument();
       expect(field(newPasswordCopy.label)).toHaveFocus();
       expect(field(newPasswordCopy.label)).toHaveValue(PASSWORD);
 

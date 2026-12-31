@@ -2,6 +2,7 @@ import {
   AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
 } from '@repo/account-contract';
+import { newPasswordRefusal } from '../../ui/model/newPasswordRefusal';
 import { waitFailure, type SubmitFailure } from '../../ui/model/submitResult';
 import {
   isReconsentRefusal,
@@ -20,7 +21,7 @@ export type PasswordChangeMode = 'current' | 'email';
 
 /**
  * Where a refused password change leaves the member: at the current password (`current-invalid`, no lock and no
- * logout), at the new password with the service's reason (`refused`: the policy or the same password), before the
+ * logout), at the new password with the words for the code (`refused`: the policy or the same password), before the
  * login again because the session behind the change no longer counts (`reauthenticate`), at the reconsent screen
  * (`reconsent`, AU-R156), at the restriction's page (`restricted`, AU-R164), back at a new code because the email-code change's proof is gone (`restart`: expired, used
  * or of an earlier code), or on the screen for another try.
@@ -52,9 +53,7 @@ export function mapPasswordChangeRefusal(refusal: AccountRefusal): PasswordChang
   if (refusal.code === CHANGE_PASSWORD_THROTTLED_CODE || refusal.status === 429) {
     return waitFailure('throttled', refusal.retryAfterSeconds);
   }
-  // The policy (AUTH_PASSWORD_POLICY_VIOLATION, which also checks the nickname) and the same password
-  // (AUTH_PASSWORD_UNCHANGED) say why at the field.
-  const newPassword = refusal.fieldErrors?.newPassword;
+  const newPassword = newPasswordRefusal(refusal, 'newPassword');
   if (newPassword) return { kind: 'refused', newPassword };
   return { kind: 'server' };
 }

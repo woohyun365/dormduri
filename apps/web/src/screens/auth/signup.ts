@@ -28,7 +28,7 @@ export {
   type SignupConsentChecks,
 } from './model/signupConsent';
 export { signupAcademicCopy, signupEmailCopy } from './model/signupCopy';
-export { mapSignupFailure, type SignupFailure } from './model/signupFailure';
+export { mapSignupFailure, nicknameRefusal, type SignupFailure } from './model/signupFailure';
 export { initialSignupFlowState, signupFlowReducer } from './model/signupFlow';
 export { signupStepNumber } from './model/signupSteps';
 export {

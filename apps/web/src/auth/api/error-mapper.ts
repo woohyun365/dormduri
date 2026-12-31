@@ -37,7 +37,8 @@ export function mapAuthRequestError(
   if (status >= 500) {
     return SERVER_ERROR_MESSAGE;
   }
-  return data.error ?? data.message ?? '요청 처리에 실패했어요.';
+  // The service's own sentence is never shown: a screen that has more to say picks its words by the code.
+  return '요청 처리에 실패했어요.';
 }
 
 export function isSafeAuthInfrastructureError(
