@@ -10,7 +10,7 @@ import { BookmarkService } from './application/bookmark.service.js';
 import { BookmarkController } from './bookmark.controller.js';
 import { CreateBookmarkCommand } from './commands/create-bookmark.command.js';
 import { DeleteBookmarkCommand } from './commands/delete-bookmark.command.js';
-import { BookmarkTargetPolicyEvaluator } from './policies/bookmark-target-policy.evaluator.js';
+import { BookmarkTargetPolicyEvaluator } from './eligibility/bookmark-target.evaluator.js';
 import { BookmarkPresenter } from './presenters/bookmark.presenter.js';
 import { BookmarkListQuery } from './queries/bookmark-list.query.js';
 import { BookmarkSearchMetadataQuery } from './queries/bookmark-search-metadata.query.js';

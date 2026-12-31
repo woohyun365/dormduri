@@ -19,7 +19,7 @@ import {
   type SeasonContextPort,
 } from '#matching/seasons/ports/season-context.port.js';
 import { CreateBlockCommand } from '#safety/blocks/commands/create-block.command.js';
-import { BlockTargetPolicyEvaluator } from '#safety/blocks/policies/block-target-policy.evaluator.js';
+import { BlockTargetPolicyEvaluator } from '#safety/blocks/eligibility/block-target.evaluator.js';
 import { BlockPresenter } from '#safety/blocks/presenters/block.presenter.js';
 import { BlockRepository } from '#safety/blocks/repositories/block.repository.js';
 import { BlockSideEffectService } from '#safety/blocks/side-effects/block-side-effect.service.js';

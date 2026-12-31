@@ -1,4 +1,5 @@
 import { prepareRuntimeEnvironment } from './app/bootstrap/prepare-runtime-environment.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 
 /**
  * SES mail config check entry (rules: platform/mail/ses-preflight.ts).
@@ -42,7 +43,7 @@ async function main(): Promise<number> {
 try {
   process.exitCode = await main();
 } catch (error) {
-  const name = error instanceof Error ? error.name : typeof error;
+  const name = errorType(error);
   process.stdout.write(`MAIL_CONFIG check=setup result=failed errorType=${name}\n`);
   process.exitCode = 1;
 }

@@ -48,6 +48,7 @@ Grafana로 본다. 집계 실패는 제품 요청을 바꾸지 않는다.
 ## 허용 로그
 
 - requestId/correlationId
+- trace 번호(요청의 Sentry trace에 붙은 임의 값. 같은 요청의 log와 오류를 잇는 데만 쓰고 metric label로 쓰지 않는다. Sentry가 꺼져 있으면 남기지 않는다)
 - route template, method, status class와 duration
 - bounded domain, operation과 outcome
 - 승인된 비가역 actor/session 식별자
@@ -141,3 +142,4 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 | 2026-12-21 | 실시간 연결 실패의 이유별 익명 집계 `OO-R5`를 정했다(Owner 확인).                                                                                      | #1360                     |
 | 2026-12-21 | `OO-R3` browser 수집 범위에 여정 단계와 실시간 연결 실패는 따로 익명 집계 counter로만 센다고 적었다(Owner 확인).                                       | #1370                     |
 | 2026-12-31 | 제품 분석의 합계 `OO-R6`을 정하고 수집 목적 제한에 적었다(Owner 확인).                                                                                 | #1639                     |
+| 2026-12-31 | 허용 로그에 요청의 trace 번호를 더했다. 같은 요청의 log와 오류를 잇는 데만 쓴다(Owner 확인).                                                           | #1643                     |

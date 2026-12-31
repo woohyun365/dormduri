@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets';
 import type { Socket } from 'socket.io';
 import { REALTIME_ERROR_EVENT, realtimeErrorCodeSchema } from '@repo/shared/realtime';
+import { errorType } from '../../observability/logging/error-type.js';
 import {
   realtimeNamespaceAllowsSyntheticAccount,
   realtimeNamespaceOf,
@@ -74,7 +75,7 @@ export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGate
       this.disconnectUnauthenticated(client);
       this.realtimeMetrics.recordConnectionAuthFailure(this.namespaceLabel(), 'ticket_unavailable');
       this.realtimeLogger.warn(
-        `[RealtimeGateway] ticket consumption failed errorType=${error instanceof Error ? error.name : typeof error}`,
+        `[RealtimeGateway] ticket consumption failed errorType=${errorType(error)}`,
       );
       return;
     }

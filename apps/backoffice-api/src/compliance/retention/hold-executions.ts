@@ -19,6 +19,7 @@ import { transactionNow } from '#platform/database/transaction-now.js';
 import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { addMs, MINUTE_MS, type Clock } from '#platform/time/clock.js';
+import { errorName } from '#platform/observability/error-name.js';
 import type { RetainedDataAccess } from './retained-data-access.js';
 import {
   HOLD_KINDS,
@@ -275,10 +276,6 @@ export class HoldExecutions {
   private failed(event: string, error: unknown): void {
     this.logger.event('error', event, { error: errorName(error) });
   }
-}
-
-function errorName(error: unknown): string {
-  return error instanceof Error ? error.name : 'UnknownError';
 }
 
 function executionEvent({ id, kind }: Pick<RetentionRequestRow, 'id' | 'kind'>) {

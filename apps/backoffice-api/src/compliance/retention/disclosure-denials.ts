@@ -9,6 +9,7 @@ import { transactionNow } from '#platform/database/transaction-now.js';
 import type { BackofficeLogger } from '#platform/observability/backoffice-logger.js';
 import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { addMs, DAY_MS, MINUTE_MS, type Clock } from '#platform/time/clock.js';
+import { errorName } from '#platform/observability/error-name.js';
 import type { RetainedDataAccess } from './retained-data-access.js';
 import { accessLogRows, vaultTargetsOf, type AccessLogRequest } from './retention-access-log.js';
 import { DISCLOSURE_KIND, DISCLOSURE_WINDOW_MS } from './retention-request-records.js';
@@ -314,7 +315,7 @@ export class DisclosureDenials {
   // The driver message can carry connection details, so only the error type is logged.
   private failed(event: string, error: unknown): void {
     this.logger.event('error', event, {
-      error: error instanceof Error ? error.name : 'UnknownError',
+      error: errorName(error),
     });
   }
 }

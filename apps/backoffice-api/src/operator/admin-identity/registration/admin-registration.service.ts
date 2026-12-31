@@ -1,4 +1,3 @@
-import { Prisma } from '@repo/database/client';
 import type { RegistrationOptionsRequest, RegistrationRequest } from '@repo/shared/backoffice';
 import type { RoleAssignmentStore } from '../../access-control/roles/role-assignment.store.js';
 import type { AdminAuditWriter } from '../../audit/admin-audit-writer.js';
@@ -6,6 +5,7 @@ import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-pris
 import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { addMs, type Clock } from '#platform/time/clock.js';
+import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
 import type { CredentialIssuer, IssuedTotp } from '../credential-issuer.js';
 import type { PasswordHasher } from '../crypto/password-hasher.js';
 import { sha256Hex } from '../crypto/tokens.js';
@@ -21,10 +21,6 @@ export interface RegistrationResult {
 
 export function invitationCodeHash(code: string): string {
   return sha256Hex(`invitation:${code}`);
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 /**
@@ -209,7 +205,7 @@ export class AdminRegistrationService {
       }
       return result;
     } catch (error) {
-      if (isUniqueViolation(error)) {
+      if (isUniqueConstraintError(error)) {
         // The email or the passkey credential already belongs to an account.
         throw new BackofficeApiError('conflict', 'registration conflicts with an existing account');
       }

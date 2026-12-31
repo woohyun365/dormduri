@@ -5,6 +5,8 @@ export interface VerificationCodeMailInput {
   code: string;
   expiresInSeconds: number;
   correlationId?: string;
+  /** Cuts the send off when the wait for it ends. */
+  abortSignal?: AbortSignal;
 }
 
 export interface PasswordResetMailInput {
@@ -12,6 +14,8 @@ export interface PasswordResetMailInput {
   code: string;
   expiresInSeconds: number;
   correlationId?: string;
+  /** Cuts the send off when the wait for it ends. */
+  abortSignal?: AbortSignal;
 }
 
 export interface PasswordChangeCodeMailInput {
@@ -19,6 +23,8 @@ export interface PasswordChangeCodeMailInput {
   code: string;
   expiresInSeconds: number;
   correlationId?: string;
+  /** Cuts the send off when the wait for it ends. */
+  abortSignal?: AbortSignal;
 }
 
 export interface RecoveryEmailCodeMailInput {
@@ -26,6 +32,8 @@ export interface RecoveryEmailCodeMailInput {
   code: string;
   expiresInSeconds: number;
   correlationId?: string;
+  /** Cuts the send off when the wait for it ends. */
+  abortSignal?: AbortSignal;
 }
 
 export interface FindEmailCodeMailInput {
@@ -33,13 +41,17 @@ export interface FindEmailCodeMailInput {
   code: string;
   expiresInSeconds: number;
   correlationId?: string;
+  /** Cuts the send off when the wait for it ends. */
+  abortSignal?: AbortSignal;
 }
 
+/** Takes no abort signal: nothing sends this mail again, so a slow send is left to finish. */
 export interface PasswordChangedMailInput {
   email: string;
   correlationId?: string;
 }
 
+/** Takes no abort signal, for the same reason as PasswordChangedMailInput. */
 export interface LegalRevisionNoticeMailInput {
   email: string;
   documentKind: LegalDocumentKind;

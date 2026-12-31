@@ -18,6 +18,7 @@ export interface AppLogEvent {
   route?: string;
   statusClass?: AppLogStatusClass;
   statusCode?: number;
+  traceId?: string;
 }
 
 export function statusClassFromStatusCode(statusCode: number): AppLogStatusClass {

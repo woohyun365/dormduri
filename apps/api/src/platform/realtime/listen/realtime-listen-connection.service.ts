@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Client, type ClientConfig, type Notification } from 'pg';
+import { errorType } from '../../observability/logging/error-type.js';
 import databaseConfig from '../../database/database.config.js';
 import {
   buildPrismaSessionOptions,
@@ -74,10 +75,6 @@ export class RealtimeListenPingTimeoutError extends Error {
 
 interface Subscriber {
   readonly handlers: RealtimeListenHandlers;
-}
-
-function errorType(error: unknown) {
-  return error instanceof Error ? error.name : typeof error;
 }
 
 /**

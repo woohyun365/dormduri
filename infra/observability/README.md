@@ -169,7 +169,7 @@ Stress window 동안 우선 확인할 항목은 다음과 같다.
 Loki label은 low-cardinality 값만 허용한다.
 
 - 허용: `service`, `env`, `container`, `level`
-- 금지: `userId`, `email`, `threadId`, `messageId`, `requestId`, `correlationId`, `ip`, `path`, `token`, `cookie`, raw payload/body
+- 금지: `userId`, `email`, `threadId`, `messageId`, `requestId`, `correlationId`, `traceId`, `ip`, `path`, `token`, `cookie`, raw payload/body
 
 requestId 같은 추적 필드는 JSON field로 남을 수 있지만 Loki label로 승격하지 않는다. Prometheus label도 API code의 metric label policy를 따른다.
 

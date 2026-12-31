@@ -4,6 +4,7 @@ import type {
   BackofficeMetrics,
   OperationsQueueReading,
 } from '#platform/observability/backoffice-metrics.js';
+import { errorName } from '#platform/observability/error-name.js';
 import { privacyRequestDueAt } from '#engagement/support/privacy-request-deadline.js';
 import {
   readOperationsQueues,
@@ -59,7 +60,7 @@ export class OperationsCollector {
     } catch (error) {
       // The driver message can carry connection details, so only the error type is logged.
       this.logger.event('error', 'backoffice_operations_collector_failed', {
-        error: error instanceof Error ? error.name : 'UnknownError',
+        error: errorName(error),
       });
       throw error;
     }

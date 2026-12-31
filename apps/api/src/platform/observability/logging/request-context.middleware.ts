@@ -1,6 +1,7 @@
 import { Injectable, type NestMiddleware } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readTraceId } from '../sentry/request-trace.js';
 import { RequestContextService } from './request-context.service.js';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
@@ -40,6 +41,7 @@ export class RequestContextMiddleware implements NestMiddleware {
       {
         correlationId,
         requestId,
+        traceId: readTraceId(),
       },
       next,
     );

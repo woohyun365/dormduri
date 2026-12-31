@@ -1,4 +1,3 @@
-import { Prisma } from '@repo/database/client';
 import { lockAdminAccountRow } from '@repo/database/sql';
 import type {
   PasskeyRegistrationRequest,
@@ -10,6 +9,7 @@ import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-pris
 import { BackofficeApiError } from '#platform/http/api-error.js';
 import type { AdminRequestSession } from '#platform/http/request-context.js';
 import { addMs, type Clock } from '#platform/time/clock.js';
+import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
 import type { CredentialIssuer, IssuedTotp } from '../credential-issuer.js';
 import type { SecretBox } from '../crypto/secret-box.js';
 import { verifyTotp } from '../crypto/totp.js';
@@ -196,7 +196,7 @@ export class AdminSelfService {
         return { passkeyId: stored.id };
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (isUniqueConstraintError(error)) {
         throw new BackofficeApiError('conflict', 'passkey already registered');
       }
       throw error;

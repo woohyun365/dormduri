@@ -20,6 +20,8 @@ export type NotificationMailMessage = {
   mail: RenderedMail;
   /** The outbox row the mail came from. */
   correlationId: string;
+  /** Cuts the send off when the wait for it ends. */
+  abortSignal?: AbortSignal;
 };
 
 export type NotificationMailSender = {
@@ -64,6 +66,7 @@ export class SesNotificationMailSender implements NotificationMailSender {
           { name: 'notification-outbox-id', value: message.correlationId },
         ],
       }),
+      message.abortSignal,
     );
   }
 }
