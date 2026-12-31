@@ -277,8 +277,8 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
 [BE 결정 기록 `be.domain.owner-unit/user-account`](../../docs/architecture/decisions/be.md#bedomainowner-unituser-account)이고, module 소속·공개 entry·
 좁은 금지의 값은 [`context-manifest.json`](./context-manifest.json)이 소유한다. 판정은 unit lane의
 `test/architecture/contexts/context-graph.spec.ts`가 하고, 판정 code는 백오피스 API와 함께 쓰는 `packages/eslint-config/context-graph/`에 있다.
-`policies/` 폴더와 이름이 `policy.ts`로 끝나는 파일은 받은 값으로만 판정하고 DB와 Nest를 쓰지 않는다. 옆의 `policy-purity.spec.ts`가 검사한다
-([BE 결정 기록 `be.arch.pure-policy`](../../docs/architecture/decisions/be.md#bearchpure-policy)).
+`policies/` 폴더와 이름이 `policy.ts`로 끝나는 파일은 받은 값으로만 판정하고 DB와 Nest를 쓰지 않는다. 옆의 `policy-purity.spec.ts`가 import를
+검사하고, 검사하는 범위는 결정 기록이 적는다([BE 결정 기록 `be.arch.pure-policy`](../../docs/architecture/decisions/be.md#bearchpure-policy)).
 
 ```text
 platform ← compliance ← moderation ← user ← engagement ← matching ← safety ← app

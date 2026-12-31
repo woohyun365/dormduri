@@ -28,7 +28,7 @@
 
 `src/`의 module은 업무 context로 묶이고 context는 한 방향 층이다. 구조 결정은
 [BE 결정 기록 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice)이고, module 소속·공개 entry·좁은 금지의 값은
-[`context-manifest.json`](./context-manifest.json)이 소유한다. 판정은 unit lane의 `test/architecture/contexts/context-graph.spec.ts`가 한다. 이름이 `policy.ts`로 끝나는 파일은 DB와 Nest를 쓰지 않으며, 옆의 `policy-purity.spec.ts`가 검사한다.
+[`context-manifest.json`](./context-manifest.json)이 소유한다. 판정은 unit lane의 `test/architecture/contexts/context-graph.spec.ts`가 한다. 이름이 `policy.ts`로 끝나는 파일은 DB와 Nest를 쓰지 않으며, 옆의 `policy-purity.spec.ts`가 import를 검사한다. 검사하는 범위는 [BE 결정 기록 `be.arch.pure-policy`](../../docs/architecture/decisions/be.md#bearchpure-policy)가 적는다.
 
 ```text
 platform ← operator ← compliance ← moderation ← user ← engagement ← safety ← operations ← app

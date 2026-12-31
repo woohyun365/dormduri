@@ -199,9 +199,11 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 - 상태: validated
 - 고른 선택지: policy 파일(`policies/` 폴더의 파일과 이름이 `policy.ts`로 끝나는 파일)은 받은 값으로만 판정한다. DB와 Nest를 import하지 않고, DB를
   읽거나 Nest provider인 파일의 함수도 부르지 않는다. 두 API의 `src/` 전체에서 `test/architecture/contexts/policy-purity.spec.ts`가 이것을 검사한다.
-  부르는 파일은 이름이 아니라 내용을 따라가 판정하고, 그런 파일에서 기록 모양의 type이나 조건 상수만 가져오는 것은 허용한다. 다른 이름으로 내보낸
-  DB client와 그것을 담은 type은 type만 받아도 막는다. 메서드가 Promise를 돌려주는 port처럼 DB client가 드러나지 않는 type은 검사가 잡지 못하므로
-  리뷰가 본다. 판정 code는 `packages/eslint-config/context-graph/policy-purity.ts` 하나다. DB를 읽어 판정하는 code는 query·repository·evaluator·service로 이름 짓는다(이름은
+  검사가 막는 것은 둘이다. 하나는 policy 파일이 Nest, `platform/database`, `@repo/database/sql`, data-access library를 import하거나,
+  `@repo/database/client`에서 `Prisma` type 말고 다른 것을 받거나, `Prisma.TransactionClient`를 쓰는 것이다. 다른 하나는 DB를 그렇게 쓰거나 Nest
+  provider를 선언한 앱 파일에서 값을 import하는 것이다. 파일 이름이 아니라 내용으로 판정하고, 그 파일이 값을 import하는 앱 파일까지 따라간다.
+  문자열, 숫자, `true`, `false`, `null`만으로 적은 상수를 그 상수가 있는 파일에서 바로 가져오는 것은 허용한다. 앱 파일에서 받은 type은 보지
+  않으므로, 다른 파일을 거쳐 DB client의 type을 받는 것은 리뷰가 본다. 판정 code는 `packages/eslint-config/context-graph/policy-purity.ts` 하나다. DB를 읽어 판정하는 code는 query·repository·evaluator·service로 이름 짓는다(이름은
   검사하지 않는다)
 - 근거: 이름만 보고 "DB 없이 test할 수 있는 규칙"인지 알 수 있어야 `be.domain.one-judgment`를 지킬 자리가 분명하다. 글로만 적은 규칙은 새 파일이
   늘면서 어긋나므로 검사가 지킨다. 비가역이 아니고 파일을 옮기거나 검사를 빼면 되돌아간다
