@@ -1,18 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join, posix, sep } from 'node:path';
 
 import ts from 'typescript';
 
 // Policy file judgement of the two API apps (apps/api, apps/backoffice-api). A policy file decides from the values it is
-// given: it reads no database, is no Nest provider and calls nothing that is or does either. The reason is in the
+// given: it reads no database, is no Nest provider and calls no file that is or does either, whatever that file is named.
+// What it calls is followed through the app's own files. The reason is in the
 // decision record docs/architecture/decisions/be.md (be.arch.pure-policy).
 
 const POLICY_NAME = /[.-]policy\.ts$/;
 const TEST_NAME = /\.(?:spec|test)\.ts$/;
-/** Files that read or write by what they are. A policy may take their types, not call them. */
-const READING_FILE =
-  /[.-](?:repository|service|reader|query|command|evaluator|handler|provider|module|controller)\.js$/;
-
 /** A path under src/. A `*-policy.service.ts` is a provider that applies a policy, so its name leaves it out. */
 export function isPolicyFile(path: string) {
   if (TEST_NAME.test(path)) return false;
@@ -83,37 +80,134 @@ function takesTransactionClient(file: ts.SourceFile) {
   return found;
 }
 
-function judgeUse({ specifier, names, typeOnly }: ModuleUse) {
-  if (specifier.startsWith('@nestjs/')) return 'Nest를 씁니다';
-  if (/(?:^#|\/)platform\/database\//.test(specifier)) return 'DB 연결을 받습니다';
+const PROVIDER_NAMES = new Set(['Injectable', 'Inject', 'Module', 'Controller', 'Global', 'Catch']);
+
+/** The text of a file by its path under src/, undefined when there is none. */
+export type ReadSource = (path: string) => string | undefined;
+
+/** The path under src/ of an app file named in `source`, undefined for a package. */
+function appFile(source: string, specifier: string) {
+  const path = specifier.startsWith('#')
+    ? specifier.slice(1)
+    : specifier.startsWith('.')
+      ? posix.join(posix.dirname(source), specifier)
+      : undefined;
+  return path?.replace(/\.js$/, '.ts');
+}
+
+function judgeDatabaseUse(source: string, { specifier, names, typeOnly }: ModuleUse) {
+  if (appFile(source, specifier)?.startsWith('platform/database/')) return 'DB 연결을 받습니다';
   if (specifier === '@repo/database/sql') return 'SQL을 씁니다';
   if (specifier === '@repo/database/client') {
     if (!typeOnly) return 'Prisma client를 값으로 씁니다';
     if (names.some((name) => name !== 'Prisma')) return 'Prisma client type을 받습니다';
   }
-  if (typeOnly) return undefined;
-  if (/^@repo\/[a-z-]+-data-access(?:\/|$)/.test(specifier)) return 'DB를 읽는 library를 부릅니다';
-  if (READING_FILE.test(specifier)) return 'DB를 읽거나 provider인 파일을 부릅니다';
+  if (!typeOnly && /^@repo\/[a-z-]+-data-access(?:\/|$)/.test(specifier)) {
+    return 'DB를 읽는 library를 부릅니다';
+  }
   return undefined;
 }
 
-/** What makes one policy file impure, a line for each. Type-only imports of a record's shape are allowed. */
-export function judgePolicyFile(path: string, text: string) {
-  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+const parse = (path: string, text: string) =>
+  ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+
+const holdsFunction = (node: ts.Node): boolean =>
+  ts.isFunctionLike(node) || (ts.forEachChild(node, holdsFunction) ?? false);
+
+/** Constants that are data, such as a `where` condition. Taking one from a file that reads calls nothing there. */
+function readDataNames(file: ts.SourceFile) {
+  const isData = (node: ts.Expression | undefined): boolean => {
+    if (!node) return false;
+    if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) return isData(node.expression);
+    if (ts.isLiteralExpression(node)) return true;
+    return (
+      (ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node)) &&
+      !holdsFunction(node)
+    );
+  };
+  return new Set(
+    file.statements
+      .filter(ts.isVariableStatement)
+      .flatMap(({ declarationList }) => declarationList.declarations)
+      .filter(({ initializer }) => isData(initializer))
+      .map(({ name }) => name.getText(file)),
+  );
+}
+
+/** The first file on the way from `path`, itself included, that reads the database or is a Nest provider. */
+function findReader(
+  path: string,
+  names: readonly string[],
+  read: ReadSource,
+  seen: Set<string>,
+): string | undefined {
+  if (seen.has(path)) return undefined;
+  const text = read(path);
+  if (text === undefined) return undefined;
+  const file = parse(path, text);
+  const data = readDataNames(file);
+  if (names.length > 0 && names.every((name) => data.has(name))) return undefined;
+  seen.add(path);
+  const uses = readModuleUses(file);
+  const reads =
+    takesTransactionClient(file) ||
+    uses.some(
+      (use) =>
+        judgeDatabaseUse(path, use) !== undefined ||
+        (use.specifier.startsWith('@nestjs/') &&
+          use.names.some((name) => PROVIDER_NAMES.has(name))),
+    );
+  if (reads) return path;
+  return findCalledReader(path, uses, read, seen);
+}
+
+function findCalledReader(
+  source: string,
+  uses: readonly ModuleUse[],
+  read: ReadSource,
+  seen: Set<string>,
+) {
+  for (const { specifier, names, typeOnly } of uses) {
+    const called = typeOnly ? undefined : appFile(source, specifier);
+    const reader = called && findReader(called, names, read, seen);
+    if (reader) return reader;
+  }
+  return undefined;
+}
+
+/**
+ * What makes one policy file impure, a line for each. The types of a record's shape are allowed, and so is a called
+ * file that throws a Nest exception.
+ */
+export function judgePolicyFile(path: string, text: string, read: ReadSource) {
+  const file = parse(path, text);
   const lines = readModuleUses(file).flatMap((use) => {
-    const reason = judgeUse(use);
+    let reason = use.specifier.startsWith('@nestjs/')
+      ? 'Nest를 씁니다'
+      : judgeDatabaseUse(path, use);
+    if (!reason) {
+      const reader = findCalledReader(path, [use], read, new Set([path]));
+      if (reader) reason = `DB를 읽거나 provider인 파일을 부릅니다(${reader})`;
+    }
     return reason ? [`${path} → ${use.specifier}: ${reason}`] : [];
   });
   if (takesTransactionClient(file)) lines.push(`${path}: transaction client를 받습니다`);
   return lines;
 }
 
-/** Every policy file under src/ of the app, as paths from src/. */
-export function readPolicyFiles(apiRoot: string) {
+/** The judgement of every policy file under src/ of the app: how many there are and what makes them impure. */
+export function judgePolicyFiles(apiRoot: string) {
   const root = join(apiRoot, 'src');
-  return readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .map((path) => path.split(sep).join('/'))
-    .filter((path) => path.endsWith('.ts') && isPolicyFile(path))
-    .sort()
-    .map((path) => ({ path, text: readFileSync(join(root, path), 'utf8') }));
+  const files = new Set(
+    readdirSync(root, { recursive: true, encoding: 'utf8' }).map((path) =>
+      path.split(sep).join('/'),
+    ),
+  );
+  const read: ReadSource = (path) =>
+    files.has(path) ? readFileSync(join(root, path), 'utf8') : undefined;
+  const policies = [...files].filter((path) => path.endsWith('.ts') && isPolicyFile(path)).sort();
+  return {
+    count: policies.length,
+    lines: policies.flatMap((path) => judgePolicyFile(path, read(path) ?? '', read)),
+  };
 }

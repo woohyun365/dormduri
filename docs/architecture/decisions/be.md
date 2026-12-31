@@ -197,9 +197,11 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: policy 파일(`policies/` 폴더의 파일과 이름이 `policy.ts`로 끝나는 파일)은 받은 값으로만 판정한다. DB와 Nest를 import하지 않고, 그것을
-  쓰는 파일도 부르지 않는다. DB를 읽어 판정하는 code는 query·repository·evaluator·service로 이름 짓는다. 두 API의 모든 context에서
-  `test/architecture/contexts/policy-purity.spec.ts`가 검사하고, 판정 code는 `packages/eslint-config/context-graph/policy-purity.ts` 하나다
+- 고른 선택지: policy 파일(`policies/` 폴더의 파일과 이름이 `policy.ts`로 끝나는 파일)은 받은 값으로만 판정한다. DB와 Nest를 import하지 않고, DB를
+  읽거나 Nest provider인 파일의 함수도 부르지 않는다. 두 API의 `src/` 전체에서 `test/architecture/contexts/policy-purity.spec.ts`가 이것을 검사한다.
+  부르는 파일은 이름이 아니라 내용을 따라가 판정하고, 그런 파일에서 type이나 조건 상수만 가져오는 것은 허용한다. 판정 code는
+  `packages/eslint-config/context-graph/policy-purity.ts` 하나다. DB를 읽어 판정하는 code는 query·repository·evaluator·service로 이름 짓는다(이름은
+  검사하지 않는다)
 - 근거: 이름만 보고 "DB 없이 test할 수 있는 규칙"인지 알 수 있어야 `be.domain.one-judgment`를 지킬 자리가 분명하다. 글로만 적은 규칙은 새 파일이
   늘면서 어긋나므로 검사가 지킨다. 비가역이 아니고 파일을 옮기거나 검사를 빼면 되돌아간다
 - 기각한 대안: 글로만 적음(어긋나도 드러나지 않음), context마다 따로 검사(새 context가 빠짐), 예외 목록을 두고 옛 파일을 남김(다섯 파일뿐이라
