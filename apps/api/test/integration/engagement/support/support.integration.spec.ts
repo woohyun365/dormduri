@@ -5,15 +5,13 @@ import {
   AUTH_RESTRICTED_SESSION_HEADER,
 } from '@repo/account-contract';
 import type { PrismaClient } from '@repo/database/client';
-import {
-  SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
-  supportTicketRateLimitErrorSchema,
-} from '@repo/shared/support';
+import { supportTicketRateLimitErrorSchema } from '@repo/shared/support';
 import {
   decideSupportAppeal,
   replyToSupportTicket,
   resolveSupportTicket,
 } from '@repo/support-data-access';
+import { hashPassword } from '#user/auth/credentials/password-hashing/password-hash.js';
 import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import {
   SUPPORT_FAQ_CACHE_TTL_MS,
@@ -279,15 +277,18 @@ describe('Support integration', () => {
         });
       }
       await appeal(token, notice).expect(201);
-      await createTicket(token, {
-        category: 'PRIVACY_REQUEST',
-        relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
-      }).expect(201);
 
       const withSession = (call: request.Test) =>
         call
           .set('Authorization', `Bearer ${token}`)
           .set(AUTH_RESTRICTED_SESSION_HEADER, AUTH_RESTRICTED_SESSION_ACCEPTED);
+      await admin.userPasswordCredential.update({
+        where: { userId: 'user-a' },
+        data: { passwordHash: await hashPassword('Pass1234') },
+      });
+      await withSession(request(httpServer()).post('/api/users/me/withdrawal-request'))
+        .send({ password: 'Pass1234' })
+        .expect(201);
       const path = `/api/support/tickets/${earlier.ticket.id}`;
       await withSession(request(httpServer()).post(`${path}/messages`))
         .send({ body: '이어 쓰는 글' })

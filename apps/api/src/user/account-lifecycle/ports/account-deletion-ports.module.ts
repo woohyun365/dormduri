@@ -9,6 +9,7 @@ import {
 } from './account-deletion-hold-source.port.js';
 import { AccountDeletionReasonRegistry } from './account-deletion-reason.port.js';
 import { AccountDeletionSeasonRegistry } from './account-deletion-season.port.js';
+import { WithdrawalRequestRegistry } from './withdrawal-request.port.js';
 
 const PORTS = [
   ...ACCOUNT_DELETION_HOLD_SOURCES,
@@ -17,6 +18,7 @@ const PORTS = [
   AccountDeletionReasonRegistry,
   SafetyCarryoverSourceRegistry,
   SeasonCarryoverSourceRegistry,
+  WithdrawalRequestRegistry,
 ];
 
 // The ports of the withdrawal and the sign-up after it on their own, so the modules that implement them do not load AccountLifecycleModule.
