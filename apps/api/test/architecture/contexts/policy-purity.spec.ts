@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { isPolicyFile, judgePolicyFile, judgePolicyFiles } from '@repo/eslint-config/policy-purity';
@@ -20,12 +24,33 @@ describe('policy 파일 판정', () => {
     ['matching/a/season.policy.ts', true],
     ['matching/a/origin-policy.ts', true],
     ['matching/a/participant.prisma-policy.ts', true],
+    ['matching/a/policy.ts', true],
+    ['policy.ts', true],
+    ['matching/a/nopolicy.ts', false],
     ['matching/a/nickname-policy.service.ts', false],
     ['matching/a/season.policy.spec.ts', false],
     ['matching/a/policies/season.policy.spec.ts', false],
     ['matching/a/season.ts', false],
   ])('%s: policy 파일인가 %s', (path, expected) => {
     expect(isPolicyFile(path)).toBe(expected);
+  });
+
+  it('앞 이름 없이 policy.ts라고만 지은 파일도 세고 DB를 쓰면 실패로 낸다', () => {
+    const root = mkdtempSync(join(tmpdir(), 'policy-purity-'));
+    try {
+      mkdirSync(join(root, 'src/matching/a'), { recursive: true });
+      writeFileSync(
+        join(root, 'src/matching/a/policy.ts'),
+        "import { PrismaClient } from '@repo/database/client';\nexport const client = PrismaClient;\n",
+      );
+
+      expect(judgePolicyFiles(root)).toEqual({
+        count: 1,
+        lines: ['matching/a/policy.ts → @repo/database/client: Prisma client를 값으로 씁니다'],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   // Files a policy may call, by path under src/. Their names tell nothing of what they do.

@@ -34,7 +34,7 @@ export function RequestDetail({
   readonly canApprove: boolean;
   readonly canCancel: boolean;
   readonly pending: boolean;
-  /** The failure of the last decision or cancel, shown in the decision area. */
+  /** The failure of the last decision or cancel, shown in the decision area or in its place once that is gone. */
   readonly failure: ResultMessage | null;
   readonly onDecide: (approve: boolean, reason: string) => void;
   readonly onCancel: () => void;
@@ -120,6 +120,13 @@ export function RequestDetail({
               {cancel('self-start')}
             </>
           )}
+        </div>
+      ) : failure ? (
+        // The request was closed before this decision came: the words stay when the area leaves.
+        <div className="rounded-b-card border-t border-stroke-subtle bg-layer-muted px-card py-4">
+          <Notice tone={failure.tone} role={failure.role}>
+            {failure.text}
+          </Notice>
         </div>
       ) : null}
     </section>
