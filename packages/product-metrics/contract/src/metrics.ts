@@ -126,11 +126,30 @@ export const PRODUCT_METRIC_COHORT_AXES = {
 /** A signup week is followed this many weeks: longer than a semester, shorter than the year a signup source is kept. */
 export const SIGNUP_COHORT_LAST_WEEK = 26;
 
+/** The retention table of the privacy policy, by its caption. */
+export const PRODUCT_METRICS_POLICY_TABLE = '주요 보유기간과 파기 기준';
+
 /**
- * The rows of the retention table of the privacy policy that let the service count. Both must be in the version in force
+ * The rows of that table that let the service count. Both must be in the version in force
  * (docs/policies/operational-observability.md). They are the exact text of the published version.
  */
 export const PRODUCT_METRICS_POLICY_ROWS = {
   signupSource: '가입 경로',
   totals: '서비스 이용 통계',
 } as const;
+
+/**
+ * The metrics the service counts from its own rows today, all or those of one period. A read keyed by this type cannot miss
+ * one or keep an ended one.
+ */
+export type DatabaseProductMetricName<
+  Period extends ProductMetricPeriodKind = ProductMetricPeriodKind,
+> = {
+  [Name in ProductMetricName]: (typeof PRODUCT_METRICS)[Name] extends {
+    countedFrom: 'DATABASE';
+    period: Period;
+    endedOn: null;
+  }
+    ? Name
+    : never;
+}[ProductMetricName];

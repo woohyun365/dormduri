@@ -20,13 +20,11 @@ export const productMetricsQuerySchema = z.strictObject({
 });
 export type ProductMetricsQuery = z.infer<typeof productMetricsQuerySchema>;
 
-/** The people of one cohort and how many of them came back in one week. */
-const cohortShareSchema = z
-  .strictObject({ initial: countSchema, stayed: countSchema })
-  .refine(({ initial, stayed }) => stayed <= initial, {
-    path: ['stayed'],
-    message: 'no more members stay than there were',
-  });
+/**
+ * The members of one cohort and how many of them came back in one week. More can come back than there were at first in
+ * one split value: a member can move to another campus after the signup.
+ */
+const cohortShareSchema = z.strictObject({ initial: countSchema, stayed: countSchema });
 
 const cohortWeeksSchema = z.array(
   z.strictObject({

@@ -50,16 +50,7 @@ describe('제품 분석 보고서', () => {
     expect(productMetricsResponseSchema.parse(report)).toEqual(report);
   });
 
-  it('남은 수가 처음 인원보다 많거나 계약에 없는 칸이 있으면 거절한다', () => {
-    const [cohort] = report.signupCohorts;
-    expect(
-      productMetricsResponseSchema.safeParse({
-        ...report,
-        signupCohorts: [
-          { ...cohort, weeks: [{ weeksLater: 0, share: { initial: 1, stayed: 2 } }] },
-        ],
-      }).success,
-    ).toBe(false);
+  it('회원 id처럼 계약에 없는 칸이 있으면 거절한다', () => {
     expect(productMetricsResponseSchema.safeParse({ ...report, userIds: [] }).success).toBe(false);
   });
 
