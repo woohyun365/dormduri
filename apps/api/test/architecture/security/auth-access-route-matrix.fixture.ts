@@ -26,6 +26,7 @@ import { LegalConsentController } from '#compliance/legal/legal-consent.controll
 import { LegalController } from '#compliance/legal/legal.controller.js';
 import { MatchesController } from '#matching/matches/matches.controller.js';
 import { NotificationsController } from '#engagement/notifications/notifications.controller.js';
+import { EntrySignalController } from '#engagement/product-metrics/signals/entry-signal.controller.js';
 import { NoticesController } from '#engagement/notices/notices.controller.js';
 import { SupportController } from '#engagement/support/support.controller.js';
 import { ProfilesController } from '#matching/public-profiles/profiles.controller.js';
@@ -279,6 +280,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     path: 'api/users/me/delete',
     access: 'protected',
     capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
+  },
+  {
+    controller: EntrySignalController,
+    handler: 'signal',
+    method: RequestMethod.POST,
+    path: 'api/entry/signals',
+    access: 'public',
   },
   {
     controller: HealthController,

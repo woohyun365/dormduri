@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpException, RequestMethod } from '@nestjs/common';
+import { formatSignupSource, UNKNOWN_ENTRY_SOURCE } from '@repo/product-metrics-contract';
 import { AUTH_LOGIN_THROTTLE_ENABLED_METADATA } from '../../auth/login-attempts/network-throttle/auth-login-throttle.decorator.js';
 import { RegistrationController } from './registration.controller.js';
 
@@ -56,10 +57,12 @@ describe('RegistrationController', () => {
       accessToken: 'signup-token',
     });
 
-    expect(registrationUseCases.signup).toHaveBeenCalledWith(body, null, {
-      requestIp: '127.0.0.1',
-      userAgent: 'jest-agent',
-    });
+    expect(registrationUseCases.signup).toHaveBeenCalledWith(
+      body,
+      null,
+      { requestIp: '127.0.0.1', userAgent: 'jest-agent' },
+      UNKNOWN_ENTRY_SOURCE,
+    );
   });
 
   it('signup은 보안 감사에 사용할 request context를 registration owner로 전달한다', async () => {
@@ -82,11 +85,36 @@ describe('RegistrationController', () => {
     } as const;
     await controller.signup(body, 'signup-grant', requestContext);
 
-    expect(registrationUseCases.signup).toHaveBeenCalledWith(body, 'signup-grant', {
-      requestIp: '127.0.0.1',
-      userAgent: 'jest-agent',
-    });
+    expect(registrationUseCases.signup).toHaveBeenCalledWith(
+      body,
+      'signup-grant',
+      { requestIp: '127.0.0.1', userAgent: 'jest-agent' },
+      UNKNOWN_ENTRY_SOURCE,
+    );
   });
+
+  it.each([
+    [
+      '정한 값',
+      formatSignupSource({ channel: 'SEARCH', entryPage: 'NOTICE', linkId: null }),
+      'SEARCH',
+    ],
+    ['목록에 없는 값', 'NOT_A_CHANNEL;NOTICE;-', 'UNKNOWN'],
+  ])(
+    '가입 경로 header가 %s이면 목록의 이름만 service로 넘긴다',
+    async (_label, header, channel) => {
+      registrationUseCases.signup.mockResolvedValue({ success: true, accessToken: 'signup-token' });
+
+      await controller.signup({} as never, 'signup-grant', requestContext, header);
+
+      expect(registrationUseCases.signup).toHaveBeenCalledWith(
+        {},
+        'signup-grant',
+        requestContext,
+        expect.objectContaining({ channel, linkId: null }),
+      );
+    },
+  );
 
   it('signup nickname validation route는 /auth/signup/validate-nickname으로 노출된다', () => {
     const handler = getRegistrationControllerHandler('validateSignupNickname');

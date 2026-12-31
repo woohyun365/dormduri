@@ -4,6 +4,7 @@ packages:
   - packages/account/*
   - packages/legal/*
   - packages/notifications/*
+  - packages/product-metrics/*
   - packages/profile/*
   - packages/retention/*
   - packages/safety/*

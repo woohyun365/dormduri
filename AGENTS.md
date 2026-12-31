@@ -33,6 +33,7 @@
 - `packages/matching`: 매칭 domain library. `packages/matching/data-access`는 백오피스 API가 닉네임을 바꾸거나 되돌릴 때 시즌 프로필과 매칭 기록의 닉네임 사본을 고치는 함수
 - `packages/notifications`: 알림 domain library. `packages/notifications/contract`는 회원 알림함 contract schema,
   `packages/notifications/data-access`는 두 API가 함께 쓰는 알림 writer
+- `packages/product-metrics`: 제품 분석 domain library. `packages/product-metrics/contract`는 지표·경로의 닫힌 목록과 신호·보고서·홍보 링크 contract schema
 - `packages/support`: 문의 domain library. `packages/support/data-access`는 두 API가 함께 쓰는 문의 상태 규칙과 답변·해결·닫기 함수
 - `packages/profile`: 프로필 domain library. `packages/profile/contract`는 profile contract와 성별·캠퍼스·단과대·생활 습관 schema,
   `packages/profile/util`은 궁합 점수 순수 규칙

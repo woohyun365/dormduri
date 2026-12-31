@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
 import { ChatModule } from '#matching/chat/chat.module.js';
 import { NotificationsModule } from '#engagement/notifications/notifications.module.js';
+import { MetricSourcePortsModule } from '#engagement/product-metrics/ports/metric-source-ports.module.js';
 import { PrismaModule } from '#platform/database/prisma.module.js';
 import { BlockModule } from '../blocks/block.module.js';
 import { MemberAppealQuery } from '../queries/member-appeal.query.js';
 import { RecordSeasonQuery } from '../queries/record-season.query.js';
 import { ReportIntakeService } from './application/report-intake.service.js';
 import { CreateReportCommand } from './commands/create-report.command.js';
+import { ReceivedReportCountRegistration } from './metrics/received-report-count.registration.js';
 import { ReportNotificationNameRegistration } from './notifications/report-notification-name.registration.js';
 import { ReportNotificationService } from './notifications/report-notification.service.js';
 import { ReportPresenter } from './presenters/report.presenter.js';
@@ -19,7 +21,7 @@ import { ReportRetentionReferenceService } from './retention/report-retention-re
 import { ReportController } from './report.controller.js';
 
 @Module({
-  imports: [PrismaModule, NotificationsModule, BlockModule, ChatModule],
+  imports: [PrismaModule, MetricSourcePortsModule, NotificationsModule, BlockModule, ChatModule],
   controllers: [ReportController],
   providers: [
     ReportIntakeService,
@@ -35,6 +37,7 @@ import { ReportController } from './report.controller.js';
     ReportNotificationNameRegistration,
     ReportRetentionReferenceService,
     ReportPresenter,
+    ReceivedReportCountRegistration,
   ],
   exports: [ReportRepository, RecordSeasonQuery],
 })
