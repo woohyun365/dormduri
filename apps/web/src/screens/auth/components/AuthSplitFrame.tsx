@@ -37,7 +37,10 @@ export function AuthSplitFrame({
 }) {
   const { className, ...root } = authRootProps(palette, 'plain');
   return (
-    <div {...root} className={`${className} flex min-h-svh flex-col lg:grid lg:grid-cols-2`}>
+    <div
+      {...root}
+      className={`${className} narrow-gutter flex min-h-svh flex-col lg:grid lg:grid-cols-2`}
+    >
       <ArtPanel band={picture} finished={finished} step={step} onHomeClick={onHomeClick} />
       <div
         data-notice-column=""

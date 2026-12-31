@@ -12,8 +12,12 @@ export type BarIconProps = {
 export const barIcon = (marked: boolean) =>
   `relative inline-flex size-target-primary items-center justify-center rounded-control hover:bg-brand-weak focus-visible:focus-ring ${marked ? 'bg-brand-weak text-fg-brand' : 'text-fg-neutral'}`;
 
+/** The most the badge counts to: a longer number would cover the icon (Owner 2027-01-01). */
+const MOST = 9;
+
 // The icon with its name in hidden text: the label and, with a count, the number of unread items in words. The badge
-// shows only that number and stays out of the name (a badge counts unread items, not a mark that something happened).
+// shows only that number, up to `9+`, and stays out of the name, which has the whole count (a badge counts unread items,
+// not a mark that something happened). `9+` is wider, so it stands a little further to the right and leaves the icon in sight.
 export function BarIcon({ label, icon: Icon, count = 0, countLabel }: BarIconProps) {
   return (
     <>
@@ -25,9 +29,9 @@ export function BarIcon({ label, icon: Icon, count = 0, countLabel }: BarIconPro
       {count > 0 ? (
         <span
           aria-hidden="true"
-          className="absolute top-1 right-0.5 min-w-4.5 rounded-full bg-brand-solid px-1 text-center text-label leading-4.5 font-medium text-fg-on-brand"
+          className={`absolute top-1 min-w-4.5 rounded-full bg-brand-solid px-1 text-center bar-count leading-4.5 font-medium text-fg-on-brand ${count > MOST ? '-right-0.5' : 'right-0.5'}`}
         >
-          {count > 99 ? '99+' : count}
+          {count > MOST ? `${MOST}+` : count}
         </span>
       ) : null}
     </>

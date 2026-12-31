@@ -147,6 +147,8 @@ props로 넘깁니다.
   Tab으로 본문에 가면 화살표·Page Down·End로 내립니다.
 - 제출 실패의 모양은 로그인과 같습니다. 요청 반복 제한(429)은 남은 시간을 단추에, 처리 용량 초과(503)는 시간 없이 '잠시 후'입니다.
   입력은 그대로 둡니다.
+- 서비스가 거절한 값의 문구는 화면이 code와 칸 이름으로 고릅니다(`model/signupFailure.ts`, `model/passwordResetFailure.ts`, 새 비밀번호는 `@/screens/ui/model/newPasswordRefusal.ts`). 서비스가 보낸 문장은 어느
+  칸에도 그대로 보이지 않습니다.
 - 가입 화면의 이용약관·개인정보 처리방침 link는 새 탭입니다. 같은 탭에서 열면 입력한 값을 잃습니다.
 - 새 비밀번호 두 칸과 조건 목록(`NewPasswordFields`), 제출 실패를 알리는 단추 곁의 글(`SubmitResultMessage`), 쉬는 단추의 남은 시간(`WaitLabel`)과
   단계 제목 초점은 계정 화면도 함께 써서 `@/screens/ui/form`에 있습니다. 제출 실패의 종류·기다릴 시간·같은 실패 문장·초점 부탁 값도
@@ -165,6 +167,7 @@ props로 넘깁니다.
 - 찾은 이메일은 봉투에서 나온 편지(`LoginEmailLetter`) 위에 글자로 적습니다(Owner 2026-12-29). 그림 안의 글자가 아니라서 고르고 복사할 수 있습니다.
   편지가 이 화면의 그림이라 1024 미만에서 곰 그림 띠를 두지 않습니다. 24자를 넘는 이메일은 한 단계 작은 글자이고 `@` 앞에서 줄을 나누며,
   말줄임표로 자르지 않습니다. 편지는 코드 화면에서 미리 받아 글자와 함께 나옵니다.
+- 글자를 크게 키워 자리가 좁으면(`cramped:`) 봉투 그림을 빼고 같은 색의 면에 이메일을 적고, 두 단추는 위아래로 둡니다. 긴 이메일도 다른 글과 겹치지 않습니다.
 - 편지 종이는 두 색 판에서 같은 크림색이라 글자색도 바뀌지 않습니다(`fg-on-letter`). 그림이 오지 않으면 같은 색의 면이 글자를 받칩니다.
 - '비밀번호 찾기'와 '로그인하기'를 나란히 두고, '로그인하기'는 controller가 로그인 화면의 이메일 칸을 채웁니다.
 - 이메일 찾기와 비밀번호 찾기의 첫 화면에서 왼쪽 위 화살표는 로그인으로 갑니다.
@@ -229,6 +232,6 @@ props로 넘깁니다.
   문서 창 높이, 남는 제목과 닫기, 키보드로 본문 끝까지 내리기),
   [`e2e/storybook/auth-first-screen.storybook.ts`](../../../e2e/storybook/auth-first-screen.storybook.ts)(390×664와 360×640에서 고지까지 첫 화면에
   들어옴, 폭 320에서 옆으로 넘치지 않음, 고대비 색에서도 고른 것이 구분됨),
-  [`e2e/storybook/large-text.storybook.ts`](../../../e2e/storybook/large-text.storybook.ts)(글자 200%에서 글과 아이콘이 잘리거나 겹치지
-  않음). 인증 화면을 더하면 두 목록에 story를 더합니다.
+  [`e2e/storybook/large-text.storybook.ts`](../../../e2e/storybook/large-text.storybook.ts)(browser 글자 설정 200%에서 글과 아이콘이 잘리거나 겹치지
+  않음), [`e2e/storybook/page-text.storybook.ts`](../../../e2e/storybook/page-text.storybook.ts)(page의 글자만 200%로 키웠을 때의 막대와 이메일 찾기 결과). 인증 화면을 더하면 두 목록에 story를 더합니다.
 - Storybook: `Auth/Page/<화면>`(재동의는 `Auth/Page/Reconsent`), `Auth/Components/Frames`(골격 H·A, dark·light).

@@ -28,7 +28,7 @@ export function LoginEmailLetter({ loginEmail }: { loginEmail: string }) {
     <div className="relative w-full max-w-81 depth-letter md:max-w-100">
       <div
         aria-hidden="true"
-        className="absolute inset-x-2/25 top-3/50 h-23/50 rounded-panel bg-letter-paper large-text:hidden"
+        className="absolute inset-x-2/25 top-3/50 h-23/50 rounded-panel bg-letter-paper cramped:hidden"
       />
       {/* eslint-disable-next-line @next/next/no-img-element -- a small file, sent as it is. */}
       <img
@@ -36,9 +36,9 @@ export function LoginEmailLetter({ loginEmail }: { loginEmail: string }) {
         alt=""
         decoding="sync"
         fetchPriority="high"
-        className="relative h-auto w-full large-text:hidden"
+        className="relative h-auto w-full cramped:hidden"
       />
-      <div className="absolute inset-x-2/25 top-3/50 flex h-23/50 flex-col items-center justify-center gap-0.5 text-center text-fg-on-letter large-text:static large-text:h-auto large-text:rounded-panel large-text:bg-letter-paper large-text:p-4">
+      <div className="absolute inset-x-2/25 top-3/50 flex h-23/50 flex-col items-center justify-center gap-0.5 text-center text-fg-on-letter cramped:static cramped:h-auto cramped:rounded-panel cramped:bg-letter-paper cramped:p-4">
         <p className="text-label font-medium text-fg-on-letter-muted md:text-body-sm">
           {findEmailCopy.found.label}
         </p>
