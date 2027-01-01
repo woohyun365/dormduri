@@ -2437,7 +2437,7 @@ test('the pull request row runs the CI selection from the base index and names t
       index,
     },
   });
-  const row = async ({ context, fetched = answer(), status = 0 }) => {
+  const row = async ({ context, fetched = answer(), status = 0, ...given }) => {
     const environment = ciEnvironment(t);
     const ran = [];
     const asked = [];
@@ -2455,6 +2455,7 @@ test('the pull request row runs the CI selection from the base index and names t
         return { status };
       },
       out: () => {},
+      ...given,
     });
     return { code, ran, asked, summary: readFileSync(environment.GITHUB_STEP_SUMMARY, 'utf8') };
   };
@@ -2463,7 +2464,14 @@ test('the pull request row runs the CI selection from the base index and names t
   assert.deepEqual(selected.asked, [r.before]);
   assert.deepEqual(
     selected.ran.map((call) => call.args),
-    [['--test', 't/ag-x.test.mjs']],
+    [['--test', '--test-concurrency=4', 't/ag-x.test.mjs']],
+    'R16-6: as many test files at a time as the dev push run',
+  );
+  assert.deepEqual(
+    (await row({ context: prContext([{ status: 'M', path: 'lib/a.mjs' }]), concurrency: 2 })).ran[0]
+      .args,
+    ['--test', '--test-concurrency=2', 't/ag-x.test.mjs'],
+    'R16-6: the value both runs take',
   );
   // The tests get neither the comparison nor the token.
   assert.equal(selected.ran[0].env.KNU_AGENT_CI, undefined);
@@ -2488,7 +2496,7 @@ test('the pull request row runs the CI selection from the base index and names t
     const result = await row(options);
     assert.deepEqual(
       result.ran.map((call) => call.args),
-      [['--test', ...SUITE_FIXTURE]],
+      [['--test', '--test-concurrency=4', ...SUITE_FIXTURE]],
       reason,
     );
     assert.match(result.summary, fullModeLine(reason));
@@ -3159,7 +3167,7 @@ test('the run plan, the shadow record and the CI row pass the head files to the 
       environment: ciEnvironment(t),
       fetch: () => fetched,
       run: (command, args) => {
-        ran.push(...args.slice(1));
+        ran.push(...args.filter((arg) => !arg.startsWith('--')));
         return { status: 0 };
       },
       out: () => {},
