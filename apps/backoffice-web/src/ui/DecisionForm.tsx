@@ -42,6 +42,9 @@ export function DecisionForm({
   readonly onDecide: (approve: boolean, reason: string) => void;
 }) {
   const [missing, setMissing] = useState<string | null>(null);
+  // An action on its way takes the words about the missing reason with it, also the cancel, which does not submit the
+  // form: left there, they would stand over the failure it comes back with.
+  if (pending && missing !== null) setMissing(null);
   const shown = missing ? failureText(missing) : failure;
 
   function decide(event: FormEvent<HTMLFormElement>) {

@@ -50,8 +50,10 @@ interface RequestScreen {
   readonly ids: Readonly<Record<Which, string>>;
   /** The page with this request chosen, as the server draws it for another approver; `closed`: decided elsewhere. */
   readonly page: (chosen: Which, closed?: boolean) => ReactElement;
-  /** The first request as its requester sees it, who decides nothing and can cancel it. */
-  readonly ownPage: () => ReactElement;
+  /** The first request as its requester sees it, who can cancel it; `approver`: and may decide it as well. */
+  readonly ownPage: (approver?: boolean) => ReactElement;
+  /** An approval of one's own request asks for a written reason. */
+  readonly asksOwnReason?: boolean;
   /** What the API answers to an approval of the first request. */
   readonly approved: unknown;
   /** The choice is the state of the screen, not of the page: the list is clicked instead of the page drawn again. */
@@ -83,6 +85,7 @@ function roleRequests(
     name,
     ids: { first: role.first.id, other: role.other.id },
     choosesItself: true,
+    asksOwnReason: true,
     approved: { ...role.first, status: 'APPROVED', decidedByAccountId: OWNER_ID },
     page: (_, closed = false) => (
       <AccessScreen
@@ -96,14 +99,14 @@ function roleRequests(
         nextPage={null}
       />
     ),
-    ownPage: () => (
+    ownPage: (approver = false) => (
       <AccessScreen
         requests={[{ ...role.first, requestedByAccountId: OWNER_ID }]}
         roles={[]}
         accounts={null}
         selfAccountId={OWNER_ID}
         canRequest
-        canApprove={false}
+        canApprove={approver}
         status={status}
         nextPage={null}
       />
@@ -119,6 +122,7 @@ const SCREENS: readonly RequestScreen[] = [
     name: 'legal requests',
     ids: { first: legal.first.request.id, other: legal.other.request.id },
     needsMark: true,
+    asksOwnReason: true,
     approved: { request: { ...legal.first.request, status: 'APPROVED' }, version: null },
     page: (chosen, closed = false) => {
       const detail = legal[chosen];
@@ -139,7 +143,7 @@ const SCREENS: readonly RequestScreen[] = [
         />
       );
     },
-    ownPage: () => {
+    ownPage: (approver = false) => {
       const request = { ...legal.first.request, requestedByAccountId: OWNER_ID };
       return (
         <LegalRequestsScreen
@@ -148,7 +152,7 @@ const SCREENS: readonly RequestScreen[] = [
           accounts={null}
           selfAccountId={OWNER_ID}
           canEdit
-          canApprove={false}
+          canApprove={approver}
           status="PENDING"
           nextPage={null}
         />
@@ -172,7 +176,7 @@ const SCREENS: readonly RequestScreen[] = [
         renderedAt={RETENTION_NOW}
       />
     ),
-    ownPage: () => {
+    ownPage: (approver = false) => {
       const request = { ...disclosure.first, requestedByAccountId: OWNER_ID };
       return (
         <RetentionRequestsScreen
@@ -181,7 +185,7 @@ const SCREENS: readonly RequestScreen[] = [
           accounts={null}
           self={{ id: OWNER_ID, displayName: '시험 운영자' }}
           canRequest
-          canApprove={false}
+          canApprove={approver}
           status="PENDING"
           nextPage={null}
           renderedAt={RETENTION_NOW}
@@ -208,7 +212,7 @@ const SCREENS: readonly RequestScreen[] = [
         renderedAt={RETENTION_NOW}
       />
     ),
-    ownPage: () => {
+    ownPage: (approver = false) => {
       const request = { ...hold.first, requestedByAccountId: OWNER_ID };
       return (
         <RetentionHoldsScreen
@@ -220,7 +224,7 @@ const SCREENS: readonly RequestScreen[] = [
           accounts={null}
           self={{ id: OWNER_ID }}
           canHold
-          canApprove={false}
+          canApprove={approver}
           nextPage={null}
           renderedAt={RETENTION_NOW}
         />
@@ -302,6 +306,26 @@ describe.each(SCREENS)('a decision on $name', (on) => {
     await userEvent.click(screen.getByRole('button', { name: '요청 취소' }));
     await waitFor(() => expect(within(detail()).getByRole('alert')).toHaveFocus());
   });
+
+  it.each([
+    ['rate_limited', 429, /^시도가 너무 많습니다\./u],
+    ['internal_error', 500, /^처리하지 못했습니다\./u],
+  ] as const)(
+    'says why a cancel failed with %s beside the decision of an approver, after an approval without a reason',
+    async (code, status, words) => {
+      render(on.ownPage(true));
+      if (on.asksOwnReason) {
+        await userEvent.type(screen.getByLabelText(/^자기 승인 사유/u), ' ');
+        await approve(on);
+        expect(within(detail()).getByRole('alert')).toHaveTextContent('자기 승인 사유를 적으세요.');
+        expect(fetchMock).not.toHaveBeenCalled();
+      }
+      fetchMock.mockResolvedValueOnce(respond(status, { error: { code } }));
+      await userEvent.click(screen.getByRole('button', { name: '요청 취소' }));
+      await waitFor(() => expect(within(detail()).getByRole('alert')).toHaveTextContent(words));
+      expect(within(detail()).getByRole('alert')).toHaveFocus();
+    },
+  );
 
   it('keeps the focus on the words of a failure once the page shows the request closed', async () => {
     fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
