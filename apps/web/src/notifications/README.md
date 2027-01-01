@@ -14,7 +14,7 @@
 | `feed/notificationFeed.ts`     | document 하나에 하나인 feed: 안 읽은 수, 새로 온 알림, 다시 읽을 때                           |
 | `hooks/useNotificationFeed.ts` | page가 feed를 따르고 그 수를 읽는 hook                                                        |
 | `hooks/useSeenTarget.ts`       | 상세 page가 보여 준 문의·신고·조치의 알림을 읽음으로 함(`NI-R19`)                             |
-| `hooks/useInbox.ts`            | 알림함과 창이 함께 쓰는 상태: 두 목록, 누른 줄, 모두 읽음, 새 알림                            |
+| `hooks/useInbox.ts`            | 알림함과 창이 함께 쓰는 상태: 두 목록, 누른 줄, 모두 읽음, 지우기, 새 알림                    |
 | `hooks/useInboxList.ts`        | 목록 하나(전체·안 읽음)의 읽기, 더 보기, 다시 읽기                                            |
 | `model/inboxPages.ts`          | 새 알림·다음 쪽·다시 읽은 목록을 화면의 목록에 합치는 순수 규칙                               |
 | `api/notificationsApi.ts`      | BFF 호출                                                                                      |

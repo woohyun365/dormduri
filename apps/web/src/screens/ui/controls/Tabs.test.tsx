@@ -64,4 +64,16 @@ describe('Tabs', () => {
     fireEvent.keyDown(tab(/끝남/), { key: 'Home' });
     expect(onSelect.mock.calls).toEqual([[items.at(-1)?.id], [items[0]?.id]]);
   });
+
+  it('shows the tab the page keeps, also when it comes back', () => {
+    const last = items.at(-1)!.id;
+    const tabs = (key: string) => (
+      <Tabs key={key} label="문의 상태" items={items} selected={last} />
+    );
+    const view = render(tabs('first'));
+    view.rerender(tabs('again'));
+    expect(tab(/끝남/)).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(tab(/전체/));
+    expect(tab(/끝남/)).toHaveAttribute('aria-selected', 'true');
+  });
 });

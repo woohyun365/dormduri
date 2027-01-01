@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { quietButton } from '@/screens/ui/controls/buttons';
+import { PickBox, type Picking } from '@/screens/ui/list';
 import { ResultNote } from '@/screens/ui/form';
 import { serviceRoute } from '@/screens/ui/nav';
 import { notificationCopy, notificationSentence } from '../model/notificationCopy';
@@ -11,6 +12,8 @@ export type RowReading = {
   readFailed?: string;
   /** An unread row was opened or pressed. */
   onRead?: (id: string) => void;
+  /** While rows are picked a row ticks its box, and is neither opened nor read. */
+  picking?: Picking;
 };
 
 // The rows of the inbox and of the window under the bell (Owner 2026-12-28): what it is about in a circle, the sentence,
@@ -22,6 +25,7 @@ export function NotificationRows({
   place = 'page',
   readFailed,
   onRead,
+  picking,
 }: {
   rows: readonly NotificationRow[];
   label: string;
@@ -37,6 +41,7 @@ export function NotificationRows({
           place={place}
           failed={row.unread && row.id === readFailed}
           onRead={onRead}
+          picking={picking}
         />
       ))}
     </ul>
@@ -54,11 +59,13 @@ function Row({
   place,
   failed,
   onRead,
+  picking,
 }: {
   row: NotificationRow;
   place: keyof typeof places;
   failed: boolean;
   onRead?: (id: string) => void;
+  picking?: Picking;
 }) {
   const { unread, path, sender, fromMember, at } = row;
   const { name, rest } = notificationSentence(row);
@@ -88,7 +95,14 @@ function Row({
   );
   return (
     <li className={`${item} ${unread ? 'bg-unread-weak' : ''}`}>
-      {path ? (
+      {picking?.picked ? (
+        <label className={`${className} cursor-pointer`}>
+          <span className="flex self-center">
+            <PickBox checked={picking.picked.has(row.id)} onChange={() => picking.onPick(row.id)} />
+          </span>
+          {body}
+        </label>
+      ) : path ? (
         <Link href={serviceRoute(path)} onClick={press} className={className}>
           {body}
         </Link>
@@ -144,12 +158,12 @@ export function MarkAllButton({
   anyUnread,
   state,
   onMarkAll,
-  className = '',
+  look = quietButton,
 }: {
   anyUnread: boolean;
   state: MarkAllState;
   onMarkAll?: () => void;
-  className?: string;
+  look?: string;
 }) {
   const pending = state === 'pending';
   const markable = anyUnread && !pending;
@@ -158,7 +172,7 @@ export function MarkAllButton({
       type="button"
       onClick={markable ? onMarkAll : undefined}
       aria-disabled={markable ? undefined : 'true'}
-      className={`${quietButton} ${className} aria-disabled:text-fg-muted aria-disabled:no-underline`}
+      className={`${look} aria-disabled:text-fg-muted aria-disabled:no-underline`}
     >
       {pending ? notificationCopy.marking : notificationCopy.markAllRead}
     </button>

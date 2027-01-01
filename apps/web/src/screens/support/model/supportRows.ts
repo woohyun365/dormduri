@@ -24,11 +24,15 @@ export type InquiryRow = {
   readonly lastAt: string;
 };
 
-/** The member's inquiries, a page at a time. */
+/** One group of the member's inquiries, a page at a time. */
 export type InquiryPage = {
   readonly rows: readonly InquiryRow[];
   readonly hasMore: boolean;
 };
+
+/** The member's inquiries: the ones still open, in any state, and the closed ones. */
+export type InquiryGroup = 'active' | 'closed';
+export type InquiryGroups = Readonly<Record<InquiryGroup, InquiryPage>>;
 
 export type InquiryMessage = {
   readonly id: string;
@@ -60,8 +64,6 @@ export type InquiryDetail = {
   readonly status: SupportTicketStatus;
   /** The day and time it was written. */
   readonly createdAt: string;
-  /** Whether an answer is also mailed to the member; they can turn it off and not on again. */
-  readonly emailReplyConsent: boolean;
   /** The oldest first; the first one is the inquiry itself (support-communication.md SC-R8). */
   readonly messages: readonly InquiryMessage[];
   /** The kind of record an appeal names; null when it names none. */

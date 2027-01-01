@@ -171,7 +171,7 @@ export const createSupportTicketRequestSchema = z
     }
   });
 
-/** The email copy of replies can be turned on or off at any time. */
+/** A page of an earlier version still turns this on or off. No mail follows it (SC-R5). */
 export const updateSupportTicketEmailReplyConsentRequestSchema = z.strictObject({
   emailReplyConsent: z.boolean(),
 });
@@ -198,11 +198,28 @@ export const resolveSupportTicketRequestSchema = z.strictObject({
   status: z.enum(['RESOLVED', 'CLOSED']).optional().default('RESOLVED'),
 });
 
+/** The two groups of a member's list: what is still open, in any state, and what is closed. */
+export const supportTicketGroupSchema = z.enum(['ACTIVE', 'CLOSED']);
+
 export const listSupportTicketsQuerySchema = z.strictObject({
+  group: supportTicketGroupSchema.optional().nullable(),
   status: supportTicketStatusSchema.optional().nullable(),
   category: supportTicketCategorySchema.optional().nullable(),
   cursor: supportCursorSchema.optional().nullable(),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+});
+
+export const HIDE_SUPPORT_TICKETS_MAX_IDS = 50;
+
+/** Takes the member's own closed tickets out of their list; the tickets themselves stay. */
+export const hideSupportTicketsRequestSchema = z.strictObject({
+  ticketIds: z
+    .array(supportTicketIdSchema)
+    .min(1)
+    .max(HIDE_SUPPORT_TICKETS_MAX_IDS)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: 'ticketIds must not repeat an id',
+    }),
 });
 
 /** Without a surface the API answers for `SUPPORT_CENTER`. */
@@ -226,7 +243,8 @@ export const supportTicketResponseSchema = z.strictObject({
   status: supportTicketStatusSchema,
   relatedEntityId: z.string().min(1).nullable(),
   appealCategory: supportAppealCategorySchema.nullable(),
-  emailReplyConsent: z.boolean(),
+  /** No page shows it and no mail follows it; a client reads an answer without it too. */
+  emailReplyConsent: z.boolean().optional(),
   lastMessageAt: isoDateTimeStringSchema,
   closedAt: isoDateTimeStringSchema.nullable(),
   createdAt: isoDateTimeStringSchema,
@@ -273,6 +291,11 @@ export const updateSupportTicketEmailReplyConsentResponseSchema = z.strictObject
   ticket: supportTicketResponseSchema,
 });
 
+/** An id of another member and one already out of the list are not told apart: neither is counted. */
+export const hideSupportTicketsResponseSchema = z.strictObject({
+  hiddenCount: z.number().int().min(0),
+});
+
 export const supportFaqItemSchema = z.strictObject({
   id: z.string().min(1),
   category: supportTicketCategorySchema,
@@ -300,6 +323,9 @@ export type UpdateSupportTicketEmailReplyConsentRequest = z.infer<
   typeof updateSupportTicketEmailReplyConsentRequestSchema
 >;
 export type SupportTicketRateLimitError = z.infer<typeof supportTicketRateLimitErrorSchema>;
+export type SupportTicketGroup = z.infer<typeof supportTicketGroupSchema>;
+export type HideSupportTicketsRequest = z.infer<typeof hideSupportTicketsRequestSchema>;
+export type HideSupportTicketsResponse = z.infer<typeof hideSupportTicketsResponseSchema>;
 export type ListSupportTicketsQuery = z.infer<typeof listSupportTicketsQuerySchema>;
 export type ListSupportFaqQuery = z.infer<typeof listSupportFaqQuerySchema>;
 export type SupportTicketResponse = z.infer<typeof supportTicketResponseSchema>;

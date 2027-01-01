@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import '@/styles/authFont';
+import { usePicking } from '@/hooks/usePicking';
+import type { Picking } from '@/screens/ui/list';
 import type { MarkAllState } from '../components/NotificationRows';
 import {
   NotificationsScreen,
   type InboxAnnouncement,
   type InboxList,
+  type InboxTab,
 } from '../components/NotificationsScreen';
 import { notificationCopy, notificationKindLines } from '../model/notificationCopy';
 import type { NotificationRow } from '../model/notificationRows';
@@ -136,6 +139,22 @@ const unreadOf = (value: readonly NotificationRow[]) => value.filter((row) => ro
 const readAll = (value: readonly NotificationRow[]) =>
   value.map((row) => ({ ...row, unread: false }));
 
+const noop = () => undefined;
+/** The picking as a screen is given it, with these rows picked. */
+const picking = (ids: readonly string[] | null, state: Picking['state'] = 'idle'): Picking => ({
+  picked: ids && new Set(ids),
+  all: false,
+  state,
+  removals: 0,
+  onStart: noop,
+  onCancel: noop,
+  onPick: noop,
+  onPickAll: noop,
+  onAsk: noop,
+  onKeep: noop,
+  onConfirm: noop,
+});
+
 const meta = {
   title: 'Notifications/Page/Inbox',
   component: NotificationsScreen,
@@ -145,11 +164,17 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림함(`/notifications`). 같은 문의·신고의 알림은 한 줄. 왼쪽 원의 그림은 종류(대화는 상대 닉네임 첫 글자), 문장은 활동 이름으로 시작. 날짜 묶음(오늘·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를, 신고 알림은 그 신고를, 조치·프로필 안내 알림은 그 조치 기록을 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
+          '알림함(`/notifications`). 같은 문의·신고의 알림은 한 줄. 왼쪽 원의 그림은 종류(대화는 상대 닉네임 첫 글자), 문장은 활동 이름으로 시작. 날짜 묶음(오늘·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 지우기를 누르면 열린 tab의 줄마다 체크 칸이 나오고(안 읽은 줄도), 아래 단추로 한 번 묻고 지움. 문의 알림은 그 문의를, 신고 알림은 그 신고를, 조치·프로필 안내 알림은 그 조치 기록을 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
       },
     },
   },
-  args: { all: list(rows), unread: list(unreadOf(rows)), unreadCount: 3, palette: 'dark' },
+  args: {
+    all: list(rows),
+    unread: list(unreadOf(rows)),
+    unreadCount: 3,
+    picking: picking(null),
+    palette: 'dark',
+  },
   argTypes: { palette: { control: 'radio', options: ['auto', 'dark', 'light'] } },
 } satisfies Meta<typeof NotificationsScreen>;
 export default meta;
@@ -194,6 +219,29 @@ export const More: Story = { name: '더 보기', args: { all: paged(rows) } };
 export const LoadingMore: Story = { name: '더 불러오는 중', args: { all: paged(rows, 'pending') } };
 export const MoreFailed: Story = { name: '더 불러오지 못함', args: { all: paged(rows, 'failed') } };
 
+const ofKinds = { all: list(kindRows), unread: list(unreadOf(kindRows)), unreadCount: 7 };
+const firstTwo = kindRows.slice(0, 2).map(({ id }) => id);
+export const PickingNone: Story = {
+  name: '지우기 · 아직 고르지 않음',
+  args: { ...ofKinds, picking: picking([]) },
+};
+export const PickingSome: Story = {
+  name: '지우기 · 둘을 고름',
+  args: { ...ofKinds, picking: picking(firstTwo) },
+};
+export const PickingAsks: Story = {
+  name: '지우기 · 확인 창',
+  args: { ...ofKinds, picking: picking(firstTwo, 'asking') },
+};
+export const PickingFailed: Story = {
+  name: '지우기 · 지우지 못함',
+  args: { ...ofKinds, picking: picking(firstTwo, 'unreached') },
+};
+export const PickedAllRead: Story = {
+  name: '지우기 · 읽은 것을 모두 지움(더 있음)',
+  args: { all: paged([]), unread: list([]), picking: picking(null) },
+};
+
 // The flows: the story keeps the state the controller would, and a wait stands for the service's answer.
 function InboxFlow(args: Parameters<typeof NotificationsScreen>[0]) {
   const [value, setValue] = useState<readonly NotificationRow[]>(rows);
@@ -201,6 +249,15 @@ function InboxFlow(args: Parameters<typeof NotificationsScreen>[0]) {
   const [more, setMore] = useState<InboxList['more']>('idle');
   const [markAll, setMarkAll] = useState<MarkAllState>('idle');
   const [announcement, setAnnouncement] = useState<InboxAnnouncement>();
+  const [tab, setTab] = useState<InboxTab>('all');
+  const picks = usePicking(
+    (tab === 'all' ? value : unreadOf(value)).map(({ id }) => id),
+    async (ids) => {
+      await new Promise((done) => setTimeout(done, 900));
+      setValue((current) => current.filter(({ id }) => !ids.includes(id)));
+      return 'done';
+    },
+  );
   const arrive = () => {
     const id = `new-${value.length}`;
     setValue([
@@ -240,6 +297,9 @@ function InboxFlow(args: Parameters<typeof NotificationsScreen>[0]) {
         unreadCount={unreadOf(value).length}
         markAll={markAll}
         announcement={announcement}
+        picking={picks}
+        tab={tab}
+        onTab={setTab}
         onRead={(id) =>
           setValue((current) =>
             current.map((row) => (row.id === id ? { ...row, unread: false } : row)),
@@ -266,6 +326,6 @@ function InboxFlow(args: Parameters<typeof NotificationsScreen>[0]) {
 }
 
 export const Flow: Story = {
-  name: '흐름 · 새 알림, 읽음, 더 보기',
+  name: '흐름 · 새 알림, 읽음, 더 보기, 지우기',
   render: (args) => <InboxFlow {...args} />,
 };

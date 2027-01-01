@@ -16,7 +16,6 @@ import {
   mapInquiryRefusal,
   toInquiryDetail,
   type InquiryFocusTarget,
-  type MailChange,
   type ReplySubmit,
   type WithdrawalWay,
 } from '@/screens/support';
@@ -91,7 +90,6 @@ export default function InquiryDetailPageClient({
   const [reply, setReply] = useState<ReplySubmit>('idle');
   const limit = useSendLimit();
   const [sentCount, setSentCount] = useState(0);
-  const [mail, setMail] = useState<MailChange>('idle');
   const { focus, askFocus } = useFocusRequests<InquiryFocusTarget>();
 
   const cancel = useWithdrawalCancel({
@@ -148,17 +146,6 @@ export default function InquiryDetailPageClient({
     push(inquiryFormPath({ category, appeal: appealCategory, related: relatedEntityId }) as Route);
   }
 
-  // Only the mail choice is taken from the answer: what else changed comes with the next read.
-  async function handleMailChange(on: boolean) {
-    setMail('pending');
-    const answer = await whileSending(() => supportApi.changeMail(id, on).catch(() => null));
-    if (answer?.ok) {
-      const { emailReplyConsent } = answer.data.ticket;
-      change(({ ticket, ...rest }) => ({ ...rest, ticket: { ...ticket, emailReplyConsent } }));
-    } else if (answer && sendAway(answer)) return;
-    setMail(answer?.ok ? 'idle' : 'failed');
-  }
-
   return (
     <GatedPage page={page}>
       <InquiryDetailScreen
@@ -170,7 +157,6 @@ export default function InquiryDetailPageClient({
         replyLimit={limit.limit}
         sentCount={sentCount}
         announcement={announcement}
-        mail={mail}
         focus={focus}
         withdrawal={ticket ? withdrawalWay(ticket, restricted !== undefined) : undefined}
         cancel={ticket && canTakeBack(ticket) ? cancel : undefined}
@@ -180,7 +166,6 @@ export default function InquiryDetailPageClient({
             ? (body) => carryOn(ticket, body)
             : undefined
         }
-        onMailChange={(on) => void handleMailChange(on)}
         onRetry={retry}
       />
     </GatedPage>

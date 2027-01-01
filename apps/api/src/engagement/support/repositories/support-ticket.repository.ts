@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { parseEnforcementNoticeId } from '@repo/safety-util';
-import type { SupportTicketStatus } from '@repo/shared/support';
+import type { SupportTicketGroup, SupportTicketStatus } from '@repo/shared/support';
 import type { Prisma } from '@repo/database/client';
 import type { SupportMessageSenderType, SupportTicketCategory } from '@repo/database/enums';
 import { closeIdleSupportTickets } from '@repo/database/sql';
@@ -69,8 +69,10 @@ export type SupportTicketRepositoryClient = Pick<
 export class SupportTicketRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The member's list: the tickets they took out of it are left out (SC-R9). */
   listForRequester(input: {
     requesterUserId: string;
+    group?: SupportTicketGroup | null;
     status?: SupportTicketStatus | null;
     category?: SupportTicketCategory | null;
     cursor: SupportTicketCursor | null;
@@ -79,7 +81,9 @@ export class SupportTicketRepository {
     return this.prisma.supportTicket.findMany({
       where: {
         requesterUserId: input.requesterUserId,
+        hiddenAt: null,
         ...(input.status ? { status: input.status } : {}),
+        ...(input.group ? { AND: groupWhere[input.group] } : {}),
         ...(input.category ? { category: input.category } : {}),
         ...(input.cursor ? cursorWhere(input.cursor) : {}),
       },
@@ -351,7 +355,44 @@ export class SupportTicketRepository {
     return closed.length;
   }
 
-  /** Turns the email copy of replies on or off on the member's own ticket, in any status. Null when it is not theirs. */
+  /** Whether one of these is the member's own and not closed. */
+  async hasOwnedOpen(input: {
+    ticketIds: readonly string[];
+    requesterUserId: string;
+  }): Promise<boolean> {
+    const open = await this.prisma.supportTicket.findFirst({
+      where: {
+        id: { in: [...input.ticketIds] },
+        requesterUserId: input.requesterUserId,
+        status: { not: 'CLOSED' },
+      },
+      select: { id: true },
+    });
+    return open !== null;
+  }
+
+  /** Takes the member's own closed tickets among these out of their list; how many left it now. */
+  async hideOwnedClosed(input: {
+    ticketIds: readonly string[];
+    requesterUserId: string;
+    now: Date;
+  }): Promise<number> {
+    const { count } = await this.prisma.supportTicket.updateMany({
+      where: {
+        id: { in: [...input.ticketIds] },
+        requesterUserId: input.requesterUserId,
+        status: 'CLOSED',
+        hiddenAt: null,
+      },
+      data: { hiddenAt: input.now, updatedAt: input.now },
+    });
+    return count;
+  }
+
+  /**
+   * Keeps what a page of an earlier version chose of mailed replies on the member's own ticket, in any status. Null when it
+   * is not theirs.
+   */
   async setOwnedEmailReplies(input: {
     ticketId: string;
     requesterUserId: string;
@@ -366,6 +407,11 @@ export class SupportTicketRepository {
     return ticket ?? null;
   }
 }
+
+const groupWhere = {
+  ACTIVE: { status: { not: 'CLOSED' } },
+  CLOSED: { status: 'CLOSED' },
+} as const satisfies Record<SupportTicketGroup, Prisma.SupportTicketWhereInput>;
 
 function cursorWhere(cursor: SupportTicketCursor): Prisma.SupportTicketWhereInput {
   return {

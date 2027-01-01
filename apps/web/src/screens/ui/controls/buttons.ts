@@ -4,6 +4,10 @@
 export const quietButton =
   'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-semibold underline-offset-4 hover:underline focus-visible:focus-ring';
 
+// An action at the end of a title's line, whose words end where the page does.
+export const titleButton =
+  'inline-flex min-h-target-primary items-center rounded-control text-body-sm font-semibold underline-offset-4 hover:underline focus-visible:focus-ring';
+
 const quietFace =
   'inline-flex shrink-0 items-center justify-center gap-2 border border-transparent bg-control-fill text-fg-neutral focus-visible:focus-ring disabled:text-fg-muted aria-disabled:text-fg-muted';
 // Another way on beside the primary action, or the one way on of a page with nothing on it.

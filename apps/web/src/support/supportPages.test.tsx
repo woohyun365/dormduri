@@ -4,12 +4,14 @@ import {
   type SupportTicketResponse,
   type SupportTicketStatus,
 } from '@repo/shared/support';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lastDone } from '@/done/doneNotice';
 import { expectDone } from '@/done/test-support/expectDone';
 import { useAuthSession } from '@/auth/hooks';
+import { dropMemory } from '@/auth/pageMemory';
 import { supportCategoryLabels, supportCopy } from '@/screens/support/model/supportCopy';
+import { pickCopy } from '@/screens/ui/model/pickCopy';
 import { faqCategoryPath } from '@/screens/ui/model/servicePaths';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
@@ -53,11 +55,12 @@ const checking = (lastRestriction?: Session['restriction']) =>
 const suspended = { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' } as const;
 
 const FAQ = 'GET /api/support/faq';
-const LIST = 'GET /api/support/tickets';
+const LIST = 'GET /api/support/tickets?group=ACTIVE';
+const CLOSED = 'GET /api/support/tickets?group=CLOSED';
+const HIDE = 'POST /api/support/tickets/hide';
 const CREATE = 'POST /api/support/tickets';
 const DETAIL = 'GET /api/support/tickets/t1';
 const REPLY = 'POST /api/support/tickets/t1/messages';
-const MAIL = 'PATCH /api/support/tickets/t1/email-reply-consent';
 const SESSION = 'POST /api/auth/session/resolve';
 const signedOutAnswer = ok({ status: 'unauthenticated' });
 
@@ -80,9 +83,13 @@ function ticket(id: string, status: SupportTicketStatus = 'OPEN'): SupportTicket
     updatedAt: '2026-12-20T03:00:00.000Z',
   };
 }
-const page = (ids: readonly string[], nextCursor: string | null = null) =>
+const page = (
+  ids: readonly string[],
+  nextCursor: string | null = null,
+  status: SupportTicketStatus = 'OPEN',
+) =>
   ok({
-    items: ids.map((id) => ticket(id)),
+    items: ids.map((id) => ticket(id, status)),
     pageInfo: { hasNextPage: nextCursor !== null, nextCursor },
   });
 const message = (id: string, body: string) => ({
@@ -124,6 +131,7 @@ const limitedFor = (seconds: number) => ({
 });
 
 const button = (name: string) => screen.getByRole('button', { name });
+const group = (name: string) => screen.getByRole('region', { name });
 
 beforeEach(() => {
   sessionIs('authenticated');
@@ -222,7 +230,11 @@ describe('the help center home', () => {
 
 describe("the member's inquiries", () => {
   it('brings the next ones under the list once each and moves the focus to the first of them', async () => {
-    stubBff({ [LIST]: [page(['t1', 't2'], 'c1')], [`${LIST}?cursor=c1`]: [page(['t2', 't3'])] });
+    stubBff({
+      [LIST]: [page(['t1', 't2'], 'c1')],
+      [`${LIST}&cursor=c1`]: [page(['t2', 't3'])],
+      [CLOSED]: [page([])],
+    });
     render(<InquiriesPageClient />);
     await screen.findByRole('link', { name: /문의 t1/ });
 
@@ -234,12 +246,223 @@ describe("the member's inquiries", () => {
   });
 
   it('keeps the list when the next ones do not come', async () => {
-    stubBff({ [LIST]: [page(['t1'], 'c1')], [`${LIST}?cursor=c1`]: [offline] });
+    stubBff({
+      [LIST]: [page(['t1'], 'c1')],
+      [`${LIST}&cursor=c1`]: [offline],
+      [CLOSED]: [page([])],
+    });
     render(<InquiriesPageClient />);
     await screen.findByRole('link', { name: /문의 t1/ });
     fireEvent.click(button('더 보기'));
     expect(await screen.findByText('다음 문의를 불러오지 못했어요')).toBeVisible();
     expect(screen.getByRole('link', { name: /문의 t1/ })).toBeVisible();
+  });
+
+  it('names the groups, and not one without inquiries', async () => {
+    stubBff({
+      [LIST]: [page(['t1']), page([])],
+      [CLOSED]: [page([]), page(['t2'], null, 'CLOSED')],
+    });
+    const { unmount } = render(<InquiriesPageClient />);
+    const names = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    await screen.findByRole('link', { name: /문의 t1/ });
+    expect(names()).toEqual(['진행 중']);
+    expect(screen.queryByRole('button', { name: '지우기' })).toBeNull();
+    unmount();
+    dropMemory();
+    render(<InquiriesPageClient />);
+    await screen.findByRole('link', { name: /문의 t2/ });
+    expect(names()).toEqual(['닫힌 문의']);
+    expect(button('지우기')).toBeVisible();
+  });
+
+  it('brings the next closed ones under the closed ones alone', async () => {
+    const calls = stubBff({
+      [LIST]: [page(['t1'], 'c1')],
+      [CLOSED]: [page(['t2'], 'd1', 'CLOSED')],
+      [`${CLOSED}&cursor=d1`]: [page(['t3'], null, 'CLOSED')],
+    });
+    render(<InquiriesPageClient />);
+    await screen.findByRole('link', { name: /문의 t2/ });
+    fireEvent.click(within(group('닫힌 문의')).getByRole('button', { name: '더 보기' }));
+    expect(await within(group('닫힌 문의')).findByRole('link', { name: /문의 t3/ })).toBeVisible();
+    expect(within(group('진행 중')).getAllByRole('link')).toHaveLength(1);
+    expect(within(group('진행 중')).getByRole('button', { name: '더 보기' })).toBeVisible();
+    expect(calls.map(({ call }) => call)).toEqual([LIST, CLOSED, `${CLOSED}&cursor=d1`]);
+  });
+
+  describe('deleting closed ones', () => {
+    const box = (name: RegExp) => screen.getByRole('checkbox', { name });
+    const start = async (openId?: string) => {
+      render(<InquiriesPageClient openId={openId} />);
+      await screen.findByRole('link', { name: /문의 t2/ });
+      fireEvent.click(button('지우기'));
+    };
+    const confirm = async () => {
+      const question = await screen.findByRole('alertdialog', { name: '선택한 항목을 지울까요?' });
+      fireEvent.click(within(question).getByRole('button', { name: '지우기' }));
+    };
+    const closed = (...ids: string[]) => page(ids, null, 'CLOSED');
+
+    it('picks among the closed ones alone, and the button counts them', async () => {
+      const calls = stubBff({ [LIST]: [page(['t1'])], [CLOSED]: [closed('t2', 't3')] });
+      await start();
+      expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+      expect(screen.getByRole('link', { name: /문의 t1/ })).toBeVisible();
+      expect(button('지우기')).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(button('지우기'));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+
+      fireEvent.click(box(/문의 t2/));
+      expect(button('1건 지우기')).not.toHaveAttribute('aria-disabled');
+      fireEvent.click(button('전체 선택'));
+      expect(button('2건 지우기')).toBeVisible();
+      fireEvent.click(button('선택 해제'));
+      expect(box(/문의 t2/)).not.toBeChecked();
+
+      fireEvent.click(button('취소'));
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      expect(button('지우기')).toHaveFocus();
+      expect(calls).toHaveLength(2);
+    });
+
+    it('asks once, deletes them and says how many on the page they left', async () => {
+      const calls = stubBff({
+        [LIST]: [page(['t1']), page(['t1'])],
+        [CLOSED]: [closed('t2', 't3', 't4'), closed('t4')],
+        [HIDE]: [ok({ hiddenCount: 2 })],
+      });
+      await start();
+      fireEvent.click(box(/문의 t2/));
+      fireEvent.click(box(/문의 t3/));
+      fireEvent.click(button('2건 지우기'));
+      await confirm();
+      await expectDone('2건을 지웠어요');
+      expect(calls.find(({ call }) => call === HIDE)?.body).toEqual({ ticketIds: ['t2', 't3'] });
+      expect(await screen.findByRole('link', { name: /문의 t4/ })).toBeVisible();
+      expect(screen.queryByRole('link', { name: /문의 t[23]/ })).toBeNull();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      await waitFor(() => expect(screen.getByRole('heading', { name: '내 문의' })).toHaveFocus());
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('takes them away also when the list cannot be read again', async () => {
+      stubBff({
+        [LIST]: [page(['t1']), offline],
+        [CLOSED]: [closed('t2', 't3'), offline],
+        [HIDE]: [ok({ hiddenCount: 1 })],
+      });
+      await start();
+      fireEvent.click(box(/문의 t2/));
+      fireEvent.click(button('1건 지우기'));
+      await confirm();
+      await expectDone('1건을 지웠어요');
+      expect(screen.queryByText(/문의 t2/)).toBeNull();
+      expect(screen.getByRole('link', { name: /문의 t3/ })).toBeVisible();
+    });
+
+    it.each([
+      ['does not reach the service', offline, pickCopy.again.unreached],
+      ['is refused', refused(409, 'SUPPORT_TICKET_NOT_CLOSED'), pickCopy.again.refused],
+    ])('keeps them picked and says so when it %s', async (_name, answer, again) => {
+      stubBff({
+        [LIST]: [page(['t1']), page(['t1'])],
+        [CLOSED]: [closed('t2', 't3'), closed('t2', 't3')],
+        [HIDE]: [answer],
+      });
+      await start();
+      fireEvent.click(box(/문의 t3/));
+      fireEvent.click(button('1건 지우기'));
+      await confirm();
+      expect(await screen.findByText('지우지 못했어요')).toBeVisible();
+      expect(screen.getByText(again)).toBeVisible();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(box(/문의 t3/)).toBeChecked();
+      expect(button('1건 지우기')).toBeVisible();
+    });
+
+    it('sends the member to the login when the session ended', async () => {
+      stubBff({
+        [LIST]: [page([])],
+        [CLOSED]: [closed('t2')],
+        [HIDE]: [refused(401, 'AUTH_REQUIRED')],
+        [SESSION]: [signedOutAnswer],
+      });
+      await start();
+      fireEvent.click(box(/문의 t2/));
+      fireEvent.click(button('1건 지우기'));
+      await confirm();
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith(
+          expect.stringMatching(/^\/login\?.*next=%2Fsupport%2Finquiries/),
+        ),
+      );
+    });
+
+    it.each([
+      ['closes the open one with it', 't2', ['/support/inquiries']],
+      ['leaves another open one open', 't3', []],
+    ])('%s', async (_name, openId, replaced) => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+      stubBff({
+        [LIST]: [page(['t1']), page(['t1'])],
+        [CLOSED]: [closed('t2', 't3'), closed('t3')],
+        [HIDE]: [ok({ hiddenCount: 1 })],
+      });
+      await start(openId);
+      fireEvent.click(box(/문의 t2/));
+      fireEvent.click(button('1건 지우기'));
+      await confirm();
+      await waitFor(() => expect(screen.queryByText(/문의 t2/)).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(mockReplace.mock.calls.flat()).toEqual(replaced);
+    });
+  });
+
+  describe('the answer to a delete that comes late', () => {
+    async function deleteSlowly(answer: Promise<ReturnType<typeof ok>>) {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+      stubBff({
+        [LIST]: [page(['t1']), page(['t1'])],
+        [CLOSED]: [page(['t2', 't3'], null, 'CLOSED'), page(['t3'], null, 'CLOSED')],
+        [HIDE]: [answer],
+      });
+      const view = render(<InquiriesPageClient openId="t2" />);
+      await screen.findByRole('link', { name: /문의 t2/ });
+      fireEvent.click(screen.getByRole('button', { name: '지우기' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /문의 t2/ }));
+      fireEvent.click(screen.getByRole('button', { name: '1건 지우기' }));
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: '지우기' }),
+      );
+      return view;
+    }
+
+    it('leaves the inquiry the member went to open', async () => {
+      const answer = Promise.withResolvers<ReturnType<typeof ok>>();
+      const view = await deleteSlowly(answer.promise);
+      view.rerender(<InquiriesPageClient openId="t3" />);
+      await act(async () => answer.resolve(ok({ hiddenCount: 1 })));
+      await expectDone('1건을 지웠어요');
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('takes no one out of another page', async () => {
+      const answer = Promise.withResolvers<ReturnType<typeof ok>>();
+      const view = await deleteSlowly(answer.promise);
+      view.unmount();
+      await act(async () => answer.resolve(ok({ hiddenCount: 1 })));
+      await expectDone('1건을 지웠어요');
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
   });
 
   it('sends a signed-out member to the login that comes back', () => {
@@ -266,7 +489,6 @@ describe('writing an inquiry', () => {
       category: 'SEASON',
       subject: '제목',
       body: '본문',
-      emailReplyConsent: false,
       sourceFaqArticleId: 'f1',
     });
   });
@@ -524,41 +746,6 @@ describe('one inquiry', () => {
     expect(screen.queryByRole('button', { name: '새 문의로 이어 쓰기' })).toBeNull();
   });
 
-  it('turns the mailed answers off and on again, and goes back and says so when a try failed', async () => {
-    const saved = (emailReplyConsent: boolean) =>
-      ok({ ticket: { ...ticket('t1'), emailReplyConsent } });
-    const calls = stubBff({ [DETAIL]: [detail()], [MAIL]: [offline, saved(false), saved(true)] });
-    await open();
-    const mail = screen.getByRole('switch', { name: '답변을 메일로도 받기' });
-    mail.focus();
-    fireEvent.click(mail);
-    expect(mail).toHaveAttribute('aria-checked', 'false');
-    expect(await screen.findByRole('alert')).toHaveTextContent('메일 답변 설정을 바꾸지 못했어요');
-    expect(mail).toHaveAttribute('aria-checked', 'true');
-
-    for (const on of [false, true]) {
-      fireEvent.click(mail);
-      await waitFor(() => expect(mail).not.toHaveAttribute('aria-disabled'));
-      expect(mail).toHaveAttribute('aria-checked', String(on));
-      expect(calls.at(-1)?.body).toEqual({ emailReplyConsent: on });
-      expect(screen.queryByRole('alert')).toBeNull();
-    }
-    expect(mail).toHaveFocus();
-  });
-
-  it('keeps an answer being written when the switch finds the inquiry closed', async () => {
-    const closed = { ...ticket('t1', 'CLOSED'), emailReplyConsent: false };
-    stubBff({ [DETAIL]: [detail()], [MAIL]: [ok({ ticket: closed })] });
-    await open();
-    const box = screen.getByRole('textbox', { name: '추가 문의' });
-    fireEvent.change(box, { target: { value: '쓰던 글' } });
-    const mail = screen.getByRole('switch');
-    fireEvent.click(mail);
-    await waitFor(() => expect(mail).not.toHaveAttribute('aria-disabled'));
-    expect(mail).toHaveAttribute('aria-checked', 'false');
-    expect(box).toHaveValue('쓰던 글');
-  });
-
   it("reads a deleted or another member's inquiry as not found", async () => {
     stubBff({ [DETAIL]: [refused(404, 'SUPPORT_TICKET_NOT_FOUND')] });
     render(<InquiryDetailPageClient id="t1" justSent />);
@@ -756,11 +943,13 @@ describe("a restricted member's inquiries", () => {
   });
 
   it('lists them without the notification count', async () => {
-    const calls = stubBff({ [LIST]: [page(['t1'])] });
+    const calls = stubBff({ [LIST]: [page(['t1'])], [CLOSED]: [page(['t2'], null, 'CLOSED')] });
     render(<InquiriesPageClient />);
     expect(await screen.findByRole('link', { name: /문의 t1/ })).toBeVisible();
     expectRestrictedFrame();
-    expect(calls.map(({ call }) => call)).toEqual([LIST]);
+    expect(calls.map(({ call }) => call)).toEqual([LIST, CLOSED]);
+    expect(screen.getByRole('link', { name: /문의 t2/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '지우기' })).toBeNull();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 

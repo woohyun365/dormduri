@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hideNotificationsRequestSchema,
+  hideNotificationsResponseSchema,
   NOTIFICATION_REALTIME_EVENT_NAME,
   NOTIFICATION_REALTIME_NAMESPACE,
   listNotificationsQuerySchema,
   markNotificationReadResponseSchema,
   markNotificationsReadRequestSchema,
   markNotificationsReadResponseSchema,
+  receivedHideNotificationsResponseSchema,
   markNotificationTargetReadRequestSchema,
   notificationCreatedEventSchema,
   notificationListResponseSchema,
@@ -73,6 +76,33 @@ describe('여러 알림 읽음 요청', () => {
         recipientUserId: 'user-1',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('알림 지우기 요청과 응답', () => {
+  const accepts = (notificationIds: unknown) =>
+    hideNotificationsRequestSchema.safeParse({ notificationIds }).success;
+
+  it('서로 다른 id 1개에서 50개까지 받고 나머지는 거절한다', () => {
+    expect(accepts(ids(1))).toBe(true);
+    expect(accepts(ids(50))).toBe(true);
+    for (const refused of [[], ids(51), ['notification-1', ' notification-1 '], [''], undefined]) {
+      expect([refused, accepts(refused)]).toEqual([refused, false]);
+    }
+    expect(
+      hideNotificationsRequestSchema.safeParse({ notificationIds: ids(1), userId: 'user-1' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('지운 알림의 수만 내보내고, 받는 쪽은 모르는 칸을 버린다', () => {
+    expect(hideNotificationsResponseSchema.parse({ hiddenCount: 2 })).toEqual({ hiddenCount: 2 });
+    expect(hideNotificationsResponseSchema.safeParse({ hiddenCount: 2, ids: [] }).success).toBe(
+      false,
+    );
+    expect(receivedHideNotificationsResponseSchema.parse({ hiddenCount: 2, later: true })).toEqual({
+      hiddenCount: 2,
+    });
   });
 });
 

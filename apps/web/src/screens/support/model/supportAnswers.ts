@@ -50,7 +50,6 @@ export function toInquiryDetail(
     subject: ticket.subject,
     status: ticket.status,
     createdAt: formatDayAndTime(ticket.createdAt, now),
-    emailReplyConsent: ticket.emailReplyConsent,
     messages: messages.map((message) => toMessage(message, now)),
     appealOf: appealOf(ticket),
     ...(ticket.appealDecision ? { decision: ticket.appealDecision.outcome } : {}),

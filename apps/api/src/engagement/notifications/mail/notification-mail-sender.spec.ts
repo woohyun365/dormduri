@@ -11,7 +11,7 @@ import {
 
 const message: NotificationMailMessage = {
   toEmail: 'member@example.com',
-  kind: 'SUPPORT_TICKET_REPLIED',
+  kind: 'SUPPORT_APPEAL_RESOLVED',
   mail: { subject: '제목', html: '<p>본문</p>', text: '본문' },
   correlationId: 'mail-event-1',
 };
@@ -37,7 +37,7 @@ describe('알림 메일 발송', () => {
     const input = send.mock.calls[0]![0].input;
     expect(input.Destination).toEqual({ ToAddresses: ['member@example.com'] });
     expect(input.EmailTags).toEqual([
-      { Name: 'notification-mail-kind', Value: 'SUPPORT_TICKET_REPLIED' },
+      { Name: 'notification-mail-kind', Value: 'SUPPORT_APPEAL_RESOLVED' },
       { Name: 'notification-outbox-id', Value: 'mail-event-1' },
     ]);
   });

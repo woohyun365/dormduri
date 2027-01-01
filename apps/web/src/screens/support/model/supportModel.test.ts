@@ -132,14 +132,12 @@ describe('the inquiry form', () => {
       appealCategory: 'SANCTION',
       subject: ' 제목 ',
       body: ' 본문 ',
-      emailReplyConsent: true,
     } as const;
     const plain = toCreateRequest(values, { ...none, related: 'e3', faq: 'f1' });
     expect(plain).toEqual({
       category: 'BUG',
       subject: '제목',
       body: '본문',
-      emailReplyConsent: true,
       sourceFaqArticleId: 'f1',
     });
     const appeal = toCreateRequest(

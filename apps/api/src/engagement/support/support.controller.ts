@@ -12,11 +12,13 @@ import {
 import {
   appendSupportTicketMessageRequestSchema,
   createSupportTicketRequestSchema,
+  hideSupportTicketsRequestSchema,
   listSupportFaqQuerySchema,
   listSupportTicketsQuerySchema,
   updateSupportTicketEmailReplyConsentRequestSchema,
   type AppendSupportTicketMessageRequest,
   type CreateSupportTicketRequest,
+  type HideSupportTicketsRequest,
   type ListSupportFaqQuery,
   type ListSupportTicketsQuery,
   type UpdateSupportTicketEmailReplyConsentRequest,
@@ -147,6 +149,24 @@ export class SupportController {
     return this.supportService.listOwnTickets(authUser, parsed);
   }
 
+  @RequireCapability()
+  @Post('api/support/tickets/hide')
+  hideOwnTickets(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @Body(
+      new ZodRequestPipe((body: unknown) =>
+        parseRequestBody(
+          hideSupportTicketsRequestSchema,
+          body ?? {},
+          '문의 지우기 요청 본문이 올바르지 않습니다.',
+        ),
+      ),
+    )
+    body: HideSupportTicketsRequest,
+  ) {
+    return this.supportService.hideOwnTickets(authUser, body.ticketIds);
+  }
+
   @AllowRestrictedAccount()
   @RequireCapability()
   @Get('api/support/tickets/:ticketId')
@@ -183,6 +203,7 @@ export class SupportController {
     return this.supportService.appendOwnMessage(authUser, input.ticketId, input.body);
   }
 
+  // Only a page of an earlier version asks for it: the value is kept and no mail follows it (SC-R5).
   @AllowRestrictedAccount()
   @RequireCapability()
   @Patch('api/support/tickets/:ticketId/email-reply-consent')

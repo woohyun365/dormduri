@@ -90,6 +90,8 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
   const leaving = useRef<AbortController | null>(null);
   /** What each season being read gives; null once it failed, or as soon as the service was not reached. */
   const reading = useRef(new Map<string, () => Promise<SeasonPages | null>>());
+  /** The reads again (refresh) as they were asked for, and for each season the last of them that was answered. */
+  const again = useRef({ asked: 0, answered: new Map<string, number>() });
   // With the drawing itself: a press made as soon as the page is drawn reads too.
   useLayoutEffect(() => {
     const controller = new AbortController();
@@ -171,11 +173,15 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
   async function refresh() {
     const signal = leaving.current?.signal;
     if (!signal) return;
+    const { current } = again;
+    const turn = ++current.asked;
     await Promise.all(
       [...seasons].map(async ([season, read]) => {
         if (read.status !== 'ready' || read.kept !== undefined || read.more === 'pending') return;
         const answer = await readUntil(season, null, read.shown, signal).catch(() => null);
-        if (!answer?.ok || signal.aborted) return;
+        // One asked for later may be answered first: it is the newer.
+        if (!answer?.ok || signal.aborted || turn < (current.answered.get(season) ?? 0)) return;
+        current.answered.set(season, turn);
         const pages = answer.data;
         put(season, (now) =>
           // More was pressed for meanwhile: that read goes on from what was there.

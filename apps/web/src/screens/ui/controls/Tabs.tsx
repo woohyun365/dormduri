@@ -17,15 +17,19 @@ export type TabItem = {
 export function Tabs({
   label,
   items,
+  selected: given,
   onSelect,
 }: {
   label: string;
   items: readonly TabItem[];
+  /** The open tab where the page keeps it, for tabs that go and come back. Without it they keep it themselves. */
+  selected?: string;
   /** The tab the member chose, for a panel whose content is read once it is opened. */
   onSelect?: (id: string) => void;
 }) {
   const base = useId();
-  const [chosen, setSelected] = useState(items[0]?.id ?? '');
+  const [own, setSelected] = useState(items[0]?.id ?? '');
+  const chosen = given ?? own;
   // The chosen tab, or the first one while the items do not hold it (they came after the first render, or the chosen
   // one went away), so the tab list keeps one tab stop and one panel is shown.
   const selected = items.some((item) => item.id === chosen) ? chosen : (items[0]?.id ?? '');

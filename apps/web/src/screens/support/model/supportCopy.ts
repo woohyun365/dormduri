@@ -65,9 +65,10 @@ export const faqCopy = {
   },
 } as const;
 
-// The member's inquiries (/support/inquiries), newest first.
+// The member's inquiries (/support/inquiries), the open ones and the closed ones, each newest first.
 export const inquiriesCopy = {
   title: '내 문의',
+  groups: { active: '진행 중', closed: '닫힌 문의' },
   /** Beside the list while none of it is open. */
   unchosen: '선택한 문의가 없어요',
   more: '더 보기',
@@ -103,7 +104,6 @@ export const inquiryFormCopy = {
   bodyTooLong: (limit: number) => `내용은 ${limit.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`,
   bodyMissing: '내용을 적어 주세요.',
   bodyPlaceholder: '언제, 어떤 화면에서, 무엇이 있었는지 적어 주시면 더 빨리 확인할 수 있어요',
-  emailConsent: '답변이 오면 학교 이메일로도 알려 주세요',
   submit: '문의 보내기',
   appealSubmit: '이의 신청 보내기',
   submitting: '보내는 중',
@@ -202,13 +202,6 @@ export const inquiryDetailCopy = {
   replyLimited: {
     title: '지금은 추가 문의를 더 보낼 수 없어요',
     detail: (when: string) => `${when}부터 다시 보낼 수 있어요.`,
-  },
-  mail: {
-    title: '답변을 메일로도 받기',
-    failed: {
-      title: '메일 답변 설정을 바꾸지 못했어요',
-      detail: '잠시 후 다시 눌러 주세요.',
-    },
   },
   load: loadCopy('문의를'),
   missing: {

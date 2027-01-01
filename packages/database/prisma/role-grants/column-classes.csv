@@ -392,6 +392,7 @@ SupportTicket,appealOutcome,operational
 SupportTicket,appealDecidedAt,operational
 SupportTicket,appealAuditEventId,reference
 SupportTicket,closedAt,operational
+SupportTicket,hiddenAt,operational
 SupportTicket,createdAt,operational
 SupportTicket,updatedAt,operational
 SupportTicketMessage,id,reference
@@ -756,6 +757,7 @@ UserNotification,targetType,operational
 UserNotification,targetId,reference
 UserNotification,payload,content
 UserNotification,readAt,operational
+UserNotification,hiddenAt,operational
 UserNotification,createdAt,operational
 NotificationOutboxEvent,id,reference
 NotificationOutboxEvent,notificationId,reference

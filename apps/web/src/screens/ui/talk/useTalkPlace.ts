@@ -16,6 +16,11 @@ const atEnd = (talk: HTMLElement, last: HTMLElement | null) => {
   return bottom > 0 && bottom <= window.innerHeight + NEAR_END;
 };
 
+/** Whether a part of the talk is in sight from the top of what scrolls in the frame, wherever it stands now. */
+const inSightFromTop = (talk: HTMLElement, part: Element) =>
+  part.getBoundingClientRect().bottom - talk.getBoundingClientRect().top + talk.scrollTop <=
+  talk.clientHeight;
+
 // Where a talk stands (fe.state.talk-opens-last). It opens at its last message, as a chat does: once per talk, when its
 // messages are first on the page. While it is open, a member who is at its end stays there: a message that comes shows, and
 // so does the last one when the box under the talk grows. One who reads further up is never moved. The talk scrolls in its
@@ -77,7 +82,12 @@ export function useTalkPlace({
         // A message longer than what shows of the talk is read from its start.
         const long = last.offsetHeight > (inside ? box.clientHeight : window.innerHeight);
         if (came && long) toStart(last);
-        else if (inside) box.scrollTop = box.scrollHeight;
+        // With only the space under the talk left to scroll, as when the fonts came and made the lines fewer, the top shows
+        // more. What may stand under the last message (a button and why it did not work) is not such space.
+        else if (inside)
+          box.scrollTop = inSightFromTop(box, content.lastElementChild ?? last)
+            ? 0
+            : box.scrollHeight;
         // Around a box being written in the page was moved already (drawAroundBox).
         else if (came && !writing) last.scrollIntoView({ block: 'nearest', behavior: 'instant' });
       }
@@ -103,14 +113,13 @@ const toStart = (message: HTMLElement) =>
 
 function showLast(talk: string | null, box: HTMLElement | null, message: HTMLElement | null) {
   if (talk === null || !message) return;
-  const { bottom } = message.getBoundingClientRect();
-  // Measured from the top of what scrolls, not from where it is now: that may be the place of the page before. When the last
-  // message is in sight from there, it stays there.
+  // Measured from the top of what scrolls, not from where it is now: that may be the place of the page before, or where the
+  // first of the two calls put it before the fonts came. When the last message is in sight from there, it stands there.
   if (scrollsInside(box)) {
-    if (bottom - box.getBoundingClientRect().top + box.scrollTop <= box.clientHeight) return;
     box.scrollTop = 0;
+    if (inSightFromTop(box, message)) return;
   } else {
-    if (bottom + window.scrollY <= window.innerHeight) return;
+    if (message.getBoundingClientRect().bottom + window.scrollY <= window.innerHeight) return;
     // A smooth scroll under way (globals.css) goes on when the page is asked for the place it is still at, so it is ended
     // first. Nothing is drawn in between.
     window.scrollTo({ top: 0, behavior: 'instant' });

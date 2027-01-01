@@ -48,12 +48,22 @@ const replied: NotificationWriteInput = {
   occurredAt,
 };
 
+const decided: NotificationWriteInput = {
+  kind: 'SUPPORT_APPEAL_RESOLVED',
+  recipientUserId: 'member-1',
+  sender: { type: 'OPERATOR' },
+  sourceEventKey: notificationSourceEventKeys.supportAppealDecided('ticket-1'),
+  targetId: 'ticket-1',
+  payload: { outcome: 'UPHELD', occurredAt: occurredAt.toISOString() },
+  occurredAt,
+};
+
 describe('writeNotification', () => {
   it('같은 transaction에 알림 행, 내용 없는 대기열 행과 메일 대기 행, 깨우기 신호를 차례로 쓴다', async () => {
     const fake = fakeClient();
 
     await expect(
-      writeNotification(fake.client, replied, { outboxChannel: 'channel-1' }),
+      writeNotification(fake.client, decided, { outboxChannel: 'channel-1' }),
     ).resolves.toEqual({
       notificationId: 'notification-1',
       created: true,
@@ -64,13 +74,13 @@ describe('writeNotification', () => {
       data: [
         {
           recipientUserId: 'member-1',
-          kind: 'SUPPORT_TICKET_REPLIED',
+          kind: 'SUPPORT_APPEAL_RESOLVED',
           actorType: 'OPERATOR',
           actorUserId: null,
-          sourceEventKey: 'support-ticket-message:message-1',
+          sourceEventKey: 'support-ticket:ticket-1:appeal-decided',
           targetType: 'SUPPORT_TICKET',
           targetId: 'ticket-1',
-          payload: { status: 'WAITING_USER', occurredAt: occurredAt.toISOString() },
+          payload: { outcome: 'UPHELD', occurredAt: occurredAt.toISOString() },
           createdAt: occurredAt,
         },
       ],
@@ -107,6 +117,14 @@ describe('writeNotification', () => {
 
     expect(fake.calls).toEqual(['notification', 'outbox', 'signal']);
     expect(fake.createMail).not.toHaveBeenCalled();
+  });
+
+  it('문의의 답변은 메일 대기 행을 쓰지 않는다', async () => {
+    const fake = fakeClient();
+
+    await writeNotification(fake.client, replied, { outboxChannel: 'channel-1' });
+
+    expect(fake.calls).toEqual(['notification', 'outbox', 'signal']);
   });
 
   it.each([

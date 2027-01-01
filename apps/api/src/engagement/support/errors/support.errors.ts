@@ -18,6 +18,9 @@ export const supportErrors = {
   ticketClosed() {
     return conflictError('SUPPORT_TICKET_CLOSED', '종료된 문의에는 메시지를 추가할 수 없습니다.');
   },
+  ticketNotClosed() {
+    return conflictError('SUPPORT_TICKET_NOT_CLOSED', '닫힌 문의만 목록에서 지울 수 있습니다.');
+  },
   /** The exception filter answers `retryAfterSeconds` as `Retry-After` too. */
   ticketRateLimited(input: { retryAt: Date; now: Date }) {
     return tooManyRequestsError(

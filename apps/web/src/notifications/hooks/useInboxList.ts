@@ -16,6 +16,7 @@ import {
   withAllRead,
   withArrival,
   withNextPage,
+  withoutRows,
   withRead,
   withReread,
 } from '../model/inboxPages';
@@ -113,5 +114,7 @@ export function useInboxList(
   const markRead = (id: string, readAt: string) => change((read) => withRead(read, id, readAt));
   const markAllRead = (readAt: string) => change((read) => withAllRead(read, readAt));
 
-  return { state, more, retry, loadMore, refresh, add, markRead, markAllRead };
+  const remove = (ids: readonly string[]) => change((read) => withoutRows(read, ids));
+
+  return { state, more, retry, loadMore, refresh, add, markRead, markAllRead, remove };
 }

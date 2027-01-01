@@ -221,6 +221,7 @@ describe('synthetic account integration', () => {
         ['/api/notifications/read', { notificationIds: ['notification-1'] }],
         ['/api/notifications/read-all', {}],
         ['/api/notifications/notification-1/read', {}],
+        ['/api/notifications/hide', { notificationIds: ['notification-1'] }],
       ] as const) {
         const response = await request(fixture.httpServer)
           .post(path)
@@ -269,6 +270,7 @@ describe('synthetic account integration', () => {
         ['get', '/api/support/tickets/ticket-own', undefined],
         ['post', '/api/support/tickets', { category: 'OTHER', subject: '문의', body: '본문' }],
         ['post', '/api/support/tickets/ticket-own/messages', { body: '본문' }],
+        ['post', '/api/support/tickets/hide', { ticketIds: ['ticket-own'] }],
         [
           'patch',
           '/api/support/tickets/ticket-own/email-reply-consent',

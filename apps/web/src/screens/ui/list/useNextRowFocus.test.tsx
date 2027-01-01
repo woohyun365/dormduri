@@ -34,6 +34,32 @@ describe('useNextRowFocus', () => {
     expect(screen.getByText('d')).toHaveFocus();
   });
 
+  it('goes to the box of the row while rows are picked', () => {
+    function Boxes({ rows, hasMore, more = 'idle' }: Parameters<typeof List>[0]) {
+      const { listRef, onAsk } = useNextRowFocus(hasMore, more);
+      return (
+        <div ref={listRef}>
+          <ul>
+            {[...rows].map((row) => (
+              <li key={row}>
+                <label>
+                  <input type="checkbox" />
+                  {row}
+                </label>
+              </li>
+            ))}
+          </ul>
+          {hasMore ? <button onClick={onAsk}>더 보기</button> : null}
+        </div>
+      );
+    }
+    const { rerender } = render(<Boxes rows="ab" hasMore />);
+    ask();
+    rerender(<Boxes rows="ab" hasMore more="pending" />);
+    rerender(<Boxes rows="abc" hasMore={false} />);
+    expect(screen.getByRole('checkbox', { name: 'c' })).toHaveFocus();
+  });
+
   // The member can press between the drawing of the list and the effects that run after it.
   it('keeps a press made as soon as the list is drawn', () => {
     function PressedAtOnce(props: Parameters<typeof List>[0]) {

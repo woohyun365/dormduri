@@ -31,6 +31,11 @@
   --band-focus-color: var(--color-danger-stroke);
 }
 
+/* A danger button whose ring is drawn inside it: the ring has the color of its words. */
+@utility focus-on-danger-solid {
+  --band-focus-color: var(--color-fg-on-danger);
+}
+
 /* Scroll entrance. A script marks a section pending only when motion is allowed; the pending state
    comes from a variant, e.g. group-data-pending:opacity-0 (reveal-soft below), so section text fades in
    from a blur. reveal-delay-* staggers the entrance. The reduced motion context sets the durations to

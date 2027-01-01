@@ -24,8 +24,8 @@ export type NotificationEnforcementMailReader = (
 ) => Promise<NotificationEnforcementMailMeasure | null>;
 
 /**
- * Where social safety registers the reader of a measure. As with the mail choice of a ticket
- * (NotificationMailChoiceRegistry), notifications own this port and never import social safety.
+ * Where social safety registers the reader of a measure. As with the decision on an
+ * appeal (NotificationAppealMailRegistry), notifications own this port and never import social safety.
  */
 export type NotificationEnforcementMailRegistry = {
   registerEnforcementMailMeasure(reader: NotificationEnforcementMailReader): void;

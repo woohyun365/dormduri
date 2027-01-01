@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { loginPathFor } from '@/screens/auth';
@@ -86,6 +86,33 @@ describe('the layout of the records', () => {
     rerender(layout());
     await waitFor(() => expect(within(list()).getAllByRole('link')).toHaveLength(2));
     expect(reads()).toBe(2);
+  });
+
+  it('keeps what the last way back read when the one before it is answered later', async () => {
+    const late = Promise.withResolvers<ReturnType<typeof page>>();
+    const calls = stubBff({
+      ...going(),
+      'GET /api/enforcements?status=ACTIVE&limit=50': [page(), page(), page()],
+      'GET /api/reports?progress=OPEN&limit=50': [page(), page(), page()],
+      [SUMMARY]: [summary(1), summary(2), summary(2)],
+      [ENDED]: [page('r1'), late.promise, page('r2', 'r1')],
+      [ENDED_MEASURES]: [page(), page(), page()],
+    });
+    const reads = () => calls.filter(({ call }) => call === ENDED).length;
+    const { rerender } = render(layout());
+    fireEvent.click(await season());
+    const list = () => screen.getByRole('list', { name: '이번 시즌' });
+    await waitFor(() => expect(within(list()).getAllByRole('link')).toHaveLength(1));
+    for (const read of [2, 3]) {
+      segments = ['reports', 'r2'];
+      rerender(layout());
+      segments = [];
+      rerender(layout());
+      await waitFor(() => expect(reads()).toBe(read));
+    }
+    await waitFor(() => expect(within(list()).getAllByRole('link')).toHaveLength(2));
+    await act(async () => late.resolve(page('r1')));
+    expect(within(list()).getAllByRole('link')).toHaveLength(2);
   });
 
   it('sends a member whose session ended to the login that comes back to the open record', async () => {

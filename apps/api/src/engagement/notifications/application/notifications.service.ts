@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  HideNotificationsResponse,
   ListNotificationsQuery,
   MarkNotificationReadResponse,
   MarkNotificationsReadResponse,
@@ -8,6 +9,7 @@ import type {
   NotificationUnreadCountResponse,
 } from '@repo/notifications-contract';
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { HideNotificationsCommand } from '../commands/hide-notifications.command.js';
 import { MarkNotificationsReadCommand } from '../commands/mark-notifications-read.command.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
 
@@ -16,6 +18,7 @@ export class NotificationsService {
   constructor(
     private readonly queryService: NotificationQueryService,
     private readonly markReadCommand: MarkNotificationsReadCommand,
+    private readonly hideCommand: HideNotificationsCommand,
   ) {}
 
   listNotifications(
@@ -52,5 +55,12 @@ export class NotificationsService {
     notificationId: string,
   ): Promise<MarkNotificationReadResponse> {
     return this.markReadCommand.markRead(authUser.id, notificationId);
+  }
+
+  hide(
+    authUser: AuthenticatedUserContext,
+    notificationIds: readonly string[],
+  ): Promise<HideNotificationsResponse> {
+    return this.hideCommand.execute(authUser.id, notificationIds);
   }
 }

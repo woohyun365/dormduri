@@ -2,7 +2,7 @@
 
 ## 문서 범위
 
-이 문서는 사용자 문의, 신고/제재 이의 신청, FAQ, 이메일 회신 동의, 지원 알림 경계를 다룬다.
+이 문서는 사용자 문의, 신고/제재 이의 신청, FAQ, 지원 알림 경계를 다룬다.
 
 - 신고 사유와 제재 판단: [incident-enforcement.md](./incident-enforcement.md)
 - 콘텐츠 안전 기준: [community-safety.md](./community-safety.md)
@@ -18,7 +18,6 @@
 | support ticket              | 사용자가 서비스 운영자에게 보내는 일반 문의/버그/계정/시즌/매칭/신고 관련 요청 | support                                      |
 | appeal                      | 제재, 임시조치, 신고 처리 결과에 대한 이의 신청                                | support intake + incident-enforcement review |
 | FAQ                         | 반복 문의를 줄이기 위한 공개 도움말 콘텐츠                                     | support                                      |
-| email optional consent      | 문의 답변을 이메일로도 받겠다는 사용자 선택                                    | support                                      |
 | in-app support notification | 답변 등록, 상태 변경, 추가 정보 요청을 알리는 알림함 항목                      | notifications via support writer             |
 
 ## 지원 카테고리 baseline
@@ -53,7 +52,8 @@
 | `POST /api/support/tickets`                                      | protected | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다. 작성 한도와 FAQ 출발 기록은 SC-R3을 따른다.                                                                                                                          |
 | `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected | 본인 ticket만 list/detail 조회할 수 있다. 합성 계정은 목록만 읽는다([account.md](./account.md) AC-R19).                                                                                                                                   |
 | `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다. 한도는 SC-R3을 따른다.                                                                                                                                       |
-| `PATCH /api/support/tickets/:ticketId/email-reply-consent`       | protected | 본인 ticket의 이메일 회신을 켜거나 끈다. 닫힌 ticket도 받는다.                                                                                                                                                                            |
+| `PATCH /api/support/tickets/:ticketId/email-reply-consent`       | protected | 본인 ticket에 저장한 이메일 회신 값을 바꾼다. 회원 화면에서는 쓰지 않고, 저장한 값은 어떤 메일에도 쓰지 않는다.                                                                                                                           |
+| `POST /api/support/tickets/hide`                                 | protected | 본인의 닫힌 ticket을 목록에서 숨긴다(SC-R9).                                                                                                                                                                                              |
 | `POST /api/users/me/withdrawal-request`                          | protected | 이용이 정지된 회원의 탈퇴 요청. 비밀번호를 확인하고 개인정보 요청 문의를 만든다. 작성 한도는 SC-R3을 따른다. 일반 문의 만들기(`POST /api/support/tickets`)는 탈퇴 요청을 받지 않는다.                                                     |
 | `POST /api/users/me/withdrawal-request/cancel`                   | protected | 그 요청의 철회(SC-R4).                                                                                                                                                                                                                    |
 
@@ -102,6 +102,10 @@
 메일로 온 이의를 옮겨 적는 내용은 4,000자까지다. 전에 쓴 더 긴 글은 그대로 보인다. 문의 상세는 회원 화면과 백오피스 모두 처음 글을
 본문으로 두고, 그 뒤의 답변과 추가 문의를 쓴 차례로 보인다. 답변 수는 운영팀의 답변만 센다.
 
+**SC-R9** 회원은 자기의 닫힌 문의를 골라 내 문의 목록에서 지울 수 있다. 지우기는 목록에서 숨기는 것이고 되돌리는 기능은 없다. 기록은 보관
+기간까지 남고, 문의 주소·알림·신고와 조치 기록에서 여는 길과 백오피스는 그대로다. 닫히지 않은 문의는 지울 수 없다. 이용이 정지된 회원과 합성
+계정은 쓰지 않는다.
+
 ## Appeal policy
 
 - 이의 신청은 support ticket의 category로 접수하되, 판단 owner는 incident-enforcement review다.
@@ -110,24 +114,21 @@
 - 연결 ID는 본인에게 노출 가능한 제재/제한 pointer이며 신고 원장, 신고인 정보, 내부 심사 메모를 대체하지 않는다.
 - 현재 사용자-facing 이의 신청은 텍스트 설명만 받는다. 이미지 파일이나 추가 자료 제출은 별도 attachment owner와 검토/보관 정책이 확정될 때까지 제외한다.
 - user-facing reply에는 신고인 정보, 내부 심사 메모, RRPD payload, 운영자 개인 식별 정보를 포함하지 않는다.
-- 조치에 대한 이의의 결과는 알림함으로 알리고, 메일 회신을 켠 회원에게는 메일로도 알린다. 이용 정지·영구정지에 대한 이의의 최종 결정은 회신 동의와 관계없이 메일로 한 번 알린다.
+- 조치에 대한 이의의 결과는 알림함으로 알린다. 이용 정지·영구정지에 대한 이의의 최종 결정만 메일로도 한 번 알린다.
 
-## Email optional consent
+## 문의 메일
 
-| 항목           | 정책                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| 기본 채널      | in-app support inbox / notification                                                                |
-| 이메일 회신    | 사용자가 ticket별로 선택한 경우에만 발송. 이용 정지·영구정지에 대한 이의의 최종 결정은 예외(SC-R5) |
-| 이메일 payload | 상태 문장과 문의 상세 link만 담는다(SC-R5). 문의 제목·분류와 답변 내용은 담지 않음                 |
-| 동의 변경      | 답변 뒤와 닫힌 ticket을 포함해 언제든 켜고 끌 수 있다. 꺼져 있으면 in-app만 사용                   |
-| 동의 기록      | ticket에 지금 값만 둔다. 켜고 끈 시각과 이력은 따로 남기지 않는다                                  |
-| 운영 로그      | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록                          |
+| 항목             | 정책                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| 기본 채널        | in-app support inbox / notification                                                |
+| 메일을 보내는 때 | 이용 정지·영구정지에 대한 이의의 최종 결정 하나뿐(SC-R5)                           |
+| 이메일 payload   | 상태 문장과 문의 상세 link만 담는다(SC-R5). 문의 제목·분류와 답변 내용은 담지 않음 |
+| 운영 로그        | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록          |
 
-**SC-R5** 메일은 운영자가 답변하거나 해결하거나 닫은 문의에, 회원이 그 문의의 메일 회신을 켰을 때만 보낸다.
+**SC-R5** 문의의 메일은 이용 정지·영구정지에 대한 이의의 최종 결정 하나뿐이고 한 번 보낸다. 답변·해결·종료는 알림함으로만 알린다.
 
-- 켰는지와 받을 주소(로그인 이메일)는 보내기 직전에 읽는다. 그래서 답변 뒤라도 보내기 전에 끄면 가지 않고 켜면 간다.
-- 예외로 이용 정지·영구정지에 대한 이의의 최종 결정은 메일 회신을 켜지 않았거나 보내기 전에 껐어도 한 번 보낸다.
-- 탈퇴한 계정과 합성 계정에는 이 메일도 보내지 않는다. 이용이 정지된 회원에게는 보낸다. 접수와 저절로 닫힌 문의(SC-R2)는 메일을 보내지 않는다.
+- 받을 주소(로그인 이메일)는 보내기 직전에 읽는다.
+- 탈퇴한 계정과 합성 계정에는 이 메일도 보내지 않는다. 이용이 정지된 회원에게는 보낸다.
 - 발송에 실패하면 약 두 시간 동안 다시 시도한 뒤 그만둔다. 메일 업체의 응답이 늦으면 드물게 같은 메일이 두 번 이상 갈 수 있다. 서버가 멈춘 동안 밀린 메일은 다시 켜진 뒤에 보낸다.
 - 알림함에는 메일과 상관없이 언제나 남는다.
 
@@ -202,3 +203,4 @@ MVP의 사용자 통지는 in-app notification이 primary다. Push와 native ema
 | 2026-12-26 | SC-R2에 화면이 스스로 보인 새 글도 운영자의 확인을 거친 뒤에만 답변·해결·닫기를 보낸다고 적었다(Owner 확인)                                                                                           | #1557             |
 | 2026-12-29 | SC-R8에 내용의 글자 수(문의와 추가 문의 1,000자, 이의 신청 2,000자, 운영자가 쓰는 글 4,000자)를 두었다(Owner 확인)                                                                                    | #1606             |
 | 2026-12-31 | SC-R2에 읽지 않은 글이 있으면 탈퇴 실행도 거절하는 것과 회원이 탈퇴 요청을 철회할 때만 문의가 닫히는 것을, SC-R4에 철회하는 방법을, API 표에 탈퇴 요청과 철회를 더했다(Owner 확인)                    | #1642             |
+| 2027-01-01 | 문의마다 답변을 메일로도 받는 선택을 없애고 문의의 메일을 이용 정지·영구정지에 대한 이의의 최종 결정 하나로 줄였다(SC-R5). 닫힌 문의를 회원의 목록에서 지우는 SC-R9를 두었다(Owner 확인)              | #1692             |

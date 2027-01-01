@@ -5,8 +5,9 @@ import { AppendSupportTicketMessageCommand } from '../commands/append-support-ti
 import { CloseIdleSupportTicketsCommand } from '../commands/close-idle-support-tickets.command.js';
 import { CloseWithdrawalRequestsCommand } from '../commands/close-withdrawal-requests.command.js';
 import { CreateSupportTicketCommand } from '../commands/create-support-ticket.command.js';
+import { HideSupportTicketsCommand } from '../commands/hide-support-tickets.command.js';
 import { SetSupportTicketEmailRepliesCommand } from '../commands/set-support-ticket-email-replies.command.js';
-import { SupportNotificationMailChoiceRegistration } from '../notifications/support-notification-mail-choice.registration.js';
+import { SupportNotificationAppealMailRegistration } from '../notifications/support-notification-appeal-mail.registration.js';
 import { SupportNotificationSubjectRegistration } from '../notifications/support-notification-subject.registration.js';
 import { SupportNotificationService } from '../notifications/support-notification.service.js';
 import { SupportFaqQuery } from '../queries/support-faq.query.js';
@@ -21,6 +22,7 @@ export const SUPPORT_PROVIDERS: Provider[] = [
   CreateSupportTicketCommand,
   AppendSupportTicketMessageCommand,
   SetSupportTicketEmailRepliesCommand,
+  HideSupportTicketsCommand,
   CloseIdleSupportTicketsCommand,
   CloseWithdrawalRequestsCommand,
   WithdrawalRequestRegistration,
@@ -32,5 +34,5 @@ export const SUPPORT_PROVIDERS: Provider[] = [
   SupportFaqRepository,
   SupportNotificationService,
   SupportNotificationSubjectRegistration,
-  SupportNotificationMailChoiceRegistration,
+  SupportNotificationAppealMailRegistration,
 ];

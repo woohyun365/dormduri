@@ -1,4 +1,4 @@
-import type { FaqEntry, InquiryDetail, InquiryRow } from '../model/supportRows';
+import type { FaqEntry, InquiryDetail, InquiryGroups, InquiryRow } from '../model/supportRows';
 
 // Story fixtures of the help center: four FAQ entries, the member's inquiries in different states, one inquiry's
 // messages, and an appeal of each kind. The FAQ's text is made up for the stories.
@@ -58,15 +58,35 @@ export const inquiries: InquiryRow[] = [
     status: 'CLOSED',
     lastAt: '12월 2일',
   },
+  {
+    id: 't-088',
+    category: 'ACCOUNT',
+    subject: '학교 메일을 바꿨어요',
+    status: 'CLOSED',
+    lastAt: '12월 2일',
+  },
+  {
+    id: 't-071',
+    category: 'ACCOUNT',
+    subject: '로그인 화면이 하얗게 보여요',
+    status: 'CLOSED',
+    lastAt: '25년 11월 2일',
+  },
 ];
 
+/** The rows in the two groups the service answers them in, with more of the closed ones when told. */
+export const grouped = (rows: readonly InquiryRow[], hasMore = false): InquiryGroups => ({
+  active: { rows: rows.filter(({ status }) => status !== 'CLOSED'), hasMore: false },
+  closed: { rows: rows.filter(({ status }) => status === 'CLOSED'), hasMore },
+});
+
+/** The next page, of closed ones. */
 export const moreInquiries: InquiryRow[] = [
-  ...inquiries,
   {
     id: 't-081',
     category: 'MATCHING',
     subject: '매칭 요청을 실수로 거절했어요',
-    status: 'RESOLVED',
+    status: 'CLOSED',
     lastAt: '11월 24일',
   },
   {
@@ -91,7 +111,6 @@ export const waitingInquiry: InquiryDetail = {
   subject: '시즌 신청서를 다시 고칠 수 있나요?',
   status: 'WAITING_USER',
   createdAt: '12월 12일 오후 3:10',
-  emailReplyConsent: false,
   messages: [
     {
       id: 'm1',
@@ -210,7 +229,6 @@ export const measureAppealInquiry: InquiryDetail = {
   subject: '매칭 제한을 다시 봐 주세요',
   status: 'WAITING_USER',
   createdAt: '12월 11일 오전 10:20',
-  emailReplyConsent: true,
   messages: [
     {
       id: 'm1',
@@ -235,7 +253,6 @@ export const reportAppealInquiry: InquiryDetail = {
   subject: '신고 처리 결과를 다시 봐 주세요',
   status: 'OPEN',
   createdAt: '12월 3일 오후 2:05',
-  emailReplyConsent: false,
   messages: [
     {
       id: 'm1',

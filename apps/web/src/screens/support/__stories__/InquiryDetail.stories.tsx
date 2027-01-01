@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
 import '@/styles/authFont';
-import type { MailChange, ReplySubmit } from '../components/InquiryDetailScreen';
+import type { ReplySubmit } from '../components/InquiryDetailScreen';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
@@ -25,7 +25,7 @@ import {
 } from './fixtures';
 import { InquiryInPage, type InquiryInPageProps } from './InquiryInPage';
 
-// One inquiry in each state, one that cannot be shown, answering it, and turning the mailed answers on and off, in the page
+// One inquiry in each state, one that cannot be shown, and answering it, in the page
 // of the member's inquiries: from lg (1024px) they stand beside it (Owner 2027-01-01).
 const meta = {
   title: 'Support/Page/InquiryDetail',
@@ -36,7 +36,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '문의 상세(`/support/inquiries/[id]`). 제목과 상태·분류·쓴 시각은 위에, 추가 문의 칸은 아래에 붙어 있고 그 사이의 대화 칸만 움직임. 낮은 창과 큰 글자에서는 화면째 움직임. 제목은 두 줄까지이고, 넘치면 대화 칸 맨 위에 모두 적음. 대화 칸에는 상자 없이 문의 내용, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 열린 탈퇴 요청은 그 아래에 철회 단추를 두고, 창에서 한 번 더 확인한 뒤 철회하며, 하지 못한 이유는 단추 바로 위에 둠(Owner 2026-12-31). 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 열어 둔 사이 온 답변은 그 자리에 붙고, 화면 밖이면 그 답변으로 가는 단추가 가장자리에 뜸. 쓰던 칸은 제자리. 1024px부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 서고 따로 움직임. 정지된 회원에게는 목록이 없음.',
+          '문의 상세(`/support/inquiries/[id]`). 제목과 상태·분류·쓴 시각은 위에, 추가 문의 칸은 아래에 붙어 있고 그 사이의 대화 칸만 움직임. 낮은 창과 큰 글자에서는 화면째 움직임. 제목은 두 줄까지이고, 넘치면 대화 칸 맨 위에 모두 적음. 대화 칸에는 상자 없이 문의 내용, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 열린 탈퇴 요청은 대화 아래에 철회 단추를 두고, 창에서 한 번 더 확인한 뒤 철회하며, 하지 못한 이유는 단추 바로 위에 둠(Owner 2026-12-31). 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 열어 둔 사이 온 답변은 그 자리에 붙고, 화면 밖이면 그 답변으로 가는 단추가 가장자리에 뜸. 쓰던 칸은 제자리. 1024px부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 서고 따로 움직임. 정지된 회원에게는 목록이 없음.',
       },
     },
   },
@@ -53,8 +53,6 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
-
-const mailed: InquiryDetail = { ...waitingInquiry, emailReplyConsent: true };
 
 export const WaitingUser: Story = { name: '확인 필요' };
 export const Open: Story = {
@@ -140,8 +138,8 @@ const takingBack = (state: WithdrawalCancelState, palette: 'dark' | 'light' = 'l
     restricted: { logout: 'idle', onLogout: fn() },
     palette,
   }) as const;
-// The story keeps the window's state, as the controller would, until the request runs.
-function TakingBackFlow(args: InquiryInPageProps) {
+// The story keeps the window's state, as the controller would, until the request runs or is refused.
+function TakingBackFlow({ refused = false, ...args }: InquiryInPageProps & { refused?: boolean }) {
   const [state, setState] = useState<WithdrawalCancelState>('idle');
   return (
     <InquiryInPage
@@ -150,7 +148,7 @@ function TakingBackFlow(args: InquiryInPageProps) {
         state,
         onAsk: () => setState('asking'),
         onDismiss: () => setState('idle'),
-        onConfirm: () => setState('pending'),
+        onConfirm: () => setState(refused ? 'failed' : 'pending'),
       }}
     />
   );
@@ -176,6 +174,11 @@ export const WithdrawalCancelFailed: Story = {
   name: '탈퇴 요청 철회 · 하지 못함',
   args: takingBack('failed'),
 };
+export const WithdrawalCancelRefused: Story = {
+  name: '탈퇴 요청 철회 · 확인을 누르면 하지 못함',
+  args: takingBack('idle'),
+  render: (args) => <TakingBackFlow {...args} refused />,
+};
 export const WithdrawalTakenBack: Story = {
   name: '철회한 탈퇴 요청',
   args: {
@@ -200,19 +203,6 @@ export const ReplyLimited: Story = {
   name: '추가 문의 한도',
   args: { reply: 'failed', replyLimit: { until: '12월 13일 오후 3:20', held: true } },
 };
-export const Mailed: Story = {
-  name: '답변을 메일로도 받기 · 켜짐',
-  args: { inquiry: { status: 'ready', value: mailed } },
-};
-export const MailSaving: Story = {
-  name: '메일로도 받기 · 끄는 중',
-  args: { inquiry: { status: 'ready', value: mailed }, mail: 'pending' },
-};
-export const MailFailed: Story = {
-  name: '메일로도 받기 · 바꾸지 못함',
-  args: { inquiry: { status: 'ready', value: mailed }, mail: 'failed' },
-};
-
 // The flow of an inquiry left open: the story keeps the state the controller would.
 function OpenInquiryFlow(args: InquiryInPageProps) {
   const [inquiry, setInquiry] = useState(longThread);
@@ -355,15 +345,13 @@ export const RestrictedAppealSent: Story = {
 };
 
 function AnswerFlowDemo(args: InquiryInPageProps) {
-  const [value, setValue] = useState<InquiryDetail>(mailed);
+  const [value, setValue] = useState<InquiryDetail>(waitingInquiry);
   const [reply, setReply] = useState<ReplySubmit>('idle');
-  const [mail, setMail] = useState<MailChange>('idle');
   return (
     <InquiryInPage
       {...args}
       inquiry={{ status: 'ready', value }}
       reply={reply}
-      mail={mail}
       onReply={(body) => {
         setReply('pending');
         setTimeout(() => {
@@ -375,18 +363,11 @@ function AnswerFlowDemo(args: InquiryInPageProps) {
           setReply('idle');
         }, 900);
       }}
-      onMailChange={(on) => {
-        setMail('pending');
-        setTimeout(() => {
-          setValue((current) => ({ ...current, emailReplyConsent: on }));
-          setMail('idle');
-        }, 900);
-      }}
     />
   );
 }
 
 export const AnswerFlow: Story = {
-  name: '흐름 · 추가 문의 보내기와 메일 켜고 끄기',
+  name: '흐름 · 추가 문의 보내기',
   render: (args) => <AnswerFlowDemo {...args} />,
 };

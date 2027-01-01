@@ -5,6 +5,8 @@ import type { RestrictedBar } from '@/screens/ui/nav';
 import { InquiriesScreen } from '../components/InquiriesScreen';
 import { InquiryDetailScreen } from '../components/InquiryDetailScreen';
 import type { InquiryDetail, InquiryPage } from '../model/supportRows';
+import { grouped } from './fixtures';
+import { picking } from './picking';
 
 export type InquiryInPageProps = Omit<ComponentProps<typeof InquiryDetailScreen>, 'restricted'> & {
   /** The member's inquiries beside it, read until told otherwise. */
@@ -27,12 +29,11 @@ export function InquiryInPage({
   const open = inquiry.status === 'ready' ? inquiry.value : null;
   return (
     <InquiriesScreen
-      inquiries={
-        open && list.status === 'ready' ? { ...list, value: withOpen(list.value, open) } : list
-      }
+      inquiries={list.status === 'ready' ? { ...list, value: withOpen(list.value, open) } : list}
       openId={open?.id ?? 'unread'}
       unreadCount={unreadCount}
       restricted={restricted}
+      picking={picking(null)}
       palette={palette}
     >
       <InquiryDetailScreen {...detail} restricted={restricted !== undefined} />
@@ -41,7 +42,8 @@ export function InquiryInPage({
 }
 
 /** The list says of the open inquiry what the inquiry itself does, as the service would. */
-const withOpen = ({ rows, hasMore }: InquiryPage, { id, status }: InquiryDetail): InquiryPage => ({
-  rows: rows.map((row) => (row.id === id ? { ...row, status } : row)),
-  hasMore,
-});
+const withOpen = ({ rows, hasMore }: InquiryPage, open: InquiryDetail | null) =>
+  grouped(
+    rows.map((row) => (row.id === open?.id ? { ...row, status: open.status } : row)),
+    hasMore,
+  );

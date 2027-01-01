@@ -20,11 +20,11 @@ const TICKET_ID = 'ticket-a';
 const ADDRESS = 'user-a@kangwon.ac.kr';
 
 /**
- * The mail copy of an operator's answer, resolution and close (support-communication.md SC-R5, notification-inbox.md
- * NI-R17). The writer of the backoffice and of the user API is the same library call; the dispatcher reads the member's
- * choice and address when it sends.
+ * Of a ticket only the decision on an appeal against a suspension or a permanent ban goes by mail (support-communication.md
+ * SC-R5, notification-inbox.md NI-R17). The writer of the backoffice and of the user API is the same library call; the
+ * dispatcher reads what the appeal is about and the member's address when it sends.
  */
-describe('Support reply mail integration', () => {
+describe('Support mail integration', () => {
   const suite = useIntegrationTestSuite('support_reply_mail');
   let admin: PrismaClient;
   let sent: NotificationMailMessage[];
@@ -59,214 +59,163 @@ describe('Support reply mail integration', () => {
   const dispatcher = () => suite.app.get(NotificationMailDispatcherService);
   const mailRows = () => admin.notificationMailOutboxEvent.findMany();
 
-  async function seedTicket(emailReplyConsent: boolean) {
+  async function appendReply(
+    tx: Prisma.TransactionClient,
+    answered: 'SUPPORT_TICKET_REPLIED' | 'SUPPORT_TICKET_RESOLVED',
+  ) {
+    // The dispatcher compares it with the database's clock, which may run a little behind this process's.
+    const occurredAt = await suite.prisma.getDatabaseNow();
+    const notice = {
+      recipientUserId: 'user-a',
+      sender: { type: 'OPERATOR' },
+      targetId: TICKET_ID,
+      occurredAt,
+    } as const;
+    const writer = suite.app.get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false });
+    return answered === 'SUPPORT_TICKET_REPLIED'
+      ? writer.appendNotification(tx, {
+          ...notice,
+          kind: answered,
+          sourceEventKey: notificationSourceEventKeys.supportTicketReplied('message-1'),
+          payload: { status: 'WAITING_USER', occurredAt: occurredAt.toISOString() },
+        })
+      : writer.appendNotification(tx, {
+          ...notice,
+          kind: answered,
+          sourceEventKey: notificationSourceEventKeys.supportTicketStatusChanged({
+            ticketId: TICKET_ID,
+            status: 'RESOLVED',
+            changedAt: occurredAt,
+          }),
+          payload: { status: 'RESOLVED', occurredAt: occurredAt.toISOString() },
+        });
+  }
+
+  /** The member's decided appeal against a measure of the given kind, without the notice the decision leaves. */
+  async function seedDecidedAppeal(
+    kind: 'HIDDEN_TEXT' | 'WARNING' | 'SUSPENSION' | 'PERMANENT_BAN',
+    consent = false,
+  ) {
+    const occurredAt = await suite.prisma.getDatabaseNow();
+    const record = {
+      id: 'measure-1',
+      targetUserId: 'user-a',
+      reason: 'THREAT',
+      createdAt: occurredAt,
+      operatorAuditEventId: 'audit-measure',
+    } as const;
+    const hiddenText = kind === 'HIDDEN_TEXT';
+    if (hiddenText) {
+      await admin.contentMeasure.create({
+        data: {
+          ...record,
+          targetType: 'SEASON_PROFILE_INTRO',
+          targetId: 'participant-a',
+          hiddenAt: occurredAt,
+          deletionDueAt: new Date(occurredAt.getTime() + 60_000),
+        },
+      });
+    } else {
+      await admin.sanction.create({
+        data: {
+          ...record,
+          kind,
+          severity: kind === 'WARNING' ? 'MINOR' : 'CRITICAL',
+          startsAt: occurredAt,
+        },
+      });
+    }
     await admin.supportTicket.create({
       data: {
         id: TICKET_ID,
         requesterUserId: 'user-a',
-        category: 'ACCOUNT',
+        category: 'APPEAL',
+        appealCategory: hiddenText ? 'TEMPORARY_RESTRICTION' : 'SANCTION',
+        relatedEntityId: `${hiddenText ? 'content-measure' : 'sanction'}.${record.id}`,
         subject: '비밀 제목',
-        status: 'WAITING_USER',
-        emailReplyConsent,
+        status: 'CLOSED',
+        closedAt: occurredAt,
+        appealOutcome: 'UPHELD',
+        appealDecidedAt: occurredAt,
+        appealAuditEventId: 'audit-appeal',
+        emailReplyConsent: consent,
       },
     });
   }
 
-  async function append(tx: Prisma.TransactionClient, messageId: string) {
-    // The dispatcher compares it with the database's clock, which may run a little behind this process's.
+  async function appendDecision(tx: Prisma.TransactionClient) {
     const occurredAt = await suite.prisma.getDatabaseNow();
     return suite.app
       .get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false })
       .appendNotification(tx, {
-        kind: 'SUPPORT_TICKET_REPLIED',
+        kind: 'SUPPORT_APPEAL_RESOLVED',
         recipientUserId: 'user-a',
         sender: { type: 'OPERATOR' },
-        sourceEventKey: notificationSourceEventKeys.supportTicketReplied(messageId),
+        sourceEventKey: notificationSourceEventKeys.supportAppealDecided(TICKET_ID),
         targetId: TICKET_ID,
-        payload: { status: 'WAITING_USER', occurredAt: occurredAt.toISOString() },
+        payload: { outcome: 'UPHELD', occurredAt: occurredAt.toISOString() },
         occurredAt,
       });
   }
 
-  const answer = (messageId = 'message-1') =>
-    suite.prisma.$transaction((tx) => append(tx, messageId));
+  const tellDecision = () => suite.prisma.$transaction((tx) => appendDecision(tx));
 
-  it('메일을 켠 문의의 답변은 지금 주소로 한 번만 나가고 대기열 행이 지워진다', async () => {
-    await seedTicket(true);
-    await answer();
-    // The same event again (a retried command) adds neither a notification nor a mail.
-    await expect(answer()).resolves.toMatchObject({ created: false });
-    expect(await mailRows()).toHaveLength(1);
+  async function decide(...appeal: Parameters<typeof seedDecidedAppeal>) {
+    await seedDecidedAppeal(...appeal);
+    await tellDecision();
+  }
 
-    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, accepted: 1 });
-    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 0 });
-
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.toEmail).toBe(ADDRESS);
-    expect(sent[0]!.mail.text).toContain(`/support/inquiries/${TICKET_ID}`);
-    expect(JSON.stringify(sent[0]!.mail)).not.toContain('비밀 제목');
-    expect(await mailRows()).toEqual([]);
-    expect(await admin.userNotification.count()).toBe(1);
-  });
-
-  it('메일을 켜지 않은 문의는 알림만 남기고 메일을 보내지 않는다', async () => {
-    await seedTicket(false);
-    await answer();
-
-    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
-
-    expect(sent).toEqual([]);
-    expect(await mailRows()).toEqual([]);
-    expect(await admin.userNotification.count()).toBe(1);
-  });
-
-  it('답변 뒤 보내기 전에 메일을 끄면 보내지 않는다', async () => {
-    await seedTicket(true);
-    await answer();
-    await admin.supportTicket.update({
-      where: { id: TICKET_ID },
-      data: { emailReplyConsent: false },
-    });
-
-    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
-    expect(sent).toEqual([]);
-  });
-
-  it.each([
-    ['탈퇴한 계정', { deletedAt: new Date() }],
-    ['합성 계정', { kind: 'SYNTHETIC_OWNER_CHECK' as const }],
-  ])('%s에는 보내지 않고 행을 지운다', async (_name, data) => {
-    await seedTicket(true);
-    await answer();
-    await admin.userAccount.update({ where: { id: 'user-a' }, data });
-
-    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
-    expect(sent).toEqual([]);
-    expect(await mailRows()).toEqual([]);
-  });
-
-  it('되돌린 transaction은 알림도 메일 대기 행도 남기지 않는다', async () => {
-    await seedTicket(true);
-    await expect(
-      suite.prisma.$transaction(async (tx) => {
-        await append(tx, 'message-1');
-        throw new Error('rolled back');
-      }),
-    ).rejects.toThrow('rolled back');
-
-    expect(await mailRows()).toEqual([]);
-    expect(await admin.userNotification.count()).toBe(0);
-  });
-
-  it('실패한 메일은 다시 시도할 때 동의를 새로 읽는다', async () => {
-    await seedTicket(true);
-    await answer();
-    const now = await suite.prisma.getDatabaseNow();
-    vi.spyOn(
-      suite.app.get<NotificationMailSender>(NOTIFICATION_MAIL_SENDER),
-      'send',
-    ).mockRejectedValueOnce(new Error('provider down'));
-
-    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ failed: 1 });
-    // The retry waits: the same moment claims nothing.
-    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ claimed: 0 });
-    expect(await mailRows()).toMatchObject([{ sendAttempts: 1, lockedAt: null }]);
-
-    await admin.supportTicket.update({
-      where: { id: TICKET_ID },
-      data: { emailReplyConsent: false },
-    });
-    await expect(
-      dispatcher().dispatchOnce(new Date(now.getTime() + 60_000)),
-    ).resolves.toMatchObject({ skipped: 1 });
-    expect(await mailRows()).toEqual([]);
-  });
-
-  it('잡은 행은 lease가 지나기 전에는 다시 잡히지 않고, 지나면 다시 잡힌다', async () => {
-    await seedTicket(true);
-    await answer();
-    const now = await suite.prisma.getDatabaseNow();
-    await admin.notificationMailOutboxEvent.updateMany({
-      data: { lockedAt: now, lockedBy: 'stopped-process', sendAttempts: 1 },
-    });
-
-    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ claimed: 0 });
-    await expect(
-      dispatcher().dispatchOnce(new Date(now.getTime() + 30_000)),
-    ).resolves.toMatchObject({ accepted: 1 });
-  });
-
-  describe('이의 결과', () => {
-    /** The decided appeal of the member against a measure of the given kind, and the notice the decision leaves. */
-    async function decide(
-      kind: 'HIDDEN_TEXT' | 'WARNING' | 'SUSPENSION' | 'PERMANENT_BAN',
-      consent = false,
-    ) {
-      const occurredAt = await suite.prisma.getDatabaseNow();
-      const record = {
-        id: 'measure-1',
-        targetUserId: 'user-a',
-        reason: 'THREAT',
-        createdAt: occurredAt,
-        operatorAuditEventId: 'audit-measure',
-      } as const;
-      const hiddenText = kind === 'HIDDEN_TEXT';
-      if (hiddenText) {
-        await admin.contentMeasure.create({
-          data: {
-            ...record,
-            targetType: 'SEASON_PROFILE_INTRO',
-            targetId: 'participant-a',
-            hiddenAt: occurredAt,
-            deletionDueAt: new Date(occurredAt.getTime() + 60_000),
-          },
-        });
-      } else {
-        await admin.sanction.create({
-          data: {
-            ...record,
-            kind,
-            severity: kind === 'WARNING' ? 'MINOR' : 'CRITICAL',
-            startsAt: occurredAt,
-          },
-        });
-      }
+  describe('답변과 해결', () => {
+    // A ticket of before this rule can still hold the member's old choice of a mail.
+    beforeEach(async () => {
       await admin.supportTicket.create({
         data: {
           id: TICKET_ID,
           requesterUserId: 'user-a',
-          category: 'APPEAL',
-          appealCategory: hiddenText ? 'TEMPORARY_RESTRICTION' : 'SANCTION',
-          relatedEntityId: `${hiddenText ? 'content-measure' : 'sanction'}.${record.id}`,
+          category: 'ACCOUNT',
           subject: '비밀 제목',
-          status: 'CLOSED',
-          closedAt: occurredAt,
-          appealOutcome: 'UPHELD',
-          appealDecidedAt: occurredAt,
-          appealAuditEventId: 'audit-appeal',
-          emailReplyConsent: consent,
+          status: 'WAITING_USER',
+          emailReplyConsent: true,
         },
       });
-      await suite.prisma.$transaction((tx) =>
-        suite.app
-          .get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false })
-          .appendNotification(tx, {
-            kind: 'SUPPORT_APPEAL_RESOLVED',
-            recipientUserId: 'user-a',
-            sender: { type: 'OPERATOR' },
-            sourceEventKey: notificationSourceEventKeys.supportAppealDecided(TICKET_ID),
-            targetId: TICKET_ID,
-            payload: { outcome: 'UPHELD', occurredAt: occurredAt.toISOString() },
-            occurredAt,
-          }),
-      );
-    }
+    });
 
+    it('전에 메일을 켠 문의여도 알림만 남기고 메일 대기 행을 쓰지 않는다', async () => {
+      await suite.prisma.$transaction((tx) => appendReply(tx, 'SUPPORT_TICKET_REPLIED'));
+      await suite.prisma.$transaction((tx) => appendReply(tx, 'SUPPORT_TICKET_RESOLVED'));
+
+      expect(await mailRows()).toEqual([]);
+      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 0 });
+      expect(sent).toEqual([]);
+      expect(await admin.userNotification.count()).toBe(2);
+    });
+
+    it('앞 판이 쌓아 둔 메일 대기 행은 보내지 않고 지운다', async () => {
+      const { notificationId } = await suite.prisma.$transaction((tx) =>
+        appendReply(tx, 'SUPPORT_TICKET_REPLIED'),
+      );
+      const now = await suite.prisma.getDatabaseNow();
+      await admin.notificationMailOutboxEvent.create({
+        data: { notificationId, availableAt: now, createdAt: now },
+      });
+
+      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, skipped: 1 });
+
+      expect(sent).toEqual([]);
+      expect(await mailRows()).toEqual([]);
+      expect(await admin.userNotification.count()).toBe(1);
+    });
+  });
+
+  describe('이의 결과', () => {
     it.each([
       ['SUSPENSION', { status: 'SUSPENDED' }],
       ['PERMANENT_BAN', { status: 'BANNED' }],
-    ] as const)('%s에 대한 이의면 메일을 켜지 않았어도 한 번 보낸다', async (kind, account) => {
+    ] as const)('%s에 대한 이의면 지금 주소로 한 번만 보낸다', async (kind, account) => {
       await decide(kind);
+      // The same event again (a retried command) adds neither a notification nor a mail.
+      await expect(tellDecision()).resolves.toMatchObject({ created: false });
+      expect(await mailRows()).toHaveLength(1);
       await admin.userAccount.update({ where: { id: 'user-a' }, data: account });
 
       await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, accepted: 1 });
@@ -283,37 +232,86 @@ describe('Support reply mail integration', () => {
       for (const hidden of ['비밀 제목', '유지', 'THREAT', '정지']) {
         expect(mail).not.toContain(hidden);
       }
+      expect(await mailRows()).toEqual([]);
+      expect(await admin.userNotification.count()).toBe(1);
     });
 
     it.each([
-      ['WARNING', false, { skipped: 1 }],
-      ['WARNING', true, { accepted: 1 }],
-      ['HIDDEN_TEXT', false, { skipped: 1 }],
-      ['HIDDEN_TEXT', true, { accepted: 1 }],
+      ['WARNING', false],
+      ['WARNING', true],
+      ['HIDDEN_TEXT', false],
+      ['HIDDEN_TEXT', true],
     ] as const)(
-      '그 밖의 조치에 대한 이의는 문의에서 켠 대로 보낸다(%s, 켬 %s)',
-      async (kind, consent, result) => {
+      '그 밖의 조치에 대한 이의는 전에 메일을 켠 문의여도 보내지 않는다(%s, 켬 %s)',
+      async (kind, consent) => {
         await decide(kind, consent);
-        await expect(dispatcher().dispatchOnce()).resolves.toMatchObject(result);
-        expect(sent).toHaveLength(consent ? 1 : 0);
+        await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
+        expect(sent).toEqual([]);
       },
     );
 
     it.each([
       ['탈퇴한 계정', { deletedAt: new Date() }],
       ['합성 계정', { kind: 'SYNTHETIC_OWNER_CHECK' as const }],
-    ])('%s에는 정지에 대한 이의 결과도 보내지 않는다', async (_name, data) => {
+    ])('%s에는 보내지 않고 행을 지운다', async (_name, data) => {
       await decide('SUSPENSION');
       await admin.userAccount.update({ where: { id: 'user-a' }, data });
 
       await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
       expect(sent).toEqual([]);
+      expect(await mailRows()).toEqual([]);
     });
   });
 
+  it('되돌린 transaction은 알림도 메일 대기 행도 남기지 않는다', async () => {
+    await seedDecidedAppeal('SUSPENSION');
+    await expect(
+      suite.prisma.$transaction(async (tx) => {
+        await appendDecision(tx);
+        throw new Error('rolled back');
+      }),
+    ).rejects.toThrow('rolled back');
+
+    expect(await mailRows()).toEqual([]);
+    expect(await admin.userNotification.count()).toBe(0);
+  });
+
+  it('실패한 메일은 다시 시도할 때 계정을 새로 읽는다', async () => {
+    await decide('SUSPENSION');
+    const now = await suite.prisma.getDatabaseNow();
+    vi.spyOn(
+      suite.app.get<NotificationMailSender>(NOTIFICATION_MAIL_SENDER),
+      'send',
+    ).mockRejectedValueOnce(new Error('provider down'));
+
+    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ failed: 1 });
+    // The retry waits: the same moment claims nothing.
+    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ claimed: 0 });
+    expect(await mailRows()).toMatchObject([{ sendAttempts: 1, lockedAt: null }]);
+
+    await admin.userAccount.update({ where: { id: 'user-a' }, data: { deletedAt: now } });
+    await expect(
+      dispatcher().dispatchOnce(new Date(now.getTime() + 60_000)),
+    ).resolves.toMatchObject({ skipped: 1 });
+    expect(await mailRows()).toEqual([]);
+  });
+
+  it('잡은 행은 lease가 지나기 전에는 다시 잡히지 않고, 지나면 다시 잡힌다', async () => {
+    await decide('SUSPENSION');
+    const now = await suite.prisma.getDatabaseNow();
+    await admin.notificationMailOutboxEvent.updateMany({
+      data: { lockedAt: now, lockedBy: 'stopped-process', sendAttempts: 1 },
+    });
+
+    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ claimed: 0 });
+    await expect(
+      dispatcher().dispatchOnce(new Date(now.getTime() + 30_000)),
+    ).resolves.toMatchObject({ accepted: 1 });
+  });
+
   it('알림이 지워지면 메일 대기 행도 함께 지워진다', async () => {
-    await seedTicket(true);
-    await answer();
+    await decide('SUSPENSION');
+    expect(await mailRows()).toHaveLength(1);
     await admin.userNotification.deleteMany();
 
     expect(await mailRows()).toEqual([]);

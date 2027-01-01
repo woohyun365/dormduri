@@ -4,7 +4,6 @@ import { useId, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { tallPrimaryButton } from '@/screens/ui/controls/buttons';
 import {
-  Checkbox,
   ChoiceGroup,
   FormField,
   ResultNote,
@@ -203,12 +202,6 @@ export function InquiryFormScreen({
                 : undefined
           }
           areaRef={bodyRef}
-        />
-        <Checkbox
-          look="plain"
-          label={copy.emailConsent}
-          checked={values.emailReplyConsent}
-          onChange={(checked) => change({ emailReplyConsent: checked })}
         />
         <BottomAction
           note={said ? <SubmitMessage id={resultId} submit={submit} resultRef={resultRef} /> : null}

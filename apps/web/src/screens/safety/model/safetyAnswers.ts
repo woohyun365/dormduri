@@ -8,7 +8,7 @@ import type {
   ReportSubmission,
 } from '@repo/safety-contract';
 import type { BlockListItem } from '@repo/shared/social-safety/block';
-import { formatDay } from '../../ui/model/seoulTime';
+import { formatDay, formatListDay, formatPeriod } from '../../ui/model/seoulTime';
 import type { MeasureAppealKind } from '../../ui/model/servicePaths';
 import {
   formatBlockDate,
@@ -33,7 +33,7 @@ export function toReportRow(
     targetNickname: report.targetNickname,
     targetWithdrawn: report.targetWithdrawn,
     reason: report.reason,
-    receivedAt: formatDay(report.receivedAt, now),
+    receivedAt: formatListDay(report.receivedAt, now),
     stage: report.status,
   };
 }
@@ -43,8 +43,9 @@ export function toMeasureRow(notice: EnforcementNotice, now: Date): MeasureRow {
     id: notice.id,
     action: notice.actionType,
     reason: notice.reasonCategory,
-    start: formatDay(notice.effectiveFrom, now),
-    end: notice.effectiveUntil && formatDay(notice.effectiveUntil, now),
+    ...(notice.effectiveUntil
+      ? formatPeriod(notice.effectiveFrom, notice.effectiveUntil, now, 'list')
+      : { start: formatListDay(notice.effectiveFrom, now), end: null }),
     active: notice.status === 'ACTIVE',
     closure: notice.closure,
   };
@@ -79,13 +80,15 @@ export function toReportDetail(report: ReportAnswer, now: Date): ReportDetail {
   const row = toReportRow(report, now);
   return {
     ...row,
+    receivedAt: formatDay(report.receivedAt, now),
     // The contract takes an empty text for a report without words.
     detail: submission.detail || null,
     block: blockOf(submission),
+    // Three of them share a phone's line.
     stages: {
       RECEIVED: row.receivedAt,
-      IN_REVIEW: reviewStartedAt && formatDay(reviewStartedAt, now),
-      RESOLVED: closedAt && formatDay(closedAt, now),
+      IN_REVIEW: reviewStartedAt && formatListDay(reviewStartedAt, now),
+      RESOLVED: closedAt && formatListDay(closedAt, now),
     },
     result: report.outcome,
     appeal: toAppealLink(report.appeal, now),
@@ -96,6 +99,9 @@ export function toReportDetail(report: ReportAnswer, now: Date): ReportDetail {
 export function toMeasureDetail(notice: EnforcementNoticeDetail, now: Date): MeasureDetail {
   return {
     ...toMeasureRow(notice, now),
+    ...(notice.effectiveUntil
+      ? formatPeriod(notice.effectiveFrom, notice.effectiveUntil, now, 'page')
+      : { start: formatDay(notice.effectiveFrom, now), end: null }),
     scope: notice.scope,
     season: notice.seasonLabel,
     basis: notice.policyBasis,

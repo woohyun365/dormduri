@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { SesEmailSenderError } from '#platform/mail/ses-email-error.js';
 import type { NotificationEnforcementMailMeasure } from '../application/ports/notification-enforcement-mail.port.js';
 import { NotificationEnforcementMails } from './notification-enforcement-mails.js';
-import { NotificationMailChoices } from './notification-mail-choices.js';
+import { NotificationAppealMails } from './notification-appeal-mails.js';
 import {
   NOTIFICATION_MAIL_BATCH_SIZE,
   NOTIFICATION_MAIL_MAX_ATTEMPTS,
@@ -31,7 +31,7 @@ function createFixture(
   options: {
     claimed?: Claimed[];
     account?: { email: string } | null;
-    wantsMail?: boolean;
+    appealGoes?: boolean;
     measure?: NotificationEnforcementMailMeasure | null;
     record?: Record<string, unknown> | null;
     dispatcherEnabled?: boolean;
@@ -45,11 +45,11 @@ function createFixture(
       findUnique: vi.fn().mockResolvedValue(
         options.record === undefined
           ? {
-              kind: 'SUPPORT_TICKET_REPLIED',
+              kind: 'SUPPORT_APPEAL_RESOLVED',
               recipientUserId: 'member-1',
               targetType: 'SUPPORT_TICKET',
               targetId: 'ticket-1',
-              payload: { status: 'WAITING_USER', occurredAt: now.toISOString() },
+              payload: { outcome: 'UPHELD', occurredAt: now.toISOString() },
             }
           : options.record,
       ),
@@ -67,8 +67,8 @@ function createFixture(
   const send = vi.fn((_message: NotificationMailMessage) =>
     Promise.resolve({ providerMessageId: 'provider-1' }),
   );
-  const choices = new NotificationMailChoices();
-  choices.registerSupportTicketMailChoice(() => Promise.resolve(options.wantsMail ?? true));
+  const appealMails = new NotificationAppealMails();
+  appealMails.register(() => Promise.resolve(options.appealGoes ?? true));
   const enforcementMails = new NotificationEnforcementMails();
   const readMeasure = vi.fn(() => Promise.resolve(options.measure ?? null));
   enforcementMails.registerEnforcementMailMeasure(readMeasure);
@@ -77,7 +77,7 @@ function createFixture(
   const dispatcher = new NotificationMailDispatcherService(
     prisma as never,
     { send },
-    choices,
+    appealMails,
     enforcementMails,
     {
       dispatcherEnabled: options.dispatcherEnabled ?? false,
@@ -105,7 +105,7 @@ describe('NotificationMailDispatcherService', () => {
     vi.restoreAllMocks();
   });
 
-  it('지금 주소로 상태 문장과 link를 보낸 뒤 대기열 행을 지운다', async () => {
+  it('지금 주소로 결과가 나왔다는 문장과 link를 보낸 뒤 대기열 행을 지운다', async () => {
     const { dispatcher, prisma, send, domainMetrics } = createFixture();
 
     await expect(dispatcher.dispatchOnce()).resolves.toMatchObject({ claimed: 1, accepted: 1 });
@@ -113,9 +113,9 @@ describe('NotificationMailDispatcherService', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]![0]).toMatchObject({
       toEmail: ADDRESS,
-      kind: 'SUPPORT_TICKET_REPLIED',
+      kind: 'SUPPORT_APPEAL_RESOLVED',
       correlationId: 'mail-1',
-      mail: { subject: '[돔두리] 문의에 답변이 왔어요' },
+      mail: { subject: '[돔두리] 이의 신청 결과를 안내해 드립니다' },
     });
     expect(prisma.notificationMailOutboxEvent.deleteMany).toHaveBeenCalledWith({
       where: { id: 'mail-1' },
@@ -127,7 +127,19 @@ describe('NotificationMailDispatcherService', () => {
   });
 
   it.each([
-    ['회원이 메일을 껐으면', { wantsMail: false }],
+    ['이용 정지·영구정지에 대한 이의가 아니면', { appealGoes: false }],
+    [
+      '앞 판이 쌓아 둔 답변 메일이면',
+      {
+        record: {
+          kind: 'SUPPORT_TICKET_REPLIED',
+          recipientUserId: 'member-1',
+          targetType: 'SUPPORT_TICKET',
+          targetId: 'ticket-1',
+          payload: { status: 'WAITING_USER', occurredAt: now.toISOString() },
+        },
+      },
+    ],
     ['탈퇴했거나 합성 계정이라 주소가 없으면', { account: null }],
     ['알림이 지워졌으면', { record: null }],
   ])('%s 보내지 않고 행을 지운다', async (_name, options) => {
@@ -312,7 +324,7 @@ describe('NotificationMailDispatcherService', () => {
     const lines = JSON.stringify(logged.mock.calls);
     expect(lines).toContain('providerMessageId=provider-1');
     expect(lines).toContain('send failed eventId=mail-1 attempts=1');
-    for (const hidden of [ADDRESS, '문의', 'ticket-1', 'member-1', 'rejected']) {
+    for (const hidden of [ADDRESS, '이의', 'ticket-1', 'member-1', 'rejected']) {
       expect(lines).not.toContain(hidden);
     }
   });

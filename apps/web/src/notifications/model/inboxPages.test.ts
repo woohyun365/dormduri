@@ -9,6 +9,7 @@ import {
   withAllRead,
   withArrival,
   withNextPage,
+  withoutRows,
   withReread,
 } from './inboxPages';
 
@@ -43,6 +44,12 @@ describe('the inbox pages', () => {
     const once = withArrival(list([2, 1], null), item(3));
     expect(ids(once)).toBe('n3 n2 n1');
     expect(withArrival(once, item(3))).toBe(once);
+  });
+
+  it('goes on from the same place without the rows that were deleted', () => {
+    const read = withoutRows(list([3, 2, 1], 'next'), ['n3', 'n1', 'other']);
+    expect(ids(read)).toBe('n2');
+    expect(read.pageInfo.nextCursor).toBe('next');
   });
 
   it('moves the row of an inquiry to the top with its new notification, and counts the unread ones', () => {

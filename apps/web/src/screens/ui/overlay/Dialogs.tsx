@@ -29,7 +29,8 @@ export function QuestionDialog({
   children,
 }: {
   title: string;
-  description: string;
+  /** What else there is to know before answering; a question that says it all has none. */
+  description?: string;
   cancel: string;
   confirm: ReactNode;
   /** What is confirmed cannot be undone or takes something away. */
@@ -50,7 +51,7 @@ export function QuestionDialog({
     <ModalLayer
       role="alertdialog"
       labelledBy={`${id}-title`}
-      describedBy={`${id}-description`}
+      describedBy={description ? `${id}-description` : undefined}
       onDismiss={busy ? () => undefined : onCancel}
       initialFocusRef={cancelRef}
       narrowEdge={Boolean(children)}
@@ -59,14 +60,16 @@ export function QuestionDialog({
         className={`${windowBox} md:max-w-100 ${children ? 'max-h-full on-side:max-w-160 short:max-h-none short:shrink-0 cramped-low:max-h-none cramped-low:shrink-0 md:on-side:max-w-160 short:on-side:max-h-full short:on-side:shrink' : 'shrink-0'}`}
       >
         <div
-          className={`flex shrink-0 flex-col gap-1 px-6 pt-6.5 break-keep ${children ? 'pb-2 on-side:pt-3' : ''}`}
+          className={`flex shrink-0 flex-col gap-1 px-6 pt-6.5 break-keep ${children ? 'pb-2 on-side:pt-3' : description ? '' : 'pb-2'}`}
         >
           <h2 id={`${id}-title`} className="question-title text-title-3 font-bold wrap-anywhere">
             {title}
           </h2>
-          <p id={`${id}-description`} className="text-body text-fg-quiet wrap-anywhere">
-            {description}
-          </p>
+          {description ? (
+            <p id={`${id}-description`} className="text-body text-fg-quiet wrap-anywhere">
+              {description}
+            </p>
+          ) : null}
         </div>
         {children ? (
           <div

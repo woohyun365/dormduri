@@ -59,7 +59,7 @@ export async function readMeasureAppeals(
 /**
  * Writes down an appeal the member sent by mail as their own first message, named by the operator's audit event. The
  * caller has checked that the measure is the member's and still takes an appeal, in the same Serializable transaction.
- * Answers go by mail only when the member asks for it, so the ticket starts without that consent.
+ * No mail follows the stored choice of mailed replies any more (SC-R5), so the ticket starts without it.
  */
 export async function recordMailedMeasureAppeal(
   tx: SupportTicketWriteClient,

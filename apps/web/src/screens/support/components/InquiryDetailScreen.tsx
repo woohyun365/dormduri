@@ -22,7 +22,7 @@ import {
   useFirstReading,
   WordsBar,
 } from '@/screens/ui/feedback';
-import { Callout, ResultNote, Switch, TextAreaField } from '@/screens/ui/form';
+import { Callout, ResultNote, TextAreaField } from '@/screens/ui/form';
 import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { PaneTitle, PaneTitleWhole } from '@/screens/ui/frame';
 import { BlankPlainRow, PlainList, PlainRow } from '@/screens/ui/list';
@@ -57,9 +57,6 @@ export type ReplySubmit = 'idle' | 'pending' | 'failed';
 /** When the member may answer again; `held` keeps the button off until then. */
 export type ReplyLimit = { readonly until: string; readonly held: boolean };
 
-/** Turning the mailed copy of answers on or off: as it is, being saved, or failed (it stays as it was). */
-export type MailChange = 'idle' | 'pending' | 'failed';
-
 /** The inquiry's read, or none to show: deleted or not the member's own (the same answer for both). */
 export type InquiryRead = LoadState<InquiryDetail> | { readonly status: 'missing' };
 
@@ -70,16 +67,15 @@ export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens, in the frame of a talk (TalkFrame, Owner
-// 2027-01-01): its subject, state, kind and time stay on top, and the way to write more while it is open stays at the bottom.
-// Between them scroll its text with no box and, past a line, the operators' answers and the member's follow-ups like a chat in
-// the order they were written (Owner 2026-12-26). An appeal names what it is
-// about with the way to that record, and once it is sent a line says when its result comes. An inquiry the operators asked
-// about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
-// 2026-12-22). What the member was writing when the inquiry closed stays in its box, and the button carries it into a new
-// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
-// off, and a withdrawal request can be taken back at the end of the talk. An inquiry the member cannot see reads as not found,
-// never as someone else's. It stands in the page of the member's inquiries (InquiriesScreen), from lg beside them. A long one
-// opens at its last message (Owner 2026-12-30).
+// 2027-01-01): its subject, state, kind and time stay on top, and the way to write more while it is open stays at the
+// bottom. Between them scroll its text with no box and, past a line, the operators' answers and the member's follow-ups like
+// a chat in the order they were written (Owner 2026-12-26). An appeal names what it is about with the way to that record,
+// and once it is sent a line says when its result comes. An inquiry the operators asked about says so above the answer box;
+// a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). What the member was writing when
+// the inquiry closed stays in its box, and the button carries it into a new inquiry (Owner 2026-12-21). A withdrawal request
+// can be taken back at the end of the talk. An inquiry the member cannot see reads as not found, never as someone else's. It
+// stands in the page of the member's inquiries (InquiriesScreen), from lg beside them. A long one opens at its last message
+// (Owner 2026-12-30).
 export function InquiryDetailScreen({
   inquiry,
   appealed = null,
@@ -90,13 +86,11 @@ export function InquiryDetailScreen({
   sentCount = 0,
   draft = '',
   announcement,
-  mail = 'idle',
   focus = null,
   withdrawal,
   cancel,
   onReply,
   onCarryOn,
-  onMailChange,
   onRetry,
 }: {
   inquiry: InquiryRead;
@@ -114,7 +108,6 @@ export function InquiryDetailScreen({
   /** What the box holds at first. */
   draft?: string;
   announcement?: InquiryAnnouncement;
-  mail?: MailChange;
   focus?: FocusRequest<InquiryFocusTarget> | null;
   /** Set for a withdrawal request, which goes on there once it is closed and not in a new inquiry. */
   withdrawal?: WithdrawalWay;
@@ -126,7 +119,6 @@ export function InquiryDetailScreen({
    * a suspended or banned member writes only some kinds).
    */
   onCarryOn?: (body: string) => void;
-  onMailChange?: (on: boolean) => void;
   onRetry?: () => void;
 }) {
   const copy = inquiryDetailCopy;
@@ -244,9 +236,6 @@ export function InquiryDetailScreen({
             lastRef={lastMessage}
             items={items}
           />
-          {detail.status !== 'CLOSED' ? (
-            <MailPart on={detail.emailReplyConsent} mail={mail} onChange={onMailChange} />
-          ) : null}
           {cancel ? <WithdrawalCancelPart cancel={cancel} /> : null}
         </>
       ) : null}
@@ -406,7 +395,7 @@ function Message({
     <li
       ref={itemRef}
       tabIndex={-1}
-      className={`flex scroll-mt-4 flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
+      className={`flex scroll-my-4 flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
       <p className="flex flex-wrap gap-x-1.5 text-body-sm text-fg-quiet">
         <span
@@ -615,33 +604,5 @@ function LockedReply({
         </Link>
       ) : null}
     </Part>
-  );
-}
-
-// Whether the answers are also mailed. The switch shows the side asked for while it is saved and goes back when that
-// failed; it stays in its place, so it keeps the focus and the reason is read as an alert.
-function MailPart({
-  on,
-  mail,
-  onChange,
-}: {
-  on: boolean;
-  mail: MailChange;
-  onChange?: (on: boolean) => void;
-}) {
-  const copy = inquiryDetailCopy.mail;
-  const pending = mail === 'pending';
-  return (
-    <div className="flex flex-col gap-2 border-t border-stroke-subtle pt-2">
-      <Switch
-        label={copy.title}
-        checked={pending ? !on : on}
-        onChange={onChange}
-        pending={pending}
-      />
-      {mail === 'failed' ? (
-        <ResultNote tone="danger" title={copy.failed.title} detail={copy.failed.detail} />
-      ) : null}
-    </div>
   );
 }

@@ -1,8 +1,10 @@
 import {
+  receivedHideNotificationsResponseSchema,
   receivedMarkNotificationReadResponseSchema,
   receivedMarkNotificationsReadResponseSchema,
   receivedNotificationListResponseSchema,
   receivedNotificationUnreadCountResponseSchema,
+  type HideNotificationsResponse,
   type MarkNotificationReadResponse,
   type MarkNotificationTargetReadRequest,
   type MarkNotificationsReadResponse,
@@ -55,6 +57,13 @@ export const notificationsApi = {
     signedInRequest(`${NOTIFICATIONS}/read-target`, receivedMarkNotificationsReadResponseSchema, {
       method: 'POST',
       body: seen,
+    }),
+
+  /** Takes rows out of the member's inbox, each with every notification of its line up to it. */
+  hide: (notificationIds: readonly string[]): Promise<AccountResult<HideNotificationsResponse>> =>
+    signedInRequest(`${NOTIFICATIONS}/hide`, receivedHideNotificationsResponseSchema, {
+      method: 'POST',
+      body: { notificationIds },
     }),
 
   markAllRead: (): Promise<AccountResult<MarkNotificationsReadResponse>> =>

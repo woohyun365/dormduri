@@ -8,6 +8,7 @@ import {
   resolvedInquiry,
 } from '@/screens/support/__stories__/fixtures';
 import { inquiryDetailCopy } from '@/screens/support/model/supportCopy';
+import { withdrawalCancelCopy } from '@/screens/support/model/withdrawalCancel';
 import type { InquiryDetail } from '@/screens/support/model/supportRows';
 
 // The messages after an inquiry's text stand like a chat at every width (Owner 2026-12-26 PC9-Q49): the operators' on the
@@ -230,7 +231,7 @@ for (const { width, height } of [
 test('a last message with more under it than the screen holds opens at its start', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 240 });
+  await page.setViewportSize({ width: 390, height: 170 });
   await openStory(page, 'support-page-inquirydetail--grown-thread');
   const last = page.getByRole('listitem').last();
   await expect.poll(() => pageTop(page)).toBeGreaterThan(0);
@@ -257,6 +258,85 @@ test('a talk whose last message is on the screen opens at its top', async ({ pag
   await expect(page.getByRole('listitem').last()).toBeInViewport({ ratio: 1 });
   await expect.poll(() => talkAt(page)).toEqual({ top: 0, room: 12 });
   expect(await pageTop(page)).toBe(0);
+});
+
+test('a talk that fits once its fonts are here goes back to its top', async ({ page }) => {
+  const id = 'support-page-inquirydetail--resolved';
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await openStory(page, id);
+  const spare = await page
+    .getByRole('region', { name: inquiryDetailCopy.talk })
+    .evaluate((talk) => talk.clientHeight - talk.firstElementChild!.clientHeight);
+  await page.setViewportSize({ width: 390, height: 1400 - spare - 12 });
+  // Higher lines, as another font has them until the page's own came.
+  await page.addInitScript((name) => {
+    const early = new CSSStyleSheet();
+    early.replaceSync(`[aria-label="${name}"] li { padding-bottom: 20px }`);
+    document.adoptedStyleSheets = [early];
+  }, inquiryDetailCopy.talk);
+  await openStory(page, id);
+  await expect.poll(async () => (await talkAt(page)).top).toBeGreaterThan(12);
+  await page.evaluate(() => {
+    document.adoptedStyleSheets = [];
+  });
+  await expect.poll(() => talkAt(page)).toEqual({ top: 0, room: 12 });
+});
+
+// What stands under the last message is more than space: one who went down to it is not taken back to the top.
+test('a member at the button under the last message stays there when the talk grows or its window changes', async ({
+  page,
+}) => {
+  const ask = page.getByRole('button', { name: withdrawalCancelCopy.action, exact: true });
+  // The browser tells of a scroll or a new size in its next frame, and the page notes the place then.
+  const told = () =>
+    page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  const resize = async (height: number) => {
+    await page.setViewportSize({ width: 390, height });
+    await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(height);
+    await told();
+  };
+  const scrollTo = async (place: 'top' | 'end') => {
+    await talkOf(page).evaluate(
+      (talk, top) => talk.scrollTo({ top: top ?? talk.scrollHeight, behavior: 'instant' }),
+      place === 'top' ? 0 : null,
+    );
+    await told();
+  };
+  const toEnd = async () => {
+    const { top, room } = await talkAt(page);
+    return Math.round(room - top);
+  };
+
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await openStory(page, 'support-page-inquirydetail--withdrawal-cancel-refused');
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // A window where the last message is in sight from the top and the button under it is not.
+  const left = await talkOf(page).evaluate(
+    (talk) =>
+      talk.getBoundingClientRect().bottom -
+      [...talk.querySelectorAll('li')].at(-1)!.getBoundingClientRect().bottom,
+  );
+  const height = Math.ceil(1400 - left + 12);
+  await resize(height);
+  await scrollTo('top');
+  await expect(page.getByRole('listitem').last()).toBeInViewport({ ratio: 1 });
+  await expect(ask).not.toBeInViewport();
+
+  await scrollTo('end');
+  await expect.poll(toEnd).toBe(0);
+  await resize(height - 8);
+  await expect.poll(toEnd).toBe(0);
+  await expect(ask).toBeInViewport({ ratio: 1 });
+
+  await ask.click();
+  await page
+    .getByRole('button', { name: withdrawalCancelCopy.confirm.submit, exact: true })
+    .click();
+  await expect(page.getByText(withdrawalCancelCopy.failed.title)).toBeInViewport({ ratio: 1 });
+  await expect(ask).toBeInViewport({ ratio: 1 });
+  await expect.poll(toEnd).toBe(0);
 });
 
 // In a window too low for the frame, where the page would move, and in the frame.
