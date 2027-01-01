@@ -21,13 +21,16 @@ import { affectedTasks, tasksByFile } from './task-affected.mjs';
 
 // The CI plan: the rows that pull request CI runs, chosen by Nx task-level affected over the CI target inputs, and every
 // row for a full run (each dev push). A row is one affected project (or a fixed group of small projects) with only its
-// affected CI targets, or one shard of a long target. It runs in the job of the heaviest profile among its targets
+// affected CI targets, or one part of a long target. It runs in the job of the heaviest profile among its targets
 // (scripts/ci/lanes/ci-targets.mjs). ci.yml turns the rows into one matrix per profile job.
 
 // Row table: every CI task belongs to the rows whose project list holds its project and whose target filter takes its
-// target. A shard row runs the sharded target with its shard environment; every other task is in exactly one row.
+// target. A shard row runs the sharded target with its shard environment, and the two cross-app e2e rows run the e2e target
+// with their part of its projects; every other task is in exactly one row.
 const WEB_UNIT_TARGETS = ['ci:test', 'ci:test:contracts'];
 const STORYBOOK_SHARD_TARGET = 'ci:storybook:visual:shard';
+const WEB_BROWSER_SHARD_TARGET = 'ci:e2e:shard';
+const BACKOFFICE_STORY_TARGET = 'ci:storybook:check';
 const API_SHARD_TARGET = 'ci:test:integration:shard';
 const INFRA_CHECK_TARGETS = ['ci:check:static', 'ci:check:runtime'];
 // The Web environment of CI for every Web row: a placeholder public URL, Sentry off and no release evidence.
@@ -66,7 +69,7 @@ export const ROWS = Object.freeze([
     area: 'web',
     label: 'Web',
     projects: ['web'],
-    skip: [...WEB_UNIT_TARGETS, STORYBOOK_SHARD_TARGET],
+    skip: [...WEB_UNIT_TARGETS, STORYBOOK_SHARD_TARGET, WEB_BROWSER_SHARD_TARGET],
     env: WEB_ROW_ENV,
     targetEnv: { 'ci:lint': WEB_STATIC_ENV, 'ci:typecheck': WEB_STATIC_ENV },
   },
@@ -80,6 +83,18 @@ export const ROWS = Object.freeze([
     projects: ['web'],
     target: STORYBOOK_SHARD_TARGET,
     variable: 'DORMDURI_WEB_STORYBOOK_SHARD',
+    env: WEB_ENV,
+  }),
+  // Each browser shard builds the app it checks (the target's Nx dependency); the Web row keeps the build for its Sentry
+  // check and has no browser check left, so it runs in the static job.
+  ...shardRows({
+    count: 2,
+    id: 'web-browser',
+    area: 'web',
+    label: 'Web browser',
+    projects: ['web'],
+    target: WEB_BROWSER_SHARD_TARGET,
+    variable: 'DORMDURI_WEB_BROWSER_SHARD',
     env: WEB_ENV,
   }),
   {
@@ -113,8 +128,33 @@ export const ROWS = Object.freeze([
     area: 'backoffice',
     label: 'Backoffice Web',
     projects: ['backoffice-web'],
+    skip: [BACKOFFICE_STORY_TARGET],
   },
-  { id: 'e2e', area: 'e2e', label: 'Cross-app e2e', projects: ['e2e'] },
+  // The story check takes longer than every other backoffice Web target together.
+  {
+    id: 'backoffice-web-storybook',
+    area: 'backoffice',
+    label: 'Backoffice Web storybook',
+    projects: ['backoffice-web'],
+    only: [BACKOFFICE_STORY_TARGET],
+  },
+  // The cross-app e2e run is split by journey: the variable picks the part of the Playwright config that a row runs
+  // (e2e/playwright.config.ts `E2E_PARTS`). Playwright's `--shard` would keep the dependent projects on one shard.
+  {
+    id: 'e2e',
+    area: 'e2e',
+    label: 'Cross-app e2e',
+    projects: ['e2e'],
+    env: { DORMDURI_E2E_PART: 'member' },
+  },
+  {
+    id: 'e2e-operations',
+    area: 'e2e',
+    label: 'Cross-app e2e operations',
+    projects: ['e2e'],
+    only: ['ci:test'],
+    env: { DORMDURI_E2E_PART: 'operations' },
+  },
   // Owner S6PR-Q2: the small library projects share one row.
   {
     id: 'shared',

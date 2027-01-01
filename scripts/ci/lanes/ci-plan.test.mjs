@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -38,12 +38,15 @@ const notIgnored = () => false;
 const ids = (rows) => rows.map((row) => row.id);
 
 test('every CI task runs in exactly one row, a sharded target in each of its shard rows', () => {
+  // The cross-app e2e run is split by journey, not by shard; both rows run the same target.
   const shardRowIds = {
     'web:ci:storybook:visual:shard': [
       'web-storybook-1-of-3',
       'web-storybook-2-of-3',
       'web-storybook-3-of-3',
     ],
+    'web:ci:e2e:shard': ['web-browser-1-of-2', 'web-browser-2-of-2'],
+    'e2e:ci:test': ['e2e', 'e2e-operations'],
     'api:ci:test:integration:shard': [
       'api-integration-1-of-3',
       'api-integration-2-of-3',
@@ -61,10 +64,12 @@ test('every CI task runs in exactly one row, a sharded target in each of its sha
 test('a full run has every row in the job of its heaviest profile', () => {
   const rows = rowsForTasks(ciTasks());
   assert.deepEqual(Object.fromEntries(rows.map((row) => [row.id, row.profile])), {
-    web: 'browser',
+    web: 'static',
     'web-storybook-1-of-3': 'browser',
     'web-storybook-2-of-3': 'browser',
     'web-storybook-3-of-3': 'browser',
+    'web-browser-1-of-2': 'browser',
+    'web-browser-2-of-2': 'browser',
     'web-unit': 'static',
     api: 'db',
     'api-integration-1-of-3': 'db',
@@ -72,7 +77,9 @@ test('a full run has every row in the job of its heaviest profile', () => {
     'api-integration-3-of-3': 'db',
     'backoffice-api': 'db',
     'backoffice-web': 'browser',
+    'backoffice-web-storybook': 'browser',
     e2e: 'browser',
+    'e2e-operations': 'browser',
     shared: 'db',
     'infra-tests': 'static',
     'infra-checks': 'container',
@@ -109,16 +116,20 @@ test('a full run has every row in the job of its heaviest profile', () => {
     Object.fromEntries(
       Object.entries(rowsByProfile(rows)).map(([profile, list]) => [profile, list.length]),
     ),
-    { governance: 3, static: 2, container: 1, db: 6, browser: 6 },
+    { governance: 3, static: 3, container: 1, db: 6, browser: 9 },
   );
 });
 
 // A sharded target's command reads its shard from the variable that `--shard=${NAME:?…}` names, and each of its rows sets
 // that variable. The rows give every value from 1/N to N/N once, N being their number: a missing or repeated shard would
 // leave tests out of a green run.
+const shardVariable = (command) => /--shard=\$\{([A-Z_][A-Z0-9_]*):\?/u.exec(command)?.[1];
+const shardCommands = ciTaskCommands(repoRoot, graph, CI_TARGETS).filter(({ command }) =>
+  command.includes('--shard='),
+);
 const shardVariables = new Map(
-  ciTaskCommands(repoRoot, graph, CI_TARGETS).flatMap(({ id, command }) => {
-    const variable = /--shard=\$\{([A-Z_]+):\?/u.exec(command)?.[1];
+  shardCommands.flatMap(({ id, command }) => {
+    const variable = shardVariable(command);
     return variable ? [[id, variable]] : [];
   }),
 );
@@ -132,10 +143,28 @@ function shardProblems(rows) {
   });
 }
 
+// A shard variable that this reader does not recognize would drop its target from the check below without a failure.
+test('the shard check recognizes every command that takes a shard', () => {
+  assert.equal(
+    shardVariable('vitest run --shard=${DORMDURI_E2E_SHARD:?is required}'),
+    'DORMDURI_E2E_SHARD',
+  );
+  assert.equal(
+    shardVariable('vitest run --shard=${DORMDURI_SHARD:?is required}'),
+    'DORMDURI_SHARD',
+  );
+  assert.equal(shardVariable('vitest run --shard=1/2'), undefined);
+  assert.deepEqual(
+    shardCommands.map(({ id }) => id).filter((id) => !shardVariables.has(id)),
+    [],
+    'commands with --shard= whose variable is not recognized',
+  );
+});
+
 test('the rows of a sharded target run every shard exactly once', () => {
   assert.deepEqual(
     [...shardVariables.keys()].sort(),
-    ['api:ci:test:integration:shard', 'web:ci:storybook:visual:shard'],
+    ['api:ci:test:integration:shard', 'web:ci:e2e:shard', 'web:ci:storybook:visual:shard'],
     'the targets whose command takes a shard',
   );
   const rows = rowsForTasks(ciTasks());
@@ -152,6 +181,10 @@ test('the rows of a sharded target run every shard exactly once', () => {
   assert.deepEqual(shardProblems(without('api-integration-3-of-3')), [
     'api:ci:test:integration:shard: 1/3 2/3',
   ]);
+  assert.deepEqual(shardProblems(without('web-browser-1-of-2')), ['web:ci:e2e:shard: 2/2']);
+  assert.deepEqual(shardProblems(repeated('web-browser-2-of-2', 'web-browser-1-of-2')), [
+    'web:ci:e2e:shard: 1/2 1/2',
+  ]);
   assert.deepEqual(shardProblems(repeated('web-storybook-3-of-3', 'web-storybook-1-of-3')), [
     'web:ci:storybook:visual:shard: 1/3 2/3 1/3',
   ]);
@@ -162,6 +195,76 @@ test('the rows of a sharded target run every shard exactly once', () => {
     shardProblems(rows.filter((row) => !row.tasks.includes('web:ci:storybook:visual:shard'))),
     ['web:ci:storybook:visual:shard: no row'],
   );
+});
+
+// The cross-app e2e rows split the run by journey: each gives the e2e Playwright config one part of its projects
+// (e2e/playwright.config.ts `E2E_PARTS`, which the config's metadata carries). A part without a row would leave its
+// journeys out of a green run, and a part of two rows would run them twice.
+const E2E_TASK = 'e2e:ci:test';
+const E2E_PART_VARIABLE = 'DORMDURI_E2E_PART';
+// Reads the config through Playwright. The file filter matches no test, so no test file is loaded: they import libraries
+// that this checkout may not have built.
+function loadE2eConfig(part) {
+  const env = { ...process.env, CI: 'true', FORCE_COLOR: '0', NO_COLOR: '1' };
+  delete env[E2E_PART_VARIABLE];
+  if (part !== undefined) env[E2E_PART_VARIABLE] = part;
+  const result = spawnSync(
+    join(repoRoot, 'e2e/node_modules/.bin/playwright'),
+    ['test', '--list', '--reporter=json', '--no-deps', '--pass-with-no-tests', 'no-test-file'],
+    { cwd: join(repoRoot, 'e2e'), encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (result.status !== 0)
+    return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  const { config } = JSON.parse(result.stdout.slice(result.stdout.indexOf('{')));
+  return { status: 0, config, projects: config.projects.map((project) => project.name) };
+}
+function partProblems(parts, rows) {
+  const runs = rows
+    .filter((row) => row.tasks.includes(E2E_TASK))
+    .map((row) => row.env[E2E_PART_VARIABLE] ?? 'every part');
+  return [...new Set([...parts, ...runs])].flatMap((part) => {
+    const count = runs.filter((run) => run === part).length;
+    if (!parts.includes(part)) return [`${part}: not a part of the config`];
+    return count === 1 ? [] : [`${part}: ${count === 0 ? 'no row' : `${count} rows`}`];
+  });
+}
+
+test('the cross-app e2e rows run every part of the Playwright config exactly once', () => {
+  const all = loadE2eConfig();
+  assert.equal(all.status, 0, all.output);
+  const parts = all.config.metadata.e2eParts ?? {};
+  const rows = rowsForTasks(ciTasks());
+  assert.deepEqual(partProblems(Object.keys(parts), rows), []);
+  assert.ok(Object.keys(parts).length > 1, 'the config has parts');
+  // Each part runs its own projects, and together they are the projects of a run without the variable.
+  for (const [part, projects] of Object.entries(parts))
+    assert.deepEqual(loadE2eConfig(part).projects?.toSorted(), projects.toSorted(), part);
+  assert.deepEqual(Object.values(parts).flat().toSorted(), all.projects.toSorted());
+  // A row table without one part's row, and one whose rows run the same part, are reported by the part's name.
+  assert.deepEqual(
+    partProblems(
+      Object.keys(parts),
+      rows.filter((row) => row.id !== 'e2e-operations'),
+    ),
+    ['operations: no row'],
+  );
+  assert.deepEqual(
+    partProblems(
+      Object.keys(parts),
+      rows.map((row) =>
+        row.id === 'e2e-operations' ? { ...row, env: { [E2E_PART_VARIABLE]: 'member' } } : row,
+      ),
+    ),
+    ['member: 2 rows', 'operations: no row'],
+  );
+});
+
+test('the e2e Playwright config stops on a part it does not have', () => {
+  for (const part of ['unknown', '', 'toString']) {
+    const result = loadE2eConfig(part);
+    assert.notEqual(result.status, 0, `part "${part}" must not load`);
+    assert.ok(result.output.includes(`e2e parts: unknown part "${part}"`), result.output);
+  }
 });
 
 test('a row runs only its selected targets and moves to the profile they need', () => {

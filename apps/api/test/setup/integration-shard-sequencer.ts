@@ -5,7 +5,7 @@ import { BaseSequencer, type TestSpecification, type Vitest } from 'vitest/node'
 // Vitest splits the test files, not the test cases, into shards, and its default shard method sorts the files by a hash
 // of their path, which ignores how long each file runs. This sequencer splits the integration files that the duration
 // table lists by their CI durations instead, and leaves any file the table does not list to the default path-hash
-// method, so a new spec is still assigned exactly once before the table is refreshed.
+// method, so a new spec is still assigned exactly once before the table is refreshed. A shard run names those files.
 //
 // Refresh the table from the job logs of CI shard runs (apps/api/test/README.md):
 //   gh run view --job <API integration shard job id> --log > <file>
@@ -116,6 +116,13 @@ export function planIntegrationShards(
   };
 }
 
+/** One line that names the specs the table does not list, or undefined when it lists them all. The run still passes. */
+export function unlistedIntegrationSpecsNotice(unlisted: readonly string[]): string | undefined {
+  if (unlisted.length === 0) return undefined;
+  const count = `${unlisted.length} ${unlisted.length === 1 ? 'spec' : 'specs'}`;
+  return `integration shard durations: ${count} not in ${INTEGRATION_SHARD_DURATIONS_PATH}: ${[...unlisted].sort().join(', ')}`;
+}
+
 export class IntegrationShardSequencer extends BaseSequencer {
   private readonly durations: IntegrationShardDurations | undefined;
 
@@ -133,6 +140,8 @@ export class IntegrationShardSequencer extends BaseSequencer {
       files.map((file) => [relative(root, file.moduleId).split(sep).join('/'), file]),
     );
     const plan = planIntegrationShards([...byPath.keys()], durations, shard.count);
+    const notice = unlistedIntegrationSpecsNotice(plan.unlisted);
+    if (notice) console.warn(notice);
     const pick = (paths: readonly string[]) =>
       paths.map((path) => byPath.get(path)).filter((file) => file !== undefined);
 

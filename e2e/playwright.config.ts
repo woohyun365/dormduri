@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
 import { E2E_LEGAL_LAST_SUCCESS_DIR } from './support/legal-last-success';
 import {
   BACKOFFICE_API_PORT,
@@ -17,7 +17,37 @@ const authStatePath = 'playwright/.auth/main-home.json';
 const OPS_DIR = /\/e2e\/ops\//;
 const OPS_NOTICES = /\/e2e\/ops\/notices\.spec\.ts$/;
 
+type E2eProject = NonNullable<PlaywrightTestConfig['projects']>[number];
+// CI runs one part per row (scripts/ci/lanes/ci-plan.mjs) with its name in DORMDURI_E2E_PART. Without the variable every
+// project runs. Each part has its own schema and servers, so only the order inside a part matters.
+const E2E_PARTS: Readonly<Record<string, readonly string[]>> = {
+  member: ['setup', 'desktop-chromium', 'mobile-chromium'],
+  operations: ['cross-app-chromium', 'ops-setup', 'ops-journey-chromium', 'ops-notices-chromium'],
+};
+/** The projects of a part, each with its dependencies inside the part. A project outside the parts would run in no row. */
+function partProjects(projects: E2eProject[], part: string | undefined): E2eProject[] {
+  const listed = Object.values(E2E_PARTS).flat();
+  const names = projects.map((project) => project.name ?? '');
+  const misplaced = [...new Set([...names, ...listed])].filter(
+    (name) => !names.includes(name) || listed.filter((other) => other === name).length !== 1,
+  );
+  if (misplaced.length > 0)
+    throw new Error(`e2e parts: each project belongs to one part: ${misplaced.join(', ')}`);
+  if (part === undefined) return projects;
+  const own = Object.hasOwn(E2E_PARTS, part) ? E2E_PARTS[part] : undefined;
+  if (own === undefined) throw new Error(`e2e parts: unknown part "${part}"`);
+  return projects
+    .filter((project) => own.includes(project.name ?? ''))
+    .map((project) =>
+      project.dependencies
+        ? { ...project, dependencies: project.dependencies.filter((name) => own.includes(name)) }
+        : project,
+    );
+}
+
 export default defineConfig({
+  // The CI row check reads the parts from here (scripts/ci/lanes/ci-plan.test.mjs).
+  metadata: { e2eParts: E2E_PARTS },
   testDir: '.',
   timeout: 45_000,
   expect: {
@@ -40,57 +70,60 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
-  projects: [
-    {
-      name: 'setup',
-      testMatch: /setup\/.*\.setup\.ts/,
-    },
-    {
-      name: 'desktop-chromium',
-      dependencies: ['setup'],
-      testIgnore: [/legal-publication\.spec\.ts/, OPS_DIR],
-      use: { ...devices['Desktop Chrome'], storageState: authStatePath },
-    },
-    {
-      name: 'mobile-chromium',
-      dependencies: ['setup'],
-      testIgnore: [/legal-publication\.spec\.ts/, OPS_DIR],
-      use: { ...devices['Pixel 5'], storageState: authStatePath },
-    },
-    {
-      // Publishing a version changes what legal.spec.ts reads (the privacy version list and its new version notice), so
-      // the journey runs after the other projects.
-      name: 'cross-app-chromium',
-      dependencies: ['desktop-chromium', 'mobile-chromium'],
-      testMatch: /legal-publication\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      // Deactivates the owner the publication journey registered, so it runs after that journey (support/ops-operators.ts).
-      name: 'ops-setup',
-      dependencies: ['cross-app-chromium'],
-      testMatch: /\/e2e\/ops\/operators\.setup\.ts$/,
-      retries: 0,
-    },
-    {
-      // The operations journeys keep their video and trace when they pass too: CI uploads this directory of a passing run
-      // for the Owner to watch.
-      name: 'ops-journey-chromium',
-      dependencies: ['ops-setup'],
-      testMatch: /\/e2e\/ops\/.*\.spec\.ts$/,
-      testIgnore: OPS_NOTICES,
-      outputDir: 'test-results-ops',
-      use: { ...devices['Desktop Chrome'], trace: 'on', video: 'on' },
-    },
-    {
-      // A critical notice opens a window over every member's arrival screen, so its journey runs after the others.
-      name: 'ops-notices-chromium',
-      dependencies: ['ops-journey-chromium'],
-      testMatch: OPS_NOTICES,
-      outputDir: 'test-results-ops',
-      use: { ...devices['Desktop Chrome'], trace: 'on', video: 'on' },
-    },
-  ],
+  projects: partProjects(
+    [
+      {
+        name: 'setup',
+        testMatch: /setup\/.*\.setup\.ts/,
+      },
+      {
+        name: 'desktop-chromium',
+        dependencies: ['setup'],
+        testIgnore: [/legal-publication\.spec\.ts/, OPS_DIR],
+        use: { ...devices['Desktop Chrome'], storageState: authStatePath },
+      },
+      {
+        name: 'mobile-chromium',
+        dependencies: ['setup'],
+        testIgnore: [/legal-publication\.spec\.ts/, OPS_DIR],
+        use: { ...devices['Pixel 5'], storageState: authStatePath },
+      },
+      {
+        // Publishing a version changes what legal.spec.ts reads (the privacy version list and its new version notice), so
+        // the journey runs after the other projects.
+        name: 'cross-app-chromium',
+        dependencies: ['desktop-chromium', 'mobile-chromium'],
+        testMatch: /legal-publication\.spec\.ts/,
+        use: { ...devices['Desktop Chrome'] },
+      },
+      {
+        // Deactivates the owner the publication journey registered, so it runs after that journey (support/ops-operators.ts).
+        name: 'ops-setup',
+        dependencies: ['cross-app-chromium'],
+        testMatch: /\/e2e\/ops\/operators\.setup\.ts$/,
+        retries: 0,
+      },
+      {
+        // The operations journeys keep their video and trace when they pass too: CI uploads this directory of a passing run
+        // for the Owner to watch.
+        name: 'ops-journey-chromium',
+        dependencies: ['ops-setup'],
+        testMatch: /\/e2e\/ops\/.*\.spec\.ts$/,
+        testIgnore: OPS_NOTICES,
+        outputDir: 'test-results-ops',
+        use: { ...devices['Desktop Chrome'], trace: 'on', video: 'on' },
+      },
+      {
+        // A critical notice opens a window over every member's arrival screen, so its journey runs after the others.
+        name: 'ops-notices-chromium',
+        dependencies: ['ops-journey-chromium'],
+        testMatch: OPS_NOTICES,
+        outputDir: 'test-results-ops',
+        use: { ...devices['Desktop Chrome'], trace: 'on', video: 'on' },
+      },
+    ],
+    process.env.DORMDURI_E2E_PART,
+  ),
   webServer: [
     {
       // The legal last success directory exists before the Web starts, as the Web image makes it on the user host.

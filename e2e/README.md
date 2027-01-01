@@ -121,7 +121,12 @@ pnpm e2e:test
 
 ## CI 실행
 
-- CI에서는 `ci.yml`의 profile job이 `e2e` 행으로 plan이 고른 target만 돌린다(`docs/development/ci/ci-surface-ownership.md`). 이 workspace의
+- CI에서는 `ci.yml`의 profile job이 plan이 고른 target만 돌린다(`docs/development/ci/ci-surface-ownership.md`). Browser 실행 `ci:test`는 행
+  둘이 나눠 돈다. `e2e` 행이 정적 검사와 회원 흐름(`setup`·`desktop-chromium`·`mobile-chromium`)을, `e2e-operations` 행이 게시와 운영
+  여정(`cross-app-chromium`·`ops-setup`·`ops-journey-chromium`·`ops-notices-chromium`)을 돌고, 한 행 안의 순서는 로컬과 같다. 조각의 project
+  목록은 `playwright.config.ts`의 `E2E_PARTS`이고 행이 `DORMDURI_E2E_PART`로 조각을 고른다. 이 변수가 없으면 전부 돈다. 새 project는 조각
+  하나에 넣어야 하고, 빠지거나 겹치면 config가 멈춘다. Playwright `--shard`는 쓰지 않는다. project가 `dependencies` 사슬로
+  이어져 첫 shard가 test를 모두 고르고 나머지 shard는 하나도 고르지 않는다. 이 workspace의
   파일이나 app 넷의 production input을 바꾼 pull request에서 Nx task 단위 affected가 e2e target을 고르고, lockfile 변경은 project
   단위 affected가 이 project를 고르면 e2e target 전부를 더한다. e2e가 읽는 production input 밖의 project code(test 파일, 도구
   script)만 바꾼 PR은 project graph 방향 검사 `ci:graph-boundary`만 골라 `e2e` 행이 static profile job에서 그 검사만 돈다. project 설정
@@ -133,7 +138,7 @@ pnpm e2e:test
   local과 같이 dev server로 뜬다.
 - CI에서는 config의 `globalTimeout`이 run 전체 상한이다. 상한에 걸린 run도 실패로 끝나 job이 `playwright-report`와
   `test-results`를 artifact로 올린다(실패 때만, 7일). Job `timeout-minutes`는 준비 단계를 더한 바깥 상한으로 그보다 크다.
-- 운영 기초 여정의 `test-results-ops`는 통과한 run에서도 `e2e-ops-journey-recordings` artifact로 올린다(7일). Job이 성공했는데 그
+- 운영 기초 여정의 `test-results-ops`는 통과한 run에서도 `e2e-operations-ops-journey-recordings` artifact로 올린다(7일). Job이 성공했는데 그
   디렉터리가 비었으면 업로드 단계가 실패한다. 여기에는 run마다 새로 만들고 버리는 계정의 메일 주소·비밀번호·session·ticket·passkey 개인
   키가 그대로 남는다. DB schema와 함께 지워져 밖에서 쓸 수 없는 값뿐이므로, 이 여정에는 실제 계정과 운영 값을 넣지 않는다.
 - 어떤 project도 이 workspace에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Nx graph로 검사한다.
