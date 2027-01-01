@@ -263,7 +263,6 @@ export function createPublicProfileTombstone(
     tombstone: {
       reason: 'DETAIL_CONTEXT_NO_LONGER_VALID',
       displayName: '상대 프로필',
-      message: '현재는 상대 프로필 상세 정보를 볼 수 없어요.',
     },
     ...overrides,
   };

@@ -113,7 +113,7 @@ export function RoomSection() {
             <p className="text-body-sm text-fg-muted break-keep">{luckStatement.lead}</p>
             <h2
               id="tabs-statement-1"
-              className="text-display-3 font-bold break-keep text-lift md:text-display-1"
+              className="max-w-full text-display-3 font-bold break-keep text-lift md:text-display-1"
             >
               <span className="block text-balance">{luckStatement.before}</span>
               <span className="block text-balance">

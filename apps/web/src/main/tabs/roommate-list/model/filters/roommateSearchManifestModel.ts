@@ -206,7 +206,7 @@ function mapKnownFields(manifest: RoommateSearchManifest): RoommateSearchManifes
       options: (field.options ?? []).map(({ code, label }) => ({
         code,
         label:
-          key === 'ageBand' && manifest.seasonReferenceYear !== undefined
+          key === 'ageBand'
             ? formatRoommateSearchAgeBandLabel(code, manifest.seasonReferenceYear)
             : (label ?? code),
       })),

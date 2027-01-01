@@ -29,7 +29,7 @@ export function ClosingSection() {
       <div className={`${container} flex flex-col items-center gap-6 py-16 text-center`}>
         <h2
           id="tabs-closing-title"
-          className="text-title-1 font-bold break-keep text-lift xl:text-display-2"
+          className="max-w-full text-title-1 font-bold break-keep text-lift xl:text-display-2"
         >
           {landingCopy.closingTitle}
         </h2>

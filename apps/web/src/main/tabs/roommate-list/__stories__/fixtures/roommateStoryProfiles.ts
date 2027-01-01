@@ -800,7 +800,6 @@ export const FULL_COMPATIBILITY_TARGET_FIXTURES: readonly FullCompatibilityTarge
 export function createPublicProfileTombstone(input: {
   id: string;
   displayName: string;
-  message: string;
 }): PublicProfileTombstone {
   return {
     id: input.id,
@@ -812,7 +811,6 @@ export function createPublicProfileTombstone(input: {
     tombstone: {
       reason: 'TARGET_NO_LONGER_DISCOVERABLE',
       displayName: input.displayName,
-      message: input.message,
     },
   };
 }
@@ -833,7 +831,6 @@ export const defaultProfiles: Readonly<Record<string, PublicProfile>> = {
   [TARGET_TOMBSTONE]: createPublicProfileTombstone({
     id: TARGET_TOMBSTONE,
     displayName: '하린',
-    message: '상대가 시즌 참여를 철회해 프로필을 볼 수 없어요.',
   }),
 };
 

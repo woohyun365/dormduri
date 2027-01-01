@@ -1680,16 +1680,15 @@ function evidenceSourceWarnings(root, subject, runnerEvidence, selectionBasisRef
   const outputs = records.map((record) =>
     record.outputPaths.map((path) => readSourceText(root, path)).join('\n'),
   );
-  // Each source is matched on its own, so the subject files never have to fit one string.
-  const unheld = new Set(
-    claims.tokens.filter((token) => !outputs.some((text) => claimHeld(text, token))),
-  );
+  // The numbers no subject path file holds, in document order. Each source is matched on its own, so the subject files
+  // never have to fit one string.
+  const open = new Set(claims.tokens);
   for (const path of subjectSourceFiles(root, subject)) {
     const text = readSourceText(root, path);
-    for (const token of [...unheld]) if (claimHeld(text, token)) unheld.delete(token);
+    for (const token of [...open]) if (claimHeld(text, token)) open.delete(token);
   }
   const warnings = [];
-  const missing = claims.tokens.filter((token) => unheld.has(token));
+  const missing = [...open].filter((token) => !outputs.some((text) => claimHeld(text, token)));
   if (missing.length)
     warnings.push(
       `evidence-claim-source-missing: numbers ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} in no runner output and no subject path file outside ${EVIDENCE_DOCS} (added lines of ${claims.documents.join(', ')}); put the output files the claims come from in the subject paths`,
@@ -1697,14 +1696,15 @@ function evidenceSourceWarnings(root, subject, runnerEvidence, selectionBasisRef
   const readPaths = [...subject.readPaths, ...records.flatMap((record) => record.outputPaths)];
   const inRead = (path) =>
     readPaths.some((p) => path === p || path.startsWith(`${p.replace(/\/+$/u, '')}/`));
+  const untraced = [];
   records.forEach((record, index) => {
-    if (!claims.tokens.some((token) => claimHeld(outputs[index], token))) return;
-    const name = `record ${index + 1} (${oneLine(recordName(record))})`;
+    // The reviewer already reads the source of a number a subject path file holds, whatever record prints it too.
+    const held = [...open].filter((token) => claimHeld(outputs[index], token));
+    if (!held.length) return;
+    const name = `record ${index + 1} (${oneLine(recordName(record))}) holds claim numbers ${held.join(', ')}`;
     const trace = recordTrace(root, record);
     if (!trace) {
-      warnings.push(
-        `evidence-source-outside-read-paths: ${name} holds claim numbers and its reads are not observed (no read trace of this record: its log and runner-read-trace.mjs trace in outputPaths, the log digest and the command bound); wrap the command with runner-read-trace.mjs`,
-      );
+      untraced.push(name);
       return;
     }
     const outside = ignoredPaths(
@@ -1729,9 +1729,13 @@ function evidenceSourceWarnings(root, subject, runnerEvidence, selectionBasisRef
     ];
     if (parts.length)
       warnings.push(
-        `evidence-source-outside-read-paths: ${name} holds claim numbers and ${parts.join('; ')}; put the files its claims come from in the subject paths`,
+        `evidence-source-outside-read-paths: ${name} and ${parts.join('; ')}; put the files its claims come from in the subject paths`,
       );
   });
+  if (untraced.length)
+    warnings.push(
+      `evidence-source-outside-read-paths: the reads of ${untraced.length} ${untraced.length === 1 ? 'record' : 'records'} are not observed: ${untraced.join('; ')} (no read trace of the record: its log and runner-read-trace.mjs trace in outputPaths, the log digest and the command bound); put the output files the numbers come from in the subject paths or wrap the command with runner-read-trace.mjs`,
+    );
   return warnings;
 }
 // The subject paths that name nothing: not in the working tree (ignored files and directories are there too), not in HEAD

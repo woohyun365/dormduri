@@ -18,7 +18,6 @@ import type {
 } from '@repo/profile-contract';
 import type { SeasonContextValue } from '@/main/contexts/SeasonContext';
 import type { UserProfile } from '@/main/model/profile';
-import { formatRoommateSearchAgeBandLabel } from '../../model/filters/roommateSearchFilterCopy';
 import { ROOMMATE_STORY_AGE_BAND_CODES } from './roommateStoryTypes';
 
 export const ISO_NOW = '2026-07-06T03:00:00.000Z';
@@ -185,15 +184,6 @@ export function resolveRoommateStorySeasonReferenceYear(
   );
 }
 
-export function createRoommateStoryAgeBandOptions(seasonContext: SeasonContextValue) {
-  const seasonReferenceYear = resolveRoommateStorySeasonReferenceYear(seasonContext);
-
-  return ROOMMATE_STORY_AGE_BAND_CODES.map((value) => ({
-    code: value,
-    label: formatRoommateSearchAgeBandLabel(value, seasonReferenceYear),
-  }));
-}
-
 export function parseRoommateStorySeasonYear(value: string): number | null {
   const match = /(\d{4})/u.exec(value);
   if (!match?.[1]) {
@@ -217,56 +207,46 @@ export function createManifest(
 
   return {
     manifestRevision: `story-${scope.toLowerCase()}-${purpose.toLowerCase()}-r1`,
+    seasonReferenceYear: resolveRoommateStorySeasonReferenceYear(seasonContext),
     scope,
     purpose,
     filters: {
       enabled: filtersEnabled,
       fields: {
-        smokingBehavior: lifestyleField(filtersEnabled, disabledReason, [
-          ['NO', '비흡연'],
-          ['E_CIG', '전자담배'],
-          ['YES', '흡연'],
-        ]),
+        smokingBehavior: lifestyleField(filtersEnabled, disabledReason, ['NO', 'E_CIG', 'YES']),
         bedtime: lifestyleField(filtersEnabled, disabledReason, [
-          ['BEFORE_22', '22시 이전'],
-          ['22_24', '22~24시'],
-          ['24_02', '24~02시'],
-          ['AFTER_02', '02시 이후'],
+          'BEFORE_22',
+          '22_24',
+          '24_02',
+          'AFTER_02',
         ]),
         wakeTime: lifestyleField(filtersEnabled, disabledReason, [
-          ['BEFORE_07', '07시 이전'],
-          ['07_08', '07~08시'],
-          ['08_09', '08~09시'],
-          ['09_10', '09~10시'],
-          ['AFTER_10', '10시 이후'],
-          ['FLEXIBLE', '유동적'],
+          'BEFORE_07',
+          '07_08',
+          '08_09',
+          '09_10',
+          'AFTER_10',
+          'FLEXIBLE',
         ]),
         noiseSensitivity: lifestyleField(filtersEnabled, disabledReason, [
-          ['SENSITIVE', '민감'],
-          ['NORMAL', '보통'],
-          ['DEEP', '둔감'],
+          'SENSITIVE',
+          'NORMAL',
+          'DEEP',
         ]),
         cleanLevel: lifestyleField(filtersEnabled, disabledReason, [
-          ['WHEN_DIRTY', '더러울 때'],
-          ['WEEKLY_1_2', '주 1~2회'],
-          ['WEEKLY_3_UP', '주 3회 이상'],
+          'WHEN_DIRTY',
+          'WEEKLY_1_2',
+          'WEEKLY_3_UP',
         ]),
         sleepHabit: lifestyleField(filtersEnabled, disabledReason, [
-          ['NONE', '없음'],
-          ['TALKING', '잠꼬대'],
-          ['SNORING', '코골이'],
-          ['GRINDING', '이갈이'],
-          ['HAS', '있음'],
+          'NONE',
+          'TALKING',
+          'SNORING',
+          'GRINDING',
+          'HAS',
         ]),
-        indoorEating: lifestyleField(filtersEnabled, disabledReason, [
-          ['RARELY', '거의 안 함'],
-          ['SNACK', '간식'],
-          ['MEAL', '식사'],
-        ]),
-        relationshipStyle: lifestyleField(filtersEnabled, disabledReason, [
-          ['CLOSE', '가까운 관계'],
-          ['CASUAL', '적당한 거리'],
-        ]),
+        indoorEating: lifestyleField(filtersEnabled, disabledReason, ['RARELY', 'SNACK', 'MEAL']),
+        relationshipStyle: lifestyleField(filtersEnabled, disabledReason, ['CLOSE', 'CASUAL']),
         college: {
           enabled: filtersEnabled,
           source: 'VIEWER_CAMPUS_ACTIVE_CATALOG',
@@ -281,42 +261,34 @@ export function createManifest(
           enabled: filtersEnabled,
           source: 'PROFILE_ENUM',
           operators: ['INCLUDE'],
-          options: [
-            { code: '1', label: '1학년' },
-            { code: '2', label: '2학년' },
-            { code: '3', label: '3학년' },
-            { code: '4+', label: '4학년 이상' },
-          ],
+          options: [{ code: '1' }, { code: '2' }, { code: '3' }, { code: '4+' }],
           ...(disabledReason ? { disabledReason } : {}),
         },
         mbtiTraits: {
           enabled: filtersEnabled,
           source: 'MBTI_TRAITS',
           options: [
-            { code: 'E', label: 'E' },
-            { code: 'I', label: 'I' },
-            { code: 'N', label: 'N' },
-            { code: 'S', label: 'S' },
-            { code: 'T', label: 'T' },
-            { code: 'F', label: 'F' },
-            { code: 'J', label: 'J' },
-            { code: 'P', label: 'P' },
+            { code: 'E' },
+            { code: 'I' },
+            { code: 'N' },
+            { code: 'S' },
+            { code: 'T' },
+            { code: 'F' },
+            { code: 'J' },
+            { code: 'P' },
           ],
           ...(disabledReason ? { disabledReason } : {}),
         },
         ageBand: {
           enabled: filtersEnabled,
           source: 'AGE_BAND',
-          options: createRoommateStoryAgeBandOptions(seasonContext),
+          options: ROOMMATE_STORY_AGE_BAND_CODES.map((code) => ({ code })),
           ...(disabledReason ? { disabledReason } : {}),
         },
         minScore: {
           enabled: filtersEnabled,
           source: 'MATCH_SCORE_PRESET',
-          options: ROOMMATE_SEARCH_MIN_SCORE_PRESETS.map((value) => ({
-            code: String(value),
-            label: `${value}점 이상`,
-          })),
+          options: ROOMMATE_SEARCH_MIN_SCORE_PRESETS.map((value) => ({ code: String(value) })),
           ...(disabledReason ? { disabledReason } : {}),
         },
       },
@@ -331,12 +303,12 @@ export function createManifest(
 export function lifestyleField(
   enabled: boolean,
   disabledReason: string | undefined,
-  options: readonly (readonly [string, string])[],
+  codes: readonly string[],
 ): RoommateSearchManifest['filters']['fields'][string] {
   return {
     enabled,
     source: 'LIFESTYLE_FIELD_OPTIONS',
-    options: options.map(([code, label]) => ({ code, label })),
+    options: codes.map((code) => ({ code })),
     ...(disabledReason ? { disabledReason } : {}),
   };
 }

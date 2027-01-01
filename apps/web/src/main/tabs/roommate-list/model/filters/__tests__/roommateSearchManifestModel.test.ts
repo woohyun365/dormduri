@@ -86,20 +86,8 @@ describe('roommateSearchManifestModel', () => {
       '20세 (2007년생), 25세 이상 (2002년생 이하)',
     ],
     ['기준 연도가 없는 시즌에는 나이만 보인다', null, '20세, 25세 이상'],
-    ['기준 연도 칸도 글도 없으면 나이만 보인다', undefined, '20세, 25세 이상'],
   ])('%s', (_name, seasonReferenceYear, valueLabel) => {
-    const response = createManifest();
-    const fields = Object.fromEntries(
-      Object.entries(response.filters.fields).map(([key, field]) => [
-        key,
-        { ...field, options: field.options?.map(({ code }) => ({ code })) },
-      ]),
-    );
-    const manifest = mapRoommateSearchManifest({
-      ...response,
-      ...(seasonReferenceYear === undefined ? {} : { seasonReferenceYear }),
-      filters: { ...response.filters, fields },
-    });
+    const manifest = mapRoommateSearchManifest(createManifest({ seasonReferenceYear }));
 
     expect(
       buildRoommateSearchActiveFilterChips(
@@ -111,6 +99,45 @@ describe('roommateSearchManifestModel', () => {
         manifest,
       ),
     ).toContainEqual({ key: 'ageBand', label: '나이대', valueLabel });
+  });
+
+  it.each([
+    [
+      2026,
+      [
+        '20세 (2007년생)',
+        '21세 (2006년생)',
+        '22세 (2005년생)',
+        '23세 (2004년생)',
+        '24세 (2003년생)',
+        '25세 이상 (2002년생 이하)',
+      ],
+    ],
+    [
+      2027,
+      [
+        '20세 (2008년생)',
+        '21세 (2007년생)',
+        '22세 (2006년생)',
+        '23세 (2005년생)',
+        '24세 (2004년생)',
+        '25세 이상 (2003년생 이하)',
+      ],
+    ],
+    [null, ['20세', '21세', '22세', '23세', '24세', '25세 이상']],
+  ])('기준 연도가 %s이면 나이대 여섯의 글은 그 해로 센 나이와 출생연도다', (year, labels) => {
+    const response = createManifest({ seasonReferenceYear: year });
+    const { ageBand, ...others } = response.filters.fields;
+    const options = ['20', '21', '22', '23', '24', '25_PLUS'].map((code) => ({ code }));
+    const manifest = mapRoommateSearchManifest({
+      ...response,
+      filters: {
+        ...response.filters,
+        fields: { ...others, ageBand: { ...ageBand, enabled: true, options } },
+      },
+    });
+
+    expect(manifest.fields.ageBand?.options.map(({ label }) => label)).toEqual(labels);
   });
 
   it('sleepHabit filter는 사용자 선택 가능한 잠버릇 없음만 유지하고 HAS는 제거한다', () => {

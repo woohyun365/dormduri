@@ -11,6 +11,7 @@ import {
   record,
   recordLoginWait,
   run,
+  sendEntrySignal,
 } from './client.js';
 import { journey, spreadStart } from './journey.js';
 
@@ -94,17 +95,23 @@ export function shared() {
   const startedAt = Date.now();
   let opened = false;
   let blocked = false;
+  let signalMs = 0;
   while (elapsed(startedAt) < run.seconds - 10) {
     const result = opened
       ? attempt(person, 'shared-login')
       : // ingress는 한 주소가 한꺼번에 여는 화면 수도 제한한다.
         get('/login', 'shared-page');
     if (result.outcome === 'ok' && opened) {
-      recordLoginWait(Date.now() - startedAt);
+      recordLoginWait(Date.now() - startedAt - signalMs);
       return record('shared-signed-in', blocked ? 'blocked' : 'ok');
     }
-    if (result.outcome === 'ok') opened = true;
-    else {
+    if (result.outcome === 'ok') {
+      opened = true;
+      // browser는 신호의 답을 기다리지 않으므로 그 시간은 로그인까지 기다린 시간에서 뺀다.
+      const sentAt = Date.now();
+      sendEntrySignal('visited');
+      signalMs = Date.now() - sentAt;
+    } else {
       blocked = true;
       sleep(Math.min(run.seconds - 10 - elapsed(startedAt), retryAfter(result) || 5));
     }

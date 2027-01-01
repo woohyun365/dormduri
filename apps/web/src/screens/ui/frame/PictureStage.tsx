@@ -30,7 +30,7 @@ export function PictureStage({
           className="absolute inset-0 size-full object-cover object-bottom"
         />
       </div>
-      <div className="flex flex-col items-center gap-2">{children}</div>
+      <div className="flex w-full flex-col items-center gap-2 *:max-w-full">{children}</div>
     </section>
   );
 }

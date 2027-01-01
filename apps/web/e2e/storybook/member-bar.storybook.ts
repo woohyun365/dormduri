@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { builtStories, type StoryEntry } from './built-stories';
 
 // The bar on top of the service's pages (fe.ds.member-bar): the logo, and each link of a member's bar, stand at one
 // place on every page, whatever the page under the bar is wide, so nothing jumps when a member moves between pages. The
@@ -11,12 +10,8 @@ const OTHER_BARS = ['Landing', 'Legal', 'Auth', 'Exception'];
 // story is a member's, with the four links.
 const WITHOUT_LINKS = ['Safety/Page/Restricted', 'Safety/Page/WithdrawalRequest'];
 
-type IndexEntry = { id: string; title: string; type: 'story' | 'docs' };
-const index = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'storybook-static/index.json'), 'utf8'),
-) as { entries: Record<string, IndexEntry> };
-const pages = new Map<string, IndexEntry>();
-for (const entry of Object.values(index.entries)) {
+const pages = new Map<string, StoryEntry>();
+for (const entry of builtStories()) {
   const [feature = '', kind] = entry.title.split('/');
   if (entry.type !== 'story' || kind !== 'Page' || OTHER_BARS.includes(feature)) continue;
   if (!pages.has(entry.title)) pages.set(entry.title, entry);

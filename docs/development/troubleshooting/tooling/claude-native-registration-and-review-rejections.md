@@ -652,7 +652,13 @@ task가 이미 시도된 상태가 이에 해당합니다. 첫 task는 이미 �
 ## 검증
 
 ```bash
-node --test scripts/ci/agents/claude/claude-native-session.test.mjs scripts/ci/agents/claude/claude-native-session-evidence.test.mjs scripts/ci/agents/claude/claude-native-task-helper.test.mjs scripts/ci/agents/claude/claude-subagent-model-routing.test.mjs scripts/ci/agents/common/cross-model-handoff-contract.test.mjs
+node --test scripts/ci/agents/claude/claude-native-session.test.mjs \
+  scripts/ci/agents/claude/claude-native-session-groups-and-models.test.mjs \
+  scripts/ci/agents/claude/claude-native-session-evidence.test.mjs \
+  scripts/ci/agents/claude/claude-native-task-helper.test.mjs \
+  scripts/ci/agents/claude/claude-native-task-helper-review-rounds.test.mjs \
+  scripts/ci/agents/claude/claude-subagent-model-routing.test.mjs \
+  scripts/ci/agents/common/cross-model-handoff-contract.test.mjs
 ```
 
 `registration names the concrete policy reason`과 `claude-native-task-helper.test.mjs`의 prepare·review·Parent-authored 테스트가
@@ -672,7 +678,7 @@ reproduction log`, `only the members of one first-round group`, `a first-round c
 `review-run`과 2회차 범위는 `review-run checks, builds, selects the role and registers`, `review-run registers nothing when a check fails`,
 `review-run records a request review refuses`, `review-run judges plan references against the baseline`,
 `a later round of a Parent subject gets its scope from review-run`, `review alone refuses a later round of a Parent subject`가,
-adapter identity 범위는 `claude-native-session.test.mjs`의 `the identity closure is the static imports of the registry and the task helper and the dispatcher`,
+adapter identity 범위는 `claude-native-session-groups-and-models.test.mjs`의 `the identity closure is the static imports of the registry and the task helper and the dispatcher`,
 `a change to the dispatcher the hooks run is identity drift at the call and at settlement`,
 `a script outside the identity closure changes without refusing the call or the settlement`가, runner log 검사는
 `scripts/ci/agents/common/runner-log-check.test.mjs`의 `an earlier whole-line exit that failed behind a final exit=0`,

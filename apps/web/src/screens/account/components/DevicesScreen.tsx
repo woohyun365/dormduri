@@ -1,7 +1,7 @@
 'use client';
 
 import type { AuthSessionDevice } from '@repo/account-contract';
-import { Monitor, Smartphone } from 'lucide-react';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
 import { useRef, type ReactNode, type Ref } from 'react';
 import { quietButton, tallQuietButton } from '@/screens/ui/controls';
 import { Bar, LoadAnnouncement, LoadFailure, Skeleton, Spot } from '@/screens/ui/feedback';
@@ -10,11 +10,19 @@ import { useFocusRequest } from '@/screens/ui/form/focus';
 import { TitleFocus, useFocusPageTitle } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { QuestionDialog } from '@/screens/ui/overlay';
-import { countOtherDevices, formatLastUsed, orderDevices, type DeviceList } from '../model/devices';
+import {
+  countOtherDevices,
+  formatLastUsed,
+  orderDevices,
+  shapeOfDevice,
+  type DeviceList,
+} from '../model/devices';
 import { devicesCopy } from '../model/devicesCopy';
 import { AccountFrame } from './AccountFrame';
 
 const row = 'flex min-h-19 items-center gap-4';
+
+const shapes = { phone: Smartphone, tablet: Tablet, computer: Monitor };
 
 /**
  * What the last logout left to say: it ended nothing (`none`, `gone`), or it failed, for the device of `id` or, without
@@ -50,8 +58,9 @@ export type DevicesScreenProps = {
   palette?: AuthPalette;
 };
 
-// The devices signed in: this device first with its mark, then the others by their latest use, each with its kind as an icon
-// and its last use in Korean time; a screen reader hears what the icon and the time say. Another device's login ends from its
+// The devices signed in: this device first with its mark, then the others by their latest use, each with its shape as an icon
+// (from the operating system in its name) and its last use in Korean time; a screen reader hears how it logged in (web or
+// app) and what the time is. Another device's login ends from its
 // own row after a question in a window (cancel, or log out in danger red: the other device has to log in again); this device ends by logging out, so
 // it has no button. Under the list, while another device is listed, every other device ends at once after the same kind of
 // question naming how many. That it ended is told over the page (done/DoneWatch.tsx). A logout that failed says so where it was
@@ -241,7 +250,7 @@ function DeviceRow({
   onAsk: () => void;
 }) {
   const copy = devicesCopy;
-  const Icon = device.clientKind === 'WEB' ? Monitor : Smartphone;
+  const Icon = shapes[shapeOfDevice(device)];
 
   return (
     <li>

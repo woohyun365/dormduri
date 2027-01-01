@@ -26,7 +26,7 @@ export function NothingHere({
       data-instead=""
       className={`flex flex-col items-center ${large ? 'gap-5' : 'gap-6'} px-6 py-12 text-center break-keep`}
     >
-      <div role={role} className="flex flex-col items-center">
+      <div role={role} className="flex w-full flex-col items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={pictures[picture].src}
@@ -38,7 +38,7 @@ export function NothingHere({
         />
         <p className={`${large ? 'pt-3' : 'pt-5'} text-title-3 font-bold`}>{title}</p>
         {description ? (
-          <p className="max-w-80 pt-2 text-body-sm text-fg-quiet">{description}</p>
+          <p className="w-full max-w-80 pt-2 text-body-sm text-fg-quiet">{description}</p>
         ) : null}
       </div>
       {action}

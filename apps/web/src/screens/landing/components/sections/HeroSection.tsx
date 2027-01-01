@@ -31,7 +31,7 @@ export function HeroSection() {
       >
         <h1
           id="tabs-hero-title"
-          className="text-display-3 font-bold break-keep text-lift md:text-display-1"
+          className="max-w-full text-display-3 font-bold break-keep text-lift md:text-display-1"
         >
           {/* Each line rises out of its own clipping box on load; the text keeps full opacity. The
               box clips only during the rise, so the glow on 생활패턴 is not cut into a box. */}

@@ -171,12 +171,12 @@ describe('season participation shared contract', () => {
       draftWritable: false,
     });
     expect(
-      seasonParticipationContract.previousSeasonProfileResponseSchema.parse({
+      seasonParticipationContract.previousSeasonProfileResponseSchema.safeParse({
         detailState: 'EMPTY',
         reason: 'NO_PREVIOUS_SEASON_PROFILE',
         message: '직전 시즌 프로필이 없어요.',
-      }),
-    ).toMatchObject({ detailState: 'EMPTY' });
+      }).success,
+    ).toBe(false);
     expect(
       seasonParticipationContract.previousSeasonProfileResponseSchema.parse({
         detailState: 'EMPTY',

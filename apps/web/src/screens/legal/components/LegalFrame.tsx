@@ -14,7 +14,10 @@ export function LegalFrame({
   children: ReactNode;
 }) {
   return (
-    <div data-palette="light" className={`bg-layer-default font-auth text-fg-neutral ${className}`}>
+    <div
+      data-palette="light"
+      className={`phone-fit wrap-break-word bg-layer-default font-auth text-fg-neutral ${className}`}
+    >
       {children}
     </div>
   );

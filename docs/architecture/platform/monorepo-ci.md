@@ -98,13 +98,13 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   맡김). PR은 비교 base(merge-base) commit의 `dev` push run이 올린 index artifact(`evidence-selector-index-<sha>`)를 행의 job
   token(governance job의 `actions: read`, `GH_TOKEN`은 이 행만)으로 받아, 읽기 trace가 닫혔고 base에서 exit 0이며 바뀐 경로가
   R1~R3(바뀐 test, 바뀐 경로 읽기(복사한 디렉터리 아래 경로 포함),
-  바로 아래 항목이 새로 생기거나 사라진 디렉터리 나열)로 닿지 않는 test만 뺀다. 새로 생긴 항목은 head에서 그 아래 파일이 모두 이번에
-  더해진 것이고, 사라진 항목은 head에서 그 아래 파일이 없는 것이다. 재귀로 나열한 디렉터리와 재귀 표시가 없는 index의 나열은 그 아래
-  어디든 경로가 더해지거나 빠지면 닿은 것으로 본다. `node_modules/` 아래를 읽은 test는 `pnpm-lock.yaml`·
-  `pnpm-workspace.yaml`·어느 위치의 `package.json`이 바뀐 PR에서 돈다. Index를 받지 못하거나, 행의 Node.js 판이 index와 다르거나,
+  바로 아래 항목이 새로 생기거나 사라진 디렉터리 나열, 새로 생기거나 사라진 디렉터리의 존재 확인)로 닿지 않는 test만 뺀다. 새로 생긴
+  항목이나 디렉터리는 head에서 그 아래 파일이 모두 이번에 더해진 것이고, 사라진 것은 head에서 그 아래 파일이 없는 것이다. 재귀로
+  나열한 디렉터리와 재귀 표시가 없는 index의 나열은 그 아래 어디든 경로가 더해지거나 빠지면 닿은 것으로 본다. `node_modules/` 아래를
+  읽은 test는 `pnpm-lock.yaml`·`pnpm-workspace.yaml`·어느 위치의 `package.json`이 바뀐 PR에서 돈다. Index를 받지 못하거나, 행의 Node.js 판이 index와 다르거나,
   선택 장치 경로(선택기·trace와 그 import, suite 실행기, CI plan·행 실행기와 그 import, agent target, `nx.json`, 이 workflow,
-  `.github/actions/**`, root `package.json`)가 바뀌면 suite 전체를 돈다. 뺀 test와 이유는 행 step summary에 적는다. 이 제외는 base
-  index의 닫힌 trace에 근거한 관측 닫힘이라 merge 전 전체 실행을 두지 않는다.
+  `.github/actions/**`, root `package.json`)가 바뀌면 suite 전체를 돈다. 어느 쪽이든 test 파일을 `dev` push처럼 4개씩 돌린다. 뺀 test와
+  이유는 행 step summary에 적는다. 이 제외는 base index의 닫힌 trace에 근거한 관측 닫힘이라 merge 전 전체 실행을 두지 않는다.
 - `dev` push의 agent workflow 행은 설치한 뒤 policy test 전체(두 suite)를 test 파일마다 읽기 trace 아래 4개씩 돌려 그 commit의
   index를 만들어 artifact로 올리고(보존 30일, 같은 run의 재실행은 덮어씀), agent workflow test가 하나라도 실패하면 행 실패다.
   Trace 아래 실패한 repository policy test는 summary에만 적고 이 행을 실패시키지 않는다(그 suite 행이 trace 없이 돌아 판정). 같은 행은 push 범위(`before`..`after`)에 PR 하위 선택을 `before` commit index로 적용해 실패한 agent workflow test
@@ -311,8 +311,7 @@ Hosted runner에서는 같은 job의 worker 2가 CPU와 PostgreSQL resource를 �
 your test cases, into shards."), 세 shard는 CI shard job log의 파일별 시간 중앙값 표
 (`apps/api/test/setup/integration-shard-durations.json`)로 가장 긴 파일부터 합이 작은 shard에 나눈다(`sequence.sequencer`,
 파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 shard log가 그 이름을 한 줄로 알린다. 표에만 남은
-지운 spec은 sequencer test가 거부한다. 2027-01-01 inventory 93 files / 975 tests는 29 files / 271 tests, 31 files / 342 tests, 33 files /
-362 tests로 정확히 합쳐진다.
+지운 spec은 sequencer test가 거부한다. 세 shard는 모든 spec을 빠짐과 겹침 없이 나눈다.
 E2E/stress는 integration shard에 포함하지 않고 `api` 행에서 돌며, `CI summary`가 세 shard 행과 `api` 행이 든 db profile job 결과를
 fail-closed로 판정한다.
 
@@ -364,7 +363,7 @@ Rollout budget:
 | ------------------- | -------: |
 | Web-only            |  5m 이하 |
 | API-only            |  5m 이하 |
-| Shared/root fan-out |  8m 이하 |
+| Shared/root fan-out | 16m 이하 |
 | Docs-only           |  3m 이하 |
 | Agent workflow      |  8m 이하 |
 
@@ -401,8 +400,9 @@ run 가운데 문서만 바꾼 run을 뺀 것이고, 분류되지 않은 경로 
 넣지 않는다. 16 run의 중앙값은 wall 288s·분 올림 합 12분이다. 문서만 바꾼 4 run을 더한 product 영역 없는 PR 20 run(p95 376s·14분)의
 중앙값(265s·11.5분)은 옛 job 그래프(classify, Repository policy gate, Agent workflow gate)의 같은 모양 표본 셋 중앙값(279s·14분)보다
 짧다. 그 전 선(wall 6m, 분 올림 합 13분)은 새 job 그래프 표본 3 run의 최댓값이었고, 옛 선(wall 4m, 분 올림 합 7분)은 옛 job 그래프의
-agent-only 표본 14개 p95였으며 그 wall은 첫 job 시작부터 마지막 job 끝까지였다. Agent workflow 행 자체의 길이는 이 선이 아니라 agent
-test를 나누는 별도 후속 작업이 줄인다.
+agent-only 표본 14개 p95였으며 그 wall은 첫 job 시작부터 마지막 job 끝까지였다. Agent workflow 행 자체의 길이는 이 선이 아니라 긴
+agent test 파일을 둘씩 나누고 PR에서도 파일을 4개씩 돌려 줄인다. 전후 실측은
+[CI change classification evidence](../../evidence/ci/ci-change-classification-evidence.md) §6에 있다.
 
 Docs-only wall(3m)과 Docs/config/tooling 분(6분)은 바꾼 경로가 모두 `docs/`인 PR 표본 4 run(wall 125~141s, 분 올림 합 모두
 6분)의 최댓값을 분 단위로 올린 값이다. 새 job 그래프에서는 문서만 바꾼 PR도 plan, governance 세 행, Lifecycle gate, CI summary의

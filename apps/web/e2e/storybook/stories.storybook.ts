@@ -1,26 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { builtStories } from './built-stories';
 
 // New screen layer and token sample stories in the Storybook static build. The existing stories
 // are not checked here.
 const CHECKED_IMPORT_PATHS = ['./src/screens/', './src/styles/tokens/'];
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-type IndexEntry = {
-  id: string;
-  title: string;
-  name: string;
-  importPath: string;
-  type: 'story' | 'docs';
-  tags?: string[];
-};
-
-const index = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'storybook-static/index.json'), 'utf8'),
-) as { entries: Record<string, IndexEntry> };
-const stories = Object.values(index.entries).filter(
+const stories = builtStories().filter(
   (entry) =>
     entry.type === 'story' &&
     CHECKED_IMPORT_PATHS.some((prefix) => entry.importPath.startsWith(prefix)),

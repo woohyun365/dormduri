@@ -196,6 +196,7 @@ export function invalidReasons({
   burstEmptied,
   unpreparedRatio,
   rejectedLoginRatio,
+  entrySignalsLeftOut,
   rehearsal,
 }) {
   const zero = (value) => value === 0;
@@ -219,6 +220,7 @@ export function invalidReasons({
       known(rejectedLoginRatio) && rejectedLoginRatio <= REJECTED_LOGIN_RATIO,
       '맞는 비밀번호의 로그인이 1% 넘게 거부됨(계정이 없거나 잠김)',
     ],
+    [zero(entrySignalsLeftOut), '방문 신호를 세지 않았거나 그 수를 읽지 못함'],
     [rehearsal === false, '배선 확인이라 판정하지 않음'],
   ]
     .filter(([holds]) => !holds)

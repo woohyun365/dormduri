@@ -19,6 +19,7 @@ function createRoommateManifestResponse() {
     },
     manifest: {
       manifestRevision: 'manifest-rev-1',
+      seasonReferenceYear: 2026,
       scope: 'SAME_BUILDING_ONLY',
       purpose: 'ACTIONABLE_DETAIL_DISCOVERY',
       filters: {
@@ -33,7 +34,7 @@ function createRoommateManifestResponse() {
           minScore: {
             enabled: true,
             source: 'MATCH_SCORE_PRESET',
-            options: [{ code: '80', label: '80점 이상' }],
+            options: [{ code: '80' }],
           },
         },
       },

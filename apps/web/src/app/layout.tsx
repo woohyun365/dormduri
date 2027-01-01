@@ -1,25 +1,15 @@
 import type { Metadata } from 'next';
 import { createRootMetadata } from './metadata';
-import { Geist, Geist_Mono } from 'next/font/google';
 import { Toaster } from 'sonner';
 import { ConnectionWatch } from '@/connection/ConnectionWatch';
 import { DoneWatch } from '@/done/DoneWatch';
 import { NotificationFeedProvider } from '@/notifications/NotificationFeedProvider';
 import { EntryWatch } from '@/observability/entry/EntryWatch';
 import { WebVitalsReporter } from '@/observability/web-vitals/WebVitalsReporter';
-import { fontVariablesClassName } from '@/styles/fonts';
+import { fontVariablesClassName, preloadLatinFont } from '@/styles/fonts';
+import { geistVariablesClassName } from '@/styles/geistFonts';
 import './globals.css';
 import '../styles/knu.css';
-
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
 
 export const metadata: Metadata = createRootMetadata();
 
@@ -28,10 +18,11 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  preloadLatinFont();
   return (
     // The attribute has Next.js open a page at its top at once, past the smooth scroll of globals.css.
     <html lang="ko" data-scroll-behavior="smooth" className={fontVariablesClassName}>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className={`${geistVariablesClassName} antialiased`}>
         <NotificationFeedProvider>{children}</NotificationFeedProvider>
         <ConnectionWatch />
         <DoneWatch />

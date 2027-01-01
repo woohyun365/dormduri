@@ -12,13 +12,12 @@ describe('PreviousSeasonProfileDetailContent', () => {
       <PreviousSeasonProfileDetailContent
         state={{
           status: 'success',
-          data: { detailState: 'EMPTY', reason, message: 'API가 보낸 글' },
+          data: { detailState: 'EMPTY', reason },
           error: null,
         }}
       />,
     );
 
     expect(screen.getByText(words)).toBeInTheDocument();
-    expect(screen.queryByText('API가 보낸 글')).not.toBeInTheDocument();
   });
 });

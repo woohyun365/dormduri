@@ -228,18 +228,13 @@ export const RESPONSE_TEXT_FIELDS = {
     verifyResetCodeTransportResponseSchema: ['error', 'fieldErrors.*'],
     verifySignupCodeTransportResponseSchema: ['error', 'fieldErrors.*'],
   },
-  // The Web reads the reason or the code instead. The fields leave once no released Web or API needs them.
-  'read by a released Web, or sent by a released API, alone': {
-    previousSeasonProfileEmptySchema: ['message'],
-    publicProfileTombstoneSchema: ['tombstone.message'],
+  // The API sends neither: the Web writes a notice by its code, and a closed filter has never come with a reason.
+  'optional, and not sent': {
     roommateSearchAvailabilityNoticeSchema: ['message'],
-  },
-  // The API has never sent a reason for a closed filter.
-  'never sent': {
     roommateSearchFilterFieldManifestSchema: ['disabledReason'],
   },
-  // A college keeps the catalog's name here; the Web names every other option by its code.
-  'a college name, and until the reference year is sent an age': {
+  // The catalog's name of a college. The Web names every other option by its code.
+  'a college name': {
     roommateSearchFilterOptionSchema: ['label'],
   },
 } as const satisfies Record<string, Readonly<Record<string, readonly string[]>>>;

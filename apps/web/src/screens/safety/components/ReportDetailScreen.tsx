@@ -87,21 +87,23 @@ function PartsReading() {
   const copy = reportDetailCopy;
   return (
     <div className="flex flex-col gap-6">
-      <Skeleton className="flex pb-2 large-text:flex-col large-text:gap-4">
-        {stageOrder.map((stage) => (
-          <div key={stage} className="flex min-w-0 flex-1 flex-col gap-2.5">
-            <Spot className="size-3" />
-            <span className="flex flex-col">
-              <span className="text-body">
-                <Bar className="w-16" />
+      <div className="@container">
+        <Skeleton className="flex pb-2 cramped:flex-col cramped:gap-4">
+          {stageOrder.map((stage) => (
+            <div key={stage} className="flex min-w-0 flex-1 flex-col gap-2.5">
+              <Spot className="size-3" />
+              <span className="flex flex-col">
+                <span className="text-body">
+                  <Bar className="w-16" />
+                </span>
+                <span className="text-body-sm">
+                  <Bar className="w-14" />
+                </span>
               </span>
-              <span className="text-body-sm">
-                <Bar className="w-14" />
-              </span>
-            </span>
-          </div>
-        ))}
-      </Skeleton>
+            </div>
+          ))}
+        </Skeleton>
+      </div>
       <RecordPart>
         {/* Blank with its facts: a result, which only the read knows of, comes over it and would push the name down. */}
         <Skeleton className="text-title-3">
@@ -164,9 +166,9 @@ function Stages({ report }: { report: ReportDetail }) {
     (stage, index) => report.stages[stage] !== null || index > stageOrder.indexOf(report.stage),
   );
   return (
-    <section className="pb-2">
+    <section className="@container pb-2">
       <h2 className="sr-only">{copy.stages}</h2>
-      <ol className="flex large-text:flex-col large-text:gap-4">
+      <ol className="flex cramped:flex-col cramped:gap-4">
         {steps.map((stage, index) => {
           const at = report.stages[stage];
           const now = stage === report.stage;
@@ -187,7 +189,7 @@ function Stages({ report }: { report: ReportDetail }) {
                 />
                 {next ? (
                   <span
-                    className={`h-0.5 flex-1 large-text:hidden ${
+                    className={`h-0.5 flex-1 cramped:hidden ${
                       report.stages[next] !== null ? 'bg-brand-solid' : 'bg-stroke-subtle'
                     }`}
                   />

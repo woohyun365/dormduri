@@ -18,7 +18,7 @@ export const options = {
       executor: 'shared-iterations',
       vus: run.users,
       iterations: run.accounts,
-      // 발송기가 초당 약 3.5통이라 8분 안팎이다.
+      // 메일 발송이 밀려도 끝까지 만들 만큼 넉넉히 둔다.
       maxDuration: '20m',
     },
   },

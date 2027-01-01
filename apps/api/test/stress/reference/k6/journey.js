@@ -1,9 +1,14 @@
-// 정상 섞음 한 반복. 가입 code 요청 → 확인 → 가입 → 로그인 → session 갱신 → 계정 화면과 기기 목록. 여러 script가 함께 쓴다.
+// 정상 섞음 한 반복. 화면을 연 방문 신호 → 가입 code 요청 → 확인 → 가입 → 로그인 → session 갱신 → 계정 화면과 기기 목록. 여러 script가 함께 쓴다.
 import exec from 'k6/execution';
 import http from 'k6/http';
 import { sleep } from 'k6';
 
-import { CODE_CHECK_GAP_SECONDS, JOURNEY_SECONDS, loginFailurePlan } from '../stages.js';
+import {
+  CODE_CHECK_GAP_SECONDS,
+  JOURNEY_SECONDS,
+  JOURNEY_SIGNALS,
+  loginFailurePlan,
+} from '../stages.js';
 import {
   ORIGIN,
   dropAccessCookie,
@@ -15,10 +20,12 @@ import {
   post,
   requestCode,
   run,
+  sendEntrySignal,
   signUp,
   wrongPassword,
 } from './client.js';
 
+const [visited, signupOpened, emailVerified] = JOURNEY_SIGNALS;
 const pause = () => sleep(3 + Math.random() * 7);
 let lastCodeCheck = 0;
 let signedIn = null;
@@ -56,11 +63,16 @@ export function journey() {
 }
 
 function walk(person, plan) {
-  get('/login', 'login-page');
+  // 신호는 열린 화면이 보낸다.
+  if (get('/login', 'login-page').outcome === 'ok') {
+    sendEntrySignal(visited);
+    sendEntrySignal(signupOpened);
+  }
   const code = requestCode('/api/auth/send-signup-code', person.email, 'send-code');
   if (!code) return;
   pause();
   if (checkCode(person.email, code, 'check-code').outcome !== 'ok') return;
+  sendEntrySignal(emailVerified);
   pause();
   if (signUp(person, 'signup', 'legal-bundle').outcome !== 'ok') return;
   pause();
@@ -77,6 +89,8 @@ function walk(person, plan) {
 /** 기준 5의 비교 구간. 처음에 한 번 로그인한 뒤에는 비밀번호 hash를 부르지 않는 인증 요청만 같은 속도로 보낸다. */
 export function journeyWithoutHash() {
   const startedAt = Date.now();
+  // 정상 섞음과 같은 수의 방문 신호를 로그인하기 전의 빈 cookie로 보낸다.
+  for (const action of JOURNEY_SIGNALS) sendEntrySignal(action);
   if (!signedIn) {
     if (logIn(poolMember(exec.vu.idInTest - 1), 'prepare-login').outcome !== 'ok')
       return finish(startedAt);
