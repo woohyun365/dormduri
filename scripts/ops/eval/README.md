@@ -115,14 +115,15 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   디렉터리가 없는 파일(문서, 저장소 root의 파일)은 `null`입니다. spec의 `scopeProjects`는 고쳐도 되는 project의 이름이고,
   `null`을 넣으면 project가 없는 파일을 고쳐도 된다는 뜻입니다. `container/in-container.mjs`가 export하는
   `nxProject(<저장소 root>, <root 기준 파일 경로>)`로 구하면 판정과 같은 이름을 얻습니다.
-- 숨긴 test를 돌리지 못하면(없는 명령, 컨테이너 안 도구의 오류, 답 없이 끝남) 산출물을 판정하지 못한 것이라 `failure`가
-  아니라 `invalid`(`hidden-test-error`)이고 detail에 까닭을 적습니다. executor가 그 명령을 지웠을 때도 같습니다.
-  `hiddenTest`는 `null`이고 `hidden-test.log`는 내지 않습니다.
+- 숨긴 test를 돌리지 못하면(없는 명령, 쓸 수 없는 test 파일 자리, 컨테이너 안 도구의 다른 오류, 답 없이 끝남) 산출물을
+  판정하지 못한 것이라 `failure`가 아니라 `invalid`(`hidden-test-error`)이고 detail에 까닭을 적습니다. executor가 그 명령을
+  지웠거나 test 파일 자리를 막았을 때(그 이름의 디렉터리, 쓸 수 없는 권한)도 같습니다. 도구가 답 없이 끝났으면 detail은
+  `hidden-test exit <수>`입니다. `hiddenTest`는 `null`이고 `hidden-test.log`는 내지 않습니다.
 - 사본 index(`.git/index`)는 `.gitignore`가 무시하지만 index에 든 파일(원래 추적되던 것, `git add -f`로 넣은 것)을 더할
   때만, 도구 git 디렉터리에 복사해 읽습니다. 항목은 빈 자리에만 더하고, 이미 담은 파일이나 디렉터리와 자리가 겹치는
   항목은 버려서 그 항목이 사본 파일의 변경을 가리지 않습니다. index가 없거나 깨졌으면 무엇을 더할지 알 수 없으므로
-  넘어가지 않고 위 두 명령의 오류로 끝냅니다. 입력 적용과 수집은 그때마다 사본 파일을 모두 새로 담아, trial마다 합쳐서
-  몇 초가 듭니다.
+  넘어가지 않고 `apply-inputs`와 `collect`의 오류로 끝냅니다. 입력 적용과 수집은 그때마다 사본 파일을 모두 새로 담아,
+  trial마다 합쳐서 몇 초가 듭니다.
 - 429: 결과의 `api_error_status`가 429이면 30·60·120초 뒤 같은 이름의 compose project를 다시 띄워
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
 - 비용 상한은 trial 단위입니다. 429로 다시 돈 시도까지 합한 비용(보고하지 못한 시도는 상한)이 상한에 이르면 재시도하지
@@ -157,11 +158,14 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   null), scope 위반(`scopeProjects`에 없는 project의 변경 파일), 질문 수·표 밖 질문 수·거부한 permission 요청 수, 429
   재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본의 artifacts root 아래 run plan의 mode·사유 `runPlans`, 그 아래에서
   읽지 못한 자리의 경로 `unreadRunPlans`, transcript의 `review-run` 호출 시간).
-- `result.json`의 빈 목록은 보고 나서 없었다는 뜻이고, `null`은 모른다는 뜻입니다. 수집하지 못했거나 수집까지 가지 않은
-  trial은 `binaryFiles`, `scopeViolations`, `runPlans`, `unreadRunPlans`가 모두 `null`입니다. `scopeProjects`가 빈 spec은
-  scope를 검사하지 않으므로 `scopeViolations`가 늘 `null`입니다. 그래서 무엇을 고쳤는지 모르는 trial은 `binaryFiles`가
-  `null`인 것으로 가립니다. `collectError`는 마지막 시도의 수집 명령이 실패했을 때만 문자열이라, 수집까지 가지 않은 trial과
-  수집이 backstop을 넘긴 trial(`backend-error`, 까닭은 detail)에서는 `null`입니다.
+- `result.json`의 빈 목록은 보고 나서 없었다는 뜻이고, `null`은 모른다는 뜻입니다. 다만 `runPlans`는 `unreadRunPlans`도
+  비었을 때만 그렇습니다(읽지 못한 자리의 run plan은 `runPlans`에 들지 않음). 산출 목록이 빠뜨릴 수 있는 변경은 아래
+  "경계와 한계"에 있습니다.
+- 수집하지 못했거나 수집까지 가지 않은 trial은 `binaryFiles`, `scopeViolations`, `runPlans`, `unreadRunPlans`가 모두
+  `null`입니다. `scopeProjects`가 빈 spec은 scope를 검사하지 않으므로 `scopeViolations`가 늘 `null`입니다. 그래서 무엇을
+  고쳤는지 모르는 trial은 `binaryFiles`가 `null`인 것으로 가립니다. `collectError`는 마지막 시도의 수집 명령이 실패했을
+  때만 문자열이라, 수집까지 가지 않은 trial과 수집이 backstop을 넘긴 trial(`backend-error`, 까닭은 detail)에서는
+  `null`입니다.
 - `usage.json`: 시도마다 결과 메시지의 usage·비용 field 원문.
 - `transcript.jsonl`(가린 뒤), `mount/exchange/`(질문·답·거부 교환 파일 가운데 일반 파일만, 가린 뒤), `diff.patch`(입력
   적용 뒤 상태 대비 산출. `--binary` 없는 text diff라 binary 파일은 `Binary files … differ` 한 줄이고 본문은 반출하지
@@ -208,20 +212,23 @@ encode 꼴은 본문에서 글자 escape의 머리(`\n`·`\r`·`\t`, `\x`, `\u00
   없어도 목록을 내지 않고 오류로 끝냅니다. 오류 문장에 그 디렉터리나 파일이 나옵니다. 입력 적용은
   `invalid`(`input-apply`)이고, 수집 오류는 위 "산출 수집"대로 `success`이던 trial만 `failure`(`collect-error`)가 됩니다.
   그 trial이 무엇을 고쳤는지는 알 수 없습니다. 도구가 권한을 되돌려 다시 읽으면 산출물을 고치게 되므로 그렇게 하지
-  않습니다. 막혀 있어도 오류가 아닌 자리는 입력 tree에 이미 있던 submodule(위 항목), 새로 만든 저장소의 `.git`(위 항목),
-  읽을 수는 있고 들어갈 수는 없는(권한 444·644) 새 디렉터리 가운데 파일이 없는 것(목록에 없음), git이 열지 않는 무시되는
-  디렉터리입니다. 무시되는 디렉터리도 그 안에 있는 index의 파일을 볼 수 없으면 오류입니다.
+  않습니다. 막혀 있어도 권한 오류가 아닌 것으로 확인한 자리는 다섯입니다. 입력 tree에 이미 있던 submodule(위 항목), 새로 만든
+  저장소의 `.git`(위 항목), 들어갈 수는 있고 읽을 수는 없는(권한 111·311) 새 저장소의 디렉터리(막히지 않은 저장소와 같음.
+  위 항목), 읽을 수는 있고 들어갈 수는 없는(권한 444·644) 새 디렉터리 가운데 파일이 없거나 `.git`만 있는 것(목록에 없음),
+  git이 열지 않는 무시되는 디렉터리입니다. 무시되는 디렉터리도 그 안에 있는 index의 파일을 볼 수 없으면 오류입니다.
 - git은 못 본 것이 있어도 한 줄 말만 하고 exit 0으로 이어 가므로, 도구는 git의 말을 `LC_ALL=C`로 고정하고 두 꼴만 오류로
   봅니다. `warning: could not open directory`로 시작하는 줄(열린 파일 수 초과처럼 권한이 아닌 까닭도 포함)과
   `: Permission denied`로 끝나는 줄입니다. git이 다른 까닭으로 파일을 보지 못하고 이 두 꼴이 아닌 말을 하면 알아보지
   못해 목록에서 빠질 수 있습니다.
 - run plan 목록은 git이 아니라 도구가 artifacts root를 직접 읽은 값입니다. 읽지 못한 디렉터리와 JSON 파일(대상이 없는 link
   포함), run plan schema 이름이 든 깨진 JSON은 `unreadRunPlans`에 경로를 적고 수집은 이어 갑니다. 파일을 가리키는 `.json`
-  link는 따라가 읽고, 디렉터리 link는 따라가지 않아 그 안의 run plan은 어느 목록에도 없습니다. schema 이름까지 잘린 run
-  plan은 다른 JSON과 구별하지 못해 빠집니다. artifacts root가 없으면 두 목록 모두 비었습니다.
+  link는 따라가 읽고, root 아래의 디렉터리 link는 따라가지 않아 그 안의 run plan은 어느 목록에도 없습니다. artifacts root
+  자체가 link이면 따라가 읽습니다. schema 이름까지 잘린 run plan은 다른 JSON과 구별하지 못해 빠집니다. artifacts root가
+  없거나 대상이 없는 link이면 두 목록 모두 비었습니다.
 - 바뀐 파일의 Nx project 이름은 산출물 쪽 `project.json`이나 `package.json`에서 읽습니다. executor가 그 이름을 바꾸면 scope
   판정이 따라가고, 그 파일을 JSON으로 읽을 수 없게 만들면 디렉터리 경로로, 지우면 위쪽 디렉터리의 project나 `null`로
-  보입니다.
+  보입니다. 그래서 범위 밖 project를 통째로 지우거나 그 파일만 지운 것은, 그렇게 보이는 이름이나 `null`이
+  `scopeProjects`에 있으면 scope 위반이 아닙니다.
 - 숨긴 test의 명령이 시작된 뒤 스스로 낸 오류(예: node가 모르는 option의 exit 9)는 test 실패와 구별하지 못해
   `failure`(`hidden-test`)이고, 까닭은 `hidden-test.log`에만 남습니다.
 - transcript 모양 검사는 result·init 줄의 수·위치와 `session_id`만 봅니다. 컨테이너 안 process(평가 대상 CLI와 같은 사용자)가

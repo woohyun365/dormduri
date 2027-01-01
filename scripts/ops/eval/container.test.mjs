@@ -1412,6 +1412,20 @@ test('collect names a run plan that is cut short or whose link leads nowhere', a
     });
 });
 
+test('collect reads the run plans of a root that is a link, and none when it leads nowhere', async (t) => {
+  for (const [name, target, read] of [
+    ['to a directory', 'moved', [PLAN_A, PLAN_B]],
+    ['to nothing', 'gone', []],
+  ])
+    await t.test(name, (t) => {
+      const trial = planTrial(t, ({ root, repo }) => {
+        renameSync(join(repo, '.artifacts'), join(root, 'moved'));
+        symlinkSync(join(root, target), join(repo, '.artifacts'));
+      });
+      assert.deepEqual(plansOf(trial), { read, unread: [] });
+    });
+});
+
 test('collect reads a run plan through its link', (t) => {
   const trial = planTrial(t, ({ root, repo, write }) => {
     write('elsewhere/plan.json', RUN_PLAN);
@@ -1634,6 +1648,55 @@ test('hidden-test reports the exit and log of a test within its cap and ends wha
   assert.ok(await ended(pidFile), 'a process the hidden test left kept running');
 });
 
+// What an executor may leave where the hidden test goes.
+const hiddenTarget = async (repo, target) => {
+  const { exitCode, stdout } = await inContainer('hidden-test', ['--repo', repo], {
+    stdin: JSON.stringify({
+      ...{ target, contentBase64: encoded(''), seconds: 60 },
+      command: [process.execPath, target],
+    }),
+  });
+  return { exitCode, value: JSON.parse(stdout) };
+};
+test('hidden-test says where and why the test file cannot be written', async (t) => {
+  for (const [name, target, leave, code] of [
+    ['a directory of its name', 'check.cjs', (path) => mkdirSync(path), 'EISDIR'],
+    [
+      'a file for its directory',
+      'a/check.cjs',
+      (path) => writeFileSync(dirname(path), ''),
+      'EEXIST',
+    ],
+    [
+      'a file above its directory',
+      'a/b/check.cjs',
+      (path) => writeFileSync(dirname(dirname(path)), ''),
+      'ENOTDIR',
+    ],
+  ])
+    await t.test(name, async (t) => {
+      const { repo } = repository(t);
+      leave(join(repo, target));
+      assert.deepEqual(await hiddenTarget(repo, target), {
+        exitCode: 2,
+        value: { error: `the hidden test cannot be written at ${target} (${code})` },
+      });
+    });
+});
+
+test('hidden-test says that permissions keep the test file out', UNREADABLE, async (t) => {
+  const { repo } = repository(t);
+  const directory = join(repo, 'closed');
+  mkdirSync(directory);
+  const closed = await withMode(directory, 0o555, () => hiddenTarget(repo, 'closed/check.cjs'));
+  assert.deepEqual(closed, {
+    exitCode: 2,
+    value: { error: 'the hidden test cannot be written at closed/check.cjs (EACCES)' },
+  });
+  const open = await hiddenTarget(repo, 'closed/check.cjs');
+  assert.deepEqual([open.exitCode, open.value.exitCode, open.value.error], [0, 0, null]);
+});
+
 test('hidden-test tells a command that did not start from one that a signal or an exit ended', async (t) => {
   const { repo } = repository(t);
   const answer = async (...command) => {
@@ -1649,6 +1712,8 @@ test('hidden-test tells a command that did not start from one that a signal or a
     ...ended,
     error: 'spawn no-such-command ENOENT',
   });
+  // Node throws this error at the call and reports the one above as an event.
+  assert.deepEqual(await answer('./x.cjs/check'), { ...ended, error: 'spawn ENOTDIR' });
   assert.deepEqual(await answer('sh', '-c', 'echo started; kill -TERM $$'), {
     ...ended,
     signal: 'SIGTERM',

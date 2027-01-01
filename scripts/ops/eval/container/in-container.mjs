@@ -88,8 +88,22 @@ const run = (command, args, options) =>
 // the status null and the reason in `error`; one that a signal ended has the status null and that signal.
 export function runCapped(command, args, { seconds, cwd, env, stdio }) {
   return new Promise((resolvePromise) => {
-    const child = spawn(command, args, { cwd, env, stdio, detached: true });
     const output = { stdout: [], stderr: [] };
+    let child;
+    try {
+      child = spawn(command, args, { cwd, env, stdio, detached: true });
+    } catch (error) {
+      // Node reports some of these errors (ENOENT, EACCES) as an event below and throws the others here.
+      resolvePromise({
+        status: null,
+        signal: null,
+        error: error.message,
+        timedOut: false,
+        stdout: Buffer.alloc(0),
+        stderr: Buffer.alloc(0),
+      });
+      return;
+    }
     child.stdout?.on('data', (chunk) => output.stdout.push(chunk));
     child.stderr?.on('data', (chunk) => output.stderr.push(chunk));
     const signalGroup = (signal) => {
@@ -354,8 +368,8 @@ export function nxProject(repo, file) {
 }
 
 // The run plans below the root, and the places there that could not be read: a directory, a JSON file, or a broken JSON
-// file that holds the name of the run plan schema. A link to a file is read as that file; a link to a directory is not
-// followed. A root that does not exist holds no run plan.
+// file that holds the name of the run plan schema. A link to a file is read as that file; below the root, a link to a
+// directory is not followed. A root that does not exist, or is a link to nothing, holds no run plan.
 function runPlans(repo, root) {
   const plans = [];
   const unread = [];
@@ -462,8 +476,13 @@ async function hiddenTest({ repo }, stdin, env) {
     throw new InputError('command must be a list');
   capSeconds(seconds);
   const path = insideCopy(repo, target);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, Buffer.from(contentBase64, 'base64'));
+  const content = Buffer.from(contentBase64, 'base64');
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+  } catch (error) {
+    throw new InputError(`the hidden test cannot be written at ${target} (${error.code})`);
+  }
   const result = await runCapped(command[0], command.slice(1), {
     seconds,
     cwd: repo,

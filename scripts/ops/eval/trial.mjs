@@ -102,7 +102,7 @@ const spans = (text) => {
 };
 
 // The result of a trial that nothing was observed of. A list is null until the files were collected: an empty one says
-// that there was nothing.
+// that there was nothing (the run plans: only when no place was left unread).
 function emptyResult(status, reason, detail, durationMs) {
   return {
     schemaVersion: 1,
