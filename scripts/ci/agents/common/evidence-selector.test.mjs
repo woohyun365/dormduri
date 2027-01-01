@@ -3044,6 +3044,94 @@ test('a listing is reached when a name right under it comes or goes, a recursive
     );
 });
 
+// A directory that comes or goes (R18-1): dir asked only whether lib/deep is there, file the same of one file, copied
+// copied the directory, listed listed its parent and listed-file tried to list a path that is a file.
+const EXISTS_INDEX = {
+  't/copied.test.mjs': { reads: { 'lib/deep': ['copy'] }, recursiveLists: [], closed: true },
+  't/dir.test.mjs': { reads: { 'lib/deep': ['exists'] }, recursiveLists: [], closed: true },
+  't/file.test.mjs': { reads: { 'lib/deep/x.mjs': ['exists'] }, recursiveLists: [], closed: true },
+  't/listed-file.test.mjs': {
+    reads: { 'lib/deep/x.mjs': ['list'] },
+    recursiveLists: [],
+    closed: true,
+  },
+  't/listed.test.mjs': { reads: { lib: ['list'] }, recursiveLists: [], closed: true },
+};
+const DIRECTORY_MOVES = {
+  't/copied.test.mjs': ['R2'],
+  't/dir.test.mjs': ['R3'],
+  't/file.test.mjs': ['R2'],
+  't/listed.test.mjs': ['R3'],
+};
+const DIRECTORY_STAYS = { 't/copied.test.mjs': ['R2'], 't/file.test.mjs': ['R2'] };
+// Each case: its name, the changes, the files the change leaves as they were and the rules of each test it takes.
+const EXISTS_CASES = [
+  [
+    'a directory that goes while its parent stays',
+    { D: ['lib/deep/x.mjs'] },
+    ['lib/y.mjs'],
+    DIRECTORY_MOVES,
+  ],
+  ['a directory that comes', { A: ['lib/deep/x.mjs'] }, ['lib/y.mjs'], DIRECTORY_MOVES],
+  [
+    'a directory that goes with a file further down',
+    { D: ['lib/deep/sub/z.mjs'] },
+    ['lib/y.mjs'],
+    { 't/copied.test.mjs': ['R2'], 't/dir.test.mjs': ['R3'], 't/listed.test.mjs': ['R3'] },
+  ],
+  [
+    'a directory that loses one of its files',
+    { D: ['lib/deep/x.mjs'] },
+    ['lib/deep/z.mjs'],
+    DIRECTORY_STAYS,
+  ],
+  [
+    'a directory that gains one more file',
+    { A: ['lib/deep/x.mjs'] },
+    ['lib/deep/z.mjs'],
+    DIRECTORY_STAYS,
+  ],
+  ['a modified file', { M: ['lib/deep/x.mjs'] }, ['lib/y.mjs'], DIRECTORY_STAYS],
+];
+
+test('a test that asked only whether a directory is there is taken when the directory comes or goes (R18-1)', async () => {
+  const { ciSelection, selectTests } = await load();
+  const heads = Object.keys(EXISTS_INDEX);
+  const taken = ({ tests }) => Object.fromEntries(tests.map(({ test, rules }) => [test, rules]));
+  const entries = Object.fromEntries(
+    Object.entries(EXISTS_INDEX).map(([test, entry]) => [test, { ...entry, exit: 0 }]),
+  );
+  const device = { files: [], prefixes: [] };
+  const answers = {};
+  const ci = {};
+  for (const [name, by, kept] of EXISTS_CASES) {
+    const changes = Object.entries(by).flatMap(([status, paths]) =>
+      paths.map((path) => ({ status, path })),
+    );
+    const headPaths = [...kept, ...(by.A ?? []), ...(by.M ?? [])];
+    answers[name] = taken(selectTests(EXISTS_INDEX, changes, heads, { headPaths }));
+    ci[name] = ciSelection({ entries, changes, suiteTests: heads, device, headPaths }).run;
+  }
+  const expected = Object.fromEntries(EXISTS_CASES.map(([name, , , rules]) => [name, rules]));
+  assert.deepEqual(answers, expected, 'R18-1: the rules of each test');
+  assert.deepEqual(
+    ci,
+    Object.fromEntries(Object.entries(expected).map(([name, rules]) => [name, Object.keys(rules)])),
+    'R18-1: the CI selection follows the same rule',
+  );
+  const gone = [{ status: 'D', path: 'lib/deep/x.mjs' }];
+  // The question whether the directory is there reads no file of it: the path stays a gap candidate.
+  const dir = { 't/dir.test.mjs': EXISTS_INDEX['t/dir.test.mjs'] };
+  assert.deepEqual(selectTests(dir, gone, Object.keys(dir), { headPaths: ['lib/y.mjs'] }).unread, [
+    'lib/deep/x.mjs',
+  ]);
+  // Without the head's files nobody knows whether the directory went: the answer from before.
+  assert.deepEqual(taken(selectTests(EXISTS_INDEX, gone, heads)), {
+    ...DIRECTORY_STAYS,
+    't/listed.test.mjs': ['R3'],
+  });
+});
+
 test('the index keeps which listings were recursive when the trace says so (R15-4)', async () => {
   const { indexEntry } = await load();
   const trace = {

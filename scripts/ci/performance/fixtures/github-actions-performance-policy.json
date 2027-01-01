@@ -26,7 +26,7 @@
     "allowanceDriftRequiresOwnerReview": false
   },
   "advisoryBudgets": {
-    "full": { "wallP95Seconds": 480, "roundedBilledMinutesP95": 156 },
+    "full": { "wallP95Seconds": 960, "roundedBilledMinutesP95": 156 },
     "api-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": null },
     "web-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": null },
     "infra-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": null },

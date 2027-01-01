@@ -77,7 +77,8 @@ review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인�
 등록이 끝나면 선택기 그림자 기록 `.artifacts/tools/evidence-selector/shadow/<reviewId>.json`을 씁니다
 ([`evidence-selector.mjs`](../../../../scripts/agents/common/evidence-selector.mjs)). `--basis` commit의 test 읽기 index로 고른 test(R1
 바뀐 test, R2 index 읽기가 바뀐 경로를 가짐, R3 바로 아래 항목이 새로 생기거나 사라진 디렉터리를 나열함(재귀로
-나열했거나 index에 재귀 표시가 없으면 더하거나 지운 경로의 모든 조상 디렉터리), R4 trace가 닫히지 않았거나 base에서 exit 0이 아닌 test는 그 읽기와 상위 두 단계 디렉터리가 같은 변경, trace가 없는 test는 모든 변경. Trace는 저장소 root 나열을 기록하지
+나열했거나 index에 재귀 표시가 없으면 더하거나 지운 경로의 모든 조상 디렉터리) 또는 새로 생기거나 사라진 디렉터리의 존재만 확인함,
+R4 trace가 닫히지 않았거나 base에서 exit 0이 아닌 test는 그 읽기와 상위 두 단계 디렉터리가 같은 변경, trace가 없는 test는 모든 변경. Trace는 저장소 root 나열을 기록하지
 않으므로 최상위에 더한 경로는 index가 읽지 않는 경로로 남음), index가 읽지 않는 바뀐 경로, 4개씩 돌린 추정 시간과 local 상한 8분
 대조, 이번 회차 record log의 실패 test(요약의 출력당 50개 목록이 아니라 전체) 가운데 선택 밖인 것(놓침)이 듭니다. Index가 없거나 그
 commit의 것이 아니면(agent 표면을 바꾸지 않아 index를 받지 않은 PR 포함) 선택은 전체이고 confidence가 낮으며 합격 셈 대상이
@@ -235,8 +236,9 @@ readiness 리뷰는 이 필드를 쓰지 않습니다. Subject의 `request`·`ac
 글자·`_`·`#`·`.`가 붙은 수, 16진 낱말, 날짜, 점이 둘 이상인 run), 연도(19xx·20xx)와 `n.n` 절 번호(뒤에 `년`·`절`이 오거나 글자도 `%`도
 오지 않을 때, `§` 뒤 `n.n`). 그 밖의 글자나 `%`가 뒤에 오면 연도·`n.n` 모양도 측정값(`2026건`, `1.5배`, `12.5MB`)이고, 뒤에 아무 글자도
 없는 맨 소수(`0.98`)는 `n.n` 절 번호로 읽혀 빠집니다.
-`evidence-source-outside-read-paths`는 그 token을 출력에 가진 record의 읽기 trace(`runner-read-trace.mjs`)가 read path 밖 ignored
-파일을 읽었거나, 그 record의 trace가 없거나, node가 아닌 spawn·`unobserved` 호출이 있을 때 나옵니다.
+`evidence-source-outside-read-paths`는 그 token 가운데 `docs/evidence/**` 밖 subject `paths` 파일 어디에도 없는 것만 봅니다. 그런 token을
+출력에 가진 record의 읽기 trace(`runner-read-trace.mjs`)가 read path 밖 ignored 파일을 읽었거나, trace가 없거나, node가 아닌
+spawn·`unobserved` 호출이 있을 때 나옵니다. 경고는 그 token을 적고, trace가 없는 record를 모두 한 줄로 묶습니다.
 
 이어 쓴 record가 있는 회차는 `<reviewId>.carry.json`(이어 쓴 record의 이름·exit·요약·출력과 출력 digest, 이번 회차 header, 확인 기록 경로)을
 남기고 prompt 기록이 그 digest를 결속합니다. 그 reviewer 정산은 결과를 쓰기 전에 runner의 확인 기록

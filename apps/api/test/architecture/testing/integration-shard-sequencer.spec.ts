@@ -155,17 +155,23 @@ describe('API integration shard sequencer', () => {
       'test/integration/new/third.integration.spec.ts',
     ];
     const files = [...fixtureFiles, ...unlisted];
+    // The line that names the missing specs is what the next test checks; printed here it would name specs that do not
+    // exist in the CI log.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const shards = await shardPaths(
+        (index) => new IntegrationShardSequencer(context(index, 2), fixtureDurations),
+        files,
+        2,
+      );
+      const hashed = await shardPaths((index) => new BaseSequencer(context(index, 2)), unlisted, 2);
 
-    const shards = await shardPaths(
-      (index) => new IntegrationShardSequencer(context(index, 2), fixtureDurations),
-      files,
-      2,
-    );
-    const hashed = await shardPaths((index) => new BaseSequencer(context(index, 2)), unlisted, 2);
-
-    expectEachFileOnce(shards, files);
-    for (const [index, shard] of shards.entries()) {
-      expect(shard.filter((path) => unlisted.includes(path))).toEqual(hashed[index]);
+      expectEachFileOnce(shards, files);
+      for (const [index, shard] of shards.entries()) {
+        expect(shard.filter((path) => unlisted.includes(path))).toEqual(hashed[index]);
+      }
+    } finally {
+      warn.mockRestore();
     }
   });
 

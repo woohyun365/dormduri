@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // The Nx project graph and project-level affected. The CI plan (ci-plan.mjs) selects rows by task-level affected
-// (task-affected.mjs); project-level affected stays for the lockfile rule of the cross-app e2e row, branch readiness and
-// the Dockerfile workspace check.
+// (task-affected.mjs); project-level affected stays for the lockfile rule of the cross-app e2e rows, branch readiness
+// and the Dockerfile workspace check.
 
 // One Nx run per call: no daemon, no Nx Cloud, no terminal UI.
 export const NX_ENV = Object.freeze({ NX_DAEMON: 'false', NX_NO_CLOUD: 'true', NX_TUI: 'false' });
