@@ -16,9 +16,9 @@ const atEnd = (talk: HTMLElement, last: HTMLElement | null) => {
   return bottom > 0 && bottom <= window.innerHeight + NEAR_END;
 };
 
-/** Whether the last message is in sight from the top of what scrolls in the frame, wherever it stands now. */
-const inSightFromTop = (talk: HTMLElement, last: HTMLElement) =>
-  last.getBoundingClientRect().bottom - talk.getBoundingClientRect().top + talk.scrollTop <=
+/** Whether a part of the talk is in sight from the top of what scrolls in the frame, wherever it stands now. */
+const inSightFromTop = (talk: HTMLElement, part: Element) =>
+  part.getBoundingClientRect().bottom - talk.getBoundingClientRect().top + talk.scrollTop <=
   talk.clientHeight;
 
 // Where a talk stands (fe.state.talk-opens-last). It opens at its last message, as a chat does: once per talk, when its
@@ -82,8 +82,12 @@ export function useTalkPlace({
         // A message longer than what shows of the talk is read from its start.
         const long = last.offsetHeight > (inside ? box.clientHeight : window.innerHeight);
         if (came && long) toStart(last);
-        // With only the space under it left to scroll, as when the fonts came and made the lines fewer, the top shows more.
-        else if (inside) box.scrollTop = inSightFromTop(box, last) ? 0 : box.scrollHeight;
+        // With only the space under the talk left to scroll, as when the fonts came and made the lines fewer, the top shows
+        // more. What may stand under the last message (a button and why it did not work) is not such space.
+        else if (inside)
+          box.scrollTop = inSightFromTop(box, content.lastElementChild ?? last)
+            ? 0
+            : box.scrollHeight;
         // Around a box being written in the page was moved already (drawAroundBox).
         else if (came && !writing) last.scrollIntoView({ block: 'nearest', behavior: 'instant' });
       }

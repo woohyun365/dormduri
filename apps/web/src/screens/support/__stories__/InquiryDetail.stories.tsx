@@ -138,8 +138,8 @@ const takingBack = (state: WithdrawalCancelState, palette: 'dark' | 'light' = 'l
     restricted: { logout: 'idle', onLogout: fn() },
     palette,
   }) as const;
-// The story keeps the window's state, as the controller would, until the request runs.
-function TakingBackFlow(args: InquiryInPageProps) {
+// The story keeps the window's state, as the controller would, until the request runs or is refused.
+function TakingBackFlow({ refused = false, ...args }: InquiryInPageProps & { refused?: boolean }) {
   const [state, setState] = useState<WithdrawalCancelState>('idle');
   return (
     <InquiryInPage
@@ -148,7 +148,7 @@ function TakingBackFlow(args: InquiryInPageProps) {
         state,
         onAsk: () => setState('asking'),
         onDismiss: () => setState('idle'),
-        onConfirm: () => setState('pending'),
+        onConfirm: () => setState(refused ? 'failed' : 'pending'),
       }}
     />
   );
@@ -173,6 +173,11 @@ export const WithdrawalExecuted: Story = {
 export const WithdrawalCancelFailed: Story = {
   name: '탈퇴 요청 철회 · 하지 못함',
   args: takingBack('failed'),
+};
+export const WithdrawalCancelRefused: Story = {
+  name: '탈퇴 요청 철회 · 확인을 누르면 하지 못함',
+  args: takingBack('idle'),
+  render: (args) => <TakingBackFlow {...args} refused />,
 };
 export const WithdrawalTakenBack: Story = {
   name: '철회한 탈퇴 요청',
