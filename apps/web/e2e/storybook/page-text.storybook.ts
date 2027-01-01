@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { badgeFit, lostWords, pageOverflow } from './large-text-measures';
+import { badgeFit, lostWords, pageOverflow, pageStories, pastScreen } from './large-text-measures';
 
 // The page's own text at 200% while the browser's setting stays: rem doubles, and a media query in rem does not see it, so
 // `large-text` does not hold the bar. The bar measures the text it is set in (service-bar in utilities.css) and the
@@ -62,3 +62,40 @@ for (const viewport of SCREENS) {
     });
   });
 }
+
+const PHONES = SCREENS.filter(({ width }) => width < 400);
+
+test.describe('every page', () => {
+  // One project measures it: the phone, whose scrollbar takes no room of the screen on any system.
+  test.skip(({ isMobile }) => !isMobile, 'measured in mobile-chromium');
+  // Where the words stand is the same at every density, and this one is the quickest to draw.
+  test.use({ deviceScaleFactor: 1 });
+
+  for (const [title, stories] of pageStories) {
+    test(`${title} keeps every word within a phone with its own text at 200%`, async ({ page }) => {
+      // Every state of the page, each at both widths.
+      test.slow();
+      // Enlarged before the page is drawn: Chromium goes on with the old size in a container query until the next resize.
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = '200%';
+        });
+      });
+      for (const { id } of stories) {
+        await page.setViewportSize(PHONES[0]!);
+        await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+        await expect(page.locator('#storybook-root > *').first()).toBeAttached();
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+        });
+        expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+          '32px',
+        );
+        for (const viewport of PHONES) {
+          await page.setViewportSize(viewport);
+          expect(await pastScreen(page), `${id} at ${viewport.width}px`).toEqual([]);
+        }
+      }
+    });
+  }
+});

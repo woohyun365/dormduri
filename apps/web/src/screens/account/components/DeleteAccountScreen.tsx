@@ -278,7 +278,7 @@ function DeleteConfirmDialog({
         disabled={submitting}
       />
       {asksNote ? (
-        <div ref={noteRef} className="pt-1 pb-2">
+        <div ref={noteRef} className="scroll-mb-4 pt-1 pb-2">
           <TextAreaField
             short
             labelHidden

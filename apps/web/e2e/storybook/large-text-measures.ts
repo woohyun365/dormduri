@@ -1,4 +1,18 @@
 import type { Page } from '@playwright/test';
+import { builtStories, type StoryEntry } from './built-stories';
+
+const isPage = ({ type, title, importPath }: StoryEntry) =>
+  type === 'story' && importPath.startsWith('./src/screens/') && title.split('/')[1] === 'Page';
+// A story of the same state in another palette has the same words at the same places.
+const state = ({ id }: StoryEntry) => id.replace(/-(?:dark|light|auto)$/u, '');
+
+/** Every page of the service by its name, with one story of each state: a new page is measured without a line in a test. */
+export const pageStories = Map.groupBy(
+  Map.groupBy(builtStories().filter(isPage), state)
+    .values()
+    .map(([first]) => first!),
+  ({ title }) => title,
+);
 
 /** The words and icons drawn past the right side, where the frame clips them, and the words drawn over others. */
 export const lostWords = (page: Page) =>
@@ -52,3 +66,53 @@ export const badgeFit = (page: Page) =>
       );
     }),
   );
+
+/**
+ * What a reader of the page cannot get to without scrolling the whole screen to the side: how far the page or the window over
+ * it goes past the screen, and the words past either side of it. Words in a part that scrolls to the side by itself (a wide
+ * table), or that ends in an ellipsis where it has to, are left out.
+ */
+export const pastScreen = (page: Page) =>
+  page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const found: string[] = [];
+    for (const layer of [
+      document.documentElement,
+      ...document.querySelectorAll<HTMLElement>('dialog[open]'),
+    ]) {
+      const over = layer.scrollWidth - layer.clientWidth;
+      if (over > 0) found.push(`${layer.tagName.toLowerCase()} is ${over}px too wide`);
+    }
+    const leftOut = (holder: Element) => {
+      for (let box: Element | null = holder; box; box = box.parentElement) {
+        if (box === document.body || box.tagName === 'DIALOG') return false;
+        // Said to a screen reader only, on this width or on all.
+        if (box instanceof HTMLElement && box.offsetWidth <= 1) return true;
+        if (getComputedStyle(box).textOverflow === 'ellipsis') return true;
+        if (
+          /auto|scroll/u.test(getComputedStyle(box).overflowX) &&
+          box.scrollWidth > box.clientWidth
+        )
+          return true;
+      }
+      return false;
+    };
+    const words = document.createTreeWalker(
+      document.querySelector('#storybook-root')!,
+      NodeFilter.SHOW_TEXT,
+    );
+    while (words.nextNode()) {
+      const text = words.currentNode as Text;
+      const holder = text.parentElement!;
+      if (!text.data.trim() || !holder.checkVisibility({ opacityProperty: true })) continue;
+      // A picture of a screen, drawn to scale, is read by its name.
+      if (holder.closest('[role="img"]') || leftOut(holder)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      for (const line of range.getClientRects()) {
+        if (line.width >= 1 && (line.right > width + 0.5 || line.left < -0.5))
+          found.push(text.data);
+      }
+    }
+    return found;
+  });

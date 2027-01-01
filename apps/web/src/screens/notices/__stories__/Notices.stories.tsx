@@ -137,10 +137,10 @@ function SpeedDemo(args: Parameters<typeof NoticesScreen>[0]) {
     <>
       <div className="flex flex-wrap gap-2 bg-layer-basement p-3 text-fg-neutral">
         {speeds.map((item) => (
-          <span key={item.name} className="flex gap-1">
+          <span key={item.name} className="flex flex-wrap gap-1">
             <button
               type="button"
-              className={secondaryButton}
+              className={`${secondaryButton} max-w-full`}
               onClick={() => {
                 setSpeed(item);
                 setOpened((count) => count + 1);
@@ -148,7 +148,11 @@ function SpeedDemo(args: Parameters<typeof NoticesScreen>[0]) {
             >
               {item.name} · 새로 열기
             </button>
-            <button type="button" className={secondaryButton} onClick={() => setSpeed(item)}>
+            <button
+              type="button"
+              className={`${secondaryButton} max-w-full`}
+              onClick={() => setSpeed(item)}
+            >
               {item.name} · 종류만 바꾸기
             </button>
           </span>

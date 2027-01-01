@@ -233,5 +233,6 @@ props로 넘깁니다.
   [`e2e/storybook/auth-first-screen.storybook.ts`](../../../e2e/storybook/auth-first-screen.storybook.ts)(390×664와 360×640에서 고지까지 첫 화면에
   들어옴, 폭 320에서 옆으로 넘치지 않음, 고대비 색에서도 고른 것이 구분됨),
   [`e2e/storybook/large-text.storybook.ts`](../../../e2e/storybook/large-text.storybook.ts)(browser 글자 설정 200%에서 글과 아이콘이 잘리거나 겹치지
-  않음), [`e2e/storybook/page-text.storybook.ts`](../../../e2e/storybook/page-text.storybook.ts)(page의 글자만 200%로 키웠을 때의 막대와 이메일 찾기 결과). 인증 화면을 더하면 두 목록에 story를 더합니다.
+  않음), [`e2e/storybook/page-text.storybook.ts`](../../../e2e/storybook/page-text.storybook.ts)(page의 글자만 200%로 키웠을 때의 막대와 이메일 찾기 결과). 옆으로 넘치지 않는 것은 두 파일이
+  모든 화면에서 봅니다([큰 글자](../README.md#큰-글자)). 글끼리 겹치는 것도 볼 인증 화면을 더하면 첫 파일의 목록에 story를 더합니다.
 - Storybook: `Auth/Page/<화면>`(재동의는 `Auth/Page/Reconsent`), `Auth/Components/Frames`(골격 H·A, dark·light).

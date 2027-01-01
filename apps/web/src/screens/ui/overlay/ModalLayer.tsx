@@ -21,6 +21,7 @@ export function ModalLayer({
   dismissOnOutside = false,
   initialFocusRef,
   fillsPhone = false,
+  narrowEdge = false,
   children,
 }: {
   role?: 'dialog' | 'alertdialog';
@@ -33,6 +34,8 @@ export function ModalLayer({
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** Takes the whole screen under md: no room is left above for a press outside. */
   fillsPhone?: boolean;
+  /** Leaves only a narrow edge of the screen over and under a window that holds more than a question. */
+  narrowEdge?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -76,7 +79,7 @@ export function ModalLayer({
       onClick={(event) => {
         if (dismissOnOutside && event.target === event.currentTarget) onDismiss();
       }}
-      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 text-fg-neutral ${fillsPhone ? 'md:p-gutter' : 'px-gutter-safe py-12 short:py-4 on-side:py-4 short:on-side:py-2'}`}
+      className={`@container fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 text-fg-neutral ${fillsPhone ? 'md:p-gutter' : `px-gutter-safe ${narrowEdge ? 'py-4' : 'py-12'} short:py-4 on-side:py-4 short:on-side:py-2`}`}
     >
       {children}
     </dialog>

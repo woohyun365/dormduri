@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { badgeFit, lostWords, pageOverflow } from './large-text-measures';
+import { badgeFit, lostWords, pageOverflow, pageStories, pastScreen } from './large-text-measures';
 
 // Phones with the browser's text at 200%: the words grow and the bar, the bands and the window over the screen keep the
 // spacing, icons and buttons of 100% (data-spacing="steady"), so nothing is pushed out of the screen.
@@ -182,5 +182,62 @@ test('a title keeps to its column beside a scrollbar', async ({ page }) => {
     const title = page.locator('#storybook-root h1');
     await expect(title).toBeVisible();
     expect(await title.evaluate((box) => box.scrollWidth - box.clientWidth), id).toBe(0);
+  }
+});
+
+test.describe('every page', () => {
+  // One project measures it: the phone, whose scrollbar takes no room of the screen on any system.
+  test.skip(({ isMobile }) => !isMobile, 'measured in mobile-chromium');
+  // Where the words stand is the same at every density, and this one is the quickest to draw.
+  test.use({ deviceScaleFactor: 1 });
+
+  for (const [title, stories] of pageStories) {
+    test(`${title} keeps every word within a phone with the browser's text at 200%`, async ({
+      page,
+    }) => {
+      // Every state of the page, each at both widths.
+      test.slow();
+      for (const { id } of stories) {
+        await page.setViewportSize(PHONES[0]!);
+        await openStory(page, id);
+        for (const viewport of PHONES) {
+          await page.setViewportSize(viewport);
+          expect(await pastScreen(page), `${id} at ${viewport.width}px`).toEqual([]);
+        }
+      }
+    });
+  }
+});
+
+// The largest words grow no further than a word of seven letters fits in a line (phone-fit in utilities.css).
+test('the title of a page breaks no word in its middle', async ({ page, isMobile }) => {
+  // The scrollbar of a computer takes 15px of these 320 on some systems.
+  test.skip(!isMobile, 'measured in mobile-chromium');
+  await page.setViewportSize(PHONES[0]!);
+  for (const id of [
+    'safety-page-restricted--suspended',
+    'account-page-delete--done',
+    'legal-page--privacy-version-not-found',
+    'landing-page--default',
+  ]) {
+    await openStory(page, id);
+    const title = page.locator('#storybook-root h1');
+    await expect(title).toBeVisible();
+    const broken = await title.evaluate((heading) => {
+      const found: string[] = [];
+      const words = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+      while (words.nextNode()) {
+        for (const { 0: word, index } of (words.currentNode as Text).data.matchAll(/\S+/gu)) {
+          const range = document.createRange();
+          range.setStart(words.currentNode, index);
+          range.setEnd(words.currentNode, index + word.length);
+          if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) {
+            found.push(word);
+          }
+        }
+      }
+      return found;
+    });
+    expect(broken, id).toEqual([]);
   }
 });

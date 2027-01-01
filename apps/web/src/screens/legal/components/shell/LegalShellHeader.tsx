@@ -37,7 +37,7 @@ export function LegalShellHeader({
         <span aria-hidden="true" className="basis-full sm:hidden" />
         <nav
           aria-label={legalScreenCopy.documentNavLabel}
-          className="flex gap-1 sm:flex-1 sm:justify-end"
+          className="flex flex-wrap gap-x-1 break-keep sm:flex-1 sm:justify-end"
         >
           {documentOrder.map((kind) => {
             const isCurrent = kind === current;

@@ -35,7 +35,7 @@ export function LandingFrame({
         ref={rootRef}
         data-palette="dark"
         data-at-top=""
-        className={`relative isolate bg-layer-basement font-body text-fg-neutral ${className}`}
+        className={`phone-fit wrap-break-word relative isolate bg-layer-basement font-body text-fg-neutral ${className}`}
       >
         {children}
       </div>

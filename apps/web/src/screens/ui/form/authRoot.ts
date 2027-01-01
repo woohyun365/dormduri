@@ -2,7 +2,8 @@
 // color scheme (data-palette="auto"), native controls (select, scrollbar) follow it too, and the text is the auth font
 // (font-auth, loaded by the layouts of their routes through styles/authFont.ts). The frames put it on
 // their root; a story passes 'dark' or 'light' to show one palette whatever the OS asks. Every text below inherits
-// the Korean wrapping: no break inside a word, and no last line of one short word (a title sets text-balance).
+// the Korean wrapping: no break inside a word unless it is longer than its line, and no last line of one short word (a title
+// sets text-balance). On a phone whose text is enlarged the words get the room (phone-fit in utilities.css).
 export type AuthPalette = 'auto' | 'dark' | 'light';
 
 const colorScheme: Record<AuthPalette, string> = {
@@ -22,7 +23,7 @@ const grounds: Record<PageGround, string> = {
 export function authRootProps(palette: AuthPalette = 'auto', ground: PageGround = 'basement') {
   return {
     'data-palette': palette,
-    className: `${colorScheme[palette]} ${grounds[ground]} font-auth break-keep text-fg-neutral text-pretty`,
+    className: `${colorScheme[palette]} ${grounds[ground]} phone-fit font-auth break-keep wrap-break-word text-fg-neutral text-pretty`,
   } as const;
 }
 
@@ -32,6 +33,6 @@ export function authRootProps(palette: AuthPalette = 'auto', ground: PageGround 
 export function paletteRootProps(palette: AuthPalette = 'auto', ground: PageGround = 'basement') {
   return {
     'data-palette': palette,
-    className: `${colorScheme[palette]} ${grounds[ground]} font-body break-keep text-fg-neutral text-pretty`,
+    className: `${colorScheme[palette]} ${grounds[ground]} phone-fit font-body break-keep wrap-break-word text-fg-neutral text-pretty`,
   } as const;
 }
