@@ -199,31 +199,38 @@ test('the field under the last choice opens in view, clear of the faded ends', a
   expect(box.y + box.height).toBeLessThanOrEqual(bottom - below);
 });
 
-test('the line being written stands clear of the faded end', async ({ page }) => {
-  await page.setViewportSize({ width: 393, height: 659 });
-  const question = await openQuestion(page, 'account-page-delete--note-choosing');
-  await question.getByText('그 밖의 이유', { exact: true }).click();
-  const field = question.getByRole('textbox');
-  await field.click();
-  // More lines than the field shows, each a new one under the last.
-  for (let line = 1; line <= 8; line += 1) {
-    if (line > 1) await page.keyboard.press('Enter');
-    await page.keyboard.type('가나다');
-    await expect
-      .poll(async () => {
-        const end = await field.evaluate((area: HTMLTextAreaElement) => {
-          const { paddingTop, lineHeight } = getComputedStyle(area);
-          const written = area.value.split('\n').length * parseFloat(lineHeight);
-          return (
-            area.getBoundingClientRect().top + parseFloat(paddingTop) + written - area.scrollTop
-          );
-        });
-        const { below, bottom } = await fades(question);
-        return end <= bottom - below + 1.5;
-      })
-      .toBe(true);
-  }
-});
+for (const viewport of [
+  { width: 393, height: 659 },
+  { width: 667, height: 331 },
+]) {
+  test(`the line being written stands clear of the faded end at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const question = await openQuestion(page, 'account-page-delete--note-choosing');
+    await question.getByText('그 밖의 이유', { exact: true }).click();
+    const field = question.getByRole('textbox');
+    await field.click();
+    // More lines than the field shows, each a new one under the last.
+    for (let line = 1; line <= 8; line += 1) {
+      if (line > 1) await page.keyboard.press('Enter');
+      await page.keyboard.type('가나다');
+      await expect
+        .poll(async () => {
+          const end = await field.evaluate((area: HTMLTextAreaElement) => {
+            const { paddingTop, lineHeight } = getComputedStyle(area);
+            const written = area.value.split('\n').length * parseFloat(lineHeight);
+            return (
+              area.getBoundingClientRect().top + parseFloat(paddingTop) + written - area.scrollTop
+            );
+          });
+          const { below, bottom } = await fades(question);
+          return end <= bottom - below + 1.5;
+        })
+        .toBe(true);
+    }
+  });
+}
 
 test('the choice the keyboard moves to stands clear of the faded ends', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 553 });
