@@ -1,3 +1,4 @@
+import { hideSupportTicketsResponseSchema } from '@repo/shared/support';
 import type { NextRequest } from 'next/server';
 import { forwardBffRequest } from '@/app/api/_bff/forward';
 
@@ -9,5 +10,6 @@ export async function POST(request: NextRequest) {
     path: '/api/support/tickets/hide',
     authenticated: true,
     bodyMode: 'json',
+    responseSchema: hideSupportTicketsResponseSchema,
   });
 }

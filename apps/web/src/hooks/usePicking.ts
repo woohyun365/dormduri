@@ -3,8 +3,11 @@
 import { useState } from 'react';
 import type { Picking } from '@/screens/ui/list';
 
-/** What became of a delete: done, not done, or refused so that the member is on the way to another page. */
-export type Removal = 'done' | 'failed' | 'leaving';
+/**
+ * What became of a delete: done, not done because the service said no or was not reached, or refused so that the member is on
+ * the way to another page.
+ */
+export type Removal = 'done' | 'refused' | 'unreached' | 'leaving';
 
 // Picking rows of a list to delete them (screens/ui/list/Picking.tsx). `listed` is what the list shows now: a row that left
 // it is not picked any more, and a list without rows ends the picking. What could not be deleted stays picked.
@@ -34,7 +37,7 @@ export function usePicking(
     setState('running');
     const removal = await remove(ids);
     if (removal === 'leaving') return;
-    if (removal === 'failed') return setState('failed');
+    if (removal !== 'done') return setState(removal);
     choose(null);
     setRemovals((count) => count + 1);
   }

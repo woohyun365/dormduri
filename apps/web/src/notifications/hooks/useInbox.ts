@@ -124,7 +124,7 @@ export function useInbox(
     feed?.refreshCount();
     void all.refresh();
     void unread.refresh();
-    if (removed.length < ids.length) return 'failed';
+    if (removed.length < ids.length) return refusal ? 'refused' : 'unreached';
     sayDone(pickCopy.removed(removed.length, '개'));
     return 'done';
   }

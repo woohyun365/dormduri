@@ -235,7 +235,11 @@ export const PickingAsks: Story = {
 };
 export const PickingFailed: Story = {
   name: '지우기 · 지우지 못함',
-  args: { ...ofKinds, picking: picking(firstTwo, 'failed') },
+  args: { ...ofKinds, picking: picking(firstTwo, 'unreached') },
+};
+export const PickedAllRead: Story = {
+  name: '지우기 · 읽은 것을 모두 지움(더 있음)',
+  args: { all: paged([]), unread: list([]), picking: picking(null) },
 };
 
 // The flows: the story keeps the state the controller would, and a wait stands for the service's answer.
@@ -294,6 +298,7 @@ function InboxFlow(args: Parameters<typeof NotificationsScreen>[0]) {
         markAll={markAll}
         announcement={announcement}
         picking={picks}
+        tab={tab}
         onTab={setTab}
         onRead={(id) =>
           setValue((current) =>

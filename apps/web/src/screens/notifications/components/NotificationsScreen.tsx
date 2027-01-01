@@ -54,6 +54,7 @@ export function NotificationsScreen({
   announcement,
   onMarkAll,
   onRead,
+  tab,
   onTab,
   picking,
   palette = 'auto',
@@ -69,14 +70,18 @@ export function NotificationsScreen({
   onMarkAll?: () => void;
   /** An unread row was opened or pressed. */
   onRead?: (id: string) => void;
+  /** The open tab. Without it the tabs keep it themselves. */
+  tab?: InboxTab;
   onTab?: (tab: InboxTab) => void;
   /** Deleting rows of the open tab. */
   picking?: Picking;
   palette?: AuthPalette;
 }) {
   const reading = { readFailed, onRead, picking };
-  const rows = all.read.status === 'ready' ? all.read.value.rows : [];
-  const listed = rows.length > 0;
+  const rows = rowsOf(all);
+  // Rows the service has more of are not gone when those read so far were deleted.
+  const listed = all.read.status === 'ready' && hasRows(all.read.value);
+  const picks = picking && rowsOf(tab === 'unread' ? unread : all).length > 0 ? picking : undefined;
   const phase = phaseOf(all.read);
   const anyUnread = unreadCount === null ? rows.some((row) => row.unread) : unreadCount > 0;
   return (
@@ -97,7 +102,7 @@ export function NotificationsScreen({
                 look={titleButton}
               />
             )}
-            {picking ? <PickButtons {...picking} /> : null}
+            {picks ? <PickButtons {...picks} /> : null}
           </div>
         ) : (
           // The button's height from the start, so the title does not move when it comes.
@@ -134,6 +139,7 @@ export function NotificationsScreen({
           {markAll === 'failed' ? <MarkAllFailed /> : null}
           <Tabs
             label={notificationCopy.tabsName}
+            selected={tab}
             onSelect={(id) => onTab?.(id === 'unread' ? 'unread' : 'all')}
             items={[
               {
@@ -168,6 +174,9 @@ export function NotificationsScreen({
   );
 }
 
+const rowsOf = ({ read }: InboxList) => (read.status === 'ready' ? read.value.rows : []);
+const hasRows = ({ rows, hasMore }: NotificationPage) => rows.length > 0 || hasMore;
+
 function ListPanel({
   list,
   silent,
@@ -184,7 +193,7 @@ function ListPanel({
       >
         <WaitingMark />
       </LoadStatus>
-      {read.status !== 'ready' ? null : read.value.rows.length === 0 ? (
+      {read.status !== 'ready' ? null : !hasRows(read.value) ? (
         <EmptyState picture="bell" title={notificationCopy.emptyUnread.title} />
       ) : (
         <Pages page={read.value} more={more} onMore={onMore} {...reading} />

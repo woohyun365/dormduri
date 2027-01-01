@@ -460,8 +460,7 @@ describe('backoffice support tickets', () => {
       expect(JSON.stringify(written)).not.toContain(support.accountId);
     });
 
-    // The backoffice cannot read the member's mail choice (database-boundary.integration.spec.ts), so every answer and
-    // resolution queues a mail and the user API decides when it sends (support-communication.md SC-R5).
+    // An answer and a resolution reach the member in the inbox alone (support-communication.md SC-R5).
     it('queues no mail copy of an answer or of a resolution', async () => {
       const ticketId = await ticket();
       await reply(ticketId).expect(200);

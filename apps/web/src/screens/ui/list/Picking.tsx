@@ -18,8 +18,8 @@ export type Picking = {
   readonly picked: ReadonlySet<string> | null;
   /** Every row the list shows now is picked. */
   readonly all: boolean;
-  /** `asking` and `running` have the question open; `failed` says so over the button. */
-  readonly state: 'idle' | 'asking' | 'running' | 'failed';
+  /** `asking` and `running` have the question open; `refused` and `unreached` say over the button that it failed. */
+  readonly state: 'idle' | 'asking' | 'running' | 'refused' | 'unreached';
   /** How often rows were deleted: the keyboard goes to the page's title each time, as what it was on is gone. */
   readonly removals: number;
   readonly onStart: () => void;
@@ -112,12 +112,8 @@ export function PickedAction({
     >
       <BottomAction
         note={
-          state === 'failed' ? (
-            <ResultNote
-              tone="danger"
-              title={pickCopy.failed.title}
-              detail={pickCopy.failed.detail}
-            />
+          state === 'refused' || state === 'unreached' ? (
+            <ResultNote tone="danger" title={pickCopy.failed} detail={pickCopy.again[state]} />
           ) : undefined
         }
       >

@@ -125,6 +125,15 @@ export default function InquiriesPageClient({
     } else if (!answer || !sendAwayFrom(answer)) set('failed');
   }
 
+  // Where the member is when the answer to a delete comes: one that comes after they left does not pull them back.
+  const openNow = useRef<string>(undefined);
+  useEffect(() => {
+    openNow.current = openId;
+    return () => {
+      openNow.current = undefined;
+    };
+  }, [openId]);
+
   async function removeClosed(ids: readonly string[]): Promise<Removal> {
     const { removed, refusal } = await whileSending(() =>
       removeInParts(ids, HIDE_SUPPORT_TICKETS_MAX_IDS, supportApi.hide),
@@ -133,8 +142,9 @@ export default function InquiriesPageClient({
     if (refusal && sendAwayFrom(refusal)) return 'leaving';
     // The next ones take their place, and a list that was not as the service has it is read again.
     void refresh();
-    if (openId !== undefined && removed.includes(openId)) replace(serviceRoute(PATH));
-    if (removed.length < ids.length) return 'failed';
+    const open = openNow.current;
+    if (open !== undefined && removed.includes(open)) replace(serviceRoute(PATH));
+    if (removed.length < ids.length) return refusal ? 'refused' : 'unreached';
     sayDone(pickCopy.removed(removed.length, '건'));
     return 'done';
   }

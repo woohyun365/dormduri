@@ -446,6 +446,19 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
     expect(existsSync(join(process.cwd(), 'src/app/api/operations/support'))).toBe(false);
   });
 
+  it.each(hides)('$path는 계약과 다른 성공 답을 넘기지 않는다', async ({ route, path, body }) => {
+    stubJsonFetch({ hiddenCount: 2, internal: 'value' });
+    const response = await route(
+      createRequest(path, {
+        method: 'POST',
+        headers: { Cookie: `auth-token=${AUTH_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    );
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toMatchObject({ code: 'BFF_UPSTREAM_SCHEMA_INVALID' });
+  });
+
   it.each(hides)(
     '$path는 본문과 session을 넘기고, cookie가 없으면 Authorization을 만들지 않는다',
     async ({ route, path, body }) => {

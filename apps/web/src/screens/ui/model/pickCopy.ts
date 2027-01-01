@@ -13,8 +13,9 @@ export const pickCopy = {
   confirm: '지우기',
   removing: '지우는 중',
   removed: (count: number, unit: PickUnit) => `${count}${ofUnit[unit]} 지웠어요`,
-  failed: {
-    title: '지우지 못했어요',
-    detail: '네트워크를 확인한 뒤 다시 시도해 주세요.',
+  failed: '지우지 못했어요',
+  again: {
+    refused: '잠시 후 다시 시도해 주세요.',
+    unreached: '네트워크를 확인한 뒤 다시 시도해 주세요.',
   },
 } as const;

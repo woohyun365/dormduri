@@ -133,7 +133,7 @@ export const PickingRuns: Story = {
 };
 export const PickingFailed: Story = {
   name: '지우기 · 지우지 못함',
-  args: { picking: picking(['t-090', 't-071'], 'failed') },
+  args: { picking: picking(['t-090', 't-071'], 'unreached') },
 };
 
 // The flow: the story keeps the state the controller would, and a wait stands for the service's answer.

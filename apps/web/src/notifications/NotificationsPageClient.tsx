@@ -45,6 +45,7 @@ export default function NotificationsPageClient() {
         {...state}
         onMarkAll={onMarkAll}
         onRead={onRead}
+        tab={tab}
         onTab={handleTab}
         picking={picking}
       />

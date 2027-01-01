@@ -7,6 +7,8 @@ import MePageClient from '@/settings/MePageClient';
 import SignedInGate from '@/settings/SignedInGate';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import { expectDone } from '@/done/test-support/expectDone';
+import { notificationCopy } from '@/screens/notifications';
+import { pickCopy } from '@/screens/ui/model/pickCopy';
 import InquiriesPageClient from '@/support/InquiriesPageClient';
 import SupportHomePageClient from '@/support/SupportHomePageClient';
 import { NotificationFeedProvider } from './NotificationFeedProvider';
@@ -199,6 +201,50 @@ describe('the notification inbox', () => {
       expect(rowNames()).toEqual(['a']);
     });
 
+    it('keeps the way to the rest when all that was read is deleted and cannot be read again', async () => {
+      stubBff({
+        [LIST]: [page([replied('b', 2), replied('a', 1)], 'next')],
+        [HIDE]: [ok({ hiddenCount: 2 })],
+        [REREAD]: [offline],
+        [`${LIST}&cursor=next`]: [page([replied('z', 0)])],
+      });
+      await draw();
+      fireEvent.click(button('지우기'));
+      fireEvent.click(button('전체 선택'));
+      fireEvent.click(button('2개 지우기'));
+      await confirm();
+      await expectDone('2개를 지웠어요');
+      expect(screen.queryByText(notificationCopy.empty.title)).toBeNull();
+      expect(screen.queryByRole('button', { name: '지우기' })).toBeNull();
+      fireEvent.click(button('더 보기'));
+      await row(/질문 z/);
+      expect(button('지우기')).toBeVisible();
+    });
+
+    it('comes back with the tab that was open once the inbox has a row again', async () => {
+      stubBff({
+        [LIST]: [page([replied('a', 1)])],
+        [UNREAD]: [page([replied('a', 1)])],
+        [HIDE]: [ok({ hiddenCount: 1 })],
+        [REREAD]: [page([])],
+        [UNREAD_AGAIN]: [page([])],
+      });
+      const feed = await draw();
+      fireEvent.click(screen.getByRole('tab', { name: /안 읽음/ }));
+      await waitFor(() => expect(rowNames()).toEqual(['a']));
+      fireEvent.click(button('지우기'));
+      fireEvent.click(button('전체 선택'));
+      fireEvent.click(button('1개 지우기'));
+      await confirm();
+      await screen.findByText(notificationCopy.empty.title);
+      await feed.arrive(replied('c', 3));
+      await row(/질문 c/);
+      expect(screen.getByRole('tab', { name: /안 읽음/ })).toHaveAttribute('aria-selected', 'true');
+      fireEvent.click(button('지우기'));
+      fireEvent.click(button('전체 선택'));
+      expect(button('1개 지우기')).toBeVisible();
+    });
+
     it('ends the picking when the other tab is opened, and picks from that one', async () => {
       stubBff({
         [LIST]: [page([replied('b', 2, at(4)), replied('a', 1)])],
@@ -230,6 +276,7 @@ describe('the notification inbox', () => {
       fireEvent.click(button('1개 지우기'));
       await confirm();
       expect(await screen.findByText('지우지 못했어요')).toBeVisible();
+      expect(screen.getByText(pickCopy.again.unreached)).toBeVisible();
       expect(box(/질문 b/)).toBeChecked();
       expect(rowNames()).toEqual(['b', 'a']);
     });

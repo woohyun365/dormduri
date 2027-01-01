@@ -11,6 +11,7 @@ import { expectDone } from '@/done/test-support/expectDone';
 import { useAuthSession } from '@/auth/hooks';
 import { dropMemory } from '@/auth/pageMemory';
 import { supportCategoryLabels, supportCopy } from '@/screens/support/model/supportCopy';
+import { pickCopy } from '@/screens/ui/model/pickCopy';
 import { faqCategoryPath } from '@/screens/ui/model/servicePaths';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
@@ -361,9 +362,9 @@ describe("the member's inquiries", () => {
     });
 
     it.each([
-      ['does not reach the service', offline],
-      ['is refused', refused(409, 'SUPPORT_TICKET_NOT_CLOSED')],
-    ])('keeps them picked and says so when it %s', async (_name, answer) => {
+      ['does not reach the service', offline, pickCopy.again.unreached],
+      ['is refused', refused(409, 'SUPPORT_TICKET_NOT_CLOSED'), pickCopy.again.refused],
+    ])('keeps them picked and says so when it %s', async (_name, answer, again) => {
       stubBff({
         [LIST]: [page(['t1']), page(['t1'])],
         [CLOSED]: [closed('t2', 't3'), closed('t2', 't3')],
@@ -374,6 +375,7 @@ describe("the member's inquiries", () => {
       fireEvent.click(button('1건 지우기'));
       await confirm();
       expect(await screen.findByText('지우지 못했어요')).toBeVisible();
+      expect(screen.getByText(again)).toBeVisible();
       expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(box(/문의 t3/)).toBeChecked();
       expect(button('1건 지우기')).toBeVisible();
@@ -418,6 +420,48 @@ describe("the member's inquiries", () => {
       await waitFor(() => expect(screen.queryByText(/문의 t2/)).toBeNull());
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
       expect(mockReplace.mock.calls.flat()).toEqual(replaced);
+    });
+  });
+
+  describe('the answer to a delete that comes late', () => {
+    async function deleteSlowly(answer: Promise<ReturnType<typeof ok>>) {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+      stubBff({
+        [LIST]: [page(['t1']), page(['t1'])],
+        [CLOSED]: [page(['t2', 't3'], null, 'CLOSED'), page(['t3'], null, 'CLOSED')],
+        [HIDE]: [answer],
+      });
+      const view = render(<InquiriesPageClient openId="t2" />);
+      await screen.findByRole('link', { name: /문의 t2/ });
+      fireEvent.click(screen.getByRole('button', { name: '지우기' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /문의 t2/ }));
+      fireEvent.click(screen.getByRole('button', { name: '1건 지우기' }));
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: '지우기' }),
+      );
+      return view;
+    }
+
+    it('leaves the inquiry the member went to open', async () => {
+      const answer = Promise.withResolvers<ReturnType<typeof ok>>();
+      const view = await deleteSlowly(answer.promise);
+      view.rerender(<InquiriesPageClient openId="t3" />);
+      await act(async () => answer.resolve(ok({ hiddenCount: 1 })));
+      await expectDone('1건을 지웠어요');
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('takes no one out of another page', async () => {
+      const answer = Promise.withResolvers<ReturnType<typeof ok>>();
+      const view = await deleteSlowly(answer.promise);
+      view.unmount();
+      await act(async () => answer.resolve(ok({ hiddenCount: 1 })));
+      await expectDone('1건을 지웠어요');
+      expect(mockReplace).not.toHaveBeenCalled();
     });
   });
 

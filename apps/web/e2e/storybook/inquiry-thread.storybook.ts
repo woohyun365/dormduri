@@ -259,6 +259,28 @@ test('a talk whose last message is on the screen opens at its top', async ({ pag
   expect(await pageTop(page)).toBe(0);
 });
 
+test('a talk that fits once its fonts are here goes back to its top', async ({ page }) => {
+  const id = 'support-page-inquirydetail--resolved';
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await openStory(page, id);
+  const spare = await page
+    .getByRole('region', { name: inquiryDetailCopy.talk })
+    .evaluate((talk) => talk.clientHeight - talk.firstElementChild!.clientHeight);
+  await page.setViewportSize({ width: 390, height: 1400 - spare - 12 });
+  // Higher lines, as another font has them until the page's own came.
+  await page.addInitScript((name) => {
+    const early = new CSSStyleSheet();
+    early.replaceSync(`[aria-label="${name}"] li { padding-bottom: 20px }`);
+    document.adoptedStyleSheets = [early];
+  }, inquiryDetailCopy.talk);
+  await openStory(page, id);
+  await expect.poll(async () => (await talkAt(page)).top).toBeGreaterThan(12);
+  await page.evaluate(() => {
+    document.adoptedStyleSheets = [];
+  });
+  await expect.poll(() => talkAt(page)).toEqual({ top: 0, room: 12 });
+});
+
 // In a window too low for the frame, where the page would move, and in the frame.
 for (const height of [300, 600]) {
   test(`a decided appeal opens at its top in a window ${height}px high`, async ({ page }) => {

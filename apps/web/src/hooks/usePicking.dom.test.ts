@@ -81,7 +81,7 @@ describe('usePicking', () => {
   });
 
   it('keeps what could not be deleted picked, and says so until the next press', async () => {
-    const { now, picked, list, does } = picking('abc', async () => 'failed');
+    const { now, picked, list, does } = picking('abc', async () => 'unreached');
     await does(
       (at) => at.onStart(),
       (at) => at.onPickAll(),
@@ -90,7 +90,7 @@ describe('usePicking', () => {
     );
     // The first part of them was deleted.
     list('bc');
-    expect(now()).toMatchObject({ state: 'failed', removals: 0 });
+    expect(now()).toMatchObject({ state: 'unreached', removals: 0 });
     expect(picked()).toBe('bc');
     await does((at) => at.onPick('b'));
     expect(now().state).toBe('idle');
