@@ -424,6 +424,15 @@ export const WEB_ROLLOUT_CASES = Object.freeze([
   webRolledCase('same-pair-again', 'deploy', ['2', '1'], ['2', '3']),
   webMaintenanceCase('maintenance', ['2', '1'], 'stop:3'),
   webStopFirstCase('deploy-after-maintenance', 'no-recorded-web', ['3', '2'], webReplaced('3')),
+  // 점검 flag를 두고 Web을 내리지 못한 host: 옛 순서가 flag를 지우고 띄운다.
+  webStopFirstCase('deploy-under-maintenance-flag', 'maintenance', ['3', '2'], webReplaced('2')),
+  webStopFirstCase(
+    'rollback-under-maintenance-flag',
+    'maintenance',
+    ['1', 'none'],
+    webReplaced('2'),
+    { result: 'RESULT=succeeded action=rollback' },
+  ),
   // 지금 Web 이름으로 고정하지 못하면 새 Web을 띄우지 않는다.
   webKeptCase('pin-config-test-fails', 'none'),
   webKeptCase('pin-confirm-fails', 'route:2'),

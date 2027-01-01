@@ -90,6 +90,13 @@ switched_host
 run same-pair-again deploy 2 a
 run maintenance maintenance 2 a
 run deploy-after-maintenance deploy 3 a
+# 점검 mode에 들어가다 끊겨 점검 flag와 도는 Web이 함께 남은 host: 배포가 점검 mode도 끝낸다.
+for action in deploy rollback; do
+  switched_host
+  : >"${mode}/maintenance"
+  case "${action}" in deploy) web=3 ;; rollback) web=1 ;; esac
+  run "${action}-under-maintenance-flag" "${action}" "${web}" a
+done
 
 # 자리마다의 실패: 옛 Web이 그대로 요청을 받는다.
 for turn in CONFIG_TEST CONFIRM; do

@@ -89,13 +89,13 @@ confirm_web_route() {
 }
 pin_web() { write_web_route "$1" && reload_ingress && confirm_web_route "$1"; }
 
-# image가 담은 것의 hash: 실행 설정과 모든 파일의 내용·권한. build 시각은 들어가지 않아, 같은 내용을 다시 build한 image는 같은 값이다
+# image가 담은 것의 hash: 실행 설정과 모든 파일·디렉터리의 내용·권한. build 시각은 들어가지 않아, 같은 내용을 다시 build한 image는 같은 값이다
 # (digest는 build마다 다르다).
 image_content() {
   local config files
   config=$(docker image inspect "$1" 2>>"${log}" \
     | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin)[0]["Config"], sort_keys=True))' 2>>"${log}") || return 1
-  files=$(docker run --rm --network none --read-only --cap-drop ALL --user 0 --entrypoint find "$1" / -xdev ! -type d \
+  files=$(docker run --rm --network none --read-only --cap-drop ALL --user 0 --entrypoint find "$1" / -xdev \
     ! -path /etc/hosts ! -path /etc/hostname ! -path /etc/resolv.conf \
     -exec stat -c '%a %u:%g %N' {} + -type f -exec sha256sum {} + 2>>"${log}") && [ -n "${files}" ] || return 1
   printf '%s\n%s\n' "${config}" "${files}" | LC_ALL=C sort | sha256sum
@@ -127,6 +127,8 @@ END
   web_ingress=$(web_project_ids -q ingress) || web_ingress=''
   if [ -n "${reason}" ]; then :
   elif [ -z "${old_web_id}" ]; then reason=no-recorded-web
+  # 점검 mode에 들어가다 끊겨 flag와 도는 Web이 함께 남았다. 옛 순서의 start_record가 flag를 지운다.
+  elif [ -e "${mode_dir}/maintenance" ]; then reason=maintenance
   elif [ "${health}" != healthy ]; then reason=current-not-healthy
   elif [ -z "${web_ingress}" ] || ! docker exec "${web_ingress}" cat "${route}" 2>>"${log}" | reads_web_route; then
     reason=ingress-without-route

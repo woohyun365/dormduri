@@ -101,6 +101,9 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
   `RESULT` 줄과 기록의 ingress digest는 보낸 값이고, 떠 있는 container는 내용이 같은 앞 digest일 수 있다.
 - Ingress 내용이 바뀐 배포는 ingress container를 바꾸는 동안만 끊긴다(로컬 측정 0.2초 안팎). 열린 실시간 연결은 이때 한 번 끊기고
   브라우저가 스스로 다시 붙는다([실시간 연결](../../../apps/web/src/realtime/README.md)).
+- 그 배포가 `switch`부터 실패하면 ingress를 앞 것으로 한 번 더 바꾸므로 0.3초 안팎씩 두 번 끊기고, 그 사이(로컬 측정 7~18초) 확인에 실패한 새
+  Web이 답한다. 새 ingress container가 아예 뜨지 않으면 되돌릴 때까지 이어서 끊긴다(로컬 측정 4초, 기다리는 상한은 60초다). `start`나
+  `direct-smoke`에서 실패한 배포는 끊기지 않는다.
 - 2~6 동안 Web이 둘 떠 있어 memory를 Web 하나 몫(상한 320MiB)까지 더 쓰고, 배포가 35초쯤 길다.
 
 아래에 하나라도 걸리면 Web과 ingress를 함께 다시 만드는 옛 순서로 간다(`order=stop-first`). 그동안(로컬 측정 2초 안팎) 공개 주소가 끊긴다.
@@ -108,6 +111,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 | `orderReason`               | 뜻                                                                           |
 | --------------------------- | ---------------------------------------------------------------------------- |
 | `no-recorded-web`           | 기록(`current`)의 Web이 떠 있지 않음(첫 배포, `maintenance` 뒤)              |
+| `maintenance`               | 점검 flag가 남은 채 Web이 떠 있음(점검 mode에 들어가다 끊긴 host)            |
 | `current-not-healthy`       | 지금 Web이 healthy가 아님                                                    |
 | `ingress-without-route`     | 떠 있는 ingress가 보낼 곳 파일을 읽지 않는 옛 판(이 순서를 처음 올리는 배포) |
 | `new-ingress-without-route` | 띄울 ingress가 그 파일을 읽지 않는 옛 판(이 순서가 없던 쌍으로 되돌릴 때)    |

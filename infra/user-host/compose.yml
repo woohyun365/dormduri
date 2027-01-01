@@ -107,7 +107,7 @@ services:
 
 networks:
   # Web transit: web·ingress만 붙는다. 지금 production의 옛 `web` network(옛 형식 release가 쓰는 정의)는 다시 정의하지
-  # 않는다. subnet은 RDS가 있는 default VPC·Lightsail VPC·Docker 기본 주소 pool과 겹치지 않게 골랐고, 고정 주소(.2·.3)는
+  # 않는다. subnet은 RDS가 있는 default VPC·Lightsail VPC·Docker 기본 주소 pool과 겹치지 않게 골랐고, 고정 주소(.2·.3·.4)는
   # 동적 할당 범위(ip_range) 밖이다.
   web-transit:
     driver: bridge

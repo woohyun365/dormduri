@@ -302,7 +302,7 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   실행에 들어 있음), 실제 Docker·compose·ingress image에서 배포 두 번과 전환 뒤 실패 한 번 동안 실패한 요청이 없는지 본다
   (`node infra/user-host/scripts/api-rollout-smoke.mjs`. API 자리는 stub image다).
   Web container를 바꾸는 순서도 같은 두 가지로 본다. 실제 Docker 쪽은 실시간 연결 하나를 열어 둔 채 요청을 계속 보내며, ingress 내용이 같은
-  배포와 실패한 배포는 실패한 요청이 없어야 하고 내용이 바뀐 배포와 rollback은 5초 안에 다시 받아야 한다
+  배포와 새 Web이 확인에 걸린 배포는 실패한 요청이 없어야 하고 내용이 바뀐 배포와 rollback은 5초 안에 다시 받아야 한다
   (`node infra/user-host/scripts/web-rollout-smoke.mjs`. Web과 API 자리는 stub image다).
 - 실제 Web image로 같은 smoke를 돌릴 때: `node infra/user-host/scripts/ingress-smoke.mjs --web-image=<local image>`
   (`--ingress-image=<local image>`를 더하면 ingress를 build하지 않고 그 image를 쓴다). Web CD build job은 push 전에 방금 build한
