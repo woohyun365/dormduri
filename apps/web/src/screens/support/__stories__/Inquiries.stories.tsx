@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import '@/styles/authFont';
 import type { LoadState } from '@/screens/ui/model/loadState';
-import { InquiriesScreen, type MoreRead } from '../components/InquiriesScreen';
+import { InquiriesScreen, InquiryUnchosen, type MoreRead } from '../components/InquiriesScreen';
 import type { InquiryPage } from '../model/supportRows';
-import { inquiries, moreInquiries, olderInquiry } from './fixtures';
+import { inquiries, manyInquiries, moreInquiries, olderInquiry } from './fixtures';
 
 // The member's inquiries, their read states and loading more.
 const meta = {
@@ -16,7 +16,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '내 문의(`/support/inquiries`). 최신순과 상태, 20개씩 아래 더 보기. 행은 문의 상세로. 다음 쪽을 불러오면 새로 온 첫 행으로 초점이 감.',
+          '내 문의(`/support/inquiries`). 최신순과 상태, 20개씩 아래 더 보기. 행은 문의 상세로. 다음 쪽을 불러오면 새로 온 첫 행으로 초점이 감. 1024px부터는 왼쪽에 목록, 오른쪽에 아직 고른 문의가 없다는 상자. 고를 문의가 없으면(읽는 중, 못 읽음, 빔) 한 칸.',
       },
     },
   },
@@ -24,9 +24,11 @@ const meta = {
     inquiries: { status: 'ready', value: { rows: inquiries, hasMore: true } },
     unreadCount: 3,
     palette: 'dark',
+    children: <InquiryUnchosen />,
   },
   argTypes: {
     palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
+    children: { control: false },
   },
 } satisfies Meta<typeof InquiriesScreen>;
 export default meta;
@@ -45,6 +47,10 @@ export const OlderSubject: Story = {
       },
     },
   },
+};
+export const Many: Story = {
+  name: '목록 · 길게 쌓임',
+  args: { inquiries: { status: 'ready', value: { rows: manyInquiries, hasMore: true } } },
 };
 export const LoadingMore: Story = { name: '더 불러오는 중', args: { more: 'pending' } };
 export const MoreFailed: Story = { name: '더 불러오지 못함', args: { more: 'failed' } };

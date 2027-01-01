@@ -7,6 +7,7 @@ import { recall, tellSession } from '@/auth/pageMemory';
 import { fakeFeed } from '@/notifications/test-support/fakeFeed';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import { signedIn } from '@/test/member-bff';
+import InquiriesPageClient from './InquiriesPageClient';
 import InquiryDetailPageClient from './InquiryDetailPageClient';
 import { inquiryKeep } from './keptReads';
 
@@ -636,10 +637,25 @@ describe('without the notifications', () => {
 });
 
 describe('the list beside an inquiry left open', () => {
+  /** The inquiry in the page of the member's inquiries, as its route's layout puts it. */
+  async function openBeside() {
+    const feed = fakeFeed();
+    render(
+      <InquiriesPageClient openId="t1">
+        <InquiryDetailPageClient id="t1" justSent={false} />
+      </InquiriesPageClient>,
+      { wrapper: feed.wrapper },
+    );
+    await screen.findByText('처음 글');
+    await waitFor(() => expect(feed.listening()).toBeGreaterThan(1));
+    return feed;
+  }
   const page = (...items: SupportTicketResponse[]) =>
     ok({ items, pageInfo: { hasNextPage: false, nextCursor: null } });
   const rows = () =>
-    within(screen.getByRole('complementary')).getAllByRole('link', { name: /문의 t/ });
+    within(screen.getByRole('region', { name: '내 문의' })).getAllByRole('link', {
+      name: /문의 t/,
+    });
 
   beforeEach(() =>
     vi.stubGlobal('matchMedia', () => ({
@@ -658,7 +674,7 @@ describe('the list beside an inquiry left open', () => {
       ],
       [DETAIL]: [inquiry('OPEN'), answered()],
     });
-    const feed = await open();
+    const feed = await openBeside();
     await waitFor(() => expect(rows()).toHaveLength(2));
     await arrive(feed);
     await waitFor(() => expect(rows()[0]).toHaveTextContent('확인 필요'));
@@ -672,7 +688,7 @@ describe('the list beside an inquiry left open', () => {
       [LIST]: [page(ticket('OPEN')), offline],
       [DETAIL]: [inquiry('OPEN'), answered()],
     });
-    const feed = await open();
+    const feed = await openBeside();
     await waitFor(() => expect(rows()).toHaveLength(1));
     await arrive(feed);
     await waitFor(() => expect(rows()[0]).toHaveTextContent('확인 필요'));

@@ -34,10 +34,15 @@ const pages: Readonly<Record<string, string>> = {
   'app/support/page.tsx': '@/support/SupportHomePageClient',
   'app/support/faq/page.tsx': '@/support/SupportHomePageClient',
   'app/support/faq/[id]/page.tsx': '@/support/SupportHomePageClient',
-  'app/support/inquiries/page.tsx': '@/support/InquiriesPageClient',
+  'app/support/inquiries/page.tsx': '@/screens/support',
   'app/support/inquiries/new/page.tsx': '@/support/NewInquiryPageClient',
   'app/support/inquiries/[id]/page.tsx': '@/support/InquiryDetailPageClient',
 };
+/** The list stays while the member goes from one inquiry to another, so its controller stands in the layout. */
+const listLayout = [
+  ['app/support/inquiries/layout.tsx', '@/support/InquiriesLayout'],
+  ['support/InquiriesLayout.tsx', './InquiriesPageClient'],
+] as const;
 const signedInControllers = [
   'support/InquiriesPageClient.tsx',
   'support/InquiryDetailPageClient.tsx',
@@ -57,7 +62,7 @@ describe('help center routes on the new screen layer', () => {
     expect(files.filter((file) => file.endsWith('page.tsx')).sort()).toEqual(
       Object.keys(pages).sort(),
     );
-    for (const [file, controller] of Object.entries(pages)) {
+    for (const [file, controller] of [...Object.entries(pages), ...listLayout]) {
       expect([file, source(file)]).toEqual([file, expect.stringContaining(`from '${controller}'`)]);
     }
   });

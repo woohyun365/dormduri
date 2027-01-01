@@ -107,8 +107,8 @@ export function ServicePage({
   eyebrow?: ReactNode;
   title: ReactNode;
   /**
-   * `record` is one step smaller, for a title someone wrote (an inquiry's subject) and not the
-   * page's own name.
+   * `record` is one step smaller, for a title someone wrote (a notice's) and not the page's own
+   * name. An inquiry's subject stands over its talk (PaneTitle).
    */
   titleSize?: 'page' | 'record';
   /** Off where the page's first part names it on a phone (the member's own hub); a screen reader still hears it. */

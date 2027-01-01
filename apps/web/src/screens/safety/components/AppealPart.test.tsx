@@ -34,13 +34,13 @@ describe('the appeal part', () => {
   it.each([
     [
       "a report's page",
-      <ReportDetailScreen key="r" report={ready(reportNoAction)} unreadCount={0} />,
+      <ReportDetailScreen key="r" report={ready(reportNoAction)} />,
       '7일 안에 결과 안내',
       `/support/inquiries/new?category=APPEAL&appeal=REPORT_RESULT&related=${reportNoAction.id}`,
     ],
     [
       "a measure's page",
-      <MeasureDetailScreen key="m" measure={ready(measureActive)} unreadCount={0} />,
+      <MeasureDetailScreen key="m" measure={ready(measureActive)} />,
       '한 번만 신청 가능 · 7일 안에 결과 안내',
       `/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=${measureActive.id}`,
     ],
@@ -68,14 +68,8 @@ describe('the appeal part', () => {
   });
 
   it.each([
-    [
-      "a report's page",
-      <ReportDetailScreen key="r" report={ready(reportAppealed)} unreadCount={0} />,
-    ],
-    [
-      "a measure's page",
-      <MeasureDetailScreen key="m" measure={ready(measureAppealed)} unreadCount={0} />,
-    ],
+    ["a report's page", <ReportDetailScreen key="r" report={ready(reportAppealed)} />],
+    ["a measure's page", <MeasureDetailScreen key="m" measure={ready(measureAppealed)} />],
   ])('holds the appeal written in the same row on %s', (_name, page) => {
     render(page);
     const { row } = appealPart();

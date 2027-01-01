@@ -19,15 +19,23 @@ export function useOpenRead<T>(
     when,
     onRefused,
     onReread,
+    join,
   }: {
     keep: Keep<T>;
     when: boolean;
     onRefused?: (refusal: AccountRefusal) => boolean;
     /** What the page showed and what takes its place now. */
     onReread?: (before: T, now: T) => void;
+    /** For a list that shows more than its first page (usePageRead). */
+    join?: (shown: T, now: T) => T;
   },
 ) {
-  const { state, unchecked, retry, change } = usePageRead(read, { keep, when, onRefused });
+  const { state, unchecked, retry, change, extend, latest } = usePageRead(read, {
+    keep,
+    when,
+    onRefused,
+    join,
+  });
   const [gone, setGone] = useState<AccountRefusal>();
   const shown = useRef<T>(undefined);
   const page = useRef<AbortController>(undefined);
@@ -48,7 +56,10 @@ export function useOpenRead<T>(
     shown.current = now;
     drawAroundBox(() => {
       if (before !== undefined) onReread?.(before, now);
-      change(() => now);
+      change(
+        (shown) => join?.(shown, now) ?? now,
+        () => now,
+      );
     });
   }
 
@@ -100,5 +111,5 @@ export function useOpenRead<T>(
   }, [state, unchecked]);
 
   const now: PageRead<T> = gone ? { status: 'unavailable', refusal: gone } : state;
-  return { state: now, unchecked, retry, change, show, refresh, whileSending };
+  return { state: now, unchecked, retry, change, extend, latest, show, refresh, whileSending };
 }

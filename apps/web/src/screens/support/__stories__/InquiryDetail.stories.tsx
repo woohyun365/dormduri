@@ -2,11 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
 import '@/styles/authFont';
-import {
-  InquiryDetailScreen,
-  type MailChange,
-  type ReplySubmit,
-} from '../components/InquiryDetailScreen';
+import type { MailChange, ReplySubmit } from '../components/InquiryDetailScreen';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
@@ -27,19 +23,20 @@ import {
   resolvedInquiry,
   waitingInquiry,
 } from './fixtures';
+import { InquiryInPage, type InquiryInPageProps } from './InquiryInPage';
 
-// One inquiry in each state, one that cannot be shown, answering it, and turning the mailed answers on and off. From
-// 2xl (1536px) the member's inquiries stand beside it (Owner OUX-Q16).
+// One inquiry in each state, one that cannot be shown, answering it, and turning the mailed answers on and off, in the page
+// of the member's inquiries: from lg (1024px) they stand beside it (Owner 2027-01-01).
 const meta = {
   title: 'Support/Page/InquiryDetail',
-  component: InquiryDetailScreen,
+  component: InquiryInPage,
   tags: ['knu-layer', 'autodocs'],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          '문의 상세(`/support/inquiries/[id]`). 위에 제목과 상태·분류·쓴 시각, 상자 없이 문의 내용, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 열린 탈퇴 요청은 그 아래에 철회 단추를 두고, 창에서 한 번 더 확인한 뒤 철회하며, 하지 못한 이유는 단추 바로 위에 둠(Owner 2026-12-31). 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 열어 둔 사이 온 답변은 그 자리에 붙고, 화면 밖이면 그 답변으로 가는 단추가 가장자리에 뜸. 쓰던 칸은 제자리. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
+          '문의 상세(`/support/inquiries/[id]`). 제목과 상태·분류·쓴 시각은 위에, 추가 문의 칸은 아래에 붙어 있고 그 사이의 대화 칸만 움직임. 낮은 창과 큰 글자에서는 화면째 움직임. 제목은 두 줄까지이고, 넘치면 대화 칸 맨 위에 모두 적음. 대화 칸에는 상자 없이 문의 내용, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 열린 탈퇴 요청은 그 아래에 철회 단추를 두고, 창에서 한 번 더 확인한 뒤 철회하며, 하지 못한 이유는 단추 바로 위에 둠(Owner 2026-12-31). 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 열어 둔 사이 온 답변은 그 자리에 붙고, 화면 밖이면 그 답변으로 가는 단추가 가장자리에 뜸. 쓰던 칸은 제자리. 1024px부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 서고 따로 움직임. 정지된 회원에게는 목록이 없음.',
       },
     },
   },
@@ -52,7 +49,7 @@ const meta = {
   argTypes: {
     palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
   },
-} satisfies Meta<typeof InquiryDetailScreen>;
+} satisfies Meta<typeof InquiryInPage>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
@@ -144,10 +141,10 @@ const takingBack = (state: WithdrawalCancelState, palette: 'dark' | 'light' = 'l
     palette,
   }) as const;
 // The story keeps the window's state, as the controller would, until the request runs.
-function TakingBackFlow(args: Parameters<typeof InquiryDetailScreen>[0]) {
+function TakingBackFlow(args: InquiryInPageProps) {
   const [state, setState] = useState<WithdrawalCancelState>('idle');
   return (
-    <InquiryDetailScreen
+    <InquiryInPage
       {...args}
       cancel={{
         state,
@@ -217,7 +214,7 @@ export const MailFailed: Story = {
 };
 
 // The flow of an inquiry left open: the story keeps the state the controller would.
-function OpenInquiryFlow(args: Parameters<typeof InquiryDetailScreen>[0]) {
+function OpenInquiryFlow(args: InquiryInPageProps) {
   const [inquiry, setInquiry] = useState(longThread);
   const [announcement, setAnnouncement] = useState<InquiryAnnouncement>();
   const answer = (status: InquiryDetail['status']) =>
@@ -240,7 +237,7 @@ function OpenInquiryFlow(args: Parameters<typeof InquiryDetailScreen>[0]) {
   // The buttons stand for the operators, so a press leaves the focus where the member has it.
   return (
     <>
-      <InquiryDetailScreen
+      <InquiryInPage
         {...args}
         inquiry={{ status: 'ready', value: inquiry }}
         announcement={announcement}
@@ -357,12 +354,12 @@ export const RestrictedAppealSent: Story = {
   },
 };
 
-function AnswerFlowDemo(args: Parameters<typeof InquiryDetailScreen>[0]) {
+function AnswerFlowDemo(args: InquiryInPageProps) {
   const [value, setValue] = useState<InquiryDetail>(mailed);
   const [reply, setReply] = useState<ReplySubmit>('idle');
   const [mail, setMail] = useState<MailChange>('idle');
   return (
-    <InquiryDetailScreen
+    <InquiryInPage
       {...args}
       inquiry={{ status: 'ready', value }}
       reply={reply}

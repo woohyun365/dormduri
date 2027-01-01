@@ -226,7 +226,20 @@ describe('a page opened again', () => {
     },
   );
 
-  it.each(opened)('keeps the unread count in its bar: $file', async ({ page }) => {
+  // The bar of these is the page's around them, which their route's layout draws.
+  const around: Partial<Record<string, (page: ReactElement) => ReactElement>> = {
+    'safety/MeasureDetailPageClient.tsx': (page) => (
+      <RecordsPageClient openPath="/account/records/measures/sanction.e1">{page}</RecordsPageClient>
+    ),
+    'safety/ReportDetailPageClient.tsx': (page) => (
+      <RecordsPageClient openPath="/account/records/reports/r1">{page}</RecordsPageClient>
+    ),
+    'support/InquiryDetailPageClient.tsx': (page) => (
+      <InquiriesPageClient openId="t1">{page}</InquiriesPageClient>
+    ),
+  };
+  it.each(opened)('keeps the unread count in its bar: $file', async ({ file, page: own }) => {
+    const page = around[file]?.(own) ?? own;
     const bell = () => document.querySelector('a[href="/notifications"]');
     /** The page with a feed that knows this count. */
     const withCount = (count: number | null) => {

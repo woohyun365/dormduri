@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
-import { useId, useState } from 'react';
+import { createContext, use, useId, useState, type ReactNode } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import {
   Bar,
@@ -13,11 +13,19 @@ import {
   type BadgeTone,
 } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
-import { BlankPlainRow, MoreRows, PlainList, PlainRow, PlainSection } from '@/screens/ui/list';
+import { NothingOpen } from '@/screens/ui/frame';
+import {
+  BlankPlainRow,
+  SideListStatus,
+  MoreRows,
+  PlainList,
+  SideRow,
+  SideSection,
+} from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { reportReasonLabels } from '@/screens/ui/model/reportNames';
 import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ListDetailPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { reportName } from '../model/recordNames';
 import {
   measureLabels,
@@ -43,43 +51,91 @@ const stageTones: Record<ReportRow['stage'], BadgeTone> = {
 // still going on stands on top: the measures in force and the reports not resolved yet. The ended records fold by
 // season below, newest season first, each a line with how many it holds that reads its list when opened, twenty at a
 // time (Owner OUX-Q26, all folded at first 2026-12-29). Every report and measure opens its own page
-// (Owner OUX-Q25, OUX-Q27), where a measure is appealed. With nothing reported and no measure the page says what will
+// (Owner OUX-Q25, OUX-Q27), where a measure is appealed, from lg beside the list, which stays as it is while one after another
+// is opened (Owner 2027-01-01). With nothing reported and no measure the page says what will
 // come here. Its parts have no boxes: each is a name over its rows (Owner 2026-12-28).
 export function RecordsScreen({
   records,
+  openPath,
   unreadCount,
+  restricted,
   onOpenSeason,
   onMoreSeason,
   onRetry,
   palette = 'auto',
+  children,
 }: {
   records: LoadState<SafetyRecords>;
+  /** The report or measure the address opens, by its address. */
+  openPath?: string;
   unreadCount: number;
+  /** The bar of a suspended or banned member, who opens only the measure on them, in the restriction's frame. */
+  restricted?: RestrictedBar;
   /** Read a season's list: its line opened before it was read, or the read failed and is tried again. */
   onOpenSeason?: (key: string) => void;
   onMoreSeason?: (key: string) => void;
   onRetry?: () => void;
   palette?: AuthPalette;
+  /** The open record (ReportDetailScreen, MeasureDetailScreen), or RecordUnchosen. */
+  children?: ReactNode;
 }) {
+  const opened = openPath !== undefined;
+  const empty = records.status === 'ready' && isEmpty(records.value);
   return (
-    <ActivityPage
+    <ListDetailPage
       current="records"
-      viewer={{ signedIn: true, unreadCount }}
+      unreadCount={unreadCount}
+      restricted={restricted}
       homeHref={AUTH_ARRIVAL_PATH}
+      open={opened ? 'record' : 'list'}
+      alone={!opened && (records.status !== 'ready' || empty)}
       palette={palette}
       title={recordsCopy.title}
-      description={recordsCopy.description}
-      descriptionShown="never"
+      description={opened ? undefined : recordsCopy.description}
+      list={
+        <>
+          {opened ? (
+            <SideListStatus list={records} />
+          ) : (
+            <LoadStatus status={phaseOf(records)} copy={recordsCopy.load} onRetry={onRetry}>
+              <WaitingMark />
+            </LoadStatus>
+          )}
+          {records.status !== 'ready' ? null : empty ? (
+            opened ? null : (
+              <EmptyState
+                picture="shield"
+                title={recordsCopy.empty.title}
+                description={recordsCopy.empty.detail}
+              />
+            )
+          ) : (
+            <OpenPath value={openPath}>
+              <Parts
+                records={records.value}
+                onOpenSeason={onOpenSeason}
+                onMoreSeason={onMoreSeason}
+              />
+            </OpenPath>
+          )}
+        </>
+      }
     >
-      <LoadStatus status={phaseOf(records)} copy={recordsCopy.load} onRetry={onRetry}>
-        <WaitingMark />
-      </LoadStatus>
-      {records.status === 'ready' ? (
-        <Parts records={records.value} onOpenSeason={onOpenSeason} onMoreSeason={onMoreSeason} />
-      ) : null}
-    </ActivityPage>
+      {children}
+    </ListDetailPage>
   );
 }
+
+/** Beside the list while no record is open. */
+export function RecordUnchosen() {
+  return <NothingOpen picture="shield">{recordsCopy.unchosen}</NothingOpen>;
+}
+
+const isEmpty = ({ activeMeasures, openReports, seasons }: SafetyRecords) =>
+  activeMeasures.length === 0 && openReports.length === 0 && seasons.length === 0;
+
+/** The address of the record open beside the list, for the row that leads to it. */
+const OpenPath = createContext<string | undefined>(undefined);
 
 function Parts({
   records,
@@ -92,39 +148,33 @@ function Parts({
 }) {
   const { activeMeasures, openReports, seasons } = records;
   const id = useId();
-  if (activeMeasures.length === 0 && openReports.length === 0 && seasons.length === 0)
-    return (
-      <EmptyState
-        picture="shield"
-        title={recordsCopy.empty.title}
-        description={recordsCopy.empty.detail}
-      />
-    );
   return (
-    <div className="lg:pt-4">
+    <div>
       {activeMeasures.length > 0 ? (
-        <PlainSection id={`${id}-measures`} title={recordsCopy.activeMeasures}>
+        <SideSection id={`${id}-measures`} title={recordsCopy.activeMeasures}>
           <PlainList label={recordsCopy.activeMeasures}>
             {activeMeasures.map((row) => (
               <MeasureItem key={row.id} row={row} />
             ))}
           </PlainList>
-        </PlainSection>
+        </SideSection>
       ) : null}
       {openReports.length > 0 ? (
-        <PlainSection id={`${id}-reports`} title={recordsCopy.openReports}>
+        <SideSection id={`${id}-reports`} title={recordsCopy.openReports}>
           <PlainList label={recordsCopy.openReports}>
             {openReports.map((row) => (
               <ReportItem key={row.id} row={row} />
             ))}
           </PlainList>
-        </PlainSection>
+        </SideSection>
       ) : null}
       {activeMeasures.length === 0 && openReports.length === 0 ? (
-        <p className="pb-6 text-body text-fg-quiet">{recordsCopy.nothingOpen}</p>
+        <p className="pb-6 text-body text-fg-quiet panes:px-3 panes:pt-2.5">
+          {recordsCopy.nothingOpen}
+        </p>
       ) : null}
       {seasons.length > 0 ? (
-        <PlainSection id={`${id}-ended`} title={recordsCopy.ended}>
+        <SideSection id={`${id}-ended`} title={recordsCopy.ended}>
           <ul className="flex flex-col">
             {seasons.map((season) => (
               <li key={season.key}>
@@ -132,7 +182,7 @@ function Parts({
               </li>
             ))}
           </ul>
-        </PlainSection>
+        </SideSection>
       ) : null}
     </div>
   );
@@ -167,7 +217,7 @@ function Season({
           if (!open && records?.status !== 'unavailable') onOpen?.(season.key);
           setOpen(!open);
         }}
-        className="flex min-h-15 w-full items-center gap-3.5 rounded-control text-left text-body focus-visible:focus-ring"
+        className="flex min-h-15 w-full items-center gap-3.5 rounded-control text-left text-body focus-visible:focus-ring panes:px-3"
       >
         <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{name}</span>
         <span className="text-right text-fg-quiet">
@@ -235,10 +285,11 @@ function EndedItem({ record }: { record: EndedRecord }) {
 }
 
 function ReportItem({ row }: { row: ReportRow }) {
+  const path = reportPath(row.id);
   return (
-    <PlainRow
-      href={serviceRoute(reportPath(row.id))}
-      arrow="from-md"
+    <SideRow
+      href={serviceRoute(path)}
+      current={use(OpenPath) === path}
       dense
       label={reportName(row)}
       note={`${reportReasonLabels[row.reason]} · ${row.receivedAt}`}
@@ -248,10 +299,11 @@ function ReportItem({ row }: { row: ReportRow }) {
 }
 
 function MeasureItem({ row }: { row: MeasureRow }) {
+  const path = measurePath(row.id);
   return (
-    <PlainRow
-      href={serviceRoute(measurePath(row.id))}
-      arrow="from-md"
+    <SideRow
+      href={serviceRoute(path)}
+      current={use(OpenPath) === path}
       dense
       label={measureLabels[row.action]}
       note={`${measureReasonLabels[row.reason]} · ${measurePeriod(row)}`}

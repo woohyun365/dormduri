@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blocksCopy } from '@/screens/safety/model/safetyCopy';
+import { inquiryDetailCopy } from '@/screens/support/model/supportCopy';
 import { faqQuestionPath, inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
 
@@ -75,6 +76,8 @@ test.beforeEach(async ({ context, baseURL }) => {
 test('내린 화면에서 막대로 옮기면 새 화면은 첫 장면부터 맨 위이고, 뒤로 가면 보던 자리다', async ({
   page,
 }) => {
+  // Below lg, where the inquiries scroll as a page: beside what they open they scroll in their own part.
+  await page.setViewportSize({ width: 820, height: 800 });
   await watchFrames(page);
   // The page it moves to is long from its first frame, as this tab has read it: a shorter one has no place but its top.
   await page.goto(servicePaths.support);
@@ -104,14 +107,16 @@ test('내린 화면에서 막대로 옮기면 새 화면은 첫 장면부터 맨
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(700);
 });
 
+const barEnd = (page: Page) =>
+  page
+    .locator('header')
+    .first()
+    .evaluate((element) => element.getBoundingClientRect().bottom);
+
 // Its own gap and no more: the bar's room is not counted twice.
-async function expectUnderBar(page: Page, place: Locator) {
+async function expectRightUnder(edge: () => Promise<number>, place: Locator) {
   const gap = async () =>
-    (await place.evaluate((element) => element.getBoundingClientRect().top)) -
-    (await page
-      .locator('header')
-      .first()
-      .evaluate((element) => element.getBoundingClientRect().bottom));
+    (await place.evaluate((element) => element.getBoundingClientRect().top)) - (await edge());
   await expect.poll(gap).toBeLessThanOrEqual(28);
   expect(await gap()).toBeGreaterThanOrEqual(8);
 }
@@ -120,15 +125,18 @@ test('질문의 주소를 열면 그 질문이 막대 바로 아래에 선다', 
   await page.goto(faqQuestionPath('q15'));
   const opened = page.locator('details[open]');
   await expect(opened).toHaveCount(1);
-  await expectUnderBar(page, opened);
+  await expectRightUnder(() => barEnd(page), opened);
 });
 
-// A talk opens at its last message, and one longer than the screen at that message's start (fe.state.talk-opens-last).
+// A talk opens at its last message, and one longer than what shows of it at that message's start (fe.state.talk-opens-last):
+// under the title, which stays over the talk.
 for (const [name, query] of [
   ['문의의 주소로', ''],
   ['보낸 뒤의 주소로', '?sent=1'],
 ] as const) {
-  test(`${name} 열면 화면보다 긴 마지막 글의 첫 줄이 막대 바로 아래에 선다`, async ({ page }) => {
+  test(`${name} 열면 대화 칸보다 긴 마지막 글의 첫 줄이 제목 줄 바로 아래에 선다`, async ({
+    page,
+  }) => {
     const messages = Array.from({ length: 4 }, (_, index) => ({
       id: `m${index}`,
       ticketId: 't1',
@@ -142,8 +150,12 @@ for (const [name, query] of [
     await page.goto(`${inquiryPath('t1')}${query}`);
     const last = page.getByRole('listitem').filter({ hasText: '3번 글 0째 줄' });
     await expect(last).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await expectUnderBar(page, last);
+    const talk = page.getByRole('region', { name: inquiryDetailCopy.talk });
+    await expect.poll(() => talk.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expectRightUnder(
+      () => talk.evaluate((element) => element.getBoundingClientRect().top),
+      last,
+    );
   });
 }
 

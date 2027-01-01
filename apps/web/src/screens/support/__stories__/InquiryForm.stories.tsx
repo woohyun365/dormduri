@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import '@/styles/authFont';
-import { InquiryDetailScreen } from '../components/InquiryDetailScreen';
 import { InquiryFormScreen, type FilledInquiry } from '../components/InquiryFormScreen';
 import { appealAbout, type InquiryAddress } from '../model/inquiryAddress';
 import type { InquiryValues } from '../model/inquiryForm';
 import { appealCategoryLabels, inquiryFormCopy, supportCategoryLabels } from '../model/supportCopy';
 import { olderInquiry, openInquiry } from './fixtures';
+import { InquiryInPage } from './InquiryInPage';
 
 const plain: InquiryAddress = { category: null, appeal: null, related: null, faq: null };
 const measureAppeal: InquiryAddress = { ...plain, category: 'APPEAL', related: 'e3' };
@@ -165,7 +165,7 @@ function WriteFlowDemo(args: Parameters<typeof InquiryFormScreen>[0]) {
   const [pending, setPending] = useState(false);
   if (sent) {
     return (
-      <InquiryDetailScreen
+      <InquiryInPage
         unreadCount={args.unreadCount}
         palette={args.palette}
         justSent

@@ -2,7 +2,7 @@
 // list, the restricted member's two pages, and the model their controllers (src/safety) map the answers with.
 export { BlocksScreen, type BlocksNotice } from './components/BlocksScreen';
 export { MeasureDetailScreen } from './components/MeasureDetailScreen';
-export { RecordsScreen } from './components/RecordsScreen';
+export { RecordsScreen, RecordUnchosen } from './components/RecordsScreen';
 export { ReportDetailScreen } from './components/ReportDetailScreen';
 export { RestrictedScreen } from './components/RestrictedScreen';
 export {

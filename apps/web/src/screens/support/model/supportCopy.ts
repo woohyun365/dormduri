@@ -25,7 +25,7 @@ export const supportCopy = {
   },
   categoriesName: '질문 분류',
   mineEmpty: {
-    title: '남긴 문의가 없어요',
+    title: '문의 내역이 없어요',
     detail: '문의를 남기면 답변과 진행 상태를 여기서 볼 수 있어요.',
   },
   waysToWrite: {
@@ -68,6 +68,8 @@ export const faqCopy = {
 // The member's inquiries (/support/inquiries), newest first.
 export const inquiriesCopy = {
   title: '내 문의',
+  /** Beside the list while none of it is open. */
+  unchosen: '선택한 문의가 없어요',
   more: '더 보기',
   loadingMore: '불러오는 중',
   moreFailed: {
@@ -141,6 +143,8 @@ export const appealCategoryLabels: Record<SupportAppealCategory, string> = {
 // One inquiry (/support/inquiries/[id]): its text, the answers and the follow-ups in order, and the way to write more
 // while it is open. A follow-up is called the same in the list and over its box (Owner 2026-12-26).
 export const inquiryDetailCopy = {
+  /** The part of the page that scrolls, for a screen reader. */
+  talk: '문의 대화',
   title: '문의 내용',
   back: '내 문의',
   // Told over the page when it is sent, and what comes next on the inquiry's page.

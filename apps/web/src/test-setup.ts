@@ -51,6 +51,13 @@ Object.defineProperty(Element.prototype, 'scrollIntoView', {
   value: vi.fn(),
 });
 
+// jsdom lays nothing out, so nothing changes its size. A test of what does stubs its own.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // jsdom draws <dialog> but has none of its methods. These keep what the screens rely on: an opened dialog takes the
 // focus to its first control and gives it back when it closes. Esc and the inert page behind it are the browser's own.
 const focusable = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';

@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import { barRoom } from '@/screens/ui/frame/barRoom';
+import { scrollsInside } from '@/screens/ui/talk';
 import { inquiryDetailCopy } from '../model/supportCopy';
 
 type Place = 'above' | 'below' | 'seen';
@@ -18,13 +19,21 @@ const onResize = (look: () => void) => {
 export function NewAnswerButton({
   answerIds,
   items,
+  talkRef,
 }: {
   /** The answers that came while the page is open, in their order. */
   answerIds: readonly string[];
   /** The messages on the page by their id. */
   items: RefObject<ReadonlyMap<string, HTMLLIElement>>;
+  /** The part that scrolls, when the page holds its frame: its edges are then the screen's (TalkFrame). */
+  talkRef: RefObject<HTMLElement | null>;
 }) {
   const [places, setPlaces] = useState<ReadonlyMap<string, Place>>(new Map());
+  const inside = useSyncExternalStore(
+    onResize,
+    () => scrollsInside(talkRef.current),
+    () => false,
+  );
   const bar = useSyncExternalStore(onResize, barRoom, () => 0);
   useEffect(() => {
     const ids = new Map<Element, string>();
@@ -41,7 +50,9 @@ export function NewAnswerButton({
           }
           return next;
         }),
-      { rootMargin: `${-48 - bar}px 0px -48px` },
+      inside
+        ? { root: talkRef.current, rootMargin: '-48px 0px' }
+        : { rootMargin: `${-48 - bar}px 0px -48px` },
     );
     for (const id of answerIds) {
       const item = items.current.get(id);
@@ -50,7 +61,7 @@ export function NewAnswerButton({
       observer.observe(item);
     }
     return () => observer.disconnect();
-  }, [answerIds, items, bar]);
+  }, [answerIds, items, talkRef, inside, bar]);
 
   const answerId = answerIds.find((id) => (places.get(id) ?? 'seen') !== 'seen');
   if (answerId === undefined) return null;
@@ -64,7 +75,7 @@ export function NewAnswerButton({
         answer?.scrollIntoView({ block: 'start' });
         answer?.focus({ preventScroll: true });
       }}
-      className={`fixed left-1/2 z-40 inline-flex min-h-target-primary -translate-x-1/2 items-center justify-center gap-2 rounded-full border border-transparent bg-layer-floating px-4.5 text-body-sm font-semibold depth-notice focus-visible:focus-ring ${above ? 'top-4 bar-stays:top-18' : 'bottom-4'}`}
+      className={`${inside ? 'absolute' : 'fixed'} left-1/2 z-40 inline-flex min-h-target-primary -translate-x-1/2 items-center justify-center gap-2 rounded-full border border-transparent bg-layer-floating px-4.5 text-body-sm font-semibold depth-notice focus-visible:focus-ring ${!above ? 'bottom-4' : inside ? 'top-4' : 'top-4 bar-stays:top-18'}`}
     >
       <Arrow aria-hidden="true" className="size-4 shrink-0" />
       {inquiryDetailCopy.showAnswer}

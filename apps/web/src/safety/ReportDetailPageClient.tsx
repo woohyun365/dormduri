@@ -22,7 +22,8 @@ export default function ReportDetailPageClient({ id }: { id: string }) {
     when: page.signedIn,
     onRefused: sendAway,
   });
-  const unreadCount = useUnreadNotifications(
+  // Its notifications are read with it. The page around it has the count (RecordsPageClient).
+  useUnreadNotifications(
     page.signedIn,
     state.status === 'ready' && !unchecked ? seenReport(state.value.report) : null,
   );
@@ -31,7 +32,6 @@ export default function ReportDetailPageClient({ id }: { id: string }) {
     <GatedPage page={page}>
       <ReportDetailScreen
         report={readRecordAs(state, (answer) => toReportDetail(answer.report, new Date()))}
-        unreadCount={unreadCount}
         onRetry={retry}
       />
     </GatedPage>

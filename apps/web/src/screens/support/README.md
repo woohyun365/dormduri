@@ -9,8 +9,9 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 - 고객센터(`/support`)는 로그인 없이 엽니다. 주제를 고른 주소(`/support/faq?category=`)와 질문 하나의 주소(`/support/faq/[id]`)도 같은 화면입니다. 내 문의(`/support/inquiries`), 작성
   (`/support/inquiries/new`), 상세(`/support/inquiries/[id]`)는 로그인한 회원만 엽니다.
-- 회원이 여는 홈과 내 문의에는 신고·제재 기록과 함께 고객센터 메뉴가 있습니다. 문의 하나의 위 경로는 '고객센터 › 내 문의 ›'입니다
+- 회원이 여는 홈과 내 문의에는 신고·제재 기록과 함께 고객센터 메뉴가 있습니다. 문의 하나의 위 경로는 1024px보다 좁을 때 '고객센터 › 내 문의 ›'입니다
   ([회원 머리](../README.md#회원-머리)).
+- 내 문의는 1024px부터 목록과 고른 문의를 나란히 둡니다(Owner 2027-01-01, [목록과 상세](../README.md#목록과-상세)). 고른 문의가 없으면 오른쪽에 그림과 한 줄을 둡니다. 작성 화면은 한 열입니다.
 - 고객센터는 질문을 찾는 화면입니다(Owner 2026-12-28). 찾기 칸이 가장 크고, 그 아래 질문 주제와 그 자리에서 펼치는 질문을 둡니다. 주제는
   1024px부터 왼쪽 열, 그보다 좁으면 고른 주제의 이름을 눌러 여는 목록입니다. 찾기는 읽어 둔 질문의 제목·답·주제 안에서 띄어쓰기를 가리지 않고 거르고
   서비스에 묻지 않습니다. 찾는 동안에는 고른 주제와 상관없이 모든 질문을 보고, 주제를 고르면 찾는 말을 지웁니다.
@@ -28,16 +29,16 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
   정지된 회원의 틀(`@/screens/ui/nav` `restrictedFrame`)로 그립니다. 정지 중에는 알림을 열 수 없어 보낸 뒤의 말은 알림을 말하지 않습니다. 쓰는 사이 정지가
   확인되면 분류만 바꾸고 적던 글과 초점은 그대로 둡니다.
 - 보내면 form 자리를 그 문의 상세가 대신하고(`?sent=1`), 보냈다는 말은 알약이([창과 안내](../README.md#창과-안내)), 다음에 올 일은 상세의 한 줄이 알립니다. 뒤로 가도 보낸 form으로 돌아오지 않습니다.
-- 상세는 처음 글을 제목 아래에 상자 없이, 그 뒤의 글을 '답변' 아래에 쓴 차례로 둡니다. '문의 내용'이라는 이름은 화면 읽기 프로그램에만 둡니다. 운영팀의 답변은 왼쪽, 회원의 추가 문의는 오른쪽 말풍선입니다
+- 상세는 제목과 추가 문의 칸을 제자리에 두고 대화 칸만 움직입니다(Owner 2027-01-01). 처음 글을 제목 아래에 상자 없이, 그 뒤의 글을 '답변' 아래에 쓴 차례로 둡니다. '문의 내용'이라는 이름은 화면 읽기 프로그램에만 둡니다. 운영팀의 답변은 왼쪽, 회원의 추가 문의는 오른쪽 말풍선입니다
   ([SC-R8](../../../../../docs/policies/support-communication.md)). 답변 수는 운영팀의 답변만 세고, 뒤에 온 글이 없으면 '답변'을 그리지
   않습니다.
-- 대화가 화면보다 길면 마지막 글에서 엽니다(Owner 2026-12-30). 마지막 글이 맨 위에서도 보이거나, 이의 결과가 위에 있거나 방금 보냈으면 맨 위에서
+- 대화가 대화 칸보다 길면 마지막 글에서 엽니다(Owner 2026-12-30). 마지막 글이 맨 위에서도 보이거나, 이의 결과가 위에 있거나 방금 보냈으면 맨 위에서
   엽니다. 방법은 [대화를 여는 자리](../README.md#대화를-여는-자리)에 있습니다.
 - 상세를 열어 둔 사이 운영팀이 답변하거나 해결하거나 닫으면 그 내용과 상태가 새로고침 없이 그 자리에 나타나고, 화면 읽기 프로그램이
-  알립니다. 다시 읽지 못하면 보던 화면이 그대로입니다. 열어 둔 동안 스크롤은 저절로 움직이지 않습니다. 새 답변이 화면 밖에 붙으면 아직 보지 않은
-  첫 답변으로 가는 단추가 화면 가장자리(위쪽이면 붙은 막대 아래)에 뜨고, 온 답변이 모두 한 번씩 화면에 보이면 사라집니다. 막대에 가린 답변은
-  보인 것으로 치지 않습니다(`components/NewAnswerButton.tsx`).
-- 새 제목은 50자까지입니다. 전에 쓴 더 긴 제목은 상세에서 모두, 목록에서 두 줄까지 보입니다. 새 문의로 이어 쓸 때는 긴 제목을
+  알립니다. 다시 읽지 못하면 보던 화면이 그대로입니다. 대화의 끝을 보고 있으면 새 답변을 따라가고, 위를 읽고 있으면 움직이지 않습니다.
+  새 답변이 보이지 않는 곳에 붙으면 아직 보지 않은 첫 답변으로 가는 단추가 대화 칸 가장자리에 뜨고, 온 답변이 모두 한 번씩 보이면 사라집니다. 화면째 움직일 때는 화면 가장자리(위쪽이면 붙은
+  막대 아래)에 뜨고, 막대에 가린 답변은 보인 것으로 치지 않습니다(`components/NewAnswerButton.tsx`).
+- 새 제목은 50자까지입니다. 전에 쓴 더 긴 제목은 목록에서 두 줄까지 보입니다. 상세의 고정한 제목도 두 줄까지이고, 넘칠 때만 대화 칸 맨 위에 제목을 모두 적습니다. 새 문의로 이어 쓸 때는 긴 제목을
   자르지 않고 칸에 옮기고, 줄여야 보낼 수 있다고 처음부터 알립니다.
 - 내용은 문의와 추가 문의가 1,000자, 이의 신청이 2,000자까지입니다(SC-R8, Owner 2026-12-29). 쓴 글자 수는 문의하기에서는 늘,
   추가 문의 칸에서는 900자부터 보입니다.
@@ -60,13 +61,13 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 | ------------------------------------- | -------------------------------------------------------------- |
 | `components/SupportHomeScreen.tsx`    | 고객센터: 찾기, 주제, 주소가 정한 질문 펼치기, 문의하는 길     |
 | `components/FaqSearch.tsx`            | 찾기 칸. 거르는 규칙은 `model/faqTopics.ts`                    |
-| `components/InquiriesScreen.tsx`      | 내 문의: 상태와 마지막 글 시각, 더 보기, 휴대전화의 문의하기   |
+| `components/InquiriesScreen.tsx`      | 내 문의: 목록과 고른 문의의 틀, 더 보기, 휴대전화의 문의하기   |
 | `components/InquiryFormScreen.tsx`    | 문의·이의 작성: 칸마다 이유, 보내지 못한 이유                  |
 | `components/InquiryDetailScreen.tsx`  | 문의 하나: 본문, 답변과 추가 문의, 이의 대상, 메일 답변 스위치 |
 | `components/WithdrawalCancelPart.tsx` | 열린 탈퇴 요청의 철회 단추, 확인 창, 하지 못한 이유            |
 | `components/CategoryNav.tsx`          | 질문 주제: 왼쪽 열과 좁은 화면의 목록                          |
 | `components/FaqList.tsx`              | 펼치는 질문 목록(`details`)                                    |
-| `components/InquiryRows.tsx`          | 문의 행. 내 문의와 상세 옆 목록이 함께 씀                      |
+| `components/InquiryRows.tsx`          | 문의 행: 상태와 마지막 글 시각                                 |
 | `components/WaysToWrite.tsx`          | 질문 뒤의 문의하는 길: 작성 화면, 공개 주소와 응답 시간        |
 
 - 단추는 작성 한도 동안에만 꺼집니다. 비운 칸이 있으면 누를 때 칸마다 이유를 두고 첫 칸으로 초점을 옮깁니다.
@@ -74,7 +75,7 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
   그때까지 단추를 꺼 둡니다. 때가 되면 글을 거두고 단추를 켜며, 글에 있던 초점은 단추로 옮깁니다(`src/support/hooks/useSendLimit.ts`).
 - 보낸 추가 문의, 닫혀서 보내지 못한 추가 문의 칸처럼 누른 단추가 사라지는 자리에서는 결과로 초점을 옮깁니다. 메일 스위치는 그 자리에 남아
   초점을 지키고, 저장하지 못하면 앞 값으로 돌아가 이유를 아래에 둡니다.
-- 상세는 2xl부터 내 문의 목록을 옆에 두고, 그보다 좁으면 목록을 읽지 않습니다.
+- 1024px보다 좁으면 상세를 연 동안 목록을 읽지 않습니다. 이용이 제한된 회원의 상세에는 어느 폭에서나 목록이 없습니다.
 
 ## model
 
@@ -95,7 +96,8 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 - 회원 화면 셋은 설정 화면과 같은 gate(`@/components/GatedPage`)로 로그인과 재동의를 확인하고, 읽거나 보내다 401을 받으면 지금 주소로
   돌아오는 로그인 화면으로 보냅니다. 그때 쓰던 글은 남지 않습니다.
-- 열어 둔 상세와 그 옆 목록은 `hooks/useOpenInquiry.ts`가 서비스와 맞춥니다. 이 문의를 가리키는 알림이 오거나 알림 feed가 놓친 것이 있을 수
+- 내 문의의 `layout`(`InquiriesLayout.tsx`)이 `InquiriesPageClient`로 틀과 목록을 그리고, 고른 문의는 그 안의 `InquiryDetailPageClient`입니다. 문의를 옮겨 열어도 목록은 한 번만 읽습니다.
+- 열어 둔 상세는 `hooks/useOpenInquiry.ts`가, 목록은 `InquiriesPageClient`가 서비스와 맞춥니다. 상세가 읽은 것과 추가 문의를 보낸 일은 `inquiryList.ts`로 목록에 알립니다. 이 문의를 가리키는 알림이 오거나 알림 feed가 놓친 것이 있을 수
   있다고 알리면(`onStale`) 문의를 다시 읽습니다. 다른 문의의 알림에는 목록만 다시 읽습니다. 알림을 받지 않는 정지된 회원은 탭이나 네트워크가
   돌아올 때와 추가 문의를 보낸 뒤에 다시 읽습니다. 주기적으로 묻지는 않습니다.
 - 다시 읽기(`hooks/useOpenRead.ts`)는 한 번에 하나이고, 그 사이의 신호는 모아서 끝난 뒤 한 번만 더 읽습니다. 보내는 일과 겹친 읽기의 답은
@@ -116,7 +118,8 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 - 화면: `components/*.test.tsx`(질문 주소, 찾기, 이의 form, 칸 이유와 초점, 상세의 상태별 자리).
 - controller: `src/support/supportPages.test.tsx`(로그인 상태마다 문의하는 길, 주제 고르기, 더 보기, 작성 결과, 추가 문의·닫힘·메일 켜고 끄기, 느린 연결, 401).
 - 탈퇴 요청의 철회: `src/support/withdrawalCancel.test.tsx`(창에서 답하기 전에는 보내지 않음, 닫힌 모습과 초점, 거절, 다시 시도, 철회할 것이 없는 문의).
-- 열어 둔 상세: `src/support/openInquiry.test.tsx`(알림과 놓친 신호, 겹친 읽기, 쓰던 글·초점, 닫힘, 정지된 회원, 옆 목록), 실제 browser의 칸 자리와
+- 열어 둔 상세: `src/support/openInquiry.test.tsx`(알림과 놓친 신호, 겹친 읽기, 쓰던 글·초점, 닫힘, 정지된 회원, 옆 목록), 문의를 옮겨 열 때의 목록은
+  `src/support/inquiriesLayout.test.tsx`와 `inquiryList.test.ts`, 실제 browser의 칸 자리와
   단추는 `apps/web/e2e/storybook/inquiry-thread.storybook.ts`, 운영자의 답변까지는 `e2e/ops/inquiry.spec.ts`.
 - route: [`src/app/support-routes.test.ts`](../../app/support-routes.test.ts)(공개 entry만 import, 회원 화면만 gate,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).

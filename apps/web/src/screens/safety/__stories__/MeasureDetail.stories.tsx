@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import type { ComponentProps } from 'react';
 import { fn } from 'storybook/test';
 import '@/styles/authFont';
+import { measurePath } from '@/screens/ui/model/servicePaths';
 import { MeasureDetailScreen } from '../components/MeasureDetailScreen';
 import type { MeasureDetail } from '../model/safetyRows';
 import {
@@ -14,19 +16,32 @@ import {
   measureRestored,
   measureRevoked,
 } from './fixtures';
+import { RecordInPage, type RecordPageProps } from './RecordInPage';
+
+type Props = RecordPageProps & Pick<ComponentProps<typeof MeasureDetailScreen>, 'measure'>;
+function MeasureDetailScreenInPage({ measure, ...page }: Props) {
+  return (
+    <RecordInPage
+      path={measurePath(measure.status === 'ready' ? measure.value.id : 'unread')}
+      {...page}
+    >
+      <MeasureDetailScreen measure={measure} restricted={page.restricted !== undefined} />
+    </RecordInPage>
+  );
+}
 
 // One measure on the member in force or ended (Owner OUX-Q27), its appeal written or not, one
 // that cannot be shown, and the read states.
 const meta = {
   title: 'Safety/Page/MeasureDetail',
-  component: MeasureDetailScreen,
+  component: MeasureDetailScreenInPage,
   tags: ['knu-layer', 'autodocs'],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          '조치 상세(`/account/records/measures/[id]`). 위에 진행 중·끝남과 기간, 조치 내용(사유·범위·기간·시즌·근거 정책 요약), 이의 신청 줄(안 했으면 이의 신청하기, 했으면 보낸 이의 신청과 상태). 신고한 사람·신고 원문·산정 방식은 보이지 않음. 이의 신청은 그 조치와 종류를 고정한 문의 작성으로 감. 볼 수 없는 조치는 찾을 수 없음.',
+          '조치 상세(`/account/records/measures/[id]`). 위에 진행 중·끝남과 기간, 조치 내용(사유·범위·기간·시즌·근거 정책 요약), 이의 신청 줄(안 했으면 이의 신청하기, 했으면 보낸 이의 신청과 상태). 신고한 사람·신고 원문·산정 방식은 보이지 않음. 이의 신청은 그 조치와 종류를 고정한 문의 작성으로 감. 볼 수 없는 조치는 찾을 수 없음. 1024px부터 왼쪽에 기록 목록(지금 보는 기록 표시)이 함께 서고 따로 움직임. 정지된 회원에게는 목록이 없음.',
       },
     },
   },
@@ -38,7 +53,7 @@ const meta = {
   argTypes: {
     palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
   },
-} satisfies Meta<typeof MeasureDetailScreen>;
+} satisfies Meta<typeof MeasureDetailScreenInPage>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;

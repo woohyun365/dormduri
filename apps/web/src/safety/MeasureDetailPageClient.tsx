@@ -25,7 +25,8 @@ export default function MeasureDetailPageClient({ id }: { id: string }) {
     when: page.signedIn,
     onRefused: sendAway,
   });
-  const unreadCount = useUnreadNotifications(
+  // Its notifications are read with it. The page around it has the count (RecordsPageClient).
+  useUnreadNotifications(
     page.signedIn && !restricted,
     state.status === 'ready' ? seenMeasure(state.value.notice) : null,
   );
@@ -34,8 +35,7 @@ export default function MeasureDetailPageClient({ id }: { id: string }) {
     <GatedPage page={page}>
       <MeasureDetailScreen
         measure={readRecordAs(state, (answer) => toMeasureDetail(answer.notice, new Date()))}
-        unreadCount={unreadCount}
-        restricted={restricted}
+        restricted={restricted !== undefined}
         onRetry={retry}
       />
     </GatedPage>

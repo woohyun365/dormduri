@@ -16,6 +16,9 @@ export { RevisionNoticeBand } from './RevisionNoticeBand';
 export { ServiceBar, serviceBarWidth } from './ServiceBar';
 export { PageTrail, type Crumb } from './PageTrail';
 export { PageTitleFocus, useFocusPageTitle } from './pageTitle';
+export { PanesPage, type PaneOpen } from './PanesPage';
+export { PaneTitle, PaneTitleScope, PaneTitleWhole } from './PaneTitle';
+export { NothingOpen, RecordPane } from './RecordPane';
 export { pageTitleText, recordTitleText } from './pageTitleText';
 export {
   ServicePage,
