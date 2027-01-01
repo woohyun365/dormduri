@@ -58,8 +58,9 @@ export type DevicesScreenProps = {
   palette?: AuthPalette;
 };
 
-// The devices signed in: this device first with its mark, then the others by their latest use, each with its kind as an icon
-// and its last use in Korean time; a screen reader hears what the icon and the time say. Another device's login ends from its
+// The devices signed in: this device first with its mark, then the others by their latest use, each with its shape as an icon
+// (from the operating system in its name) and its last use in Korean time; a screen reader hears how it logged in (web or
+// app) and what the time is. Another device's login ends from its
 // own row after a question in a window (cancel, or log out in danger red: the other device has to log in again); this device ends by logging out, so
 // it has no button. Under the list, while another device is listed, every other device ends at once after the same kind of
 // question naming how many. That it ended is told over the page (done/DoneWatch.tsx). A logout that failed says so where it was

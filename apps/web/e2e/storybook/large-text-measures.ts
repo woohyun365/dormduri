@@ -69,8 +69,8 @@ export const badgeFit = (page: Page) =>
 
 /**
  * What a reader of the page cannot get to without scrolling the whole screen to the side: how far the page or the window over
- * it goes past the screen, and the words past either side of it. Words in a part that scrolls to the side by itself (a wide
- * table), or that ends in an ellipsis where it has to, are left out.
+ * it goes past the screen, and the words and icons past either side of it or of a part that cuts them off. Words in a wide
+ * table, which scrolls to the side by itself, or that end in an ellipsis where they have to, are left out.
  */
 export const pastScreen = (page: Page) =>
   page.evaluate(() => {
@@ -89,13 +89,29 @@ export const pastScreen = (page: Page) =>
         // Said to a screen reader only, on this width or on all.
         if (box instanceof HTMLElement && box.offsetWidth <= 1) return true;
         if (getComputedStyle(box).textOverflow === 'ellipsis') return true;
-        if (
-          /auto|scroll/u.test(getComputedStyle(box).overflowX) &&
-          box.scrollWidth > box.clientWidth
-        )
-          return true;
+        // A part that scrolls down has the same computed overflow, so the table says which one it is.
+        if (box.querySelector(':scope > table') && box.scrollWidth > box.clientWidth) return true;
       }
       return false;
+    };
+    const shown = (holder: Element) =>
+      holder.checkVisibility({ opacityProperty: true }) &&
+      // A picture of a screen, drawn to scale, is read by its name.
+      !holder.closest('[role="img"]') &&
+      !leftOut(holder);
+    /** Where what stands in a box is drawn no further: the screen, or a part that hides what goes past it. */
+    const sides = (holder: Element) => {
+      let [left, right] = [0, width];
+      for (
+        let box: Element | null = holder;
+        box && box !== document.body;
+        box = box.parentElement
+      ) {
+        if (getComputedStyle(box).overflowX === 'visible') continue;
+        const edge = box.getBoundingClientRect();
+        [left, right] = [Math.max(left, edge.left), Math.min(right, edge.right)];
+      }
+      return { left: left - 0.5, right: right + 0.5 };
     };
     const words = document.createTreeWalker(
       document.querySelector('#storybook-root')!,
@@ -104,14 +120,22 @@ export const pastScreen = (page: Page) =>
     while (words.nextNode()) {
       const text = words.currentNode as Text;
       const holder = text.parentElement!;
-      if (!text.data.trim() || !holder.checkVisibility({ opacityProperty: true })) continue;
-      // A picture of a screen, drawn to scale, is read by its name.
-      if (holder.closest('[role="img"]') || leftOut(holder)) continue;
+      if (!text.data.trim() || !shown(holder)) continue;
+      const { left, right } = sides(holder);
       const range = document.createRange();
       range.selectNodeContents(text);
       for (const line of range.getClientRects()) {
-        if (line.width >= 1 && (line.right > width + 0.5 || line.left < -0.5))
-          found.push(text.data);
+        if (line.width >= 1 && (line.right > right || line.left < left)) found.push(text.data);
+      }
+    }
+    for (const icon of document.querySelectorAll('#storybook-root svg')) {
+      if (!shown(icon)) continue;
+      const box = icon.getBoundingClientRect();
+      const { left, right } = sides(icon.parentElement!);
+      if (box.right > right || box.left < left) {
+        found.push(
+          `icon ${icon.getAttribute('class') ?? ''} by ${icon.parentElement!.textContent}`,
+        );
       }
     }
     return found;

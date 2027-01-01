@@ -12,10 +12,11 @@ import { useScrollEdges } from './useScrollEdges';
 // same. While what was confirmed runs (`running`) neither answer takes a press and the focus stays.
 // What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a low
 // screen, so the answers stay in view. Such a question takes the height of the screen but for a narrow edge, and while it
-// hides more, its words fade at the end where they go on (Owner 2027-01-01); a row the keyboard is on stands clear of the
-// faded part. On a phone on its side (on-side) such a question is wider and closer: under a title and two rows of answers
+// hides more, its words fade at the end where they go on (Owner 2027-01-01); a row the keyboard is on and the line being
+// written stand clear of the faded part. On a phone on its side (on-side) such a question is wider and closer: under a title and two rows of answers
 // the list had one line left (Owner 2026-12-27). Another screen too short for the title and the answers (short), or one
-// whose text is enlarged until they fill it (cramped), scrolls the whole question: nothing would be left for the list.
+// whose text is enlarged until they fill it (cramped-low), scrolls the whole question from its title down: nothing would be
+// left for the list.
 export function QuestionDialog({
   title,
   description,
@@ -55,7 +56,7 @@ export function QuestionDialog({
       narrowEdge={Boolean(children)}
     >
       <div
-        className={`${windowBox} md:max-w-100 ${children ? 'max-h-full on-side:max-w-160 short:max-h-none short:shrink-0 cramped:max-h-none cramped:shrink-0 md:on-side:max-w-160 short:on-side:max-h-full short:on-side:shrink' : 'shrink-0'}`}
+        className={`${windowBox} md:max-w-100 ${children ? 'max-h-full on-side:max-w-160 short:max-h-none short:shrink-0 cramped-low:max-h-none cramped-low:shrink-0 md:on-side:max-w-160 short:on-side:max-h-full short:on-side:shrink' : 'shrink-0'}`}
       >
         <div
           className={`flex shrink-0 flex-col gap-1 px-6 pt-6.5 break-keep ${children ? 'pb-2 on-side:pt-3' : ''}`}
@@ -73,7 +74,7 @@ export function QuestionDialog({
             // Its controls are off while it runs: the part that scrolls takes the keyboard itself, so it can still be scrolled.
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={busy ? 0 : undefined}
-            className={`relative min-h-0 overflow-y-auto overscroll-contain px-6 pt-3 pb-1 focus-visible:focus-ring-inset [&_input]:scroll-my-11 short:overflow-visible cramped:overflow-visible on-side:overflow-y-auto on-side:pt-1 short:on-side:pt-0 ${edges.above ? 'fade-above' : ''} ${edges.below ? 'fade-below' : ''}`}
+            className={`relative min-h-0 overflow-y-auto overscroll-contain px-6 pt-3 pb-1 focus-visible:focus-ring-inset scroll-py-8 [&_input]:scroll-my-3 short:overflow-visible cramped-low:overflow-visible on-side:overflow-y-auto on-side:pt-1 short:on-side:pt-0 ${edges.above ? 'fade-above' : ''} ${edges.below ? 'fade-below' : ''}`}
           >
             {/* One box of all of it, whose size useScrollEdges follows as parts come and go. */}
             <div>{children}</div>

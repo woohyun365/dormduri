@@ -49,6 +49,11 @@ describe('the stories of the Storybook build', () => {
     expect(builtStories(root)).toEqual([story]);
   });
 
+  it('are refused once the file of one is gone', () => {
+    rmSync(join(root, 'src/a.stories.tsx'));
+    expect(() => builtStories(root)).toThrow(/still has .*Build it first/u);
+  });
+
   it('are asked for when nothing was built', () => {
     rmSync(join(root, 'storybook-static'), { recursive: true });
     expect(() => builtStories(root)).toThrow(/no Storybook build/u);

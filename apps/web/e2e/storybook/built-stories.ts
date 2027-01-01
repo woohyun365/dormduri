@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export type StoryEntry = {
@@ -39,5 +39,10 @@ export function builtStories(root = process.cwd()): StoryEntry[] {
   const { entries } = JSON.parse(readFileSync(index, 'utf8')) as {
     entries: Record<string, StoryEntry>;
   };
-  return Object.values(entries);
+  const stories = Object.values(entries);
+  const gone = process.env.CI
+    ? undefined
+    : stories.find(({ importPath }) => !existsSync(resolve(root, importPath)));
+  if (gone) throw new Error(`The Storybook build still has ${gone.importPath}. ${again}`);
+  return stories;
 }

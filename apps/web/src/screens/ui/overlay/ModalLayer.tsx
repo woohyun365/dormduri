@@ -47,6 +47,8 @@ export function ModalLayer({
     const { overflow, scrollbarGutter } = page;
     dialog.showModal();
     initialFocusRef?.current?.focus();
+    // A window taller than the screen opens at its title, not at the answer under it that took the focus.
+    dialog.scrollTop = 0;
     page.overflow = 'hidden';
     // The page keeps the room of its scrollbar (globals.css), where a scrollbar takes room: a window that is the whole
     // screen would leave that strip of the page beside it. From md the page stays in view and must not move.
@@ -79,7 +81,7 @@ export function ModalLayer({
       onClick={(event) => {
         if (dismissOnOutside && event.target === event.currentTarget) onDismiss();
       }}
-      className={`@container fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 text-fg-neutral ${fillsPhone ? 'md:p-gutter' : `px-gutter-safe ${narrowEdge ? 'py-4' : 'py-12'} short:py-4 on-side:py-4 short:on-side:py-2`}`}
+      className={`@container-size fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 text-fg-neutral ${fillsPhone ? 'md:p-gutter' : `px-gutter-safe ${narrowEdge ? 'py-4' : 'py-12'} short:py-4 on-side:py-4 short:on-side:py-2`}`}
     >
       {children}
     </dialog>

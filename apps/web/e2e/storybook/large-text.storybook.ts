@@ -174,6 +174,30 @@ for (const viewport of PHONES) {
   });
 }
 
+// The focus is on an answer, the last thing in the window.
+for (const { viewport, scrolls } of [
+  { viewport: { width: 393, height: 659 }, scrolls: 'its list' },
+  { viewport: { width: 320, height: 568 }, scrolls: 'all of it' },
+]) {
+  test(`a question with a list opens at its title and scrolls ${scrolls} at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openStory(page, 'account-page-delete--confirming');
+    const question = page.getByRole('alertdialog');
+    const answers = question.getByRole('button');
+    await expect(answers.first()).toBeFocused();
+    await expect(question.getByRole('heading')).toBeInViewport({ ratio: 1 });
+    const last = answers.last();
+    if (scrolls === 'its list') await expect(last).toBeInViewport({ ratio: 1 });
+    else {
+      await expect(last).not.toBeInViewport();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
 // A 320px screen whose scrollbar takes its own room (15px) is the narrowest a question gets.
 test('a title keeps to its column beside a scrollbar', async ({ page }) => {
   await page.setViewportSize({ width: 305, height: 568 });

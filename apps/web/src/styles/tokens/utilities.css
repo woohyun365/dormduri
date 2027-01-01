@@ -348,6 +348,10 @@
    set in, so it also holds where only the page's own text is enlarged, which large-text does not see. */
 @custom-variant cramped (@container (width < 15rem));
 
+/* A window over such a screen that is low as well (its @container-size is under 18rem high): the title and the answers of a
+   question leave nothing for what stands between them. */
+@custom-variant cramped-low (@container (width < 15rem) and (height < 18rem));
+
 /* A screen with room to spare for a page that asks one thing (sign-up, login, finding an account). Below it the page keeps
    its smaller gaps, so that its button and the legal links stay in the first screen of a phone with the browser's bars
    shown (390x664, Owner 2026-12-29). */
