@@ -1,10 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import type { MemberFeedbackPeriod, MemberFeedbackResponse } from '@repo/shared/backoffice';
+import type {
+  MemberFeedbackNotesResponse,
+  MemberFeedbackPeriod,
+  MemberFeedbackResponse,
+} from '@repo/shared/backoffice';
 import { Card } from '@/ui/Card';
 import { SelectField } from '@/ui/fields';
 import { TableRegion, TD, TH } from '@/ui/table';
+import { FeedbackNotes } from './FeedbackNotes';
 import { choiceLabel, NOT_CHOSEN, periodLabel, questionLabels } from './member-feedback-labels';
 
 type Question = MemberFeedbackResponse['surveys'][number];
@@ -48,9 +53,18 @@ function Bar({ value, most }: { readonly value: number; readonly most: number })
   );
 }
 
-/** One question: how the answers of an ended period are spread, beside the period before it. */
-export function FeedbackQuestion({ question }: { readonly question: Question }) {
-  const { title, column } = questionLabels(question);
+/**
+ * One question: how the answers of an ended period are spread, beside the period before it, and what members wrote in that
+ * period. `notes` is null for an operator who may not read them.
+ */
+export function FeedbackQuestion({
+  question,
+  notes,
+}: {
+  readonly question: Question;
+  readonly notes: MemberFeedbackNotesResponse['periods'] | null;
+}) {
+  const { title, column, notes: notesTitle } = questionLabels(question);
   const id = `feedback-${question.survey}-${question.question}`.toLowerCase();
   const [chosen, setChosen] = useState(0);
   const { periods } = question;
@@ -87,7 +101,7 @@ export function FeedbackQuestion({ question }: { readonly question: Question }) 
       cell(period, choice),
       before ? cell(before, choice) : '',
     );
-  return (
+  const counts = (
     <Card id={id} title={title} flush>
       {periods.length > 1 ? (
         <div className="max-w-60 px-card pb-stack">
@@ -151,5 +165,23 @@ export function FeedbackQuestion({ question }: { readonly question: Question }) 
         </table>
       </TableRegion>
     </Card>
+  );
+  if (notes === null) return counts;
+  const written = notes.find(
+    (entry) =>
+      entry.survey === question.survey &&
+      entry.question === question.question &&
+      entry.startsOn === period.startsOn,
+  );
+  return (
+    <>
+      {counts}
+      <FeedbackNotes
+        key={period.startsOn}
+        id={`${id}-notes`}
+        title={`${notesTitle} · ${periodLabel(period)}`}
+        notes={written?.notes ?? []}
+      />
+    </>
   );
 }

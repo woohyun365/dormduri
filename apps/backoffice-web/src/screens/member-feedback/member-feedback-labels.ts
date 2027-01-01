@@ -3,8 +3,8 @@ import type { MemberFeedbackPeriod } from '@repo/shared/backoffice';
 // Names of the surveys, questions and choices the API sends as codes. A code without a name here shows as it is, so an
 // answer is never left out of the sum.
 
-const QUESTIONS: Readonly<Record<string, { title: string; column: string }>> = {
-  'WITHDRAWAL.REASON': { title: '탈퇴 이유', column: '이유' },
+const QUESTIONS: Readonly<Record<string, { title: string; column: string; notes: string }>> = {
+  'WITHDRAWAL.REASON': { title: '탈퇴 이유', column: '이유', notes: "'그 밖의 이유'에 쓴 글" },
 };
 
 const CHOICES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -27,7 +27,7 @@ export type QuestionKey = { readonly survey: string; readonly question: string }
 const keyOf = ({ survey, question }: QuestionKey) => `${survey}.${question}`;
 
 export const questionLabels = (question: QuestionKey) =>
-  QUESTIONS[keyOf(question)] ?? { title: keyOf(question), column: '답' };
+  QUESTIONS[keyOf(question)] ?? { title: keyOf(question), column: '답', notes: '쓴 글' };
 
 export const choiceLabel = (question: QuestionKey, choice: string) =>
   choice === NOT_CHOSEN ? '고르지 않음' : (CHOICES[keyOf(question)]?.[choice] ?? choice);

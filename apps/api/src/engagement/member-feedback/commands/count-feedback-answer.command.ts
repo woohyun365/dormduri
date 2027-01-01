@@ -15,9 +15,10 @@ export interface FeedbackAnswer {
 export class CountFeedbackAnswerCommand {
   constructor(private readonly prisma: PrismaService) {}
 
-  async execute({ survey, question, choice }: FeedbackAnswer): Promise<void> {
+  /** Answers with the id of the period the answer is counted in. */
+  async execute({ survey, question, choice }: FeedbackAnswer): Promise<string> {
     const now = await this.prisma.getDatabaseNow();
-    await this.prisma.runSerializableTransaction(async (tx) => {
+    return this.prisma.runSerializableTransaction(async (tx) => {
       const periodId = await this.preparePeriodTx(tx, { survey, question, now });
       await tx.memberFeedbackCount.upsert({
         where: { periodId_choice: { periodId, choice } },
@@ -25,6 +26,7 @@ export class CountFeedbackAnswerCommand {
         update: { count: { increment: 1 } },
         select: { periodId: true },
       });
+      return periodId;
     });
   }
 

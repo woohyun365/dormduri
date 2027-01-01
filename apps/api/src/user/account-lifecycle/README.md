@@ -8,7 +8,7 @@
 
 - `AccountLifecycleModule`: 가입·탈퇴 route와 provider wiring. app module이 import한다.
 - `RegistrationController`(`POST /auth/signup/validate-nickname`, `POST /auth/signup`)와 `AccountDeletionController`
-  (`POST /api/users/me/delete`): route 경로·응답·오류 code는 옮기기 전과 같다.
+  (`POST /api/users/me/delete`): route 경로·응답·오류 code는 옮기기 전과 같다. `GET /api/users/me/delete`는 탈퇴 화면이 글 칸을 보일지 답한다.
 - `WithdrawalRequestController`(`POST /api/users/me/withdrawal-request`, `POST /api/users/me/withdrawal-request/cancel`): 이용이 제한된 회원의 탈퇴 요청과 철회.
 - `SyntheticAccountService`(module export): 합성 계정 만들기와 비밀번호 다시 두기 command(`docs/policies/account.md` AC-R20). route로 열지 않는다.
 - `ports/account-deletion-ports.module.ts`(`AccountDeletionPortsModule`): 아래 port 파일의 registry를 내보낸다. 구현하는 module이 이 module을 import하고
@@ -21,7 +21,7 @@
   season-participants가 정하고 구현한다.
 - `ports/account-carryover-source.port.ts`: 탈퇴한 계정이 다시 가입한 계정에 이을 기록이 있는지 답하고, 가입할 때 새 계정에 잇는 port다
   (`docs/policies/incident-enforcement.md` IE-R10). 제재·임시조치와 차단은 social-safety, 시즌 참여 철회는 season-participants가 등록한다.
-- `ports/account-deletion-reason.port.ts`: 회원이 고른 탈퇴 이유를 건수로 세는 port다(`docs/policies/account.md` AC-R23). engagement의 `member-feedback`이 등록한다.
+- `ports/account-deletion-reason.port.ts`: 회원이 고른 탈퇴 이유를 건수로 세고 함께 쓴 글을 두는 port이며, 지금 글을 받는지도 답한다(`docs/policies/account.md` AC-R23). engagement의 `member-feedback`이 등록한다.
 - `ports/withdrawal-request.port.ts`: 탈퇴 요청 문의를 만들고 읽고 닫는 port다. engagement의 `support`가 등록한다.
 - `ports/signup-source.port.ts`: 새 회원의 가입 경로를 남기는 port와 탈퇴 transaction에서 지우는 port다(`docs/policies/data-retention.md` DR-R30). engagement의
   `product-metrics`가 둘 다 등록한다.
@@ -77,7 +77,7 @@
 - 재가입이 제한된 이메일(`docs/policies/incident-enforcement.md` IE-R5)의 가입 제출은 이미 가입된 이메일과 같은 응답으로 끝난다. 제한 행은
   탈퇴 transaction이 만들고, 가입 transaction이 계정을 만들기 직전에 대조한다.
 - 가입은 이을 기록이 있든 없든 같은 문장을 실행하고 같은 응답을 낸다(`docs/policies/incident-enforcement.md` IE-R10). 이을 것이 없을 때 건너뛰는 분기를 두지 않는다.
-- 탈퇴 이유는 탈퇴가 commit된 뒤에 센다. 세지 못해도 탈퇴는 성공이고, 이유와 회원 id를 함께 log나 지표에 남기지 않는다. 운영자가 실행한 탈퇴와 복원 재적용은 세지 않는다.
+- 탈퇴 이유는 탈퇴가 commit된 뒤에 센다. 세지 못하거나 글을 두지 못해도 탈퇴는 성공이고, 이유나 글과 회원 id를 함께 log나 지표에 남기지 않는다. 운영자가 실행한 탈퇴와 복원 재적용은 세지 않는다.
 - 가입 경로는 가입이 commit된 뒤에 넘기고 끝나기를 기다리지 않는다. 남기지 못해도 가입의 답은 같다. 요청 header의 값은 닫힌 목록의 이름으로만 읽고, 읽지
   못한 값은 '알 수 없음'이다.
 - Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.

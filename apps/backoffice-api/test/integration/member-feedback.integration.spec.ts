@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { memberFeedbackResponseSchema } from '@repo/shared/backoffice';
+import {
+  memberFeedbackNotesResponseSchema,
+  memberFeedbackResponseSchema,
+} from '@repo/shared/backoffice';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   bearer,
@@ -116,5 +119,98 @@ describe('backoffice member feedback', () => {
     const before = await views();
     await read();
     expect(await views()).toBe(before);
+  });
+
+  describe('what members wrote', () => {
+    const notesOf = async () =>
+      memberFeedbackNotesResponseSchema.parse(
+        (await test.http.get('/member-feedback/notes').set(bearer(owner.token)).expect(200)).body,
+      );
+    const remove = (operator: RegisteredOperator, noteId: string) =>
+      test.http.post(`/member-feedback/notes/${noteId}/delete`).set(bearer(operator.token));
+    const write = async (startsOn: string, bodies: readonly string[]) => {
+      const { id: periodId } = await data.db.memberFeedbackPeriod.findFirstOrThrow({
+        where: { startsOn: new Date(startsOn) },
+      });
+      const rows = bodies.map((body) => ({ id: randomUUID(), periodId, body }));
+      await data.db.memberFeedbackNote.createMany({ data: rows });
+      return rows;
+    };
+
+    beforeAll(async () => {
+      await period('2025-11-01', '2025-11-30', { OTHER: 9 });
+      await write('2025-11-01', ['a small period']);
+      await write('2026-03-01', ['one', 'two', 'three']);
+      await write('2999-01-01', ['a running month']);
+    });
+
+    it('shows the owner the notes of the shown periods only, by their ids, and leaves no view', async () => {
+      const views = () => data.db.adminAuditEvent.count({ where: { action: 'TARGET_VIEW' } });
+      const before = await views();
+
+      const { periods } = await notesOf();
+
+      expect(periods.map(({ startsOn, endsOn }) => [startsOn, endsOn])).toEqual([
+        ['2026-03-01', '2026-03-31'],
+      ]);
+      const notes = periods[0]?.notes ?? [];
+      expect(notes.map(({ body }) => body).sort()).toEqual(['one', 'three', 'two']);
+      expect(notes.map(({ id }) => id)).toEqual(notes.map(({ id }) => id).sort());
+      expect(await views()).toBe(before);
+    });
+
+    it('says nothing of the notes to anyone else, not even in the counts', async () => {
+      const [note] = (await notesOf()).periods[0]?.notes ?? [];
+      const body = (await get(support).expect(200)).text;
+      expect(body).not.toMatch(/note|one|two|three/u);
+      for (const operator of [support, editor]) {
+        const refused = await test.http
+          .get('/member-feedback/notes')
+          .set(bearer(operator.token))
+          .expect(403);
+        expect(refused.body).toMatchObject({ error: { code: 'permission_denied' } });
+        await remove(operator, String(note?.id)).expect(403);
+      }
+      await test.http.get('/member-feedback/notes').expect(401);
+      expect((await notesOf()).periods[0]?.notes).toHaveLength(3);
+    });
+
+    it('deletes one note and records its period, and nothing it said', async () => {
+      const notes = (await notesOf()).periods[0]?.notes ?? [];
+      const gone = notes[1];
+
+      const answer = await remove(owner, String(gone?.id)).expect(204);
+      expect(answer.text).toBe('');
+
+      expect((await notesOf()).periods[0]?.notes).toEqual(notes.filter((note) => note !== gone));
+      const events = await data.db.adminAuditEvent.findMany({
+        where: { action: 'MEMBER_FEEDBACK_NOTE_DELETE' },
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        actorAccountId: owner.accountId,
+        targetType: null,
+        targetId: null,
+        reason: null,
+        result: 'SUCCEEDED',
+        metadata: { startsOn: '2026-03-01', endsOn: '2026-03-31' },
+      });
+      // A note that is gone already is no second event.
+      await remove(owner, String(gone?.id)).expect(404);
+      expect(
+        await data.db.adminAuditEvent.count({ where: { action: 'MEMBER_FEEDBACK_NOTE_DELETE' } }),
+      ).toBe(1);
+    });
+
+    it('keeps the note when the deletion cannot be recorded', async () => {
+      const [kept] = (await notesOf()).periods[0]?.notes ?? [];
+      await sandbox.admin.query('ALTER TABLE "AdminAuditEvent" RENAME TO "AdminAuditEventAway"');
+      try {
+        await remove(owner, String(kept?.id)).expect(500);
+      } finally {
+        await sandbox.admin.query('ALTER TABLE "AdminAuditEventAway" RENAME TO "AdminAuditEvent"');
+      }
+      expect((await notesOf()).periods[0]?.notes).toContainEqual(kept);
+    });
   });
 });

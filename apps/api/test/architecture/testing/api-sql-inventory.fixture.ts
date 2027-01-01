@@ -325,6 +325,22 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'feedback periods go with their counts three years after their last day and the count is recorded in the same statement; an ended period is never written again, so it takes no row lock (the worker has no UPDATE grant there).',
   }),
   sqlEntry({
+    path: 'prisma/sql/disposeEndedMemberFeedbackNotes.sql',
+    owner: 'engagement/member-feedback/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /JOIN\s+"MemberFeedbackNote"\s+note\s+ON\s+note\."periodId"\s+=\s+period\.id/i,
+      /period\."endsOn"\s+<\s+\(\$1::timestamptz\s+AT\s+TIME\s+ZONE\s+'Asia\/Seoul'\)::date/i,
+      /ORDER\s+BY\s+period\."endsOn"\s+ASC,\s*note\.id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"MemberFeedbackNote"\s+note\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'notes go one year after the last day of their period, which stays with its counts, and the count is recorded in the same statement; a note is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeEndedSignupAttributions.sql',
     owner: 'engagement/product-metrics/retention',
     category: 'cleanup-delete',

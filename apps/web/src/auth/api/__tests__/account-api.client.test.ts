@@ -192,6 +192,30 @@ describe('account API client', () => {
     );
   });
 
+  it('sends what the member wrote with the reason', async () => {
+    const accepted = { state: 'DEIDENTIFIED_RETAINED', deletedAt: '2026-12-28T00:00:00.000Z' };
+    const fetchMock = vi.fn(async () => Response.json(accepted));
+    vi.stubGlobal('fetch', fetchMock);
+    await accountApi.deleteAccount('pw', 'OTHER', '직접 쓴 글');
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/auth/delete-account',
+      expect.objectContaining({
+        body: JSON.stringify({ password: 'pw', reason: 'OTHER', note: '직접 쓴 글' }),
+      }),
+    );
+  });
+
+  it('reads whether a note is taken, and only from the contract', async () => {
+    answer(200, { takesNote: true });
+    await expect(accountApi.readDeletionForm()).resolves.toEqual({
+      ok: true,
+      data: { takesNote: true },
+    });
+
+    answer(200, { takesNote: 'yes' });
+    await expect(accountApi.readDeletionForm()).resolves.toMatchObject({ ok: false });
+  });
+
   it('marks an accepted deletion it cannot read apart from a refusal whose body is not JSON', async () => {
     answer(200, { state: 'unknown' });
     await expect(accountApi.deleteAccount('pw')).resolves.toEqual({
