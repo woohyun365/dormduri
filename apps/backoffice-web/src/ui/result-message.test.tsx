@@ -111,7 +111,9 @@ describe('result paragraph roles (README §4)', () => {
     // The shell's notice is the one alert; the paragraph keeps its words and its place in the decision area.
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
     expect(screen.getByRole('alert')).toHaveTextContent('이 접속은 끝났습니다.');
-    expect(within(decision).getByRole('status')).toHaveTextContent('다시 로그인하세요.');
+    await waitFor(() =>
+      expect(within(decision).getByRole('status')).toHaveTextContent('다시 로그인하세요.'),
+    );
     expect(within(decision).queryByRole('alert')).toBeNull();
   });
 
@@ -133,9 +135,11 @@ describe('result paragraph roles (README §4)', () => {
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
     expect(screen.getByRole('alert')).toHaveTextContent('이 접속은 끝났습니다.');
     // TOTP 확인's own paragraph keeps its words below the form; only its role changes.
-    expect(within(confirm.parentElement!).getByText(/다시 로그인하세요/u)).toHaveAttribute(
-      'role',
-      'status',
+    await waitFor(() =>
+      expect(within(confirm.parentElement!).getByText(/다시 로그인하세요/u)).toHaveAttribute(
+        'role',
+        'status',
+      ),
     );
   });
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SUPPORT_TICKET_AUTO_CLOSE_DAYS } from '@repo/support-data-access';
+import { SUPPORT_TICKET_AUTO_CLOSE_DAYS } from '@repo/shared/support/contract';
 import { SupportTicketRepository } from '../repositories/support-ticket.repository.js';
 
 /** The most tickets one lifecycle sweep closes; the rest wait for the next run. */

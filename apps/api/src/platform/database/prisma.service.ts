@@ -14,6 +14,7 @@ import {
   PrismaPoolMetricsService,
   type PrismaPoolMetricProvider,
 } from '../observability/metrics/prisma-pool-metrics.service.js';
+import { errorType } from '../observability/logging/error-type.js';
 
 type DatabaseSettings = ConfigType<typeof databaseConfig>;
 
@@ -59,7 +60,7 @@ export function recordPrismaConnectionAdapterError(
     {
       context: input.label,
       domain: 'system',
-      errorName: input.error instanceof Error ? input.error.name : 'UnknownError',
+      errorName: errorType(input.error),
       operation: input.operation,
       outcome: 'failure',
     },

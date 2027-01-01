@@ -1,3 +1,4 @@
+import { MEMBER_AUTH_EVENT_DAYS } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
 import type {
   AcademicIdentityChangeActorType,
@@ -14,7 +15,7 @@ import type {
 } from '@repo/database/enums';
 import { newestFirst, type NewestFirst } from './newest-first.js';
 
-export const AUTH_EVENT_PERIOD_MS = 30 * 24 * 60 * 60 * 1_000;
+export const AUTH_EVENT_PERIOD_MS = MEMBER_AUTH_EVENT_DAYS * 24 * 60 * 60 * 1_000;
 export const AUTH_EVENT_LIMIT = 100;
 export const MEMBER_CHANGE_LIMIT = 50;
 

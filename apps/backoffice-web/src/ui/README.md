@@ -165,7 +165,7 @@
 | `PageHeader`                              | `PageHeader.tsx`                            | 제목 `h1`, 건수 줄, 주요 action 하나                                                                                                                                                                                             |
 | `Card`                                    | `Card.tsx`                                  | 제목 `h2`와 머리 끝 action. 표를 담으면 `flush`                                                                                                                                                                                  |
 | `StatusBadge`와 의미 표                   | `status.tsx`                                | 점 + 굵은 뜻 색 글자, pill 없이 자기 자리(표 열, 줄 앞 고정 칸, 카드 머리 끝, 따로 한 줄). 문장 안에 넣지 않음                                                                                                                   |
-| `Notice`                                  | `Notice.tsx`                                | 결과·안내 문단. 완료·안내는 `role=status`, 실패·끝난 접속은 `role=alert`. 연 단추가 사라지는 결과는 `focusRef`로 focus를 받음                                                                                                    |
+| `Notice`                                  | `Notice.tsx`                                | 결과·안내 문단. 완료·안내는 `role=status`, 실패·끝난 접속은 `role=alert`. 연 단추가 사라지거나 꺼지는 결과는 `focusRef`로 focus를 받음                                                                                           |
 | 결과 문단 규칙                            | `result-message.ts`                         | `success()`·`useFailure()`·`failureText()`. console 안 `session_required`만 `status`                                                                                                                                             |
 | `TableRegion`·`TH`·`TD`                   | `table.tsx`                                 | 표 이름, 좁은 폭 영역 안 가로 scroll, 숫자 `tabular-nums`                                                                                                                                                                        |
 | `RecordTable`                             | `RecordTable.tsx`                           | 한 종류의 기록을 읽기만 하는 표. 기록이 없으면 문장 하나, 오래된 행이 빠졌으면 그 사실을 적음                                                                                                                                    |
@@ -216,6 +216,8 @@
 - 문구 원본: 정책 사실은 [`docs/policies/operator-access.md`](../../../../docs/policies/operator-access.md), 화면 문구는
   [`labels.ts`](./labels.ts)·[`error-messages.ts`](./error-messages.ts)와 component 상수입니다. 말투(합니다체)와 넣지 않을 글의 기준은
   [`fe.ds.copy-style`](../../../../docs/architecture/decisions/fe.md#fedscopy-style)이 소유합니다. 새 문구와 바뀐 문구는 Owner가 확인하고 PR 본문에 전후를 적습니다.
+- 글 속의 기간: 서버가 지키는 기간(접속 시간, 보존 기한 등)은 손으로 적지 않고 서버가 쓰는 상수에서 읽습니다. 상수가 없는 기간을 적으려면
+  [`written-periods.test.ts`](../screens/written-periods.test.ts)의 목록에 이유와 함께 더합니다.
 
 ## ⑧ 로고 사본
 

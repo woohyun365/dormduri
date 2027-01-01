@@ -19,7 +19,7 @@
   철회와 새 제재를 함께 쓰고 옛 행에 새 제재 id를 남깁니다. 정지를 정지로 바꾸면 처음 시작부터 세고, 그 끝이 이미 지났으면 거절합니다.
   신고 없는 제재는 신고 id를 비우고 근거(`basis`)를 적습니다.
 - `participant-visibility.ts`: 끝난 정지의 숨김을 찾고 풉니다. `SeasonParticipant`의 숨김·비활성 열은 풀리지 않은 숨김 행에서 다시 셈합니다.
-- `content-measures.ts`: `hideContent`가 소개(같은 글이 담긴 기록 사본 포함)나 매칭 메모를 숨기고 30일 이의 기간을 적습니다.
+- `content-measures.ts`: `hideContent`가 소개(같은 글이 담긴 기록 사본 포함)나 매칭 메모를 숨기고 이의 기간(`@repo/safety-util`의 `CONTENT_MEASURE_APPEAL_DAYS`)의 끝을 적습니다.
   `findDueContentMeasures`와 `deleteHiddenContent`가 기간이 지난 글을 찾아 지웁니다. 지우는 것은 그 조치가 숨긴 글뿐이라 그 뒤에 쓴 글은 남습니다.
   `restoreContent`는 숨기고 있는 조치 하나를 되돌리고 그 조치가 숨긴 글만 다시 보이게 합니다. 다른 조치가 숨긴 글은 그대로입니다.
   `recordNicknameMeasure`는 닉네임을 임시 닉네임으로 바꾼 조치를 적습니다. 대상은 회원이 아니라 그 닉네임 변경 이력의 id입니다. 앞 조치를 확정하기 전에도 같은

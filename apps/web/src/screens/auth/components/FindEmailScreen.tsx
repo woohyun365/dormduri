@@ -123,11 +123,11 @@ function FoundStep({ loginEmail, onToLogin }: { loginEmail: string; onToLogin: (
   const titleRef = useArrivalTitle(true);
   return (
     <AuthQuestion titleRef={titleRef} title={copy.title} from="next" room="end">
-      <div className={`${questionStack} md:gap-9 md:pt-6 md:airy:gap-9 md:airy:pt-3`}>
+      <div className={`${questionStack} @container md:gap-9 md:pt-6 md:airy:gap-9 md:airy:pt-3`}>
         <div className="flex flex-1 items-center justify-center md:flex-none">
           <LoginEmailLetter loginEmail={loginEmail} />
         </div>
-        <div data-notice-over="" className="grid grid-cols-2 gap-2 large-text:grid-cols-1">
+        <div data-notice-over="" className="grid grid-cols-2 gap-2 cramped:grid-cols-1">
           <Link href="/password-reset" className={`${tallQuietButton} whitespace-nowrap`}>
             {copy.reset}
           </Link>

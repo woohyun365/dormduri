@@ -1,5 +1,9 @@
 import type { ReactNode, Ref } from 'react';
-import type { RetentionDisclosureResponse } from '@repo/shared/backoffice';
+import {
+  OPERATOR_SESSION_IDLE_MINUTES,
+  OPERATOR_SESSION_MAX_HOURS,
+  type RetentionDisclosureResponse,
+} from '@repo/shared/backoffice';
 import type { SessionEnd } from '@/client/session-end';
 import { Button } from '@/ui/Button';
 import { formatKstDetail, shortId } from '@/ui/format';
@@ -129,8 +133,8 @@ export function DisclosureResult({
       </div>
       <div className="flex flex-col gap-3 px-card pb-4">
         <Notice tone="warning" role="status">
-          새로고침하거나 이 화면을 벗어나면 다시 볼 수 없습니다. 읽기만 해도 이 창에서 15분이 지나면
-          접속이 끝나 결과가 사라집니다.
+          새로고침하거나 이 화면을 벗어나면 다시 볼 수 없습니다. 읽기만 해도 이 창에서{' '}
+          {OPERATOR_SESSION_IDLE_MINUTES}분이 지나면 접속이 끝나 결과가 사라집니다.
         </Notice>
         {unavailable.length ? (
           <div className="flex flex-col gap-1">
@@ -201,8 +205,8 @@ export function DisclosureResult({
 }
 
 const REMOVED_BY: Record<SessionEnd, string> = {
-  idle: '15분 동안 활동이 없어 접속이 끝나 열람 결과를 화면에서 지웠습니다.',
-  absolute: '로그인한 지 8시간이 지나 접속이 끝나 열람 결과를 화면에서 지웠습니다.',
+  idle: `${OPERATOR_SESSION_IDLE_MINUTES}분 동안 활동이 없어 접속이 끝나 열람 결과를 화면에서 지웠습니다.`,
+  absolute: `로그인한 지 ${OPERATOR_SESSION_MAX_HOURS}시간이 지나 접속이 끝나 열람 결과를 화면에서 지웠습니다.`,
   closed: '접속이 끝나 열람 결과를 화면에서 지웠습니다.',
 };
 

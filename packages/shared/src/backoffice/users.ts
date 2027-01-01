@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export { CODE_MAIL_REQUEST_DAYS, MEMBER_AUTH_EVENT_DAYS } from '@repo/account-contract';
+
 /**
  * Backoffice member operations API: find one member, read the member's detail, look up code mails, end the member's
  * sessions and grant one academic correction. Requests and responses refuse unknown fields at every level, so member

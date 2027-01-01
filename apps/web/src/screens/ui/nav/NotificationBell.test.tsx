@@ -28,6 +28,18 @@ async function press() {
 }
 
 describe('NotificationBell', () => {
+  it.each([
+    [9, '9'],
+    [10, '9+'],
+    [128, '9+'],
+  ])('shows %i unread as %s and says how many there are', (count, shown) => {
+    render(<NotificationBell count={count} current={false} />);
+    const link = screen.getByRole('link', { name: `알림, 안 읽은 알림 ${count}개` });
+    expect(link.querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent(
+      new RegExp(`^${shown.replace('+', '\\+')}$`, 'u'),
+    );
+  });
+
   it('is a link to the notifications without a window, and on their own page', () => {
     const { rerender } = render(<NotificationBell count={3} current={false} />);
     expect(screen.getByRole('link', { name: '알림, 안 읽은 알림 3개' })).toHaveAttribute(

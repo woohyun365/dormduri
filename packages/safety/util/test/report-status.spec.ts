@@ -16,6 +16,7 @@ describe('신고 상태 규칙', () => {
   it('공개 surface는 상태·결과 목록과 규칙 함수뿐이다', () => {
     expect(Object.keys(safetyUtil).sort()).toEqual([
       'CLOSED_REPORT_STATUSES',
+      'CONTENT_MEASURE_APPEAL_DAYS',
       'OPEN_REPORT_STATUSES',
       'REPORT_RESOLUTIONS',
       'REPORT_STATUSES',

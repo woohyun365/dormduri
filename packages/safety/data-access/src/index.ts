@@ -1,5 +1,4 @@
 export {
-  CONTENT_MEASURE_APPEAL_DAYS,
   deleteHiddenContent,
   findDueContentMeasures,
   hideContent,

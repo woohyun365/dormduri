@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { OPERATOR_SESSION_IDLE_MINUTES, OPERATOR_SESSION_MAX_HOURS } from '@repo/shared/backoffice';
 import { SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from '@/client/bff-client';
 import {
   leaveShell,
@@ -13,17 +14,23 @@ import {
 } from '@/client/session-end';
 import { Notice } from '@/ui/Notice';
 
-/** Idle limit of OA-R3; the API enforces it, this copy only restarts the on-screen countdown. */
-export const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+/** The idle limit (OA-R3) the API enforces; here it only restarts the on-screen countdown. */
+export const IDLE_TIMEOUT_MS = OPERATOR_SESSION_IDLE_MINUTES * 60 * 1000;
 
 /** Browser timers stand still while the computer sleeps, so the countdown looks at the clock this often. */
 export const CLOCK_CHECK_MS = 10_000;
 
 // The idle and closed notices are the login page's notice for the same `ended` value without its last sentence, which
-// the link stands for. The 8-hour notice names its own limit; the login page's `expired` notice names both limits.
+// the link stands for. The `absolute` notice names its own limit; the login page's `expired` notice names both limits.
 const NOTICES = {
-  idle: { text: '15분 동안 활동이 없어 접속이 끝났습니다.', ended: 'idle' },
-  absolute: { text: '로그인한 지 8시간이 지나 접속이 끝났습니다.', ended: 'expired' },
+  idle: {
+    text: `${OPERATOR_SESSION_IDLE_MINUTES}분 동안 활동이 없어 접속이 끝났습니다.`,
+    ended: 'idle',
+  },
+  absolute: {
+    text: `로그인한 지 ${OPERATOR_SESSION_MAX_HOURS}시간이 지나 접속이 끝났습니다.`,
+    ended: 'expired',
+  },
   closed: {
     text: '이 접속은 끝났습니다. 다른 창에서 로그아웃했거나 역할·계정 상태가 바뀌었을 수 있습니다.',
     ended: 'closed',

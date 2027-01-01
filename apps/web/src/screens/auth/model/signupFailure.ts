@@ -1,10 +1,12 @@
 import {
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_SIGNUP_NOT_INVITED_CODE,
+  type SignupNicknameValidationResponse,
   type SignupResponse,
 } from '@repo/account-contract';
-import { signupAcademicCopy, signupCredentialsCopy } from './signupCopy';
+import { signupAcademicCopy, signupCredentialsCopy, signupEmailCopy } from './signupCopy';
 import type { SignupStepId } from './signupSteps';
+import { newPasswordRefusalCopy } from '../../ui/model/formCopy';
 import { waitFailure, type SubmitFailure } from '../../ui/model/submitResult';
 
 export type SignupRecoveryField =
@@ -29,21 +31,20 @@ export type SignupFailure =
       readonly fieldErrors: SignupFieldErrors;
     };
 
-const RECOVERY_FIELDS = new Set<string>([
-  'email',
-  'nickname',
-  'password',
-  'campus',
-  'gender',
-  'collegeCode',
-  'birthYear',
-] satisfies SignupRecoveryField[]);
+// What each field says when the service refused its value. The service's own sentence is never shown.
+const REFUSED_FIELD: Readonly<Record<SignupRecoveryField, string>> = {
+  email: signupEmailCopy.notSchoolEmail,
+  nickname: signupCredentialsCopy.nicknameRefused,
+  password: newPasswordRefusalCopy.policy,
+  campus: signupAcademicCopy.campusRequired,
+  gender: signupAcademicCopy.genderRequired,
+  collegeCode: signupAcademicCopy.collegeRequired,
+  birthYear: signupAcademicCopy.birthYearRequired,
+};
 
-function recoverableFieldErrors(
-  fieldErrors: Record<string, string> | undefined,
-): SignupFieldErrors {
+function refusedFields(fieldErrors: Record<string, string> | undefined): SignupFieldErrors {
   return Object.fromEntries(
-    Object.entries(fieldErrors ?? {}).filter(([field]) => RECOVERY_FIELDS.has(field)),
+    Object.entries(REFUSED_FIELD).filter(([field]) => fieldErrors?.[field]),
   );
 }
 
@@ -55,6 +56,22 @@ function stepOfField(fieldErrors: SignupFieldErrors): SignupStepId {
 
 function fieldFailure(fieldErrors: SignupFieldErrors): SignupFailure {
   return { kind: 'field_error', targetStepId: stepOfField(fieldErrors), fieldErrors };
+}
+
+/** The words at the nickname's field when its check refused it, or undefined when the check itself failed. */
+export function nicknameRefusal(
+  result: Extract<SignupNicknameValidationResponse, { success: false }>,
+): string | undefined {
+  switch (result.code) {
+    case 'AUTH_NICKNAME_ALREADY_TAKEN':
+      return signupCredentialsCopy.nicknameTaken;
+    case 'AUTH_SIGNUP_NICKNAME_NOT_ALLOWED':
+      return signupCredentialsCopy.nicknameNotAllowed;
+    case 'AUTH_SIGNUP_NICKNAME_INVALID':
+      return signupCredentialsCopy.nicknameRefused;
+    default:
+      return result.fieldErrors?.nickname ? signupCredentialsCopy.nicknameRefused : undefined;
+  }
 }
 
 /**
@@ -72,20 +89,14 @@ export function mapSignupFailure(
     case AUTH_SIGNUP_NOT_INVITED_CODE:
       return { kind: 'not_invited' };
     case 'AUTH_NICKNAME_ALREADY_TAKEN':
-      return fieldFailure({
-        nickname: result.fieldErrors?.nickname ?? signupCredentialsCopy.nicknameTaken,
-      });
+      return fieldFailure({ nickname: signupCredentialsCopy.nicknameTaken });
     case 'AUTH_SIGNUP_COLLEGE_UNAVAILABLE':
-      return fieldFailure({
-        collegeCode: result.fieldErrors?.collegeCode ?? signupAcademicCopy.collegeUnavailable,
-      });
-    case 'AUTH_PASSWORD_POLICY_VIOLATION': {
-      const password = result.fieldErrors?.password ?? result.error;
-      return password ? fieldFailure({ password }) : { kind: 'server' };
-    }
+      return fieldFailure({ collegeCode: signupAcademicCopy.collegeUnavailable });
+    case 'AUTH_PASSWORD_POLICY_VIOLATION':
+      return fieldFailure({ password: newPasswordRefusalCopy.policy });
     case 'AUTH_INVALID_EMAIL_FORMAT':
     case 'AUTH_SIGNUP_VALIDATION_FAILED': {
-      const fieldErrors = recoverableFieldErrors(result.fieldErrors);
+      const fieldErrors = refusedFields(result.fieldErrors);
       return Object.keys(fieldErrors).length > 0 ? fieldFailure(fieldErrors) : { kind: 'server' };
     }
     case AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE:

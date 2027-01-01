@@ -87,6 +87,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 붙는 막대: 화면을 내려도 막대는 맨 위에 붙어 있습니다(Owner 2026-12-30). 막대 위의 개정 안내 띠와 아래의 공지 띠는 함께 올라갑니다. 높이가 480px(글자를 키우면
   그만큼 더)보다 낮은 창과 인쇄에서는 붙지 않습니다. 막대가 가리는 자리는 page의 `scroll-padding` 하나(`utilities.css`의 `service-bar`)가 비워 두므로 화면은 막대 높이를 따로
   더하지 않고, `scroll-mt-*`에는 자기 여백만 적습니다. 화면 위쪽에 `fixed`로 띄우는 것은 `bar-stays:`로 막대 아래에 두고(끝났다는 알약만 예외로 막대 위에 겹칩니다), 칸 위로 열 수 있는 것은 그 자리에서 `barRoom()`(`ui/frame/barRoom.ts`)을 뺍니다. 로고만 있는 `LogoBar`는 붙지 않습니다.
+- 큰 글자: 휴대폰에서 글자를 200%로 키우면 막대의 아이콘·간격은 화면 폭이 허락하는 만큼만 커집니다(`utilities.css`의 `service-bar`·`narrow-gutter`). browser의 글자 설정과 page의 글자만 키운 때가
+  같고, 넘치지 않는 것은 `e2e/storybook/large-text.storybook.ts`와 `page-text.storybook.ts`가 봅니다.
 - 아이콘: 회원 화면은 `barActions`에 `ActivityBarLinks`를 두고, 아이콘이 여는 화면이나 그 아래 화면이면 `current`를 줍니다. 아이콘을 더하거나 빼려면 화면이 아니라
   `ActivityBarLinks`를 고칩니다.
 - 종: 1024px부터는 누르면 화면을 옮기지 않고 그 아래에 최근 알림 창을 엽니다(Owner 2026-12-28). 그보다 좁은 화면과 알림함에서는 알림함으로 가는 link입니다. 창의
@@ -95,7 +97,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   뒤로 가기는 두지 않습니다(Owner 2026-12-28). 그 아래 화면(문의·신고·조치 하나)은 메뉴 대신 '고객센터 ›'로 시작하는 경로입니다. 로그인하지 않은
   사람과 이용이 제한된 회원에게는 메뉴가 없습니다. 화면마다 들어가는 길은 하나입니다(1024 미만의 약관 두 화면만 예외, [설정](settings/README.md)). 알림은 종, 공지는 도착 화면, 차단 관리는 내 정보에서만
   엽니다.
-- 안 읽은 수: controller가 `useUnreadNotifications(page.signedIn)`으로 읽어 `unreadCount`로 넘깁니다. 서비스가 거절할 회원(재동의를 기다리는 회원의 탈퇴
+- 안 읽은 수: controller가 `useUnreadNotifications(page.signedIn)`으로 읽어 `unreadCount`로 넘깁니다. 종의 숫자는 9까지 적고 10부터는 `9+`이며, `9+`는 종을 덜 가리게 조금 더 오른쪽에 둡니다(Owner
+  2027-01-01). 실제 개수는 종의 이름(화면 낭독기)에 있습니다. 서비스가 거절할 회원(재동의를 기다리는 회원의 탈퇴
   화면)에는 읽지 않습니다.
 - 로그인 cookie를 바꾸는 요청: 막대가 있는 화면에서는 안 읽은 수를 읽는 요청이 늘 함께 돕니다. 비밀번호 변경처럼 cookie를 바꾸는 요청은
   `duringLoginChange`로 감쌉니다([Web auth](../auth/README.md#ownership)).

@@ -2,7 +2,12 @@
 
 import type { Route } from 'next';
 import type { ReactNode, Ref } from 'react';
-import type { AccountListResponse, RetentionRequestRejectReason } from '@repo/shared/backoffice';
+import {
+  RETENTION_HOLD_OVERDUE_MINUTES,
+  RETENTION_HOLD_RETRY_MINUTES,
+  type AccountListResponse,
+  type RetentionRequestRejectReason,
+} from '@repo/shared/backoffice';
 import { accountName } from '@/ui/account-name';
 import { Button } from '@/ui/Button';
 import { formatKstDetail, shortId } from '@/ui/format';
@@ -32,6 +37,7 @@ export function HoldRequestDetail({
   canHold,
   pending,
   failure,
+  failureRef,
   headingRef,
   onApprove,
   onReject,
@@ -44,6 +50,8 @@ export function HoldRequestDetail({
   readonly canHold: boolean;
   readonly pending: boolean;
   readonly failure: ResultMessage | null;
+  /** Takes the focus to the words of the failure (`useRequestDecision`). */
+  readonly failureRef: Ref<HTMLDivElement>;
   readonly headingRef: Ref<HTMLHeadingElement>;
   readonly onApprove: () => void;
   readonly onReject: (reason: RetentionRequestRejectReason) => void;
@@ -109,7 +117,7 @@ export function HoldRequestDetail({
     </Button>
   ) : null;
   const notice = failure ? (
-    <Notice tone={failure.tone} role={failure.role}>
+    <Notice tone={failure.tone} role={failure.role} focusRef={failureRef}>
       {failure.text}
     </Notice>
   ) : null;
@@ -128,6 +136,7 @@ export function HoldRequestDetail({
           self={self}
           pending={pending}
           failure={failure}
+          failureRef={failureRef}
           cancel={cancel}
           onApprove={onApprove}
           onReject={onReject}
@@ -155,8 +164,8 @@ export function HoldRequestDetail({
       <>
         {notice}
         <Notice tone="warning" role="status">
-          승인됐지만 아직 반영되지 않았습니다. 10분마다 자동으로 다시 시도합니다. 30분이 넘으면
-          경보가 갑니다.
+          승인됐지만 아직 반영되지 않았습니다. {RETENTION_HOLD_RETRY_MINUTES}분마다 자동으로 다시
+          시도합니다. {RETENTION_HOLD_OVERDUE_MINUTES}분이 넘으면 경보가 갑니다.
         </Notice>
       </>
     );

@@ -1,4 +1,5 @@
 export * from './contract.js';
+export * from './operator-session.js';
 export * from './responses.js';
 export * from './users.js';
 export * from './user-insights.js';

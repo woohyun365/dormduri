@@ -32,6 +32,7 @@ import {
   signupResultCopy,
 } from '@/screens/auth/model/signupCopy';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
+import { newPasswordRefusalCopy } from '@/screens/ui/model/formCopy';
 import { requestCopy } from '@/screens/ui/model/requestCopy';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import SignupPageClient from '../SignupPageClient';
@@ -583,6 +584,19 @@ describe('SignupPageClient', () => {
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveValue(NICKNAME);
     });
 
+    it('says a check that failed in the words of the screen, not of the service', async () => {
+      mockNickname.mockResolvedValueOnce({
+        success: false,
+        code: 'AUTH_SIGNUP_NICKNAME_VALIDATION_THROTTLED',
+        error: '서버 문장',
+        userActionable: true,
+      });
+      render(<SignupPageClient />);
+      await toPassword();
+      expect(screen.getByRole('alert')).toHaveTextContent(requestCopy.retryLater);
+      expect(screen.queryByText(/서버 문장/u)).not.toBeInTheDocument();
+    });
+
     it('does not let a late answer pass a nickname that changed meanwhile', async () => {
       let answer: (value: { success: true; nickname: string }) => void = () => {};
       mockNickname.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
@@ -709,20 +723,21 @@ describe('SignupPageClient', () => {
     });
 
     it('takes the member back to a password the service refused, with its reason at the field', async () => {
-      const reason = '다른 비밀번호를 입력해주세요.';
+      const written = '서버 문장';
       render(<SignupPageClient />);
       await toSchool();
       await fillSchool();
       await submitSignup({
         success: false,
         code: 'AUTH_PASSWORD_POLICY_VIOLATION',
-        fieldErrors: { password: reason },
+        fieldErrors: { password: written },
       });
 
       expect(title()).toHaveTextContent(questionName(signupCredentialsCopy.passwordTitle));
       expect(field(signupCredentialsCopy.password.label)).toHaveAccessibleDescription(
-        expect.stringContaining(reason),
+        expect.stringContaining(newPasswordRefusalCopy.policy),
       );
+      expect(screen.queryByText(written)).not.toBeInTheDocument();
       expect(field(signupCredentialsCopy.password.label)).toHaveFocus();
       await press(signupFlowCopy.previous);
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveValue(NICKNAME);

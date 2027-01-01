@@ -1,5 +1,5 @@
 import type { Prisma } from '@repo/database/client';
-import type { RetentionTarget } from '@repo/shared/backoffice';
+import { RETENTION_HOLD_MAX_YEARS, type RetentionTarget } from '@repo/shared/backoffice';
 import type { AdminAuditRecord, AuditMetadata } from '#operator/audit/admin-audit-writer.js';
 import type { BackofficeDisclosurePrisma } from '#platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '#platform/http/api-error.js';
@@ -14,9 +14,6 @@ import {
   type HoldRequestCreate,
   type VaultObjectCounts,
 } from './retention-request-records.js';
-
-/** A hold that is not a legal hold ends within three years of its request (OA-R11). */
-const MAX_HOLD_YEARS = 3;
 
 /** A checked request, before it is written: its columns, its audit row and what it may not stand beside. */
 export interface RequestDraft {
@@ -141,7 +138,7 @@ function refuseUnless(allowed: boolean, message: string): void {
 
 function latestHoldEnd(now: Date): Date {
   const end = new Date(now);
-  end.setUTCFullYear(end.getUTCFullYear() + MAX_HOLD_YEARS);
+  end.setUTCFullYear(end.getUTCFullYear() + RETENTION_HOLD_MAX_YEARS);
   return end;
 }
 

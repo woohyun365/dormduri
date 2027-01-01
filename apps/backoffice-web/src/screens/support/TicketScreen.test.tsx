@@ -209,7 +209,7 @@ describe('an answer', () => {
     );
     await waitFor(() => expect(thread()[0]).toContain('지금은 보입니다.'));
     expect(fetchMock.mock.calls[1]![0]).toBe(READ);
-    expect(screen.getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(answer()).toHaveValue('확인하고 있습니다.');
 
     fetchMock.mockResolvedValueOnce(answered('WAITING_USER', SECOND));

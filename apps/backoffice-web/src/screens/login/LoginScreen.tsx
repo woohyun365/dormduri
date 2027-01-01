@@ -2,7 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import type { BackofficeSessionScope, LoginPasswordResponse } from '@repo/shared/backoffice';
+import {
+  OPERATOR_SESSION_IDLE_MINUTES,
+  OPERATOR_SESSION_MAX_HOURS,
+  type BackofficeSessionScope,
+  type LoginPasswordResponse,
+} from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { attempt, signWithPasskey } from '@/client/passkeys';
 import { Button } from '@/ui/Button';
@@ -21,10 +26,9 @@ type Step =
     };
 
 const ENDED_NOTICES = {
-  idle: '15분 동안 활동이 없어 접속이 끝났습니다. 다시 로그인하세요.',
-  expired:
-    '접속이 끝났습니다(15분 동안 활동이 없었거나 로그인한 지 8시간이 지났습니다). 다시 로그인하세요.',
-  unconfirmed: '로그아웃을 확인하지 못했습니다. 15분 안에 접속이 끝납니다.',
+  idle: `${OPERATOR_SESSION_IDLE_MINUTES}분 동안 활동이 없어 접속이 끝났습니다. 다시 로그인하세요.`,
+  expired: `접속이 끝났습니다(${OPERATOR_SESSION_IDLE_MINUTES}분 동안 활동이 없었거나 로그인한 지 ${OPERATOR_SESSION_MAX_HOURS}시간이 지났습니다). 다시 로그인하세요.`,
+  unconfirmed: `로그아웃을 확인하지 못했습니다. ${OPERATOR_SESSION_IDLE_MINUTES}분 안에 접속이 끝납니다.`,
   // The API answers a session another operator, a deactivation or another window ended as "no session" and does not
   // say which, so the notice does not either (README §4).
   closed:

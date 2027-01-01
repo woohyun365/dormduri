@@ -23,6 +23,7 @@ export function RequestDetail({
   canCancel,
   pending,
   failure,
+  failureRef,
   onDecide,
   onCancel,
   headingRef,
@@ -36,6 +37,8 @@ export function RequestDetail({
   readonly pending: boolean;
   /** The failure of the last decision or cancel, shown in the decision area or in its place once that is gone. */
   readonly failure: ResultMessage | null;
+  /** Takes the focus to the words of the failure (`useRequestDecision`). */
+  readonly failureRef: Ref<HTMLDivElement>;
   readonly onDecide: (approve: boolean, reason: string) => void;
   readonly onCancel: () => void;
   /** The heading the screen moves focus to where the detail sits under the list. */
@@ -107,13 +110,14 @@ export function RequestDetail({
               self={self}
               pending={pending}
               failure={failure}
+              failureRef={failureRef}
               cancel={cancel('ml-auto')}
               onDecide={onDecide}
             />
           ) : (
             <>
               {failure ? (
-                <Notice tone={failure.tone} role={failure.role}>
+                <Notice tone={failure.tone} role={failure.role} focusRef={failureRef}>
                   {failure.text}
                 </Notice>
               ) : null}
@@ -124,7 +128,7 @@ export function RequestDetail({
       ) : failure ? (
         // The request was closed before this decision came: the words stay when the area leaves.
         <div className="rounded-b-card border-t border-stroke-subtle bg-layer-muted px-card py-4">
-          <Notice tone={failure.tone} role={failure.role}>
+          <Notice tone={failure.tone} role={failure.role} focusRef={failureRef}>
             {failure.text}
           </Notice>
         </div>

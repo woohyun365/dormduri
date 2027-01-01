@@ -41,6 +41,12 @@ export const APPEAL_DUE_DAYS = 7;
 /** Days a privacy request may take from the day it was received (docs/policies/support-communication.md SC-R4). */
 export const PRIVACY_REQUEST_DUE_DAYS = 10;
 
+/**
+ * A ticket whose next step is the member's closes after this many days without one. An appeal that waits for the member
+ * does not: an operator decides it (docs/policies/support-communication.md SC-R2, closeIdleSupportTickets.sql).
+ */
+export const SUPPORT_TICKET_AUTO_CLOSE_DAYS = 14;
+
 export const supportMessageSenderTypeSchema = z.enum(['USER', 'OPERATOR', 'SYSTEM']);
 export const SupportMessageSenderType = supportMessageSenderTypeSchema.enum;
 

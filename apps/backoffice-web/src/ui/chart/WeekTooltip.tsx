@@ -6,15 +6,17 @@ export type WeekSeries = {
   /** The series' color token (`globals.css`), as the line's color and as the legend's mark. */
   readonly color: string;
   readonly mark: string;
+  /** What a week without a count says when it is not that the week was not counted, as the table under it does. */
+  readonly without?: string;
 };
 
-/** One week by its Monday (`3/1`): a count per series key, or null when the week was not counted. */
+/** One week by its Monday (`3/1`): a count per series key, or null when it has none. */
 export type WeekRow = { readonly week: string } & Readonly<Record<string, string | number | null>>;
 
 export const countWith = (unit: string) => (value: number) =>
   `${value.toLocaleString('ko-KR')}${unit}`;
 
-/** The counts of the week the pointer or the arrow keys are on. A week that was not counted says so. */
+/** The counts of the week the pointer or the arrow keys are on. A week that has none says why. */
 export function WeekTooltip({
   active,
   payload,
@@ -36,7 +38,7 @@ export function WeekTooltip({
           <p key={item.key} className="flex items-center gap-2">
             <span aria-hidden="true" className={`h-0.5 w-3 shrink-0 rounded-full ${item.mark}`} />
             <strong className="tabular-nums">
-              {typeof value === 'number' ? countWith(unit)(value) : '세지 않음'}
+              {typeof value === 'number' ? countWith(unit)(value) : (item.without ?? '세지 않음')}
             </strong>
             <span className="text-fg-description">{item.label}</span>
           </p>

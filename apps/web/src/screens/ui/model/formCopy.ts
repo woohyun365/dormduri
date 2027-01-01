@@ -17,6 +17,12 @@ export const passwordRuleCopy = {
   state: { unchecked: '확인 전', met: '충족', unmet: '확인 필요' },
 } as const;
 
+// The service refused a new password: by the policy, which checks more than the rules above, or as the one in use now.
+export const newPasswordRefusalCopy = {
+  policy: '다른 비밀번호를 입력해 주세요.',
+  unchanged: '지금 비밀번호와 다른 비밀번호를 입력해 주세요.',
+} as const;
+
 // The window a drawn select opens on a phone: its title from the field's name, and the close control.
 export const pickerCopy = {
   title: (label: string) => `${label} 선택`,

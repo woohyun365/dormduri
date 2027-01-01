@@ -9,6 +9,7 @@ import { PasswordResetEmailStep } from '../components/passwordReset/PasswordRese
 import { PasswordResetFrame } from '../components/passwordReset/PasswordResetFrame';
 import { initialEmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import { newPasswordRefusalCopy } from '@/screens/ui/model/formCopy';
 
 // The password reset steps in frame H in the states their controller draws
 // (src/auth/flows/password-reset/PasswordResetPageClient.tsx), in step order: each step's main state first, then its
@@ -167,7 +168,7 @@ export const NewPasswordUnchanged: Story = {
   args: {
     children: passwordStep({
       values: typed,
-      errors: { password: '현재 비밀번호와 동일한 비밀번호는 사용할 수 없습니다.' },
+      errors: { password: newPasswordRefusalCopy.unchanged },
     }),
   },
 };

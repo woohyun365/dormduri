@@ -344,6 +344,10 @@
    this narrow at 100% (17.5rem is 280px). */
 @custom-variant large-text (@media (max-width: 17.5rem));
 
+/* A part of the page too narrow for its words side by side: its nearest @container is under 15rem of the text the page is
+   set in, so it also holds where only the page's own text is enlarged, which large-text does not see. */
+@custom-variant cramped (@container (width < 15rem));
+
 /* A screen with room to spare for a page that asks one thing (sign-up, login, finding an account). Below it the page keeps
    its smaller gaps, so that its button and the legal links stay in the first screen of a phone with the browser's bars
    shown (390x664, Owner 2026-12-29). */
@@ -447,8 +451,20 @@
    scrolls under it (Owner 2026-12-30), on a screen of 30rem (480px) or more in height. */
 @custom-variant bar-stays (@media screen and (min-height: 30rem));
 
-/* Over the notice of a poor connection (z-50), as the bar holds the window of its bell. */
+/* The gutter beside large words: with the text at 200% it would take a quarter of a phone's width. It grows with the text no
+   further than the share of the screen it has on a 320px phone (20px), so at 100% it is px-gutter's. It measures the text
+   the page is set in, which large-text does not see when only the page's own text is enlarged. */
+@utility narrow-gutter {
+  --spacing-gutter: min(1.25rem, max(20px, 6.25vw));
+}
+
+/* Over the notice of a poor connection (z-50), as the bar holds the window of its bell. Its four links and the logo fill a
+   320px phone at 100%, so on a phone they grow with the text no further than that share of the screen (vw), however the
+   text was enlarged. Under large-text data-spacing="steady" holds them at 100%. */
 @utility service-bar {
+  --spacing: min(0.25rem, max(4px, 1.25vw));
+  --spacing-target-primary: min(2.75rem, max(44px, 13.75vw));
+
   @variant bar-stays {
     position: sticky;
     top: 0;
@@ -461,11 +477,17 @@
   }
 }
 
+/* The number of unread items on an icon of the bar: text-label's size (13px at 100%) counted in spacing, so it keeps within
+   its badge where the bar holds its size. */
+@utility bar-count {
+  font-size: --spacing(3.25);
+}
+
 /* Whatever the page is moved to (the focus, an address with #, scrollIntoView) comes to stand under the bar, with room for a
    focus ring. The one place for it: a part adds only the gap it wants of its own. */
 :root:has(.service-bar) {
   @variant bar-stays {
-    scroll-padding-top: --spacing(16);
+    scroll-padding-top: min(4rem, max(64px, 20vw));
 
     /* The bar keeps its size there (data-spacing="steady"), and so does its room. */
     @variant large-text {

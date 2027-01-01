@@ -11,6 +11,7 @@ import { addEntrySignal } from '@repo/database/sql';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { ProductMetricsCollection } from '../collection/product-metrics-collection.service.js';
 import { ProductMetricsMetricsService } from '../observability/product-metrics-metrics.service.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 
 const notCounted = (reason: EntrySignalNotCountedReason): EntrySignalResponse => ({
   counted: false,
@@ -45,9 +46,7 @@ export class CountEntrySignalCommand {
       return answer;
     } catch (error) {
       this.metrics.recordEntrySignal('failed');
-      this.logger.error(
-        `entry signal was not counted: ${error instanceof Error ? error.name : 'UnknownError'}`,
-      );
+      this.logger.error(`entry signal was not counted: ${errorType(error)}`);
       return notCounted('FAILED');
     }
   }

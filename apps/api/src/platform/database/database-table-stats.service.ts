@@ -19,6 +19,7 @@ import {
 } from '../observability/metrics/domain-metrics.port.js';
 import observabilityConfig from '../observability/observability.config.js';
 import { PrismaService } from './prisma.service.js';
+import { errorType } from '../observability/logging/error-type.js';
 
 export const DATABASE_TABLE_STATS_INTERVAL_MS = 15 * 60 * 1_000;
 // Pool query and statement timeouts default to none. With the lifecycle sweep's 20s wait this
@@ -131,9 +132,7 @@ export class DatabaseTableStatsService implements OnApplicationBootstrap, OnModu
     )
       .catch((error: unknown) => {
         // The driver message can carry connection details, so only the error type is logged.
-        this.logger.error(
-          `Database table stats read failed (${error instanceof Error ? error.name : 'UnknownError'}).`,
-        );
+        this.logger.error(`Database table stats read failed (${errorType(error)}).`);
       })
       .finally(() => {
         this.activeRead = null;

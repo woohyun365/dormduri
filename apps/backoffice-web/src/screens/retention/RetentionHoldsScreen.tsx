@@ -291,6 +291,7 @@ export function RetentionHoldsScreen({
             canHold={canHold}
             pending={busy}
             failure={actionFailure}
+            failureRef={decision.failureRef}
             renderedAt={renderedAt}
             headingRef={detailRef}
             onRequest={(request) =>
@@ -313,6 +314,7 @@ export function RetentionHoldsScreen({
             canHold={canHold}
             pending={busy}
             failure={actionFailure}
+            failureRef={decision.failureRef}
             headingRef={detailRef}
             onApprove={() =>
               void decide(

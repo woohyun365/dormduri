@@ -349,7 +349,7 @@ describe('the withdrawal request', () => {
     button('탈퇴 요청 보내기').focus();
     send();
     await waitFor(() => expect(field()).toHaveAccessibleDescription('비밀번호가 일치하지 않아요.'));
-    expect(field()).toHaveFocus();
+    await waitFor(() => expect(field()).toHaveFocus());
     expect(field()).toHaveValue(PASSWORD);
     expect(button('탈퇴 요청 보내기')).not.toHaveAttribute('aria-disabled');
     expect(mockReplace).not.toHaveBeenCalled();

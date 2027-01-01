@@ -14,6 +14,16 @@ export type BffResult<T> =
       readonly code: BffErrorCode | 'network_error' | 'body_too_large';
     };
 
+const UNSURE_CODES: ReadonlySet<string> = new Set([
+  'internal_error',
+  'network_error',
+  'upstream_invalid',
+  'upstream_unavailable',
+]);
+
+/** After these failures the API may have done what was asked: only the answer was lost, so the page is read again. */
+export const mayBeDone = (code: string) => UNSURE_CODES.has(code);
+
 /**
  * Fired after a BFF call reached the API with the session (the BFF says so with
  * SESSION_ACTIVITY_HEADER), so the idle countdown starts over.

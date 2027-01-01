@@ -8,12 +8,15 @@ import { count, countOrNot, METRIC_TEXT, monthDay, shortDay } from './metric-tex
 
 const { name: TITLE } = METRIC_TEXT.member_active;
 
-const LAST_SEASON: WeekSeries = {
+/** A week the season before did not have. */
+const NO_WEEK = '없음';
+const LAST_SEASON = {
   key: 'lastSeason',
   label: '지난 시즌 같은 주',
   color: 'var(--color-chart-compare)',
   mark: 'bg-chart-compare',
-};
+  without: NO_WEEK,
+} satisfies WeekSeries;
 const thisSeason = (label: string): WeekSeries => ({
   key: 'active',
   label,
@@ -79,7 +82,7 @@ function Plot({
           values: [
             countOrNot(active, '명'),
             ...(compared
-              ? [previousSeasonActive === null ? '없음' : count(previousSeasonActive, '명')]
+              ? [previousSeasonActive === null ? NO_WEEK : count(previousSeasonActive, '명')]
               : []),
           ],
         }))}

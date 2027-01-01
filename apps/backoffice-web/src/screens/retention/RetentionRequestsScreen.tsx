@@ -413,6 +413,7 @@ export function RetentionRequestsScreen({
               pending={pending || rereading || actedRead === read(selected)}
               sessionOver={sessionEnd !== null}
               failure={openResult ?? (confirming ? null : actionFailure)}
+              failureRef={decision.failureRef}
               onApprove={() =>
                 void act(
                   selected,
@@ -450,6 +451,7 @@ export function RetentionRequestsScreen({
           pending={pending}
           sessionOver={sessionEnd !== null}
           failure={actionFailure}
+          failureRef={decision.failureRef}
           onOpen={() => void open(selected)}
           onClose={() => {
             setConfirming(false);
