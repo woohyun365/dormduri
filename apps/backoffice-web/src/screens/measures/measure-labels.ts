@@ -1,3 +1,4 @@
+import { SUSPENSION_DAYS } from '@repo/safety-util';
 import type {
   BackofficeReportDetailResponse,
   MemberMeasure,
@@ -89,13 +90,6 @@ export const HOLD_LABELS = {
   DEACTIVATE: '이번 시즌 참여 멈춤',
 } as const;
 
-/** How long a suspension of each severity lasts (incident-enforcement.md 제재 사다리). */
-export const SUSPENSION_LENGTH: Record<Severity, string> = {
-  MINOR: '7일',
-  MAJOR: '30일',
-  CRITICAL: '끝을 정하지 않음',
-};
-
 /** What a step does to the member, in the words shown under the choice. */
 export function stepEffect(kind: StepKind, severity: Severity): string {
   switch (kind) {
@@ -103,10 +97,12 @@ export function stepEffect(kind: StepKind, severity: Severity): string {
       return '알림과 기록만 남고 이용은 그대로입니다.';
     case 'CONTENT_RESTRICTION':
       return '이번 시즌의 룸메 찾기와 매칭을 막습니다.';
-    case 'SUSPENSION':
-      return severity === 'CRITICAL'
+    case 'SUSPENSION': {
+      const days = SUSPENSION_DAYS[severity];
+      return days === null
         ? '운영자가 취소하거나 바꿀 때까지 이용할 수 없습니다.'
-        : `${SUSPENSION_LENGTH[severity]} 동안 이용할 수 없습니다.`;
+        : `${days}일 동안 이용할 수 없습니다.`;
+    }
     case 'PERMANENT_BAN':
       return '서비스를 더 이상 이용할 수 없습니다.';
   }

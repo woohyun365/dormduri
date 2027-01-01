@@ -43,6 +43,7 @@ COPY packages/notifications/data-access/package.json packages/notifications/data
 COPY packages/profile/contract/package.json packages/profile/contract/package.json
 COPY packages/account/contract/package.json packages/account/contract/package.json
 COPY packages/account/data-access/package.json packages/account/data-access/package.json
+COPY packages/product-metrics/contract/package.json packages/product-metrics/contract/package.json
 COPY packages/profile/util/package.json packages/profile/util/package.json
 COPY packages/retention/data-access/package.json packages/retention/data-access/package.json
 COPY packages/safety/contract/package.json packages/safety/contract/package.json
@@ -66,6 +67,7 @@ COPY packages/notifications/data-access packages/notifications/data-access
 COPY packages/profile/contract packages/profile/contract
 COPY packages/account/contract packages/account/contract
 COPY packages/account/data-access packages/account/data-access
+COPY packages/product-metrics/contract packages/product-metrics/contract
 COPY packages/profile/util packages/profile/util
 COPY packages/retention/data-access packages/retention/data-access
 COPY packages/safety/contract packages/safety/contract
@@ -85,6 +87,7 @@ RUN pnpm --dir apps/api exec tsc -p ../../packages/notifications/data-access/tsc
 RUN pnpm --dir apps/api exec tsc -p ../../packages/profile/contract/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/account/contract/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/account/data-access/tsconfig.json
+RUN pnpm --dir apps/api exec tsc -p ../../packages/product-metrics/contract/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/profile/util/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/retention/data-access/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/safety/contract/tsconfig.json

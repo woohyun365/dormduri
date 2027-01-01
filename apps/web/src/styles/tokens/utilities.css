@@ -344,6 +344,10 @@
    this narrow at 100% (17.5rem is 280px). */
 @custom-variant large-text (@media (max-width: 17.5rem));
 
+/* A part of the page too narrow for its words side by side: its nearest @container is under 15rem of the text the page is
+   set in, so it also holds where only the page's own text is enlarged, which large-text does not see. */
+@custom-variant cramped (@container (width < 15rem));
+
 /* A screen with room to spare for a page that asks one thing (sign-up, login, finding an account). Below it the page keeps
    its smaller gaps, so that its button and the legal links stay in the first screen of a phone with the browser's bars
    shown (390x664, Owner 2026-12-29). */
@@ -447,8 +451,20 @@
    scrolls under it (Owner 2026-12-30), on a screen of 30rem (480px) or more in height. */
 @custom-variant bar-stays (@media screen and (min-height: 30rem));
 
-/* Over the notice of a poor connection (z-50), as the bar holds the window of its bell. */
+/* The gutter beside large words: with the text at 200% it would take a quarter of a phone's width. It grows with the text no
+   further than the share of the screen it has on a 320px phone (20px), so at 100% it is px-gutter's. It measures the text
+   the page is set in, which large-text does not see when only the page's own text is enlarged. */
+@utility narrow-gutter {
+  --spacing-gutter: min(1.25rem, max(20px, 6.25vw));
+}
+
+/* Over the notice of a poor connection (z-50), as the bar holds the window of its bell. Its four links and the logo fill a
+   320px phone at 100%, so on a phone they grow with the text no further than that share of the screen (vw), however the
+   text was enlarged. Under large-text data-spacing="steady" holds them at 100%. */
 @utility service-bar {
+  --spacing: min(0.25rem, max(4px, 1.25vw));
+  --spacing-target-primary: min(2.75rem, max(44px, 13.75vw));
+
   @variant bar-stays {
     position: sticky;
     top: 0;
@@ -461,11 +477,17 @@
   }
 }
 
+/* The number of unread items on an icon of the bar: text-label's size (13px at 100%) counted in spacing, so it keeps within
+   its badge where the bar holds its size. */
+@utility bar-count {
+  font-size: --spacing(3.25);
+}
+
 /* Whatever the page is moved to (the focus, an address with #, scrollIntoView) comes to stand under the bar, with room for a
    focus ring. The one place for it: a part adds only the gap it wants of its own. */
 :root:has(.service-bar) {
   @variant bar-stays {
-    scroll-padding-top: --spacing(16);
+    scroll-padding-top: min(4rem, max(64px, 20vw));
 
     /* The bar keeps its size there (data-spacing="steady"), and so does its room. */
     @variant large-text {
@@ -640,6 +662,13 @@
   body:has([data-bottom-action]) & {
     @media (width < 48rem) and (height >= 37.5rem) {
       bottom: 5.25rem;
+    }
+  }
+
+  /* And over the words that stand on that action. */
+  body:has([data-bottom-action='note']) & {
+    @media (width < 48rem) and (height >= 37.5rem) {
+      bottom: 11rem;
     }
   }
 
@@ -838,22 +867,47 @@
   }
 }
 
-/* A step's words and its two phones on the pinned stage: the words rise in, the phones come up from below tilted, turn
-   to the reader while the step lasts, and leave upward. */
+/* A step's words and its two phones on the pinned stage. The scroll only says which step is here (data-film-step); the
+   change itself runs to its end in its own time, wherever the scroll stops: the step that was here goes first, and the
+   next one waits for it. While a step lasts its phones turn to the reader with the scroll. */
+@utility film-step-part {
+  @variant film {
+    transition-property: opacity, translate, rotate;
+    transition-duration: var(--duration-fade);
+    transition-delay: calc(var(--duration-fade) / 2);
+    transition-timing-function: var(--ease-emphasized);
+
+    &:is([data-film-step='ahead'] *, [data-film-step='behind'] *) {
+      transition-duration: calc(var(--duration-fade) / 2);
+      transition-delay: 0s;
+      transition-timing-function: var(--ease-standard);
+    }
+  }
+}
+
 @utility film-words {
   @variant film {
-    opacity: var(--film-say, 1);
-    translate: 0 calc((1 - var(--film-say, 1)) * 1.875rem);
+    &:is([data-film-step='ahead'] *) {
+      opacity: 0;
+      translate: 0 1.5rem;
+    }
+
+    &:is([data-film-step='behind'] *) {
+      opacity: 0;
+      translate: 0 -1rem;
+    }
   }
 }
 
 @utility film-phones {
   @variant film {
-    opacity: calc(var(--film-in, 1) * (1 - var(--film-out, 0)));
-
     /* On the row itself: perspective reaches an element's own children only. */
     & > * {
       perspective: 100rem;
+    }
+
+    &:is([data-film-step='ahead'] *, [data-film-step='behind'] *) {
+      opacity: 0;
     }
   }
 }
@@ -863,21 +917,22 @@
     --film-side: 1;
     --film-late: 0;
     width: min(43vw, 13.75rem, (100svh - 22rem) * 0.45);
-    transform: translate3d(
-        0,
-        calc(
-          (1 - var(--film-in, 1)) * (7.5rem + var(--film-late) * 5.6rem) - var(--film-out, 0) *
-            5.6rem
-        ),
-        calc((1 - var(--film-late)) * 1.875rem)
-      )
-      rotateY(calc(var(--film-side) * (16deg - var(--film-turn, 1) * 8deg)))
-      rotateX(calc((1 - var(--film-in, 1)) * 18deg));
-    will-change: transform;
+    transform: translateZ(calc((1 - var(--film-late)) * 1.875rem))
+      rotateY(calc(var(--film-side) * (16deg - var(--film-turn, 1) * 8deg)));
+    will-change: transform, translate;
 
     &:nth-child(2) {
       --film-side: -1;
       --film-late: 1;
+    }
+
+    &:is([data-film-step='ahead'] *) {
+      translate: 0 calc(2.5rem + var(--film-late) * 2rem);
+      rotate: x 12deg;
+    }
+
+    &:is([data-film-step='behind'] *) {
+      translate: 0 -2rem;
     }
 
     @variant lg {

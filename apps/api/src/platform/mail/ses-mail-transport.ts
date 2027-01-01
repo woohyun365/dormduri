@@ -21,7 +21,10 @@ const PRINTABLE_ASCII_ONLY = /^[\x20-\x7e]*$/u;
 export const SES_EMAIL_CLIENT = Symbol('SES_EMAIL_CLIENT');
 
 export interface SesEmailClient {
-  send(command: SendEmailCommand): Promise<SendEmailCommandOutput>;
+  send(
+    command: SendEmailCommand,
+    options?: { abortSignal: AbortSignal },
+  ): Promise<SendEmailCommandOutput>;
 }
 
 export interface ResolvedSesEmailConfig {
@@ -67,11 +70,17 @@ export class SesMailTransport {
     private readonly clientOverride?: SesEmailClient,
   ) {}
 
-  async send(commandInput: SendEmailCommandInput): Promise<MailSendReceipt> {
+  /** An aborted signal ends the request on its way and the retries the client makes on its own (three tries in all). */
+  async send(
+    commandInput: SendEmailCommandInput,
+    abortSignal?: AbortSignal,
+  ): Promise<MailSendReceipt> {
     try {
-      const output = await this.getClient(resolveSesEmailConfig(this.settings)).send(
-        new SendEmailCommand(commandInput),
-      );
+      const client = this.getClient(resolveSesEmailConfig(this.settings));
+      const command = new SendEmailCommand(commandInput);
+      const output = await (abortSignal
+        ? client.send(command, { abortSignal })
+        : client.send(command));
       return { providerMessageId: output.MessageId?.trim() || null };
     } catch (error) {
       throw toSesEmailSenderError(error);

@@ -107,6 +107,7 @@ function makeDeps(
     findBlockTx: vi.fn().mockResolvedValue(options.registrationBlock ?? null),
   };
   const rejoin = { leaveCarryoverTx: vi.fn().mockResolvedValue(undefined) };
+  const signupSource = { eraseTx: vi.fn().mockResolvedValue(undefined) };
   const passwordVerifier = {
     verifyAccountPassword: vi
       .fn()
@@ -133,6 +134,7 @@ function makeDeps(
       holdSources,
       registrationBlockSource,
       rejoin,
+      signupSource,
     }),
     addressRecordEraser,
     sessionEndSignal,
@@ -142,6 +144,7 @@ function makeDeps(
     holdSources,
     registrationBlockSource,
     rejoin,
+    signupSource,
     passwordVerifier,
     tx,
   };

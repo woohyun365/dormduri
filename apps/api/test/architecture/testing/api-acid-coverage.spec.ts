@@ -485,6 +485,17 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'support message append는 ticket status validation과 notification side effect를 함께 처리한다.',
   }),
   entry({
+    path: 'src/engagement/support/commands/close-withdrawal-requests.command.ts',
+    owner: 'engagement/support/commands',
+    coverageClass: 'stale-state-recheck',
+    coverageRefs: [
+      'src/engagement/support/commands/close-withdrawal-requests.command.spec.ts',
+      'test/integration/user/account-lifecycle/withdrawal-request.integration.spec.ts',
+    ],
+    rationale:
+      '탈퇴 요청 철회는 요청 모두를 읽은 그대로일 때만 함께 닫고, 하나라도 바뀌었으면 모두 되돌린다.',
+  }),
+  entry({
     path: 'src/engagement/support/commands/create-support-ticket.command.ts',
     owner: 'engagement/support/commands',
     coverageClass: 'side-effect-rollback',
@@ -503,6 +514,16 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'test/integration/engagement/member-feedback/withdrawal-reason.integration.spec.ts',
     ],
     rationale: '회원 의견 건수는 같은 기간에 겹쳐 온 답을 기간 하나에 빠짐없이 더한다.',
+  }),
+  entry({
+    path: 'src/engagement/product-metrics/closing/close-product-metric-periods.command.ts',
+    owner: 'engagement/product-metrics/closing',
+    coverageClass: 'concurrency-race',
+    coverageRefs: [
+      'test/integration/engagement/product-metrics/close-product-metric-periods.integration.spec.ts',
+    ],
+    rationale:
+      '끝난 하루나 한 주의 합계는 기간 행과 함께 쓰고, 겹쳐 돈 실행은 기간 행에서 기다린 뒤 아무것도 쓰지 않는다.',
   }),
   entry({
     path: 'src/user/account-lifecycle/account-deletion/request-account-deletion.command.ts',

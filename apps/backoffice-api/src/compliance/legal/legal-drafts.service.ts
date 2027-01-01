@@ -44,7 +44,7 @@ const openPublishRequest = (now: Date): Prisma.AdminApprovalRequestWhereInput =>
 
 /**
  * Filters by the status a draft shows: a draft whose publish request expired stays waiting in the
- * table until the next save, request or decision, and reads as editing before that (README §8).
+ * table until the next save, request, decision or cancel, and reads as editing before that (README §8).
  */
 function draftStatusFilter(
   status: LegalDraftListQuery['status'],

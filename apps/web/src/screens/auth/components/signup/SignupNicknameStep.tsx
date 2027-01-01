@@ -3,7 +3,7 @@
 import { DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH } from '@repo/account-contract';
 import { useRef } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
-import { Callout, FormField } from '@/screens/ui/form';
+import { FormField, ResultNote } from '@/screens/ui/form';
 import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { QuestionSide } from '../../model/question';
@@ -84,12 +84,7 @@ export function SignupNicknameStep({
         />
         <div {...questionAction}>
           {check.status === 'unavailable' ? (
-            <Callout
-              tone="caution"
-              role="alert"
-              title={copy.nicknameUnavailable}
-              detail={check.message}
-            />
+            <ResultNote tone="danger" title={copy.nicknameUnavailable} detail={check.message} />
           ) : null}
           <button
             type="submit"

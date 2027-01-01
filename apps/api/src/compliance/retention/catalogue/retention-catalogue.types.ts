@@ -32,7 +32,8 @@ export type RetentionGroupId =
   | 'G22'
   | 'G23'
   | 'G24'
-  | 'G25';
+  | 'G25'
+  | 'G26';
 
 /** Database group roles (packages/database/prisma/role-grants/role-grant-matrix.csv). */
 export type RetentionDatabaseRole =
@@ -108,6 +109,9 @@ export type RetentionTaskName =
   | 'user-block'
   | 'user-notification'
   | 'member-feedback'
+  | 'member-feedback-note'
+  | 'product-metrics'
+  | 'signup-attributions'
   | 'user-account';
 
 /** Work issues of the disposal code that does not exist yet. */

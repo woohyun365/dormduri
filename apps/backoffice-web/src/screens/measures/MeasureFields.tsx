@@ -1,3 +1,4 @@
+import { SANCTION_HISTORY_DAYS } from '@repo/safety-util';
 import type { NewMeasure } from '@repo/shared/backoffice';
 import { SelectField, TextAreaField } from '@/ui/fields';
 import {
@@ -154,7 +155,7 @@ export function MeasureFields({
         <TextAreaField
           id={`${id}-override`}
           label="제안과 다르게 정한 이유(필수)"
-          hint={`지난 3년의 기록으로 제안한 조치는 ${STEP_LABELS[suggested[severity]]}입니다. 이유는 회원에게 보이지 않습니다.`}
+          hint={`지난 ${SANCTION_HISTORY_DAYS / 365}년의 기록으로 제안한 조치는 ${STEP_LABELS[suggested[severity]]}입니다. 이유는 회원에게 보이지 않습니다.`}
           required
           disabled={disabled}
           maxLength={500}

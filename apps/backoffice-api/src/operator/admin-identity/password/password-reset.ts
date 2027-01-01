@@ -1,9 +1,10 @@
+import { OPERATOR_PASSWORD_RESET_MINUTES } from '@repo/shared/backoffice';
 import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 import { addMs, MINUTE_MS } from '#platform/time/clock.js';
 import { generateOpaqueToken, sha256Hex } from '../crypto/tokens.js';
 
-/** A password reset code is used once within 15 minutes (OA-R13, OA-R14). */
-export const PASSWORD_RESET_TTL_MS = 15 * MINUTE_MS;
+/** A password reset code is used once within this long (OA-R13, OA-R14). */
+export const PASSWORD_RESET_TTL_MS = OPERATOR_PASSWORD_RESET_MINUTES * MINUTE_MS;
 
 export interface IssuedPasswordReset {
   readonly resetId: string;

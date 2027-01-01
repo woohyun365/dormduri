@@ -1,5 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
+import {
+  createWithdrawalNotes,
+  recordedNoteDeletions,
+  withdrawalNoteId,
+} from './support/member-feedback';
 import { createMemberInquiry, recordedViews, writeAsMember } from './support/member-inquiries';
 import {
   collegeChangesLeft,
@@ -703,6 +708,43 @@ test('the owner changes a first FAQ article, and writes, publishes and takes dow
   await expect(articles).toContainText('매칭을 취소할 수 있나요?');
 });
 
+test('the owner reads the product metrics, and makes a promotion link and ends it', async () => {
+  const { page } = owner;
+  const menu = page.getByRole('navigation', { name: '백오피스 메뉴' });
+  const links = page.getByRole('region', { name: '만든 링크' });
+
+  // Nothing is counted in this database yet: the page still answers for every period and campus.
+  await menu.getByRole('link', { name: '제품 분석', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '제품 분석' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: '기간' })
+    .getByRole('link', { name: '이번 시즌', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/insights\/metrics\?range=SEASON$/u);
+  await expect(page.getByRole('region', { name: '세는 방법' })).toBeVisible();
+  await accessible(page);
+
+  await menu.getByRole('link', { name: '홍보 링크', exact: true }).click();
+  await expect(page.getByText('만든 홍보 링크가 없습니다.')).toBeVisible();
+  await page.getByRole('button', { name: '링크 만들기' }).click();
+  await page.getByLabel('이름', { exact: true }).fill('기숙사 포스터');
+  await page.getByLabel('경로', { exact: true }).selectOption({ label: '포스터·전단' });
+  await page.getByLabel('열릴 화면', { exact: true }).selectOption({ value: 'SIGNUP' });
+  await page.getByLabel('링크에 붙는 이름', { exact: true }).fill('dorm');
+  await page.getByRole('button', { name: '만들기', exact: true }).click();
+  const made = page.getByRole('dialog', { name: '기숙사 포스터' });
+  await expect(made.getByRole('img', { name: '기숙사 포스터 링크의 QR' })).toBeVisible();
+  await accessible(page);
+
+  await made.getByRole('button', { name: '링크 끝내기' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '링크 끝내기' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: "'기숙사 포스터' 링크를 끝냈습니다." }),
+  ).toBeFocused();
+  await expect(links.getByRole('row').filter({ hasText: '기숙사 포스터' })).toContainText('끝냄');
+  await accessible(page);
+});
+
 test('the owner answers and closes member inquiries, and reads one again only when it moved', async () => {
   const { page } = owner;
   const inquiry = await createMemberInquiry('결과 화면이 비어 있어요', '매칭 결과가 안 보입니다.');
@@ -1327,7 +1369,6 @@ test('the case handling operator changes the measures of the member, asks for a 
   // Only the school email of the account asks for its withdrawal, and one request waits at a time.
   await page.getByRole('button', { name: '탈퇴 실행하기' }).click();
   const withdrawal = page.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
-  await withdrawal.getByLabel('요청을 받은 곳').selectOption({ label: '학교 이메일' });
   await withdrawal.getByLabel('요청 메일을 보낸 주소').fill('someone-else@example.test');
   await withdrawal.getByLabel('이유(필수)').fill('e2e 확인');
   await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();
@@ -1465,6 +1506,43 @@ test('the case handling operator opens the member feedback from the menu', async
     .click();
   await expect(page.getByText('받은 의견이 없습니다.')).toBeVisible();
   await accessible(page);
+});
+
+test('the owner reads what members wrote while withdrawing and deletes one note, which the case handling operator may not', async () => {
+  const [named, kept] = ['이름이 적힌 글', '방 온도가 달라 힘들었어요'];
+  await createWithdrawalNotes([named, kept]);
+  const id = await withdrawalNoteId(named);
+
+  const { page: casePage } = caseOperator!;
+  await casePage.goto('/insights/feedback');
+  await expect(casePage.getByRole('table')).toContainText('12건');
+  await expect(casePage.getByRole('main')).not.toContainText(named);
+  await expect(casePage.getByRole('main')).not.toContainText(kept);
+  const refused = await casePage.evaluate(
+    async (url) => (await fetch(url, { method: 'POST' })).status,
+    `/api/member-feedback/notes/${id}/delete`,
+  );
+  expect(refused).toBe(403);
+
+  const { page } = owner;
+  await page.goto('/insights/feedback');
+  const notes = page.getByRole('region', { name: "'그 밖의 이유'에 쓴 글 · 2026년 11월" });
+  await expect(notes.getByRole('listitem')).toHaveCount(2);
+  await accessible(page);
+  await notes
+    .getByRole('listitem')
+    .filter({ hasText: named })
+    .getByRole('button', { name: '지우기' })
+    .click();
+  const confirm = page.getByRole('alertdialog', { name: '글 지우기' });
+  await expect(confirm).toContainText(named);
+  expect(await recordedNoteDeletions()).toEqual([]);
+  await confirm.getByRole('button', { name: '지우기', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: '글을 지웠습니다.' })).toBeFocused();
+  await expect(notes.getByRole('listitem')).toHaveCount(1);
+  await expect(notes).toContainText(kept);
+  await expect(notes).not.toContainText(named);
+  expect(await recordedNoteDeletions()).toEqual([{ startsOn: '2026-11-01', endsOn: '2026-11-30' }]);
 });
 
 test("a member taken away by an ended session does not come back with the browser's back", async () => {
@@ -1928,6 +2006,7 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/legal/requests/:id/cancel',
       '/api/legal/requests/:id/reject',
       '/api/legal/versions/:id/withdraw-requests',
+      '/api/member-feedback/notes/:id/delete',
       '/api/moderation/nickname-reviews/:id/dismiss',
       '/api/moderation/nickname-reviews/recheck',
       '/api/moderation/terms',
@@ -1939,6 +2018,8 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/notices/:id/publish',
       '/api/notices/:id/published',
       '/api/notices/:id/withdraw',
+      '/api/promotion-links',
+      '/api/promotion-links/:id/end',
       '/api/reports/:id/decision',
       '/api/reports/:id/review-start',
       '/api/sanctions',

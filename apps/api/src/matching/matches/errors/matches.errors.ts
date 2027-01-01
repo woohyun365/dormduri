@@ -1,9 +1,13 @@
+import type { ActiveMatchUnmatchRefusalCode } from '@repo/shared/match/contract';
 import {
   conflictError,
   forbiddenError,
   notFoundError,
   unprocessableEntityError,
 } from '#platform/http/api-error.js';
+
+/** A code of the contract: the home words each of them (packages/shared match/contract). */
+const unmatchRefusal = (code: ActiveMatchUnmatchRefusalCode) => code;
 
 function fieldErrors(field: string, message: string) {
   return {
@@ -103,23 +107,26 @@ export const matchesErrors = {
   },
 
   activeMatchNotFound() {
-    return notFoundError('ACTIVE_MATCH_NOT_FOUND', '현재 활성화된 매칭 관계를 찾을 수 없습니다.');
+    return notFoundError(
+      unmatchRefusal('ACTIVE_MATCH_NOT_FOUND'),
+      '현재 활성화된 매칭 관계를 찾을 수 없습니다.',
+    );
   },
 
   unmatchRequestNotAllowed(message: string = '현재 상태에서는 매칭 취소 요청을 보낼 수 없습니다.') {
-    return conflictError('ACTIVE_MATCH_UNMATCH_REQUEST_NOT_ALLOWED', message);
+    return conflictError(unmatchRefusal('ACTIVE_MATCH_UNMATCH_REQUEST_NOT_ALLOWED'), message);
   },
 
   unmatchRequestAlreadySubmitted() {
     return conflictError(
-      'ACTIVE_MATCH_UNMATCH_REQUEST_ALREADY_SUBMITTED',
+      unmatchRefusal('ACTIVE_MATCH_UNMATCH_REQUEST_ALREADY_SUBMITTED'),
       '이미 매칭 취소 요청을 보냈습니다.',
     );
   },
 
   unmatchRequestCancelNotAllowed() {
     return conflictError(
-      'ACTIVE_MATCH_UNMATCH_REQUEST_CANCEL_NOT_ALLOWED',
+      unmatchRefusal('ACTIVE_MATCH_UNMATCH_REQUEST_CANCEL_NOT_ALLOWED'),
       '현재 상태에서는 매칭 취소 요청을 철회할 수 없습니다.',
     );
   },

@@ -58,6 +58,7 @@ describe('API Sentry SDK 기록', { timeout: 60_000 }, () => {
   let probe: ChildProcess | undefined;
   let envelopes: string[];
   let outgoing: IncomingHttpHeaders[];
+  let stdout: string;
 
   const items = (type: string): unknown[] =>
     envelopes.flatMap((envelope) => {
@@ -109,10 +110,12 @@ describe('API Sentry SDK 기록', { timeout: 60_000 }, () => {
         ...env,
       },
       // The uncaught error of a rejection test is expected, so its stack is shown only when the app does not start.
-      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     probe = child;
     let stderr = '';
+    stdout = '';
+    child.stdout?.setEncoding('utf8').on('data', (text: string) => (stdout += text));
     child.stderr?.setEncoding('utf8').on('data', (text: string) => (stderr += text));
     const { port } = await new Promise<{ port: number }>((resolve, reject) => {
       child.once('message', (message) => resolve(message as { port: number }));
@@ -235,6 +238,29 @@ describe('API Sentry SDK 기록', { timeout: 60_000 }, () => {
     expect(outgoing[0]).not.toHaveProperty('baggage');
   });
 
+  it('요청에 실린 비밀번호를 trace에도 오류 event에도 싣지 않는다', async () => {
+    const url = await withSentry();
+    const password = 'Typed-Pass-9871';
+    const post = (path: string) =>
+      fetch(`${url}${path}`, {
+        method: 'POST',
+        headers: { ...sampled(TRACE_ID), 'content-type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+    expect((await post('/probe/withdrawals')).status).toBe(201);
+    expect((await post('/probe/withdrawals?fails=1')).status).toBe(500);
+    await vi.waitFor(() => {
+      expect(spans().filter((span) => span.is_segment)).toHaveLength(2);
+      expect(events()).toHaveLength(1);
+    }, 10_000);
+
+    const flushed = new Promise((resolve) => probe?.once('message', resolve));
+    probe?.send('flush');
+    await flushed;
+    expect(spans().map(({ name }) => name)).toContain('POST /probe/withdrawals');
+    expect(envelopes.join('\n')).not.toContain(password);
+  });
+
   it('다른 조직이 시작한 trace는 이어받지 않는다', async () => {
     const url = await withSentry();
     const foreign = 'c'.repeat(32);
@@ -267,6 +293,67 @@ describe('API Sentry SDK 기록', { timeout: 60_000 }, () => {
     expect(withoutSentry).toMatchObject({ status: 500, body: { success: false, statusCode: 500 } });
     expect(await answer({ SENTRY_DSN: 'http://public@127.0.0.1:1/1' })).toEqual(withoutSentry);
     expect(envelopes).toEqual([]);
+  });
+
+  describe('요청 log의 trace 번호', () => {
+    const FAILURE = '/probe/failures/member-42?email=private-data';
+    const logs = () =>
+      stdout
+        .split('\n')
+        .slice(0, -1)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+    /** Calls a route that answers and one that fails, and returns the log lines of each. */
+    async function requestLogs(env: Record<string, string>, headers: Record<string, string>) {
+      const url = await startProbe({ PROBE_REQUEST_LOGS: '1', ...env });
+      const call = (path: string, method: string, requestId: string) =>
+        fetch(`${url}${path}`, { method, headers: { ...headers, 'x-request-id': requestId } });
+      await call('/probe/members/member-42?email=private-data', 'GET', 'request-answered');
+      await call(FAILURE, 'POST', 'request-failed');
+      const linesOf = (requestId: string) => logs().filter((log) => log.requestId === requestId);
+      await vi.waitFor(() => {
+        expect(linesOf('request-answered').length).toBeGreaterThanOrEqual(1);
+        expect(linesOf('request-failed').length).toBeGreaterThanOrEqual(2);
+      }, 10_000);
+      return { answered: linesOf('request-answered'), failed: linesOf('request-failed') };
+    }
+    const traceIdsOf = (lines: Record<string, unknown>[]) => [
+      ...new Set(lines.map(({ traceId }) => traceId)),
+    ];
+
+    it.each([
+      ['표본에 든', '1', TRACE_ID],
+      ['표본에 들지 않은', '0', TRACE_ID],
+    ])('%s 요청의 모든 log에 오류 event와 같은 번호가 남는다', async (_name, flag, traceId) => {
+      const { answered, failed } = await requestLogs(
+        { SENTRY_DSN: `http://public@${sentryOrigin}/1` },
+        { ...PRIVATE_HEADERS, 'sentry-trace': `${traceId}-${'b'.repeat(16)}-${flag}` },
+      );
+      expect(traceIdsOf(answered)).toEqual([traceId]);
+      expect(traceIdsOf(failed)).toEqual([traceId]);
+      await vi.waitFor(() => expect(events()).toHaveLength(1), 10_000);
+      expect(events()[0]?.contexts.trace?.trace_id).toBe(traceId);
+      if (flag === '0') expect(spans()).toEqual([]);
+      expect(stdout).not.toMatch(PRIVATE_VALUES);
+    });
+
+    it('trace header가 없는 요청은 저마다 새 번호를 받고, 오류 event도 그 번호다', async () => {
+      const { answered, failed } = await requestLogs(
+        { SENTRY_DSN: `http://public@${sentryOrigin}/1` },
+        PRIVATE_HEADERS,
+      );
+      const [answeredIds, failedIds] = [traceIdsOf(answered), traceIdsOf(failed)];
+      expect(answeredIds).toEqual([expect.stringMatching(/^[0-9a-f]{32}$/u)]);
+      expect(failedIds).toEqual([expect.stringMatching(/^[0-9a-f]{32}$/u)]);
+      expect(answeredIds).not.toEqual(failedIds);
+      await vi.waitFor(() => expect(events()).toHaveLength(1), 10_000);
+      expect(events()[0]?.contexts.trace?.trace_id).toBe(failedIds[0]);
+    });
+
+    it('Sentry가 꺼져 있으면 칸이 없다', async () => {
+      const { answered, failed } = await requestLogs({}, sampled(TRACE_ID));
+      for (const line of [...answered, ...failed]) expect(line).not.toHaveProperty('traceId');
+    });
   });
 
   it.each([

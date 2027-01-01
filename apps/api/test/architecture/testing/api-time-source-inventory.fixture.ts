@@ -63,6 +63,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
   }),
   entry({
+    path: 'src/compliance/legal/queries/privacy-policy-rows.reader.ts',
+    owner: 'compliance/legal',
+    category: 'cache-ttl',
+    rationale:
+      'the answer whether the privacy policy discloses the rows is held for a short time by the process clock; it is not a persisted business time.',
+  }),
+  entry({
     path: 'src/compliance/retention/catalogue/retention-periods.ts',
     owner: 'compliance/retention/catalogue',
     category: 'date-arithmetic',
@@ -421,8 +428,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'notification cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/engagement/notifications/queries/notification-query.service.ts',
-    owner: 'engagement/notifications/queries',
+    path: 'src/engagement/notifications/commands/mark-notifications-read.command.ts',
+    owner: 'engagement/notifications/commands',
     category: 'parser',
     rationale:
       'reading a target decodes the ISO time the member saw; readAt itself is the database time.',
@@ -430,6 +437,27 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
   entry({
     path: 'src/engagement/notifications/retention/user-notification-disposal.task.ts',
     owner: 'engagement/notifications/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
+  }),
+  entry({
+    path: 'src/engagement/product-metrics/closing/close-product-metric-periods.command.ts',
+    owner: 'engagement/product-metrics/closing',
+    category: 'date-arithmetic',
+    rationale:
+      'the end of the window a signup source is read in derives from the end of the day it counts.',
+  }),
+  entry({
+    path: 'src/engagement/product-metrics/closing/closing-plan.policy.ts',
+    owner: 'engagement/product-metrics/closing',
+    category: 'date-arithmetic',
+    rationale:
+      'the Korean days and weeks to count derive from the database-now the lifecycle sweep passes in.',
+  }),
+  entry({
+    path: 'src/engagement/product-metrics/retention/product-metrics-disposal.tasks.ts',
+    owner: 'engagement/product-metrics/retention',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
@@ -661,6 +689,11 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
 ];
 
 export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
+  sqlEntry({
+    path: 'prisma/sql/addEntrySignal.sql',
+    owner: 'engagement/product-metrics/signals',
+    rationale: 'an entry signal counts on the Korean day of the DB clock.',
+  }),
   sqlEntry({
     path: 'prisma/sql/consumeAuthRealtimeTicket.sql',
     owner: 'user/auth/realtime-tickets',

@@ -35,12 +35,24 @@ export const supportAppealCategorySchema = z.enum([
 ]);
 export const SupportAppealCategory = supportAppealCategorySchema.enum;
 
+/** Days an appeal may take from the time it was received (docs/policies/incident-enforcement.md 이의 신청). */
+export const APPEAL_DUE_DAYS = 7;
+
+/** Days a privacy request may take from the day it was received (docs/policies/support-communication.md SC-R4). */
+export const PRIVACY_REQUEST_DUE_DAYS = 10;
+
+/**
+ * A ticket whose next step is the member's closes after this many days without one. An appeal that waits for the member
+ * does not: an operator decides it (docs/policies/support-communication.md SC-R2, closeIdleSupportTickets.sql).
+ */
+export const SUPPORT_TICKET_AUTO_CLOSE_DAYS = 14;
+
 export const supportMessageSenderTypeSchema = z.enum(['USER', 'OPERATOR', 'SYSTEM']);
 export const SupportMessageSenderType = supportMessageSenderTypeSchema.enum;
 
 /**
  * What a restricted member's withdrawal request points at (support-communication SC-R4): a `PRIVACY_REQUEST` ticket
- * with this `relatedEntityId`. No other category takes the value.
+ * with this `relatedEntityId`. Only the withdrawal request route writes the value.
  */
 export const SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID = 'account-withdrawal';
 
@@ -126,14 +138,11 @@ function requireTicketRelations(
     });
   }
 
-  if (
-    value.relatedEntityId === SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID &&
-    value.category !== SupportTicketCategory.PRIVACY_REQUEST
-  ) {
+  if (value.relatedEntityId === SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID) {
     ctx.addIssue({
       code: 'custom',
       path: ['relatedEntityId'],
-      message: 'a withdrawal request is a PRIVACY_REQUEST',
+      message: 'a withdrawal request is sent to its own route, which checks the password',
     });
   }
 }

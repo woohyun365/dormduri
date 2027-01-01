@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { badgeFit, lostWords, pageOverflow } from './large-text-measures';
 
 // Phones with the browser's text at 200%: the words grow and the bar, the bands and the window over the screen keep the
 // spacing, icons and buttons of 100% (data-spacing="steady"), so nothing is pushed out of the screen.
@@ -36,43 +37,6 @@ const QUESTIONS = [
   'auth-page-reconsent--light',
 ];
 
-/** The words and icons drawn past the right side, where the frame clips them, and the words drawn over others. */
-const lostWords = (page: Page) =>
-  page.evaluate(() => {
-    const width = document.documentElement.clientWidth;
-    const root = document.querySelector('#storybook-root')!;
-    const cut: string[] = [];
-    const drawn: { text: string; line: DOMRect }[] = [];
-    const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (words.nextNode()) {
-      const text = words.currentNode as Text;
-      const holder = text.parentElement!;
-      if (!text.data.trim() || !holder.checkVisibility() || holder.closest('.sr-only')) continue;
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      for (const line of range.getClientRects()) {
-        if (line.right > width + 0.5) cut.push(text.data);
-        // Lines of a tight title touch, so only a deep overlap is one.
-        const over = drawn.find(
-          ({ line: other }) =>
-            Math.min(line.right, other.right) - Math.max(line.left, other.left) > 2 &&
-            Math.min(line.bottom, other.bottom) - Math.max(line.top, other.top) > line.height / 3,
-        );
-        if (over) cut.push(`${text.data} over ${over.text}`);
-        drawn.push({ text: text.data, line });
-      }
-    }
-    for (const icon of root.querySelectorAll('svg')) {
-      if (icon.checkVisibility() && icon.getBoundingClientRect().right > width + 0.5) {
-        cut.push(icon.getAttribute('class') ?? 'svg');
-      }
-    }
-    return cut;
-  });
-
-const pageOverflow = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-
 for (const viewport of PHONES) {
   test.describe(`text at 200% at ${viewport.width}×${viewport.height}`, () => {
     test.beforeEach(async ({ page }) => {
@@ -89,6 +53,11 @@ for (const viewport of PHONES) {
       const close = await band.getByRole('button').boundingBox();
       expect(close).toMatchObject({ width: 44, height: 44 });
       expect(close!.x + close!.width).toBeLessThanOrEqual(viewport.width);
+    });
+
+    test('the number of unread notifications stays within its badge', async ({ page }) => {
+      await openStory(page, 'settings-page-me--hub-light');
+      expect(await badgeFit(page)).toEqual(['3', '9+']);
     });
 
     test('no word or icon of a question is cut at the side or drawn over another', async ({
@@ -204,3 +173,14 @@ for (const viewport of PHONES) {
     });
   });
 }
+
+// A 320px screen whose scrollbar takes its own room (15px) is the narrowest a question gets.
+test('a title keeps to its column beside a scrollbar', async ({ page }) => {
+  await page.setViewportSize({ width: 305, height: 568 });
+  for (const id of QUESTIONS.filter((id) => id !== 'auth-page-reconsent--light')) {
+    await openStory(page, id);
+    const title = page.locator('#storybook-root h1');
+    await expect(title).toBeVisible();
+    expect(await title.evaluate((box) => box.scrollWidth - box.clientWidth), id).toBe(0);
+  }
+});

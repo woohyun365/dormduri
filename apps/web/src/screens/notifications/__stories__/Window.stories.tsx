@@ -55,6 +55,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Newest: Story = { name: '최근 알림' };
+export const ManyUnread: Story = { name: '안 읽은 알림 10개 이상 · 9+', args: { unreadCount: 28 } };
 export const LongTitle: Story = { name: '긴 제목', args: { list: list([longTitleRow, ...rows]) } };
 export const Empty: Story = { name: '빈 상태', args: { list: list([]), unreadCount: 0 } };
 export const Loading: Story = {

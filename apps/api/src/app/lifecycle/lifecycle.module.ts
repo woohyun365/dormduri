@@ -13,7 +13,12 @@ import { BookmarkModule } from '#matching/bookmarks/bookmark.module.js';
 import { ChatModule } from '#matching/chat/chat.module.js';
 import { LegalModule } from '#compliance/legal/legal.module.js';
 import { MatchesModule } from '#matching/matches/matches.module.js';
-import { memberFeedbackDisposalTask } from '#engagement/member-feedback/retention/member-feedback-disposal.task.js';
+import {
+  memberFeedbackDisposalTask,
+  memberFeedbackNoteDisposalTask,
+} from '#engagement/member-feedback/retention/member-feedback-disposal.task.js';
+import { ProductMetricsModule } from '#engagement/product-metrics/product-metrics.module.js';
+import { PRODUCT_METRICS_DISPOSAL_TASKS } from '#engagement/product-metrics/retention/product-metrics-disposal.tasks.js';
 import { userNotificationDisposalTask } from '#engagement/notifications/retention/user-notification-disposal.task.js';
 import { PrismaModule } from '#platform/database/prisma.module.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
@@ -38,6 +43,7 @@ import {
   SocialSafetyBookmarkCleanupSweepTask,
   SupportTicketAutoCloseSweepTask,
   LegalRevisionNoticeSweepTask,
+  ProductMetricPeriodsSweepTask,
 } from './adapters/lifecycle-sweep-tasks.adapter.js';
 import { buildRetentionSweepTasks } from './adapters/retention-sweep-tasks.adapter.js';
 import { SeasonBoundaryScheduleAdapter } from './adapters/season-boundary-schedule.adapter.js';
@@ -72,6 +78,7 @@ const RETENTION_REQUEST_TASKS = Symbol('RETENTION_REQUEST_TASKS');
     SeasonParticipantsModule,
     SocialSafetyModule,
     SupportModule,
+    ProductMetricsModule,
     ProfilesModule,
     RetentionModule,
   ],
@@ -92,6 +99,7 @@ const RETENTION_REQUEST_TASKS = Symbol('RETENTION_REQUEST_TASKS');
         socialSafetyBookmarkCleanup: SocialSafetyBookmarkCleanupSweepTask,
         supportTicketAutoClose: SupportTicketAutoCloseSweepTask,
         legalRevisionNotice: LegalRevisionNoticeSweepTask,
+        productMetricPeriods: ProductMetricPeriodsSweepTask,
       ) => [
         matchTransitions,
         threadTransitions,
@@ -100,6 +108,7 @@ const RETENTION_REQUEST_TASKS = Symbol('RETENTION_REQUEST_TASKS');
         socialSafetyBookmarkCleanup,
         supportTicketAutoClose,
         legalRevisionNotice,
+        productMetricPeriods,
       ],
       inject: [
         MatchLifecycleTransitionSweepTask,
@@ -109,6 +118,7 @@ const RETENTION_REQUEST_TASKS = Symbol('RETENTION_REQUEST_TASKS');
         SocialSafetyBookmarkCleanupSweepTask,
         SupportTicketAutoCloseSweepTask,
         LegalRevisionNoticeSweepTask,
+        ProductMetricPeriodsSweepTask,
       ],
     },
     {
@@ -151,6 +161,8 @@ const RETENTION_REQUEST_TASKS = Symbol('RETENTION_REQUEST_TASKS');
           userBlockDisposalTask,
           userNotificationDisposalTask,
           memberFeedbackDisposalTask,
+          memberFeedbackNoteDisposalTask,
+          ...PRODUCT_METRICS_DISPOSAL_TASKS,
           // Last: an account row goes once the records above it that name the member are gone.
           userAccountDisposalTask,
         ]),

@@ -7,7 +7,6 @@ import { useAuthSession, useFocusRequests, useRestrictedBar, useSignedInPage } f
 import { sayDone } from '@/done/doneNotice';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
-  formatWaitEnd,
   inquiryFormPath,
   InquiryFormScreen,
   inquirySent,
@@ -25,13 +24,15 @@ import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { useSendAway } from '@/hooks/useSendAway';
 import { GatedPage } from '@/components/GatedPage';
 import { supportApi } from './api/supportApi';
+import { useSendLimit } from './hooks/useSendLimit';
 import { dropCarriedInquiry, readCarriedInquiry } from './carriedInquiry';
 
 // The writing page's controller (/support/inquiries/new), an appeal included. What the address says (the kind, the
 // appeal's record, the question opened last) comes back with the member after a login or a reconsent. A sent inquiry's
 // own page takes this page's place in the history, so going back does not open a form already sent. An answer a closed
 // inquiry refused fills the form once. An appeal starts from the record it is about, so an address without one goes to
-// the member's records (a suspended or banned member's restriction). A measure already appealed opens that appeal.
+// the member's records (a suspended or banned member's restriction). A measure already appealed opens that appeal. Over the
+// limit of inquiries the button is off until the time the service told (useSendLimit).
 export default function NewInquiryPageClient({ query }: { query: AddressQuery }) {
   const address = readInquiryAddress(query);
   const path = inquiryFormPath(address);
@@ -42,6 +43,7 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
   const unreadCount = useUnreadNotifications(page.signedIn && !restricted);
   const sendAway = useSendAway(path);
   const [submit, setSubmit] = useState<InquirySubmit>({ status: 'idle' });
+  const limit = useSendLimit();
   const { focus, askFocus } = useFocusRequests<'result'>();
   const [carried] = useState(readCarriedInquiry);
   useEffect(dropCarriedInquiry, []);
@@ -65,6 +67,7 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
   }
 
   async function handleSubmit(values: FilledInquiry) {
+    limit.clear();
     setSubmit({ status: 'pending' });
     const answer = await supportApi.create(toCreateRequest(values, address)).catch(() => null);
     if (!answer) fail({ status: 'network' });
@@ -85,11 +88,11 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
           return;
         }
       }
-      fail(
-        failure.kind === 'limited'
-          ? { status: 'limited', until: formatWaitEnd(failure.retryAt, new Date()) }
-          : { status: failure.kind },
-      );
+      if (failure.kind === 'limited') {
+        limit.begin(failure.retryAt);
+        setSubmit({ status: 'idle' });
+        askFocus('result');
+      } else fail({ status: failure.kind });
     }
   }
 
@@ -102,7 +105,7 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
         initial={carried}
         unreadCount={unreadCount}
         restricted={restricted}
-        submit={submit}
+        submit={limit.limit && !limit.over ? { status: 'limited', ...limit.limit } : submit}
         focus={focus}
         onSubmit={(values) => void handleSubmit(values)}
       />

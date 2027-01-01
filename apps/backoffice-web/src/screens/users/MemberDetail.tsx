@@ -1,16 +1,17 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import type {
-  BackofficeAcademicGrantRequest,
-  BackofficeAcademicGrantResponse,
-  BackofficeUserDetailResponse,
-  BackofficeUserSessionEndReason,
-  BackofficeUserSessionEndResponse,
-  BackofficeViewPurpose,
-  NicknameEnforceRequest,
-  NicknameEnforceResponse,
-  NicknameReviewDismissResponse,
+import {
+  AUTH_EVENT_MAX_DAYS,
+  type BackofficeAcademicGrantRequest,
+  type BackofficeAcademicGrantResponse,
+  type BackofficeUserDetailResponse,
+  type BackofficeUserSessionEndReason,
+  type BackofficeUserSessionEndResponse,
+  type BackofficeViewPurpose,
+  type NicknameEnforceRequest,
+  type NicknameEnforceResponse,
+  type NicknameReviewDismissResponse,
 } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
@@ -328,7 +329,7 @@ export function MemberDetail({
                 user.lastLoginAt ? (
                   <TimeText key="last" text={`${formatKstShort(user.lastLoginAt)} KST`} />
                 ) : (
-                  '최근 90일 기록 없음'
+                  `최근 ${AUTH_EVENT_MAX_DAYS}일 기록 없음`
                 ),
               ],
               ['틀린 횟수', `${login?.failureCount ?? 0}번`],

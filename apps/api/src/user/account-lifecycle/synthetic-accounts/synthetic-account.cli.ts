@@ -5,6 +5,7 @@ import {
   type ResetSyntheticAccountPasswordInput,
   type SyntheticAccountKind,
 } from './synthetic-account.commands.js';
+import { errorType } from '#platform/observability/logging/error-type.js';
 
 /**
  * Synthetic account CLI (auth e2e verification D-AEV5, Owner V-PR2-Q1). Three subcommands:
@@ -153,7 +154,7 @@ async function runCommand(
       JSON.stringify({
         event: 'synthetic_account_failed',
         stage: 'open',
-        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorName: errorType(error),
       }),
     );
     return 1;
@@ -170,7 +171,7 @@ async function runCommand(
     deps.stderr(
       JSON.stringify({
         event: 'synthetic_account_failed',
-        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorName: errorType(error),
       }),
     );
     return 1;

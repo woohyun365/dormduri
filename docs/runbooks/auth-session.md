@@ -75,7 +75,7 @@ Dispatcher는 1초마다 최대 8통을 집어 앞에 집은 메일의 답을 �
 2. `api_auth_mail_outbox_lag_seconds`, dispatcher container health, DB connection waiting을 같은 시간 범위로 확인한다. 지연이 늘었으면 `api_auth_mail_send_duration_seconds`(결과 종류마다 발송 시작부터 메일 서버의 답이나 5초 제한까지)로 메일 서버가 느려졌는지 본다. 이 시간이 평소와 같으면 DB와 dispatcher 쪽이다.
 3. SES Configuration Set event publishing에서 delivery, bounce, complaint를 확인한다. API의 `ACCEPTED`는 provider 접수이며 최종 전달 성공과 동일하지 않다.
 4. provider 원문 오류·수신 이메일·message id를 Slack/Grafana label에 노출하지 않고 bounded error category와 outbox event id만 제한된 운영 로그에서 사용한다. Dispatcher의 `[AuthMailDispatcher] provider send failed` log 줄은 그 위에 SES 오류 이름(`providerError`, 영숫자 code 모양만)·HTTP status(`httpStatus`)·정해진 목록의 `hint`(예: `configuration-set-missing`·`identity-not-verified`·`not-authorized`·`credentials-file-missing`·`timeout`)만 남기고 provider 원문은 남기지 않는다(`AU-R38`). `category=CONFIG_INVALID`면 그 hint로 구성 세트·발신 identity 가운데 무엇이 어긋났는지 보고, `ACCESS_DENIED`에 `hint=credentials-file-*`면 host의 SES credential 갱신(`dormduri-api-ses-credentials`, [AWS SES setup checklist](../../infra/aws/ses-setup-checklist.md#iam))부터 본다. 같은 항목은 API 배포 전 메일 설정 확인(`MAIL_CONFIG` 줄)이 rollout 전에 먼저 본다.
-5. `UNKNOWN` payload는 중복 메일 위험 때문에 자동 재전송하지 않는다(개정 안내 메일도 같다). 인증 코드는 사용자가 새 코드를 요청하도록 유지하고 provider 상태를 먼저 확인한다.
+5. `UNKNOWN` payload는 중복 메일 위험 때문에 자동 재전송하지 않는다(개정 안내 메일도 같다). 코드 메일은 5초 제한에 발송을 끊으므로 보안 기록에 `MAIL_SEND_FAILURE`(`TRANSIENT`)가 함께 남는다. 비밀번호 변경 알림과 개정 안내 메일은 다시 보낼 길이 없어 끊지 않으며, `UNKNOWN`이어도 늦게 닿을 수 있다. 인증 코드는 사용자가 새 코드를 요청하도록 유지하고 provider 상태를 먼저 확인한다.
 
 ## 사용자 Auth 문의(백오피스 화면 전)
 

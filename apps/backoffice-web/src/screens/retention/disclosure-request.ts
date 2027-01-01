@@ -126,7 +126,7 @@ export function openFailureWords(code: UnsureOpenFailure, stage: DisclosureStage
         ? '이미 연 요청입니다. 다시 보려면 새로 요청하세요.'
         : '열지 못했습니다. 이 승인은 다시 쓸 수 없으니 새로 요청하세요.';
     case 'lapsed':
-      return '승인 뒤 24시간이 지나 열 수 없습니다. 새로 요청하세요.';
+      return `승인 뒤 ${RETENTION_DISCLOSURE_WINDOW_HOURS}시간이 지나 열 수 없습니다. 새로 요청하세요.`;
     case 'pending':
       return '아직 승인되지 않은 요청입니다.';
     case 'ready':

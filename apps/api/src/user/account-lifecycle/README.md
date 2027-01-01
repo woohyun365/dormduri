@@ -8,7 +8,8 @@
 
 - `AccountLifecycleModule`: 가입·탈퇴 route와 provider wiring. app module이 import한다.
 - `RegistrationController`(`POST /auth/signup/validate-nickname`, `POST /auth/signup`)와 `AccountDeletionController`
-  (`POST /api/users/me/delete`): route 경로·응답·오류 code는 옮기기 전과 같다.
+  (`POST /api/users/me/delete`): route 경로·응답·오류 code는 옮기기 전과 같다. `GET /api/users/me/delete`는 탈퇴 화면이 글 칸을 보일지 답한다.
+- `WithdrawalRequestController`(`POST /api/users/me/withdrawal-request`, `POST /api/users/me/withdrawal-request/cancel`): 이용이 제한된 회원의 탈퇴 요청과 철회.
 - `SyntheticAccountService`(module export): 합성 계정 만들기와 비밀번호 다시 두기 command(`docs/policies/account.md` AC-R20). route로 열지 않는다.
 - `ports/account-deletion-ports.module.ts`(`AccountDeletionPortsModule`): 아래 port 파일의 registry를 내보낸다. 구현하는 module이 이 module을 import하고
   등록 provider의 constructor에서 구현을 넣는다. 하나라도 등록되지 않으면 API가 시작하지 않는다.
@@ -20,7 +21,10 @@
   season-participants가 정하고 구현한다.
 - `ports/account-carryover-source.port.ts`: 탈퇴한 계정이 다시 가입한 계정에 이을 기록이 있는지 답하고, 가입할 때 새 계정에 잇는 port다
   (`docs/policies/incident-enforcement.md` IE-R10). 제재·임시조치와 차단은 social-safety, 시즌 참여 철회는 season-participants가 등록한다.
-- `ports/account-deletion-reason.port.ts`: 회원이 고른 탈퇴 이유를 건수로 세는 port다(`docs/policies/account.md` AC-R23). engagement의 `member-feedback`이 등록한다.
+- `ports/account-deletion-reason.port.ts`: 회원이 고른 탈퇴 이유를 건수로 세고 함께 쓴 글을 두는 port이며, 지금 글을 받는지도 답한다(`docs/policies/account.md` AC-R23). engagement의 `member-feedback`이 등록한다.
+- `ports/withdrawal-request.port.ts`: 탈퇴 요청 문의를 만들고 읽고 닫는 port다. engagement의 `support`가 등록한다.
+- `ports/signup-source.port.ts`: 새 회원의 가입 경로를 남기는 port와 탈퇴 transaction에서 지우는 port다(`docs/policies/data-retention.md` DR-R30). engagement의
+  `product-metrics`가 둘 다 등록한다.
 - `ports/restricted-member-deregistration.port.ts`: 이용이 제한된 회원의 시즌 참여를 탈퇴 앞에서 철회하는 interface다. season-participants가 구현하고
   돌려주는 값은 결과와 지금 시즌의 id·끝 날짜뿐이다.
 
@@ -37,6 +41,10 @@
   transaction 몸통을 쓰며, 계정 변경 기록에 운영자 행위자와 관리자 감사 사건 id를 남긴다. `account-deletion-request.task.ts`가 백오피스가 남긴 요청을
   처리한다. 시즌 참여를 먼저 철회하고 탈퇴시키며, 할 수 없으면 이유를 요청 행에 적고 스스로 다시 시도하지 않는다. 적힌 결과를 지우는 때는
   `docs/policies/data-retention.md`가 정한다.
+- `withdrawal-request/`: 이용이 제한된 회원이 운영자에게 하는 탈퇴 요청과 그 철회(`docs/policies/incident-enforcement.md` IE-R8). 비밀번호를 확인한 뒤
+  `ports/withdrawal-request.port.ts`로 문의를 만들고, 문의의 글은 서버가 쓴다. 철회할 수 있는지는 백오피스의 실행과 같은
+  `@repo/support-data-access`의 `judgeWithdrawalRequest`가 정한다. 실행은 요청 문의의 시각을 옮기므로, 철회는 요청을 먼저 읽고 실행
+  여부(`AccountDeletionService.readWithdrawalRun`)를 읽은 뒤 문의가 읽은 그대로일 때만 닫는다. 이 차례를 바꾸면 실행한 요청이 철회된다.
 - `rejoin/`: 탈퇴 transaction에서 이을 기록이 있을 때만 재가입 기록을 남기고, 가입 transaction에서 계정 행 뒤에 앞 계정의 기록을 잇는 service.
 - `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
   `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다. 같은 이유로
@@ -69,7 +77,9 @@
 - 재가입이 제한된 이메일(`docs/policies/incident-enforcement.md` IE-R5)의 가입 제출은 이미 가입된 이메일과 같은 응답으로 끝난다. 제한 행은
   탈퇴 transaction이 만들고, 가입 transaction이 계정을 만들기 직전에 대조한다.
 - 가입은 이을 기록이 있든 없든 같은 문장을 실행하고 같은 응답을 낸다(`docs/policies/incident-enforcement.md` IE-R10). 이을 것이 없을 때 건너뛰는 분기를 두지 않는다.
-- 탈퇴 이유는 탈퇴가 commit된 뒤에 센다. 세지 못해도 탈퇴는 성공이고, 이유와 회원 id를 함께 log나 지표에 남기지 않는다. 운영자가 실행한 탈퇴와 복원 재적용은 세지 않는다.
+- 탈퇴 이유는 탈퇴가 commit된 뒤에 센다. 세지 못하거나 글을 두지 못해도 탈퇴는 성공이고, 이유나 글과 회원 id를 함께 log나 지표에 남기지 않는다. 운영자가 실행한 탈퇴와 복원 재적용은 세지 않는다.
+- 가입 경로는 가입이 commit된 뒤에 넘기고 끝나기를 기다리지 않는다. 남기지 못해도 가입의 답은 같다. 요청 header의 값은 닫힌 목록의 이름으로만 읽고, 읽지
+  못한 값은 '알 수 없음'이다.
 - Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.
 - 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`user/auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
 - 탈퇴는 현재 등록한 참여자면 fail closed한다. 받아들인 탈퇴는 active account identity를 즉시 비식별화하고 user-facing product path로
@@ -85,6 +95,7 @@
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/account-lifecycle
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
   test/integration/user/account-lifecycle/account-deletion.integration.spec.ts \
+  test/integration/user/account-lifecycle/withdrawal-request.integration.spec.ts \
   test/integration/compliance/retention/withdrawn-member-auth-records.integration.spec.ts \
   test/integration/user/auth/auth-lifecycle.integration.spec.ts
 pnpm --dir apps/api exec eslint src/user/account-lifecycle

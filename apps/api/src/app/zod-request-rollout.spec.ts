@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { type INestApplication, type PipeTransform, type Type } from '@nestjs/common';
+import { UNKNOWN_ENTRY_SOURCE } from '@repo/product-metrics-contract';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
 import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -36,7 +37,9 @@ import { NotificationsService } from '#engagement/notifications/application/noti
 import { RoommateSearchController } from '#matching/roommate-search/roommate-search.controller.js';
 import { RoommateSearchService } from '#matching/roommate-search/application/roommate-search.service.js';
 import { AccountDeletionController } from '#user/account-lifecycle/account-deletion/account-deletion.controller.js';
+import { WithdrawalRequestController } from '#user/account-lifecycle/withdrawal-request/withdrawal-request.controller.js';
 import { AccountDeletionService } from '#user/account-lifecycle/account-deletion/account-deletion.service.js';
+import { WithdrawalRequestService } from '#user/account-lifecycle/withdrawal-request/withdrawal-request.service.js';
 import { AuthRegistrationUseCases } from '#user/account-lifecycle/registration/auth-registration-use-cases.service.js';
 import { RegistrationController } from '#user/account-lifecycle/registration/registration.controller.js';
 import { CurrentUserController } from '#user/profiles/current-user/current-user.controller.js';
@@ -197,7 +200,7 @@ row(
   'post',
   '/auth/signup',
   AuthRegistrationUseCases,
-  [parsedSignup, 'grant-1', authContext],
+  [parsedSignup, 'grant-1', authContext, UNKNOWN_ENTRY_SOURCE],
   { body: signupBody },
 );
 row(
@@ -478,6 +481,16 @@ row(
   AccountDeletionService,
   [actor, { password: ' password ' }],
   { body: { password: ' password ' } },
+);
+row(
+  WithdrawalRequestController,
+  'requestWithdrawal',
+  'post',
+  '/api/users/me/withdrawal-request',
+  WithdrawalRequestService,
+  [actor, ' password '],
+  { body: { password: ' password ' } },
+  'request',
 );
 row(
   SeasonsController,

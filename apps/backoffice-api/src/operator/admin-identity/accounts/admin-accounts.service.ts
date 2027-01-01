@@ -1,4 +1,8 @@
-import type { AccountDeactivateRequest, InvitationCreateRequest } from '@repo/shared/backoffice';
+import {
+  OPERATOR_INVITATION_MINUTES,
+  type AccountDeactivateRequest,
+  type InvitationCreateRequest,
+} from '@repo/shared/backoffice';
 import type { RoleAssignmentStore } from '../../access-control/roles/role-assignment.store.js';
 import { adminActor, type AdminAuditWriter } from '../../audit/admin-audit-writer.js';
 import type { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
@@ -11,8 +15,8 @@ import { revokePendingPasswordResets } from '../password/password-reset.js';
 import { invitationCodeHash } from '../registration/admin-registration.service.js';
 import type { AdminSessionService } from '../session/admin-session.service.js';
 
-/** Invitation and bootstrap codes are used once within 15 minutes (OA-R10). */
-export const INVITATION_TTL_MS = 15 * MINUTE_MS;
+/** Invitation and bootstrap codes are used once within this long (OA-R10). */
+export const INVITATION_TTL_MS = OPERATOR_INVITATION_MINUTES * MINUTE_MS;
 
 export interface IssuedInvitation {
   readonly invitationId: string;

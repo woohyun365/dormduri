@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { OPERATOR_PASSWORD_RESET_MINUTES } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import {
   NewPasswordFields,
@@ -66,7 +67,7 @@ export function PasswordResetScreen() {
             id="password-reset-code"
             name="code"
             label="재설정 코드"
-            hint="owner에게 받은 1회용 코드입니다. 발급 뒤 15분 안에 한 번만 쓸 수 있습니다."
+            hint={`owner에게 받은 1회용 코드입니다. 발급 뒤 ${OPERATOR_PASSWORD_RESET_MINUTES}분 안에 한 번만 쓸 수 있습니다.`}
             autoComplete="off"
             required
           />

@@ -71,4 +71,31 @@ describe('operational event privacy contract', () => {
     expect(sanitizeOperationalEvent(event)).toBeNull();
     expect(sanitizeOperationalEvent(event, { allowLogCorrelationFields: true })).toEqual(event);
   });
+
+  it('trace 번호는 server structured log에서만, 32자리 16진수만 허용한다', () => {
+    const event = {
+      ...createOperationalEventEnvelope({ occurredAt: '2026-08-06T00:00:00.000Z' }),
+      eventName: 'web_bff_request_completed',
+      operation: 'auth.login',
+      method: 'POST',
+      outcome: 'success',
+      statusClass: '2xx',
+      durationMs: 12,
+      authenticated: false,
+      requestCorrelationPresent: true,
+      traceId: 'a'.repeat(32),
+    };
+    const inServerLog = { allowLogCorrelationFields: true };
+    expect(sanitizeOperationalEvent(event, inServerLog)).toEqual(event);
+    expect(sanitizeOperationalEvent(event)).toBeNull();
+    for (const traceId of ['member@example.com', 'a'.repeat(31), '', 42]) {
+      expect(sanitizeOperationalEvent({ ...event, traceId }, inServerLog)).toBeNull();
+    }
+  });
+
+  it('browser가 보낸 event에 trace 번호가 있으면 거부한다', () => {
+    expect(
+      sanitizeOperationalEvent({ ...validRuntimeEvent(), traceId: 'a'.repeat(32) }),
+    ).toBeNull();
+  });
 });

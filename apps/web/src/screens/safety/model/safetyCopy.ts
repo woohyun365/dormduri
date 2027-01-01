@@ -4,9 +4,10 @@ import type {
   EnforcementReasonCategory,
   EnforcementScope,
   ReportMemberStatus,
-  ReportReason,
 } from '@repo/safety-contract';
+import { APPEAL_DUE_DAYS } from '@repo/shared/support';
 import { loadCopy } from '../../ui/model/loadCopy';
+import { reportReasonLabels } from '../../ui/model/reportNames';
 import type { MeasureClosure } from './safetyRows';
 
 // The safety pages' words: the record of reports and measures (/account/records) and the block list
@@ -19,7 +20,7 @@ export const recordsCopy = {
   description: '조치에 동의하지 않으면 이의를 신청할 수 있습니다.',
   activeMeasures: '진행 중인 조치',
   openReports: '처리 중인 신고',
-  nothingOpen: '진행 중인 조치나 처리 중인 신고가 없어요.',
+  nothingOpen: '진행 중인 조치나 처리 중인 신고가 없어요',
   ended: '지난 기록',
   noSeason: '시즌 밖',
   seasonCounts: (reports: number, measures: number) =>
@@ -112,28 +113,17 @@ export const measureDetailCopy = {
 } as const;
 
 // The appeal part of a report's, a measure's and the restricted member's page: the appeal written (an inquiry of the
-// appeal kind, opened from here) or the way to write one. The review answers within seven days, and a measure takes one
+// appeal kind, opened from here) or the way to write one. The review answers within its period, and a measure takes one
 // appeal at most, a report's result has no such limit (docs/policies/incident-enforcement.md 이의 신청, IE-R9).
 export const appealCopy = {
   title: '이의 신청',
   write: '이의 신청하기',
-  answered: '7일 안에 결과 안내',
-  once: '한 번만 신청 가능 · 7일 안에 결과 안내',
+  answered: `${APPEAL_DUE_DAYS}일 안에 결과 안내`,
+  once: `한 번만 신청 가능 · ${APPEAL_DUE_DAYS}일 안에 결과 안내`,
   written: '보낸 이의 신청',
   sent: (when: string) => `${when} 보냄`,
   follow: '답변과 진행 상황은 문의에서 볼 수 있어요.',
 } as const;
-
-export const reportReasonLabels: Record<ReportReason, string> = {
-  SEXUAL_HARASSMENT: '성희롱·성적 불쾌감',
-  THREAT: '협박·위협',
-  PERSONAL_INFO_EXPOSURE: '개인정보 노출',
-  GENDER_IMPERSONATION: '성별 사칭',
-  FALSE_PROFILE: '허위 프로필',
-  SPAM_OR_AD: '스팸·광고',
-  HATE_OR_DISCRIMINATION: '혐오·차별 표현',
-  OTHER: '기타',
-};
 
 // The names are the Owner's (RP8-Q3).
 export const measureLabels: Record<EnforcementActionType, string> = {

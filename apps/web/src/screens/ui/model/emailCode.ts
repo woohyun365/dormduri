@@ -20,7 +20,7 @@ export function normalizeEmailCode(value: string): string {
 export type EmailCodePhase = 'request' | 'code';
 
 /**
- * The result box of the step: what went wrong, or a wait the service asked for. That a new code was asked for is told over
+ * The words over the step's button: what went wrong, or a wait the service asked for. That a new code was asked for is told over
  * the page (done/DoneWatch.tsx).
  * `request-not-invited`: signup during the beta takes only the school addresses the operator invited (AU-R158), and
  * the service refused this one without a mail.

@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID } from '@repo/shared/support';
 import { showSessionEnd } from '../../client/session-end';
 import { ticketClosed, ticketOpen } from '../../ui/__stories__/support-fixtures';
 import { IDLE_TIMEOUT_MS, SessionEndNotice } from '../console/SessionEndNotice';
@@ -416,6 +417,32 @@ describe('a message that arrived on its own', () => {
     await arrive('지금은 보입니다.');
     expect(window.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 120, behavior: 'instant' });
     expect(answer()).toHaveFocus();
+  });
+});
+
+describe('the withdrawal over a message that came on its own', () => {
+  const asked = { relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID };
+
+  it('is held back once, and opens its window at the next press', async () => {
+    now = { ...ticketOpen, ticket: { ...ticketOpen.ticket, ...asked } };
+    render(
+      <TicketScreen
+        detail={now}
+        canReply={false}
+        canDecideAppeal={false}
+        canRunWithdrawal
+        operatorName="문의 담당"
+      />,
+    );
+    now = after(['다시 생각해 보겠습니다.'], asked);
+    await pass(10);
+    expect(later()).toHaveLength(1);
+
+    await press('탈퇴 실행하기');
+    expect(screen.getByRole('alert')).toHaveTextContent('새 내용이 있어 실행하지 않았습니다');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await press('탈퇴 실행하기');
+    expect(screen.getByRole('alertdialog', { name: '회원 탈퇴 실행' })).toBeVisible();
   });
 });
 

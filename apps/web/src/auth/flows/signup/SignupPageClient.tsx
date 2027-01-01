@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { authApi } from '@/auth/api';
 import { leaveForLanding, useHydrated, useRedirectIfAuthenticated } from '@/auth/hooks';
+import { sendEntrySignal, stopEntrySignals } from '@/observability/entry/entry-signal.client';
 import { SignupCompleteStep, SignupExitDialog, SignupFrame } from '@/screens/auth/signup';
 import { useSignupExitGuard } from './hooks/useSignupExitGuard';
 import { useSignupFlow, type SignupFn } from './hooks/useSignupFlow';
@@ -14,22 +15,25 @@ import { EmailStep } from './steps/EmailStep';
 // The signup page's controller: which step shows, what it holds from step to step and the question on leaving. The
 // first step shows while the session is checked, so a new member can start at once; a signed-in member goes to the
 // arrival screen. Sending the signup cuts a check still running, as its late answer could clear the cookies the signup
-// just set. The journey watches the page only once the check finds a visitor who is not signed in, so a member
-// passing through to the arrival screen is not counted as entering and leaving the first step.
+// just set, and stops the entry signals, as a late answer would bring back the cookie the signup clears. The journey
+// watches the page and the count hears of it only once the check finds a visitor who is not signed in, so a member
+// passing through to the arrival screen is not counted.
 export default function SignupPageClient() {
   const hydrated = useHydrated();
   const { sessionStatus, cancelSessionCheck } = useRedirectIfAuthenticated();
   const signup = useCallback<SignupFn>(
     (request) => {
       cancelSessionCheck();
+      stopEntrySignals();
       return authApi.signup(request);
     },
     [cancelSessionCheck],
   );
-  const flow = useSignupFlow({
-    signup,
-    watchJourney: sessionStatus === 'unauthenticated',
-  });
+  const isVisitor = sessionStatus === 'unauthenticated';
+  const flow = useSignupFlow({ signup, watchJourney: isVisitor });
+  useEffect(() => {
+    if (isVisitor) sendEntrySignal('signup_opened');
+  }, [isVisitor]);
   const exit = useSignupExitGuard({
     shouldWarn: flow.hasProgress,
     goHome: leaveForLanding,

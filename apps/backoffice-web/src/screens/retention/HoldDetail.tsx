@@ -1,11 +1,20 @@
 'use client';
 
 import type { Route } from 'next';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
-import type {
-  RetentionHoldDetailResponse,
-  RetentionHoldReleaseReason,
-  RetentionRequestCreate,
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
+import {
+  RETENTION_HOLD_REVIEW_YEARS,
+  type RetentionHoldDetailResponse,
+  type RetentionHoldReleaseReason,
+  type RetentionRequestCreate,
 } from '@repo/shared/backoffice';
 import { Button } from '@/ui/Button';
 import { SelectField, TextField } from '@/ui/fields';
@@ -31,6 +40,7 @@ export function HoldDetail({
   canHold,
   pending,
   failure,
+  failureRef,
   renderedAt,
   headingRef,
   onRequest,
@@ -39,6 +49,8 @@ export function HoldDetail({
   readonly canHold: boolean;
   readonly pending: boolean;
   readonly failure: ResultMessage | null;
+  /** Takes the focus to the words of the failure (`useRequestDecision`). */
+  readonly failureRef: Ref<HTMLDivElement>;
   readonly renderedAt: string;
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly onRequest: (request: RetentionRequestCreate) => void;
@@ -91,7 +103,7 @@ export function HoldDetail({
   }
 
   const notice = failure ? (
-    <Notice tone={failure.tone} role={failure.role}>
+    <Notice tone={failure.tone} role={failure.role} focusRef={failureRef}>
       {failure.text}
     </Notice>
   ) : null;
@@ -142,7 +154,7 @@ export function HoldDetail({
             ? '승인되면 이 보존에 담긴 정보가 모두 풀립니다. 다른 보존이 없고 기한이 지난 정보는 다음 정리 작업에서 지워지고 되돌릴 수 없습니다.'
             : hold.holdUntil
               ? '승인되면 보존 기한을 고른 날로 늘립니다. 지금 기한보다 줄일 수는 없습니다.'
-              : '승인되면 다음 검토가 승인한 날부터 1년 뒤로 바뀝니다. 기한 없음은 그대로입니다.'}
+              : `승인되면 다음 검토가 승인한 날부터 ${RETENTION_HOLD_REVIEW_YEARS}년 뒤로 바뀝니다. 기한 없음은 그대로입니다.`}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {releasing ? (

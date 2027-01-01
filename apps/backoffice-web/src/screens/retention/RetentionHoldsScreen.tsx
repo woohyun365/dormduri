@@ -2,25 +2,24 @@
 
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type {
   AccountListResponse,
   PageCursor,
   RetentionHold,
   RetentionHoldDetailResponse,
 } from '@repo/shared/backoffice';
-import { postBff } from '@/client/bff-client';
-import { withReauthentication } from '@/client/passkeys';
 import { accountName } from '@/ui/account-name';
 import { Card } from '@/ui/Card';
 import { EmptyState } from '@/ui/EmptyState';
 import { formatKstShort, shortId } from '@/ui/format';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
-import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
+import { failureText, type ResultMessage } from '@/ui/result-message';
 import { StatusBadge } from '@/ui/status';
 import { StatusFilter } from '@/ui/StatusFilter';
 import { TextLink } from '@/ui/TextLink';
+import { useRequestDecision } from '../approval-requests/useRequestDecision';
 import { decisionFailureWords } from './disclosure-request';
 import {
   HOLD_STAGE_LABELS,
@@ -34,18 +33,6 @@ import {
 } from './hold-request';
 import { HoldDetail } from './HoldDetail';
 import { HoldRequestDetail } from './HoldRequestDetail';
-
-/**
- * After these the server may have done what was asked, or someone else decided first, so the page is read again. An
- * approval commits before the hold is carried out, and the answer can be lost in between.
- */
-const STATE_UNSURE: ReadonlySet<string> = new Set([
-  'conflict',
-  'internal_error',
-  'network_error',
-  'upstream_invalid',
-  'upstream_unavailable',
-]);
 
 /** Below this width the detail sits under the list instead of beside it. */
 const NARROW = '(width < 64rem)';
@@ -145,32 +132,17 @@ export function RetentionHoldsScreen({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const failure = useFailure();
-  const [pending, setPending] = useState(false);
-  const [rereading, startReread] = useTransition();
-  const [message, setMessage] = useState<ResultMessage | null>(null);
-  const [failedCode, setFailedCode] = useState<Parameters<typeof failure>[0] | null>(null);
   const selectedId =
     selected === null ? null : 'hold' in selected ? selected.hold.retentionCaseId : selected.id;
   // What an action came to is said beside the row it was about, never beside another one.
   const shownKey = `${view}:${selectedId ?? ''}`;
-  const [readKey, setReadKey] = useState(shownKey);
-  if (readKey !== shownKey) {
-    setReadKey(shownKey);
-    setMessage(null);
-    setFailedCode(null);
-  }
-  const shownId = useRef(selectedId);
-  useEffect(() => {
-    shownId.current = selectedId;
-  }, [selectedId]);
-  const resultRef = useRef<HTMLDivElement>(null);
-  const focusResult = useRef(false);
-  useEffect(() => {
-    if (!message || !focusResult.current) return;
-    focusResult.current = false;
-    resultRef.current?.focus();
-  }, [message]);
+  const decision = useRequestDecision({
+    shownId: selectedId,
+    failureKey: shownKey,
+    messageKey: shownKey,
+    readAgain,
+  });
+  const { message } = decision;
   const toDetail = useRef(false);
   const detailRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -180,7 +152,7 @@ export function RetentionHoldsScreen({
   }, [selectedId]);
   const chosen = VIEWS.find((item) => item.view === view)!;
   const count = holds.length + requests.length;
-  const busy = pending || rereading;
+  const busy = decision.pending || decision.rereading;
 
   function choose(chosenRow: Record<string, string>) {
     toDetail.current = true;
@@ -189,47 +161,37 @@ export function RetentionHoldsScreen({
 
   // The row acted on stays chosen (design guide ④, no auto next), even when the view no longer lists it. One left for
   // another row does not pull the operator back.
-  function readAgain() {
+  function readAgain(rowId: string, left: boolean) {
     const key = selected && 'hold' in selected ? 'hold' : 'request';
-    startReread(() => {
-      if (!selectedId || shownId.current !== selectedId || searchParams.get(key) === selectedId) {
-        router.refresh();
-        return;
-      }
-      const query = new URLSearchParams(searchParams);
-      query.set(key, selectedId);
-      router.replace(`/retention/holds?${query.toString()}` as Route, { scroll: false });
-    });
-  }
-
-  /** `about` names the row the action is on: the answer says so when the operator chose another row meanwhile. */
-  async function send(about: string, path: `/api/${string}`, body: unknown, done: string) {
-    setPending(true);
-    setMessage(null);
-    setFailedCode(null);
-    const result = await withReauthentication(() => postBff(path, body));
-    setPending(false);
-    const left = shownId.current !== selectedId;
-    if (!result.ok) {
-      if (left) {
-        const said = failure(result.code);
-        setMessage({ ...said, text: `${about}을(를) 처리하지 못했습니다. ${said.text}` });
-      } else {
-        setFailedCode(result.code);
-      }
-      if (STATE_UNSURE.has(result.code)) readAgain();
+    if (left || searchParams.get(key) === rowId) {
+      router.refresh();
       return;
     }
-    focusResult.current = !left;
-    setMessage(success(left ? `${about}: ${done}` : done));
-    readAgain();
+    const query = new URLSearchParams(searchParams);
+    query.set(key, rowId);
+    router.replace(`/retention/holds?${query.toString()}` as Route, { scroll: false });
+  }
+
+  function decide(
+    request: HoldRequest,
+    path: 'approve' | 'reject' | 'cancel',
+    body: unknown,
+    done: string,
+  ) {
+    return decision.send({
+      id: request.id,
+      name: `요청 ${shortId(request.id)}`,
+      path: `/api/retention/requests/${request.id}/${path}`,
+      body,
+      done,
+    });
   }
 
   // The words follow the request as the page has it now: one read again after a `conflict` can tell why.
   const actionFailure: ResultMessage | null =
-    failedCode === 'conflict' && selected && 'status' in selected
+    decision.failedCode === 'conflict' && selected && 'status' in selected
       ? failureText(decisionFailureWords(selected.status))
-      : failedCode && failure(failedCode);
+      : decision.failure;
 
   return (
     <>
@@ -244,7 +206,7 @@ export function RetentionHoldsScreen({
         </Notice>
       ) : null}
       {message ? (
-        <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
+        <Notice tone={message.tone} role={message.role} focusRef={decision.resultRef}>
           {message.text}
         </Notice>
       ) : null}
@@ -329,15 +291,17 @@ export function RetentionHoldsScreen({
             canHold={canHold}
             pending={busy}
             failure={actionFailure}
+            failureRef={decision.failureRef}
             renderedAt={renderedAt}
             headingRef={detailRef}
             onRequest={(request) =>
-              void send(
-                `보존 ${shortId(selected.hold.retentionCaseId)}`,
-                '/api/retention/requests',
-                request,
-                '요청을 보냈습니다. 승인되면 바로 반영합니다.',
-              )
+              void decision.send({
+                id: selected.hold.retentionCaseId,
+                name: `보존 ${shortId(selected.hold.retentionCaseId)}`,
+                path: '/api/retention/requests',
+                body: request,
+                done: '요청을 보냈습니다. 승인되면 바로 반영합니다.',
+              })
             }
           />
         ) : (
@@ -350,31 +314,25 @@ export function RetentionHoldsScreen({
             canHold={canHold}
             pending={busy}
             failure={actionFailure}
+            failureRef={decision.failureRef}
             headingRef={detailRef}
             onApprove={() =>
-              void send(
-                `요청 ${shortId(selected.id)}`,
-                `/api/retention/requests/${selected.id}/approve`,
+              void decide(
+                selected,
+                'approve',
                 { contentDigest: selected.contentDigest },
                 '요청을 승인했습니다.',
               )
             }
             onReject={(reason) =>
-              void send(
-                `요청 ${shortId(selected.id)}`,
-                `/api/retention/requests/${selected.id}/reject`,
+              void decide(
+                selected,
+                'reject',
                 { contentDigest: selected.contentDigest, reason },
                 '요청을 거절했습니다.',
               )
             }
-            onCancel={() =>
-              void send(
-                `요청 ${shortId(selected.id)}`,
-                `/api/retention/requests/${selected.id}/cancel`,
-                undefined,
-                '요청을 취소했습니다.',
-              )
-            }
+            onCancel={() => void decide(selected, 'cancel', undefined, '요청을 취소했습니다.')}
           />
         )}
       </div>

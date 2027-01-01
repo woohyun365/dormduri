@@ -96,14 +96,15 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   기한 조건을 다시 적어 스스로 고른다([data-retention.md](../../docs/policies/data-retention.md)). 제재·임시조치 장부(`Sanction`·`ContentMeasure`)도
   3년 뒤 이 role이 지우고, 재가입 제한 `RegistrationBlock`은 신고가 끝나거나 조치가 풀린 뒤 다시 맞추는 열(`reason`·`sanctionId`·`blockedUntil`)만 UPDATE한다.
   다시 가입한 계정에 이을 기록 `AccountCarryover`는 이 role이 만들고 지우고 고치지는 않는다. 회원 의견은 기간(`MemberFeedbackPeriod`)의 id·끝 날짜 SELECT와 DELETE만 받고, 딸린
-  건수(`MemberFeedbackCount`)는 cascade로 지워지므로 권한이 없다.
+  건수(`MemberFeedbackCount`)는 cascade로 지워지므로 권한이 없다. 글(`MemberFeedbackNote`)은 id·기간 id SELECT와 DELETE만 받는다. 제품 분석 합계(`ProductMetricCount`·`ProductMetricCohort`·`ProductMetricPeriod`)와 가입 경로(`SignupAttribution`)는
+  SELECT와 DELETE만 받는다. 가입 경로는 탈퇴 transaction도 이 role로 지운다.
 - `app_runtime`: 보안 사건·신고 사건·차단 사건·닉네임·학적 변경·시즌 참여·매칭·대화 상태 전이 기록은 SELECT·INSERT만 받는다.
   고치거나 지우는 제품 code는 worker 연결의 탈퇴 archive뿐이다. 공개 FAQ(`SupportFaqArticle`·`SupportFaqPlacement`)는 SELECT만
   받는다. 처음 문안은 migration이 넣고 쓰는 것은 백오피스 API이며 사용자 API는 읽기만 한다. 공지(`GlobalNotice`)도 SELECT만, 회원이 닫은 공지 기록
   (`NoticeDismissal`)은 SELECT·INSERT만 받는다. 금칙어 사전(`ModerationTerm`)도 SELECT만 받는다. 기본 사전은 배포의 reference 단계가 넣고 운영 금칙어는
   백오피스 API가 쓴다. 닉네임 검토 기록(`NicknameReviewItem`) 권한은 없다. 탈퇴할 때 `retention_worker`가 지운다.
   `AccountCarryover`는 대조하는 열의 SELECT와 새 계정 id·이은 시각의 UPDATE만 받는다. 회원 의견은 기간과 건수의 SELECT·INSERT와 기간의 끝 날짜, 건수의 UPDATE를 받고
-  DELETE는 없다.
+  DELETE는 없다. 회원 의견 글(`MemberFeedbackNote`)은 INSERT만 받아 읽지 못한다. 제품 분석 합계 셋과 가입 경로 `SignupAttribution`은 SELECT·INSERT와 합계의 `count` 열 UPDATE만 받고, 홍보 링크 `PromotionLink`는 SELECT만 받는다.
 - `retention_disclosure`: 백오피스 API의 disclosure 연결(`dormduri_backoffice_disclosure`)만 쓴다. `ArchiveJob` 밖 RRPD table을 읽고
   열람 기록을 더한다(append-only). 보존을 걸고 풀려고 case와 hold 둘을 INSERT하고 case의 `reviewDueAt`, hold의 `holdReason`·
   `holdUntil`·`releasedAt`·`releaseReason`, 식별 anchor·보관 객체의 `disposeAfter`(그리고 `updatedAt`)만 UPDATE한다. DELETE와 RRPD 밖
@@ -133,7 +134,9 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   기록의 요청 IP·browser hash(`requestIpHash`·`userAgentHash`)·session·metadata와 학업 변경 기록의 단과대·출생 연도 열은 열지 않는다.
   Prisma는 고르지 않아도 행 `id`를 함께 읽으므로 `id`도 넣는다. `UserDisplayIdentity.updatedAt`은 닉네임 재검사가 닉네임이 바뀌었는지 볼 때 쓴다.
   다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`는 두 계정 id와 보관 끝 열만 읽고 이메일 hash는 열지 않는다. 회원 의견의 기간과 건수(`MemberFeedbackPeriod`·`MemberFeedbackCount`)는
-  회원을 가리키지 않아 SELECT를 받는다.
+  회원을 가리키지 않아 SELECT를 받는다. 제품 분석 합계 셋도 같다. 회원 의견 글(`MemberFeedbackNote`)은 SELECT와, 소유자가 한 건씩 지울 때 쓰는 DELETE를 받는다. 회원마다 있는 가입 경로 `SignupAttribution`은 권한이 없다.
+- `backoffice_runtime`의 홍보 링크 권한: `PromotionLink`는 SELECT·INSERT와 끝낸 때(`endedAt`)의 UPDATE다. 지우지 않으므로 DELETE는 없다.
+  지난 시즌의 같은 주를 맞추는 데 쓰는 `Season`의 `campusCode`·`semester`·`matchingStartDate`도 SELECT를 받는다.
 - `backoffice_runtime`의 회원 접속 끝내기 권한: `AuthSession`은 끝나지 않은 session을 고르는 열(`id`·`userId`·`revokedAt`·`expiresAt`)의 SELECT와
   종료 시각 열(`revokedAt`·`updatedAt`)의 UPDATE, `AuthSecurityEvent`·`AccountChangeEvent`는 쓰는 열의 INSERT다. token hash와 기기 이름 열은 열지
   않는다.
@@ -157,7 +160,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   `UserDisplayIdentityNicknameChangeEvent`의 SELECT·INSERT(고치거나 지우지 못함), `SeasonParticipantProfile`·`SeasonParticipantProfileHistory`의 닉네임 사본 두 열과
   `SeasonMatchHistoryEntry`의 상대 닉네임 사본 UPDATE다. 매칭 이력은 id·상대 참여 id·상대 닉네임만 SELECT하고 점수와 생활 습관 사본은 열지 않는다.
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,
-  쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table 밖 DELETE(지우기는 `retention_worker`)와
+  쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table과 회원 의견 글(`MemberFeedbackNote`) 밖 DELETE(지우기는 `retention_worker`)와
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.
   RRPD table과 secret class 열에는 두 role 모두 권한이 없고(백오피스의 RRPD 열람은 `retention_disclosure` 연결만), `backoffice_retention`은 관리자 table 밖
   권한이 없다.
@@ -384,6 +387,11 @@ Secret value는 출력하지 않고 env key name과 pass/fail status만 남긴�
 - 권한 내역: 날짜(UTC), 대상 LOGIN user 종류와 운영자 별칭, 부여·변경·말소한 role, 승인자, 적용한 bootstrap·grant
   SQL의 commit. 처음 bootstrap이 만든 master·사람 조회 user가 첫 기록이다.
 - break-glass: 시각(UTC), 이유, 쓴 LOGIN user 종류, 비밀번호 교체 여부. master는 쓴 뒤 비밀번호를 교체한다.
+- 회원이 가입 경로의 처리를 멈춰 달라고 하면 Owner가 break-glass로 그 회원의 `SignupAttribution` 행을 지운다. 이 행은 가입할 때만
+  생겨서 다시 생기지 않는다. 이 표를 모르는 앞 판 API로 되돌린 동안 탈퇴한 회원의 행도 같은 방법으로 지운다. 새 판이 돌아오면 파기 작업이
+  남은 행을 지운다([data-retention.md](../../docs/policies/data-retention.md)). 이런 요청이 한 해에 셋을 넘으면 백오피스 기능을 다시 견준다.
+- 회원이 접속·탈퇴·신고·차단 같은 기록을 이용 통계에 쓰지 말아 달라고 하면 Owner가 break-glass로 그 회원의 `UserAccount.uncountedAt`에 그때 시각을
+  적고 가입 경로 행도 지운다. 그 뒤에 세는 수에서 빠지고, 이미 센 합계는 회원을 가리키는 값이 없어 그대로 둔다.
 - 두 기록 모두 식별자·query 내용·데이터 값·비밀번호를 적지 않는다.
 
 ## Dry-run

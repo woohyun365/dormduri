@@ -163,7 +163,7 @@ describe('CorrectionPageClient', () => {
     submit();
     confirm('college');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('이번 학년도 정정을 이미 했어요.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('이번 학년도 정정을 이미 했어요');
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
@@ -197,7 +197,7 @@ describe('CorrectionPageClient', () => {
       ],
     });
 
-    expect(screen.getByText('시즌 등록 중에는 정정할 수 없어요.')).toBeInTheDocument();
+    expect(screen.getByText('시즌 등록 중에는 정정할 수 없어요')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();

@@ -8,6 +8,7 @@ import {
   type LegalRequestKind,
   type LegalVersionState,
   type LegalWithdrawalRefusal,
+  type NoticeStage,
   type OperationsReportRiskTier,
   type RetainedIdentityItem,
   type RetainedVaultObjectTarget,
@@ -26,7 +27,6 @@ import type {
   SupportTicketCategory,
   SupportTicketStatus,
 } from '@repo/shared/support';
-import type { NoticeStage } from './notice-stage';
 
 export const ROLE_LABELS: Record<BackofficeRole, string> = {
   OWNER: '소유자(owner)',
@@ -129,6 +129,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   MODERATION_TERM_UPDATE: '금칙어 수정',
   NICKNAME_RECHECK: '닉네임 다시 검사',
   NICKNAME_REVIEW_DISMISS: '닉네임 검토 문제 없음',
+  PROMOTION_LINK_CREATE: '홍보 링크 만들기',
+  PROMOTION_LINK_END: '홍보 링크 끝내기',
   USER_ACADEMIC_GRANT: '회원 학업 변경 기회 열기',
   SANCTION_IMPOSE: '신고 없이 조치',
   SANCTION_REVOKE: '조치 취소',
@@ -136,6 +138,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   CONTENT_MEASURE_RESTORE: '가린 글·닉네임 되돌리기',
   USER_NICKNAME_ENFORCE: '회원 닉네임 바꾸기',
   USER_WITHDRAWAL_REQUEST: '회원 탈퇴 실행',
+  MEMBER_FEEDBACK_NOTE_DELETE: '회원 의견 글 지우기',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -181,6 +184,7 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   LEGAL_DOCUMENT_DRAFT: '법적 문서 초안',
   LEGAL_DOCUMENT_VERSION: '법적 문서 판',
   MODERATION_TERM: '금칙어',
+  PROMOTION_LINK: '홍보 링크',
   SUPPORT_TICKET: '문의',
   SUPPORT_FAQ_ARTICLE: 'FAQ',
   REPORT_CASE: '신고',

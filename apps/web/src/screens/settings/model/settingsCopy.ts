@@ -1,4 +1,11 @@
+import {
+  DISPLAY_IDENTITY_NICKNAME_CHANGE_INTERVAL_DAYS as CHANGE_INTERVAL_DAYS,
+  DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH,
+  DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH,
+} from '@repo/account-contract';
 import { loadCopy } from '../../ui/model/loadCopy';
+
+const NICKNAME_LENGTH = `${DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH}~${DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH}자`;
 
 // The settings hub's words. Each section names what its rows change; a row's line under its
 // name is its value now or what the row is for. The profile, the blocks and the data request are the member's hub's
@@ -29,7 +36,7 @@ export const settingsCopy = {
   },
   logout: '로그아웃',
   loggingOut: '로그아웃하고 있어요.',
-  logoutFailed: '로그아웃하지 못했어요. 다시 눌러 주세요.',
+  logoutFailed: { title: '로그아웃하지 못했어요', detail: '다시 눌러 주세요.' },
 } as const;
 
 // The member's own profile page: the account-level values (PM-R1~R5) and, where one cannot change now, why (Owner
@@ -70,8 +77,8 @@ export const nicknameCopy = {
   current: '지금 닉네임',
   label: '닉네임',
   clear: '닉네임 지우기',
-  hint: '한글·영문 2~8자, 숫자 조합 가능',
-  rule: '바꾸면 30일 동안 다시 바꿀 수 없어요.',
+  hint: `한글·영문 ${NICKNAME_LENGTH}, 숫자 조합 가능`,
+  rule: `바꾸면 ${CHANGE_INTERVAL_DAYS}일 동안 다시 바꿀 수 없어요.`,
   checking: '닉네임을 확인하고 있어요.',
   checkFailed: {
     title: '닉네임을 확인하지 못했어요',
@@ -81,7 +88,8 @@ export const nicknameCopy = {
   saving: '바꾸고 있어요.',
   confirm: {
     title: '닉네임을 바꿀까요?',
-    detail: (next: string) => `'${next}'${withRo(next)} 바꾸면 30일 동안 다시 바꿀 수 없어요.`,
+    detail: (next: string) =>
+      `'${next}'${withRo(next)} 바꾸면 ${CHANGE_INTERVAL_DAYS}일 동안 다시 바꿀 수 없어요.`,
     confirm: '바꾸기',
     cancel: '취소',
   },
@@ -91,19 +99,19 @@ export const nicknameCopy = {
   },
   backToProfile: '내 프로필로',
   errors: {
-    format: '한글이나 영문 한 가지로 2~8자를 써 주세요. 숫자는 함께 쓸 수 있어요.',
+    format: `한글이나 영문 한 가지로 ${NICKNAME_LENGTH}를 써 주세요. 숫자는 함께 쓸 수 있어요.`,
     taken: '이미 사용 중인 닉네임이에요.',
     notAllowed: '쓸 수 없는 닉네임이에요. 다른 닉네임을 써 주세요.',
     same: '지금 닉네임과 같아요.',
-    failed: '닉네임을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.',
   },
+  saveFailed: { title: '닉네임을 바꾸지 못했어요', detail: '잠시 후 다시 시도해 주세요.' },
   locked: {
     cooldown: (date: string) => ({
-      title: '지금은 닉네임을 바꿀 수 없어요.',
-      detail: `마지막으로 바꾼 지 30일이 지나야 해요. ${date}부터 바꿀 수 있어요.`,
+      title: '지금은 닉네임을 바꿀 수 없어요',
+      detail: `마지막으로 바꾼 지 ${CHANGE_INTERVAL_DAYS}일이 지나야 해요. ${date}부터 바꿀 수 있어요.`,
     }),
     season: {
-      title: '시즌 등록 중에는 닉네임을 바꿀 수 없어요.',
+      title: '시즌 등록 중에는 닉네임을 바꿀 수 없어요',
       detail: '시즌이 끝난 뒤 다시 확인해 주세요.',
     },
   },
@@ -129,7 +137,7 @@ export const correctionCopy = {
   saving: '정정하고 있어요.',
   cancel: '취소',
   backToProfile: '내 프로필로',
-  failed: '정정하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  failed: { title: '정정하지 못했어요', detail: '잠시 후 다시 시도해 주세요.' },
   college: {
     title: '단과대 정정',
     current: '지금 단과대',
@@ -162,19 +170,19 @@ export const correctionCopy = {
   },
   blocked: {
     CURRENT_SEASON_REGISTRATION_LOCK: {
-      title: '시즌 등록 중에는 정정할 수 없어요.',
+      title: '시즌 등록 중에는 정정할 수 없어요',
       detail: '시즌이 끝난 뒤 다시 확인해 주세요.',
     },
     BIRTH_YEAR_LOCKED_AFTER_REGISTRATION: {
-      title: '출생연도를 직접 정정할 수 없어요.',
+      title: '출생연도를 직접 정정할 수 없어요',
       detail: '시즌에 등록한 뒤로는 고객센터 문의로만 정정해요.',
     },
     COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED: {
-      title: '이번 학년도 정정을 이미 했어요.',
-      detail: '다음 학년도에 다시 정정할 수 있어요. 급하면 고객센터에 문의해 주세요.',
+      title: '이번 학년도 정정을 이미 했어요',
+      detail: '다음 학년도에 다시 정정할 수 있어요. 그 전에 바꿔야 하면 고객센터에 문의해 주세요.',
     },
     ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE: {
-      title: '지금은 정정할 수 없어요.',
+      title: '지금은 정정할 수 없어요',
       detail: '다음 시즌 일정이 정해지면 정정할 수 있어요.',
     },
   },
@@ -206,7 +214,10 @@ export const recoveryEmailCopy = {
   errors: {
     format: '이메일 주소 형식을 확인해 주세요.',
     school: '학교 이메일은 복구 이메일로 쓸 수 없어요. 다른 주소를 적어 주세요.',
-    deleted: '지금 주소가 지워져 바꾸지 못했어요. 동의하고 다시 등록해 주세요.',
+    deleted: {
+      title: '지금 주소가 지워져 바꾸지 못했어요',
+      detail: '동의하고 다시 등록해 주세요.',
+    },
     inUse: '다른 계정에서 복구 이메일로 쓰고 있는 주소예요. 다른 주소를 적어 주세요.',
   },
   registered: {
@@ -227,16 +238,14 @@ export const recoveryEmailCopy = {
     confirm: '지우기',
     cancel: '그대로 두기',
     deleting: '지우고 있어요.',
-    failed: '지우지 못했어요. 다시 눌러 주세요.',
+    failed: { title: '지우지 못했어요', detail: '다시 눌러 주세요.' },
   },
   deleted: '복구 이메일을 지웠어요',
 } as const;
 
-// The service's own information: the version and the open source licenses the built service carries.
+// The service's own information: the version the built service carries.
 export const aboutCopy = {
   title: '서비스 정보',
   version: '버전',
   developmentVersion: '개발 판',
-  licenses: '오픈소스 라이선스',
-  license: (version: string, license: string) => `${version} · ${license}`,
 } as const;

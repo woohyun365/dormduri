@@ -1,6 +1,10 @@
 'use client';
 
-import { accountDeletionReasonSchema, type AccountDeletionReason } from '@repo/account-contract';
+import {
+  ACCOUNT_DELETION_NOTE_MAX_LENGTH,
+  accountDeletionReasonSchema,
+  type AccountDeletionReason,
+} from '@repo/account-contract';
 import { useEffect, useId, useRef, useState } from 'react';
 import { tallDangerButton } from '@/screens/ui/controls';
 import {
@@ -9,6 +13,7 @@ import {
   ChoiceGroup,
   FormField,
   ResultNote,
+  TextAreaField,
   type AuthPalette,
 } from '@/screens/ui/form';
 import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
@@ -46,12 +51,15 @@ export type DeleteAccountScreenProps = {
   confirming?: boolean;
   /** Why the member leaves, asked with the question; null while none is chosen. */
   reason: AccountDeletionReason | null;
+  /** What the member writes with the reason OTHER; null while the service takes no note, and then there is no field. */
+  note?: string | null;
   submitting: boolean;
   focus: FocusRequest<DeleteAccountFocusTarget> | null;
   onChange: (value: string) => void;
   /** '탈퇴하기' on the page with the box ticked: opens the question once the password is entered. */
   onSubmit: () => void;
   onReasonChange: (reason: AccountDeletionReason | null) => void;
+  onNoteChange?: (note: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
   /** The unread notifications the bar's bell shows. */
@@ -78,9 +86,9 @@ const reasons = accountDeletionReasonSchema.options.map((value) => ({
 // screen say why, a screen reader is told, and pressed then it moves the focus to the box. A wrong password says so at the
 // field. Everything else the service answered stands right over the button. A member in the current season reads there, one
 // line each, why they cannot leave now and when they can; the box, the field and the button are
-// off then (Owner 2026-12-09). The button asks once more in a window before anything is sent (Owner 2026-12-26), and
-// there why the member leaves, which they may skip (Owner 2026-12-27). The reconsent gate lets this page through
-// (AU-R156), so a member who owes consent can leave instead.
+// off then (Owner 2026-12-09), as they are for an operator's check account (Owner 2026-12-31). The button asks once more in
+// a window before anything is sent (Owner 2026-12-26), and there why the member leaves, which they may skip (Owner
+// 2026-12-27), with a few words of their own on the last reason (Owner 2026-12-31). The reconsent gate lets this page through (AU-R156), so a member who owes consent can leave instead.
 export function DeleteAccountScreen({
   password,
   error,
@@ -89,11 +97,13 @@ export function DeleteAccountScreen({
   synthetic = false,
   confirming = false,
   reason,
+  note = null,
   submitting,
   focus,
   onChange,
   onSubmit,
   onReasonChange,
+  onNoteChange = () => undefined,
   onConfirm,
   onCancel,
   unreadCount,
@@ -119,6 +129,8 @@ export function DeleteAccountScreen({
   const resultId = useId();
   // Off while the question is open too: the answer is there now, not here.
   const holding = confirming || submitting || (result !== null && result.waitSeconds > 0);
+  const refusal = blocked ? copy.seasonBlocked : synthetic ? copy.synthetic : null;
+  const off = refusal !== null;
 
   return (
     <AccountFrame current="delete" title={copy.title} unreadCount={unreadCount} palette={palette}>
@@ -128,9 +140,9 @@ export function DeleteAccountScreen({
         aria-busy={submitting ? 'true' : undefined}
         onSubmit={(event) => {
           event.preventDefault();
-          if (holding || blocked) return;
-          if (checked) onSubmit();
-          else boxRef.current?.focus();
+          if (off || confirming || submitting) return;
+          if (!checked) boxRef.current?.focus();
+          else if (!holding) onSubmit();
         }}
         className="flex flex-col gap-7"
       >
@@ -147,7 +159,7 @@ export function DeleteAccountScreen({
               label={copy.agree}
               checked={checked}
               onChange={setChecked}
-              disabled={blocked || submitting}
+              disabled={off || submitting}
               inputRef={boxRef}
             />
             <FormField
@@ -158,17 +170,17 @@ export function DeleteAccountScreen({
               value={password}
               onChange={onChange}
               error={error}
-              disabled={blocked || submitting}
+              disabled={off || submitting}
               inputRef={passwordRef}
               look="tall"
             />
-            {blocked || synthetic ? (
+            {refusal ? (
               <ResultNote
                 id={resultId}
                 tone="danger"
                 focusRef={blocked ? blockedRef : resultRef}
-                title={(blocked ? copy.seasonBlocked : copy.synthetic).title}
-                detail={(blocked ? copy.seasonBlocked : copy.synthetic).detail}
+                title={refusal.title}
+                detail={refusal.detail}
               />
             ) : null}
             {result ? (
@@ -177,21 +189,14 @@ export function DeleteAccountScreen({
                 result={result}
                 copy={deleteResultCopy}
                 focusRef={resultRef}
-                look="note"
               />
             ) : null}
             <button
               ref={submitRef}
               type="submit"
-              disabled={blocked}
-              aria-disabled={!blocked && (holding || !checked) ? 'true' : undefined}
-              aria-describedby={
-                !blocked && !checked
-                  ? reasonId
-                  : blocked || result || synthetic
-                    ? resultId
-                    : undefined
-              }
+              disabled={off}
+              aria-disabled={!off && (holding || !checked) ? 'true' : undefined}
+              aria-describedby={!off && !checked ? reasonId : off || result ? resultId : undefined}
               className={tallDangerButton}
             >
               {result?.kind === 'throttled' ? (
@@ -211,8 +216,10 @@ export function DeleteAccountScreen({
       {confirming || submitting ? (
         <DeleteConfirmDialog
           reason={reason}
+          note={note}
           submitting={submitting}
           onReasonChange={onReasonChange}
+          onNoteChange={onNoteChange}
           onConfirm={onConfirm}
           onCancel={onCancel}
         />
@@ -222,22 +229,32 @@ export function DeleteAccountScreen({
 }
 
 // The question before leaving, with why the member leaves over its answers: one of eight, taken back by pressing it
-// again, or none. '취소' takes the focus on opening; Esc and going back answer the same. While the request runs the
+// again, or none. The last one, while the service takes a note, has a field under it, which comes into view with it and
+// leaves with it. '취소' takes the focus on opening; Esc and going back answer the same. While the request runs the
 // window stays and takes no answer.
 function DeleteConfirmDialog({
   reason,
+  note,
   submitting,
   onReasonChange,
+  onNoteChange,
   onConfirm,
   onCancel,
 }: {
   reason: AccountDeletionReason | null;
+  note: string | null;
   submitting: boolean;
   onReasonChange: (reason: AccountDeletionReason | null) => void;
+  onNoteChange: (note: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   const copy = deleteCopy.confirm;
+  const noteRef = useRef<HTMLDivElement>(null);
+  const asksNote = reason === 'OTHER' && note !== null;
+  useEffect(() => {
+    if (asksNote) noteRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [asksNote]);
   useBackDismiss(submitting ? () => undefined : onCancel);
   return (
     <QuestionDialog
@@ -260,6 +277,22 @@ function DeleteConfirmDialog({
         onClear={() => onReasonChange(null)}
         disabled={submitting}
       />
+      {asksNote ? (
+        <div ref={noteRef} className="pt-1 pb-2">
+          <TextAreaField
+            short
+            labelHidden
+            label={deleteCopy.note.label}
+            placeholder={deleteCopy.note.placeholder}
+            hint={deleteCopy.note.hint}
+            count={`${note.length}/${ACCOUNT_DELETION_NOTE_MAX_LENGTH}`}
+            maxLength={ACCOUNT_DELETION_NOTE_MAX_LENGTH}
+            value={note}
+            onChange={onNoteChange}
+            disabled={submitting}
+          />
+        </div>
+      ) : null}
     </QuestionDialog>
   );
 }

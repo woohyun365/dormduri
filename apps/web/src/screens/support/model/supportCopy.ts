@@ -1,8 +1,10 @@
-import type {
-  SupportAppealCategory,
-  SupportAppealOutcome,
-  SupportTicketCategory,
-  SupportTicketStatus,
+import {
+  APPEAL_DUE_DAYS,
+  SUPPORT_SUBJECT_MAX_LENGTH,
+  type SupportAppealCategory,
+  type SupportAppealOutcome,
+  type SupportTicketCategory,
+  type SupportTicketStatus,
 } from '@repo/shared/support';
 import { loadCopy } from '../../ui/model/loadCopy';
 
@@ -80,10 +82,8 @@ export const inquiryFormCopy = {
   title: '문의하기',
   appealTitle: '이의 신청',
   appealDescription: {
-    measure:
-      '조치에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드립니다.',
-    report:
-      '신고 처리 결과에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드립니다.',
+    measure: `조치에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 ${APPEAL_DUE_DAYS}일 안에 결과를 알려 드립니다.`,
+    report: `신고 처리 결과에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 ${APPEAL_DUE_DAYS}일 안에 결과를 알려 드립니다.`,
   },
   // The appeal of a measure is one (IE-R9); a report's result is appealed as before.
   appealOnce: '이의 신청은 조치마다 한 번만 할 수 있습니다.',
@@ -92,15 +92,15 @@ export const inquiryFormCopy = {
   appealCategory: '이의 신청 종류',
   appealCategoryMissing: '이의 신청 종류를 골라 주세요.',
   subject: '제목',
-  subjectHint: (count: number) => `${count} / 50자`,
-  subjectTooLong: '제목은 50자까지 쓸 수 있어요.',
+  subjectHint: (count: number) => `${count} / ${SUPPORT_SUBJECT_MAX_LENGTH}자`,
+  subjectTooLong: `제목은 ${SUPPORT_SUBJECT_MAX_LENGTH}자까지 쓸 수 있어요.`,
   subjectMissing: '제목을 적어 주세요.',
   body: '내용',
   bodyHint: (count: number, limit: number) =>
     `${count.toLocaleString('ko-KR')} / ${limit.toLocaleString('ko-KR')}자`,
   bodyTooLong: (limit: number) => `내용은 ${limit.toLocaleString('ko-KR')}자까지 쓸 수 있어요.`,
   bodyMissing: '내용을 적어 주세요.',
-  bodyPlaceholder: '언제, 어떤 화면에서, 무엇이 있었는지 적어 주시면 더 빨리 확인할 수 있어요.',
+  bodyPlaceholder: '언제, 어떤 화면에서, 무엇이 있었는지 적어 주시면 더 빨리 확인할 수 있어요',
   emailConsent: '답변이 오면 학교 이메일로도 알려 주세요',
   submit: '문의 보내기',
   appealSubmit: '이의 신청 보내기',
@@ -147,10 +147,10 @@ export const inquiryDetailCopy = {
   sent: { inquiry: '문의를 보냈어요', appeal: '이의 신청을 접수했습니다' },
   next: {
     inquiry: '답변이 오면 알림으로 알려 드려요.',
-    appeal: '7일 안에 결과를 알림으로 알려 드립니다.',
+    appeal: `${APPEAL_DUE_DAYS}일 안에 결과를 알림으로 알려 드립니다.`,
   },
   // A suspended or banned member cannot open the notifications, so the line promises none.
-  restrictedNext: { inquiry: null, appeal: '7일 안에 결과를 알려 드립니다.' },
+  restrictedNext: { inquiry: null, appeal: `${APPEAL_DUE_DAYS}일 안에 결과를 알려 드립니다.` },
   appealOf: { measure: '이의 신청한 조치', report: '이의 신청한 신고 결과' },
   appealLoad: {
     measure: loadCopy('이의 신청한 조치를'),
@@ -187,7 +187,7 @@ export const inquiryDetailCopy = {
     },
   },
   reply: '추가 문의',
-  replyPlaceholder: '더 궁금한 점을 적어 주세요.',
+  replyPlaceholder: '더 궁금한 점을 적어 주세요',
   replyMissing: '추가 문의를 적어 주세요.',
   replySend: '보내기',
   replySending: '보내는 중',

@@ -277,6 +277,8 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
 [BE 결정 기록 `be.domain.owner-unit/user-account`](../../docs/architecture/decisions/be.md#bedomainowner-unituser-account)이고, module 소속·공개 entry·
 좁은 금지의 값은 [`context-manifest.json`](./context-manifest.json)이 소유한다. 판정은 unit lane의
 `test/architecture/contexts/context-graph.spec.ts`가 하고, 판정 code는 백오피스 API와 함께 쓰는 `packages/eslint-config/context-graph/`에 있다.
+`policies/` 폴더와 이름이 `policy.ts`로 끝나는 파일은 받은 값으로만 판정하고 DB와 Nest를 쓰지 않는다. 옆의 `policy-purity.spec.ts`가 import를
+검사하고, 검사하는 범위는 결정 기록이 적는다([BE 결정 기록 `be.arch.pure-policy`](../../docs/architecture/decisions/be.md#bearchpure-policy)).
 
 ```text
 platform ← compliance ← moderation ← user ← engagement ← matching ← safety ← app
@@ -307,7 +309,7 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   `user/auth/access/authenticated-user.guard.ts`·`user/auth/application/auth-actor-context.resolver.ts`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데
   보존 contract(`catalogue`·`disposal`·`requests`·`registration-blocks`·`account-carryovers`)와 `account-lifecycle`만 쓰는 보존 사본·보존 작업 생성 함수 밖),
   탈퇴 port `user/account-lifecycle/ports/**`다. 탈퇴 port에서 hold 원천 다섯과 재가입 제한 판정은 `chat`·`season-participants`·`safety`·`support`가
-  등록하고, 다시 가입한 계정에 이을 기록은 `safety`·`season-participants`가, 탈퇴 이유를 세는 port는 `member-feedback`이 등록하고, 지금 시즌과 참여를 답하는 port와 이용이 제한된 회원의 시즌 참여를 끝내는 port는
+  등록하고, 다시 가입한 계정에 이을 기록은 `safety`·`season-participants`가, 탈퇴 이유를 세는 port는 `member-feedback`이, 가입 경로를 남기고 지우는 port는 `product-metrics`가 등록하고, 지금 시즌과 참여를 답하는 port와 이용이 제한된 회원의 시즌 참여를 끝내는 port는
   `season-participants`만 구현한다. 차단 대상과 차단 목록이 읽는 시즌 참여는 `season-participants`의 port `matching/season-participants/ports/**`가 답한다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
@@ -325,6 +327,9 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 - ESLint 규칙 `api/context-imports`는 같은 판정 code로 고치는 파일의 위반을 import 줄에 보인다. manifest가 실제 파일과 맞는지는 graph test만 본다.
   그 밖에 ESLint가 직접 막는 것은 모든 `src/` 파일의 `forwardRef`, auth 밖의 `@repo/account-contract` auth 정책 export, spec 파일의
   `node:fs`·`node:fs/promises`다.
+- 응답 contract의 글 칸은 `test/architecture/platform/response-copy-boundary.spec.ts`가 본다. 형식이나 값의 목록이 없는 문자열 칸은 옆 fixture에 남기는
+  이유와 함께 있어야 하고, 적히지 않은 칸이 생기거나 적힌 칸이 사라지면 실패한다. 화면에 보일 문장은 칸을 더하지 않고 code를 보내 Web이 쓴다([FE 결정
+  `fe.ds.copy-authority`](../../docs/architecture/decisions/fe.md#fedscopy-authority)).
 - 백오피스 API와 함께 쓰는 server code는 domain data-access library(`@repo/<domain>-data-access`)에 둔다. module은 그 함수에
   transaction client를 넘겨 부르고, library는 이 API code와 framework를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice)).
 

@@ -285,7 +285,7 @@ jobs:
 
       - name: Restore Next build cache
         id: next-cache
-        if: ${{ matrix.row.id == 'web' }}
+        if: ${{ startsWith(matrix.row.id, 'web-browser-') }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache
@@ -295,7 +295,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-next-
 
       - name: Restore Web TypeScript build info
-        if: ${{ matrix.row.id == 'web' }}
+        if: ${{ startsWith(matrix.row.id, 'web-browser-') }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/*.tsbuildinfo
@@ -334,7 +334,7 @@ jobs:
       # The operations journeys record passing runs too (e2e/README.md). A green row without recordings fails here; a run
       # that stopped before them does not add a second error.
       - name: Upload operations journey recordings
-        if: ${{ always() && !cancelled() && matrix.row.id == 'e2e' }}
+        if: ${{ always() && !cancelled() && matrix.row.id == 'e2e-operations' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.row.id }}-ops-journey-recordings
@@ -353,7 +353,7 @@ jobs:
           echo "### ${ROW_LABEL} CI timing" >> "$GITHUB_STEP_SUMMARY"
           echo "- total_duration_seconds: ${duration_seconds}" >> "$GITHUB_STEP_SUMMARY"
           echo "- pnpm_store_cache_hit: ${{ steps.setup.outputs.pnpm-store-cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
-          if [ "${ROW_ID}" = "web" ]; then
+          if [[ "${ROW_ID}" == web-browser-* ]]; then
             echo "- next_build_cache_hit: ${{ steps.next-cache.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
           fi
 

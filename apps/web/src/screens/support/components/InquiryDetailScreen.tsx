@@ -4,6 +4,7 @@ import { ArrowUp, Lock } from 'lucide-react';
 import Link from 'next/link';
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -22,8 +23,8 @@ import {
   useFirstReading,
   WordsBar,
 } from '@/screens/ui/feedback';
-import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
-import { useFocusRequest } from '@/screens/ui/form/focus';
+import { Callout, ResultNote, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
+import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { BlankPlainRow, ListPane, PlainList, PlainRow, useOpenAtLast } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
@@ -50,9 +51,13 @@ import {
 import { AppealDecisionNotice } from './AppealDecisionNotice';
 import { InquiryRows } from './InquiryRows';
 import { NewAnswerButton } from './NewAnswerButton';
+import { WithdrawalCancelPart, type WithdrawalCancel } from './WithdrawalCancelPart';
 
 /** Sending an answer: not sent, running, or failed (what was written stays). */
 export type ReplySubmit = 'idle' | 'pending' | 'failed';
+
+/** When the member may answer again; `held` keeps the button off until then. */
+export type ReplyLimit = { readonly until: string; readonly held: boolean };
 
 /** Turning the mailed copy of answers on or off: as it is, being saved, or failed (it stays as it was). */
 export type MailChange = 'idle' | 'pending' | 'failed';
@@ -73,7 +78,7 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 // about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
 // 2026-12-22). What the member was writing when the inquiry closed stays in its box, and the button carries it into a new
 // inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
-// off. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
+// off, and a withdrawal request can be taken back at the end of the page. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
 // stand beside it with this inquiry's row marked (Owner OUX-Q16). A long one opens at its last message (Owner 2026-12-30).
 export function InquiryDetailScreen({
   inquiry,
@@ -83,13 +88,14 @@ export function InquiryDetailScreen({
   restricted,
   justSent = false,
   reply = 'idle',
-  replyLimitedUntil = null,
+  replyLimit = null,
   sentCount = 0,
   draft = '',
   announcement,
   mail = 'idle',
   focus = null,
   withdrawal,
+  cancel,
   onReply,
   onCarryOn,
   onMailChange,
@@ -107,8 +113,8 @@ export function InquiryDetailScreen({
   /** Opened right after writing it: what comes next stands on top. */
   justSent?: boolean;
   reply?: ReplySubmit;
-  /** When the member may answer again, after a failed answer that was one too many. */
-  replyLimitedUntil?: string | null;
+  /** Set after a failed answer that was one too many. */
+  replyLimit?: ReplyLimit | null;
   /** How many follow-ups were sent from this page: each takes its words out of the box, not what was written meanwhile. */
   sentCount?: number;
   /** What the box holds at first. */
@@ -118,6 +124,8 @@ export function InquiryDetailScreen({
   focus?: FocusRequest<InquiryFocusTarget> | null;
   /** Set for a withdrawal request, which goes on there once it is closed and not in a new inquiry. */
   withdrawal?: WithdrawalWay;
+  /** Set for an open withdrawal request, which the member can take back. */
+  cancel?: WithdrawalCancel;
   onReply?: (body: string) => void;
   /**
    * Goes on with what was being written in a new inquiry; none where no new one can take it (a measure takes one appeal, and
@@ -136,11 +144,15 @@ export function InquiryDetailScreen({
   const replyResult = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLLIElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const lock = useRef<HTMLParagraphElement>(null);
   const items = useRef(new Map<string, HTMLLIElement>());
   // After a follow-up joined them the focus goes to it, but stays in a box where the member already writes the next one.
+  // An inquiry that closed with nothing after its text says so in the box's place, and the focus goes there.
   const afterSending = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    afterSending.current = box.current?.value.trim() ? box.current : lastMessage.current;
+    afterSending.current = box.current?.value.trim()
+      ? box.current
+      : (lastMessage.current ?? lock.current ?? box.current);
   });
   useFocusRequest(focus, { replyResult, lastMessage: afterSending, closed: box });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
@@ -198,6 +210,7 @@ export function InquiryDetailScreen({
       </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
+          picture="document"
           title={copy.missing.title}
           description={copy.missing.detail}
           action={
@@ -228,9 +241,10 @@ export function InquiryDetailScreen({
             status={inquiry.value.status}
             draft={draft}
             reply={reply}
-            limitedUntil={replyLimitedUntil}
+            limited={replyLimit}
             resultRef={replyResult}
             boxRef={box}
+            lockRef={lock}
             canWriteNew={!restricted}
             withdrawal={withdrawal}
             onReply={onReply}
@@ -239,6 +253,7 @@ export function InquiryDetailScreen({
           {inquiry.value.status !== 'CLOSED' ? (
             <MailPart on={inquiry.value.emailReplyConsent} mail={mail} onChange={onMailChange} />
           ) : null}
+          {cancel ? <WithdrawalCancelPart cancel={cancel} /> : null}
         </>
       ) : null}
     </ActivityPage>
@@ -436,9 +451,10 @@ function Reply({
   status,
   draft,
   reply,
-  limitedUntil,
+  limited,
   resultRef,
   boxRef,
+  lockRef,
   canWriteNew,
   withdrawal,
   onReply,
@@ -450,10 +466,12 @@ function Reply({
   status: InquiryDetail['status'];
   draft: string;
   reply: ReplySubmit;
-  limitedUntil: string | null;
+  limited: ReplyLimit | null;
   resultRef: RefObject<HTMLDivElement | null>;
   /** The box takes the focus when the inquiry refused what was sent, so the reason is read with it. */
   boxRef: RefObject<HTMLTextAreaElement | null>;
+  /** What stands in the box's place once the inquiry is closed. */
+  lockRef: RefObject<HTMLParagraphElement | null>;
   canWriteNew: boolean;
   withdrawal?: WithdrawalWay;
   onReply?: (body: string) => void;
@@ -461,6 +479,8 @@ function Reply({
 }) {
   const copy = inquiryDetailCopy;
   const closed = status === 'CLOSED';
+  const sendRef = useRef<HTMLButtonElement>(null);
+  const resultId = useId();
   const [body, setBody] = useState(draft);
   const [missing, setMissing] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -478,15 +498,20 @@ function Reply({
   useEffect(() => {
     if (missing) boxRef.current?.focus();
   }, [missing, boxRef]);
-  if (closed && !keepsBox) return <LockedReply line={line} canWriteNew={canWriteNew} />;
-
   const pending = reply === 'pending';
+  const failed = !closed && reply === 'failed';
+  const held = failed && limited !== null && limited.held;
+  useFocusAfterResult(failed, pending, sendRef);
+  if (closed && !keepsBox)
+    return <LockedReply line={line} lockRef={lockRef} canWriteNew={canWriteNew} />;
+
   const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
   // The box is still the active element when the whole window loses the focus.
   const noteFocus = () => setFocused(document.activeElement === boxRef.current);
   function handleSubmit() {
     if (closed) return onCarryOn?.(body.trim());
     if (pending) return;
+    if (held) return resultRef.current?.focus();
     if (body.trim() !== '') {
       setSent({ count: sentCount, words: body });
       return onReply?.(body.trim());
@@ -499,14 +524,6 @@ function Reply({
       {status === 'WAITING_USER' ? (
         <Callout tone="caution" title={copy.waitingUser.title} detail={copy.waitingUser.detail} />
       ) : null}
-      {!closed && reply === 'failed' ? (
-        <FormMessage
-          focusRef={resultRef}
-          detail={limitedUntil ? copy.replyLimited.detail(limitedUntil) : copy.replyFailed.detail}
-        >
-          {limitedUntil ? copy.replyLimited.title : copy.replyFailed.title}
-        </FormMessage>
-      ) : null}
       <form
         noValidate
         aria-busy={pending ? 'true' : undefined}
@@ -518,6 +535,15 @@ function Reply({
         onBlur={noteFocus}
         className="flex flex-col gap-3"
       >
+        {failed ? (
+          <ResultNote
+            id={resultId}
+            tone={limited ? 'caution' : 'danger'}
+            focusRef={resultRef}
+            title={limited ? copy.replyLimited.title : copy.replyFailed.title}
+            detail={limited ? copy.replyLimited.detail(limited.until) : copy.replyFailed.detail}
+          />
+        ) : null}
         <TextAreaField
           label={copy.reply}
           labelHidden
@@ -539,8 +565,10 @@ function Reply({
           action={
             closed ? undefined : (
               <button
+                ref={sendRef}
                 type="submit"
-                aria-disabled={pending ? 'true' : undefined}
+                aria-disabled={pending || held ? 'true' : undefined}
+                aria-describedby={failed ? resultId : undefined}
                 className={roundSend}
               >
                 <ArrowUp aria-hidden="true" className="size-5 shrink-0" />
@@ -570,11 +598,23 @@ function Reply({
 
 // The answer box's place in a closed inquiry: a gray box as low as the box it stands for, with a lock that says why nothing can be written, and the
 // way to a new inquiry under it, which a suspended or banned member takes from the restriction's page instead.
-function LockedReply({ line, canWriteNew }: { line: boolean; canWriteNew: boolean }) {
+function LockedReply({
+  line,
+  lockRef,
+  canWriteNew,
+}: {
+  line: boolean;
+  lockRef: RefObject<HTMLParagraphElement | null>;
+  canWriteNew: boolean;
+}) {
   const copy = inquiryDetailCopy;
   return (
     <Part title={copy.reply} line={line} apart={!line}>
-      <p className="flex min-h-control items-center justify-center gap-2 rounded-composer bg-stroke-subtle px-3 text-body text-fg-muted">
+      <p
+        ref={lockRef}
+        tabIndex={-1}
+        className="flex min-h-control items-center justify-center gap-2 rounded-composer bg-stroke-subtle px-3 text-body text-fg-muted focus:outline-none"
+      >
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
       </p>
@@ -612,7 +652,7 @@ function MailPart({
         pending={pending}
       />
       {mail === 'failed' ? (
-        <FormMessage detail={copy.failed.detail}>{copy.failed.title}</FormMessage>
+        <ResultNote tone="danger" title={copy.failed.title} detail={copy.failed.detail} />
       ) : null}
     </div>
   );

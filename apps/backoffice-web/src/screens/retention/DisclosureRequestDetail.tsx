@@ -32,6 +32,7 @@ export function DisclosureRequestDetail({
   pending,
   sessionOver,
   failure,
+  failureRef,
   headingRef,
   onApprove,
   onReject,
@@ -50,6 +51,8 @@ export function DisclosureRequestDetail({
   readonly sessionOver: boolean;
   /** The failure of the last action, shown in the action area. */
   readonly failure: ResultMessage | null;
+  /** Takes the focus to the words of the failure (`useRequestDecision`). */
+  readonly failureRef: Ref<HTMLDivElement>;
   readonly headingRef?: Ref<HTMLHeadingElement>;
   readonly onApprove: () => void;
   readonly onReject: (reason: RetentionRequestRejectReason) => void;
@@ -95,7 +98,7 @@ export function DisclosureRequestDetail({
     </Button>
   ) : null;
   const notice = failure ? (
-    <Notice tone={failure.tone} role={failure.role}>
+    <Notice tone={failure.tone} role={failure.role} focusRef={failureRef}>
       {failure.text}
     </Notice>
   ) : null;
@@ -108,6 +111,7 @@ export function DisclosureRequestDetail({
         self={self}
         pending={pending}
         failure={failure}
+        failureRef={failureRef}
         cancel={cancel}
         onApprove={onApprove}
         onReject={onReject}

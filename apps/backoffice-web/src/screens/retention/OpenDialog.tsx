@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Notice';
 import { Overlay } from '@/ui/Overlay';
@@ -10,6 +11,7 @@ export function OpenDialog({
   pending,
   sessionOver,
   failure,
+  failureRef,
   onOpen,
   onClose,
 }: {
@@ -18,6 +20,8 @@ export function OpenDialog({
   /** The shell says that the session ended: nothing opens until the page is read again. */
   readonly sessionOver: boolean;
   readonly failure: ResultMessage | null;
+  /** Takes the focus to the words of the failure (`useRequestDecision`). */
+  readonly failureRef: Ref<HTMLDivElement>;
   readonly onOpen: () => void;
   readonly onClose: () => void;
 }) {
@@ -43,7 +47,7 @@ export function OpenDialog({
           {OPEN_AFTER_END}
         </Notice>
       ) : failure ? (
-        <Notice tone={failure.tone} role={failure.role}>
+        <Notice tone={failure.tone} role={failure.role} focusRef={failureRef}>
           {failure.text}
         </Notice>
       ) : null}

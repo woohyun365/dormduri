@@ -6,6 +6,7 @@ import {
   AUTH_SESSION_NOT_FOUND_CODE,
 } from '@repo/account-contract';
 import { describe, expect, it } from 'vitest';
+import { newPasswordRefusalCopy } from '@/screens/ui/model/formCopy';
 import { mapDeleteAccountRefusal } from './deleteAccount';
 import { mapDeviceLogoutRefusal, mapOthersLogoutRefusal } from './devices';
 import { mapPasswordChangeRefusal } from './passwordChange';
@@ -38,18 +39,19 @@ describe('mapPasswordChangeRefusal', () => {
     expect(mapPasswordChangeRefusal(reconsent)).toEqual({ kind: 'reconsent' });
   });
 
-  it.each(['AUTH_PASSWORD_POLICY_VIOLATION', 'AUTH_PASSWORD_UNCHANGED'])(
-    'puts the reason of %s at the new password',
-    (code) => {
-      expect(
-        mapPasswordChangeRefusal({
-          status: 400,
-          code,
-          fieldErrors: { newPassword: '다른 비밀번호' },
-        }),
-      ).toEqual({ kind: 'refused', newPassword: '다른 비밀번호' });
-    },
-  );
+  it.each([
+    ['AUTH_PASSWORD_POLICY_VIOLATION', newPasswordRefusalCopy.policy],
+    ['AUTH_PASSWORD_UNCHANGED', newPasswordRefusalCopy.unchanged],
+    ['A_CODE_TO_COME', newPasswordRefusalCopy.policy],
+  ])('puts the reason of %s at the new password', (code, newPassword) => {
+    expect(
+      mapPasswordChangeRefusal({
+        status: 400,
+        code,
+        fieldErrors: { newPassword: '다른 비밀번호' },
+      }),
+    ).toEqual({ kind: 'refused', newPassword });
+  });
 
   it('keeps the wait of the capacity and of too many changes, the plain server failure without one', () => {
     expect(
@@ -116,7 +118,7 @@ describe('mapDeleteAccountRefusal', () => {
     ).toEqual({ kind: 'season-blocked' });
   });
 
-  it('keeps an operator check account that the service refused to delete on the screen with its box (403)', () => {
+  it('keeps an operator check account that the service refused to delete on the screen with its reason (403)', () => {
     expect(
       mapDeleteAccountRefusal({
         status: 403,

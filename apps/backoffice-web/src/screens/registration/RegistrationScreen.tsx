@@ -2,7 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import type { IssuedTotp, RegistrationOptionsResponse } from '@repo/shared/backoffice';
+import {
+  OPERATOR_INVITATION_MINUTES,
+  type IssuedTotp,
+  type RegistrationOptionsResponse,
+} from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { attempt, createPasskey } from '@/client/passkeys';
 import { RecoveryCodeList, TotpEnrollment } from '@/screens/credentials/IssuedCredentials';
@@ -117,7 +121,7 @@ export function RegistrationScreen() {
             id="registration-code"
             name="code"
             label="등록 코드"
-            hint="owner에게 받은 1회용 코드입니다. 발급 뒤 15분 안에 한 번만 쓸 수 있습니다."
+            hint={`owner에게 받은 1회용 코드입니다. 발급 뒤 ${OPERATOR_INVITATION_MINUTES}분 안에 한 번만 쓸 수 있습니다.`}
             autoComplete="off"
             required
           />

@@ -34,6 +34,19 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     rationale: 'shared advisory lock helper is transaction-scoped and never session-scoped.',
   }),
   sqlEntry({
+    path: 'prisma/sql/addEntrySignal.sql',
+    owner: 'engagement/product-metrics/signals',
+    category: 'db-time',
+    requiredPatterns: [
+      /FROM\s+"PromotionLink"/i,
+      /\(CURRENT_TIMESTAMP\s+AT\s+TIME\s+ZONE\s+'Asia\/Seoul'\)::date/i,
+      /ORDER\s+BY\s+axis,\s*value/i,
+      /ON\s+CONFLICT\s+\("startsOn",\s*metric,\s*axis,\s*value\)\s+DO\s+UPDATE\s+SET\s+count\s+=\s+total\.count\s+\+\s+1/i,
+    ],
+    rationale:
+      'one entry signal adds one to every row of its metric on the Korean day of the DB clock in one statement, in one row order so that two signals at once wait instead of deadlocking; tags that match no registered link are written nowhere.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/anonymizeDeactivatedAdminAccounts.sql',
     owner: 'backoffice-api/audit-retention',
     category: 'typedsql-query',
@@ -312,6 +325,37 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'feedback periods go with their counts three years after their last day and the count is recorded in the same statement; an ended period is never written again, so it takes no row lock (the worker has no UPDATE grant there).',
   }),
   sqlEntry({
+    path: 'prisma/sql/disposeEndedMemberFeedbackNotes.sql',
+    owner: 'engagement/member-feedback/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /JOIN\s+"MemberFeedbackNote"\s+note\s+ON\s+note\."periodId"\s+=\s+period\.id/i,
+      /period\."endsOn"\s+<\s+\(\$1::timestamptz\s+AT\s+TIME\s+ZONE\s+'Asia\/Seoul'\)::date/i,
+      /ORDER\s+BY\s+period\."endsOn"\s+ASC,\s*note\.id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"MemberFeedbackNote"\s+note\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'notes go one year after the last day of their period, which stays with its counts, and the count is recorded in the same statement; a note is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeEndedSignupAttributions.sql',
+    owner: 'engagement/product-metrics/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /attribution\."createdAt"\s+<\s+\$1::timestamptz\s+OR\s+account\."deletedAt"\s+IS\s+NOT\s+NULL/i,
+      /ORDER\s+BY\s+attribution\."createdAt"\s+ASC,\s*attribution\."userId"\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"SignupAttribution"\s+attribution\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'signup sources go one year after the signup, or at once when the member has withdrawn, and the count is recorded in the same statement; a source is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeOldContentMeasures.sql',
     owner: 'safety/retention',
     category: 'cleanup-delete',
@@ -326,6 +370,22 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     ],
     rationale:
       'content measure disposal deletes bounded rows three years after they were made and records the count in the same statement; it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeOldProductMetrics.sql',
+    owner: 'engagement/product-metrics/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /"startsOn"\s+<=\s+\(\$1::timestamptz\s+AT\s+TIME\s+ZONE\s+'Asia\/Seoul'\)::date/i,
+      /ORDER\s+BY\s+"startsOn"\s+ASC\s+LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"ProductMetricCount"\s+total\s+USING\s+target/i,
+      /DELETE\s+FROM\s+"ProductMetricCohort"\s+cohort\s+USING\s+target/i,
+      /DELETE\s+FROM\s+"ProductMetricPeriod"\s+period\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'product metric totals go three years after the first day they count, the three tables sharing one limit, and the count is recorded in the same statement; old totals are never updated, so it takes no row lock (the worker has no UPDATE grant there).',
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldReportCases.sql',
@@ -453,6 +513,19 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ORDER\s+BY\s+"userId"\s+ASC/i,
     ],
     rationale: 'chat realtime recipient lookup stays in generated TypedSQL.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/findMembersSeenBetween.sql',
+    owner: 'user/members/activity',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /account\.kind\s+=\s+'MEMBER'\s+AND\s+account\."uncountedAt"\s+IS\s+NULL\s+AND\s+account\."deletedAt"\s+IS\s+NULL/i,
+      /event\."targetUserId"\s+=\s+account\.id/i,
+      /event\."createdAt"\s+>=\s+\$1::timestamptz\s+AND\s+event\."createdAt"\s+<\s+\$2::timestamptz/i,
+      /event\.type::text\s+=\s+ANY\(\$3::text\[\]\)/i,
+    ],
+    rationale:
+      'members with a login record between two times are read once each with their campus; check accounts, members who asked not to be counted and withdrawn members are left out.',
   }),
   sqlEntry({
     path: 'prisma/sql/findOldestDueReportCase.sql',

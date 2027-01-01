@@ -1,7 +1,8 @@
-import type {
-  AuthEventAccount,
-  AuthEventChartType,
-  AuthEventDailyResponse,
+import {
+  AUTH_EVENT_MAX_DAYS,
+  type AuthEventAccount,
+  type AuthEventChartType,
+  type AuthEventDailyResponse,
 } from '@repo/shared/backoffice';
 import { Card } from '@/ui/Card';
 import { DailyBars, SeriesLegend, type BarSeries, type DailyRow } from '@/ui/chart/DailyBars';
@@ -169,8 +170,8 @@ export function AuthEventCharts({ daily }: { readonly daily: AuthEventDailyRespo
         }))}
       />
       <p className="text-caption text-fg-description">
-        가입 전에 요청한 코드와 최근 90일에 로그인·가입 기록이 없는 회원의 사건은 &lsquo;계정
-        없음&rsquo;으로 셉니다.
+        가입 전에 요청한 코드와 최근 {AUTH_EVENT_MAX_DAYS}일에 로그인·가입 기록이 없는 회원의 사건은
+        &lsquo;계정 없음&rsquo;으로 셉니다.
       </p>
       {withEvents.length ? (
         <details>

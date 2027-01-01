@@ -2,6 +2,7 @@ import {
   DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH,
   DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH,
   PASSWORD_MIN_LENGTH,
+  validateKnuEmailFormat,
 } from '@repo/account-contract';
 import { requestCopy } from '../../ui/model/requestCopy';
 import { flowMoveCopy } from './frameCopy';
@@ -42,6 +43,8 @@ export const signupEmailCopy = {
     title: '학교 이메일 인증이 만료됐어요',
     detail: '학교 이메일을 다시 인증해 주세요.',
   },
+  // The words the first step's field already has for an address that is not the school's.
+  notSchoolEmail: validateKnuEmailFormat('-'),
   verifiedEmail: '인증된 학교 이메일',
   reenter: '다른 이메일로 인증하기',
 } as const;
@@ -85,6 +88,8 @@ export const signupCredentialsCopy = {
   nicknameRule: `한글·영문 ${NICKNAME_LENGTH}, 숫자 조합 가능`,
   nicknameChecking: '닉네임을 확인하고 있어요.',
   nicknameTaken: '이미 사용 중인 닉네임이에요.',
+  nicknameNotAllowed: '닉네임에 사용할 수 없는 단어가 포함되어 있어요.',
+  nicknameRefused: '사용할 수 없는 닉네임이에요. 다른 닉네임을 입력해 주세요.',
   nicknameUnavailable: '닉네임을 확인하지 못했어요',
   passwordTitle: ['비밀번호를', '만들어 주세요'] satisfies QuestionTitle,
   password: {
@@ -127,8 +132,8 @@ export const signupAcademicCopy = {
 export const signupResultCopy = {
   network: { title: '가입을 완료하지 못했어요', detail: requestCopy.network },
   server: { title: '가입을 완료하지 못했어요', detail: requestCopy.retryLater },
-  capacity: { title: '가입이 잠시 지연되고 있어요.', detail: requestCopy.retryLater },
-  throttled: { title: '가입 요청이 반복되어 가입이 제한됐어요.', detail: null },
+  capacity: { title: '가입이 잠시 지연되고 있어요', detail: requestCopy.retryLater },
+  throttled: { title: '가입 요청이 반복되어 가입이 제한됐어요', detail: null },
 } as const;
 
 export const signupExitCopy = {

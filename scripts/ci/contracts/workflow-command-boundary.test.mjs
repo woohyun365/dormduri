@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 
 import { loadProjectGraph } from '../lanes/affected-projects.mjs';
-import { rowsForTasks } from '../lanes/ci-plan.mjs';
+import { rowsForTask, rowsForTasks } from '../lanes/ci-plan.mjs';
 import { CI_TARGETS, PROFILES, ciTasks } from '../lanes/ci-targets.mjs';
 import { SCHEMA_COMMAND, nxCalls, rowSteps, taskDependencies } from '../lanes/run-ci-row.mjs';
 import { ciTaskCommands } from '../lanes/test-ownership.mjs';
@@ -489,7 +489,7 @@ test('the e2e row runs the e2e workspace checks and the browser run on the built
   // The operations journeys keep what a passing run recorded, for the Owner to watch; a green row without it fails.
   const recordings = stepBlock(browser, 'path: ${{ matrix.row.browsers[0] }}/test-results-ops');
   assertIncludesAll(recordings, [
-    "if: ${{ always() && !cancelled() && matrix.row.id == 'e2e' }}",
+    "if: ${{ always() && !cancelled() && matrix.row.id == 'e2e-operations' }}",
     'name: ${{ matrix.row.id }}-ops-journey-recordings',
     "if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}",
     'retention-days: 7',
@@ -515,8 +515,11 @@ test('the browser rows install only the Chromium headless shell that the Playwri
         / playwright install --with-deps --only-shell chromium$/u,
         row.id,
       );
-  assert.deepEqual(fullRows.web.browsers, ['apps/web']);
-  assert.deepEqual(fullRows['backoffice-web'].browsers, ['apps/backoffice-web']);
+  assert.deepEqual(fullRows.web.browsers, []);
+  for (const id of ['web-browser-1-of-2', 'web-browser-2-of-2'])
+    assert.deepEqual(fullRows[id].browsers, ['apps/web'], id);
+  for (const id of ['backoffice-web', 'backoffice-web-storybook'])
+    assert.deepEqual(fullRows[id].browsers, ['apps/backoffice-web'], id);
   for (const fileName of workflowFileNames())
     assert.ok(!read(`.github/workflows/${fileName}`).includes('playwright install'), fileName);
   // Every Playwright config; a change to one also runs this repository policy test (nx.json productTestReads).
@@ -940,6 +943,126 @@ test('Web storybook shards own isolated runners and build the Storybook they che
   assert.ok(taskCommands[task] !== scriptValue(webScripts, 'ci:storybook:visual'));
 });
 
+test('Web browser shards own isolated runners and build the app they check', () => {
+  const task = 'web:ci:e2e:shard';
+  for (const shard of ['1/2', '2/2']) {
+    const id = `web-browser-${shard.replace('/', '-of-')}`;
+    const row = fullRows[id];
+    assert.ok(row, `no row ${id}`);
+    assert.equal(row.profile, 'browser');
+    assert.deepEqual(row.tasks, [task]);
+    assert.deepEqual(row.prepare, ['pnpm shared:build']);
+    // The environment of the Web unit row, without the Sentry artifact check's sentinel, and the shard.
+    assert.deepEqual(row.env, { ...fullRows['web-unit'].env, DORMDURI_WEB_BROWSER_SHARD: shard });
+    // One Nx call that also runs the production build, the check's dependency.
+    const calls = nxCalls(row.tasks, (name) => taskDependencies(graph, name));
+    assert.deepEqual(
+      calls.map(([stage]) => stage),
+      ['ci:e2e:shard'],
+    );
+    assert.ok(!calls[0].includes('--excludeTaskDependencies'));
+  }
+  assert.ok(!fullRows.web.tasks.includes(task));
+  // The shard runs the local command's check with its shard added.
+  assert.equal(
+    taskCommands[task].replace(/ --shard=\$\{DORMDURI_WEB_BROWSER_SHARD:\?[^}]+\}$/u, ''),
+    scriptValue(webScripts, 'ci:e2e'),
+  );
+  assert.ok(taskCommands[task] !== scriptValue(webScripts, 'ci:e2e'));
+});
+
+test('the operations e2e row and the backoffice story row run one long check each', () => {
+  for (const id of ['e2e-operations', 'backoffice-web-storybook'])
+    assert.ok(fullRows[id], `no row ${id}`);
+  const operations = fullRows['e2e-operations'];
+  assert.deepEqual(operations.tasks, ['e2e:ci:test']);
+  for (const key of ['profile', 'schema', 'prepare', 'browsers'])
+    assert.deepEqual(operations[key], fullRows.e2e[key], key);
+  const story = fullRows['backoffice-web-storybook'];
+  assert.deepEqual(story.tasks, ['backoffice-web:ci:storybook:check']);
+  assert.equal(story.profile, 'browser');
+  assert.equal(story.schema, false);
+  assert.deepEqual(story.prepare, ['pnpm shared:build']);
+  assert.ok(!fullRows['backoffice-web'].tasks.includes('backoffice-web:ci:storybook:check'));
+});
+
+// A step condition that names a row which never runs in that job skips its step without a failure, so every row name in a
+// profile job's conditions must be a row with a target of that profile (a pull request row runs in the job of the
+// heaviest target it selects). A mention of the row id that this reader cannot read as such a name is reported too.
+const ROW_NAME_FORMS = [
+  [/matrix\.row\.id == '([\w-]+)'/gu, (id, name) => id === name],
+  [/startsWith\(matrix\.row\.id, '([\w-]+)'\)/gu, (id, name) => id.startsWith(name)],
+  [/"\$\{ROW_ID\}" = "([\w-]+)"/gu, (id, name) => id === name],
+  [/"\$\{ROW_ID\}" == ([\w-]+)\*/gu, (id, name) => id.startsWith(name)],
+];
+function rowConditions(workflow, rowProfiles) {
+  const problems = [];
+  let names = 0;
+  let job = null;
+  for (const [index, line] of workflow.split('\n').entries()) {
+    job = /^ {2}([a-z][\w-]*):$/u.exec(line)?.[1] ?? job;
+    if (!PROFILES.includes(job) || /^\s*#/u.test(line)) continue;
+    let rest = line.replaceAll('${{ matrix.row.id }}', '').replace(/^\s*ROW_ID:/u, '');
+    for (const [form, matches] of ROW_NAME_FORMS)
+      rest = rest.replace(form, (_, name) => {
+        names += 1;
+        const runs = [...rowProfiles].some(
+          ([id, profiles]) => matches(id, name) && profiles.has(job),
+        );
+        if (!runs) problems.push(`${index + 1} ${job}: no row ${name} runs here`);
+        return '';
+      });
+    if (/matrix\.row\.id|ROW_ID/u.test(rest))
+      problems.push(`${index + 1} ${job}: condition not read: ${line.trim()}`);
+  }
+  return { names, problems };
+}
+
+test('every row name in a profile job condition is a row that runs in that job', () => {
+  const rowProfiles = new Map();
+  for (const task of ciTasks()) {
+    const separator = task.indexOf(':');
+    const { profile } = CI_TARGETS[task.slice(0, separator)][task.slice(separator + 1)];
+    for (const id of rowsForTask(task))
+      rowProfiles.set(id, (rowProfiles.get(id) ?? new Set()).add(profile));
+  }
+  const { names, problems } = rowConditions(read('.github/workflows/ci.yml'), rowProfiles);
+  assert.ok(names > 0, 'the workflow has row conditions');
+  assert.deepEqual(problems, []);
+});
+
+test('a condition on a row of another job, or one that cannot be read, is reported', () => {
+  const rowProfiles = new Map([
+    ['web', new Set(['static'])],
+    ['web-browser-1-of-2', new Set(['browser'])],
+  ]);
+  const workflow = [
+    'jobs:',
+    '  browser:',
+    "        if: ${{ matrix.row.id == 'web' }}",
+    "        if: ${{ startsWith(matrix.row.id, 'web-browser-') }}",
+    '          ROW_ID: ${{ matrix.row.id }}',
+    '          name: ${{ matrix.row.id }}-report',
+    '          if [ "${ROW_ID}" = "web" ]; then',
+    '          if [[ "${ROW_ID}" == web-browser-* ]]; then',
+    "        if: ${{ matrix.row.id != 'web' }}",
+    '          case "${ROW_ID}" in',
+    '  static:',
+    "        if: ${{ matrix.row.id == 'web' }}",
+    "        if: ${{ startsWith(matrix.row.id, 'web-browser-') }}",
+  ].join('\n');
+  assert.deepEqual(rowConditions(workflow, rowProfiles), {
+    names: 6,
+    problems: [
+      '3 browser: no row web runs here',
+      '7 browser: no row web runs here',
+      "9 browser: condition not read: if: ${{ matrix.row.id != 'web' }}",
+      '10 browser: condition not read: case "${ROW_ID}" in',
+      '13 static: no row web-browser- runs here',
+    ],
+  });
+});
+
 test('profile jobs publish comparable stage timing and cache evidence', () => {
   const ci = read('.github/workflows/ci.yml');
   // The install stage is timed inside the workspace action with each row's label; run-ci-row times every other stage.
@@ -976,8 +1099,13 @@ test('compiler cache stays small, architecture-aware, and owner-local', () => {
       'Restore Web TypeScript build info',
       'apps/web/*.tsbuildinfo',
       '${{ runner.os }}-${{ runner.arch }}-web-tsc-',
-      "if: ${{ matrix.row.id == 'web' }}",
     ]);
+  // The rows that build Web restore its caches: the Web row in the static job, the browser shards in the browser job.
+  for (const [profile, condition] of [
+    ['static', "if: ${{ matrix.row.id == 'web' }}"],
+    ['browser', "if: ${{ startsWith(matrix.row.id, 'web-browser-') }}"],
+  ])
+    assert.equal(occurrences(workflowJob(ci, profile), condition), 2, profile);
   // Pull request runs restore the build info; the dev cache-warm workflow saves it.
   assert.ok(!ci.includes('Save Web TypeScript build info'));
   const cacheWarm = read(`.github/workflows/${CACHE_WARM_WORKFLOW}`);
@@ -1093,9 +1221,9 @@ test('the Web row reuses one production build and preserves bounded browser evid
     'standaloneServerCommand',
     'NEXT_PUBLIC_APP_URL=https://ci.dormduri.invalid',
   ]);
-  // The browser smoke and the Sentry artifact check read the one build that Nx runs before them in the row.
-  for (const target of ['ci:e2e', 'ci:sentry:verify'])
-    assert.deepEqual(graph.nodes.web.data.targets[target].dependsOn, ['ci:build'], target);
+  // The browser smoke and the Sentry artifact check read the one build that Nx runs before them in their row.
+  for (const target of ['ci:e2e:shard', 'ci:sentry:verify'])
+    assert.deepEqual(graph.nodes.web.data.targets[target]?.dependsOn, ['ci:build'], target);
   const webCalls = nxCalls(fullRows.web.tasks, (task) => taskDependencies(graph, task));
   assert.equal(
     webCalls.filter(([stage]) => stage === 'ci:build').length,

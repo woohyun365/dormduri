@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/write-open-source-licenses.mjs && next dev",
+    "dev": "next dev",
     "build": "pnpm run ci:prepare && pnpm run ci:build",
     "start": "next start",
     "lint": "pnpm run ci:prepare && pnpm run ci:lint",
@@ -18,9 +18,9 @@
     "storybook": "pnpm run ci:prepare && pnpm run ci:storybook",
     "storybook:build": "pnpm run ci:prepare && pnpm run ci:storybook:build",
     "typecheck:storybook": "pnpm run ci:prepare && pnpm run ci:typecheck:storybook",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/moderation-util --filter @repo/account-contract --filter @repo/notifications-contract --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/moderation-util --filter @repo/account-contract --filter @repo/notifications-contract --filter @repo/product-metrics-contract --filter @repo/shared build",
     "ci:check": "pnpm run ci:lint && pnpm run ci:typecheck && pnpm run ci:test && pnpm run ci:build",
-    "ci:build": "node scripts/write-open-source-licenses.mjs && next build",
+    "ci:build": "next build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/write-open-source-licenses.mjs",
     "ci:lint": "eslint",
     "ci:test": "vitest run",
     "ci:test:watch": "vitest",
@@ -36,6 +36,7 @@
     "ci:storybook:visual": "playwright test -c playwright.storybook.config.ts",
     "ci:storybook:visual:shard": "playwright test -c playwright.storybook.config.ts --shard=${DORMDURI_WEB_STORYBOOK_SHARD:?DORMDURI_WEB_STORYBOOK_SHARD is required}",
     "ci:e2e": "PLAYWRIGHT_PREBUILT=1 playwright test",
+    "ci:e2e:shard": "PLAYWRIGHT_PREBUILT=1 playwright test --shard=${DORMDURI_WEB_BROWSER_SHARD:?DORMDURI_WEB_BROWSER_SHARD is required}",
     "ci:standalone:prepare": "node scripts/prepare-next-standalone.mjs --web-root=.",
     "ci:sentry:verify": "node ../../infra/observability/scripts/sentry/check-build.mjs",
     "ci:test:contracts": "node --test test/contracts/*.test.mjs"
@@ -45,6 +46,7 @@
     "@repo/legal-contract": "workspace:*",
     "@repo/legal-util": "workspace:*",
     "@repo/notifications-contract": "workspace:*",
+    "@repo/product-metrics-contract": "workspace:*",
     "@repo/profile-contract": "workspace:*",
     "@repo/profile-util": "workspace:*",
     "@repo/safety-contract": "workspace:*",
@@ -153,7 +155,7 @@
           }
         ]
       },
-      "ci:e2e": {
+      "ci:e2e:shard": {
         "dependsOn": [
           "ci:build"
         ],

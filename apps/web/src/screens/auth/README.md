@@ -27,7 +27,7 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
   읽힙니다(`@/screens/ui/model/remainingTime.ts`). 처리 용량 초과는 시간 없이 '잠시 후'라고 합니다.
 - 이용이 정지된 회원은 로그인하면 정지 안내(`/restricted`, [Safety](../safety/README.md))로 갑니다(AU-R164). 돌아올 주소가 정지 중에 열리는
   화면이면 그 화면으로 갑니다. 어느 화면이 열리는지는 `model/restricted.ts`가 정합니다.
-- 제한된 session을 주지 않는 이전 API는 제한 code(`AUTH_ACCOUNT_RESTRICTED`와 `restriction`)로 거부합니다. 이때 실패 상자는 이용이 정지된
+- 제한된 session을 주지 않는 이전 API는 제한 code(`AUTH_ACCOUNT_RESTRICTED`와 `restriction`)로 거부합니다. 이때 단추 위의 글은 이용이 정지된
   계정이라는 것과 문의 주소만 보입니다. 계약이 아는 `restriction`이 없는 제한 code는 서버 실패 문장입니다.
 - 약관 재동의를 기다리는 사람(AU-R156)은 서비스 대신 재동의 화면 `/reconsent?next=<돌아올 경로>`에 섭니다. 화면은 다시 동의할 문서만
   보이고, 모두 동의하면 `next`로 돌아갑니다. `next`는 로그인 뒤 `next`와 같은 허용 목록을 따르고, 재동의 화면 자신은 그 목록에 있어
@@ -82,9 +82,9 @@ props로 넘깁니다.
   칸은 `current-password`이고 붙여넣기를 막지 않습니다.
 - 서버가 보낸 첫 HTML의 form은 script가 붙을 때까지 입력을 받지 않고(`preparing`, `inert`) `method="post"`입니다. 그 전의 제출은
   브라우저가 직접 보내므로, GET form이면 비밀번호가 주소에 남습니다. link는 그때도 움직입니다.
-- 로그인하는 동안 칸과 단추가 꺼져 초점을 잃으므로, 결과가 나오면 초점을 그 알림 상자로 옮깁니다. 잠금·요청 제한이 끝나 상자가
+- 로그인하는 동안 칸과 단추가 꺼져 초점을 잃으므로, 결과가 나오면 초점을 단추 바로 위의 그 글로 옮깁니다. 잠금·요청 제한이 끝나 글이
   사라지면 단추로 옮깁니다.
-- 일반 실패·잠금·서버·연결 실패는 form 안 알림 상자(`role="alert"`) 하나이고, 서버·연결 실패는 입력을 그대로 두고 단추를 켜 둡니다.
+- 일반 실패·잠금·서버·연결 실패는 단추 바로 위의 글(`role="alert"`, `ResultNote`) 하나이고, 서버·연결 실패는 입력을 그대로 두고 단추를 켜 둡니다.
   잠금은 남은 시간을 잠긴 단추 글자에 두고(Owner 2026-12-09) 같은 시간을 알림 안에 낱말로 둡니다. 시간이 줄어도 다시 읽지
   않습니다(`aria-live="off"`). 요청 반복 제한(429)은 IP 기준이고 서버가 정확한 남은 시간을 주므로 잠금과 같은 꼴로 단추에 둡니다
   (Owner 2026-12-12). 처리 용량 초과(503)는 서버가 대기열 시간(약 2초)을 줄 뿐 잠금이 아니어서 시간 없이 '잠시 후'라고 하고 그 시간만
@@ -115,13 +115,13 @@ props로 넘깁니다.
 | 4 학교·기본 정보  | `SignupCampusStep`, `SignupGenderStep`, `SignupSchoolStep`(여기서 가입) |
 | 5 가입 완료       | `SignupCompleteStep`                                                    |
 
-| 파일                                 | 책임                                                                                                                                |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `components/signup/*.tsx`            | 가입의 골격과 위 화면 아홉, 나가기 확인 창                                                                                          |
-| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창. 본문은 공개 문서 화면과 같은 부품(`@/screens/ui/legal`)이 그림                    |
-| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 이메일·코드, 새 비밀번호, 완료                                                                               |
-| `components/EmailCodeForms.tsx`      | 가입과 두 찾기가 함께 쓰는 이메일 form, 코드 질문, 메일 도움말. 계정 화면의 코드 form·결과 상자는 `@/screens/ui/form/EmailCodeForm` |
-| `components/SessionNotice.tsx`       | 로그인한 사람을 도착 화면으로 보내는 동안의 한 줄                                                                                   |
+| 파일                                 | 책임                                                                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/signup/*.tsx`            | 가입의 골격과 위 화면 아홉, 나가기 확인 창                                                                                               |
+| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창. 본문은 공개 문서 화면과 같은 부품(`@/screens/ui/legal`)이 그림                         |
+| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 이메일·코드, 새 비밀번호, 완료                                                                                    |
+| `components/EmailCodeForms.tsx`      | 가입과 두 찾기가 함께 쓰는 이메일 form, 코드 질문, 메일 도움말. 계정 화면의 코드 form과 단추 곁의 글은 `@/screens/ui/form/EmailCodeForm` |
+| `components/SessionNotice.tsx`       | 로그인한 사람을 도착 화면으로 보내는 동안의 한 줄                                                                                        |
 
 - 코드는 여섯째 숫자를 적으면 바로 확인합니다. 틀리면 칸을 비우고 이유를 말하며, 확인하는 동안에는 칸이 바뀌지 않습니다(Owner 2026-12-29). 틀린
   동안에는 적을 자리에 글자 커서를 그립니다. 연결이 끊겨 확인하지 못했으면 코드를 남기고 단추로 다시 합니다.
@@ -130,7 +130,7 @@ props로 넘깁니다.
 - 화면 읽기 프로그램의 누르기는 browser마다 달리 알려 와서 `components/handPress.ts`가 손으로 누른 것과 가릅니다.
 - 고대비 모드(forced colors)에서는 바탕색이 사라지므로 진행 막대를 선의 굵기로, 고른 줄을 체크의 있고 없음으로 구분합니다.
 - 닉네임은 '다음'이 쓸 수 있는지 확인하고, 쓸 수 있다는 답이 온 뒤에만 넘어갑니다.
-- 코드를 요청하면 이메일은 고칠 수 없는 값이 되고, 바꾸려면 메일 도움말의 '이메일 다시 입력'을 씁니다. 코드를 요청했다는 말만 하고 메일이
+- 코드를 요청하면 이메일은 고칠 수 없는 값이 되고, 바꾸려면 화면 위 뒤로 화살표나 메일 도움말의 '이메일 다시 입력'을 씁니다. 코드를 요청했다는 말만 하고 메일이
   갔다거나 그 이메일로 가입한 계정이 있는지는 말하지 않습니다(AU-R39·AU-R64). 재전송은 30초와 서비스가 준 시간을 단추에 둡니다.
 - 다음·제출 단추는 꺼 두지 않습니다(Owner 2026-12-09). 누르면 빠진 칸에 이유를 두고 그 칸으로 초점을 옮깁니다. 닉네임을 확인하는 동안과 가입을 보내는 동안에는 쉽니다. 동의 단계만 세 항목을
   모두 고르기 전에 꺼진 모양이고 이유는 화면 읽기 프로그램에만 말하며, 누르면 남은 첫 항목으로 갑니다. 체크해야 할 수 있는 일은 모든
@@ -147,8 +147,10 @@ props로 넘깁니다.
   Tab으로 본문에 가면 화살표·Page Down·End로 내립니다.
 - 제출 실패의 모양은 로그인과 같습니다. 요청 반복 제한(429)은 남은 시간을 단추에, 처리 용량 초과(503)는 시간 없이 '잠시 후'입니다.
   입력은 그대로 둡니다.
+- 서비스가 거절한 값의 문구는 화면이 code와 칸 이름으로 고릅니다(`model/signupFailure.ts`, `model/passwordResetFailure.ts`, 새 비밀번호는 `@/screens/ui/model/newPasswordRefusal.ts`). 서비스가 보낸 문장은 어느
+  칸에도 그대로 보이지 않습니다.
 - 가입 화면의 이용약관·개인정보 처리방침 link는 새 탭입니다. 같은 탭에서 열면 입력한 값을 잃습니다.
-- 새 비밀번호 두 칸과 조건 목록(`NewPasswordFields`), 제출 실패 안내 상자(`SubmitResultMessage`), 쉬는 단추의 남은 시간(`WaitLabel`)과
+- 새 비밀번호 두 칸과 조건 목록(`NewPasswordFields`), 제출 실패를 알리는 단추 곁의 글(`SubmitResultMessage`), 쉬는 단추의 남은 시간(`WaitLabel`)과
   단계 제목 초점은 계정 화면도 함께 써서 `@/screens/ui/form`에 있습니다. 제출 실패의 종류·기다릴 시간·같은 실패 문장·초점 부탁 값도
   `@/screens/ui/model`(`submitResult.ts`·`requestCopy.ts`·`focusRequest.ts`)입니다.
 
@@ -165,6 +167,7 @@ props로 넘깁니다.
 - 찾은 이메일은 봉투에서 나온 편지(`LoginEmailLetter`) 위에 글자로 적습니다(Owner 2026-12-29). 그림 안의 글자가 아니라서 고르고 복사할 수 있습니다.
   편지가 이 화면의 그림이라 1024 미만에서 곰 그림 띠를 두지 않습니다. 24자를 넘는 이메일은 한 단계 작은 글자이고 `@` 앞에서 줄을 나누며,
   말줄임표로 자르지 않습니다. 편지는 코드 화면에서 미리 받아 글자와 함께 나옵니다.
+- 글자를 크게 키워 자리가 좁으면(`cramped:`) 봉투 그림을 빼고 같은 색의 면에 이메일을 적고, 두 단추는 위아래로 둡니다. 긴 이메일도 다른 글과 겹치지 않습니다.
 - 편지 종이는 두 색 판에서 같은 크림색이라 글자색도 바뀌지 않습니다(`fg-on-letter`). 그림이 오지 않으면 같은 색의 면이 글자를 받칩니다.
 - '비밀번호 찾기'와 '로그인하기'를 나란히 두고, '로그인하기'는 controller가 로그인 화면의 이메일 칸을 채웁니다.
 - 이메일 찾기와 비밀번호 찾기의 첫 화면에서 왼쪽 위 화살표는 로그인으로 갑니다.
@@ -186,7 +189,7 @@ props로 넘깁니다.
 
 - 문구는 기능별 `model/*Copy.ts` 상수이고 말투는 [fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)을 따릅니다.
   처리 용량 초과(503)는 API 문장의 '비밀번호 처리' 대신 그 화면의 행동
-  이름으로 말합니다('로그인이 잠시 지연되고 있어요.'·'가입이 잠시 지연되고 있어요.', Owner 2026-12-12). test와 story는 문구를 글자로 되풀이하지 않고 이 상수를
+  이름으로 말합니다('로그인이 잠시 지연되고 있어요'·'가입이 잠시 지연되고 있어요', Owner 2026-12-12). test와 story는 문구를 글자로 되풀이하지 않고 이 상수를
   가져옵니다.
 - 가입 행동의 이름은 서비스 전체에서 하나("학교 이메일로 시작하기")입니다.
 - 독립 서비스 고지와 문의 주소는 [`../ui/model/serviceNotices.ts`](../ui/model/serviceNotices.ts) 원본을 import합니다
@@ -221,11 +224,14 @@ props로 넘깁니다.
 - component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·요청 반복 제한
   단추 시간·처리 용량의 잠시 후·입력 유지·정지된 계정의 문의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 단계 막대, 그림을 받는 화면, 그림이 움직이지 않는 경우와 눈 감기, 가입 질문과 동의, 눌러 넘어가기와 키보드로 고르기, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
   확인·바뀐 판·로그아웃과 탈퇴 link).
+  한도가 끝나 글이 사라진 뒤 초점이 단추로 가는 것은 [`src/auth/focusAfterResult.test.tsx`](../../auth/focusAfterResult.test.tsx)가 form마다 봅니다.
   가입·비밀번호 찾기·이메일 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
 - browser: [`e2e/storybook/auth-reading-window.storybook.ts`](../../../e2e/storybook/auth-reading-window.storybook.ts)(가입 동의와 재동의의
   문서 창 높이, 남는 제목과 닫기, 키보드로 본문 끝까지 내리기),
   [`e2e/storybook/auth-first-screen.storybook.ts`](../../../e2e/storybook/auth-first-screen.storybook.ts)(390×664와 360×640에서 고지까지 첫 화면에
-  들어옴, 폭 320에서 옆으로 넘치지 않음). 인증 화면을 더하면 그 목록에 story를 더합니다.
+  들어옴, 폭 320에서 옆으로 넘치지 않음, 고대비 색에서도 고른 것이 구분됨),
+  [`e2e/storybook/large-text.storybook.ts`](../../../e2e/storybook/large-text.storybook.ts)(browser 글자 설정 200%에서 글과 아이콘이 잘리거나 겹치지
+  않음), [`e2e/storybook/page-text.storybook.ts`](../../../e2e/storybook/page-text.storybook.ts)(page의 글자만 200%로 키웠을 때의 막대와 이메일 찾기 결과). 인증 화면을 더하면 두 목록에 story를 더합니다.
 - Storybook: `Auth/Page/<화면>`(재동의는 `Auth/Page/Reconsent`), `Auth/Components/Frames`(골격 H·A, dark·light).

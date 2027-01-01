@@ -1,8 +1,9 @@
+import { OPERATOR_SESSION_IDLE_MINUTES, OPERATOR_SESSION_MAX_HOURS } from '@repo/shared/backoffice';
 import { HOUR_MS, MINUTE_MS } from '#platform/time/clock.js';
 
 /** OA-R3 and OA-R4 values (operator-access.md). */
-export const SESSION_IDLE_TIMEOUT_MS = 15 * MINUTE_MS;
-export const SESSION_ABSOLUTE_TIMEOUT_MS = 8 * HOUR_MS;
+export const SESSION_IDLE_TIMEOUT_MS = OPERATOR_SESSION_IDLE_MINUTES * MINUTE_MS;
+export const SESSION_ABSOLUTE_TIMEOUT_MS = OPERATOR_SESSION_MAX_HOURS * HOUR_MS;
 export const REAUTHENTICATION_WINDOW_MS = 5 * MINUTE_MS;
 
 export interface SessionTimes {

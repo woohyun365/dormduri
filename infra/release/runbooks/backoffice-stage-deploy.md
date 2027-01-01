@@ -32,7 +32,7 @@ API는 migration을 실행하지 않는다. 운영 DB schema는 `api-cd`만 바�
   node에 보낸다. 첫 owner 등록 code document는 어느 CD role도 보내지 못한다(Owner 관리 권한만). 정책 원본은
   [`infra/aws/iam/backoffice-*`](../../aws/iam/)이고 `infra/aws/scripts/policy-templates.test.mjs`가 고정한다.
 - 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 backoffice 목록)는 두 Dockerfile이 복사하는 경로(`apps/backoffice-*/**`, `packages/{database,shared,tsconfig,
-eslint-config}/**`, `packages/legal/{contract,util}/**`, `packages/{profile,account,notifications}/contract/**`, `packages/{retention,notifications,support,account}/data-access/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), 백오피스 host 묶음(`infra/backoffice-host/compose.yml`·`alloy/**`·`ingress/**`·`ssm/**`. 같은
+eslint-config}/**`, `packages/legal/{contract,util}/**`, `packages/{profile,account,notifications,product-metrics}/contract/**`, `packages/{retention,notifications,support,account}/data-access/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), 백오피스 host 묶음(`infra/backoffice-host/compose.yml`·`alloy/**`·`ingress/**`·`ssm/**`. 같은
   구성 요소의 `scripts/`·`test/`·`runbooks/`·README는 빠진다),
   deploy document가 담는 `infra/user-host/api/ssm/secret_bundle.py`, 이 workflow·그것이 부르는 CD 공통 단계 action
   (`.github/actions/cd-*`, 외부 smoke·되돌림 둘은 쓰지 않음)·상위 배포 workflow다. Concurrency group은 `backoffice-host-production`
@@ -328,6 +328,10 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 열람이 늦어진다고 알린 요청은 해결로 바꾸지 않는다. 해결하면 기한 표시와 경보에서 빠지므로, 열람하게 한 뒤에 해결한다. 늦어진다고
 답한 뒤 14일 동안 회원 글이 없으면 그 문의도 저절로 닫히고(SC-R2), 닫히면 더 답할 수 없으며 기한 표시와 경보에서도 빠진다. 14일 안에
 열람하게 할 수 없으면 그 전에 진행 상황을 다시 답한다. 다시 답하면 14일을 새로 센다.
+
+이용이 정지된 회원의 탈퇴 요청은 회원이 실행 전까지 철회할 수 있다([IE-R8](../../../docs/policies/incident-enforcement.md)). 로그인해서 보낸
+요청은 그 문의에서 실행하고, 회원이 철회했으면 문의가 닫혀 실행되지 않는다. 학교 이메일로 온 요청은 회원의 `제재 이력`에서 실행하는데, 실행하기 전에
+같은 주소에서 철회한다는 메일이 왔는지와 회원이 문의에서 철회했는지 확인한다. 메일을 받은 뒤에 철회한 것이 있으면 실행하지 않는다.
 
 문의에는 요청한 회원의 다른 개인정보나 다른 회원의 정보를 옮겨 적지 않는다.
 

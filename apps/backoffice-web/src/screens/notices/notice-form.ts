@@ -1,5 +1,7 @@
 import {
   NOTICE_TITLE_MAX_LENGTH,
+  newEndProblem,
+  publicationTimesProblem,
   type BackofficeNotice,
   type BackofficeNoticeDetailResponse,
 } from '@repo/shared/backoffice';
@@ -122,11 +124,9 @@ export function publishedProblems(
   now: string,
 ): string[] {
   const problems = contentProblems(form);
-  const end = fromKstInput(form.endsAt);
-  if (end !== null && !isAfter(end, now)) problems.push(END_PASSED);
-  else if (end !== null && publishedAt !== null && !isAfter(end, publishedAt)) {
-    problems.push(END_BEFORE_START);
-  }
+  const problem = newEndProblem(publishedAt, fromKstInput(form.endsAt), now);
+  if (problem === 'END_PASSED') problems.push(END_PASSED);
+  if (problem === 'END_NOT_AFTER_START') problems.push(END_BEFORE_START);
   return problems;
 }
 
@@ -135,15 +135,13 @@ export function publicationProblems(
   notice: Pick<BackofficeNotice, 'publishedAt' | 'expiresAt'>,
   now: string,
 ): string[] {
-  if (notice.publishedAt !== null && !isAfter(notice.publishedAt, now)) {
+  const problem = publicationTimesProblem(notice.publishedAt, notice.expiresAt, now);
+  if (problem === 'START_PASSED') {
     return [
       '예정한 게시 시작이 지났습니다. 지금 올리려면 비우고, 예약하려면 뒤 시각으로 고친 뒤 저장하세요.',
     ];
   }
-  if (notice.expiresAt !== null && !isAfter(notice.expiresAt, notice.publishedAt ?? now)) {
-    return [END_PASSED];
-  }
-  return [];
+  return problem === 'END_NOT_AFTER_START' ? [END_PASSED] : [];
 }
 
 /** A maintenance notice whose maintenance is over when it starts: allowed, but seldom meant. */

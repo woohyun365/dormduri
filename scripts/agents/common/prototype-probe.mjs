@@ -14,7 +14,8 @@
 // is looked for by its name without the extension, a directory or a file that keeps its name by its old path. A word that
 // neither a line nor a path had before the changes is `unseen`: finding none of it says nothing, so it is no clean result.
 // `tests: false` says that the command runs no test, such as a guard script or a type check: when neither run has a test
-// count, their exits alone are compared.
+// count, their exits alone are compared. It is not for a suite whose tests are not counted or not found.
+// A suite is one test runner: give each runner a suite of its own.
 // With --link-node-modules what a suite itself writes into the packages, such as a cache, reaches the original.
 //
 // A link is one of a Markdown document (`.md`) as markdown-links.mjs reads it, inline or by reference, an image, or the
@@ -26,16 +27,24 @@
 // a destination that is taken, an `--out` with content, a workspace package together with --link-node-modules).
 //
 // Status per suite: same (no new failure and no test less), broken (a test fails that did not fail before, or the
-// command fails and did not before), fewer (no new failure, but fewer tests ran or passed: the test went with its file, or
-// the command no longer finds a file that moved), unclear (a run passed the time limit, both runs failed and one names no
-// failing test, a run has no test count that is read, or no test passed in the first run, so that a break would not show).
-// The counts that are read are those of the spec reporter of node and of the default reporter of Vitest. Without one a test
-// that went would not show, so only a suite with `tests: false` can do without, and only when neither run has a count. A
-// failing test is known by its file and title, a moved file by its new path. The node test runner counts a file in which a
-// name pattern selects no test, or that has none, as one test that passed, under the name of the file. When only such files
-// passed in the first run the suite is unclear too; when some of those that passed are, `notice` says how many and the
-// status stays. A title is taken for a file when it is the path of a file of the copy from any directory, because a suite
-// can run the tests in one, so a test titled exactly like such a path (`a/b.mjs`, `b.mjs`) counts as a file.
+// command fails and did not before), fewer (no new failure, but fewer tests ran or passed: the test went with its file,
+// or the command no longer finds a file that moved), unclear (a run passed the time limit, both runs failed and one
+// names no failing test, a run has no test count that is read or has results its count leaves out, or no test passed in
+// the first run, so that a break would not show). The counts that are read are those of the spec reporter of node and of
+// the default reporter of Vitest. Without one a test that went would not show, so only a suite with `tests: false` can
+// do without, and only when neither run has a count.
+// Results the count leaves out make a suite unclear with `tests: false` too. They are known by a mark in the output:
+// TAP, junit, Playwright, a Vitest run that found no file or wrote its report to one, or a summary of Vitest beside
+// another summary. Lines of dots are taken for the dot reporter only without `tests: false`, because a guard script
+// prints them too. So a test that went still does not show when `tests: false` is given to a suite of the dot reporter,
+// or when the results have no known mark: lcov of node, JSON of Playwright, or nothing at all (a quiet reporter, a
+// Playwright run that selected no test).
+// A failing test is known by its file and title, a moved file by its new path. The node test runner counts a file in
+// which a name pattern selects no test, or that has none, as one test that passed, under the name of the file. When only
+// such files passed in the first run the suite is unclear too; when some of those that passed are, `notice` says how
+// many and the status stays. A title is taken for a file when it is the path of a file of the copy from any directory,
+// because a suite can run the tests in one, so a test titled exactly like such a path (`a/b.mjs`, `b.mjs`) counts as a
+// file.
 
 import {
   existsSync,
@@ -376,6 +385,29 @@ function passedFiles(text, names) {
     .length;
 }
 
+// The marks of test results that the count of a run leaves out. `guard`: a command that runs no test can print it too.
+const MARKS = [
+  { name: 'TAP', line: /^TAP version \d+$/u },
+  { name: 'junit', line: /^<testsuites\b/u },
+  { name: 'Playwright', line: /^Running \d+ tests? using \d+ workers?(?:,|$)/u },
+  { name: 'Playwright', line: /^ +\d+ passed \(\d[\d.]*(?:ms|[smh])\)$/u },
+  { name: 'Vitest without a test file', line: /^No test files found, exiting with code \d+$/u },
+  { name: 'a Vitest report in a file', line: /^(?:JUNIT|JSON|blob) report written to \S/u },
+  { name: 'dot', line: /^[.X]+$/u, guard: true },
+];
+// As logResults finds them, indented too: the last line of Vitest is its count, and any count of node goes before it.
+const NODE_SUMMARY = /^\s*ℹ tests \d+\s*$/u;
+const VITEST_SUMMARY = /^\s*Tests {2}\S/u;
+function marksOf(text) {
+  const lines = splitLines(stripVTControlCharacters(text));
+  const count = (pattern) => lines.filter((line) => pattern.test(line)).length;
+  const found = MARKS.filter(({ line }) => count(line));
+  const summaries = count(VITEST_SUMMARY);
+  if (summaries > 1 || (summaries && count(NODE_SUMMARY)))
+    found.push({ name: 'more than one test runner' });
+  return found;
+}
+
 // One run of a suite with its log. The copy's own path is taken out of what is compared: the two copies differ in it.
 async function runSuite(copy, { id, command }, moment, { timeoutMs, environment, out, names }) {
   const run = await runCommand(command, copy, timeoutMs, environment);
@@ -391,7 +423,7 @@ async function runSuite(copy, { id, command }, moment, { timeoutMs, environment,
   } = logResults(text, {
     failedLimit: Infinity,
   });
-  return { ...run, counts, failed, files: passedFiles(text, names) };
+  return { ...run, counts, failed, files: passedFiles(text, names), uncounted: marksOf(text) };
 }
 
 function compareRuns(before, after, places) {
@@ -421,8 +453,22 @@ const filesNotice = ({ counts, files }) =>
       }
     : {};
 
+const READABLE = 'the spec reporter of node or the default reporter of Vitest';
+// Which results of tests the counts leave out and how to have them read, or null when no output has a mark of any.
+function leftOut(before, after, tests) {
+  const said = Object.entries({ before, after }).flatMap(([moment, { uncounted }]) => {
+    const names = uncounted.filter(({ guard }) => !guard || tests !== false);
+    return names.length
+      ? `${moment}: ${[...new Set(names.map(({ name }) => name))].join(', ')}`
+      : [];
+  });
+  return said.length
+    ? `${said.join('; ')}: results of tests that no count read here has, so a test that went would not show; give each runner a suite of its own with ${READABLE} and with files or a pattern that select a test, and compare by hand what Playwright ran`
+    : null;
+}
+
 // Why a run without a test count that is read decides nothing, or null when both have one or the suite runs no test.
-function uncounted(before, after, tests) {
+function withoutCount(before, after, tests) {
   const runs = Object.entries({ before, after }).filter(
     ([, run]) => typeof run.counts.tests !== 'number',
   );
@@ -430,7 +476,7 @@ function uncounted(before, after, tests) {
   const moments = runs.map(([moment]) => moment).join(' and ');
   // A count in the other run shows that the command runs tests.
   const field = runs.length === 2 ? ', or give the suite "tests": false when it runs no test' : '';
-  return `${moments}: the output has no test count that is read, so a test that went would not show; use the spec reporter of node or the default reporter of Vitest${field}`;
+  return `${moments}: the output has no test count that is read, so a test that went would not show; use ${READABLE}${field}`;
 }
 
 function judge(before, after, places, { timeoutMs, tests }) {
@@ -445,8 +491,9 @@ function judge(before, after, places, { timeoutMs, tests }) {
   if (newFailures.length) return { status: 'broken', newFailures };
   if (after.exit !== 0 && before.exit === 0)
     return { status: 'broken', detail: tail(after.output), newFailures };
+  const results = leftOut(before, after, tests);
   if (after.exit === 0 || (before.failed.length && after.failed.length)) {
-    const unread = uncounted(before, after, tests);
+    const unread = results ?? withoutCount(before, after, tests);
     if (unread) return { status: 'unclear', detail: unread, newFailures };
     if (before.counts.pass === 0)
       return {
@@ -466,7 +513,7 @@ function judge(before, after, places, { timeoutMs, tests }) {
   const silent = before.failed.length ? after : before;
   return {
     status: 'unclear',
-    detail: `both runs failed and the one ${silent === before ? 'before' : 'after'} the changes names no failing test: ${tail(silent.output)}`,
+    detail: `${results ? `${results}; ` : ''}both runs failed and the one ${silent === before ? 'before' : 'after'} the changes names no failing test: ${tail(silent.output)}`,
     newFailures,
   };
 }

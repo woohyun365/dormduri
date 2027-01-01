@@ -45,7 +45,7 @@ function Step({ step }: { step: FlowStepId }) {
   return (
     <section
       id={id}
-      data-film-step=""
+      data-film-step={index === 0 ? 'here' : 'ahead'}
       data-film-at={stepRest(index).toFixed(3)}
       tabIndex={-1}
       aria-labelledby={`${id}-title`}
@@ -54,7 +54,7 @@ function Step({ step }: { step: FlowStepId }) {
       <div
         className={`${container} grid grid-cols-1 gap-8 py-section md:py-section-desktop lg:grid-cols-5 lg:gap-12 film:h-full film:gap-4 film:pt-20 film:pb-6 film:max-lg:flex film:max-lg:flex-col film:lg:content-center film:lg:items-center film:lg:gap-12`}
       >
-        <div className="flex flex-col gap-4 film-words film:max-lg:min-h-48 film:max-lg:gap-2 lg:col-span-2">
+        <div className="flex flex-col gap-4 film-step-part film-words film:max-lg:min-h-48 film:max-lg:gap-2 lg:col-span-2">
           <FlowSteps current={step} />
           <p className="text-display-3 font-bold text-fg-brand text-glow tabular-nums film:max-lg:hidden">
             {String(index + 1).padStart(2, '0')}
@@ -69,7 +69,7 @@ function Step({ step }: { step: FlowStepId }) {
             {body}
           </p>
         </div>
-        <div className="film-phones film:max-lg:grid film:max-lg:flex-1 film:max-lg:items-start film:max-md:pt-6 film:md:max-lg:items-center lg:col-span-3">
+        <div className="film-step-part film-phones film:max-lg:grid film:max-lg:flex-1 film:max-lg:items-start film:max-md:pt-6 film:md:max-lg:items-center lg:col-span-3">
           <StepScreens screens={stepScreens[step]} />
         </div>
       </div>
@@ -78,8 +78,8 @@ function Step({ step }: { step: FlowStepId }) {
 }
 
 // The three steps in one place: the stage holds the screen, the scroll goes out through the window of the
-// room into the night sky and turns the steps over (film/filmLook.ts, stepLook). Reduced motion and short
-// screens lay them one under another.
+// room into the night sky and turns the steps over (film/filmLook.ts, stepLook), one step at a time wherever it
+// stops. The server draws the first step alone. Reduced motion and short screens lay them one under another.
 export function StepsSection() {
   return (
     <div data-film="steps" className="relative film:film-track-430">

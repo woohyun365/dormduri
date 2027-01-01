@@ -28,15 +28,17 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
 - Vitest API는 `vitest`에서 명시적으로 import한다.
 - 제품 behavior spec은 production source와 함께 두고 실제 함수·서비스·repository의 관찰 가능한 결과를 검증한다. 자기 구현 파일을 `node:fs`로 다시 읽어 문자열을 비교하지 않는다.
 - import 방향·public surface·purity 같은 정적 invariant는 `test/architecture`(context 층은 `test/architecture/contexts`), SQL·migration과 API code를 쓰는 운영·release 계약은 `test/operations`가 소유한다. API code 없이 저장소 파일만 읽는 배포·관측·release evidence 계약은 그 infra 구성 요소의 `test/`(`infra/<구성 요소>/test/`)가 소유한다.
-- `@repo/shared` schema behavior와 package export surface는 `packages/shared/test`가, Legal contract·순수 규칙(`@repo/legal-contract`·`@repo/legal-util`)의 schema behavior와 export surface는 그 library의 source 옆 spec(`packages/legal/*/src/*.spec.ts`)이, account·profile·safety·notifications contract와 점수·신고 상태·금칙어 판정 규칙(`@repo/account-contract`·`@repo/profile-contract`·`@repo/profile-util`·`@repo/safety-contract`·`@repo/safety-util`·`@repo/moderation-util`·`@repo/notifications-contract`)은 그 library의 `test/`(`packages/{account,profile,safety,moderation,notifications}/*/test/**`)가 소유한다. API는 transport/presenter 또는 API-local orchestration만 검증한다.
+- `@repo/shared` schema behavior와 package export surface는 `packages/shared/test`가, Legal contract·순수 규칙(`@repo/legal-contract`·`@repo/legal-util`)의 schema behavior와 export surface는 그 library의 source 옆 spec(`packages/legal/*/src/*.spec.ts`)이, account·profile·safety·notifications·product-metrics contract와 점수·신고 상태·금칙어 판정 규칙(`@repo/account-contract`·`@repo/profile-contract`·`@repo/profile-util`·`@repo/safety-contract`·`@repo/safety-util`·`@repo/moderation-util`·`@repo/notifications-contract`·`@repo/product-metrics-contract`)은 그 library의 `test/`(`packages/{account,profile,safety,moderation,notifications,product-metrics}/*/test/**`)가 소유한다. API는 transport/presenter 또는 API-local orchestration만 검증한다.
 - Integration spec 하나는 하나의 user journey 또는 transaction invariant를 소유하고, 공통 DB seed와 app lifecycle은 `test/integration/_support`에서 재사용한다.
 - Integration의 local/full command는 suite별 UUID schema ownership을 전제로 `pool: 'forks'`, `fileParallelism: true`,
   `--maxWorkers=2`를 사용한다. Hosted CI는 세 runner가 각각 독립 PostgreSQL service와 Vitest `1/3`, `2/3`, `3/3` shard를
   소유하고 shard 안에서는 `--maxWorkers=1`을 유지한다. E2E는 `fileParallelism: false`, `--maxWorkers=1`을 유지한다.
 - Integration shard는 파일을 path hash 대신 CI 실행 시간 표 `test/setup/integration-shard-durations.json`으로 나눈다
-  (`test/setup/integration-shard-sequencer.ts`). 표에 없는 새 spec은 Vitest 기본 path hash로 배정되고, 표에만 남은 지운 spec은
-  `test/architecture/testing/integration-shard-sequencer.spec.ts`가 거부한다. 표는 CI shard job log(`gh run view --job <id> --log`)
-  여러 run의 파일별 시간 중앙값으로 `pnpm --dir apps/api test:integration:durations -- <log>...`가 다시 쓴다.
+  (`test/setup/integration-shard-sequencer.ts`). 표에 없는 새 spec은 Vitest 기본 path hash로 배정되고 shard를 나눌
+  때마다 그 이름이 `integration shard durations:` 한 줄로 log에 나온다(실패는 아니다). 그 줄이 보이면 표를 다시 쓴다. 표에만 남은
+  지운 spec은 `test/architecture/testing/integration-shard-sequencer.spec.ts`가 거부한다. 표는 CI shard job log
+  (`gh run view --job <id> --log`) 여러 run의 파일별 시간 중앙값으로 `pnpm --dir apps/api test:integration:durations -- <log>...`가
+  다시 쓴다.
 - `test/operations`는 API code·schema·seed를 import하거나 실행하는 DB·reference data·운영 계약과 외부 provider/release smoke의 bounded contract를 검증한다. 실제 side effect 실행은 명시적 script와 env guard를 사용한다. API code 없이 infra·문서·workflow·배포 입력만 읽는 계약(배포 image·compose·SSM, secret bundle parity, backup drill, 관측 stack·경보, release evidence 문서, DB script TLS)은 그 infra 구성 요소의 `test/`([`infra/README.md`](../../../infra/README.md#test))에 두고 CI `infra-tests` 행이 실행한다.
 - Stress raw artifact는 `test/stress/reports/.tmp-*`에 mode `0600`으로 만들고 종료 시 제거한다. parser와 renderer source는 `test/stress/evidence`가 소유한다.
 - `jest` runner/dependency를 재도입하지 않는다.

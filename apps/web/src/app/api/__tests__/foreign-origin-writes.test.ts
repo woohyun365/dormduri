@@ -45,11 +45,19 @@ const bodies: Record<string, unknown> = {
   'auth/recovery-email/route.ts': { email: 'roommate@example.com', code: '123456' },
   'chat/messages/route.ts': { targetUserId: 'user-1', body: '안녕하세요', clientMessageId: 'm-1' },
   'chat/threads/[id]/read-marker/route.ts': { lastReadMessageId: 'message-1' },
+  'entry/route.ts': {
+    action: 'visited',
+    entryPage: 'LANDING',
+    channel: 'UNKNOWN',
+    linkId: null,
+    reopened: false,
+  },
   'legal/consents/route.ts': { documentVersionIds: ['version-1'] },
   'notices/dismissals/route.ts': { noticeId: 'notice-1' },
   'realtime/connection-failures/route.ts': { reason: 'CONNECT_TIMEOUT' },
   'users/me/nickname/check/route.ts': { nickname: '새이름' },
   'users/me/onboarding/route.ts': { noticeKey: SERVICE_INTRO_NOTICE_KEY },
+  'users/me/withdrawal-request/route.ts': { password: 'entered-again-1' },
 };
 
 describe('writes that refuse another origin', () => {

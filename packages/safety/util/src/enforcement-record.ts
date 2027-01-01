@@ -11,6 +11,9 @@ export const RESTRICTING_SANCTION_KINDS = [
   'PERMANENT_BAN',
 ] as const satisfies readonly SanctionKind[];
 
+/** How long a member may appeal before a hidden text is deleted (docs/policies/incident-enforcement.md). */
+export const CONTENT_MEASURE_APPEAL_DAYS = 30;
+
 /** A sanction is active while its restriction holds: not revoked, and before its end if it has one. */
 export function sanctionNoticeStatus(
   sanction: { kind: SanctionKind; endsAt: Date | null; revokedAt: Date | null },

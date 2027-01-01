@@ -15,6 +15,7 @@ import {
 import type { AuthPalette } from '@/screens/ui/form';
 import { BlankPlainRow, MoreRows, PlainList, PlainRow, PlainSection } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
+import { reportReasonLabels } from '@/screens/ui/model/reportNames';
 import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
 import { reportName } from '../model/recordNames';
@@ -22,7 +23,6 @@ import {
   measureLabels,
   measureReasonLabels,
   recordsCopy,
-  reportReasonLabels,
   reportStageLabels,
 } from '../model/safetyCopy';
 import type {
@@ -93,7 +93,13 @@ function Parts({
   const { activeMeasures, openReports, seasons } = records;
   const id = useId();
   if (activeMeasures.length === 0 && openReports.length === 0 && seasons.length === 0)
-    return <EmptyState title={recordsCopy.empty.title} description={recordsCopy.empty.detail} />;
+    return (
+      <EmptyState
+        picture="shield"
+        title={recordsCopy.empty.title}
+        description={recordsCopy.empty.detail}
+      />
+    );
   return (
     <div className="lg:pt-4">
       {activeMeasures.length > 0 ? (

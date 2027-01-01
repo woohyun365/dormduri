@@ -38,9 +38,10 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
   '탈퇴하기'와 같은 이름과 설명의 줄(`FactRows`)이고 상자가 없습니다(Owner 2026-12-30). 정지와 영구 정지의 글이 같아
   session 확인을 기다리지 않고 처음부터 모두 보입니다. 확인이 답하기 전에 보내면 그 답을 기다렸다가, 정지된 회원일 때만 보냅니다(Owner 2026-12-31).
   보내기 단추는 확인 칸을 체크하기 전까지 꺼진 모양이고 이유는 화면 읽기 프로그램에만 말합니다([회원 화면의 틀](../README.md#회원-화면의-틀)).
-  보내지 못한 이유는 확인 칸과 단추 사이의 글입니다. 작성 한도면 서비스가 알린 시각까지 단추를 꺼 두고, 그때가 지나면 화면을 새로 열지 않아도 글이 사라지고 단추가 켜집니다.
+  확인 칸 아래에서 비밀번호를 다시 받고, 비었거나 틀리면 그 칸에서 말합니다(IE-R8). 다른 이유로 보내지 못하면 비밀번호 칸과 단추
+  사이의 글이 말합니다. 한도를 넘었으면 서비스가 알린 시각까지 단추를 꺼 두고, 그때가 지나면 화면을 새로 열지 않아도 글이 사라지고 단추가 켜집니다.
 - 차단 관리는 20개씩 읽고, 줄마다 '차단 해제' 단추를 둡니다. 누르면 창이 적어 둔 이유와 함께 해제할지 묻습니다. 적지 않았으면 이유 줄이 없습니다(Owner 2026-12-29).
-  해제는 한 번에 하나만 합니다. 그동안 창은 열린 채 단추와 Esc를 받지 않고, 끝나면 닫힙니다. 해제했다는 말은 알약이 하고, 하지 못했다는 말은 목록 위에 남습니다.
+  해제는 한 번에 하나만 합니다. 그동안 창은 열린 채 단추와 Esc를 받지 않고, 끝나면 닫힙니다. 해제했다는 말은 알약이 하고, 하지 못했다는 말은 누른 줄 아래에 남습니다.
   더 이상 볼 수 없는 회원은 이름 없이 남습니다.
 
 ## 화면
@@ -52,18 +53,19 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 | `components/MeasureDetailScreen.tsx`     | 조치 하나: 기간, 사유, 근거, 이의                                         |
 | `components/BlocksScreen.tsx`            | 차단 목록: 줄마다 해제, 확인 창, 실패                                     |
 | `components/RestrictedScreen.tsx`        | 정지 안내: 조치 내용, 이의 신청, 지금 할 수 있는 일                       |
-| `components/WithdrawalRequestScreen.tsx` | 정지된 회원의 탈퇴 요청: 확인할 내용, 확인 칸, 보내기                     |
+| `components/WithdrawalRequestScreen.tsx` | 정지된 회원의 탈퇴 요청: 확인할 내용, 확인 칸, 비밀번호, 보내기           |
 | `components/RecordParts.tsx`             | 두 상세의 칸(이름과 값, 이의 신청), '찾을 수 없음'                        |
 | `model/safetyAnswers.ts`                 | API 답을 화면 값으로 바꿈, 조치마다의 이의 종류                           |
 | `model/restriction.ts`                   | 정지 안내의 값: 계정을 막은 조치 고르기, 이의의 상태, 함께 진행 중인 조치 |
+| `model/withdrawalRefusal.ts`             | 탈퇴 요청을 받지 않은 답이 화면에서 뜻하는 것                             |
 | `model/recordNames.ts`                   | 기록의 줄과 상세의 제목, 그 아래 한 줄                                    |
 | `model/seasonRecords.ts`                 | 시즌 줄, 두 목록을 한 순서로 합치기, 다음에 읽을 목록 고르기              |
 
-- 해제하면 알약이 알리고 초점은 화면 제목으로, 실패하면 그 이유로 갑니다. 창을 닫으면 누른 단추로 돌아옵니다.
+- 해제하면 알약이 알리고 초점은 화면 제목으로 갑니다. 실패하면 이유가 누른 줄 아래에 남고 초점은 그 글로 갑니다. 창을 닫으면 누른 단추로 돌아옵니다.
 
 ## controller
 
-[`src/safety`](../../safety)의 page client가 로그인 gate 뒤에서 BFF를 부릅니다(`api/safetyApi.ts`). 문의 상세가 이의 대상의 제목과 link를
+[`src/safety`](../../safety)의 page client가 로그인 gate 뒤에서 BFF를 부릅니다(`api/safetyApi.ts`, 탈퇴 요청과 철회는 `api/withdrawalRequestApi.ts`). 문의 상세가 이의 대상의 제목과 link를
 얻는 `hooks/useAppealedRecord.ts`도 여기 있습니다. 정지 안내와 탈퇴 요청은 `hooks/useRestrictedOnly.ts`로 정지되지 않은 회원을 내보냅니다.
 
 ## 검사

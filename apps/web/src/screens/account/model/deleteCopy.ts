@@ -24,7 +24,7 @@ export const deleteCopy = {
     rejoin: withdrawalNotices.rejoin,
   },
   seasonBlocked: {
-    title: '시즌 참여 중에는 탈퇴할 수 없습니다.',
+    title: '시즌 참여 중에는 탈퇴할 수 없어요',
     detail:
       '시즌 참여를 철회할 수 있는지 먼저 확인하고, 철회할 수 없으면 시즌이 끝난 뒤 탈퇴해 주세요.',
   },
@@ -62,6 +62,12 @@ export const deleteCopy = {
       OTHER: '그 밖의 이유',
     } satisfies Record<AccountDeletionReason, string>,
   },
+  // What the member may write with the last reason, while the service takes it (Owner 2026-12-31).
+  note: {
+    label: '아쉬웠던 점(선택)',
+    placeholder: '어떤 점이 아쉬웠는지 알려 주세요',
+    hint: '이름이나 연락처는 쓰지 말아 주세요.',
+  },
   submitting: '탈퇴를 처리하고 있어요.',
   // After leaving, what the service did (every device's login ended) and what stays open (the same school email
   // signs up again), under the thanks, one line each.
@@ -76,6 +82,6 @@ export const deleteCopy = {
 export const deleteResultCopy = {
   network: { title: '탈퇴하지 못했어요', detail: requestCopy.network },
   server: { title: '탈퇴하지 못했어요', detail: requestCopy.retryLater },
-  capacity: { title: '탈퇴가 잠시 지연되고 있어요.', detail: requestCopy.retryLater },
-  throttled: { title: '탈퇴 요청이 반복되어 잠시 제한됐어요.', detail: null },
+  capacity: { title: '탈퇴가 잠시 지연되고 있어요', detail: requestCopy.retryLater },
+  throttled: { title: '탈퇴 요청이 반복되어 잠시 제한됐어요', detail: null },
 } as const;

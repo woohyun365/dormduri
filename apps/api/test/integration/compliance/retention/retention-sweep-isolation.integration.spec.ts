@@ -40,6 +40,7 @@ const RETENTION_SWEEP_TASKS = [
   'registration-block',
   'account-carryover',
   'member-feedback',
+  'member-feedback-note',
   'data-disposal-record',
   'auth-expired-session',
   'auth-verification-code',
@@ -55,6 +56,8 @@ const RETENTION_SWEEP_TASKS = [
   'content-measure',
   'user-block',
   'user-notification',
+  'product-metrics',
+  'signup-attributions',
   'user-account',
 ] as const;
 

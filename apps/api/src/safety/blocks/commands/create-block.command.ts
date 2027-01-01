@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { CreateBlockResponse } from '@repo/shared/social-safety/block';
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
-import { Prisma } from '@repo/database/client';
 import { PrismaService } from '#platform/database/prisma.service.js';
-import { BlockTargetPolicyEvaluator } from '../policies/block-target-policy.evaluator.js';
+import { isUniqueConstraintError } from '#platform/database/prisma-error.js';
+import { BlockTargetPolicyEvaluator } from '../eligibility/block-target.evaluator.js';
 import { BlockPresenter } from '../presenters/block.presenter.js';
 import { BlockRepository } from '../repositories/block.repository.js';
 import { BlockSideEffectService } from '../side-effects/block-side-effect.service.js';
@@ -77,8 +77,4 @@ export class CreateBlockCommand {
       return this.presenter.toCreateResponse({ block: active, created: false, now });
     }
   }
-}
-
-function isUniqueConstraintError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }

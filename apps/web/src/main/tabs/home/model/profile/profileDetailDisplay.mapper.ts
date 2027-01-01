@@ -8,6 +8,7 @@ import {
   formatLifestyleFieldName,
   formatLifestyleOptionLabel,
 } from '@/main/model/lifestyleDisplayCopy';
+import { publicProfileUnavailableMessages } from '@/main/model/profileUnavailableCopy';
 import type { PublicProfile, PublicProfileFullDetail } from '@repo/profile-contract';
 import type { HomeProfileDisplayRow } from './seasonProfileDisplay.mapper';
 
@@ -66,6 +67,8 @@ export function resolvePublicProfileTitle(
 }
 
 export function resolvePublicProfileIntro(profile: PublicProfile): string {
-  if (profile.detailState === 'TOMBSTONE') return profile.tombstone.message;
+  if (profile.detailState === 'TOMBSTONE') {
+    return publicProfileUnavailableMessages[profile.tombstone.reason];
+  }
   return profile.intro.trim() || '아직 소개 문구가 없어요.';
 }

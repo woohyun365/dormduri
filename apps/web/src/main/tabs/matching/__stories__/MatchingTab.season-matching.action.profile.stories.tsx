@@ -14,7 +14,7 @@ import {
 import { offSeasonHistoryContent } from './matching-off-season-story-support';
 
 const meta = {
-  title: 'Main/MatchingTab/Season Matching/Action/Profile',
+  title: 'Old/Main/MatchingTab/Season Matching/Action/Profile',
   component: MatchingTabView,
 } satisfies Meta<typeof MatchingTabView>;
 
@@ -185,6 +185,8 @@ export const TargetUnavailableRace: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: '하린 프로필 상세 보기' }));
     const dialog = canvas.getByRole('dialog', { name: '요청 상대 프로필' });
     await expect(dialog).toHaveTextContent('상대가 시즌 참여를 철회했어요.');
-    await expect(dialog).toHaveTextContent('상대 상태가 변경되어 프로필을 볼 수 없어요.');
+    await expect(dialog).toHaveTextContent(
+      '상대가 시즌 참여를 철회했거나 더 이상 공개 가능한 상태가 아닙니다.',
+    );
   },
 };

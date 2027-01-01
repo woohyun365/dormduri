@@ -164,7 +164,8 @@ export const roommateSearchScopeAvailabilitySchema = z.strictObject({
 
 export const roommateSearchFilterOptionSchema = z.strictObject({
   code: z.string(),
-  label: z.string(),
+  /** A college's name from the catalog. The Web names every other option by its code, an age with the reference year. */
+  label: z.string().optional(),
 });
 
 export const roommateSearchFilterManifestSourceSchema = z.enum([
@@ -200,6 +201,11 @@ export const roommateSearchSortManifestSchema = z.strictObject({
 
 export const roommateSearchManifestSchema = z.strictObject({
   manifestRevision: z.string().min(1),
+  /**
+   * The year ages are counted in; null while no season gives one. Without the field the ages keep the label they came
+   * with.
+   */
+  seasonReferenceYear: z.number().int().nullable().optional(),
   scope: roommateSearchScopeSchema,
   purpose: roommateSearchPurposeSchema,
   filters: roommateSearchFilterManifestSchema,
@@ -220,6 +226,7 @@ export const roommateSearchPageInfoSchema = z.strictObject({
 export const roommateSearchAvailabilityNoticeSchema = z.strictObject({
   code: roommateSearchAvailabilityNoticeCodeSchema,
   severity: roommateSearchAvailabilityNoticeSeveritySchema,
+  /** The Web writes its own words for the code; an API built before that still sends some. */
   message: z.string().optional(),
 });
 

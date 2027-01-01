@@ -3,7 +3,7 @@
 import { useRef, type Ref } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
-import { FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { ResultNote, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { TitleFocus } from '@/screens/ui/frame';
 import { MoreRows } from '@/screens/ui/list';
@@ -14,14 +14,14 @@ import { QuestionDialog } from '@/screens/ui/overlay';
 import { blocksCopy } from '../model/safetyCopy';
 import type { BlockPage, BlockRow, MoreRead } from '../model/safetyRows';
 
-/** Why the last unblocking failed, over the list. */
-export type BlocksNotice = { readonly kind: 'failed' | 'network' };
+/** Why the last unblocking failed, under the row it was pressed on (`id`). */
+export type BlocksNotice = { readonly kind: 'failed' | 'network'; readonly id: string };
 
 // The block list (/account/blocks), a list the member keeps managing (Owner OUX-Q6), twenty at a time with more under
 // it. A row is the member's name and the day, and '차단 해제' at its end asks over the page (Owner 2026-12-28): what comes
 // back and what does not (docs/policies/matching-lifecycle.md 사용자 차단), with the reason the member left when blocking.
-// The unblocked row leaves the list, which is told over the page (done/DoneWatch.tsx); a failure stands over the list. A member who can no longer be seen keeps a row without
-// a name.
+// The unblocked row leaves the list, which is told over the page (done/DoneWatch.tsx); a failure stands under the row that was pressed (Owner
+// 2026-12-31). A member who can no longer be seen keeps a row without a name.
 export function BlocksScreen({
   blocks,
   unreadCount,
@@ -75,14 +75,23 @@ export function BlocksScreen({
       </LoadStatus>
       {blocks.status !== 'ready' ? null : (
         <>
-          {notice ? <Notice notice={notice} focusRef={noticeRef} /> : null}
           {blocks.value.rows.length === 0 && !blocks.value.hasMore ? (
-            <EmptyState title={blocksCopy.empty.title} description={blocksCopy.empty.detail} />
+            <EmptyState
+              picture="blocked"
+              title={blocksCopy.empty.title}
+              description={blocksCopy.empty.detail}
+            />
           ) : (
             <MoreRows hasMore={blocks.value.hasMore} more={more} copy={blocksCopy} onMore={onMore}>
               <ul aria-label={blocksCopy.listName} className="flex flex-col max-md:-mt-1">
                 {blocks.value.rows.map((row) => (
-                  <Block key={row.id} row={row} onAsk={() => onOpen?.(row.id)} />
+                  <Block
+                    key={row.id}
+                    row={row}
+                    failed={notice?.id === row.id ? notice.kind : null}
+                    failedRef={noticeRef}
+                    onAsk={() => onOpen?.(row.id)}
+                  />
                 ))}
               </ul>
             </MoreRows>
@@ -101,20 +110,22 @@ export function BlocksScreen({
   );
 }
 
-function Notice({ notice, focusRef }: { notice: BlocksNotice; focusRef: Ref<HTMLDivElement> }) {
-  const failed = notice.kind === 'network' ? blocksCopy.unblockNetwork : blocksCopy.unblockFailed;
-  return (
-    <FormMessage focusRef={focusRef} detail={failed.detail}>
-      {failed.title}
-    </FormMessage>
-  );
-}
-
 const nameOf = (row: BlockRow) => row.displayName ?? blocksCopy.unknown;
 
-function Block({ row, onAsk }: { row: BlockRow; onAsk: () => void }) {
+function Block({
+  row,
+  failed,
+  failedRef,
+  onAsk,
+}: {
+  row: BlockRow;
+  failed: BlocksNotice['kind'] | null;
+  failedRef: Ref<HTMLDivElement>;
+  onAsk: () => void;
+}) {
+  const said = failed === 'network' ? blocksCopy.unblockNetwork : blocksCopy.unblockFailed;
   return (
-    <li className="flex items-center gap-4 border-b border-stroke-subtle py-3 last:border-b-0">
+    <li className="flex flex-wrap items-center gap-x-4 border-b border-stroke-subtle py-3 last:border-b-0">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body font-semibold wrap-anywhere">{nameOf(row)}</span>
         <span className="text-body-sm text-fg-quiet">
@@ -130,6 +141,11 @@ function Block({ row, onAsk }: { row: BlockRow; onAsk: () => void }) {
         {blocksCopy.unblock}
         <span className="sr-only">: {nameOf(row)}</span>
       </button>
+      {failed ? (
+        <div className="w-full pt-2">
+          <ResultNote tone="danger" focusRef={failedRef} title={said.title} detail={said.detail} />
+        </div>
+      ) : null}
     </li>
   );
 }

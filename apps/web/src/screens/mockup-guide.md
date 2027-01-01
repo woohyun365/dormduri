@@ -149,6 +149,9 @@ Storybook build는 화면을 고친 뒤의 것이어야 하므로 도구가 buil
 - `jobs`: 화면 하나가 한 줄입니다. 실제 화면은 `story`(story id), `url`(띄운 앱), `steps`(누르는 순서가 있는 화면) 가운데 하나로
   적습니다. `steps`는 `export default async (page, storybookAddress) => {}`인 `.mjs` 파일입니다. 경로는 jobs 파일 기준입니다. 더 적을
   수 있는 것은 `height`, `palette`, `wait`(열고 기다리는 ms), `fullPage`, `mockScript`(시안에서 상태를 바꾸는 code)입니다.
+- 오류 화면(없는 주소, 불러오지 못한 화면): 띄운 앱은 이런 화면에 404나 500으로 답하고, 도구는 실패한 답을 화면으로 재지 않아 2로 끝납니다.
+  `url` 대신 `story`(`exception-page-not-found--light` 등)로 적습니다. 띄운 앱의 것을 꼭 재야 하면 `steps` 파일에서 `page.goto`로 엽니다.
+  `steps`는 답의 상태를 보지 않습니다.
 - `ignore`: 두 쪽에서 재지 않을 자리의 selector입니다. 시안에 자리만 그린 머리 같은 곳에만 씁니다.
   적은 자리는 출력과 page에 나옵니다.
 - `accept`와 `allow`: [남기는 차이](#남기는-차이)입니다.

@@ -157,7 +157,7 @@ API stress release gate는 `docs/runbooks/observability/api-stress-release-runbo
 Stress window 동안 우선 확인할 항목은 다음과 같다.
 
 - Prometheus `api` target이 `UP`인지 확인한다.
-- Grafana `돔두리 API Overview`에서 5xx rate, HTTP p95/p99 latency, in-flight request를 확인한다.
+- Grafana `돔두리 API Overview`에서 5xx rate, HTTP p95/p99 latency, in-flight request를 확인한다. 같은 화면의 `방문 신호를 셌는지`와 `가입 경로를 남겼는지`에서 실패(`failed`)가 이어지면 그동안의 방문 수는 다시 셀 수 없다. 거절(`refused`)이나 한도(`limited`)가 갑자기 늘면 Web이 보내는 신호의 모양이나 보내는 곳을 먼저 본다. 경보는 두지 않는다.
 - Grafana `돔두리 API Realtime/Auth/Retention`에서 realtime socket/rejection/outbox lag, retention 파기 작업별 지운 건수·기한 지남, 정리 작업 task별 실패, retention backlog를 확인한다.
 - 같은 dashboard에서 login outcome, real/dummy password verify p95·in-flight, renewal outcome을 함께 확인한다.
 - Loki는 API가 Dockerized `api` service로 실행될 때 `{service="api", level="error"}`를 확인한다. Host process API는 Docker log source가 아니므로 Loki API log가 없을 수 있다.
@@ -169,7 +169,7 @@ Stress window 동안 우선 확인할 항목은 다음과 같다.
 Loki label은 low-cardinality 값만 허용한다.
 
 - 허용: `service`, `env`, `container`, `level`
-- 금지: `userId`, `email`, `threadId`, `messageId`, `requestId`, `correlationId`, `ip`, `path`, `token`, `cookie`, raw payload/body
+- 금지: `userId`, `email`, `threadId`, `messageId`, `requestId`, `correlationId`, `traceId`, `ip`, `path`, `token`, `cookie`, raw payload/body
 
 requestId 같은 추적 필드는 JSON field로 남을 수 있지만 Loki label로 승격하지 않는다. Prometheus label도 API code의 metric label policy를 따른다.
 

@@ -1,8 +1,8 @@
 # FE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-31
-**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21), [#1413](https://github.com/woohyun365/dormduri/issues/1413)(공지 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-22), [#1467](https://github.com/woohyun365/dormduri/issues/1467)(이메일 찾기·복구 이메일 화면을 더할 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-23), [#1507](https://github.com/woohyun365/dormduri/issues/1507)(`fe.ds.copy-style`의 말투 기준·넣지 않을 글·적용 범위, 2026-12-25), [#1563](https://github.com/woohyun365/dormduri/issues/1563)(`fe.ds.member-bar`, 2026-12-26, `fe.state.last-value-first`, 2026-12-27), [#1603](https://github.com/woohyun365/dormduri/issues/1603)(`fe.ds.loading-skeleton`의 비어 있을 수 있는 목록, `fe.ds.picture-with-words`, 2026-12-28), [#1606](https://github.com/woohyun365/dormduri/issues/1606)(`fe.state.talk-opens-last`, 2026-12-30), [#1624](https://github.com/woohyun365/dormduri/issues/1624)(`fe.ds.windows-and-notices`, 2026-12-29), [#1636](https://github.com/woohyun365/dormduri/issues/1636)(`fe.ds.copy-authority`의 값이 든 글, `fe.ds.windows-and-notices`의 알리는 자리, 2026-12-31)
+**확인일**: 2027-01-01
+**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21), [#1413](https://github.com/woohyun365/dormduri/issues/1413)(공지 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-22), [#1467](https://github.com/woohyun365/dormduri/issues/1467)(이메일 찾기·복구 이메일 화면을 더할 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-23), [#1507](https://github.com/woohyun365/dormduri/issues/1507)(`fe.ds.copy-style`의 말투 기준·넣지 않을 글·적용 범위, 2026-12-25), [#1563](https://github.com/woohyun365/dormduri/issues/1563)(`fe.ds.member-bar`, 2026-12-26, `fe.state.last-value-first`, 2026-12-27), [#1603](https://github.com/woohyun365/dormduri/issues/1603)(`fe.ds.loading-skeleton`의 비어 있을 수 있는 목록, `fe.ds.picture-with-words`, 2026-12-28), [#1606](https://github.com/woohyun365/dormduri/issues/1606)(`fe.state.talk-opens-last`, 2026-12-30), [#1624](https://github.com/woohyun365/dormduri/issues/1624)(`fe.ds.windows-and-notices`, 2026-12-29), [#1636](https://github.com/woohyun365/dormduri/issues/1636)(`fe.ds.copy-authority`의 값이 든 글, `fe.ds.windows-and-notices`의 알리는 자리, 2026-12-31), [#1639](https://github.com/woohyun365/dormduri/issues/1639)(`fe.metrics.backoffice-charts`, 2027-01-01)
 **근거**: [새 화면 계층](../../../apps/web/src/screens/README.md), [시각 값 token](../../../apps/web/src/styles/tokens/README.md), [Landing 화면](../../../apps/web/src/screens/landing/README.md), [Legal 화면](../../../apps/web/src/screens/legal/README.md), [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md), [Domain/SWE/Web/FE pack](../../development/agent-workflows/domain/swe-web/fe.md)
 
 `Domain/SWE/Web/FE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -19,14 +19,16 @@
 - 상태: validated
 - 고른 선택지: `packages/shared/src/**/*.ts`, renderer 중립 type domain library의 `packages/*/contract/src/**/*.ts`·
   `packages/*/util/src/**/*.ts`(지금 `packages/legal/contract`·`packages/legal/util`·`packages/account/contract`·`packages/profile/contract`·
-  `packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`), `apps/web/src/screens/*/model/**`를 검사하고
+  `packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`·
+  `packages/product-metrics/contract`), `apps/web/src/screens/*/model/**`를 검사하고
   `**/__tests__/**`·`*.{test,spec}.{ts,tsx}`는 뺀다. 새 model 파일은 목록 수정 없이 glob으로 들어오고, 새 contract·util domain
   library는 그 package의 ESLint config에 같은 블록을 둔다(이름의 type tag와 외부 runtime 의존은 project graph 검사가 막는다,
   `infra.arch.code-unit`). 경로 소속은 `portable-now` = 세 범위, `web-only` = `src/screens`의 `model/`
   밖 파일과 그 밖 `apps/web/src/**`(BFF·navigation·storage·route 포함), `second-consumer-candidate` = 지금 없음,
   `not-worth-sharing` = 기존 화면 계층 model(`apps/web/src/main/model/**`)이다. 설정은 `apps/web/eslint.config.mjs`와
   renderer 중립 package마다의 `eslint.config.mjs`(`packages/shared`·`packages/legal/contract`·`packages/legal/util`·
-  `packages/account/contract`·`packages/profile/contract`·`packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`) renderer 중립 블록이다
+  `packages/account/contract`·`packages/profile/contract`·`packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`·
+  `packages/product-metrics/contract`) renderer 중립 블록이다
 - 근거: 영향은 lint·test 범위이고 제품 동작·contract·data는 바뀌지 않는다. 기존 `apps/web/src/main/model/**`은 새 화면 계층으로 바뀌면
   지울 화면이라 검사를 보강하지 않고, 그 안의 `mainRoutes.ts`가 `next`의 `Route` type을 import해 범위에 넣으면 기존 화면 수정이나 예외가
   필요하다. 비가역이 아니고 설정 revert로 되돌린다
@@ -46,7 +48,8 @@
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: Web과 renderer 중립 package마다(`packages/shared`·`packages/legal/contract`·`packages/legal/util`·`packages/account/contract`·
-  `packages/profile/contract`·`packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`) ESLint config에 블록을
+  `packages/profile/contract`·`packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`·
+  `packages/product-metrics/contract`) ESLint config에 블록을
   하나씩 두고 ESLint core 규칙만 쓴다. `no-restricted-imports`(import 허용 목록),
   `no-restricted-globals`(`window`·`document`·`navigator`·`location`·`history`·`localStorage`·`sessionStorage`·`indexedDB`·
   `globalThis`·`self`·`process`), `no-restricted-syntax`(동적 `import()`, `import('…')` type 표현, `require()`, Web은 JSX도). Web model
@@ -54,10 +57,11 @@
   상대 경로를 막는다. 규칙 test는 ESLint Node API로 금지·허용·범위 밖 fixture와 effective config를 단언한다
   (`apps/web/test/architecture/presentation-lint.spec.ts`, renderer 중립 package마다 `test/architecture/renderer-neutral-boundary.spec.ts`:
   `packages/shared`·`packages/legal/contract`·`packages/legal/util`·`packages/account/contract`·`packages/profile/contract`·
-  `packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`)
+  `packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`·
+  `packages/product-metrics/contract`)
 - 근거: 새 화면 계층 lint와 같은 방식이라 editor와 기존 lint·test 명령이 돌고 새 dependency가 없다. Web model은 `pnpm lint`·
   `pnpm check`·CI Web lint가 막고, renderer 중립 package의 src 전체는 package마다 spec의 실제 src lint가 `pnpm shared:test`·CI Shared
-  contract gate에서 막는다(`pnpm shared:lint`도 열 package의 src·test 전체를 lint한다). 전역 판정이 scope를 봐서 같은 이름의 지역
+  contract gate에서 막는다(`pnpm shared:lint`도 열한 package의 src·test 전체를 lint한다). 전역 판정이 scope를 봐서 같은 이름의 지역
   변수(Legal contract `contract.ts`의 `document` 매개변수)를 통과시킨다. flat config는 같은 규칙을 다시 정한 뒤 블록의 option으로
   앞 option을 바꾸므로 model 블록이 앞 규칙을 다시 담고 test가 effective config로 확인한다. 새 JSX transform은 `react/jsx-runtime`
   import를 source에 쓰지 않아 import 규칙만으로는 JSX를 못 잡으므로 JSX 문법을 막는다. `process`는 `process.env`를 포함해 전역 전체를
@@ -85,7 +89,7 @@
   module `src/screens/ui/model/`로 가는 상대 경로(`../../ui/model/…`, `ui/model/` 뒤 `..` 없음)·`@repo/shared/**`·renderer 중립 type의
   domain library(`@repo/<domain>-contract`·`@repo/<domain>-util`, 하위 경로 없음)·`zod`다. shared는 package 안 상대 경로·`zod`·공유
   package가 쓰는 domain contract(`@repo/legal-contract`·`@repo/account-contract`·`@repo/profile-contract`), Legal·Profile·Safety·
-  Notifications contract는 package 안 상대 경로와 `zod`, Legal util은 package 안 상대 경로·`@repo/legal-contract`·`zod`, Account contract는 package 안
+  Notifications contract는 package 안 상대 경로와 `zod`, Legal util은 package 안 상대 경로·`@repo/legal-contract`·`zod`, 제품 분석 contract는 package 안 상대 경로·`@repo/profile-contract`·`zod`, Account contract는 package 안
   상대 경로·`@repo/legal-contract`·`@repo/profile-contract`·`zod`, Profile util은 package 안 상대 경로·`@repo/profile-contract`·`zod`다. domain library의 다른 type(`feature-*`·`ui-*`·`data-access-*`)은 실패한다. `ui/model/`도 같은 model 규칙을 받고 `@/screens/ui/model` alias는 다른 `@/`처럼 실패한다. Next.js·React·React DOM·React Native·Expo·Node builtin·`@/` Web alias·목록 밖 package는
   값·`import type`·inline `type`·`export … from`·`export *`·`import x = require()` 모두 실패하고, 진단 메시지는 금지 family와 허용
   목록, 새 화면 계층 README 경로를 담는다
@@ -390,7 +394,7 @@
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: 랜딩의 그림은 저장소의 밤·새벽 그림을 WebGL shader 하나로 움직이고, 스크롤 위치가 장면을 정해 밤에서 아침으로 이어진다. 서버가 그린
+- 고른 선택지: 랜딩의 그림은 저장소의 밤·새벽 그림을 WebGL shader 하나로 움직이고, 스크롤 위치가 장면을 정해 밤에서 아침으로 이어진다. 글이 서로 자리를 바꾸는 곳(세 단계, 겹치는 카드)은 스크롤이 바뀌는 때만 정하고, 바뀌는 움직임은 제 시간에 끝난다. 어디에서 멈춰도 글이 겹친 채 남지 않는다(Owner 2026-12-31). 서버가 그린
   `<img>`가 먼저 나오고, 그리는 code는 문서를 다 읽은 뒤 따로 받아 그 그림 위에 겹친다. WebGL이 없거나 소프트웨어로만 그리거나 기기가 따라오지 못하면
   그림으로 남는다. 멈춤 버튼 하나가 저절로 움직이는 것을 모두 멈추고, motion 줄이기에서는 처음부터 멈춰 있다. 화면을 고정하는 구간은 낮은 화면에서
   보통 흐름으로 선다. 구조와 새 섹션이 따를 규칙은 [Landing 화면](../../../apps/web/src/screens/landing/README.md#하룻밤)이 소유한다.
@@ -403,7 +407,8 @@
 - 기각한 대안: three.js(그림 한 장을 움직이는 데 새 dependency와 큰 script), 영상 파일(스크롤로 장면을 정하지 못하고 받는 크기가 크다), 멈춘 그림 그대로
   두기(Owner가 시안에서 고르지 않음)
 - 재검토 조건: 첫 그림이 보이는 때나 스크롤 장면 수가 나빠질 때, 그림을 바꿀 때(장면 좌표를 다시 잼), 랜딩과 인증 밖의 화면이 살아 있는 그림을 쓰려 할 때
-- 출처: #1613, Owner 확인 2026-12-28(시안)·2026-12-29(화면). 인증 화면은 #1614, Owner 확인 2026-12-29
+- 출처: #1613, Owner 확인 2026-12-28(시안)·2026-12-29(화면). 인증 화면은 #1614, Owner 확인 2026-12-29. 글이 자리를 바꾸는 규칙은 #1651, Owner 확인 2026-12-31(그전에는 바뀌는 움직임도
+  스크롤을 따랐다)
 - pack 결정: 없음
 
 #### fe.ds.loading-skeleton
@@ -480,10 +485,10 @@
   서고(모서리 24px, 테두리 없음) 두 단추를 나란히 둔다. 끝났다는 말은 화면 위에 5초 떴다 사라지는 알약이 하고, 놓치면 안 되는 말은 화면에 남긴다. 상자와 주 행동
   곁의 단추는 테두리 없이 옅은 면만 쓴다. 알리는 자리가 모양을 정한다. 본문을 대신하면 가운데 그림, 누른 일이 실패했거나 막혔으면 그 단추 바로 위의 바탕 없는 글, 본문 곁에서 계속 알리면 상자다.
   빈 화면과 본문에 보일 것이 하나도 없는 실패는 가운데 그림으로, 본문에 무엇이든 남아 있는 실패는 그 위 상자로 알린다. PC의
-  왼쪽 메뉴는 세지 않는다. 만드는 방법은 [새 화면 계층](../../../apps/web/src/screens/README.md#창과-안내)이 갖는다
+  왼쪽 메뉴는 세지 않는다. 가운데는 목록이 서는 오른쪽 칸이 아니라 page 본문의 가운데이고, 왼쪽에 메뉴나 분류가 서 있으면 그 옆 칸의 가운데다. 만드는 방법은 [새 화면 계층](../../../apps/web/src/screens/README.md#창과-안내)이 갖는다
 - 예외: 글을 읽는 창은 휴대폰에서 화면을 채운다. 글을 읽는 창은 768px부터 모서리 16px과 옅은 테두리를 그대로 쓴다. 768px부터 고르는 목록은 칸 아래에 펼친다. PC 상세 옆의 목록과 이의 신청 화면의 신청 대상은 읽지 못하면
   회색 한 줄로 알린다. 글 위에 떠 있는 '새 답변 보기'는 흰 면과 그림자를 쓴다. 로그인 뒤 핵심 화면(`/main`)은 아직 자기 창과 안내를 쓴다.
-  정지 안내, 탈퇴 요청, 탈퇴하기가 이 나눔을 먼저 따르고, 나머지 화면은 누른 일의 결과와 본문을 대신하는 막힘도 아직 상자다
+  누른 곳이 목록의 줄이면 그 줄 아래에, 휴대폰 화면 아래에 선 단추면 그 단추 위에 함께 둔다
 - 근거: 화면마다 창의 자리, 단추의 높이와 차례, 상자의 테두리가 달랐고, 끝났다는 초록 상자는 내용을 밀고 다음 일을 할 때까지 남았다. Owner가 실제 화면에
   입힌 시안을 보고 골랐다(2026-12-29). 5초는 가장 긴 말(기기 이름이 든 한 문장)을 천천히 읽을 수 있는 시간이다. 알약은 연결 안내와 같은 방식(늘 있는
   `role="status"` 한 줄과 보이는 상자)으로 그려 초점 자리를 만들지 않는다. 비가역이 아니고 부품 revert로 되돌린다.
@@ -492,7 +497,7 @@
   넣기(사라지면 다시 볼 수 없다), 이미 있는 `sonner`를 쓰기(이름 없는 초점 자리를 만들고 읽는 방법이 연결 안내와 달라진다), 읽지 못한 때마다 가운데 그림을 쓰기(남아
   있는 값과 줄 이름을 가린다)
 - 재검토 조건: `/main`의 창과 안내를 새 계층으로 옮길 때, 알약을 놓쳤다는 문의가 이어질 때, 알약에 되돌리기 같은 누를 것이 필요할 때
-- 출처: #1624, Owner 확인 2026-12-29, 셋으로 나눔 #1636, Owner 확인 2026-12-31
+- 출처: #1624, Owner 확인 2026-12-29, 셋으로 나눔 #1636, Owner 확인 2026-12-31, 나머지 회원 화면 #1641, Owner 확인 2026-12-31
 - pack 결정: 없음
 
 #### fe.ds.member-bar
@@ -531,4 +536,22 @@
   막는다)
 - 재검토 조건: 측정 공식을 고쳐 오판이 없어질 때, 판정 절차를 화면마다 다르게 해야 할 때
 - 출처: #671, Owner 확인 2026-10-26. Legal 사례는 #1012, Owner 확인 2026-11-17. Auth 사례는 #1198, Owner 확인 2026-12-12
+- pack 결정: 없음
+
+#### fe.metrics.backoffice-charts
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 백오피스의 제품 분석은 물음마다 그래프 하나로 답한다. 계속 쓰는지는 주간 꺾은선, 어디서 그만두는지는 단계별 가로 막대, 어느 경로가 좋은지는 경로별 가로 막대
+  둘, 가입한 뒤 남는지는 파랑 다섯 단계의 색 표, 나빠지는 것은 작은 세로 막대 셋이다. 이미 쓰는 `recharts`와 CSS로 그리고 새 그래프 library를 더하지 않는다.
+  그래프마다 같은 값을 글자나 표로 함께 둔다. 비율은 `@repo/product-metrics-contract`의 `productMetricRate` 하나로만 만든다. 홍보 링크의 QR은 `uqr`로 그리고
+  백오피스 Web에만 둔다. 부품과 색 역할은 [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md)이 갖는다
+- 근거: 크기가 다른 두 수를 한 그래프의 두 축에 그리면 견줌이 틀리게 보여 방문과 가입은 각각의 자로 그린다. 견주는 값은 회색이라 색을 구별하지 못해도 밝기와 이름으로
+  나뉜다(색각 이상 검사 통과). 가장 옅은 단계 `chart-level-1`은 흰 카드와 1.20:1이라 권하는 2:1보다 낮다. 낮은 비율이 옅게 보이는 것이 뜻과 맞고 칸마다 비율과
+  사람 수가 글자로 있어 Owner가 시안의 색을 그대로 두기로 했다(2027-01-01). 잔존 표의 범례는 규칙에 있는 원으로 그린다. `uqr`는 의존이 없고 QR의 칸만 돌려줘 inline
+  style을 막는 CSP 안에서 SVG 속성만으로 그린다. 비가역이 아니고 화면 revert로 되돌린다
+- 기각한 대안: 외부 분석 도구의 화면 끼워 넣기(회원 행동이 밖으로 나감), 두 축을 가진 그래프(견줌이 틀림), 비율만 보이기(적은 수를 큰 변화로 읽음), 잔존을 정해진 날수로
+  재기(매칭 시즌과 맞지 않음), QR 그림을 외부 service로 만들기(링크가 밖으로 나감)
+- 재검토 조건: 매칭이나 채팅처럼 다른 물음의 보고서를 더할 때, 어두운 판을 고를 때, `recharts`의 major 판을 올릴 때
+- 출처: #1639, Owner 확인 2027-01-01
 - pack 결정: 없음

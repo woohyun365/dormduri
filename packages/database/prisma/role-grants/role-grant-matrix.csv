@@ -8,7 +8,7 @@ Dormitory,app_readonly,SELECT,-secret -content
 Season,app_runtime,SELECT INSERT UPDATE DELETE,
 Season,app_readonly,SELECT,-secret -content
 Season,retention_worker,SELECT,id seasonEndDate
-Season,backoffice_runtime,SELECT,id academicYear name seasonEndDate
+Season,backoffice_runtime,SELECT,id campusCode academicYear semester name matchingStartDate seasonEndDate
 SeasonDormitoryOperation,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonDormitoryOperation,app_readonly,SELECT,-secret -content
 UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -69,6 +69,32 @@ MemberFeedbackCount,app_runtime,SELECT INSERT,
 MemberFeedbackCount,app_runtime,UPDATE,count
 MemberFeedbackCount,app_readonly,SELECT,-secret -content
 MemberFeedbackCount,backoffice_runtime,SELECT,
+MemberFeedbackNote,app_runtime,INSERT,
+MemberFeedbackNote,retention_worker,SELECT,id periodId
+MemberFeedbackNote,retention_worker,DELETE,
+MemberFeedbackNote,app_readonly,SELECT,-secret -content
+MemberFeedbackNote,backoffice_runtime,SELECT,id periodId body
+MemberFeedbackNote,backoffice_runtime,DELETE,
+ProductMetricCount,app_runtime,SELECT INSERT,
+ProductMetricCount,app_runtime,UPDATE,count
+ProductMetricCount,retention_worker,SELECT DELETE,
+ProductMetricCount,app_readonly,SELECT,-secret -content
+ProductMetricCount,backoffice_runtime,SELECT,
+ProductMetricCohort,app_runtime,SELECT INSERT,
+ProductMetricCohort,retention_worker,SELECT DELETE,
+ProductMetricCohort,app_readonly,SELECT,-secret -content
+ProductMetricCohort,backoffice_runtime,SELECT,
+ProductMetricPeriod,app_runtime,SELECT INSERT,
+ProductMetricPeriod,retention_worker,SELECT DELETE,
+ProductMetricPeriod,app_readonly,SELECT,-secret -content
+ProductMetricPeriod,backoffice_runtime,SELECT,
+SignupAttribution,app_runtime,SELECT INSERT,
+SignupAttribution,retention_worker,SELECT DELETE,
+SignupAttribution,app_readonly,SELECT,-secret -content
+PromotionLink,app_runtime,SELECT,
+PromotionLink,app_readonly,SELECT,-secret -content
+PromotionLink,backoffice_runtime,SELECT INSERT,
+PromotionLink,backoffice_runtime,UPDATE,endedAt
 ParticipantVisibilityHold,app_readonly,SELECT,-secret -content
 ParticipantVisibilityHold,backoffice_runtime,SELECT INSERT,
 ParticipantVisibilityHold,backoffice_runtime,UPDATE,releasedAt

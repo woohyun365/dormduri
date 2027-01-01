@@ -234,8 +234,7 @@ describe('RetentionLookupScreen', () => {
     await userEvent.selectOptions(within(form).getByLabelText('사유'), '분쟁 대응');
     expect(within(form).queryByRole('checkbox', { name: '파일로 내려받기 포함' })).toBeNull();
     await userEvent.type(within(form).getByLabelText('근거 문서 번호'), '2026-DISPUTE-3');
-    await userEvent.click(within(form).getByRole('button', { name: '열람 요청 보내기' }));
-    expect(within(form).getByRole('alert')).toHaveTextContent('열람할 항목을 하나 이상 고르세요.');
+    expect(within(form).getByRole('button', { name: '열람 요청 보내기' })).toBeDisabled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await userEvent.click(within(form).getByRole('checkbox', { name: '회원 id' }));

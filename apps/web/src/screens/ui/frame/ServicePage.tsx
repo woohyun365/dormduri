@@ -212,10 +212,13 @@ export function ServicePage({
                   </div>
                   {withMenu ? null : headerAction}
                 </div>
-                {/* One element with or without the menu, so the page's own parts stay when the menu comes or goes. */}
+                {/* One element with or without the menu, so the page's own parts stay when the menu comes or goes. The parts
+                    stand right of the title; what stands in place of all of them is in the middle (Owner 2026-12-31). */}
                 <div
                   className={
-                    withMenu ? `flex flex-col gap-6 ${wide ? '' : 'lg:pl-66'}` : 'contents'
+                    withMenu
+                      ? `flex flex-col gap-6 ${wide ? '' : 'lg:not-has-data-instead:pl-66'}`
+                      : 'contents'
                   }
                 >
                   {withMenu && headerAction ? (

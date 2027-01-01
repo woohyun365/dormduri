@@ -19,7 +19,7 @@
 - `application/bookmark-lifecycle.service.ts`: season-end cleanup facade. lifecycle orchestration에서 호출된다.
 - `commands/`: create/delete transaction orchestration. Target stale recheck와 idempotency를 여기서 다룬다.
 - `queries/`: list read model과 cursor encode/decode. Hidden target을 되살리지 않는다.
-- `policies/`: DB-backed target context evaluation + public target policy 조합. Concrete profile/match/chat service import 금지.
+- `eligibility/`: DB-backed target context evaluation + public target policy 조합. Concrete profile/match/chat service import 금지.
 - `repositories/`: `UserBookmark` persistence only. Target visibility나 presentation 판단 금지.
 - `presenters/`: shared contract response allowlist, empty state, list metadata.
 - `errors/`: probing-safe user-facing error mapping.
@@ -35,7 +35,7 @@
 
 ```bash
 pnpm --dir packages/shared exec vitest run test/contracts/social-safety/bookmark-contract.spec.ts
-pnpm --dir apps/api test -- src/matching/bookmarks/commands/create-bookmark.command.spec.ts src/matching/bookmarks/commands/delete-bookmark.command.spec.ts src/matching/bookmarks/queries/bookmark-list.query.spec.ts src/matching/bookmarks/queries/bookmark-list.cursor.spec.ts src/matching/bookmarks/policies/bookmark-target-policy.evaluator.spec.ts src/matching/bookmarks/repositories/bookmark.repository.spec.ts src/matching/bookmarks/application/bookmark-lifecycle.service.spec.ts src/matching/bookmarks/presenters/bookmark.presenter.spec.ts
+pnpm --dir apps/api test -- src/matching/bookmarks/commands/create-bookmark.command.spec.ts src/matching/bookmarks/commands/delete-bookmark.command.spec.ts src/matching/bookmarks/queries/bookmark-list.query.spec.ts src/matching/bookmarks/queries/bookmark-list.cursor.spec.ts src/matching/bookmarks/eligibility/bookmark-target.evaluator.spec.ts src/matching/bookmarks/repositories/bookmark.repository.spec.ts src/matching/bookmarks/application/bookmark-lifecycle.service.spec.ts src/matching/bookmarks/presenters/bookmark.presenter.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

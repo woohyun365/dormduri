@@ -2,10 +2,10 @@
 
 import type { AuthSessionDevice } from '@repo/account-contract';
 import { Monitor, Smartphone } from 'lucide-react';
-import { useRef, type Ref } from 'react';
+import { useRef, type ReactNode, type Ref } from 'react';
 import { quietButton, tallQuietButton } from '@/screens/ui/controls';
 import { Bar, LoadAnnouncement, LoadFailure, Skeleton, Spot } from '@/screens/ui/feedback';
-import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { Callout, ResultNote, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { TitleFocus, useFocusPageTitle } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -16,8 +16,13 @@ import { AccountFrame } from './AccountFrame';
 
 const row = 'flex min-h-19 items-center gap-4';
 
-/** What the last logout left to say over the list: it ended nothing, or it failed. One that ended is told over the page. */
-export type DevicesNotice = { readonly kind: 'none' | 'gone' | 'failed' | 'network' };
+/**
+ * What the last logout left to say: it ended nothing (`none`, `gone`), or it failed, for the device of `id` or, without
+ * one, for every other device at once. One that ended is told over the page.
+ */
+export type DevicesNotice =
+  | { readonly kind: 'none' | 'gone' }
+  | { readonly kind: 'failed' | 'network'; readonly id?: string };
 
 /** Ending every other device: no question open, the question asked, or the logout running. */
 export type OthersQuestion = 'closed' | 'asking' | 'ending';
@@ -49,8 +54,9 @@ export type DevicesScreenProps = {
 // and its last use in Korean time; a screen reader hears what the icon and the time say. Another device's login ends from its
 // own row after a question in a window (cancel, or log out in danger red: the other device has to log in again); this device ends by logging out, so
 // it has no button. Under the list, while another device is listed, every other device ends at once after the same kind of
-// question naming how many. That it ended is told over the page (done/DoneWatch.tsx), and what else the last logout came to
-// stands over the list. Without the list the screen stops at a way to read it again.
+// question naming how many. That it ended is told over the page (done/DoneWatch.tsx). A logout that failed says so where it was
+// pressed, under the device's row or over the button of them all; one that had nothing left to end took its row with it,
+// so that stands over the list. Without the list the screen stops at a way to read it again.
 export function DevicesScreen({
   list,
   now,
@@ -75,6 +81,15 @@ export function DevicesScreen({
   });
   const asked =
     list.status === 'ready' ? list.devices.find(({ id }) => id === confirming) : undefined;
+  const failedNote =
+    notice?.kind === 'failed' || notice?.kind === 'network' ? (
+      <LogoutFailed kind={notice.kind} focusRef={noticeRef} />
+    ) : null;
+  // The row it was pressed in, or null for the button of them all.
+  const failedId =
+    notice && 'id' in notice && list.status === 'ready'
+      ? (list.devices.find(({ id }) => id === notice.id)?.id ?? null)
+      : null;
 
   return (
     <AccountFrame
@@ -93,7 +108,14 @@ export function DevicesScreen({
       />
       {list.status === 'ready' ? (
         <div className="flex flex-col gap-4">
-          {notice ? <Notice notice={notice} focusRef={noticeRef} /> : null}
+          {notice?.kind === 'none' || notice?.kind === 'gone' ? (
+            <Callout
+              tone="info"
+              role="status"
+              focusRef={noticeRef}
+              title={notice.kind === 'gone' ? copy.gone : copy.noOthers}
+            />
+          ) : null}
           <ul aria-label={copy.listName} className="flex flex-col">
             {orderDevices(list.devices).map((device) => (
               <DeviceRow
@@ -101,12 +123,14 @@ export function DevicesScreen({
                 device={device}
                 now={now}
                 busy={ending !== null || othersQuestion === 'ending'}
+                failed={failedId === device.id ? failedNote : null}
                 onAsk={() => onAsk(device.id)}
               />
             ))}
           </ul>
           {countOtherDevices(list.devices) > 0 ? (
-            <div className="border-t border-stroke-subtle pt-6">
+            <div className="flex flex-col gap-4 border-t border-stroke-subtle pt-6">
+              {failedId === null ? failedNote : null}
               <button
                 type="button"
                 onClick={ending !== null ? undefined : onAskOthers}
@@ -116,6 +140,9 @@ export function DevicesScreen({
                 {copy.logoutOthers}
               </button>
             </div>
+          ) : failedId === null ? (
+            // The list read again behind the failure has no other device any more.
+            failedNote
           ) : null}
         </div>
       ) : list.status === 'loading' ? (
@@ -165,24 +192,16 @@ function LoadFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Notice({ notice, focusRef }: { notice: DevicesNotice; focusRef: Ref<HTMLDivElement> }) {
-  const copy = devicesCopy;
-  if (notice.kind === 'none' || notice.kind === 'gone') {
-    return (
-      <Callout
-        tone="info"
-        role="status"
-        focusRef={focusRef}
-        title={notice.kind === 'gone' ? copy.gone : copy.noOthers}
-      />
-    );
-  }
-  const failed = notice.kind === 'network' ? copy.logoutNetwork : copy.logoutFailed;
-  return (
-    <FormMessage focusRef={focusRef} detail={failed.detail}>
-      {failed.title}
-    </FormMessage>
-  );
+function LogoutFailed({
+  kind,
+  focusRef,
+}: {
+  kind: 'failed' | 'network';
+  focusRef: Ref<HTMLDivElement>;
+}) {
+  const { title, detail } =
+    kind === 'network' ? devicesCopy.logoutNetwork : devicesCopy.logoutFailed;
+  return <ResultNote tone="danger" focusRef={focusRef} title={title} detail={detail} />;
 }
 
 /** Two devices' places while the list is read. */
@@ -211,11 +230,14 @@ function DeviceRow({
   device,
   now,
   busy,
+  failed,
   onAsk,
 }: {
   device: AuthSessionDevice;
   now: Date;
   busy: boolean;
+  /** Why this device's logout failed. */
+  failed: ReactNode;
   onAsk: () => void;
 }) {
   const copy = devicesCopy;
@@ -250,6 +272,7 @@ function DeviceRow({
           </button>
         )}
       </div>
+      {failed ? <div className="pb-3">{failed}</div> : null}
     </li>
   );
 }

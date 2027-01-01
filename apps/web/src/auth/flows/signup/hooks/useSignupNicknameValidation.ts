@@ -9,6 +9,7 @@ import type {
 import { requestCopy } from '@/screens/auth';
 import {
   INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
+  nicknameRefusal,
   signupEmailCopy,
   type SignupNicknameValidationState,
 } from '@/screens/auth/signup';
@@ -122,12 +123,12 @@ export function useSignupNicknameValidation({
         return 'expired' as const;
       }
 
-      const fieldError = response.fieldErrors?.nickname;
-      if (fieldError) {
+      const refusal = nicknameRefusal(response);
+      if (refusal) {
         setState({
           status: 'rejected',
           nicknameKey: parsed.normalized,
-          message: fieldError,
+          message: refusal,
         });
         return 'rejected' as const;
       }
@@ -135,7 +136,7 @@ export function useSignupNicknameValidation({
       setState({
         status: 'unavailable',
         nicknameKey: parsed.normalized,
-        message: response.error || requestCopy.retryLater,
+        message: requestCopy.retryLater,
       });
       return 'unavailable' as const;
     } catch (error) {

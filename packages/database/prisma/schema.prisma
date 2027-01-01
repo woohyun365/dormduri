@@ -982,6 +982,8 @@ model UserAccount {
   suspendedUntil          DateTime?                                @db.Timestamptz(3)
   kind                    UserAccountKind                          @default(MEMBER)
   deletedAt               DateTime?                                @db.Timestamptz(3)
+  /// Set when the member asked not to be counted; the product metrics leave the account out from then on.
+  uncountedAt             DateTime?                                @db.Timestamptz(3)
   createdAt               DateTime                                 @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
   profileBasics           UserProfileBasics?
@@ -1010,6 +1012,7 @@ model UserAccount {
   supportTicketsRequested SupportTicket[]                          @relation("SupportTicketRequester")
   supportMessagesAuthored SupportTicketMessage[]                   @relation("SupportTicketMessageSender")
   legalAcceptances        LegalAcceptanceRecord[]
+  signupAttribution       SignupAttribution?
 
   @@index([deletedAt, id])
 }
@@ -1531,6 +1534,7 @@ model MemberFeedbackPeriod {
   /// Moves to a later month while the period has too few answers to be shown.
   endsOn   DateTime              @db.Date
   counts   MemberFeedbackCount[]
+  notes    MemberFeedbackNote[]
 
   @@unique([survey, question, startsOn])
   @@index([endsOn, id])
@@ -1543,6 +1547,88 @@ model MemberFeedbackCount {
   period   MemberFeedbackPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
 
   @@id([periodId, choice])
+}
+
+/// What a member wrote with an answer, with nothing but its period (docs/policies/data-retention.md DR-R31): no member, no
+/// time and no order. The id is a random UUID (version 4) because one that grows with time would tell when a row came in.
+model MemberFeedbackNote {
+  id       String               @id @default(uuid(4))
+  periodId String
+  body     String               @db.VarChar(200)
+  period   MemberFeedbackPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+
+  @@index([periodId])
+}
+
+/// Sums of the product metrics, one row per split value of a day or a week in Korea time
+/// (docs/policies/operational-observability.md OO-R6). Metric and axis names are the closed lists of
+/// @repo/product-metrics-contract, so a new metric needs no migration. No table of this group but SignupAttribution
+/// names a member.
+model ProductMetricCount {
+  startsOn DateTime @db.Date
+  metric   String
+  axis     String
+  value    String
+  count    Int
+
+  @@id([startsOn, metric, axis, value])
+}
+
+/// How many members of a signup week or a season came back in the week that starts on startsOn.
+model ProductMetricCohort {
+  startsOn     DateTime @db.Date
+  metric       String
+  cohortKind   String
+  /// The Monday of the signup week, or the season id.
+  cohort       String
+  axis         String
+  value        String
+  weeksLater   Int
+  /// Kept with every week: a season gains members after its matching started.
+  initialCount Int
+  stayedCount  Int
+
+  @@id([startsOn, metric, cohortKind, cohort, axis, value])
+}
+
+/// A counted period. A period without a row was not counted, which is not the same as zero.
+model ProductMetricPeriod {
+  kind       String
+  startsOn   DateTime @db.Date
+  computedAt DateTime @db.Timestamptz(3)
+
+  @@id([kind, startsOn])
+  @@index([startsOn])
+}
+
+/// Where a member came from when they signed up, as names of closed lists (docs/policies/data-retention.md DR-R30).
+model SignupAttribution {
+  userId          String         @id
+  channel         String
+  entryPage       String
+  promotionLinkId String?
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  user            UserAccount    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  promotionLink   PromotionLink? @relation(fields: [promotionLinkId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt, userId])
+}
+
+/// A link an operator hands out, found again by its three tags. It is ended, never deleted.
+model PromotionLink {
+  id           String              @id @default(uuid())
+  name         String
+  channel      String
+  /// The screen the link opens: LANDING or SIGNUP.
+  page         String
+  utmSource    String
+  utmMedium    String
+  utmCampaign  String
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  endedAt      DateTime?           @db.Timestamptz(3)
+  attributions SignupAttribution[]
+
+  @@unique([utmSource, utmMedium, utmCampaign])
 }
 
 /// Why a season participation is hidden or deactivated. SeasonParticipant.hiddenByAdminAt and deactivatedAt are the
@@ -2855,6 +2941,9 @@ enum AdminAuditAction {
   USER_NICKNAME_ENFORCE
   APPEAL_DECIDE
   APPEAL_RECORD
+  PROMOTION_LINK_CREATE
+  PROMOTION_LINK_END
+  MEMBER_FEEDBACK_NOTE_DELETE
 }
 
 enum AdminAuditTargetType {
@@ -2877,6 +2966,7 @@ enum AdminAuditTargetType {
   MODERATION_TERM
   SANCTION
   CONTENT_MEASURE
+  PROMOTION_LINK
 }
 
 enum AdminAuditResult {

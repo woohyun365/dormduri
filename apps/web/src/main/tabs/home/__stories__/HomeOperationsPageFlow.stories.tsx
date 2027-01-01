@@ -34,7 +34,7 @@ function HomeOperationsEntries() {
 }
 
 const meta = {
-  title: 'Main/HomeTab/Operations/Pages',
+  title: 'Old/Main/HomeTab/Operations/Pages',
   component: HomeOperationsEntries,
   parameters: {
     docs: {

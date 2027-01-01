@@ -762,7 +762,7 @@ function namesToChoose({ names, path }, wrong) {
 
 // The `ci` gaps rows whose check the CI of this change is not known to run. A row about a check of a run plan is the
 // comparison above's: the plan hands the check to the CI, or its row is missing and reported there.
-function ciGapChecks(root, evidence) {
+export function ciGapChecks(root, evidence) {
   const rows = gapRows(evidence);
   const copied = copiedIn(rows);
   const planned = runPlanGaps(root, evidence.records);

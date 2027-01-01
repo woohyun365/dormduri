@@ -49,7 +49,7 @@ describe('backoffice permissions', () => {
   it('computes permissions from roles and nothing else', () => {
     expect([...permissionsForRoles([])]).toEqual([]);
     expect([...permissionsForRoles(['AUDITOR'])]).toEqual(['admin:audit:read']);
-    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(28);
+    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(31);
   });
 
   it('gives the content role notices and FAQs and no permission that opens member personal data (D-BOF2)', () => {
@@ -134,6 +134,23 @@ describe('backoffice permissions', () => {
   it('lets only the owner role issue a password reset code (OA-R13)', () => {
     const holders = Object.entries(ROLE_PERMISSIONS)
       .filter(([, permissions]) => permissions.includes('admin:account:password-reset'))
+      .map(([role]) => role);
+    expect(holders).toEqual(['OWNER']);
+  });
+
+  it.each(['admin:metrics:read', 'admin:promotion-link:write'] as const)(
+    'gives %s to the owner role alone (OA-R9)',
+    (permission) => {
+      const holders = Object.entries(ROLE_PERMISSIONS)
+        .filter(([, permissions]) => permissions.includes(permission))
+        .map(([role]) => role);
+      expect(holders).toEqual(['OWNER']);
+    },
+  );
+
+  it('gives what members wrote in a survey to the owner role alone (OA-R9)', () => {
+    const holders = Object.entries(ROLE_PERMISSIONS)
+      .filter(([, permissions]) => permissions.includes('admin:feedback:note-review'))
       .map(([role]) => role);
     expect(holders).toEqual(['OWNER']);
   });

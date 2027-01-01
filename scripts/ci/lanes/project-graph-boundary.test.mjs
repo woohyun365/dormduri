@@ -48,6 +48,7 @@ const TAGS = {
   '@repo/moderation-util': ['scope:moderation', 'type:util'],
   '@repo/moderation-data-access': ['scope:moderation', 'type:data-access-api'],
   '@repo/matching-data-access': ['scope:matching', 'type:data-access-api'],
+  '@repo/product-metrics-contract': ['scope:product-metrics', 'type:contract'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -131,6 +132,12 @@ const WORKSPACE_EDGES = [
     [app, '@repo/moderation-util'],
     [app, '@repo/moderation-data-access'],
   ]),
+  ['@repo/product-metrics-contract', '@repo/eslint-config'],
+  ['@repo/product-metrics-contract', '@repo/profile-contract'],
+  ['@repo/product-metrics-contract', '@repo/tsconfig', 'implicit'],
+  ['api', '@repo/product-metrics-contract'],
+  ['backoffice-api', '@repo/product-metrics-contract'],
+  ['web', '@repo/product-metrics-contract'],
   ['@repo/account-data-access', '@repo/eslint-config'],
   ['@repo/account-data-access', '@repo/account-contract'],
   ['@repo/account-data-access', '@repo/database'],
@@ -241,6 +248,9 @@ const MANIFESTS = {
   },
   '@repo/account-data-access': {
     dependencies: { '@repo/account-contract': 'workspace:*', '@repo/database': 'workspace:*' },
+  },
+  '@repo/product-metrics-contract': {
+    dependencies: { '@repo/profile-contract': 'workspace:*', zod: '^4' },
   },
   '@repo/shared': {
     dependencies: {

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ACCOUNT_DELETION_NOTE_MAX_LENGTH } from '@repo/account-contract';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { accountMenuCopy } from '../model/accountCopy';
 import { deleteCopy } from '../model/deleteCopy';
@@ -100,14 +101,28 @@ describe('DeleteAccountScreen', () => {
   });
 
   it('says the box is why it is off when the box is cleared after a failure', () => {
-    renderScreen({ synthetic: true });
-    expect(submitButton()).toHaveAccessibleDescription(
-      `${deleteCopy.synthetic.title} ${deleteCopy.synthetic.detail}`,
+    renderScreen({ result: { kind: 'server', waitSeconds: 0 } });
+    expect(submitButton()).toHaveAttribute(
+      'aria-describedby',
+      screen.getByRole('alert').getAttribute('id'),
     );
 
     fireEvent.click(screen.getByRole('checkbox', { name: deleteCopy.agree }));
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
     expect(submitButton()).toHaveAccessibleDescription(deleteCopy.agreeReason);
+  });
+
+  it('moves the focus to the cleared box, not to the wait, when it is pressed while a limit runs', () => {
+    const { onSubmit } = renderScreen({ result: { kind: 'throttled', waitSeconds: 42 } });
+    const box = screen.getByRole('checkbox', { name: deleteCopy.agree });
+    const button = screen.getByRole('button', { name: new RegExp(deleteCopy.submit) });
+
+    fireEvent.click(button);
+    expect(box).not.toHaveFocus();
+    fireEvent.click(box);
+    fireEvent.click(button);
+    expect(box).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('gives the focus to the button when a limit ends and its words leave with it', () => {
@@ -174,19 +189,20 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('an operator check account (403) is told at the button, the field and the button stay on', () => {
+  it('an operator check account (403) is told at the button, the box, the field and the button off', () => {
     const { onSubmit } = renderScreen({ synthetic: true });
 
     const box = screen.getByRole('alert');
     expect(box).toHaveTextContent(deleteCopy.synthetic.title);
     expect(box).toHaveTextContent(deleteCopy.synthetic.detail);
-    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeEnabled();
-    expect(submitButton()).toBeEnabled();
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeDisabled();
+    expect(submitButton()).toBeDisabled();
     expect(submitButton()).toHaveAccessibleDescription(
       `${deleteCopy.synthetic.title} ${deleteCopy.synthetic.detail}`,
     );
     fireEvent.click(submitButton());
-    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('asks once more in a window, whose two buttons answer it', () => {
@@ -241,6 +257,65 @@ describe('DeleteAccountScreen', () => {
     expect(onReasonChange).toHaveBeenCalledExactlyOnceWith(null);
     fireEvent.click(screen.getByRole('radio', { name: deleteCopy.reason.options.RARELY_USED }));
     expect(onReasonChange).toHaveBeenLastCalledWith('RARELY_USED');
+  });
+
+  it('has a field under the last reason alone, with how much is written of what fits', () => {
+    const onNoteChange = vi.fn();
+    renderScreen({ confirming: true, reason: 'OTHER', note: '직접 쓴 글', onNoteChange });
+
+    const field = screen.getByRole('textbox', { name: deleteCopy.note.label });
+    expect(screen.getByRole('alertdialog')).toContainElement(field);
+    expect(field).toHaveValue('직접 쓴 글');
+    expect(field).toHaveAccessibleDescription(
+      `${deleteCopy.note.hint} 6/${ACCOUNT_DELETION_NOTE_MAX_LENGTH}`,
+    );
+    expect(field).toHaveAttribute('maxlength', String(ACCOUNT_DELETION_NOTE_MAX_LENGTH));
+    fireEvent.change(field, { target: { value: '고친 글' } });
+    expect(onNoteChange).toHaveBeenCalledExactlyOnceWith('고친 글');
+  });
+
+  it.each([
+    ['another reason', { reason: 'HARD_TO_USE', note: '직접 쓴 글' }],
+    ['no reason', { reason: null, note: '직접 쓴 글' }],
+    ['a service that takes no note', { reason: 'OTHER', note: null }],
+  ] as const)('has no field for %s', (_what, props) => {
+    renderScreen({ confirming: true, ...props });
+
+    expect(within(screen.getByRole('alertdialog')).queryByRole('textbox')).toBeNull();
+  });
+
+  it('brings the field into view as the window opens with its reason, and as that is chosen', () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const at = (reason: DeleteAccountScreenProps['reason']) => (
+      <DeleteAccountScreen
+        password="sample-password"
+        result={null}
+        blocked={false}
+        confirming
+        reason={reason}
+        note=""
+        submitting={false}
+        focus={null}
+        startChecked
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        onReasonChange={vi.fn()}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    const { rerender } = render(at('OTHER'));
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    rerender(at('HARD_TO_USE'));
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    rerender(at('OTHER'));
+    expect(scrolled).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes no writing while the request runs', () => {
+    renderScreen({ confirming: true, reason: 'OTHER', note: '직접 쓴 글', submitting: true });
+
+    expect(screen.getByRole('textbox', { name: deleteCopy.note.label })).toBeDisabled();
   });
 
   // Browsers send no click for Space on a radio that is on (jsdom has no such rule), so the key itself takes it back.

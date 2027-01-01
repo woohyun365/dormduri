@@ -1,6 +1,7 @@
 import {
   MEMBER_FEEDBACK_MIN_COUNT,
   MEMBER_FEEDBACK_MIN_PERIOD_TOTAL,
+  type MemberFeedbackNotesResponse,
   type MemberFeedbackPeriod,
   type MemberFeedbackResponse,
 } from '@repo/shared/backoffice';
@@ -17,6 +18,10 @@ export interface StoredFeedbackPeriod {
   readonly startsOn: Date;
   readonly endsOn: Date;
   readonly counts: readonly StoredCount[];
+}
+
+export interface StoredFeedbackNotes extends StoredFeedbackPeriod {
+  readonly notes: readonly { readonly id: string; readonly body: string }[];
 }
 
 /**
@@ -38,10 +43,13 @@ export function summarizeFeedback(
     const key = `${survey} ${question}`;
     const entry = surveys.get(key) ?? { survey, question, collecting: false, periods: [] };
     surveys.set(key, entry);
-    const startsOn = isoDate(days.startsOn);
-    const endsOn = isoDate(days.endsOn);
-    if (endsOn < today && total >= MEMBER_FEEDBACK_MIN_PERIOD_TOTAL) {
-      entry.periods.push({ startsOn, endsOn, total, ...withoutSmallCounts(counts) });
+    if (isShown({ counts, ...days }, today)) {
+      entry.periods.push({
+        startsOn: isoDate(days.startsOn),
+        endsOn: isoDate(days.endsOn),
+        total,
+        ...withoutSmallCounts(counts),
+      });
     } else {
       entry.collecting = true;
     }
@@ -56,6 +64,37 @@ export function summarizeFeedback(
   };
 }
 
+/**
+ * The notes of the periods whose counts are shown (docs/policies/data-retention.md DR-R31), and nothing of the others. The
+ * order is that of the random ids, whatever order the rows were read in.
+ */
+export function notesOfShownPeriods(
+  stored: readonly StoredFeedbackNotes[],
+  today: string,
+): MemberFeedbackNotesResponse {
+  return {
+    periods: stored
+      .filter((period) => period.notes.length > 0 && isShown(period, today))
+      .map(({ survey, question, startsOn, endsOn, notes }) => ({
+        survey,
+        question,
+        startsOn: isoDate(startsOn),
+        endsOn: isoDate(endsOn),
+        notes: notes
+          .map(({ id, body }) => ({ id, body }))
+          .sort((left, right) => (left.id < right.id ? -1 : 1)),
+      })),
+  };
+}
+
+/** A period is shown once it has ended with enough answers. */
+function isShown(
+  { endsOn, counts }: Pick<StoredFeedbackPeriod, 'endsOn' | 'counts'>,
+  today: string,
+): boolean {
+  return isoDate(endsOn) < today && sumOf(counts) >= MEMBER_FEEDBACK_MIN_PERIOD_TOTAL;
+}
+
 /** The sum of the small counts takes in the smallest count left while it is still small itself. */
 function withoutSmallCounts(
   counts: readonly StoredCount[],
@@ -63,8 +102,7 @@ function withoutSmallCounts(
   const picked = counts
     .filter(({ count }) => count > 0)
     .sort((left, right) => right.count - left.count || (left.choice < right.choice ? -1 : 1));
-  const isShown = ({ count }: StoredCount) => count >= MEMBER_FEEDBACK_MIN_COUNT;
-  const choices = picked.filter(isShown);
+  const choices = picked.filter(({ count }) => count >= MEMBER_FEEDBACK_MIN_COUNT);
   let small = sumOf(picked) - sumOf(choices);
   while (small > 0 && small < MEMBER_FEEDBACK_MIN_COUNT && choices.length > 0) {
     small += choices.pop()?.count ?? 0;
@@ -79,6 +117,6 @@ function sumOf(counts: readonly StoredCount[]): number {
   return counts.reduce((sum, { count }) => sum + count, 0);
 }
 
-function isoDate(date: Date): string {
+export function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }

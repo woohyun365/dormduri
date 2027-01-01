@@ -1,9 +1,10 @@
 import type { NextRequest } from 'next/server';
 import {
+  accountDeletionFormSchema,
   accountDeletionRequestAcceptedSchema,
   requestAccountDeletionSchema,
 } from '@repo/account-contract';
-import { forwardBffRequest } from '@/app/api/_bff/forward';
+import { forwardBffRequest, forwardValidatedBffRequest } from '@/app/api/_bff/forward';
 import {
   buildJsonResponse,
   clearAuthCookie,
@@ -11,8 +12,22 @@ import {
   pickAuthMutationResponseBody,
 } from '@/app/api/_bff/auth';
 
+// What the page asks before its question (`GET /api/users/me/delete`): whether a note is taken with the reason.
+export async function GET(request: NextRequest) {
+  const response = await forwardValidatedBffRequest({
+    request,
+    operation: 'account.delete.form',
+    method: 'GET',
+    path: '/api/users/me/delete',
+    authenticated: true,
+    responseSchema: accountDeletionFormSchema,
+  });
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
 // Account deletion (`POST /api/users/me/delete`): only the re-entered password goes upstream, with the reason for
-// leaving when the member chose one. A refusal passes only the safe error fields, like the other auth routes. Once the
+// leaving when the member chose one and what they wrote with it. A refusal passes only the safe error fields, like the other auth routes. Once the
 // API accepts the deletion (a 2xx answer) the auth cookies are cleared, also when the accepted body is not the
 // contract: the account is gone either way.
 export async function POST(request: NextRequest) {

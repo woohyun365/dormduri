@@ -12,6 +12,7 @@ import { AdminAuditWriter } from '#operator/audit/admin-audit-writer.js';
 import { BackofficeRuntimePrisma } from '#platform/database/backoffice-prisma.js';
 import { BackofficeMetrics } from '#platform/observability/backoffice-metrics.js';
 import { SystemClock } from '#platform/time/clock.js';
+import { errorName } from '#platform/observability/error-name.js';
 
 /**
  * One-off owner recovery (operator-access.md OA-R14), run by the Owner through SSM Run Command:
@@ -66,7 +67,7 @@ async function main(): Promise<number> {
       return 2;
     }
     process.stderr.write(
-      `${JSON.stringify({ event: 'backoffice_owner_recovery_failed', action, errorName: error instanceof Error ? error.name : 'UnknownError' })}\n`,
+      `${JSON.stringify({ event: 'backoffice_owner_recovery_failed', action, errorName: errorName(error) })}\n`,
     );
     return 1;
   } finally {

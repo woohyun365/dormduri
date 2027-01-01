@@ -23,6 +23,7 @@
         "legal/commands/record-legal-acceptance.command.ts",
         "legal/test-support/**",
         "legal/queries/legal-current-version.query.ts",
+        "legal/queries/privacy-policy-rows.reader.ts",
         "legal/queries/legal-reconsent-pending.query.ts",
         "legal/queries/legal-revision-notice.query.ts",
         "privacy/**",
@@ -78,9 +79,14 @@
         "notifications": "engagement/notifications",
         "notices": "engagement/notices",
         "support": "engagement/support",
-        "member-feedback": "engagement/member-feedback"
+        "member-feedback": "engagement/member-feedback",
+        "product-metrics": "engagement/product-metrics"
       },
-      "public": ["notifications/notifications.module.ts", "notifications/application/ports/**"]
+      "public": [
+        "notifications/notifications.module.ts",
+        "notifications/application/ports/**",
+        "product-metrics/ports/**"
+      ]
     },
     {
       "name": "matching",
@@ -259,6 +265,7 @@
         "account-lifecycle/**",
         "chat/**",
         "member-feedback/**",
+        "product-metrics/**",
         "season-participants/**",
         "safety/**",
         "support/**",
@@ -269,7 +276,7 @@
         "*.ts"
       ],
       "to": ["account-lifecycle/**", "app/restore-replay/**"],
-      "message": "탈퇴 port를 구현하는 기능(chat·member-feedback·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
+      "message": "탈퇴 port를 구현하는 기능(chat·member-feedback·product-metrics·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
     },
     {
       "id": "config-assembly-through-registry",

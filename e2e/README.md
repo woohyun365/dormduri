@@ -16,11 +16,12 @@
 | `main-routes.spec.ts`           | `/main` 다섯 목적지의 deep link·새로고침·뒤로가기, 로그아웃 뒤 닫힘                                                                                                                                                                                                                                       |
 | `auth-signup.spec.ts`           | 학교 이메일 code·필수 동의·로그인 정보·학적 정보로 가입하면 계정과 첫 session이 생김(VS-01), 다시 받은 code만 통과하고 앞 code는 틀림(VS-06)                                                                                                                                                              |
 | `auth-login.spec.ts`            | 로그인 유지의 7일 renewal cookie와 browser를 다시 연 뒤 로그인 상태(VL-10), 보호 화면은 로그인 뒤 그 화면으로·밖 주소 `next`는 도착 화면으로(VL-21)                                                                                                                                                       |
+| `entry-source.spec.ts`          | 처리방침에 행이 없으면 경로 cookie가 없음, 행이 있으면 방문·가입 화면·학교 이메일 인증을 한 번씩 세고 가입 경로가 남으며 가입 뒤 cookie가 없음, 신호가 느리다가 실패해도 가입이 끝남. 처리방침 행은 끝날 때 되돌림                                                                                        |
 | `auth-password-reset.spec.ts`   | 재설정 뒤 새 비밀번호만 로그인(VP-01), 재설정이 모든 기기 session을 끝내고 어느 기기도 로그인시키지 않음(VP-11)                                                                                                                                                                                           |
 | `auth-account-security.spec.ts` | 비밀번호 변경이 이 기기는 유지·다른 기기는 로그아웃·알림 메일(VP-16), 기기 목록에서 다른 기기 로그아웃(VL-19), 다른 기기 모두 로그아웃(VL-33)                                                                                                                                                             |
 
 `setup/main-home-auth.setup.ts`가 Home seed 사용자로 로그인한 상태를 `playwright/.auth/`에 남기고(git에 올리지 않음), 사용자
-흐름 열은 Chromium desktop·mobile project에서 돈다. 게시 journey는 그 둘이 끝난 뒤 desktop 하나에서 돈다. 새 판을 게시하면
+흐름 열은 Chromium desktop·mobile project에서 돈다. `entry-source.spec.ts`는 처리방침 행을 잠시 바꾸므로 desktop에서만 돈다. 게시 journey는 그 둘이 끝난 뒤 desktop 하나에서 돈다. 새 판을 게시하면
 `legal.spec.ts`가 보는 처리방침 판 목록과 새 판 공지가 바뀌고, 재동의가 필요한 이용약관 판은 다른 spec의 로그인을 재동의 화면으로
 보내기 때문이다. 백오피스 owner 등록 code는 run마다 하나라 게시 journey 둘은 한 파일에서 `beforeAll`로 등록한 owner를 함께 쓰고
 순서대로 retry 없이 돈다(retry는 이미 쓴 code로 다시 등록하게 된다). 재동의 회원은 판을 시행하기 전에 device context마다 하나씩
@@ -49,7 +50,7 @@ Spec은 파일 이름 차례로 돈다. `support-faq.spec.ts`는 실시간 접�
 | `ops/member-support.spec.ts`      | 회원이 사용자 Web에서 겪은 일을 문의 담당 운영자가 백오피스에서 보고 조치함: 학교 메일·닉네임으로 찾기와 조회 감사, 재설정 code의 요청·메일 결과·제한(code와 주소는 안 보임), 틀린 비밀번호로 잠긴 로그인과 남은 시간, 모든 접속 끝내기 뒤 두 기기가 로그인 화면으로 가고 다시 로그인 |
 | `ops/inquiry.spec.ts`             | 회원이 문의를 쓰고 운영자가 답하면 열어 둔 알림함이 새로 고침 없이 답변 알림을 보이고, 눌러 답변을 읽으면 안 읽은 수가 줄며, 연결이 끊긴 동안의 둘째 답변도 다시 연결된 뒤 보임. 열어 둔 상세에서 글을 쓰는 사이 온 셋째 답변이 그 자리에 보이고 쓰던 글과 초점이 남음                |
 | `ops/report-and-appeal.spec.ts`   | 회원의 신고를 운영자가 경고로 결정하면 두 회원이 저마다 자기 알림에서 결과를 봄. 신고인에게는 조치 이름이, 경고받은 회원에게는 신고인과 신고 글이 보이지 않음. 경고받은 회원의 이의를 운영자가 유지로 끝내면 알림을 눌러 결정과 답변을 읽음                                           |
-| `ops/restricted-member.spec.ts`   | 정지된 회원은 메인·알림함·설정으로 들어가도 정지 안내로 오고, 이의가 받아들여지면 다시 로그인하지 않고 메인을 씀. 탈퇴 요청은 그 회원이 낸 문의로만 운영자가 실행함. 메일로 온 영구정지 이의의 결과도 회원 화면에 보임                                                                |
+| `ops/restricted-member.spec.ts`   | 정지된 회원은 메인·알림함·설정으로 들어가도 정지 안내로 오고, 이의가 받아들여지면 다시 로그인하지 않고 메인을 씀. 탈퇴 요청은 비밀번호를 적어야 보내지고 운영자가 그 문의에서 실행함. 메일로 온 영구정지 이의의 결과도 회원 화면에 보임                                               |
 | `ops/support-entry.spec.ts`       | 로그인 전후 주요 화면에서 고객센터와 공개 연락처로 감                                                                                                                                                                                                                                 |
 | `ops/support-faq.spec.ts`         | 운영자가 올리고 고친 FAQ의 답이 고객센터와 랜딩에 보임                                                                                                                                                                                                                                |
 | `ops/notices.spec.ts`             | 운영자가 passkey 재인증 뒤 게시한 중요 공지가 도착 화면에 창으로 뜨고 닫는 방법마다 정한 대로 기억되며, 점검 예고가 띠·상세·목록에 시각과 함께 보이고, 내리면 사라짐                                                                                                                  |
@@ -120,7 +121,12 @@ pnpm e2e:test
 
 ## CI 실행
 
-- CI에서는 `ci.yml`의 profile job이 `e2e` 행으로 plan이 고른 target만 돌린다(`docs/development/ci/ci-surface-ownership.md`). 이 workspace의
+- CI에서는 `ci.yml`의 profile job이 plan이 고른 target만 돌린다(`docs/development/ci/ci-surface-ownership.md`). Browser 실행 `ci:test`는 행
+  둘이 나눠 돈다. `e2e` 행이 정적 검사와 회원 흐름(`setup`·`desktop-chromium`·`mobile-chromium`)을, `e2e-operations` 행이 게시와 운영
+  여정(`cross-app-chromium`·`ops-setup`·`ops-journey-chromium`·`ops-notices-chromium`)을 돌고, 한 행 안의 순서는 로컬과 같다. 조각의 project
+  목록은 `playwright.config.ts`의 `E2E_PARTS`이고 행이 `DORMDURI_E2E_PART`로 조각을 고른다. 이 변수가 없으면 전부 돈다. 새 project는 조각
+  하나에 넣어야 하고, 빠지거나 겹치면 config가 멈춘다. Playwright `--shard`는 쓰지 않는다. project가 `dependencies` 사슬로
+  이어져 첫 shard가 test를 모두 고르고 나머지 shard는 하나도 고르지 않는다. 이 workspace의
   파일이나 app 넷의 production input을 바꾼 pull request에서 Nx task 단위 affected가 e2e target을 고르고, lockfile 변경은 project
   단위 affected가 이 project를 고르면 e2e target 전부를 더한다. e2e가 읽는 production input 밖의 project code(test 파일, 도구
   script)만 바꾼 PR은 project graph 방향 검사 `ci:graph-boundary`만 골라 `e2e` 행이 static profile job에서 그 검사만 돈다. project 설정
@@ -132,7 +138,7 @@ pnpm e2e:test
   local과 같이 dev server로 뜬다.
 - CI에서는 config의 `globalTimeout`이 run 전체 상한이다. 상한에 걸린 run도 실패로 끝나 job이 `playwright-report`와
   `test-results`를 artifact로 올린다(실패 때만, 7일). Job `timeout-minutes`는 준비 단계를 더한 바깥 상한으로 그보다 크다.
-- 운영 기초 여정의 `test-results-ops`는 통과한 run에서도 `e2e-ops-journey-recordings` artifact로 올린다(7일). Job이 성공했는데 그
+- 운영 기초 여정의 `test-results-ops`는 통과한 run에서도 `e2e-operations-ops-journey-recordings` artifact로 올린다(7일). Job이 성공했는데 그
   디렉터리가 비었으면 업로드 단계가 실패한다. 여기에는 run마다 새로 만들고 버리는 계정의 메일 주소·비밀번호·session·ticket·passkey 개인
   키가 그대로 남는다. DB schema와 함께 지워져 밖에서 쓸 수 없는 값뿐이므로, 이 여정에는 실제 계정과 운영 값을 넣지 않는다.
 - 어떤 project도 이 workspace에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Nx graph로 검사한다.

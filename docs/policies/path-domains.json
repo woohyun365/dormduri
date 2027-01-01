@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-30",
-    "basis": "#1636"
+    "date": "2027-01-01",
+    "basis": "#1639"
   },
   "productRoots": [
     "apps/**",
@@ -13,6 +13,7 @@
     "packages/matching/**",
     "packages/moderation/**",
     "packages/notifications/**",
+    "packages/product-metrics/**",
     "packages/profile/**",
     "packages/retention/**",
     "packages/safety/**",
@@ -330,6 +331,13 @@
     },
     {
       "globs": [
+        "apps/web/src/main/model/profileUnavailableCopy.ts",
+        "apps/web/src/main/model/profileUnavailableCopy.test.ts"
+      ],
+      "domains": ["profile-model", "season-participation"]
+    },
+    {
+      "globs": [
         "apps/web/src/screens/support/**",
         "apps/web/src/support/**",
         "apps/web/src/app/support/**"
@@ -518,6 +526,10 @@
       "domains": ["notification-inbox"]
     },
     {
+      "globs": ["packages/product-metrics/**", "apps/web/src/app/api/entry/**"],
+      "domains": ["operational-observability", "data-retention"]
+    },
+    {
       "globs": ["packages/shared/src/roommate-search/**"],
       "domains": ["roommate-searching"]
     },
@@ -570,6 +582,8 @@
         "apps/web/src/test-setup.ts",
         "apps/web/src/test-support/**",
         "apps/web/src/**/__tests__/**",
+        "apps/web/src/main/components/__stories__/**",
+        "apps/web/src/screens/resultTitles.test.ts",
         "apps/web/src/proxy.test.ts",
         "packages/shared/test/**",
         "apps/web/type-tests/**",
@@ -640,7 +654,7 @@
         "apps/web/scripts/write-open-source-licenses.mjs",
         "apps/web/scripts/write-open-source-licenses.d.mts"
       ],
-      "reason": "설치된 production 의존의 라이선스 목록을 build 앞에서 쓰는 script"
+      "reason": "브라우저로 나가는 package의 고지 파일을 build 뒤에 쓰고, 그때 읽은 browser source map을 지우는 script"
     },
     {
       "globs": ["apps/web/scripts/mockup/**"],

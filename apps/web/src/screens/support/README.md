@@ -46,6 +46,9 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 - 추가 문의는 닫히지 않은 문의에만 씁니다. 닫힌 문의는 추가 문의 칸 자리를 잠근 모양으로 두고 그 아래에서 새 문의로 안내합니다. 쓰는 사이 닫히면 보냈든 아니든 쓰던 글과 초점이 같은
   칸에 그대로 남고(비어 있어도 초점이 있으면 칸이 남음), 단추가 그 글을 새 문의로 옮깁니다(분류·제목도 함께. 글은 주소에 싣지 않습니다). 조치에 대한 이의는 한 번뿐이라 새 문의로 옮기지 않습니다.
 - 답변을 메일로도 받을지는 작성할 때 고르고, 닫히지 않은 문의의 상세에서 언제든 켜고 끕니다. 닫힌 문의에는 스위치가 없습니다.
+- 열린 탈퇴 요청의 상세는 맨 아래에 '탈퇴 요청 철회하기'를 둡니다([SC-R4](../../../../../docs/policies/support-communication.md), Owner 2026-12-31). 이용 제한이 끝난
+  회원에게도 있습니다. 창에서 한 번 더 확인한 뒤에만 보내고, 철회하면 닫힌 문의와 회원이 남긴 철회 글을 보이며 초점을 그 글로 옮깁니다(문의를 다시
+  읽지 못해 옮길 글이 없으면 닫혔다고 말하는 자리로). 운영팀이 이미 실행했거나 철회하지 못했으면 이유를 단추 바로 위에 두고 문의는 열린 채로 둡니다.
 - 남의 문의와 지운 문의는 같은 '찾을 수 없음' 화면입니다.
 - 신고 내역과 이용 제한 내역은 이 화면에 없습니다([Safety](../safety/README.md)). 이의 문의의 상세는 그 신고나 조치의 제목과 그 화면으로
   가는 link를 둡니다. 읽는 동안에는 그 줄을 비워 두고, 읽지 못하면 이의 종류 이름만
@@ -53,35 +56,38 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 ## 화면
 
-| 파일                                 | 책임                                                           |
-| ------------------------------------ | -------------------------------------------------------------- |
-| `components/SupportHomeScreen.tsx`   | 고객센터: 찾기, 주제, 주소가 정한 질문 펼치기, 문의하는 길     |
-| `components/FaqSearch.tsx`           | 찾기 칸. 거르는 규칙은 `model/faqTopics.ts`                    |
-| `components/InquiriesScreen.tsx`     | 내 문의: 상태와 마지막 글 시각, 더 보기, 휴대전화의 문의하기   |
-| `components/InquiryFormScreen.tsx`   | 문의·이의 작성: 칸마다 이유, 보내지 못한 이유                  |
-| `components/InquiryDetailScreen.tsx` | 문의 하나: 본문, 답변과 추가 문의, 이의 대상, 메일 답변 스위치 |
-| `components/CategoryNav.tsx`         | 질문 주제: 왼쪽 열과 좁은 화면의 목록                          |
-| `components/FaqList.tsx`             | 펼치는 질문 목록(`details`)                                    |
-| `components/InquiryRows.tsx`         | 문의 행. 내 문의와 상세 옆 목록이 함께 씀                      |
-| `components/WaysToWrite.tsx`         | 질문 뒤의 문의하는 길: 작성 화면, 공개 주소와 응답 시간        |
+| 파일                                  | 책임                                                           |
+| ------------------------------------- | -------------------------------------------------------------- |
+| `components/SupportHomeScreen.tsx`    | 고객센터: 찾기, 주제, 주소가 정한 질문 펼치기, 문의하는 길     |
+| `components/FaqSearch.tsx`            | 찾기 칸. 거르는 규칙은 `model/faqTopics.ts`                    |
+| `components/InquiriesScreen.tsx`      | 내 문의: 상태와 마지막 글 시각, 더 보기, 휴대전화의 문의하기   |
+| `components/InquiryFormScreen.tsx`    | 문의·이의 작성: 칸마다 이유, 보내지 못한 이유                  |
+| `components/InquiryDetailScreen.tsx`  | 문의 하나: 본문, 답변과 추가 문의, 이의 대상, 메일 답변 스위치 |
+| `components/WithdrawalCancelPart.tsx` | 열린 탈퇴 요청의 철회 단추, 확인 창, 하지 못한 이유            |
+| `components/CategoryNav.tsx`          | 질문 주제: 왼쪽 열과 좁은 화면의 목록                          |
+| `components/FaqList.tsx`              | 펼치는 질문 목록(`details`)                                    |
+| `components/InquiryRows.tsx`          | 문의 행. 내 문의와 상세 옆 목록이 함께 씀                      |
+| `components/WaysToWrite.tsx`          | 질문 뒤의 문의하는 길: 작성 화면, 공개 주소와 응답 시간        |
 
-- 단추는 꺼지지 않습니다. 비운 칸이 있으면 누를 때 칸마다 이유를 두고 첫 칸으로 초점을 옮깁니다.
-- 보내지 못하면 쓴 글을 그대로 두고 이유로 초점을 옮깁니다. 작성 한도를 넘으면 다시 보낼 수 있는 시각을 말합니다(분은 올림).
+- 단추는 작성 한도 동안에만 꺼집니다. 비운 칸이 있으면 누를 때 칸마다 이유를 두고 첫 칸으로 초점을 옮깁니다.
+- 보내지 못하면 쓴 글을 그대로 두고 이유로 초점을 옮깁니다. 이유는 단추 바로 위에 섭니다. 작성 한도를 넘으면 다시 보낼 수 있는 시각을 말하고(분은 올림)
+  그때까지 단추를 꺼 둡니다. 때가 되면 글을 거두고 단추를 켜며, 글에 있던 초점은 단추로 옮깁니다(`src/support/hooks/useSendLimit.ts`).
 - 보낸 추가 문의, 닫혀서 보내지 못한 추가 문의 칸처럼 누른 단추가 사라지는 자리에서는 결과로 초점을 옮깁니다. 메일 스위치는 그 자리에 남아
   초점을 지키고, 저장하지 못하면 앞 값으로 돌아가 이유를 아래에 둡니다.
 - 상세는 2xl부터 내 문의 목록을 옆에 두고, 그보다 좁으면 목록을 읽지 않습니다.
 
 ## model
 
-| 파일                      | 책임                                                                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `model/supportRows.ts`    | 화면이 그리는 질문·문의·글의 모양과 상태의 색 뜻                                                                                   |
-| `model/supportAnswers.ts` | API 답을 그 모양으로 바꿈                                                                                                          |
-| `model/supportTime.ts`    | 다시 보낼 수 있는 시각. 날짜와 지난 시간은 `screens/ui/model/seoulTime.ts`                                                         |
-| `model/faqTopics.ts`      | 질문이 있는 주제와 찾기: 제목·답·주제에서 띄어쓰기를 가리지 않고 거름                                                              |
-| `model/inquiryAddress.ts` | 작성·FAQ 주소의 query 읽기와 만들기                                                                                                |
-| `model/inquiryForm.ts`    | 작성 form의 처음 값, 빈 칸과 긴 제목, 요청 만들기, 거절을 화면 자리로 바꿈                                                         |
-| `model/supportCopy.ts`    | 화면 문구와 분류·상태·이의 종류 이름. 말투는 [`fe.ds.copy-style`](../../../../../docs/architecture/decisions/fe.md#fedscopy-style) |
+| 파일                        | 책임                                                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `model/supportRows.ts`      | 화면이 그리는 질문·문의·글의 모양과 상태의 색 뜻                                                                                   |
+| `model/supportAnswers.ts`   | API 답을 그 모양으로 바꿈                                                                                                          |
+| `model/supportTime.ts`      | 다시 보낼 수 있는 시각. 날짜와 지난 시간은 `screens/ui/model/seoulTime.ts`                                                         |
+| `model/faqTopics.ts`        | 질문이 있는 주제와 찾기: 제목·답·주제에서 띄어쓰기를 가리지 않고 거름                                                              |
+| `model/inquiryAddress.ts`   | 작성·FAQ 주소의 query 읽기와 만들기                                                                                                |
+| `model/inquiryForm.ts`      | 작성 form의 처음 값, 빈 칸과 긴 제목, 요청 만들기, 거절을 화면 자리로 바꿈                                                         |
+| `model/withdrawalCancel.ts` | 탈퇴 요청 철회의 상태, 거절이 뜻하는 것, 문구                                                                                      |
+| `model/supportCopy.ts`      | 화면 문구와 분류·상태·이의 종류 이름. 말투는 [`fe.ds.copy-style`](../../../../../docs/architecture/decisions/fe.md#fedscopy-style) |
 
 ## controller
 
@@ -109,6 +115,7 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 - model unit: `model/supportModel.test.ts`(주소 읽기와 되만들기, 빈 칸 순서, 요청 모양, 거절, 시각, 이의 대상).
 - 화면: `components/*.test.tsx`(질문 주소, 찾기, 이의 form, 칸 이유와 초점, 상세의 상태별 자리).
 - controller: `src/support/supportPages.test.tsx`(로그인 상태마다 문의하는 길, 주제 고르기, 더 보기, 작성 결과, 추가 문의·닫힘·메일 켜고 끄기, 느린 연결, 401).
+- 탈퇴 요청의 철회: `src/support/withdrawalCancel.test.tsx`(창에서 답하기 전에는 보내지 않음, 닫힌 모습과 초점, 거절, 다시 시도, 철회할 것이 없는 문의).
 - 열어 둔 상세: `src/support/openInquiry.test.tsx`(알림과 놓친 신호, 겹친 읽기, 쓰던 글·초점, 닫힘, 정지된 회원, 옆 목록), 실제 browser의 칸 자리와
   단추는 `apps/web/e2e/storybook/inquiry-thread.storybook.ts`, 운영자의 답변까지는 `e2e/ops/inquiry.spec.ts`.
 - route: [`src/app/support-routes.test.ts`](../../app/support-routes.test.ts)(공개 entry만 import, 회원 화면만 gate,

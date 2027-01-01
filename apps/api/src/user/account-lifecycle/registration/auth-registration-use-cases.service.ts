@@ -4,6 +4,7 @@ import type {
   LoginResponse,
   SignupNicknameValidationResponse,
 } from '@repo/account-contract';
+import { UNKNOWN_ENTRY_SOURCE, type EntrySource } from '@repo/product-metrics-contract';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { DisplayIdentityNicknamePolicyService } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
 import { AuthSessionService } from '../../auth/sessions/auth-session.service.js';
@@ -17,6 +18,7 @@ import { SignupSubmissionAdmissionService } from './signup-submission-admission.
 import { AuthSecurityEventService } from '../../auth/security-events/auth-security-event.service.js';
 import { AuthPasswordPolicyService } from '../../auth/credentials/password-policy/auth-password-policy.service.js';
 import { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
+import { SignupSourceRecordRegistry } from '../ports/signup-source.port.js';
 import { AccountRejoinService } from '../rejoin/account-rejoin.service.js';
 import { AuthJourneyMetricsService } from '../../auth/observability/auth-journey-metrics.service.js';
 
@@ -33,6 +35,7 @@ export class AuthRegistrationUseCases {
     private readonly signupSubmissionAdmission: SignupSubmissionAdmissionService,
     private readonly securityEvents: AuthSecurityEventService,
     private readonly rejoin: AccountRejoinService,
+    private readonly signupSources: SignupSourceRecordRegistry,
     private readonly registrationMetrics?: AuthRegistrationMetricsService,
     private readonly credentialMetrics?: AuthCredentialMetricsService,
     private readonly journeyMetrics?: AuthJourneyMetricsService,
@@ -49,6 +52,7 @@ export class AuthRegistrationUseCases {
     input: SignupRequest,
     verificationGrant: string | null = null,
     requestContext: AuthRequestContext = {},
+    source: EntrySource = UNKNOWN_ENTRY_SOURCE,
   ): Promise<LoginResponse> {
     try {
       const result = await signup(
@@ -72,6 +76,9 @@ export class AuthRegistrationUseCases {
       this.credentialMetrics?.recordTransition('signup', result.success ? 'committed' : 'rejected');
       if (result.success) {
         this.journeyMetrics?.recordSignupStep('complete');
+        if (result.user) {
+          this.signupSources.record({ userId: result.user.id, source });
+        }
       }
       return result;
     } catch (error) {

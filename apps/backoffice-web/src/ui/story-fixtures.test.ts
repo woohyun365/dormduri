@@ -1,5 +1,9 @@
 import type { ZodType } from 'zod';
 import {
+  productMetricsResponseSchema,
+  promotionLinkListResponseSchema,
+} from '@repo/product-metrics-contract';
+import {
   accessRequestListResponseSchema,
   backofficeAppealDecisionResponseSchema,
   backofficeAppealDetailResponseSchema,
@@ -35,6 +39,7 @@ import {
   invitationCreatedResponseSchema,
   issuedTotpSchema,
   loginPasswordResponseSchema,
+  memberFeedbackNotesResponseSchema,
   memberFeedbackResponseSchema,
   operationsOverviewResponseSchema,
   passwordResetIssuedResponseSchema,
@@ -186,8 +191,17 @@ import {
   collectingFeedback,
   firstFeedbackPeriod,
   memberFeedback,
+  memberFeedbackNotes,
   noFeedback,
 } from './__stories__/member-feedback-fixtures';
+import {
+  campusMetrics,
+  firstWeekMetrics,
+  gapMetrics,
+  manyMetrics,
+  noMetrics,
+  promotionLinks,
+} from './__stories__/product-metrics-fixtures';
 import {
   dismissedReviews,
   noReviews,
@@ -488,6 +502,18 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
     ([name, feedback]) =>
       [`member feedback with ${name}`, memberFeedbackResponseSchema, feedback] as const,
   ),
+  ...Object.entries({
+    'many members': manyMetrics,
+    'one campus': campusMetrics,
+    'days not counted': gapMetrics,
+    'its first week': firstWeekMetrics,
+    'no member': noMetrics,
+  }).map(
+    ([name, report]) =>
+      [`product metrics with ${name}`, productMetricsResponseSchema, report] as const,
+  ),
+  ['promotion links', promotionLinkListResponseSchema, promotionLinks],
+  ['member feedback notes', memberFeedbackNotesResponseSchema, memberFeedbackNotes],
 ];
 
 describe('story fixtures', () => {

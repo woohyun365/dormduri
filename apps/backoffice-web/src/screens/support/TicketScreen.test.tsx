@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   backofficeSupportTicketReplyRequestSchema,
   backofficeSupportTicketResolveRequestSchema,
+  restrictedWithdrawalRequestSchema,
 } from '@repo/shared/backoffice';
 import { measureAppealTicket } from '../../ui/__stories__/appeal-fixtures';
 import {
@@ -11,6 +12,7 @@ import {
   ticketClosed,
   ticketOpen,
   ticketResolved,
+  ticketWithdrawal,
 } from '../../ui/__stories__/support-fixtures';
 import { noteTicketChange, takeListIsOld } from './ticket-changes';
 import type { TicketDetail } from './ticket-view';
@@ -19,6 +21,8 @@ import { TicketScreen } from './TicketScreen';
 // One inquiry (backoffice-web README §10): every answer names the state the operator saw, the screen draws the API's
 // response without reading the inquiry again, and a refusal reads it again while the written answer stays.
 
+const passkey = vi.hoisted(() => ({ startAuthentication: vi.fn(), startRegistration: vi.fn() }));
+vi.mock('@simplewebauthn/browser', () => passkey);
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const fetchMock = vi.fn<typeof fetch>();
@@ -40,7 +44,7 @@ afterEach(() => {
   fetchMock.mockReset();
   router.push.mockReset();
   router.refresh.mockReset();
-  for (const { ticket } of [ticketOpen, ticketAppeal])
+  for (const { ticket } of [ticketOpen, ticketAppeal, ticketWithdrawal])
     noteTicketChange(ticket.id, '1970-01-01T00:00:00Z');
   takeListIsOld();
 });
@@ -205,7 +209,7 @@ describe('an answer', () => {
     );
     await waitFor(() => expect(thread()[0]).toContain('지금은 보입니다.'));
     expect(fetchMock.mock.calls[1]![0]).toBe(READ);
-    expect(screen.getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(answer()).toHaveValue('확인하고 있습니다.');
 
     fetchMock.mockResolvedValueOnce(answered('WAITING_USER', SECOND));
@@ -361,6 +365,118 @@ describe('closing', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('새 내용이 있어 처리하지 않았습니다');
     expect(fetchMock.mock.calls.slice(2).map(([url]) => url)).toEqual([READ]);
     expect(router.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('the withdrawal a restricted member asks for', () => {
+  const { ticket } = ticketWithdrawal;
+  const showRun = (
+    detail: TicketDetail = ticketWithdrawal,
+    { canReply = true, canRunWithdrawal = true } = {},
+  ) =>
+    render(
+      <TicketScreen
+        detail={detail}
+        canReply={canReply}
+        canDecideAppeal={false}
+        canRunWithdrawal={canRunWithdrawal}
+        operatorName="문의 담당"
+      />,
+    );
+  const run = async () => {
+    await userEvent.click(button('탈퇴 실행하기')!);
+    const dialog = screen.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
+    expect(within(dialog).getByRole('button', { name: '탈퇴 실행' })).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText('이유(필수)'), ' 11월 19일에 받은 요청 ');
+    await userEvent.click(within(dialog).getByRole('button', { name: '탈퇴 실행' }));
+  };
+  const card = () => screen.getByRole('region', { name: '회원 탈퇴 실행' });
+
+  it('is run with the state the operator read, once', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ requestedAt: FIRST, skipped: null }));
+    showRun();
+    await run();
+    const result = await within(card()).findByRole('status');
+    expect(result).toHaveTextContent('탈퇴를 요청했습니다');
+    await waitFor(() => expect(result).toHaveFocus());
+    const { url, body } = sent(0);
+    expect(url).toBe(`/api/users/${ticket.requesterUserId}/restricted-withdrawal`);
+    expect(body).toEqual({
+      ticketId: ticket.id,
+      expectedStatusChangedAt: ticket.statusChangedAt,
+      reason: '11월 19일에 받은 요청',
+    });
+    expect(restrictedWithdrawalRequestSchema.safeParse(body).success).toBe(true);
+    expect(button('탈퇴 실행하기')).toBeNull();
+
+    // The run moved the inquiry, so the answer after it names that time.
+    fetchMock.mockResolvedValueOnce(answered('RESOLVED', SECOND));
+    await userEvent.type(answer(), '탈퇴를 처리했습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    expect(sent(1).body).toMatchObject({ expectedStatusChangedAt: FIRST });
+  });
+
+  it('is not run once the member took it back, and shows that', async () => {
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict')).mockResolvedValueOnce(
+      Response.json({
+        ticket: { ...ticket, status: 'CLOSED', closedAt: FIRST, statusChangedAt: FIRST },
+        messages: [
+          ...ticketWithdrawal.messages,
+          {
+            ...ticketWithdrawal.messages[0]!,
+            id: 'taken-back',
+            body: '탈퇴 요청을 철회합니다.',
+            createdAt: FIRST,
+          },
+        ],
+      }),
+    );
+    showRun();
+    await run();
+    expect(await within(card()).findByRole('alert')).toHaveTextContent(
+      '문의에 새 내용이 있어 실행하지 않았습니다.',
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(thread().at(-1)).toContain('탈퇴 요청을 철회합니다.');
+    expect(button('탈퇴 실행하기')).toBeNull();
+  });
+
+  it('points to the member when the inquiry did not move', async () => {
+    fetchMock
+      .mockResolvedValueOnce(failed(409, 'conflict'))
+      .mockResolvedValueOnce(Response.json(ticketWithdrawal));
+    showRun();
+    await run();
+    expect(await within(card()).findByRole('alert')).toHaveTextContent('이미 실행했거나');
+    expect(button('탈퇴 실행하기')).toBeEnabled();
+  });
+
+  it('keeps another failure in the window, with what was written', async () => {
+    fetchMock.mockResolvedValueOnce(failed(500, 'internal_error'));
+    showRun();
+    await run();
+    const dialog = screen.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
+    expect(await within(dialog).findByRole('alert')).toBeVisible();
+    expect(within(dialog).getByLabelText('이유(필수)')).toHaveValue(' 11월 19일에 받은 요청 ');
+  });
+
+  it('is offered without the permission to answer', () => {
+    showRun(ticketWithdrawal, { canReply: false });
+    expect(button('탈퇴 실행하기')).toBeEnabled();
+  });
+
+  it.each([
+    ['an operator who cannot decide measures', ticketWithdrawal, false],
+    ['another inquiry', ticketOpen, true],
+    ['a closed request', { ...ticketWithdrawal, ticket: { ...ticket, status: 'CLOSED' } }, true],
+    [
+      'a resolved request',
+      { ...ticketWithdrawal, ticket: { ...ticket, status: 'RESOLVED' } },
+      true,
+    ],
+  ] as const)('is not offered for %s', (_, detail, canRunWithdrawal) => {
+    showRun(detail, { canRunWithdrawal });
+    expect(button('탈퇴 실행하기')).toBeNull();
   });
 });
 

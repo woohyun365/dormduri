@@ -2,7 +2,7 @@
 
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   AccountListResponse,
   PageCursor,
@@ -20,10 +20,11 @@ import { RETENTION_REASON_LABELS } from '@/ui/labels';
 import { useLeaveQuestion } from '@/ui/leave-guard';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
-import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
+import { failureText, type ResultMessage } from '@/ui/result-message';
 import { StatusBadge } from '@/ui/status';
 import { StatusFilter } from '@/ui/StatusFilter';
 import { TextLink } from '@/ui/TextLink';
+import { useRequestDecision } from '../approval-requests/useRequestDecision';
 import {
   decisionFailureWords,
   DISCLOSURE_STAGE_LABELS,
@@ -220,11 +221,6 @@ export function RetentionRequestsScreen({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const failure = useFailure();
-  const [pending, setPending] = useState(false);
-  const [rereading, startReread] = useTransition();
-  const [message, setMessage] = useState<ResultMessage | null>(null);
-  const [failedCode, setFailedCode] = useState<Parameters<typeof failure>[0] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [openFailure, setOpenFailure] = useState<UnsureOpenFailure | null>(null);
   const [held, setAnswer] = useState<OpenAnswer | null>(null);
@@ -249,16 +245,12 @@ export function RetentionRequestsScreen({
   const [shownKey, setShownKey] = useState(selectedKey);
   if (shownKey !== selectedKey) {
     setShownKey(selectedKey);
-    setFailedCode(null);
     setOpenFailure(null);
     setConfirming(false);
     setAnswer(null);
   }
-  const [shownStatus, setShownStatus] = useState(status);
-  if (shownStatus !== status) {
-    setShownStatus(status);
-    setMessage(null);
-  }
+  const decision = useRequestDecision({ shownId: selectedKey, messageKey: status, readAgain });
+  const { pending, rereading, message, setMessage, failedCode, isShown } = decision;
 
   // The browser's back can bring this page back as it was before an opening: it is read again, unless a result is up or
   // was taken away. An ended session would turn the page read again into the login page.
@@ -274,13 +266,6 @@ export function RetentionRequestsScreen({
 
   // An opening on its way counts too: its answer comes once.
   const leave = useLeaveQuestion(disclosure !== null || (confirming && pending), LEAVING_RESULT);
-  const resultRef = useRef<HTMLDivElement>(null);
-  const focusResult = useRef(false);
-  useEffect(() => {
-    if (!message || !focusResult.current) return;
-    focusResult.current = false;
-    resultRef.current?.focus();
-  }, [message]);
   const disclosureRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (disclosure) disclosureRef.current?.focus();
@@ -291,10 +276,6 @@ export function RetentionRequestsScreen({
     // The focus went with the result; one the operator holds elsewhere stays there.
     if (removedBy && document.activeElement === document.body) removedRef.current?.focus();
   }, [removedBy]);
-  const shownRequest = useRef(selectedKey);
-  useEffect(() => {
-    shownRequest.current = selectedKey;
-  }, [selectedKey]);
   const toDetail = useRef(false);
   const detailRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -309,67 +290,41 @@ export function RetentionRequestsScreen({
 
   // The request acted on stays chosen (design guide ④, no auto next), even when the filter no longer lists it.
   // One left for another request does not pull the operator back.
-  function readAgain(requestId: string) {
-    startReread(() => {
-      if (shownRequest.current !== requestId || searchParams.get('request') === requestId) {
-        router.refresh();
-      } else {
-        router.replace(requestsHref(status, { request: requestId }) as Route, { scroll: false });
-      }
-    });
+  function readAgain(requestId: string, left: boolean) {
+    if (left || searchParams.get('request') === requestId) router.refresh();
+    else router.replace(requestsHref(status, { request: requestId }) as Route, { scroll: false });
   }
 
-  function start() {
-    setPending(true);
-    setMessage(null);
-    setFailedCode(null);
-    setOpenFailure(null);
-  }
-
-  /** Says a failure beside its request, or over the screen with the request's id when another one was chosen since. */
-  function fail(request: DisclosureRequest, code: Parameters<typeof failure>[0], what: string) {
-    if (shownRequest.current === request.id) {
-      setFailedCode(code);
-      return;
-    }
-    const said = failure(code);
-    setMessage({ ...said, text: `요청 ${shortId(request.id)}을(를) ${what} ${said.text}` });
-  }
-
-  async function act(
+  function act(
     request: DisclosureRequest,
     path: 'approve' | 'reject' | 'cancel',
     body: { contentDigest: string; reason?: RetentionRequestRejectReason } | undefined,
     done: string,
   ) {
-    start();
-    const result = await withReauthentication(() =>
-      postBff(`/api/retention/requests/${request.id}/${path}`, body),
-    );
-    setPending(false);
-    if (!result.ok) {
-      fail(request, result.code, '처리하지 못했습니다.');
-      if (result.code === 'conflict') readAgain(request.id);
-      return;
-    }
-    setActedRead(read(request));
-    focusResult.current = true;
-    setMessage(success(done));
-    readAgain(request.id);
+    setOpenFailure(null);
+    return decision.send({
+      id: request.id,
+      name: `요청 ${shortId(request.id)}`,
+      path: `/api/retention/requests/${request.id}/${path}`,
+      body,
+      done,
+      onDone: () => setActedRead(read(request)),
+    });
   }
 
   async function open(request: DisclosureRequest) {
-    start();
-    const result = await withReauthentication(() =>
-      postBff<RetentionDisclosureResponse>(`/api/retention/requests/${request.id}/open`),
+    setOpenFailure(null);
+    const result = await decision.run(() =>
+      withReauthentication(() =>
+        postBff<RetentionDisclosureResponse>(`/api/retention/requests/${request.id}/open`),
+      ),
     );
-    setPending(false);
     if (!result.ok && !isUnsureOpenFailure(result.code)) {
       // Nothing was opened and the reason is known (a cancelled passkey): the dialog says so.
-      fail(request, result.code, '열지 못했습니다.');
+      decision.fail(request.id, result.code, `요청 ${shortId(request.id)}을(를) 열지 못했습니다.`);
       return;
     }
-    const shown = shownRequest.current === request.id;
+    const shown = isShown(request.id);
     if (shown) setConfirming(false);
     if (result.ok) {
       noteOpened(request.id);
@@ -385,7 +340,7 @@ export function RetentionRequestsScreen({
         ),
       );
     }
-    readAgain(request.id);
+    decision.reread(request.id);
   }
 
   function select(requestId: string) {
@@ -400,7 +355,7 @@ export function RetentionRequestsScreen({
   const actionFailure: ResultMessage | null =
     failedCode === 'conflict' && selected
       ? failureText(decisionFailureWords(selected.status))
-      : failedCode && failure(failedCode);
+      : decision.failure;
 
   const stage = selected ? disclosureStage(selected, renderedAt) : null;
   const openResult: ResultMessage | null =
@@ -418,7 +373,7 @@ export function RetentionRequestsScreen({
     <>
       <PageHeader title="열람 요청" meta={`이 목록의 대기 ${pendingCount}건`} />
       {message ? (
-        <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
+        <Notice tone={message.tone} role={message.role} focusRef={decision.resultRef}>
           {message.text}
         </Notice>
       ) : null}
@@ -458,6 +413,7 @@ export function RetentionRequestsScreen({
               pending={pending || rereading || actedRead === read(selected)}
               sessionOver={sessionEnd !== null}
               failure={openResult ?? (confirming ? null : actionFailure)}
+              failureRef={decision.failureRef}
               onApprove={() =>
                 void act(
                   selected,
@@ -477,7 +433,7 @@ export function RetentionRequestsScreen({
               }
               onCancel={() => void act(selected, 'cancel', undefined, '요청을 취소했습니다.')}
               onOpen={() => {
-                setFailedCode(null);
+                decision.clearFailure();
                 setOpenFailure(null);
                 setConfirming(true);
               }}
@@ -495,10 +451,11 @@ export function RetentionRequestsScreen({
           pending={pending}
           sessionOver={sessionEnd !== null}
           failure={actionFailure}
+          failureRef={decision.failureRef}
           onOpen={() => void open(selected)}
           onClose={() => {
             setConfirming(false);
-            setFailedCode(null);
+            decision.clearFailure();
           }}
         />
       ) : null}

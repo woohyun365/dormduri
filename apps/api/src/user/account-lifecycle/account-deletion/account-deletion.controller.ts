@@ -1,5 +1,9 @@
-import { Body, Controller, Post } from '@nestjs/common';
-import { requestAccountDeletionSchema, type RequestAccountDeletion } from '@repo/account-contract';
+import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  requestAccountDeletionSchema,
+  type AccountDeletionForm,
+  type RequestAccountDeletion,
+} from '@repo/account-contract';
 import {
   AllowPendingReconsent,
   RequireCapability,
@@ -11,14 +15,21 @@ import { parseRequestBody } from '#platform/http/zod-request.js';
 import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { AccountDeletionService } from './account-deletion.service.js';
 
-// Account deletion route on the current-user path. The other `api/users/me` routes are the profiles
+// Account deletion routes on the current-user path. The other `api/users/me` routes are the profiles
 // current-user controller.
 @Controller('api/users')
 @RequireCapability()
 export class AccountDeletionController {
   constructor(private readonly accountDeletionService: AccountDeletionService) {}
 
-  // A member who owes reconsent can still leave (authentication AU-R156).
+  // A member who owes reconsent can still leave, so both routes let them through (authentication AU-R156).
+  @Get('me/delete')
+  @RequireCapability(AUTH_CAPABILITIES.USER_READ_SELF)
+  @AllowPendingReconsent()
+  readAccountDeletionForm(): Promise<AccountDeletionForm> {
+    return this.accountDeletionService.readForm();
+  }
+
   @Post('me/delete')
   @RequireCapability(AUTH_CAPABILITIES.USER_UPDATE_SELF)
   @AllowPendingReconsent()

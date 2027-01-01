@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import { errorType } from '../observability/logging/error-type.js';
 import databaseConfig from '../database/database.config.js';
 import {
   DOMAIN_METRICS_PORT,
@@ -221,8 +222,4 @@ export class BackgroundJobLockService implements BackgroundJobLock {
 function readLocked(result: unknown): boolean {
   const rows = (result as { rows?: { locked?: unknown }[] } | undefined)?.rows;
   return rows?.[0]?.locked === true;
-}
-
-function errorType(error: unknown) {
-  return error instanceof Error ? error.name : typeof error;
 }

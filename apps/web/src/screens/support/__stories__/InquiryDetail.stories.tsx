@@ -11,6 +11,7 @@ import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { drawAroundBox } from '@/screens/ui/form/drawAroundBox';
 import { inquiryDetailCopy } from '../model/supportCopy';
+import type { WithdrawalCancelState } from '../model/withdrawalCancel';
 import type { InquiryAnnouncement, InquiryDetail } from '../model/supportRows';
 import {
   grownInquiry,
@@ -38,7 +39,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '문의 상세(`/support/inquiries/[id]`). 위에 제목과 상태·분류·쓴 시각, 문의 내용 상자, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 열어 둔 사이 온 답변은 그 자리에 붙고, 화면 밖이면 그 답변으로 가는 단추가 가장자리에 뜸. 쓰던 칸은 제자리. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
+          '문의 상세(`/support/inquiries/[id]`). 위에 제목과 상태·분류·쓴 시각, 상자 없이 문의 내용, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 열린 탈퇴 요청은 그 아래에 철회 단추를 두고, 창에서 한 번 더 확인한 뒤 철회하며, 하지 못한 이유는 단추 바로 위에 둠(Owner 2026-12-31). 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 열어 둔 사이 온 답변은 그 자리에 붙고, 화면 밖이면 그 답변으로 가는 단추가 가장자리에 뜸. 쓰던 칸은 제자리. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
       },
     },
   },
@@ -114,11 +115,93 @@ export const WithdrawalClosedAfterRestriction: Story = {
   name: '정지가 끝난 회원 · 닫힌 탈퇴 요청에 보내지 못한 추가 문의',
   args: { ...unsentWithdrawal, withdrawal: { kind: 'delete', path: accountPaths.delete } },
 };
+const askedWithdrawal: InquiryDetail = {
+  ...waitingInquiry,
+  category: 'PRIVACY_REQUEST',
+  subject: '탈퇴 요청',
+  messages: [
+    {
+      id: 'm1',
+      sender: 'USER',
+      at: '12월 12일 오후 3:10',
+      body: '계정 탈퇴를 요청합니다. 탈퇴 전 안내를 모두 확인했습니다.',
+    },
+    {
+      id: 'm2',
+      sender: 'OPERATOR',
+      at: '12월 13일 오전 9:42',
+      body: '탈퇴 요청을 확인했습니다. 오늘 안에 처리를 시작하겠습니다.',
+    },
+  ],
+};
+const takingBack = (state: WithdrawalCancelState, palette: 'dark' | 'light' = 'light') =>
+  ({
+    inquiry: { status: 'ready', value: askedWithdrawal },
+    withdrawal: { kind: 'request', path: servicePaths.withdrawalRequest },
+    cancel: { state },
+    list: undefined,
+    restricted: { logout: 'idle', onLogout: fn() },
+    palette,
+  }) as const;
+// The story keeps the window's state, as the controller would, until the request runs.
+function TakingBackFlow(args: Parameters<typeof InquiryDetailScreen>[0]) {
+  const [state, setState] = useState<WithdrawalCancelState>('idle');
+  return (
+    <InquiryDetailScreen
+      {...args}
+      cancel={{
+        state,
+        onAsk: () => setState('asking'),
+        onDismiss: () => setState('idle'),
+        onConfirm: () => setState('pending'),
+      }}
+    />
+  );
+}
+export const WithdrawalOpen: Story = {
+  name: '정지된 회원 · 열린 탈퇴 요청',
+  args: takingBack('idle'),
+  render: (args) => <TakingBackFlow {...args} />,
+};
+export const WithdrawalAsking: Story = {
+  name: '탈퇴 요청 철회 · 확인 창',
+  args: takingBack('asking'),
+};
+export const WithdrawalAskingDark: Story = {
+  name: '탈퇴 요청 철회 · 확인 창 · dark',
+  args: takingBack('asking', 'dark'),
+};
+export const WithdrawalExecuted: Story = {
+  name: '탈퇴 요청 철회 · 이미 실행함',
+  args: takingBack('executed'),
+};
+export const WithdrawalCancelFailed: Story = {
+  name: '탈퇴 요청 철회 · 하지 못함',
+  args: takingBack('failed'),
+};
+export const WithdrawalTakenBack: Story = {
+  name: '철회한 탈퇴 요청',
+  args: {
+    ...takingBack('idle'),
+    cancel: undefined,
+    inquiry: {
+      status: 'ready',
+      value: {
+        ...askedWithdrawal,
+        status: 'CLOSED',
+        messages: [
+          ...askedWithdrawal.messages,
+          { id: 'm3', sender: 'USER', at: '12월 13일 오전 11:20', body: '탈퇴 요청을 철회합니다.' },
+        ],
+      },
+    },
+  },
+};
 export const Replying: Story = { name: '추가 문의 보내는 중', args: { reply: 'pending' } };
 export const ReplyFailed: Story = { name: '추가 문의 못 보냄', args: { reply: 'failed' } };
 export const ReplyLimited: Story = {
   name: '추가 문의 한도',
-  args: { reply: 'failed', replyLimitedUntil: '12월 13일 오후 3:20' },
+  args: { reply: 'failed', replyLimit: { until: '12월 13일 오후 3:20', held: true } },
 };
 export const Mailed: Story = {
   name: '답변을 메일로도 받기 · 켜짐',

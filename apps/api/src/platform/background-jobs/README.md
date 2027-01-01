@@ -23,6 +23,10 @@ metric이다.
 - `drainBackgroundJob(work, timeoutMs)`: 종료 hook이 실행 중인 예약 작업을 `timeoutMs`까지 기다린다. 작업이 성공하든
   실패하든 상한 안에 끝나면 `true`, 상한이 먼저 오면 `false`이고 작업 자체는 취소하지 않는다. 두 정리 sweep(각 20초),
   table 통계 읽기(5초), 인증 메일 dispatcher(6초)가 쓴다.
+- `retryDelayMs(attempts, { baseMs, maxMs, maxDoublings? })`: 실패한 발송을 다시 시도할 때까지의 간격. 두 배씩 늘고 상한에서 멈춘다. 실시간 발송 둘과 알림
+  메일 dispatcher가 쓴다. 값은 부르는 owner가 정한다.
+- `runWithTimeLimit(operation, { timeoutMs, onTimeout })`: 발송 하나를 한도까지만 기다린다. 한도가 지나면 `onTimeout`의 오류로 끝내고 넘겨준 신호를 끊는다.
+  메일 dispatcher 둘이 쓴다. 다시 보낼 길이 없는 메일(비밀번호 변경 알림, 개정 안내)은 신호를 받지 않아 기다림만 끝난다.
 
 ## 작업 잠금
 

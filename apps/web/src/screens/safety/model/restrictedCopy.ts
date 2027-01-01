@@ -1,3 +1,5 @@
+import { REGISTRATION_BLOCK_MAX_YEARS } from '@repo/safety-contract';
+import { APPEAL_DUE_DAYS, PRIVACY_REQUEST_DUE_DAYS } from '@repo/shared/support';
 import { loadCopy } from '../../ui/model/loadCopy';
 import { serviceInquiryAddress } from '../../ui/model/serviceNotices';
 import { withdrawalNotices } from '../../ui/model/withdrawalNotices';
@@ -27,7 +29,7 @@ export const restrictedCopy = {
   // Where the appeal written stands; the row itself is appealCopy's (safetyCopy.ts).
   appeal: {
     once: appealCopy.once,
-    reviewing: '7일 안에 결과를 알려 드립니다.',
+    reviewing: `${APPEAL_DUE_DAYS}일 안에 결과를 알려 드립니다.`,
     asked: '운영팀이 추가 확인을 요청했습니다. 이의 신청에서 답변해 주세요.',
     reviewed: '검토를 마쳤습니다. 결과는 이의 신청에서 확인해 주세요.',
     reviewingBadge: '검토 중',
@@ -67,24 +69,21 @@ export const withdrawalCopy = {
     rejoin: withdrawalNotices.rejoinName,
   },
   facts: {
-    review:
-      '운영팀이 확인하고 10일 안에 처리합니다. 바로 처리할 수 없으면 처리 예정일을 알려 드립니다.',
+    review: `운영팀이 확인하고 ${PRIVACY_REQUEST_DUE_DAYS}일 안에 처리합니다. 바로 처리할 수 없으면 처리 예정일을 알려 드립니다.`,
     identity: withdrawalNotices.identity,
     chats: withdrawalNotices.chats,
     records: '처리방침이 정한 기간 동안 따로 보관합니다.',
-    signUpAgain: '제한 기간(탈퇴 후 최대 3년) 동안 같은 학교 이메일로 가입할 수 없습니다.',
+    signUpAgain: `제한 기간(탈퇴 후 최대 ${REGISTRATION_BLOCK_MAX_YEARS}년) 동안 같은 학교 이메일로 가입할 수 없습니다.`,
     rejoin: withdrawalNotices.rejoin,
   },
   agree: withdrawalNotices.agree,
   // Why the button is off, told to a screen reader alone.
   agreeReason: '위 내용을 확인하고 체크하면 보낼 수 있어요.',
+  passwordLabel: '비밀번호',
+  passwordEmpty: '비밀번호를 입력해 주세요.',
+  wrongPassword: '비밀번호가 일치하지 않아요.',
   submit: '탈퇴 요청 보내기',
   submitting: '보내는 중',
-  // What the request says in the inquiry it makes; the operators and the member both read it there.
-  inquiry: {
-    subject: '탈퇴 요청',
-    body: '계정 탈퇴를 요청합니다. 탈퇴 전 안내를 모두 확인했습니다.',
-  },
   failed: {
     title: '탈퇴 요청을 보내지 못했어요',
     detail: '잠시 후 다시 보내 주세요.',

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { Route } from 'next';
+import { CONTENT_MEASURE_APPEAL_DAYS } from '@repo/safety-util';
 import type {
   BackofficeReportDecisionRequest,
   BackofficeReportDetailResponse,
@@ -174,7 +175,8 @@ export function ReportDecisionForm({
               <span>
                 신고된 글도 가리기
                 <span className="block text-caption text-fg-muted">
-                  다른 회원에게 보이지 않게 합니다. 30일 안에 되돌리지 않으면 지웁니다.
+                  다른 회원에게 보이지 않게 합니다. {CONTENT_MEASURE_APPEAL_DAYS}일 안에 되돌리지
+                  않으면 지웁니다.
                 </span>
               </span>
             </label>

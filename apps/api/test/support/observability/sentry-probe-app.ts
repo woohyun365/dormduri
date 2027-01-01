@@ -1,15 +1,29 @@
 // A small API that the Sentry recording spec runs in its own process, loaded like the production image:
 // `node --import instrument sentry-probe-app`. It listens on a random port and takes commands over IPC.
-import { Controller, Get, Module, Param, Post } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
+import {
+  Body,
+  Controller,
+  Get,
+  Module,
+  Param,
+  Post,
+  Query,
+  type MiddlewareConsumer,
+  type NestModule,
+} from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@repo/database/client';
 import type { AddressInfo } from 'node:net';
 import { ApiExceptionFilter } from '#platform/http/api-exception.filter.js';
 import { createHttpAdapter } from '#platform/http/http-adapter.js';
 import { AppLoggerService } from '#platform/observability/logging/app-logger.service.js';
+import { RequestContextMiddleware } from '#platform/observability/logging/request-context.middleware.js';
+import { RequestContextService } from '#platform/observability/logging/request-context.service.js';
+import { RequestLoggingInterceptor } from '#platform/observability/logging/request-logging.interceptor.js';
 import { RequestRouteTemplateGuard } from '#platform/observability/logging/request-route-template.guard.js';
 import { HttpMetricsService } from '#platform/observability/metrics/http-metrics.service.js';
+import observabilityConfig from '#platform/observability/observability.config.js';
 
 // `sentry-cli sourcemap inject` puts a line like this at the top of every built file.
 (globalThis as { _sentryDebugIds?: Record<string, string> })._sentryDebugIds = {
@@ -35,6 +49,13 @@ class ProbeController {
     const password = `secret-local-${memberId}`;
     throw new TypeError(`member@example.com ${password}`);
   }
+
+  /** Reads a password as the withdrawal request does; the failure quotes it, as a careless error would. */
+  @Post('withdrawals')
+  withdrawal(@Body() { password }: { password: string }, @Query('fails') fails?: string) {
+    if (fails) throw new TypeError(`cannot check ${password}`);
+    return { ok: password.length > 0 };
+  }
 }
 
 @Controller('health')
@@ -45,16 +66,30 @@ class HealthController {
   }
 }
 
+// With PROBE_REQUEST_LOGS the app writes the request logs of the API to stdout, wired as in ObservabilityModule.
+const writesRequestLogs = process.env.PROBE_REQUEST_LOGS === '1';
+
 @Module({
   controllers: [ProbeController, HealthController],
   providers: [
-    { provide: AppLoggerService, useValue: { write: () => undefined } },
+    ...(writesRequestLogs
+      ? [
+          { provide: observabilityConfig.KEY, useFactory: observabilityConfig },
+          RequestContextService,
+          AppLoggerService,
+          { provide: APP_INTERCEPTOR, useClass: RequestLoggingInterceptor },
+        ]
+      : [{ provide: AppLoggerService, useValue: { write: () => undefined } }]),
     { provide: HttpMetricsService, useValue: { recordException: () => undefined } },
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
     { provide: APP_GUARD, useClass: RequestRouteTemplateGuard },
   ],
 })
-class ProbeModule {}
+class ProbeModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    if (writesRequestLogs) consumer.apply(RequestContextMiddleware).forRoutes('*');
+  }
+}
 
 const COMMANDS: Record<string, () => void> = {
   flush: () =>
