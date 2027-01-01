@@ -1,8 +1,8 @@
 import type { AccountRefusal, AccountResult } from '@/auth/api';
 
 /**
- * Deletes as many rows as were picked, `most` in a call and a call at a time. It stops at the first that fails: `removed` is what was deleted
- * until then, and `refusal` what the service answered, if it did.
+ * Deletes as many rows as were picked, `most` in a call and a call at a time. It stops at the first that fails: `removed` is
+ * what was deleted until then, and `refusal` what the service answered, if it did.
  */
 export async function removeInParts(
   ids: readonly string[],

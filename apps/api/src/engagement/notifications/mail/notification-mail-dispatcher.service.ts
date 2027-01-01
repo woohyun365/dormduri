@@ -72,11 +72,12 @@ export type NotificationMailDispatchResult = Record<NotificationMailOutcome, num
 };
 
 /**
- * Sends the mail copies of notifications (docs/policies/notification-inbox.md NI-R17). The outbox row names the
- * notification only: the address, whether the appeal it tells of is one on a suspension or a ban and whether the restriction
- * it tells of still holds are read right before each send, and the row is deleted once nothing is left to send. The inbox already has the
- * notification, so a mail that keeps failing is dropped. Delivery is at least once: a send that timed out after the
- * provider took it, or a process that ended before the delete, is sent again. Logs carry the row id, the outcome and the provider message id, never the address or the text.
+ * Sends the mail copies of notifications (docs/policies/notification-inbox.md NI-R17). The outbox row names the notification
+ * only: the address, whether the appeal it tells of is one on a suspension or a ban and whether the restriction it tells of
+ * still holds are read right before each send, and the row is deleted once nothing is left to send. The inbox already has
+ * the notification, so a mail that keeps failing is dropped. Delivery is at least once: a send that timed out after the
+ * provider took it, or a process that ended before the delete, is sent again. Logs carry the row id, the outcome and the
+ * provider message id, never the address or the text.
  */
 @Injectable()
 export class NotificationMailDispatcherService implements OnApplicationBootstrap, OnModuleDestroy {

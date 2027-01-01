@@ -389,7 +389,10 @@ export class SupportTicketRepository {
     return count;
   }
 
-  /** Keeps what a page of an earlier version chose of mailed replies on the member's own ticket, in any status. Null when it is not theirs. */
+  /**
+   * Keeps what a page of an earlier version chose of mailed replies on the member's own ticket, in any status. Null when it
+   * is not theirs.
+   */
   async setOwnedEmailReplies(input: {
     ticketId: string;
     requesterUserId: string;

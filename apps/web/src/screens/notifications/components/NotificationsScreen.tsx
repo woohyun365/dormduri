@@ -43,7 +43,8 @@ export type InboxAnnouncement = { readonly id: string; readonly text: string };
 // OUX-Q23). The unread tab is a list of its own that the service filters, read when it is opened, and its number is the
 // service's count (the bar's number). A row opens the page of what it is about, or only marks itself read while that page
 // does not exist, and says under itself when the mark failed. The tabs come with the rows: an inbox without a notification
-// has none. The member picks rows of the open tab to delete them, unread ones too (Owner 2027-01-01). A notification that comes while the inbox is open is read out and never takes the focus.
+// has none. The member picks rows of the open tab to delete them, unread ones too (Owner 2027-01-01). A notification that
+// comes while the inbox is open is read out and never takes the focus.
 export function NotificationsScreen({
   all,
   unread,

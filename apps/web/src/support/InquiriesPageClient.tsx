@@ -37,12 +37,12 @@ const unfailed = (at: MoreRead) => (at === 'failed' ? 'idle' : at);
 
 /**
  * The controller of the member's inquiries (/support/inquiries) and of the page around an open one (`openId`, its controller
- * InquiryDetailPageClient in `children`): the open ones and the closed ones, twenty of each at a time and the next ones under
- * them. It stays while the member goes from
- * one inquiry to another, so the list is read once and kept as the service has it: again when a notification names an inquiry,
- * when some may have been missed, after a follow-up, and when the member comes back to the list. A window that shows only the
- * open inquiry does not read it, nor does a suspended or banned member's page, which has no list beside an inquiry. Closed ones
- * the member picks leave the list, and an open inquiry that left it is closed with it.
+ * InquiryDetailPageClient in `children`): the open ones and the closed ones, twenty of each at a time and the next ones
+ * under them. It stays while the member goes from one inquiry to another, so the list is read once and kept as the service
+ * has it: again when a notification names an inquiry, when some may have been missed, after a follow-up, and when the member
+ * comes back to the list. A window that shows only the open inquiry does not read it, nor does a suspended or banned
+ * member's page, which has no list beside an inquiry. Closed ones the member picks leave the list, and an open inquiry that
+ * left it is closed with it.
  */
 export default function InquiriesPageClient({
   openId,

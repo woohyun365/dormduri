@@ -6,7 +6,8 @@ import { supportCategoryLabels, supportCopy, supportStatusLabels } from '../mode
 import { inquiryTone, type InquiryRow } from '../model/supportRows';
 
 // The member's inquiries as rows that open them, beside the open one from lg with its row marked. There the state opens the
-// line under the subject. The closed ones stand under a name that says so, without a state. A long subject shows its first two lines; the inquiry itself shows all of it.
+// line under the subject. The closed ones stand under a name that says so, without a state. A long subject shows its first
+// two lines; the inquiry itself shows all of it.
 export function InquiryRows({
   rows,
   label,

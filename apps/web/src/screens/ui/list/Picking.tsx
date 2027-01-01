@@ -87,7 +87,10 @@ export function PickButtons({ picked, all, onStart, onCancel, onPickAll }: Picki
   );
 }
 
-/** The button that deletes what is picked: under the thumb on a phone, and held at the end of its list from md, unless the screen is too short to spare the room (BottomAction). */
+/**
+ * The button that deletes what is picked: under the thumb on a phone, and held at the end of its list from md, unless the
+ * screen is too short to spare the room (BottomAction).
+ */
 export function PickedAction({
   picking: { picked, state, onAsk },
   unit,

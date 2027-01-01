@@ -28,12 +28,12 @@ export type MoreRead = 'idle' | 'pending' | 'failed';
 const newInquiry = serviceRoute(servicePaths.newInquiry);
 
 // The member's inquiries (/support/inquiries): the open ones with their state, and under them the closed ones, which the
-// member can pick and delete from the list (Owner 2027-01-01). Each group is newest first, twenty at a time and more under it
-// (the list contract's cursor), and has no name while it has no rows. A row opens the inquiry (/support/inquiries/[id]), from lg beside the list, which stays
-// as it is while one after another is opened (Owner 2027-01-01). The first row a next page brought takes the focus, as
-// the button goes away with the last page. On a phone the way to write one stands under the thumb, and the button that
-// deletes takes its place while rows are picked; from md it is on the
-// help center's home, a menu away (Owner 2026-12-28).
+// member can pick and delete from the list (Owner 2027-01-01). Each group is newest first, twenty at a time and more under
+// it (the list contract's cursor), and has no name while it has no rows. A row opens the inquiry (/support/inquiries/[id]),
+// from lg beside the list, which stays as it is while one after another is opened (Owner 2027-01-01). The first row a next
+// page brought takes the focus, as the button goes away with the last page. On a phone the way to write one stands under the
+// thumb, and the button that deletes takes its place while rows are picked; from md it is on the help center's home, a menu
+// away (Owner 2026-12-28).
 export function InquiriesScreen({
   inquiries,
   openId,
