@@ -26,6 +26,8 @@ const WITH_SESSION =
 /** API가 session 없는 요청 하나를 세는 한도 key의 수. 로그인은 공통·60초·600초 셋이다. 화면과 법적 문서에는 한도가 없다. */
 const throttlersOf = (path = '') =>
   path === '/api/auth/login' ? 3 : Number(/^\/api\/(?!legal\/)/u.test(path));
+/** 요청 기록에서 방문 신호의 이름. */
+const ENTRY_SIGNAL = 'entry-signal';
 /** 기준 3의 쓰기 작업과 그 API route, 같은 route로 가는 k6 작업. */
 const LOGIN = {
   route: '/auth/login',
@@ -499,6 +501,14 @@ export function measureStage({
         ? ready.filter(({ outcome }) => outcome !== 'ok').length / ready.length
         : 0,
       rejectedLoginRatio: logins ? (logins.outcomes.rejected ?? 0) / logins.count : 0,
+      // Web이 200으로 답해 요청 기록에는 보이지 않으므로 API가 센 값으로 본다. 세다가 실패한 것은 부하의 결과라 무효로 보지 않는다.
+      entrySignalsLeftOut: operations[ENTRY_SIGNAL]
+        ? increase(
+            samples,
+            'api_entry_signal_total',
+            ({ outcome }) => outcome !== 'counted' && outcome !== 'failed',
+          )
+        : 0,
     },
     memory: {
       rssPeakBytes: peak(gauge('process_resident_memory_bytes')),

@@ -11,6 +11,7 @@ import {
   record,
   recordLoginWait,
   run,
+  sendEntrySignal,
 } from './client.js';
 import { journey, spreadStart } from './journey.js';
 
@@ -103,8 +104,10 @@ export function shared() {
       recordLoginWait(Date.now() - startedAt);
       return record('shared-signed-in', blocked ? 'blocked' : 'ok');
     }
-    if (result.outcome === 'ok') opened = true;
-    else {
+    if (result.outcome === 'ok') {
+      opened = true;
+      sendEntrySignal('visited');
+    } else {
       blocked = true;
       sleep(Math.min(run.seconds - 10 - elapsed(startedAt), retryAfter(result) || 5));
     }

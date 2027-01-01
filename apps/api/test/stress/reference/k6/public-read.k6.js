@@ -2,7 +2,7 @@
 import exec from 'k6/execution';
 
 import { PUBLIC_READ_STEPS } from '../stages.js';
-import { commonOptions, get, run, setPhase } from './client.js';
+import { commonOptions, get, run, sendEntrySignal, setPhase } from './client.js';
 import { journey, spreadStart } from './journey.js';
 import { member } from './members.js';
 import { PUBLIC_PAGES, readsWhileBusy } from './public-reads.js';
@@ -56,7 +56,9 @@ export const options = {
 
 export function pages() {
   setPhase(exec.scenario.name.replace('pages_', ''));
-  get(PUBLIC_PAGES[exec.scenario.iterationInTest % PUBLIC_PAGES.length], 'public-page');
+  const page = PUBLIC_PAGES[exec.scenario.iterationInTest % PUBLIC_PAGES.length];
+  get(page, 'public-page');
+  sendEntrySignal('visited', page === '/' ? 'LANDING' : 'LEGAL');
 }
 export function traffic() {
   spreadStart(journeyUsers);

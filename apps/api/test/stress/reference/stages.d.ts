@@ -88,3 +88,7 @@ export function worstAddressRequests(
     number
   >
 >;
+export const JOURNEY_SIGNALS: readonly string[];
+export function worstEntrySignals(
+  stage: Pick<Stage, 'script' | 'profile' | 'users' | 'journeyUsers'>,
+): number;

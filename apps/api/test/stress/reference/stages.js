@@ -60,6 +60,9 @@ export const joinSeconds = (stage) =>
 /** 회원이 쓰는 계정. 정상 로그인 몫(0~799)의 끝에서부터다. */
 export const memberAccount = (index) => FAILURE_FROM - 1 - index;
 
+/** 가입하는 사람의 browser가 차례로 보내는 방문 신호: 첫 화면을 연 때, 가입 화면을 연 때, 학교 이메일을 확인한 때. */
+export const JOURNEY_SIGNALS = Object.freeze(['visited', 'signup_opened', 'school_email_verified']);
+
 const journey = (users, minutes, more = {}) => ({
   script: 'journey',
   users,
@@ -301,4 +304,19 @@ export function worstAddressRequests({ users, members = 0 }) {
     loginShort: logins(ADDRESS_LIMITS.loginShort.seconds),
     loginLong: logins(ADDRESS_LIMITS.loginLong.seconds),
   };
+}
+
+/**
+ * 주소 하나가 60초에 보낼 수 있는 가장 많은 방문 신호. 가입하는 사람은 한 반복에 셋이고, 공개 화면 읽기와 한 주소를 함께 쓰는 로그인은
+ * 화면을 연 사람마다 하나다.
+ */
+export function worstEntrySignals({ script, profile, users, journeyUsers = 0 }) {
+  if (profile === 'shared') return users;
+  const signingUp = script === 'journey' || profile === 'limits' ? users : journeyUsers;
+  const iterations = Math.floor(60 / JOURNEY_SECONDS) + 1;
+  const pages = profile === 'steps' ? Math.max(...PUBLIC_READ_STEPS) * 60 : 0;
+  return (
+    Math.ceil(signingUp / LOAD_ADDRESS_COUNT) * iterations * JOURNEY_SIGNALS.length +
+    Math.ceil(pages / LOAD_ADDRESS_COUNT)
+  );
 }

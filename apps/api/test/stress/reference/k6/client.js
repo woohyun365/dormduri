@@ -77,6 +77,8 @@ function outcomeOf(response) {
   if (response.status === 429) return 'limited';
   if (response.status >= 500) return 'error';
   if (response.status >= 400 || body?.success === false) return 'rejected';
+  // 방문 신호를 세지 못해도 Web은 200으로 답한다.
+  if (body?.settled === false) return 'error';
   return 'ok';
 }
 
@@ -219,6 +221,19 @@ export function signUp(person, operation, legalOperation = operation) {
 export const logIn = ({ email, password }, operation, headers) =>
   post('/api/auth/login', operation, { email, password, rememberMe: false }, headers);
 export const wrongPassword = (person) => ({ ...person, password: `${person.password}x` });
+
+/**
+ * 화면을 연 browser가 보내는 방문 신호 하나. 어디서 왔는지 모르는 방문으로 보내, 모두 같은 합계 행을 고친다. 반복마다 cookie가 비므로
+ * 반복 하나가 새 방문자다.
+ */
+export const sendEntrySignal = (action, entryPage = 'LOGIN') =>
+  post('/api/entry', 'entry-signal', {
+    action,
+    entryPage,
+    channel: 'UNKNOWN',
+    linkId: null,
+    reopened: false,
+  });
 
 /** access cookie만 버린다. 다음 session/resolve가 renewal cookie로 session을 갱신한다. */
 export const dropAccessCookie = () => http.cookieJar().delete(ORIGIN, ACCESS_COOKIE);
