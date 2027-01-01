@@ -42,7 +42,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 
 1. AWS document `dormduri-web-deploy`가 `main`의 `infra/user-host/ssm/dormduri-web-deploy.json`과 같다. 다르면 deploy job의
    해시 대조가 멈춘다. 고칠 때는 그 파일 내용으로 새 버전을 만들고 기본 버전으로 둔다(Systems Manager > Documents). 배포 입력
-   PR이 `deploy.sh`·`lib.sh`나 `compose.yml`을 바꾸면 그 PR이 생성본도 바꾸므로, 그 PR의 실행을 승인하기 전에 document를 먼저 갱신한다.
+   PR이 `deploy.sh`·`rollout.sh`·`lib.sh`나 `compose.yml`을 바꾸면 그 PR이 생성본도 바꾸므로, 그 PR의 실행을 승인하기 전에 document를 먼저 갱신한다.
 2. Deploy role 권한이 [`infra/aws/iam/deploy-role.permissions.json`](../../aws/iam/deploy-role.permissions.json)과 같다(provenance
    검증과 SBOM 확인이 두 repository의 manifest를 읽는다). Publish role도 그 template과 같다.
 3. GitHub: environment `production`(required reviewer Owner, deployment branch `main`만), environment secret
@@ -68,7 +68,8 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 4. SendCommand는 command 단위 상태만 기다린다(node별 결과는 조회하지 않는다). Host가 health와 내부 smoke(`deploy.sh`의
    `smoke_serving`. 경로와 기대 응답은 [경로와 응답](../../user-host/README.md#경로와-응답) 원본 표와 대조된다)를 통과하면
    Success다. 새 쌍을 올리는 `deploy`는 `/privacy`·`/terms`가 API 게시본 표지를 내야 통과한다(마지막 성공본·불러올 수
-   없음이면 직전 쌍으로 되돌림, [Legal 단계 배포](./legal-stage-deploy.md)).
+   없음이면 직전 쌍으로 되돌림, [Legal 단계 배포](./legal-stage-deploy.md)). Host가 container를 바꾸는 차례는 아래
+   [Web을 바꾸는 순서](#web을-바꾸는-순서)다.
 5. 밖에서 같은 경로표로 외부 smoke(`infra/user-host/scripts/external-smoke.mjs`)를 돌린다. 인증서도 검증한다. `deploy`면 이어서 점검 계정으로
    로그인 흐름과 운영 화면, 실시간 연결을 본다([운영 화면 점검](./components/auth/synthetic-accounts.md#운영-화면-점검)).
 6. 성공하면 tag·record job이 deploy image tag와 Release를 남긴다. Release의 `components`는 `미판정`으로 시작한다. Operator가
@@ -80,6 +81,49 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
    붙인 것이고 workflow 안에서 같은 scanner를 거친다(API로 내려받을 수 없다). 실패한 실행의 stop condition 요약은 run 화면에서
    본다. Run log는 7일 뒤 지워지므로 그 안에 한다. 내려받은
    파일은 `.artifacts/` 아래에 두고 Git에 넣지 않으며, 검사 결과(exit와 건수)만 단계 이슈 댓글에 적는다.
+
+## Web을 바꾸는 순서
+
+`deploy`와 `rollback`은 새 Web을 지금 Web 옆에 띄워 확인한 뒤 ingress가 보낼 곳만 바꾼다(`order=rolling`). SSM 출력에 순서를 적은
+`ROLLOUT order=… orderReason=…` 줄과 단계마다 `ROLLOUT step=<이름> ok|failed` 줄이 나온다. 실패하면 지금 Web이 그대로 돈다.
+
+| 차례 | `step`                     | 하는 일                                                                                                                                                                              |
+| ---- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | `pin-current`              | ingress가 보낼 곳을 지금 Web container 이름으로 고정하고 확인 listener의 답으로 확인한다                                                                                             |
+| 2    | `start`                    | 새 Web container를 둘째 고정 주소로 옆에 띄우고 healthy를 기다린다                                                                                                                   |
+| 3    | `direct-smoke`             | ingress container에서 새 Web으로 직접 `/`·`/privacy`·`/terms`를 본다. `deploy`는 문서 출처 표지까지 본다                                                                             |
+| 4    | `switch`                   | 보낼 곳을 새 Web 이름으로 바꾼다. ingress image의 내용이 떠 있는 것과 같으면 reload만 하고, 다르면 ingress container를 바꾼다                                                        |
+| 5    | `host-smoke`               | host 안 smoke를 본다. 통과하면 `current`를 바꾼다                                                                                                                                    |
+| 6    | `retire-old`               | 35초 뒤 옛 Web을 멈추고 지운다. 실패해도 배포는 성공이고 다음 배포가 지운다                                                                                                          |
+| 실패 | `switch-back`·`remove-new` | 4·5가 실패하면 보낼 곳과 ingress를 지금 쌍으로 되돌린다. 2~5가 실패하고 지금 Web이 요청을 받으면 새 Web을 지운다. 되돌아간 것을 확인하지 못하면 아래 옛 순서로 지금 쌍을 다시 띄운다 |
+
+- Ingress 내용이 같은 배포는 요청도 실시간 연결도 끊지 않는다. Image digest는 build마다 달라지므로 document가 image 설정과 파일 내용을 견준다.
+  `RESULT` 줄과 기록의 ingress digest는 보낸 값이고, 떠 있는 container는 내용이 같은 앞 digest일 수 있다.
+- Ingress 내용이 바뀐 배포는 ingress container를 바꾸는 동안만 끊긴다(로컬 측정 0.2초 안팎). 열린 실시간 연결은 이때 한 번 끊기고
+  브라우저가 스스로 다시 붙는다([실시간 연결](../../../apps/web/src/realtime/README.md)).
+- 그 배포가 `switch`부터 실패하면 ingress를 앞 것으로 한 번 더 바꾸므로 0.3초 안팎씩 두 번 끊기고, 그 사이(로컬 측정 7~18초) 확인에 실패한 새
+  Web이 답한다. 새 ingress container가 아예 뜨지 않으면 되돌릴 때까지 이어서 끊긴다(로컬 측정 4초, 기다리는 상한은 60초다). `start`나
+  `direct-smoke`에서 실패한 배포는 끊기지 않는다.
+- 2~6 동안 Web이 둘 떠 있어 memory를 Web 하나 몫(상한 320MiB)까지 더 쓰고, 배포가 35초쯤 길다.
+
+아래에 하나라도 걸리면 Web과 ingress를 함께 다시 만드는 옛 순서로 간다(`order=stop-first`). 그동안(로컬 측정 2초 안팎) 공개 주소가 끊긴다.
+
+| `orderReason`               | 뜻                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `no-recorded-web`           | 기록(`current`)의 Web이 떠 있지 않음(첫 배포, `maintenance` 뒤)              |
+| `maintenance`               | 점검 flag가 남은 채 Web이 떠 있음(점검 mode에 들어가다 끊긴 host)            |
+| `current-not-healthy`       | 지금 Web이 healthy가 아님                                                    |
+| `ingress-without-route`     | 떠 있는 ingress가 보낼 곳 파일을 읽지 않는 옛 판(이 순서를 처음 올리는 배포) |
+| `new-ingress-without-route` | 띄울 ingress가 그 파일을 읽지 않는 옛 판(이 순서가 없던 쌍으로 되돌릴 때)    |
+| `low-memory`                | host의 `MemAvailable`이 512MiB보다 적음                                      |
+| `containers-unknown`        | Web container 상태를 읽지 못함                                               |
+
+배포가 중간에 끊겨 Web이 둘 남으면 다음 `deploy`나 `rollback`이 보낼 곳을 기록의 Web으로 고정한 뒤 나머지를 지운다. 복구는 원하는 쌍을 다시
+보내는 것이다.
+
+이 순서를 담은 document로 처음 배포할 때는 떠 있는 ingress가 아직 옛 판이라 `order=stop-first orderReason=ingress-without-route`가 맞고,
+그다음 배포부터 `order=rolling`이다. 앞 판 document로 되돌려 배포하려면 Web container가 하나이고
+`/opt/dormduri/mode/web-upstream.conf`가 없는지 먼저 본다(둘이면 지금 판으로 지금 쌍을 `deploy`해 정리한다).
 
 ## 대기 실행
 
@@ -115,7 +159,7 @@ Host는 `rollback` 입력이 host의 직전 쌍과 같을 때만 받는다. 기�
 
 - 멈춘 실행은 run 요약의 "Web CD stopped" 절에 단계별 결과를 남긴다. 단계 기록(Release)은 만들지 않는다. Run 요약은 7일 뒤
   지워지므로 host가 바뀐 실행(자동 되돌림·점검 mode 포함)은 그 절과 host `RESULT=` 줄을 7일 안에 단계 이슈 댓글로 옮긴다.
-- Host command가 Success가 아니면 host가 스스로 직전 쌍으로 되돌렸거나(첫 배포는 점검 mode) 입력을 거부했다. 결과는
+- Host command가 Success가 아니면 지금 쌍이 그대로 돌거나 host가 스스로 직전 쌍으로 되돌렸거나(첫 배포는 점검 mode) 입력을 거부했다. 결과는
   Systems Manager > Run Command > Command history의 그 command 출력 `RESULT=` 줄이다(exit 2 입력 거부, exit 75 다른 실행이
   host lock을 잡음, 그 밖은 자동 복귀 결과). Host log는 Session Manager로 root 전용 log를 본다.
 - 외부 smoke가 실패하면 deploy job이 기록의 직전 쌍으로 `rollback`을 보낸다. 직전 쌍이 없거나 host가 그 rollback을 받지

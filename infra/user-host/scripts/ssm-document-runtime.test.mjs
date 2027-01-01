@@ -16,9 +16,11 @@ import {
   judgeHostToolsOutput,
   judgeSesCredentialsOutput,
   judgeSyntheticAccountOutput,
+  judgeWebRolloutOutput,
   parseCaseLines,
   SES_CREDENTIALS_CASES,
   SYNTHETIC_ACCOUNT_CASES,
+  WEB_ROLLOUT_CASES,
 } from './ssm-document-runtime.mjs';
 
 // The harness prints `case=<name> <key>=<value> ... out=<last RESULT line>`; a RESULT line from `say` starts with a UTC time.
@@ -348,5 +350,32 @@ test('the API rollout judgment fails closed on a gap, a lost old API, a skipped 
       (out) => out.replace(/^case=in-rollback-then-deploy.*$/mu, ''),
       /in-rollback-then-deploy: no/u,
     ],
+  ]);
+});
+
+test('the Web rollout judgment fails closed on a gap, a lost old Web, a replaced ingress or a skipped wait', () => {
+  assert.deepEqual(judgeWebRolloutOutput(passingOutput(WEB_ROLLOUT_CASES)), []);
+  assertCaught(judgeWebRolloutOutput, passingOutput(WEB_ROLLOUT_CASES), [
+    [
+      (out) => out.replace(/(case=rolling-deploy .*?)gap=no/u, '$1gap=both'),
+      /rolling-deploy: gap both != no/u,
+    ],
+    [
+      (out) => out.replace(/(case=start-fails .*?)kept=yes/u, '$1kept=no'),
+      /start-fails: kept no != yes/u,
+    ],
+    [
+      (out) => out.replace(/(case=same-ingress-rebuilt .*?)ingress=a/u, '$1ingress=b'),
+      /same-ingress-rebuilt: ingress b != a/u,
+    ],
+    [
+      (out) => out.replace(/(case=rolling-deploy .*?),wait,/u, '$1,'),
+      /rolling-deploy: events route:1,start:2,direct:2,route:2,stop:1,rm:1 != /u,
+    ],
+    [
+      (out) => out.replace(/(case=rolling-rollback .*?)order=rolling:none/u, '$1order=none'),
+      /rolling-rollback: order none != rolling:none/u,
+    ],
+    [(out) => out.replace(/^case=low-memory .*$/mu, ''), /low-memory: no result/u],
   ]);
 });

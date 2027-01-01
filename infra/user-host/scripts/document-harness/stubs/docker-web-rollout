@@ -1,0 +1,20 @@
+#!/bin/bash
+# web rollout harness의 가짜 docker. container와 ingress는 /work/web-containers.sh가 흉내 낸다.
+. /work/common.sh
+. /work/web-containers.sh
+echo "docker $*" >>/tmp/docker.log
+# 실제 docker login --password-stdin처럼 stdin을 다 읽는다.
+[ "$1" = login ] && cat >/dev/null
+docker_common "$@"
+docker_web_containers "$@"
+[ "$1" = compose ] || exit 0
+compose_args "$@"
+require_fragments
+case "${sub}:${services}" in
+  up:*) compose_up_web "$@" ;;
+  "stop:web") for number in $(numbers); do stop_web "${number}"; done ;;
+  "stop:web ingress")
+    for number in $(numbers); do stop_web "${number}"; done
+    rm -f /tmp/ingress
+    ;;
+esac

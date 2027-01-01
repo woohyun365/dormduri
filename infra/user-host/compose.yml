@@ -47,8 +47,9 @@ services:
     stop_grace_period: 15s
     networks:
       web-transit:
-        # ingress private listener가 이 주소 하나만 받는다(ingress/conf.d/dormduri.conf).
-        ipv4_address: 10.217.10.2
+        # ingress private listener가 Web 주소 둘만 받는다(ingress/conf.d/dormduri.conf). 배포 document가 새 Web을 옆에 띄울 때
+        # 지금 Web이 쓰지 않는 쪽을 넘긴다(ssm/rollout.sh). 비우면 첫째 주소다.
+        ipv4_address: ${WEB_TRANSIT_ADDRESS:-10.217.10.2}
     logging:
       driver: json-file
       options:
@@ -78,6 +79,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # nginx image의 종료 신호(SIGQUIT)는 새 연결을 받지 않은 채 열린 연결이 끝나기를 기다린다. 실시간 연결은 스스로 끝나지 않아 유예를 다
+    # 쓰고 그동안 공개 주소가 끊긴다. 바로 끝내고 새 ingress를 띄운다.
+    stop_signal: SIGTERM
     stop_grace_period: 15s
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/__ingress/health']
@@ -103,7 +107,7 @@ services:
 
 networks:
   # Web transit: web·ingress만 붙는다. 지금 production의 옛 `web` network(옛 형식 release가 쓰는 정의)는 다시 정의하지
-  # 않는다. subnet은 RDS가 있는 default VPC·Lightsail VPC·Docker 기본 주소 pool과 겹치지 않게 골랐고, 고정 주소(.2·.3)는
+  # 않는다. subnet은 RDS가 있는 default VPC·Lightsail VPC·Docker 기본 주소 pool과 겹치지 않게 골랐고, 고정 주소(.2·.3·.4)는
   # 동적 할당 범위(ip_range) 밖이다.
   web-transit:
     driver: bridge

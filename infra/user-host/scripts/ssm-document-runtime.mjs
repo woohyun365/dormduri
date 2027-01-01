@@ -5,6 +5,8 @@
 // - deploy path: `aws`·`docker`(web은 `curl`도)를 기록만 하는 가짜 명령으로 바꾸고 배포·자동 복귀·점검 mode·rollback
 //   입력 대조·옛 기록 채택(web), migrate 순서·rollout 전 실패·secret 설치 검사(API)를 실행해 exit code, RESULT 줄, host
 //   상태 파일을 판정한다. API document의 secret 설치기는 실제 python3로 돈다.
+// - web rollout: 가짜 docker에 Web container와 ingress가 읽어 둔 보낼 곳을 두고, 끊지 않는 전환·자리마다의 실패·옛 순서·끊긴 배포
+//   뒤의 차례와 요청을 받을 Web이 없던 때를 판정한다.
 // - synthetic account: 합성 계정 document의 입력 거부·host lock·API 기록 없음과 가짜 docker 위 one-off 결과(성공·거부·앱 입력
 //   거부·실패)를 실행하고 메일 주소·hash가 SSM 출력·host log에 나오지 않는지 본다.
 // - SES credentials: SES 발신 credential 갱신 document의 설치(credential 파일·디렉터리 mode, 갱신 script, unit, timer), 갱신·timer
@@ -305,6 +307,205 @@ export const DEPLOY_PATH_CASES = Object.freeze([
     missing: 'no',
     result: 'none',
   },
+]);
+
+// Web container를 바꾸는 순서(ssm/rollout.sh). events는 일어난 차례이고 글자의 뜻은 document-harness/web-rollout.sh 머리에 있다. 시작은
+// 묶음 2가 container 2로 도는 host다(previous는 묶음 1). kept는 옛 container가 멈추거나 다시 뜨지 않고 그대로인지, gap은 요청을 받을
+// healthy Web이 없거나 둘에 나뉜 때가 있었는지, files는 기록과 떠 있는 Web이 쓰는 조각이 모두 남았는지다.
+const webPrepared = (from, to) => `route:${from},start:${to},direct:${to}`;
+const webRetired = (number) => `wait,stop:${number},rm:${number}`;
+const webRolling = (from, to) => `${webPrepared(from, to)},route:${to},${webRetired(from)}`;
+// 끊지 않는 전환이 끝난 host: 새 Web 하나만 남고 보낼 곳 파일은 지워지며 요청을 받을 Web이 늘 하나다.
+const webRolledCase = (name, action, [current, previous], [from, to], extra = {}) => ({
+  name,
+  exit: 0,
+  result: `RESULT=succeeded action=${action}`,
+  current,
+  previous,
+  running: to,
+  exited: 'none',
+  served: to,
+  ingress: 'a',
+  file: 'none',
+  gap: 'no',
+  files: 'yes',
+  order: 'rolling:none',
+  events: webRolling(from, to),
+  ...extra,
+});
+// 실패했지만 옛 Web(container 2)이 그대로 요청을 받는다.
+const webKeptCase = (name, events, extra = {}) => ({
+  name,
+  exit: 1,
+  result: 'RESULT=failed action=deploy reason=rolled-back-to-current',
+  current: '2',
+  previous: '1',
+  running: '2',
+  exited: 'none',
+  served: '2',
+  ingress: 'a',
+  file: 'none',
+  kept: 'yes',
+  gap: 'no',
+  files: 'yes',
+  order: 'rolling:none',
+  events,
+  ...extra,
+});
+// 옛 순서: 지금 Web과 ingress를 함께 다시 만든다. container 번호는 1이고 요청이 끊긴다.
+const webStopFirstCase = (name, reason, [current, previous], events, extra = {}) => ({
+  name,
+  exit: 0,
+  result: 'RESULT=succeeded action=deploy',
+  current,
+  previous,
+  running: '1',
+  exited: 'none',
+  served: '1',
+  ingress: 'a',
+  file: 'none',
+  gap: 'yes',
+  files: 'yes',
+  order: `stop-first:${reason}`,
+  events,
+  ...extra,
+});
+const webMaintenanceCase = (name, [current, previous], events, extra = {}) => ({
+  name,
+  exit: 0,
+  result: 'RESULT=succeeded action=maintenance',
+  current,
+  previous,
+  running: 'none',
+  served: 'none',
+  ingress: 'a',
+  files: 'yes',
+  events,
+  ...extra,
+});
+const webReplaced = (number) => `replace:${number},start:1,ingress:web`;
+// 끊긴 배포: `[자리, 기록의 [current, previous], 정리 events, 정리 뒤 전환의 [옛, 새] 번호, 옛 순서가 여분을 지우는 events, 점검 mode events]`.
+const webInterruptedCases = [
+  ['before-switch', ['2', '1'], 'route:2,stop:3,rm:3', ['2', '3'], 'stop:3,rm:3', 'stop:2,stop:3'],
+  ['after-switch', ['2', '1'], 'route:2,stop:3,rm:3', ['2', '3'], 'stop:3,rm:3', 'stop:2,stop:3'],
+  ['after-record', ['3', '2'], 'route:3,stop:2,rm:2', ['3', '4'], 'stop:2,rm:2', 'stop:2,stop:3'],
+  ['old-stopped', ['3', '2'], 'route:3,rm:2', ['3', '4'], 'rm:2', 'stop:3'],
+].flatMap(([point, [current, previous], settled, [from, to], spare, stopped]) => {
+  const events = `${settled},${webRolling(from, to).replace(`route:${from},`, '')}`;
+  return [
+    webRolledCase(`${point}-then-deploy`, 'deploy', ['4', current], [from, to], { events }),
+    webRolledCase(`${point}-then-rollback`, 'rollback', [previous, 'none'], [from, to], {
+      events,
+    }),
+    webMaintenanceCase(`${point}-then-maintenance`, [current, previous], stopped),
+    webStopFirstCase(
+      `${point}-then-stop-first`,
+      'low-memory',
+      ['4', current],
+      `${spare},${webReplaced(from)}`,
+    ),
+  ];
+});
+export const WEB_ROLLOUT_CASES = Object.freeze([
+  webStopFirstCase('first-deploy', 'no-recorded-web', ['1', 'none'], 'start:1,ingress:web'),
+  webRolledCase('rolling-deploy', 'deploy', ['2', '1'], ['1', '2']),
+  // 내용이 같은 ingress는 digest가 달라도 떠 있는 것을 그대로 쓴다(ingress a 그대로, 새로 뜨지 않음).
+  webRolledCase('same-ingress-rebuilt', 'deploy', ['3', '2'], ['2', '3']),
+  // 내용이 바뀐 ingress만 다시 만들고, 새 ingress는 처음부터 새 Web 이름을 읽는다.
+  ...[
+    ['changed-ingress', 'deploy', ['4', '3'], ['3', '4'], 'c'],
+    ['rolling-rollback', 'rollback', ['3', 'none'], ['4', '5'], 'b'],
+  ].map(([name, action, records, [from, to], ingress]) =>
+    webRolledCase(name, action, records, [from, to], {
+      ingress,
+      events: `${webPrepared(from, to)},ingress:${to},route:${to},${webRetired(from)}`,
+    }),
+  ),
+  webRolledCase('same-pair-again', 'deploy', ['2', '1'], ['2', '3']),
+  webMaintenanceCase('maintenance', ['2', '1'], 'stop:3'),
+  webStopFirstCase('deploy-after-maintenance', 'no-recorded-web', ['3', '2'], webReplaced('3')),
+  // 점검 flag를 두고 Web을 내리지 못한 host: 옛 순서가 flag를 지우고 띄운다.
+  webStopFirstCase('deploy-under-maintenance-flag', 'maintenance', ['3', '2'], webReplaced('2')),
+  webStopFirstCase(
+    'rollback-under-maintenance-flag',
+    'maintenance',
+    ['1', 'none'],
+    webReplaced('2'),
+    { result: 'RESULT=succeeded action=rollback' },
+  ),
+  // 지금 Web 이름으로 고정하지 못하면 새 Web을 띄우지 않는다.
+  webKeptCase('pin-config-test-fails', 'none'),
+  webKeptCase('pin-confirm-fails', 'route:2'),
+  webKeptCase('switch-config-test-fails', `${webPrepared('2', '3')},route:2,stop:3,rm:3`),
+  webKeptCase('switch-confirm-fails', `${webPrepared('2', '3')},route:3,route:2,stop:3,rm:3`),
+  // 옛 Web으로 돌아간 것을 확인하지 못하면 옛 순서로 지금 기록을 다시 띄운다.
+  ...[
+    ['switch-back-config-test-fails', 'route:3'],
+    ['switch-back-confirm-fails', 'route:3,route:2'],
+  ].map(([name, routes]) =>
+    webKeptCase(name, `${webPrepared('2', '3')},${routes},stop:3,rm:3,${webReplaced('2')}`, {
+      running: '1',
+      served: '1',
+      kept: 'no',
+      gap: 'yes',
+    }),
+  ),
+  webKeptCase('start-fails', 'route:2,start:3,stop:3,rm:3'),
+  ...['direct-smoke-fails', 'legal-source-missing'].map((name) =>
+    webKeptCase(name, `route:2,start:3,${'direct:3,'.repeat(5)}stop:3,rm:3`),
+  ),
+  webKeptCase('host-smoke-fails', `${webPrepared('2', '3')},route:3,route:2,stop:3,rm:3`),
+  // 새 ingress가 뜨지 않으면 앞 ingress를 다시 띄운다. Web은 그대로다.
+  webKeptCase(
+    'new-ingress-fails',
+    `${webPrepared('2', '3')},ingress-failed,ingress:2,route:2,stop:3,rm:3`,
+    { gap: 'yes' },
+  ),
+  webKeptCase('rollback-start-fails', 'route:2,start:3,stop:3,rm:3', {
+    result: 'RESULT=failed action=rollback reason=rollback-failed-kept-current',
+  }),
+  webRolledCase('rollback-without-legal-source', 'rollback', ['1', 'none'], ['2', '3']),
+  // 옛 Web을 지우지 못한 배포는 성공이고(경고), 다음 배포가 지운다.
+  webRolledCase('old-web-left', 'deploy', ['3', '2'], ['2', '3'], {
+    exited: '2',
+    file: '3',
+    events: webRolling('2', '3').replace(',rm:2', ''),
+  }),
+  webRolledCase('deploy-after-old-web-left', 'deploy', ['4', '3'], ['3', '4'], {
+    events: webRolling('3', '4').replace('route:3,', 'route:3,rm:2,'),
+  }),
+  webStopFirstCase('current-not-healthy', 'current-not-healthy', ['3', '2'], webReplaced('2')),
+  webStopFirstCase('low-memory', 'low-memory', ['3', '2'], webReplaced('2')),
+  webStopFirstCase(
+    'stop-first-start-fails',
+    'low-memory',
+    ['3', '2'],
+    `replace:1,start:1,${webReplaced('1')}`,
+    { exit: 1, result: 'RESULT=failed action=deploy reason=rolled-back-to-current' },
+  ),
+  webStopFirstCase(
+    'stop-first-both-fail',
+    'low-memory',
+    ['3', '2'],
+    `replace:1,start:1,${webReplaced('1')},stop:1`,
+    {
+      exit: 1,
+      result: 'RESULT=failed action=deploy reason=entered-maintenance',
+      running: 'none',
+      exited: '1',
+      served: 'none',
+    },
+  ),
+  // 보낼 곳 파일을 읽지 않는 옛 ingress 판에서의 첫 전환과 그 판으로의 되돌리기.
+  webStopFirstCase('ingress-without-route', 'ingress-without-route', ['2', '1'], webReplaced('1')),
+  webStopFirstCase(
+    'new-ingress-without-route',
+    'new-ingress-without-route',
+    ['1', 'none'],
+    webReplaced('1'),
+    { ingress: '0', result: 'RESULT=succeeded action=rollback' },
+  ),
+  ...webInterruptedCases,
 ]);
 
 export const API_GUARD_CASES = Object.freeze([
@@ -1230,6 +1431,7 @@ export function judgeCases(output, cases) {
 
 export const judgeGuardOutput = (output) => judgeCases(output, DOCUMENT_GUARD_CASES);
 export const judgeDeployPathOutput = (output) => judgeCases(output, DEPLOY_PATH_CASES);
+export const judgeWebRolloutOutput = (output) => judgeCases(output, WEB_ROLLOUT_CASES);
 export const judgeApiGuardOutput = (output) => judgeCases(output, API_GUARD_CASES);
 export const judgeApiDeployPathOutput = (output) => judgeCases(output, API_DEPLOY_PATH_CASES);
 export const judgeApiRolloutOutput = (output) => judgeCases(output, API_ROLLOUT_CASES);
@@ -1332,6 +1534,10 @@ export function runDeployPathChecks({ repoRoot, image }) {
   return runHarness({ repoRoot, image, ...webHarness('web-deploy.sh', judgeDeployPathOutput) });
 }
 
+export function runWebRolloutChecks({ repoRoot, image }) {
+  return runHarness({ repoRoot, image, ...webHarness('web-rollout.sh', judgeWebRolloutOutput) });
+}
+
 export function runApiDocumentGuardChecks({ repoRoot, image }) {
   return runHarness({ repoRoot, image, ...apiHarness('api-guard.sh', judgeApiGuardOutput) });
 }
@@ -1381,6 +1587,7 @@ export function runAllDocumentChecks({ repoRoot, baseImage }) {
     return [
       ['user-host-document-guards', runDocumentGuardChecks],
       ['user-host-document-deploy-paths', runDeployPathChecks],
+      ['user-host-document-rollout', runWebRolloutChecks],
       ['user-host-api-document-guards', runApiDocumentGuardChecks],
       ['user-host-api-document-deploy-paths', runApiDeployPathChecks],
       ['user-host-api-document-rollout', runApiRolloutChecks],

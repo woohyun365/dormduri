@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'vitest';
 
 import { WEB_TRANSIT } from './compose-contract.mjs';
-import { API_ROUTE_INCLUDE } from './ingress-responses.mjs';
+import { API_ROUTE_INCLUDE, WEB_ROUTE_INCLUDE } from './ingress-responses.mjs';
 import {
   checkBurst,
   checkErrorLog,
@@ -737,7 +737,7 @@ test('the private listener accepts only the Web container and loopback and sends
     [...privateListener.matchAll(/^\s*(allow|deny) ([^;]+);/gmu)].map(
       (match) => `${match[1]} ${match[2]}`,
     ),
-    [`allow ${WEB_TRANSIT.web}`, 'allow 127.0.0.1', 'deny all'],
+    [`allow ${WEB_TRANSIT.web}`, `allow ${WEB_TRANSIT.webBeside}`, 'allow 127.0.0.1', 'deny all'],
   );
   // 대소문자를 구분하지 않는 regex라 `/INTERNAL/metrics`처럼 바꾼 경로도 닫힌다(API router는 대소문자를 구분하지 않는다).
   const internal = locations(privateListener).find(
@@ -943,4 +943,67 @@ test('a reload keeps the idle connections of the Web long enough, and the old AP
   assert.equal(limit, 30);
   assert.ok(kept > 4, `${kept}`);
   assert.ok(kept + limit <= wait, `${kept} + ${limit} > ${wait}`);
+});
+
+// The Web name follows the same rule as the API name above: the service name `web`, or the one name the Web deploy document
+// writes while two Web containers run.
+test('the Web name is the service name or the one the deploy wrote, and only the container itself can ask for it', () => {
+  const directives = (path) =>
+    read(path)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(directives('snippets/web-upstream.conf'), [
+    'set $web_name web;',
+    `include ${WEB_ROUTE_INCLUDE};`,
+    'set $web_upstream http://$web_name:3000;',
+  ]);
+  const files = [
+    'conf.d/dormduri.conf',
+    ...readdirSync(resolve(ingressRoot, 'snippets')).map((name) => `snippets/${name}`),
+  ];
+  assert.deepEqual(
+    files.filter((path) =>
+      directives(path).some((line) =>
+        /\bset \$web_(?:name|upstream)\b|\/run\/dormduri-mode\/web|http:\/\/web\b/u.test(line),
+      ),
+    ),
+    ['snippets/web-upstream.conf'],
+  );
+  assert.match(apex, /^\s*include \/etc\/nginx\/snippets\/web-upstream\.conf;$/mu);
+  const rollout = readFileSync(resolve(repoRoot, 'infra/user-host/ssm/rollout.sh'), 'utf8');
+  assert.match(rollout, /^web_route_file=\$\{mode_dir\}\/web-upstream\.conf$/mu);
+  assert.match(rollout, /printf 'set \$web_name %s;\\n' "\$1"/u);
+
+  const confirm = serverBlocks(conf).find((block) => /listen 127\.0\.0\.1:8083;/u.test(block));
+  assert.deepEqual(
+    [...confirm.matchAll(/^\s*listen ([^;]+);/gmu)].map((match) => match[1]),
+    ['127.0.0.1:8083'],
+  );
+  assert.deepEqual(
+    locations(confirm).map((location) => location.path),
+    ['/__ingress/web-upstream', '/'],
+  );
+  assert.match(
+    locations(confirm)[0].body,
+    /^\s*include \/etc\/nginx\/snippets\/web-upstream\.conf;\s*default_type text\/plain;\s*return 200 "web-upstream=\$web_name";\s*$/u,
+  );
+  assert.match(locations(confirm)[1].body, /^\s*return 404;\s*$/u);
+  assert.doesNotMatch(confirm, /proxy_pass|proxy-/u);
+});
+
+// After a reload the old worker serves the requests and sockets it has. Ending it before the old container stops would cut
+// what both deploys wait for; never ending it would leave one worker per deploy while a member keeps a page open.
+test('a worker that a reload replaced outlives both switches and still ends', () => {
+  const limit = /^worker_shutdown_timeout (\d+)([mh]);$/mu.exec(read('nginx.conf'));
+  assert.ok(limit, 'an old worker ends');
+  const seconds = Number(limit[1]) * (limit[2] === 'h' ? 3600 : 60);
+  for (const path of ['ssm/rollout.sh', 'api/ssm/rollout.sh']) {
+    const rollout = readFileSync(resolve(repoRoot, 'infra/user-host', path), 'utf8');
+    const wait = Math.max(
+      ...[...rollout.matchAll(/^ {2}sleep (\d+)$/gmu)].map((match) => Number(match[1])),
+    );
+    assert.ok(wait >= 30, path);
+    assert.ok(seconds >= 10 * wait, `${path}: ${seconds}s against ${wait}s`);
+  }
 });

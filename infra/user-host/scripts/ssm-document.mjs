@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // user host SSM Command document 다섯(schema 2.2)을 만든다: 배포 둘(D-AB11)과 Owner만 보내는 셋(합성 계정 one-off(auth e2e
 // verification D-AEV5), API secret 설치 도구, SES 발신 credential 갱신).
-// - `dormduri-web-deploy`: infra/user-host/ssm/deploy.sh + lib.sh + infra/user-host/compose.yml(web 묶음 조각)
+// - `dormduri-web-deploy`: infra/user-host/ssm/deploy.sh + lib.sh + rollout.sh(Web container 바꾸기) + infra/user-host/compose.yml(web 묶음
+//   조각)
 // - `dormduri-api-deploy`: infra/user-host/api/ssm/deploy-api.sh + rollout.sh(API container 바꾸기) + 같은 lib.sh +
 //   infra/user-host/api/compose.yml(API 묶음 조각). host에 깔린 secret 설치 도구 둘의 sha256을 담아 다르면 멈춘다
 // - `dormduri-api-host-tools`: infra/user-host/api/host-tools/host-tools.sh + secret_bundle.py +
@@ -27,6 +28,7 @@ const defaultRepoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.ur
 export const DOCUMENT_NAME = 'dormduri-web-deploy';
 export const DOCUMENT_PATH = 'infra/user-host/ssm/dormduri-web-deploy.json';
 export const SCRIPT_PATH = 'infra/user-host/ssm/deploy.sh';
+export const ROLLOUT_PATH = 'infra/user-host/ssm/rollout.sh';
 export const LIB_PATH = 'infra/user-host/ssm/lib.sh';
 export const COMPOSE_PATH = 'infra/user-host/compose.yml';
 export const API_DOCUMENT_NAME = 'dormduri-api-deploy';
@@ -150,8 +152,10 @@ function documentJson({ description, digests, body, indent = 2 }) {
   return json;
 }
 
-export function buildDocument({ script, lib, compose }) {
+export function buildDocument({ script, lib, rollout = '', compose }) {
   let body = embed(stripCommentLines(script), '#__USER_HOST_LIB__', stripCommentLines(lib));
+  if (rollout) body = embed(body, '#__WEB_ROLLOUT__', stripCommentLines(rollout));
+  if (body.includes('#__WEB_ROLLOUT__')) throw new Error('#__WEB_ROLLOUT__ source is missing');
   body = embed(body, '#__COMPOSE_YML__', stripCommentLines(compose), 'COMPOSE');
   return documentJson({
     description:
@@ -160,7 +164,7 @@ export function buildDocument({ script, lib, compose }) {
       webDigest: 'dormduri/web image digest (sha256:...)',
       ingressDigest: 'dormduri/ingress image digest (sha256:...)',
     },
-    body: finish(body, { script, lib, compose }),
+    body: finish(body, { script, lib, rollout, compose }),
   });
 }
 
@@ -297,6 +301,7 @@ export function readSources(repoRoot = defaultRepoRoot) {
   return {
     script: read(repoRoot, SCRIPT_PATH),
     lib: read(repoRoot, LIB_PATH),
+    rollout: read(repoRoot, ROLLOUT_PATH),
     compose: read(repoRoot, COMPOSE_PATH),
   };
 }
