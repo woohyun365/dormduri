@@ -502,9 +502,10 @@ export function measureStage({
         : 0,
       rejectedLoginRatio: logins ? (logins.outcomes.rejected ?? 0) / logins.count : 0,
       // Web이 200으로 답해 요청 기록에는 보이지 않으므로 API가 센 값으로 본다. 세다가 실패한 것은 부하의 결과라 무효로 보지 않는다.
+      // 모두 로그인하면 몇 초 만에 끝나는 단계도 있어 구간 앞뒤의 표본까지 쓴다.
       entrySignalsLeftOut: operations[ENTRY_SIGNAL]
         ? increase(
-            samples,
+            all,
             'api_entry_signal_total',
             ({ outcome }) => outcome !== 'counted' && outcome !== 'failed',
           )

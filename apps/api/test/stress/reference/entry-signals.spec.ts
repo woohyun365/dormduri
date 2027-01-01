@@ -17,7 +17,7 @@ import { measureStage } from './measure.mjs';
 import { JOURNEY_SIGNALS, LOAD_ADDRESS_COUNT, STAGES, worstEntrySignals } from './stages.js';
 
 const api = process.cwd();
-const loadTest = join(api, '../../infra/load-test/scripts');
+const readInfra = (path: string) => readFileSync(join(api, '../..', path), 'utf8');
 const read = (path: string) => readFileSync(join(api, 'test/stress/reference', path), 'utf8');
 
 describe('방문 신호', () => {
@@ -60,7 +60,7 @@ describe('방문 신호', () => {
 
   it('참조 환경에 더하는 처리방침은 API가 방문을 세게 하는 판이다', () => {
     const file = /COUNTING_POLICY = '([^']+)'/u.exec(
-      readFileSync(join(loadTest, 'seed-legal.mjs'), 'utf8'),
+      readInfra('infra/load-test/scripts/seed-legal.mjs'),
     )?.[1];
     const draft = JSON.parse(
       readFileSync(join(api, `prisma/seed-data/reference/legal/${file}`), 'utf8'),
@@ -79,7 +79,7 @@ describe('방문 신호', () => {
   });
 
   it('API가 센 신호의 수를 표본에 담는다', () => {
-    const sampler = readFileSync(join(loadTest, 'reference-sample.sh'), 'utf8');
+    const sampler = readInfra('infra/load-test/scripts/reference-sample.sh');
     const kept = new RegExp(/grep -E '(\^\(# TYPE[^']+)'/u.exec(sampler)?.[1] ?? '(?!)', 'u');
     const [{ name }] = PRODUCT_METRICS_METRIC_DEFINITIONS;
     expect(`${name}{outcome="counted"} 1`).toMatch(kept);
@@ -124,6 +124,13 @@ describe('세지 않은 방문 신호', () => {
     expect(leftOut([sample(0, before), sample(60, { ...before, counted: 90, failed: 4 })])).toBe(0);
     expect(leftOut([sample(0, before), sample(60, { ...before, limited: 5 })])).toBe(3);
     expect(leftOut([sample(0), sample(60, { not_counting: 7 })])).toBe(7);
+  });
+
+  it('구간 안에 표본이 하나뿐인 짧은 단계도 앞뒤의 표본으로 센다', () => {
+    const counts = { counted: 48 };
+    const around = [sample(-5, counts), sample(2, counts), sample(65, { counted: 53 })];
+    expect(leftOut(around)).toBe(0);
+    expect(leftOut([...around.slice(0, 2), sample(65, { ...counts, limited: 4 })])).toBe(4);
   });
 
   it('신호를 보냈는데 API의 수를 읽지 못하면 null이고, 보내지 않은 단계는 0이다', () => {
