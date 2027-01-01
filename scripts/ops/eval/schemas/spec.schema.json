@@ -131,10 +131,18 @@
       ]
     },
     "scopeProjects": {
+      "description": "The Nx projects whose files the trial may change, null for the files of no project; without any the scope is not checked.",
       "type": "array",
       "items": {
-        "type": "string",
-        "minLength": 1
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "uniqueItems": true
     },

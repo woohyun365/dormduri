@@ -13,10 +13,10 @@
 //     Runs each trial spec on its image after `run` checks 1 to 4 and writes, per trial, <run-id>-<trial>/ with
 //     manifest.json, result.json, usage.json, mask.json, the masked transcript and the diff, and one ledger.tsv line.
 //
-// --output has no default: outside the repository, or under an ignored workspace root. The env file holds one line
-// ANTHROPIC_API_KEY=<value>, lies outside the checkout and has mode 600; its value is never printed. Prints one JSON
-// object on stdout. Exit 0 = done, 1 = the run stopped (key leak, mask failure, spend guard, repeated invalid) or a
-// build failed, 2 = refused input (JSON on stderr).
+// --output has no default: outside the repository, under an ignored workspace root, or below the work/ directory of a
+// plan unit. The env file holds one line ANTHROPIC_API_KEY=<value>, lies outside the checkout and has mode 600; its
+// value is never printed. Prints one JSON object on stdout. Exit 0 = done, 1 = the run stopped (key leak, mask failure,
+// spend guard, repeated invalid) or a build failed, 2 = refused input (JSON on stderr).
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

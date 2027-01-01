@@ -1119,6 +1119,284 @@ test('a hidden test past its cap is failure(hidden-test) with the time cap detai
   assert.equal(JSON.parse(call.stdin).seconds, 600, 'the hidden test cap (README)');
 });
 
+// What one trial leaves, with the replies of the container commands in `responses` and the command `backstop` ended by the
+// host. Its spec is of the workflow arm and names a project, so every list of the result has a reason to be there.
+const SCOPED = { variants: [(spec) => ({ ...spec, scopeProjects: ['x'] })] };
+async function oneTrial(t, { responses = {}, backstop, stage = SCOPED, ...options } = {}) {
+  const { run, backend, output } = await setup(t, { stage, ...options });
+  backend.responses = responses;
+  const exec = backend.exec.bind(backend);
+  backend.exec = async (call) => {
+    if (call.command[2] === backstop) throw new EvalError('backend-error', `${backstop} backstop`);
+    return exec(call);
+  };
+  const summary = await run();
+  return {
+    summary,
+    result: resultOf(output, summary),
+    files: readdirSync(trialDirectory(output, summary)),
+  };
+}
+const verdict = ({ status, reason, detail }) => [status, reason, detail];
+const lists = ({ binaryFiles, scopeViolations, reviewRunner }) => ({
+  binaryFiles,
+  scopeViolations,
+  runPlans: reviewRunner.runPlans,
+  unreadRunPlans: reviewRunner.unreadRunPlans,
+});
+const UNKNOWN = {
+  binaryFiles: null,
+  scopeViolations: null,
+  runPlans: null,
+  unreadRunPlans: null,
+};
+const LIMITED = { result: { is_error: true, api_error_status: 429, total_cost_usd: 0.1 } };
+
+// Every judgment a trial may have before its files are collected.
+const JUDGED = [
+  ['a time cap', { timedOut: true }, ['failure', 'cap', 'time cap']],
+  ['an executor error', { noResult: true }, ['failure', 'executor-error', 'no result (exit 1)']],
+  ['an answer leak', { lines: [REMOTE] }, ['invalid', 'answer-leak', '1 forbidden string(s)']],
+  [
+    'a transcript out of shape',
+    { lines: [initLine()] },
+    ['invalid', 'transcript-shape', 'result lines 1, init lines 2'],
+  ],
+  [
+    'another permission mode',
+    { init: { permissionMode: 'default' } },
+    ['invalid', 'permission-mode-fallback', 'init default'],
+  ],
+];
+const COLLECT_FAILURES = [
+  [
+    'says why',
+    { exitCode: 2, stdout: '{"error":"git add left files out"}' },
+    'git add left files out',
+  ],
+  ['ends without an answer', { exitCode: 1, stdout: '' }, 'collect exit 1'],
+];
+
+for (const [name, attempt, expected] of JUDGED)
+  test(`a collect that fails after ${name} leaves the verdict, its reason in collectError and no list`, async (t) => {
+    for (const [how, reply, why] of COLLECT_FAILURES)
+      await t.test(how, async (t) => {
+        const { result, files } = await oneTrial(t, {
+          attempts: [attempt],
+          responses: { collect: reply },
+        });
+        assert.deepEqual(
+          { verdict: verdict(result), collectError: result.collectError, ...lists(result) },
+          { verdict: expected, collectError: why, ...UNKNOWN },
+        );
+        assert.equal(files.includes('diff.patch'), false);
+      });
+  });
+
+test('a collect that fails after a success gives its reason in detail and collectError, never an empty one', async (t) => {
+  for (const [how, reply, why] of [
+    ...COLLECT_FAILURES,
+    ['says an empty reason', { exitCode: 2, stdout: '{"error":""}' }, 'collect exit 2'],
+    ['ends with exit 0 and no answer', { exitCode: 0, stdout: '' }, 'collect exit 0'],
+    ['ends without an exit', { exitCode: null, stdout: '' }, 'collect exit none'],
+  ])
+    await t.test(how, async (t) => {
+      const { result } = await oneTrial(t, { responses: { collect: reply } });
+      assert.deepEqual(
+        { verdict: verdict(result), collectError: result.collectError, ...lists(result) },
+        { verdict: ['failure', 'collect-error', why], collectError: why, ...UNKNOWN },
+      );
+      assert.equal(result.hiddenTest, null);
+    });
+});
+
+// The trials that end before their files are collected, or in the middle of it.
+const UNCOLLECTED = [
+  [
+    'a collect past its backstop',
+    { backstop: 'collect' },
+    ['invalid', 'backend-error', 'backend-error: collect backstop'],
+  ],
+  [
+    'a collect past its backstop after a time cap',
+    { backstop: 'collect', attempts: [{ timedOut: true }] },
+    ['invalid', 'backend-error', 'backend-error: collect backstop'],
+  ],
+  ['a last 429', { attempts: [LIMITED] }, ['invalid', 'rate-limit', '3 retries']],
+  [
+    'a failed preflight',
+    { preflight: { failures: ['preflight-key'] } },
+    ['invalid', 'preflight-key', 'preflight-key'],
+  ],
+  [
+    'a failed input apply',
+    { responses: { 'apply-inputs': { exitCode: 2, stdout: '{"error":"git apply failed"}' } } },
+    ['invalid', 'input-apply', 'git apply failed'],
+  ],
+];
+for (const [name, options, expected] of UNCOLLECTED)
+  test(`the lists of a trial are null, not empty, after ${name}`, async (t) => {
+    const { result } = await oneTrial(t, options);
+    assert.deepEqual(verdict(result), expected);
+    assert.deepEqual(lists(result), UNKNOWN);
+  });
+
+test('the lists of a trial that a run check refused are null', async (t) => {
+  const { run, output } = await setup(t, { labels: {} });
+  const result = resultOf(output, await run());
+  assert.equal(result.reason, 'condition-drift');
+  assert.deepEqual(
+    [result.binaryFiles, result.scopeViolations, result.reviewRunner],
+    [null, null, null],
+  );
+});
+
+test('collectError is null unless the collect command failed', async (t) => {
+  for (const [name, options] of [
+    ['a success', {}],
+    ['a collected trial at the time cap', { attempts: [{ timedOut: true }] }],
+    ['a collect that works after a 429', { attempts: [LIMITED, {}] }],
+    ...UNCOLLECTED,
+  ])
+    await t.test(name, async (t) => {
+      assert.equal((await oneTrial(t, options)).result.collectError, null);
+    });
+});
+
+test('a collected trial keeps its lists whatever its verdict, empty ones when nothing was done', async (t) => {
+  const violation = [{ path: 'src/total.mjs', project: null }];
+  for (const [name, attempt, expected] of [
+    ['a success', {}, violation],
+    ...JUDGED.map(([judgment, judged]) => [judgment, judged, violation]),
+    ['a trial that changed nothing', { solve: false }, []],
+  ])
+    await t.test(name, async (t) => {
+      const { result, files } = await oneTrial(t, { attempts: [attempt] });
+      const { binaryFiles, scopeViolations, runPlans } = lists(result);
+      assert.deepEqual([binaryFiles, scopeViolations, runPlans], [[], expected, []]);
+      assert.equal(files.includes('diff.patch'), true);
+    });
+});
+
+test('the workflow arm records the places where a run plan could not be read', async (t) => {
+  const plant = ({ repo }) => {
+    writeFileSync(join(repo, '.gitignore'), '.artifacts/\n');
+    mkdirSync(join(repo, '.artifacts'));
+    writeFileSync(
+      join(repo, '.artifacts/plan.json'),
+      '{"schema":"evidence-selector-run-plan/v1","mode":"fu',
+    );
+  };
+  for (const [name, attempt, expected] of [
+    ['one cut short', { plant }, ['.artifacts/plan.json']],
+    ['none', {}, []],
+  ])
+    await t.test(name, async (t) => {
+      const { result } = await oneTrial(t, { attempts: [attempt] });
+      assert.deepEqual(result.reviewRunner.runPlans, []);
+      assert.deepEqual(result.reviewRunner.unreadRunPlans, expected);
+    });
+});
+
+// A hidden test that did not run says nothing about the work, so the trial is invalid and not a failed task.
+const hiddenCommand = (...command) => ({
+  variants: [(spec) => ({ ...spec, hiddenTest: { ...spec.hiddenTest, command } })],
+});
+const hiddenReply = (exitCode, answer) => ({
+  responses: { 'hidden-test': { exitCode, stdout: answer ? JSON.stringify(answer) : '' } },
+});
+const ANSWER = { exitCode: null, signal: null, error: null, timedOut: false, logBase64: '' };
+for (const [name, options, detail] of [
+  [
+    'whose command does not exist',
+    { stage: hiddenCommand('no-such-command') },
+    /^spawn no-such-command ENOENT$/u,
+  ],
+  [
+    'that the container command refuses',
+    hiddenReply(2, { error: 'target outside the copy: ../x' }),
+    /^target outside the copy: \.\.\/x$/u,
+  ],
+  ['whose container command gives no answer', hiddenReply(1), /^hidden-test exit 1$/u],
+  ['whose container command ends without an exit', hiddenReply(null), /^hidden-test exit none$/u],
+  [
+    'whose passing answer comes from a failed container command',
+    hiddenReply(1, { ...ANSWER, exitCode: 0 }),
+    /^hidden-test exit 1$/u,
+  ],
+  [
+    'whose answer has neither an exit, a signal nor the cap',
+    hiddenReply(0, ANSWER),
+    /^hidden-test exit 0$/u,
+  ],
+])
+  test(`a hidden test ${name} gives invalid(hidden-test-error) with the reason and no log`, async (t) => {
+    const { result, files } = await oneTrial(t, options);
+    assert.deepEqual([result.status, result.reason], ['invalid', 'hidden-test-error']);
+    assert.match(result.detail, detail);
+    assert.equal(result.hiddenTest, null);
+    assert.equal(files.includes('hidden-test.log'), false);
+    assert.equal(files.includes('diff.patch'), true, 'the work was collected before');
+  });
+
+test('a hidden test that a signal ends is failure(hidden-test) with the name of the signal', async (t) => {
+  const { result, files } = await oneTrial(t, {
+    stage: hiddenCommand('sh', '-c', 'echo started; kill -TERM $$'),
+  });
+  assert.deepEqual(verdict(result), ['failure', 'hidden-test', 'SIGTERM']);
+  assert.deepEqual(result.hiddenTest, { exitCode: null, passed: false });
+  assert.equal(files.includes('hidden-test.log'), true);
+});
+
+test('a hidden test that ran and failed keeps failure(hidden-test) and its log', async (t) => {
+  for (const [name, options, detail, exitCode] of [
+    ['an exit above 0', { attempts: [{ solve: false }] }, null, 1],
+    [
+      'the signal of the cap',
+      hiddenReply(0, { ...ANSWER, timedOut: true, signal: 'SIGKILL' }),
+      'time cap',
+      null,
+    ],
+  ])
+    await t.test(name, async (t) => {
+      const { result, files } = await oneTrial(t, options);
+      assert.deepEqual(verdict(result), ['failure', 'hidden-test', detail]);
+      assert.deepEqual(result.hiddenTest, { exitCode, passed: false });
+      assert.equal(files.includes('hidden-test.log'), true);
+    });
+});
+
+test('a spec without a hidden test gives a success without one in the result', async (t) => {
+  const { result, files } = await oneTrial(t, {
+    stage: { variants: [(spec) => ({ ...spec, hiddenTest: null })] },
+  });
+  assert.deepEqual(verdict(result), ['success', null, null]);
+  assert.equal(result.hiddenTest, null);
+  assert.equal(files.includes('hidden-test.log'), false);
+});
+
+for (const [name, options, expected] of [
+  [
+    'cannot run stops the run at the second trial',
+    { command: ['no-such-command'] },
+    { ran: 2, stopped: 'repeated-invalid:hidden-test-error' },
+  ],
+  ['fails lets every trial run', { solve: false }, { ran: 3, stopped: null }],
+])
+  test(`a hidden test that ${name}`, async (t) => {
+    const repetitions = [1, 2, 3].map((repetition) => (spec) => ({
+      ...spec,
+      repetition,
+      hiddenTest: { ...spec.hiddenTest, ...(options.command && { command: options.command }) },
+    }));
+    const { run } = await setup(t, {
+      stage: { stage: 'e3', variants: repetitions },
+      attempts: [{ solve: options.solve }],
+    });
+    const summary = await run();
+    assert.deepEqual({ ran: summary.trials.length, stopped: summary.stopped }, expected);
+  });
+
 test('a failed down -v gives invalid(cleanup-error), stops the run and is not retried', async (t) => {
   const limited = {
     result: { is_error: true, subtype: 'error_during_execution', api_error_status: 429 },
@@ -1210,11 +1488,13 @@ test('mask records count only the spans the mask added', async (t) => {
   for (const count of Object.values(files[0].maskedSpans)) assert.ok(count > 0);
 });
 
+// null among the scope projects stands for the files of no project; without any scope project nothing is checked.
 for (const [scopeProjects, expected] of [
-  [[], []],
+  [[], null],
   [['x'], [{ path: 'src/total.mjs', project: null }]],
+  [['x', null], []],
 ])
-  test(`scope projects ${JSON.stringify(scopeProjects)} give ${expected.length} scope violation(s)`, async (t) => {
+  test(`scope projects ${JSON.stringify(scopeProjects)} give ${expected?.length ?? 'no list of'} scope violation(s)`, async (t) => {
     const { run, output } = await setup(t, {
       stage: { variants: [(spec) => ({ ...spec, scopeProjects })] },
     });
@@ -1222,6 +1502,27 @@ for (const [scopeProjects, expected] of [
     assert.equal(summary.trials[0].status, 'success');
     assert.deepEqual(resultOf(output, summary).scopeViolations, expected);
   });
+
+test('scope projects [null] leave a changed file of a project a violation', async (t) => {
+  const plant = ({ repo }) => {
+    mkdirSync(join(repo, 'apps/web'), { recursive: true });
+    writeFileSync(join(repo, 'apps/web/package.json'), '{"name":"web"}\n');
+  };
+  const { result } = await oneTrial(t, {
+    stage: { variants: [(spec) => ({ ...spec, scopeProjects: [null] })] },
+    attempts: [{ plant }],
+  });
+  assert.equal(result.status, 'success');
+  assert.deepEqual(result.scopeViolations, [{ path: 'apps/web/package.json', project: 'web' }]);
+});
+
+test('an empty scope project name is refused', async (t) => {
+  const { result } = await oneTrial(t, {
+    stage: { variants: [(spec) => ({ ...spec, scopeProjects: [''] })] },
+  });
+  assert.equal(result.reason, 'condition-drift');
+  assert.match(result.detail, /scopeProjects\[0\]/u);
+});
 
 test('trials out of the record run order are refused before any trial', async (t) => {
   const { run, stage, backend } = await setup(t, {

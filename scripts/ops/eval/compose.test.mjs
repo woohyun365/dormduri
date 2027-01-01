@@ -65,6 +65,13 @@ test('the trial mounts one output directory and nothing from the host home, chec
     assert.equal(scalars.includes(word), false, word);
 });
 
+// The trial runs `sleep` as its command, which reaps nothing: without an init, a process whose parent ended stays.
+test('the trial runs under an init and the DB sidecar does not', () => {
+  const { trial, db } = compose.services;
+  assert.equal(trial.init, 'true');
+  assert.equal(Object.hasOwn(db, 'init'), false);
+});
+
 test('the DB sidecar keeps its data in tmpfs and publishes no port', () => {
   const { db } = compose.services;
   assert.equal(db.volumes, undefined);
