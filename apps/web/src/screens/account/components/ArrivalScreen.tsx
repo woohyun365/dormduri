@@ -20,9 +20,9 @@ import { LatestNotices, type LatestNotice } from './LatestNotices';
 
 // Where a member lands after logging in until the Main screens open: the service bar with its icon links, then the move-in
 // picture, large and with no card around it, with the words that the service is being prepared beside it from lg and under
-// it below that, where a phone draws it from edge to edge (Owner 2026-12-28). The picture is dark in both palettes. Under
-// them stand the newest notices; the account pages open from the settings hub behind the bar's gear (Owner 2026-12-16),
-// which is also the one place to log out (Owner 2026-12-28).
+// it below that, where a phone draws it from edge to edge (Owner 2026-12-28), and where enlarged text leaves no room beside
+// it. The picture is dark in both palettes. Under them stand the newest notices; the account pages open from the settings
+// hub behind the bar's gear (Owner 2026-12-16), which is also the one place to log out (Owner 2026-12-28).
 // Above the bar the revision line of the landing, when a public document has a version announced. A service notice may
 // stand as a band under the bar or as a window over the screen; closing the last band takes the keyboard to the title.
 export function ArrivalScreen({
@@ -56,35 +56,36 @@ export function ArrivalScreen({
         actions={<ActivityBarLinks unreadCount={unreadCount} />}
       />
       <PageTitleFocus value={focusTitle}>{topNotice?.(serviceBarWidth)}</PageTitleFocus>
-      <main
-        className={`mx-auto flex w-full flex-col gap-10 pb-12 md:px-gutter md:pt-9 lg:gap-12 lg:px-10 lg:py-14 ${mainWidth}`}
-      >
-        <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:gap-16">
-          <div
-            data-palette="dark"
-            className="relative h-75 w-full shrink-0 overflow-hidden bg-layer-basement scheme-dark md:h-85 md:rounded-sheet lg:h-95 lg:w-130"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps gives the optimized src and srcset. */}
-            <img
-              {...moveInPicture(pictureSizes)}
-              alt=""
-              decoding="sync"
-              className="absolute inset-0 size-full object-cover object-bottom"
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-2 max-md:px-gutter">
-            <h1
-              ref={titleRef}
-              tabIndex={-1}
-              className={`${pageTitleText} text-balance break-keep focus:outline-none`}
+      <main className="w-full pb-12 md:px-gutter md:pt-9 lg:px-10 lg:py-14">
+        {/* The words and the notices keep the bar's edges. */}
+        <div className={`mx-auto flex w-full flex-col gap-10 lg:gap-12 ${serviceBarWidth}`}>
+          <div className="flex flex-col gap-7 lg:flex-row lg:flex-wrap lg:items-center lg:gap-16">
+            <div
+              data-palette="dark"
+              className="relative h-75 w-full shrink-0 overflow-hidden bg-layer-basement scheme-dark md:h-85 md:rounded-sheet lg:h-95 lg:w-130 lg:max-w-full"
             >
-              {arrivalCopy.title}
-            </h1>
-            <p className="text-body text-fg-quiet break-keep">{arrivalCopy.description}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps gives the optimized src and srcset. */}
+              <img
+                {...moveInPicture(pictureSizes)}
+                alt=""
+                decoding="sync"
+                className="absolute inset-0 size-full object-cover object-bottom"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-2 max-md:px-gutter lg:flex-1 lg:basis-80">
+              <h1
+                ref={titleRef}
+                tabIndex={-1}
+                className={`${pageTitleText} text-balance break-keep focus:outline-none`}
+              >
+                {arrivalCopy.title}
+              </h1>
+              <p className="text-body text-fg-quiet break-keep">{arrivalCopy.description}</p>
+            </div>
           </div>
-        </div>
-        <div className="max-md:px-gutter">
-          <LatestNotices notices={notices} />
+          <div className="max-md:px-gutter">
+            <LatestNotices notices={notices} />
+          </div>
         </div>
       </main>
       {overlay}
@@ -96,6 +97,4 @@ export function ArrivalScreen({
 // The bar's column, so each line of the revision band over it fits on one line from lg (Owner 2026-12-14).
 const bandInner = `mx-auto box-content px-gutter lg:px-10 ${serviceBarWidth}`;
 
-// The words and the notices keep the bar's edges.
-const mainWidth = 'max-w-reading md:box-content lg:max-w-246';
 const pictureSizes = '(min-width: 1024px) 520px, (min-width: 768px) 640px, 100vw';

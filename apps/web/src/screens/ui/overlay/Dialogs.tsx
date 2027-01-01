@@ -5,14 +5,18 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { tallDangerButton, tallPrimaryButton, tallQuietButton } from '../controls/buttons';
 import { ModalLayer, windowBox } from './ModalLayer';
 import { useBackDismiss } from './useBackDismiss';
+import { useScrollEdges } from './useScrollEdges';
 
 // A question over the screen (leaving signup, unblocking): a window in the middle with its two answers side by side, the one
 // that keeps things as they are first (Owner 2026-12-29). It opens with the focus on that one, and Esc answers the
 // same. While what was confirmed runs (`running`) neither answer takes a press and the focus stays.
 // What it asks besides (why the member leaves) stands between the question and its answers and scrolls there on a low
-// screen, so the answers stay in view. On a phone on its side (on-side) such a question is wider and closer: under a title
-// and two rows of answers the list had one line left (Owner 2026-12-27). Another screen too short for the title and the
-// answers (short) scrolls the whole question: nothing would be left for the list.
+// screen, so the answers stay in view. Such a question takes the height of the screen but for a narrow edge, and while it
+// hides more, its words fade at the end where they go on (Owner 2027-01-01); a row the keyboard is on and the line being
+// written stand clear of the faded part. On a phone on its side (on-side) such a question is wider and closer: under a title and two rows of answers
+// the list had one line left (Owner 2026-12-27). Another screen too short for the title and the answers (short), or one
+// whose text is enlarged until they fill it (cramped-low), scrolls the whole question from its title down: nothing would be
+// left for the list.
 export function QuestionDialog({
   title,
   description,
@@ -39,6 +43,8 @@ export function QuestionDialog({
   const id = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const busy = running !== null;
+  const moreRef = useRef<HTMLDivElement>(null);
+  const edges = useScrollEdges(moreRef);
   const answer = children ? 'on-side:min-h-target-primary' : '';
   return (
     <ModalLayer
@@ -47,14 +53,15 @@ export function QuestionDialog({
       describedBy={`${id}-description`}
       onDismiss={busy ? () => undefined : onCancel}
       initialFocusRef={cancelRef}
+      narrowEdge={Boolean(children)}
     >
       <div
-        className={`${windowBox} md:max-w-100 ${children ? 'max-h-full on-side:max-w-160 short:max-h-none short:shrink-0 md:on-side:max-w-160 short:on-side:max-h-full short:on-side:shrink' : 'shrink-0'}`}
+        className={`${windowBox} md:max-w-100 ${children ? 'max-h-full on-side:max-w-160 short:max-h-none short:shrink-0 cramped-low:max-h-none cramped-low:shrink-0 md:on-side:max-w-160 short:on-side:max-h-full short:on-side:shrink' : 'shrink-0'}`}
       >
         <div
-          className={`flex shrink-0 flex-col gap-1 px-6 pt-6.5 break-keep ${children ? 'on-side:pt-3' : ''}`}
+          className={`flex shrink-0 flex-col gap-1 px-6 pt-6.5 break-keep ${children ? 'pb-2 on-side:pt-3' : ''}`}
         >
-          <h2 id={`${id}-title`} className="text-title-3 font-bold wrap-anywhere">
+          <h2 id={`${id}-title`} className="question-title text-title-3 font-bold wrap-anywhere">
             {title}
           </h2>
           <p id={`${id}-description`} className="text-body text-fg-quiet wrap-anywhere">
@@ -63,12 +70,14 @@ export function QuestionDialog({
         </div>
         {children ? (
           <div
+            ref={moreRef}
             // Its controls are off while it runs: the part that scrolls takes the keyboard itself, so it can still be scrolled.
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={busy ? 0 : undefined}
-            className="relative min-h-0 overflow-y-auto overscroll-contain px-6 pt-5 pb-1 focus-visible:focus-ring-inset short:overflow-visible on-side:overflow-y-auto on-side:pt-3 short:on-side:pt-2"
+            className={`relative min-h-0 overflow-y-auto overscroll-contain px-6 pt-3 pb-1 focus-visible:focus-ring-inset scroll-py-8 [&_input]:scroll-my-3 short:overflow-visible cramped-low:overflow-visible on-side:overflow-y-auto on-side:pt-1 short:on-side:pt-0 ${edges.above ? 'fade-above' : ''} ${edges.below ? 'fade-below' : ''}`}
           >
-            {children}
+            {/* One box of all of it, whose size useScrollEdges follows as parts come and go. */}
+            <div>{children}</div>
           </div>
         ) : null}
         <div

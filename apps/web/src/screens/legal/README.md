@@ -32,7 +32,7 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
 ## 화면
 
 - 흰 배경의 밝은 판(`components/LegalFrame.tsx`, `data-palette="light"`)이고 A4 문서처럼 읽힙니다.
-- shell(`components/shell/`): header에 로고(홈 `/`, 이 화면의 유일한 홈 link), 두 문서 전환을 둡니다. 지금 문서는 이름 아래 가는 선으로 표시하고 색 배경을 두지 않습니다(Owner 2026-12-26). '이전 화면으로'는 제목 앞 화살표입니다(`components/LegalTitle.tsx`). 두 문서
+- shell(`components/shell/`): header에 로고(홈 `/`, 이 화면의 유일한 홈 link), 두 문서 전환을 둡니다. 지금 문서는 이름 아래 가는 선으로 표시하고 색 배경을 두지 않습니다(Owner 2026-12-26). 글자를 크게 키우면 두 이름이 위아래로 놓입니다. '이전 화면으로'는 제목 앞 화살표입니다(`components/LegalTitle.tsx`). 두 문서
   전환은 방문 기록을 바꾸므로(replace) '이전 화면으로'와 브라우저 뒤로 가기는 Legal에 들어오기 전 화면으로 갑니다. '이전 화면으로'는
   두 문서 주소를 같은 자리로 넘기고(`@/screens/ui/controls`의 `BackButton`), 직접 열었거나 외부에서 왔으면 홈으로 갑니다. header는
   lg부터 붙고 그 아래에서는 스크롤로 사라집니다. footer는 문의 주소와 독립 서비스 고지 한 줄입니다.

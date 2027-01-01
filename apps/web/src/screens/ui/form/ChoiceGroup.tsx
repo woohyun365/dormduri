@@ -8,13 +8,13 @@ export type Choice<Value extends string> = { readonly value: Value; readonly lab
 // A few choices side by side, one of them picked (campus, gender): native radios, so the arrow keys move the choice.
 // On a phone too narrow for all of them (the three campuses under 375px) the last ones take the next row.
 // The picked one has the brand edge, fill and a heavier name besides its dot. Many or long choices stand one under
-// another as `rows` without a box (Owner 2026-12-29), the words on the left and the radio on the right, two by two on a phone on
-// its side. `chips` are words of their own width on a faint face, for more
+// another as `rows` without a box (Owner 2026-12-29), the words on the left and the radio on the right, two by two and a
+// little lower on a phone on its side. `chips` are words of their own width on a faint face, for more
 // choices than fit a row (what an inquiry is about, Owner 2026-12-28): the picked one takes the brand's faint face and
 // color, and forced colors, which take both away, show the radio. Where the answer is optional, pressing the picked one again takes it back (`onClear`).
 const looks = {
   edge: 'min-h-target-primary flex-1 rounded-control bg-layer-default px-3 text-body-sm has-checked:border-brand-stroke has-checked:bg-brand-weak has-checked:font-medium has-focus-visible:focus-ring has-focus-visible:outline-offset-0',
-  rows: '-mx-2 min-h-11.5 justify-between rounded-control px-2 text-body font-medium has-checked:font-bold has-checked:text-fg-brand has-focus-visible:focus-ring-inset',
+  rows: '-mx-2 min-h-11.5 on-side:min-h-10 justify-between rounded-control px-2 text-body font-medium has-checked:font-bold has-checked:text-fg-brand has-focus-visible:focus-ring-inset',
   chips:
     'min-h-target-primary rounded-panel bg-control-fill px-4 text-body font-semibold text-fg-muted has-checked:bg-brand-weak has-checked:text-fg-brand has-focus-visible:focus-ring',
 };

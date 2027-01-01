@@ -278,7 +278,9 @@ function DeleteConfirmDialog({
         disabled={submitting}
       />
       {asksNote ? (
-        <div ref={noteRef} className="pt-1 pb-2">
+        // On a phone on its side it comes up to the top of the list: under the room the list keeps for its faded end, what
+        // stands under the field would be out of sight.
+        <div ref={noteRef} className="scroll-mb-4 pt-1 pb-2 on-side:-scroll-mt-8">
           <TextAreaField
             short
             labelHidden

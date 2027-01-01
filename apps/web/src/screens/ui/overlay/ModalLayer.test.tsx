@@ -33,6 +33,26 @@ describe('ModalLayer', () => {
     showModal.mockRestore();
   });
 
+  it('opens at its title also where the browser scrolls to the focus a little later', () => {
+    vi.useFakeTimers();
+    try {
+      const showModal = vi
+        .spyOn(HTMLDialogElement.prototype, 'showModal')
+        .mockImplementation(function (this: HTMLDialogElement) {
+          this.open = true;
+          setTimeout(() => {
+            this.scrollTop = 300;
+          });
+        });
+      open();
+      vi.runAllTimers();
+      expect(layer().scrollTop).toBe(0);
+      showModal.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('leaves closing on Esc to the screen', () => {
     open();
     const esc = createEvent('cancel', layer(), { cancelable: true });

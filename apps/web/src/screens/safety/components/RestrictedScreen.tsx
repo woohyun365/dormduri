@@ -178,10 +178,10 @@ function Measure({ measure }: { measure: Restriction }) {
 
 function MeasureFacts({ facts }: { facts: readonly (readonly [ReactNode, ReactNode])[] }) {
   return (
-    <dl className="flex flex-col gap-5.5 border-t border-stroke-subtle pt-7 text-body">
+    <dl className="@container flex flex-col gap-5.5 border-t border-stroke-subtle pt-7 text-body">
       {facts.map(([name, value], at) => (
-        <div key={at} className="flex gap-4 sm:gap-6">
-          <dt className="w-19 shrink-0 text-fg-quiet sm:w-30">{name}</dt>
+        <div key={at} className="flex gap-4 sm:gap-6 cramped:flex-col cramped:gap-0.5">
+          <dt className="w-19 shrink-0 text-fg-quiet sm:w-30 cramped:w-auto">{name}</dt>
           <dd className="min-w-0 flex-1 font-medium break-keep whitespace-pre-line">{value}</dd>
         </div>
       ))}
