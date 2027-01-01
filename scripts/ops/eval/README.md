@@ -117,8 +117,14 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   `nxProject(<저장소 root>, <root 기준 파일 경로>)`로 구하면 판정과 같은 이름을 얻습니다.
 - 숨긴 test를 돌리지 못하면(없는 명령, 쓸 수 없는 test 파일 자리, 컨테이너 안 도구의 다른 오류, 답 없이 끝남) 산출물을
   판정하지 못한 것이라 `failure`가 아니라 `invalid`(`hidden-test-error`)이고 detail에 까닭을 적습니다. executor가 그 명령을
-  지웠거나 test 파일 자리를 막았을 때(그 이름의 디렉터리, 쓸 수 없는 권한)도 같습니다. 도구가 답 없이 끝났으면 detail은
-  `hidden-test exit <수>`입니다. `hiddenTest`는 `null`이고 `hidden-test.log`는 내지 않습니다.
+  지웠거나 test 파일 자리를 막았을 때(그 이름의 디렉터리, 쓸 수 없는 권한, 그 자리나 상위 디렉터리의 link·hard link·특수
+  파일)도 같습니다. 도구가 답 없이 끝났으면 detail은 `hidden-test exit <수>`입니다. `hiddenTest`는 `null`이고
+  `hidden-test.log`는 내지 않습니다.
+- 숨긴 test의 자리: 쓰기 전에 사본 root에서 그 자리까지를 차례로 봅니다. 디렉터리가 아닌 첫 자리가 link, 이름이 둘 이상인
+  파일(hard link), 특수 파일(FIFO, socket)이면 디렉터리도 파일도 만들지 않고 `invalid`(`hidden-test-error`)로 끝내며, detail에
+  test의 자리와 걸린 자리를 적습니다. link나 hard link에 쓰면 test가 사라지거나 산출물을 덮고, 읽는 쪽이 없는 FIFO에 쓰면
+  명령이 끝나지 않기 때문입니다. 무시되는 경로의 link와 모든 hard link는 `diff.patch`로 가릴 수 없습니다. 그 밖에는 없는
+  디렉터리와 파일을 만들고, 같은 이름의 일반 파일은 덮어씁니다.
 - 사본 index(`.git/index`)는 `.gitignore`가 무시하지만 index에 든 파일(원래 추적되던 것, `git add -f`로 넣은 것)을 더할
   때만, 도구 git 디렉터리에 복사해 읽습니다. 항목은 빈 자리에만 더하고, 이미 담은 파일이나 디렉터리와 자리가 겹치는
   항목은 버려서 그 항목이 사본 파일의 변경을 가리지 않습니다. index가 없거나 깨졌으면 무엇을 더할지 알 수 없으므로
@@ -231,6 +237,10 @@ encode 꼴은 본문에서 글자 escape의 머리(`\n`·`\r`·`\t`, `\x`, `\u00
   `scopeProjects`에 있으면 scope 위반이 아닙니다.
 - 숨긴 test의 명령이 시작된 뒤 스스로 낸 오류(예: node가 모르는 option의 exit 9)는 test 실패와 구별하지 못해
   `failure`(`hidden-test`)이고, 까닭은 `hidden-test.log`에만 남습니다.
+- 숨긴 test의 자리는 쓰기 직전에 한 번 봅니다. executor가 새 session으로 떼어 낸 process가 확인과 쓰기 사이나 쓴 뒤에 그 자리나
+  산출물을 바꾸면 알지 못합니다. 같은 사용자라 도구가 막을 수 없습니다.
+- 숨긴 test 자리의 확인은 해가 없는 link와 hard link도 거부합니다. base에 처음부터 있던 것도 같습니다. 숨긴 test의 자리나 상위
+  디렉터리가 base에서 link인 task는 executor가 아무것도 하지 않아도 `invalid`입니다.
 - transcript 모양 검사는 result·init 줄의 수·위치와 `session_id`만 봅니다. 컨테이너 안 process(평가 대상 CLI와 같은 사용자)가
   CLI를 result 줄 전에 멈추고 init의 `session_id`를 담은 result 줄 하나를 마지막 JSON 줄로 쓰면 모양 안이라 그 줄의 비용·
   subtype으로 판정합니다. result 줄이 있는 시도의 판정에는 wrapper exit를 쓰지 않습니다(exit는 `usage.json`에 남음). 숨긴

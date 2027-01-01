@@ -13,14 +13,17 @@
 // produced diff holds only the executor's changes, whatever the executor did to the copy's .git. The diff is a text diff
 // whose binary files are listed by path, sha256 and size instead of carried. collect also lists the run plans under the
 // root the runner passes (the workspace layout's artifacts root, read on the host) and the places there it could not
-// read. hidden-test and executor run their command under a cap (see runCapped); hidden-test prints how the command ended
-// ({exitCode, signal, error, timedOut, logBase64}, `error` for one that did not start); executor passes its stdin and
-// stdout through and exits with the command's exit, or TIMEOUT_EXIT at the cap. Node built-in modules only.
+// read. hidden-test writes the test into the copy, but makes and writes nothing when a link, a hard link or a special file
+// stands in the way (see foreignPlace). hidden-test and executor run their command under a cap (see runCapped); hidden-test
+// prints how the command ended ({exitCode, signal, error, timedOut, logBase64}, `error` for one that did not start);
+// executor passes its stdin and stdout through and exits with the command's exit, or TIMEOUT_EXIT at the cap. Node built-in
+// modules only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -470,19 +473,42 @@ function collect({ repo, tree, plans, 'git-dir': gitDir }) {
   };
 }
 
+// The place that leads a write to `path` out of the files the copy has of its own, or null: of the copy root, the
+// directories below it and the path itself, the first that is no directory, when it is a link, a file with another name (a
+// hard link) or a special file (a FIFO nobody reads would hold the write without an end). Any other first place ends the
+// look: a missing one is made, a file is replaced, or the write fails by itself.
+function foreignPlace(repo, path) {
+  for (const place of ['', ...withParents(relative(repo, path))]) {
+    const found = lstatSync(join(repo, place), { throwIfNoEntry: false });
+    if (found?.isDirectory()) continue;
+    const own = !found || (found.isFile() && found.nlink === 1);
+    return own ? null : place || 'the copy';
+  }
+  return null;
+}
+
+// Writes the hidden test and returns null, or returns why it cannot be written.
+function writeHiddenTest(repo, path, content) {
+  try {
+    const foreign = foreignPlace(repo, path);
+    if (foreign !== null) return `${foreign} is a link or a special file`;
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+    return null;
+  } catch (error) {
+    return error.code;
+  }
+}
+
 async function hiddenTest({ repo }, stdin, env) {
   const { target, contentBase64, command, seconds } = JSON.parse(stdin);
   if (!Array.isArray(command) || command.length === 0)
     throw new InputError('command must be a list');
   capSeconds(seconds);
   const path = insideCopy(repo, target);
-  const content = Buffer.from(contentBase64, 'base64');
-  try {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, content);
-  } catch (error) {
-    throw new InputError(`the hidden test cannot be written at ${target} (${error.code})`);
-  }
+  const refused = writeHiddenTest(repo, path, Buffer.from(contentBase64, 'base64'));
+  if (refused !== null)
+    throw new InputError(`the hidden test cannot be written at ${target} (${refused})`);
   const result = await runCapped(command[0], command.slice(1), {
     seconds,
     cwd: repo,

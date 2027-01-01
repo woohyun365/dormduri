@@ -3,11 +3,13 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   statSync,
@@ -15,7 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 
@@ -1696,6 +1698,215 @@ test('hidden-test says that permissions keep the test file out', UNREADABLE, asy
   const open = await hiddenTarget(repo, 'closed/check.cjs');
   assert.deepEqual([open.exitCode, open.value.exitCode, open.value.error], [0, 0, null]);
 });
+
+// The look at the way fails here before a write does: nothing below a directory of mode 000 can be seen.
+test('hidden-test says that permissions hide the way to the test file', UNREADABLE, async (t) => {
+  const { repo } = repository(t);
+  mkdirSync(join(repo, 'closed/in'), { recursive: true });
+  const hidden = await withMode(join(repo, 'closed'), 0o000, () =>
+    hiddenTarget(repo, 'closed/in/check.cjs'),
+  );
+  assert.deepEqual(hidden, {
+    exitCode: 2,
+    value: { error: 'the hidden test cannot be written at closed/in/check.cjs (EACCES)' },
+  });
+  assert.deepEqual(readdirSync(join(repo, 'closed/in')), []);
+});
+
+// The hidden test of the cases below exits 3, so a test that ran tells itself from an empty one. The command has a process
+// of its own and a limit, because a write to a FIFO that nobody reads does not end.
+const CHECK = 'a/b/check.cjs';
+const answerOf = (repo) => {
+  const { status, stdout } = spawnSync(
+    process.execPath,
+    [IN_CONTAINER_SCRIPT, 'hidden-test', '--repo', repo],
+    {
+      input: JSON.stringify({
+        ...{ target: CHECK, contentBase64: encoded('process.exit(3);\n'), seconds: 2 },
+        command: [process.execPath, CHECK],
+      }),
+      encoding: 'utf8',
+      timeout: 10_000,
+      killSignal: 'SIGKILL',
+    },
+  );
+  return stdout ? { exitCode: status, value: JSON.parse(stdout) } : 'no answer in 10 seconds';
+};
+// Everything below a path but git's own files: the content of a file, the target of a link.
+const contentsOf = (path) => {
+  const found = lstatSync(path);
+  if (found.isSymbolicLink()) return `link to ${readlinkSync(path)}`;
+  if (found.isFile()) return readFileSync(path, 'utf8');
+  if (!found.isDirectory()) return 'special file';
+  const names = readdirSync(path).filter((name) => name !== '.git');
+  return Object.fromEntries(names.map((name) => [name, contentsOf(join(path, name))]));
+};
+const commitAll = (repo) => {
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '--quiet', '-m', 'more of the base');
+};
+const madeDirectory = (path) => {
+  mkdirSync(path, { recursive: true });
+  return path;
+};
+// A case of the place itself: its directory is there.
+const atCheck = (leave) => (context) => {
+  madeDirectory(dirname(context.path));
+  return leave(context);
+};
+const fifo = (path) => assert.equal(spawnSync('mkfifo', [path]).status, 0);
+// The file of a socket outlives its process when that is killed. A socket path has a short limit, so it is bound by its
+// name alone.
+const socket = (path) => {
+  const code = `require('node:net').createServer().listen(process.argv[1], () => process.kill(process.pid, 'SIGKILL'))`;
+  spawnSync(process.execPath, ['-e', code, basename(path)], { cwd: dirname(path) });
+  assert.ok(lstatSync(path).isSocket());
+};
+
+// What an executor, or the base, may have on the way to the hidden test that leads a write out of the files the copy has of
+// its own, and the place the answer names.
+for (const [name, place, leave] of [
+  ['a link to /dev/null', CHECK, atCheck(({ path }) => symlinkSync('/dev/null', path))],
+  [
+    'a link to /dev/null for a file of the base',
+    CHECK,
+    atCheck(({ repo, path }) => {
+      writeFileSync(path, 'old\n');
+      commitAll(repo);
+      rmSync(path);
+      symlinkSync('/dev/null', path);
+    }),
+  ],
+  [
+    'a link to a file of the copy',
+    CHECK,
+    atCheck(({ repo, path }) => symlinkSync(join(repo, 'root.txt'), path)),
+  ],
+  [
+    'a link to a file outside the copy',
+    CHECK,
+    atCheck(({ root, path }) => {
+      writeFileSync(join(root, 'outside.txt'), 'outside\n');
+      symlinkSync(join(root, 'outside.txt'), path);
+    }),
+  ],
+  ['a link to a missing file', CHECK, atCheck(({ path }) => symlinkSync('missing.cjs', path))],
+  ['a link to a directory', CHECK, atCheck(({ path }) => symlinkSync('../../apps', path))],
+  ['a link to itself', CHECK, atCheck(({ path }) => symlinkSync('check.cjs', path))],
+  [
+    'a hard link to a file of the copy',
+    CHECK,
+    atCheck(({ repo, path }) => linkSync(join(repo, 'root.txt'), path)),
+  ],
+  [
+    'a file of the base that has a name outside the copy too',
+    CHECK,
+    atCheck(({ root, repo, path }) => {
+      writeFileSync(path, 'old\n');
+      commitAll(repo);
+      linkSync(path, join(root, 'backup'));
+    }),
+  ],
+  ['a FIFO that nobody reads', CHECK, atCheck(({ path }) => fifo(path))],
+  [
+    'a FIFO that a process reads',
+    CHECK,
+    atCheck(({ path }) => {
+      fifo(path);
+      const reader = spawn('cat', [path], { stdio: 'ignore' });
+      return () => reader.kill('SIGKILL');
+    }),
+  ],
+  ['a socket', CHECK, atCheck(({ path }) => socket(path))],
+  [
+    'its directory as a link to the one beside it',
+    'a/b',
+    ({ repo }) => {
+      madeDirectory(join(repo, 'a/moved'));
+      symlinkSync('moved', join(repo, 'a/b'));
+    },
+  ],
+  [
+    'its directory as a link of the base',
+    'a/b',
+    ({ repo }) => {
+      writeFileSync(join(madeDirectory(join(repo, 'a/moved')), 'keep.txt'), 'keep\n');
+      symlinkSync('moved', join(repo, 'a/b'));
+      commitAll(repo);
+    },
+  ],
+  [
+    'its directory as a link to one outside the copy',
+    'a/b',
+    ({ root, repo }) => {
+      madeDirectory(join(repo, 'a'));
+      symlinkSync(madeDirectory(join(root, 'outside')), join(repo, 'a/b'));
+    },
+  ],
+  [
+    'its directory as a link to a missing one',
+    'a/b',
+    ({ repo }) => {
+      madeDirectory(join(repo, 'a'));
+      symlinkSync('missing', join(repo, 'a/b'));
+    },
+  ],
+  [
+    'a link above its directory, which is missing',
+    'a',
+    ({ repo }) => {
+      madeDirectory(join(repo, 'moved'));
+      symlinkSync('moved', join(repo, 'a'));
+    },
+  ],
+  [
+    'the copy as a link',
+    'the copy',
+    ({ root, repo }) => {
+      renameSync(repo, join(root, 'moved'));
+      symlinkSync('moved', repo);
+    },
+  ],
+])
+  test(`hidden-test does not write through ${name}`, (t) => {
+    const { root, repo } = repository(t);
+    const end = leave({ root, repo, path: join(repo, CHECK) });
+    if (end) t.after(end);
+    const before = contentsOf(root);
+    assert.deepEqual(answerOf(repo), {
+      exitCode: 2,
+      value: {
+        error: `the hidden test cannot be written at ${CHECK} (${place} is a link or a special file)`,
+      },
+    });
+    assert.deepEqual(contentsOf(root), before, 'nothing is made or changed');
+  });
+
+for (const [name, leave] of [
+  ['nothing is there', () => {}],
+  ['its directory is there', atCheck(() => {})],
+  ['a file of its name is there', atCheck(({ path }) => writeFileSync(path, 'mine\n'))],
+  [
+    'a file of the base is there',
+    atCheck(({ repo, path }) => {
+      writeFileSync(path, 'old\n');
+      commitAll(repo);
+    }),
+  ],
+  [
+    'links are beside the way',
+    atCheck(({ repo, path }) => {
+      symlinkSync('b', join(repo, 'a/c'));
+      symlinkSync('/dev/null', join(dirname(path), 'other.cjs'));
+    }),
+  ],
+])
+  test(`hidden-test writes and runs the test when ${name}`, (t) => {
+    const { root, repo } = repository(t);
+    leave({ root, repo, path: join(repo, CHECK) });
+    const { exitCode, value } = answerOf(repo);
+    assert.deepEqual([exitCode, value.exitCode, value.error], [0, 3, null]);
+  });
 
 test('hidden-test tells a command that did not start from one that a signal or an exit ended', async (t) => {
   const { repo } = repository(t);
