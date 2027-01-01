@@ -28,15 +28,13 @@ export function buildRoommateSearchManifest(input: {
 
   return {
     manifestRevision: buildManifestRevision(input),
+    seasonReferenceYear: input.viewerContext.seasonReferenceYear,
     scope: input.scope,
     purpose: input.purpose,
     filters: filtersEnabled
       ? {
           enabled: true,
-          fields: buildEnabledFilterFields({
-            activeCollegeOptions: input.activeCollegeOptions,
-            seasonReferenceYear: input.viewerContext.seasonReferenceYear,
-          }),
+          fields: buildEnabledFilterFields(input.activeCollegeOptions),
         }
       : {
           enabled: false,
@@ -64,10 +62,9 @@ function buildManifestRevision(input: {
   ].join(':');
 }
 
-function buildEnabledFilterFields(input: {
-  activeCollegeOptions: RoommateSearchCollegeOption[];
-  seasonReferenceYear: number | null;
-}): RoommateSearchManifest['filters']['fields'] {
+function buildEnabledFilterFields(
+  activeCollegeOptions: RoommateSearchCollegeOption[],
+): RoommateSearchManifest['filters']['fields'] {
   return {
     smokingBehavior: enumField(LIFESTYLE_FIELD_OPTIONS.smokingBehavior),
     bedtime: enumField(LIFESTYLE_FIELD_OPTIONS.bedtime),
@@ -81,59 +78,42 @@ function buildEnabledFilterFields(input: {
       enabled: true,
       source: 'VIEWER_CAMPUS_ACTIVE_CATALOG',
       operators: ['INCLUDE', 'EXCLUDE'],
-      options: input.activeCollegeOptions,
+      options: activeCollegeOptions,
     },
     grade: {
       enabled: true,
       source: 'PROFILE_ENUM',
       operators: ['INCLUDE'],
-      options: PROFILE_GRADE_VALUES.map((value) => ({ code: value, label: value })),
+      options: codeOptions(PROFILE_GRADE_VALUES),
     },
     mbtiTraits: {
       enabled: true,
       source: 'MBTI_TRAITS',
-      options: MBTI_TRAIT_OPTIONS.map((value) => ({ code: value, label: value })),
+      options: codeOptions(MBTI_TRAIT_OPTIONS),
     },
     ageBand: {
       enabled: true,
       source: 'AGE_BAND',
-      options: AGE_BAND_OPTIONS.map((value) => ({
-        code: value,
-        label: formatAgeBandOptionLabel(value, input.seasonReferenceYear),
-      })),
+      options: codeOptions(AGE_BAND_OPTIONS),
     },
     minScore: {
       enabled: true,
       source: 'MATCH_SCORE_PRESET',
-      options: ROOMMATE_SEARCH_MIN_SCORE_PRESETS.map((value) => ({
-        code: String(value),
-        label: `${value}점 이상`,
-      })),
+      options: codeOptions(ROOMMATE_SEARCH_MIN_SCORE_PRESETS.map(String)),
     },
   };
 }
 
-function formatAgeBandOptionLabel(
-  value: (typeof AGE_BAND_OPTIONS)[number],
-  seasonReferenceYear: number | null,
-) {
-  const ageLabel = value === '25_PLUS' ? '25세 이상' : `${value}세`;
-  if (!seasonReferenceYear) {
-    return ageLabel;
-  }
-
-  if (value === '25_PLUS') {
-    return `${ageLabel} (${seasonReferenceYear - 25 + 1}년생 이하)`;
-  }
-
-  return `${ageLabel} (${seasonReferenceYear - Number(value) + 1}년생)`;
+/** The Web names every option but a college by its code. */
+function codeOptions(codes: readonly string[]) {
+  return codes.map((code) => ({ code }));
 }
 
 function enumField(values: readonly string[]) {
   return {
     enabled: true,
     source: 'LIFESTYLE_FIELD_OPTIONS' as const,
-    options: values.map((value) => ({ code: value, label: value })),
+    options: codeOptions(values),
   };
 }
 

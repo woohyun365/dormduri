@@ -1,3 +1,4 @@
+import { roommateSearchManifestSchema } from '@repo/shared/roommate-search/contract';
 import { describe, expect, it } from 'vitest';
 import type { VisibleProfileViewerContext } from '../../public-profiles/contracts/profile-public-target-reader.port.js';
 import { buildRoommateSearchManifest } from './roommate-search-filter-manifest.presenter.js';
@@ -84,11 +85,9 @@ describe('roommate-search-filter-manifest.presenter', () => {
     expect(collegeField?.options).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: 'CHUNCHEON_IT', label: 'IT대' })]),
     );
+    expect(manifest.seasonReferenceYear).toBe(2026);
     expect(manifest.filters.fields.ageBand?.options).toEqual(
-      expect.arrayContaining([
-        { code: '20', label: '20세 (2007년생)' },
-        { code: '25_PLUS', label: '25세 이상 (2002년생 이하)' },
-      ]),
+      ['20', '21', '22', '23', '24', '25_PLUS'].map((code) => ({ code })),
     );
     expect(manifest.manifestRevision).toContain('CHUNCHEON');
     expect(manifest.sorts).toEqual({
@@ -97,29 +96,34 @@ describe('roommate-search-filter-manifest.presenter', () => {
     });
   });
 
-  it('ageBand label은 현재 시즌 기준 연도가 바뀌면 자동으로 출생연도 표기를 갱신한다', () => {
-    const manifest = buildRoommateSearchManifest({
-      viewerContext: {
-        ...baseViewerContext,
-        seasonReferenceYear: 2027,
-        viewerSelection: {
-          dormitoryId: 'dasan',
-          dormitorySelectionState: 'ASSIGNED',
-          source: 'SEASON_PARTICIPANT',
-        },
-        viewerHasOperatedAssignedDormitory: true,
-      },
+  it.each([2027, null])(
+    '나이를 세는 시즌의 기준 연도 %s를 그대로 보낸다',
+    (seasonReferenceYear) => {
+      const manifest = buildRoommateSearchManifest({
+        viewerContext: { ...baseViewerContext, seasonReferenceYear },
+        scope: 'SAME_BUILDING_ONLY',
+        purpose: 'ACTIONABLE_DETAIL_DISCOVERY',
+        appliedSort: 'MATCH_SCORE',
+        activeCollegeOptions,
+      });
+
+      expect(manifest.seasonReferenceYear).toBe(seasonReferenceYear);
+      expect(roommateSearchManifestSchema.safeParse(manifest).success).toBe(true);
+    },
+  );
+
+  it('이름을 함께 보내는 선택지는 단과대뿐이다', () => {
+    const { filters } = buildRoommateSearchManifest({
+      viewerContext: baseViewerContext,
       scope: 'SAME_BUILDING_ONLY',
       purpose: 'ACTIONABLE_DETAIL_DISCOVERY',
       appliedSort: 'MATCH_SCORE',
       activeCollegeOptions,
     });
+    const named = Object.entries(filters.fields)
+      .filter(([, field]) => field.options?.some((option) => 'label' in option))
+      .map(([key]) => key);
 
-    expect(manifest.filters.fields.ageBand?.options).toEqual(
-      expect.arrayContaining([
-        { code: '20', label: '20세 (2008년생)' },
-        { code: '25_PLUS', label: '25세 이상 (2003년생 이하)' },
-      ]),
-    );
+    expect(named).toEqual(['college']);
   });
 });

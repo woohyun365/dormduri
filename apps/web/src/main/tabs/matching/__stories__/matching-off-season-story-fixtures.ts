@@ -413,7 +413,6 @@ export const offSeasonHistoryDetailClient: MatchHistoryCounterpartDetailClient =
         tombstone: {
           reason: 'DETAIL_CONTEXT_NO_LONGER_VALID',
           displayName: '탈퇴한 사용자',
-          message: '탈퇴하거나 비식별 처리된 상대의 프로필은 당시 기록에서도 공개하지 않아요.',
         },
       });
     }
@@ -429,7 +428,6 @@ export const offSeasonHistorySelfProfileClient: MatchHistorySelfProfileClient = 
       return {
         detailState: 'EMPTY',
         reason: 'SEASON_PROFILE_NOT_FOUND',
-        message: '이 시즌에서 확인할 수 있는 내 프로필이 없어요.',
       };
     }
 

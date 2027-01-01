@@ -270,7 +270,6 @@ describe('MatchHistorySection', () => {
         tombstone: {
           reason: 'DETAIL_CONTEXT_NO_LONGER_VALID',
           displayName: '상대 프로필',
-          message: '현재는 확인할 수 없어요.',
         },
       }),
     );

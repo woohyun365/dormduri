@@ -14,6 +14,7 @@ function createRoommateManifestResponse() {
     },
     manifest: {
       manifestRevision: 'manifest-rev-1',
+      seasonReferenceYear: 2026,
       scope: 'SAME_BUILDING_ONLY',
       purpose: 'ACTIONABLE_DETAIL_DISCOVERY',
       filters: {

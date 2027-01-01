@@ -18,6 +18,8 @@ export function createManifest(
 
   return {
     manifestRevision: overrides.manifestRevision ?? `manifest-${scope}-${purpose}`,
+    seasonReferenceYear:
+      overrides.seasonReferenceYear === undefined ? 2026 : overrides.seasonReferenceYear,
     scope,
     purpose,
     filters:
@@ -158,49 +160,42 @@ function createActionableFields(): RoommateSearchManifest['filters']['fields'] {
     smokingBehavior: {
       enabled: true,
       source: 'LIFESTYLE_FIELD_OPTIONS',
-      options: [
-        { code: 'NO', label: '비흡연' },
-        { code: 'E_CIG', label: '전자담배' },
-        { code: 'YES', label: '흡연' },
-      ],
+      options: [{ code: 'NO' }, { code: 'E_CIG' }, { code: 'YES' }],
     },
     bedtime: {
       enabled: true,
       source: 'LIFESTYLE_FIELD_OPTIONS',
-      options: [{ code: '24_02', label: '24~02시' }],
+      options: [{ code: '24_02' }],
     },
     wakeTime: {
       enabled: true,
       source: 'LIFESTYLE_FIELD_OPTIONS',
-      options: [{ code: '07_08', label: '07~08시' }],
+      options: [{ code: '07_08' }],
     },
     noiseSensitivity: {
       enabled: true,
       source: 'LIFESTYLE_FIELD_OPTIONS',
-      options: [{ code: 'SENSITIVE', label: '예민함' }],
+      options: [{ code: 'SENSITIVE' }],
     },
     cleanLevel: {
       enabled: true,
       source: 'LIFESTYLE_FIELD_OPTIONS',
-      options: [{ code: 'WEEKLY_3_UP', label: '주 3회 이상' }],
+      options: [{ code: 'WEEKLY_3_UP' }],
     },
     sleepHabit: {
       enabled: true,
       source: 'LIFESTYLE_FIELD_OPTIONS',
-      options: [
-        { code: 'NONE', label: '없음' },
-        { code: 'HAS', label: '있음' },
-      ],
+      options: [{ code: 'NONE' }, { code: 'HAS' }],
     },
     indoorEating: {
       enabled: true,
       source: 'LIFESTYLE_FIELD_OPTIONS',
-      options: [{ code: 'RARELY', label: '거의 안 함' }],
+      options: [{ code: 'RARELY' }],
     },
     relationshipStyle: {
       enabled: true,
       source: 'LIFESTYLE_FIELD_OPTIONS',
-      options: [{ code: 'CASUAL', label: '적당한 거리' }],
+      options: [{ code: 'CASUAL' }],
     },
     college: {
       enabled: true,
@@ -215,36 +210,22 @@ function createActionableFields(): RoommateSearchManifest['filters']['fields'] {
       enabled: true,
       source: 'PROFILE_ENUM',
       operators: ['INCLUDE'],
-      options: [
-        { code: '1', label: '1학년' },
-        { code: '2', label: '2학년' },
-        { code: '3', label: '3학년' },
-        { code: '4+', label: '4학년 이상' },
-      ],
+      options: [{ code: '1' }, { code: '2' }, { code: '3' }, { code: '4+' }],
     },
     mbtiTraits: {
       enabled: true,
       source: 'MBTI_TRAITS',
-      options: ['E', 'I', 'N', 'S', 'T', 'F', 'J', 'P'].map((code) => ({ code, label: code })),
+      options: ['E', 'I', 'N', 'S', 'T', 'F', 'J', 'P'].map((code) => ({ code })),
     },
     ageBand: {
       enabled: true,
       source: 'AGE_BAND',
-      options: [
-        { code: '20', label: '20세 (2007년생)' },
-        { code: '21', label: '21세 (2006년생)' },
-        { code: '25_PLUS', label: '25세 이상 (2002년생 이하)' },
-      ],
+      options: [{ code: '20' }, { code: '21' }, { code: '25_PLUS' }],
     },
     minScore: {
       enabled: true,
       source: 'MATCH_SCORE_PRESET',
-      options: [
-        { code: '90', label: '90점 이상' },
-        { code: '80', label: '80점 이상' },
-        { code: '70', label: '70점 이상' },
-        { code: '60', label: '60점 이상' },
-      ],
+      options: [{ code: '90' }, { code: '80' }, { code: '70' }, { code: '60' }],
     },
   };
 }

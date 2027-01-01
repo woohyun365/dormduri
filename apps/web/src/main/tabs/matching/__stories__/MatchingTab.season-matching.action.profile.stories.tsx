@@ -175,7 +175,6 @@ export const TargetUnavailableRace: Story = {
           tombstone: {
             reason: 'TARGET_NO_LONGER_DISCOVERABLE',
             displayName: '하린',
-            message: '상대 상태가 변경되어 프로필을 볼 수 없어요.',
           },
         }),
       },
