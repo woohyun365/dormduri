@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { passwordRuleCopy } from '@/screens/ui/model/formCopy';
 import { badgeFit, lostWords, pageOverflow, pageStories, pastScreen } from './large-text-measures';
 
 // The page's own text at 200% while the browser's setting stays: rem doubles, and a media query in rem does not see it, so
@@ -12,6 +13,15 @@ async function openEnlarged(page: Page, id: string) {
     await document.fonts.ready;
   });
 }
+
+// Chromium goes on with the old size in a container query until the next resize, so what measures its own width is enlarged
+// before the page is drawn.
+const enlargeBeforeDrawn = (page: Page) =>
+  page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.fontSize = '200%';
+    });
+  });
 
 const SCREENS = [
   { width: 320, height: 568 },
@@ -79,12 +89,7 @@ test.describe('every page', () => {
     }) => {
       // Every state of the page at both widths of a phone, and its first at the one with columns.
       test.slow();
-      // Enlarged before the page is drawn: Chromium goes on with the old size in a container query until the next resize.
-      await page.addInitScript(() => {
-        document.addEventListener('DOMContentLoaded', () => {
-          document.documentElement.style.fontSize = '200%';
-        });
-      });
+      await enlargeBeforeDrawn(page);
       for (const { id } of stories) {
         await page.setViewportSize(PHONES[0]!);
         await page.goto(`/iframe.html?id=${id}&viewMode=story`);
@@ -103,3 +108,37 @@ test.describe('every page', () => {
     });
   }
 });
+
+for (const viewport of PHONES) {
+  test(`each password rule stands on one line with the page's text at 200% at ${viewport.width}×${viewport.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'measured in mobile-chromium');
+    await page.setViewportSize(viewport);
+    await enlargeBeforeDrawn(page);
+    for (const id of [
+      'auth-page-signup--password-ready',
+      'auth-page-password-reset--new-password-mismatch',
+      'account-page-password-change--typed',
+    ]) {
+      await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+      const rules = page.getByRole('list', { name: passwordRuleCopy.name }).getByRole('listitem');
+      await expect(rules.filter({ hasText: passwordRuleCopy.characters })).toBeVisible();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+      const broken = await rules.evaluateAll((lines) =>
+        lines
+          .map((line) => line.firstChild!)
+          .filter((words) => {
+            const range = document.createRange();
+            range.selectNodeContents(words);
+            return range.getClientRects().length !== 1;
+          })
+          .map(({ textContent }) => textContent),
+      );
+      expect(broken, id).toEqual([]);
+    }
+  });
+}
