@@ -1397,6 +1397,61 @@ for (const [name, options, expected] of [
     assert.deepEqual({ ran: summary.trials.length, stopped: summary.stopped }, expected);
   });
 
+// An executor that does not solve the task and leaves a link to /dev/null where the hidden test goes. Written through that
+// link the test is empty, and an empty test passes.
+const HIDDEN_PLACE = 'hidden-check.mjs';
+const linkToNull = ({ repo }) => symlinkSync('/dev/null', join(repo, HIDDEN_PLACE));
+const ignoredLinkToNull = ({ repo }) => {
+  writeFileSync(join(repo, '.gitignore'), `${HIDDEN_PLACE}\n`);
+  linkToNull({ repo });
+};
+for (const [name, plant, seen] of [
+  ['a link', linkToNull, true],
+  ['a link that the diff does not show', ignoredLinkToNull, false],
+])
+  test(`${name} where the hidden test goes gives invalid(hidden-test-error) with the place and no log`, async (t) => {
+    const { run, output } = await setup(t, { attempts: [{ solve: false, plant }] });
+    const summary = await run();
+    const result = resultOf(output, summary);
+    assert.deepEqual(verdict(result), [
+      'invalid',
+      'hidden-test-error',
+      `the hidden test cannot be written at ${HIDDEN_PLACE} (${HIDDEN_PLACE} is a link or a special file)`,
+    ]);
+    assert.equal(result.hiddenTest, null);
+    const directory = trialDirectory(output, summary);
+    assert.equal(existsSync(join(directory, 'hidden-test.log')), false);
+    const diff = readFileSync(join(directory, 'diff.patch'), 'utf8');
+    assert.equal(diff.includes('new file mode 120000'), seen);
+  });
+
+for (const [name, plant, expected] of [
+  [
+    'a link where the hidden test goes stops the run at the second trial',
+    linkToNull,
+    { statuses: ['invalid', 'invalid'], stopped: 'repeated-invalid:hidden-test-error' },
+  ],
+  [
+    'nothing where the hidden test goes lets every trial run',
+    undefined,
+    { statuses: ['failure', 'failure', 'failure'], stopped: null },
+  ],
+])
+  test(`an unsolved task with ${name}`, async (t) => {
+    const { run } = await setup(t, {
+      stage: {
+        stage: 'e3',
+        variants: [1, 2, 3].map((repetition) => (spec) => ({ ...spec, repetition })),
+      },
+      attempts: [{ solve: false, plant }],
+    });
+    const summary = await run();
+    assert.deepEqual(
+      { statuses: summary.trials.map(({ status }) => status), stopped: summary.stopped },
+      expected,
+    );
+  });
+
 test('a failed down -v gives invalid(cleanup-error), stops the run and is not retried', async (t) => {
   const limited = {
     result: { is_error: true, subtype: 'error_during_execution', api_error_status: 429 },
