@@ -61,7 +61,8 @@ Child의 evidence 쓰기 쪽은 다릅니다. `.artifacts`는 ignored라 collect
 ## 검증
 
 ```bash
-node --test scripts/ci/agents/claude/claude-native-session.test.mjs
+node --test scripts/ci/agents/claude/claude-native-session.test.mjs \
+  scripts/ci/agents/claude/claude-native-session-groups-and-models.test.mjs
 ```
 
 `unattributable change: *` 세 테스트가 read 범위 안 수정·새 파일·삭제의 거부와 `changedPaths` 제외를 고정합니다.
