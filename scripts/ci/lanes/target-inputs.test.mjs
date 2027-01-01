@@ -519,8 +519,8 @@ test('the rendered auth mail fixtures the Web test-only reader imports select th
 });
 
 test('the cross-app e2e workspace and every app path it imports select the e2e targets', () => {
-  // The workspace's static check and browser run are the e2e row. It imports only the app paths its tsconfig maps
-  // (e2e/README.md), so a change to one of them runs that row too. This test reads those mappings, so a change to the
+  // The workspace's static check and browser run are the two e2e rows. It imports only the app paths its tsconfig maps
+  // (e2e/README.md), so a change to one of them runs those rows too. This test reads those mappings, so a change to the
   // tsconfig also runs the repository policy target that holds it (like the Playwright configs above), as does its
   // package.json, which holds the e2e target inputs.
   const workspace = [...tracked].filter((path) => path.startsWith('e2e/'));

@@ -519,6 +519,9 @@ agent-only 표본에 넣지 않습니다.
 | 넷씩 나누고 4개씩                          | 292s | 기각. 전체 일의 양이 끝을 정해 거의 줄지 않음    |
 | 둘씩 나누고 runner 둘                      | 184s | 보류. Job이 하나 늘고 CI plan과 결과 요약도 바뀜 |
 
+계산에 쓴 시간은 아래 처음 13회의 중앙값(session test 241초, task-helper test 368초, 나머지 파일의 합 375초)이고, 그 375초는 `dev` push run
+`52889948631`(commit `9c5dda79`)의 읽기 기록 index에 적힌 시간 비율로 나머지 파일에 나눴습니다.
+
 전후는 suite 전체를 돈 PR run의 test 시간(행 log의 `ℹ duration_ms`)으로 견줍니다. 이 변경은 선택 장치를 고쳐 자기 PR에서도 suite 전체를
 돕니다. 전 표본은 행 요약의 `mode`가 `full`이고 첫 시도에서 성공한 PR run입니다. 이 행은 PR에서 의존성을 설치하지 않으므로 pnpm store
 cache가 시간에 들어가지 않습니다.

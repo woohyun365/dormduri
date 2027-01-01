@@ -1,13 +1,13 @@
 // Evidence selector (OSS-RL P7, KNU adapter): which policy test files a change needs, from a read index of the base
 // commit. Each test file was run alone under runner-read-trace in an independent clone of the base commit (`index`); a
 // test is selected when it is a changed test (R1), its index reads a changed path (R2), it lists a directory in which a
-// name comes or goes (R3), or its trace is not closed (or the test did not exit 0 at the base) and a changed path shares
-// the first two path segments of one of its reads, or it has no trace at all and any path changed (R4). A name comes when
-// every head file at or under it was added and goes when none is left; a listing of everything below a directory, or one
-// of an index without that mark, is reached by any path added or deleted below. The trace does not record the repository
-// root, so a listing of the root selects nothing; a path added at the top level stays a gap candidate. Changed paths no
-// indexed test reads are gap candidates. Without an index of the round's base commit the selection is every test (low
-// confidence).
+// name comes or goes or asked only whether a directory that comes or goes is there (R3), or its trace is not closed (or
+// the test did not exit 0 at the base) and a changed path shares the first two path segments of one of its reads, or it
+// has no trace at all and any path changed (R4). A name comes when every head file at or under it was added and goes when
+// none is left; a listing of everything below a directory, or one of an index without that mark, is reached by any path
+// added or deleted below. The trace does not record the repository root, so a listing of the root selects nothing; a path
+// added at the top level stays a gap candidate. Changed paths no indexed test reads are gap candidates. Without an index
+// of the round's base commit the selection is every test (low confidence).
 // The run plan (`plan`) is what the review runner runs of the selector's target tests: the forced tests (changed tests
 // and --add) first, then the selection by (risk × relevance) / max(recorded time, 1s), as many as the four-lane estimate
 // keeps within the local limit; every selected test past the limit and every unselected list becomes an evidence gap row
@@ -559,12 +559,13 @@ export function pathsAfter(root, commit, changes) {
   return [...paths].sort();
 }
 
-// The directories in which a name comes or goes with the changes, from the files of the head: a name comes when every
-// head file at or under it was added, and goes when no head file is at or under it.
-function changedListings(changes, headPaths) {
+// The names that come or go with the changes and the directories they are in, from the files of the head: a name comes
+// when every head file at or under it was added, and goes when no head file is at or under it.
+function changedNames(changes, headPaths) {
   const added = new Set(changes.filter(({ status }) => status === 'A').map(({ path }) => path));
   const held = directoriesOf(headPaths);
   const stood = directoriesOf(headPaths.filter((path) => !added.has(path)));
+  const names = new Set();
   const listings = new Set();
   for (const { status, path } of changes) {
     const parents = ancestors(path);
@@ -572,18 +573,21 @@ function changedListings(changes, headPaths) {
       const name = parents[index + 1] ?? path;
       const comes = status === 'A' && !stood.has(name);
       const goes = status === 'D' && !held.has(name);
-      if (comes || goes) listings.add(parent);
+      if (!comes && !goes) return;
+      names.add(name);
+      listings.add(parent);
     });
   }
-  return listings;
+  return { names, listings };
 }
 const prefix = (path) => path.split('/').slice(0, 2).join('/');
 
 // The selection: each selected test file with its rules, and the changed paths no indexed test reads (test files
 // aside). The index entry of a test is { reads: { <path>: [kinds] }, recursiveLists, closed }. `headPaths` are the files of
-// the head (pathsAfter): with them a listing is reached only when a name right under the directory comes or goes. A
-// listing of everything below the directory (`recursiveLists`), an entry from before that mark and a caller without the
-// head files keep the wide rule: a path added or deleted anywhere below.
+// the head (pathsAfter): with them a listing is reached only when a name right under the directory comes or goes, and the
+// question whether a directory is there when that directory does. A listing of everything below the directory
+// (`recursiveLists`), an entry from before that mark and a caller without the head files keep the wide rule for a
+// listing, a path added or deleted anywhere below; without the head files the question is not seen.
 export function selectTests(index, changes, headTests, { headPaths = null } = {}) {
   const selected = new Map();
   const add = (test, rule) => {
@@ -594,7 +598,9 @@ export function selectTests(index, changes, headTests, { headPaths = null } = {}
   const below = directoriesOf(
     changes.filter(({ status }) => status === 'A' || status === 'D').map(({ path }) => path),
   );
-  const listings = headPaths ? changedListings(changes, headPaths) : below;
+  const { names, listings } = headPaths
+    ? changedNames(changes, headPaths)
+    : { names: new Set(), listings: below };
   const heads = new Set(headTests);
   for (const path of changed) if (heads.has(path)) add(path, 'R1');
   const read = new Set();
@@ -608,12 +614,17 @@ export function selectTests(index, changes, headTests, { headPaths = null } = {}
     for (const [path, kinds] of Object.entries(reads)) {
       // A copy of a directory (`cp`·`cpSync`) reads every file under it inside Node, where the trace keeps only the
       // source: a changed path under a copied path is a read of it.
-      const hits = changed.has(path) && kinds.some((kind) => kind !== 'list') ? [path] : [];
+      const asked = kinds.some((kind) => kind !== 'list');
+      const hits = changed.has(path) && asked ? [path] : [];
       if (kinds.includes('copy'))
         hits.push(...[...changed].filter((one) => one.startsWith(`${path}/`)));
       if (hits.length) {
         add(test, 'R2');
         for (const one of hits) read.add(one);
+      } else if (asked && names.has(path)) {
+        // No file of the change is this path, so it is a directory that comes or goes: a test that asked only whether it
+        // is there gets another answer.
+        add(test, 'R3');
       }
       if (kinds.includes('list')) {
         const wide = !entry.recursiveLists || entry.recursiveLists.includes(path);
