@@ -38,6 +38,7 @@
 | image와 설정을 사설 망 SSH로 넘김           | 참조 host에 AWS 권한을 주지 않는다. 운영은 SSH를 쓰지 않는다                                    |
 | 가짜 메일 서버 container와 사설 port 하나   | code를 읽는다. 이 container가 쓰는 CPU·memory는 표본에 따로 나온다                              |
 | 공개 법적 문서가 저장소 seed의 판           | 운영은 백오피스 승인으로 넣는다. 글의 길이가 운영과 다를 수 있어 공개 읽기 값을 볼 때 함께 본다 |
+| 이용 통계가 든 처리방침 초안이 시행 중      | seed의 처리방침만으로는 API가 방문 신호를 세지 않아 부하에 그 쓰기가 빠진다                     |
 | DB에 회원 data 없음                         | 운영 data를 복사하지 않는다. 시험 계정과 부하가 만든 행만 있다                                  |
 | DB에 표본 전용 role `dormduri_load_sampler` | 5초마다 통계를 읽는다. 읽기 통계(`pg_monitor`) 말고는 권한이 없고 연결은 둘까지다               |
 | 알림을 만드는 명령 하나와 그 DB 연결 하나   | 백오피스가 없어 알림을 쓰는 곳이 없다. 회원이 있는 단계에서만 돌고 migration role로 연결한다    |
@@ -101,7 +102,7 @@ k6 규칙은 그 사용자의 연결만 고르고, 나머지 사용자는 그대
 ## 표본
 
 `scripts/samples.mjs`가 값만 모으고 판정하지 않는다. DB, 참조 host·container·API metric, 부하 host CPU를 5초마다 한 줄씩 쓴다. API
-metric은 인증·DB·메일·HTTP·실시간과 process의 이름을 고른 것이고, 시간 bucket은 인증과 법적 문서 route, 실시간 연결 재검증만 둔다.
+metric은 인증·방문 신호·DB·메일·HTTP·실시간과 process의 이름을 고른 것이고, 시간 bucket은 인증과 법적 문서 route, 실시간 연결 재검증만 둔다.
 API가 둘이면 container 번호마다 나눠 담고, 작업을 넘긴 옛 API는 지표에 답하지 않아 비어 있다. 이름마다 `# TYPE` 줄을 함께
 남겨, 아직 세지 않은 값과 API가 내지 않는 값을 가른다.
 `check`는 1분 넘게 빈 구간이 있으면 실패다. `statements`는 DB의 상위 query 100개와 NOTIFY·알림 대기열의 query를 role과 함께, `aws`는 RDS·Lightsail 지표를 받는다. 부하

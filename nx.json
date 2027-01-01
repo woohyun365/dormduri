@@ -143,6 +143,8 @@
       "{workspaceRoot}/docs/policies/season-lifecycle.md",
       "{workspaceRoot}/docs/runbooks/observability/api-stress-release-runbook.md",
       "{workspaceRoot}/infra/aws/secrets-manager-checklist.md",
+      "{workspaceRoot}/infra/load-test/scripts/reference-sample.sh",
+      "{workspaceRoot}/infra/load-test/scripts/seed-legal.mjs",
       "{workspaceRoot}/infra/rehearsal/compose.api.runtime.yml",
       "{workspaceRoot}/infra/rehearsal/compose.api.yml",
       "{workspaceRoot}/infra/release/runbooks/components/api-secrets-manager/evidence.md",
