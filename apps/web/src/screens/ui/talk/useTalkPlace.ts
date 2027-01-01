@@ -109,11 +109,11 @@ const toStart = (message: HTMLElement) =>
 
 function showLast(talk: string | null, box: HTMLElement | null, message: HTMLElement | null) {
   if (talk === null || !message) return;
-  // Measured from the top of what scrolls, not from where it is now: that may be the place of the page before. When the last
-  // message is in sight from there, it stays there.
+  // Measured from the top of what scrolls, not from where it is now: that may be the place of the page before, or where the
+  // first of the two calls put it before the fonts came. When the last message is in sight from there, it stands there.
   if (scrollsInside(box)) {
-    if (inSightFromTop(box, message)) return;
     box.scrollTop = 0;
+    if (inSightFromTop(box, message)) return;
   } else {
     if (message.getBoundingClientRect().bottom + window.scrollY <= window.innerHeight) return;
     // A smooth scroll under way (globals.css) goes on when the page is asked for the place it is still at, so it is ended
