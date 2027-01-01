@@ -64,6 +64,8 @@ export function useTalkPlace({
     const follow = () => {
       const last = lastRef.current;
       const came = last !== shown.current;
+      // Told once as the watching starts, with nothing changed: where the talk opened stands.
+      if (!came && sizeOf() === size) return;
       shown.current = last;
       size = sizeOf();
       const writing = document.activeElement instanceof HTMLTextAreaElement;

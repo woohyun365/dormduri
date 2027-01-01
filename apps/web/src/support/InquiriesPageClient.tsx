@@ -41,6 +41,8 @@ export default function InquiriesPageClient({
 
   // Beside an open inquiry the list only helps: what refuses it refuses the inquiry too, and that page sends the member away.
   const sendAway = useSendAway(PATH);
+  // A press on the list comes back to the inquiry beside it.
+  const sendAwayFrom = useSendAway(path);
   const alone = useRef(openId === undefined);
   useEffect(() => {
     alone.current = openId === undefined;
@@ -101,7 +103,7 @@ export default function InquiriesPageClient({
         return { items: [...read.items, ...items.filter(({ id }) => !listed.has(id))], pageInfo };
       });
       setMore('idle');
-    } else if (!answer || !sendAway(answer)) setMore('failed');
+    } else if (!answer || !sendAwayFrom(answer)) setMore('failed');
   }
 
   /** The row as the open inquiry has it, when that was read no earlier. */

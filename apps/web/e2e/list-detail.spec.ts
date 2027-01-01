@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { inquiriesCopy, inquiryDetailCopy } from '@/screens/support/model/supportCopy';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
@@ -65,12 +65,35 @@ const row = (page: Page, index: number) =>
   page.locator(`main a[href="${inquiryPath(`t${index}`)}"]`);
 const pageTop = (page: Page) => page.evaluate(() => window.scrollY);
 
+/**
+ * Where the page, or a part that scrolls, comes to rest: its place once it has been the same for thirty frames in a row. An
+ * effect that comes after the words (the router's own scroll) moves it within those, and a slow machine draws them slower.
+ */
+const restsAt = (page: Page, part?: Locator) =>
+  (part ?? page.locator('html')).evaluate(
+    (element, whole) =>
+      new Promise<number>((resolve) => {
+        const place = () => (whole ? window.scrollY : element.scrollTop);
+        let last = place();
+        let same = 0;
+        const look = () => {
+          const now = place();
+          same = now === last ? same + 1 : 0;
+          last = now;
+          if (same < 30) requestAnimationFrame(look);
+          else resolve(now);
+        };
+        requestAnimationFrame(look);
+      }),
+    part === undefined,
+  );
+
 test('두 칸에서는 줄을 옮겨도 목록을 다시 읽지 않고 내린 자리도 그대로다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await page.goto(servicePaths.inquiries);
   await expect(page.getByText(inquiriesCopy.unchosen)).toBeVisible();
   await expect(row(page, 19)).toBeVisible();
-  const top = () => list(page).evaluate((element) => element.scrollTop);
+  const top = () => restsAt(page, list(page));
   await list(page).evaluate((element) => element.scrollTo({ top: 400, behavior: 'instant' }));
   const place = await top();
   expect(place).toBeGreaterThan(100);
@@ -104,7 +127,7 @@ test('휴대전화에서는 한 화면씩이고, 뒤로 가면 목록에서 보�
   await expect(page.getByRole('region', { name: inquiryDetailCopy.talk })).toBeVisible();
   await expect(page.getByText('t10의 글', { exact: true })).toBeVisible();
   await expect(list(page)).toHaveCount(0);
-  expect(await pageTop(page)).toBe(0);
+  expect(await restsAt(page)).toBe(0);
   await page.goBack();
   await expect(page).toHaveURL(servicePaths.inquiries);
   await expect.poll(() => pageTop(page)).toBe(500);
@@ -125,8 +148,7 @@ test('목록만 보이는 화면으로 옮겨도 맨 위에서 시작한다', as
     .evaluate((link: HTMLElement) => link.click());
   await expect(page).toHaveURL(servicePaths.inquiries);
   await expect(row(page, 19)).toBeVisible();
-  await page.waitForTimeout(500);
-  expect(await pageTop(page)).toBe(0);
+  expect(await restsAt(page)).toBe(0);
 
   // From an inquiry opened by its address, on a window too low for its frame and moved down, by the way up over its title.
   // (Opened from the list, that way goes back to where the list was.)
@@ -141,6 +163,5 @@ test('목록만 보이는 화면으로 옮겨도 맨 위에서 시작한다', as
     .evaluate((link: HTMLElement) => link.click());
   await expect(page).toHaveURL(servicePaths.inquiries);
   await expect(row(page, 19)).toBeVisible();
-  await page.waitForTimeout(500);
-  expect(await pageTop(page)).toBe(0);
+  expect(await restsAt(page)).toBe(0);
 });

@@ -74,7 +74,8 @@ async function readUntil(
 
 // The ended records of each season, read when its line opens and twenty more at a time. Leaving the page stops them. What the
 // tab kept of a season shows until that read is answered, and under its failure when it fails. A season's first records are
-// read by the page itself, so they are asked again behind it until the service answers; the next ones are pressed for.
+// read by the page itself, so they are asked again behind it until the service answers; the next ones are pressed for. The
+// page outlives a visit to one of its records, and reads what it shows again on the way back (`refresh`).
 export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean) {
   const login = useMemoryLogin();
   const [all, setSeasons] = useState(lastSeasons);
@@ -166,5 +167,25 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     } else if (!answer || !onRefused(answer)) more('failed');
   }
 
-  return { seasons, open, showMore };
+  /** Reads again, behind them, the records the page shows of each season. One that is not answered stays as it was. */
+  async function refresh() {
+    const signal = leaving.current?.signal;
+    if (!signal) return;
+    await Promise.all(
+      [...seasons].map(async ([season, read]) => {
+        if (read.status !== 'ready' || read.kept !== undefined || read.more === 'pending') return;
+        const answer = await readUntil(season, null, read.shown, signal).catch(() => null);
+        if (!answer?.ok || signal.aborted) return;
+        const pages = answer.data;
+        put(season, (now) =>
+          // More was pressed for meanwhile: that read goes on from what was there.
+          now?.status === 'ready' && now.shown === read.shown && now.more !== 'pending'
+            ? { ...now, pages }
+            : (now ?? read),
+        );
+      }),
+    );
+  }
+
+  return { seasons, open, showMore, refresh };
 }

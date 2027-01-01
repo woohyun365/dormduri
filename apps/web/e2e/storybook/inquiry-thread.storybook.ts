@@ -207,6 +207,8 @@ test('the follow-up box keeps its look, its words and the focus as the page gets
 // A talk longer than the screen opens at its last message, as a chat does (Owner 2026-12-30). A last message that is on the
 // screen anyway leaves the page at its top, and so does what stands at the top to be read first: an appeal's decision.
 const pageTop = (page: Page) => page.evaluate(() => window.scrollY);
+const pageRoom = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 
 for (const { width, height } of [
   { width: 390, height: 844 },
@@ -237,14 +239,34 @@ test('a last message with more under it than the screen holds opens at its start
   expect(start).toBeLessThan(40);
 });
 
-for (const [name, id, height] of [
-  ['a talk whose last message is on the screen', 'support-page-inquirydetail--resolved', 1400],
-  ['a decided appeal', 'support-page-inquirydetail--appeal-upheld', 300],
-] as const) {
-  test(`${name} opens at its top`, async ({ page }) => {
+const talkAt = (page: Page) =>
+  page
+    .getByRole('region', { name: inquiryDetailCopy.talk })
+    .evaluate((talk) => ({ top: talk.scrollTop, room: talk.scrollHeight - talk.clientHeight }));
+
+test('a talk whose last message is on the screen opens at its top', async ({ page }) => {
+  const id = 'support-page-inquirydetail--resolved';
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await openStory(page, id);
+  // A window where only the space under the last message does not fit: the talk could move, and has no reason to.
+  const spare = await page
+    .getByRole('region', { name: inquiryDetailCopy.talk })
+    .evaluate((talk) => talk.clientHeight - talk.firstElementChild!.clientHeight);
+  await page.setViewportSize({ width: 390, height: 1400 - spare - 12 });
+  await openStory(page, id);
+  await expect(page.getByRole('listitem').last()).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => talkAt(page)).toEqual({ top: 0, room: 12 });
+  expect(await pageTop(page)).toBe(0);
+});
+
+// In a window too low for the frame, where the page would move, and in the frame.
+for (const height of [300, 600]) {
+  test(`a decided appeal opens at its top in a window ${height}px high`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height });
-    await openStory(page, id);
+    await openStory(page, 'support-page-inquirydetail--appeal-upheld');
     await expect(page.getByRole('listitem').last()).toBeAttached();
+    expect((await talkAt(page)).room + (await pageRoom(page))).toBeGreaterThan(40);
+    expect((await talkAt(page)).top).toBe(0);
     expect(await pageTop(page)).toBe(0);
   });
 }
@@ -257,10 +279,14 @@ const wayToAnswer = (page: Page) =>
   page.getByRole('button', { name: inquiryDetailCopy.showAnswer, exact: true });
 const top = (locator: Locator) =>
   locator.evaluate((element) => element.getBoundingClientRect().top);
+/** What is left of the window under it. */
+const under = (locator: Locator) =>
+  locator.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom);
 
-for (const { width, height } of [
-  { width: 390, height: 450 },
-  { width: 1280, height: 800 },
+// `held`: the frame stands in the window and only the talk scrolls, so the box is at the window's foot.
+for (const { width, height, held } of [
+  { width: 390, height: 450, held: false },
+  { width: 1280, height: 800, held: true },
 ]) {
   for (const [answered, press] of [
     ['answered', '답변이 옴'],
@@ -276,13 +302,25 @@ for (const { width, height } of [
       await box.pressSequentially('쓰던 글');
       await box.press('ArrowLeft');
       const before = await top(box);
+      const room = await under(box);
+      expect((await pageRoom(page)) <= 0).toBe(held);
       await page.getByRole('button', { name: press, exact: true }).click();
       await expect(bubble(page, arrivedAnswer)).toBeAttached();
-      // A closed inquiry's page is shorter: its end may hold the box a little lower, still on the screen.
-      const atEnd = await page.evaluate(
-        () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
-      );
-      if (!atEnd) expect(Math.abs((await top(box)) - before)).toBeLessThanOrEqual(1);
+      if (held) {
+        // The box stands at the foot of the frame: it goes up by what comes under it, and by no more.
+        const { action } = inquiryDetailCopy.unsent;
+        const lowest = answered === 'answered' ? box : page.getByText(action, { exact: true });
+        await expect
+          .poll(async () => Math.abs((await under(lowest)) - room))
+          .toBeLessThanOrEqual(1);
+        expect((await top(box)) - before).toBeLessThanOrEqual(1);
+      } else {
+        // A closed inquiry's page is shorter: its end may hold the box a little lower, still on the screen.
+        const atEnd = await page.evaluate(
+          () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
+        );
+        if (!atEnd) expect(Math.abs((await top(box)) - before)).toBeLessThanOrEqual(1);
+      }
       await expect(box).toBeInViewport({ ratio: 1 });
       await expect(box).toBeFocused();
       await page.keyboard.type('X');

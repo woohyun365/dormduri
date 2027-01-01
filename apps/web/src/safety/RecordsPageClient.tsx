@@ -64,13 +64,21 @@ export default function RecordsPageClient({
     when: page.signedIn && (!opened || beside),
     onRefused,
   });
+  // A press on a season comes back to the record beside it.
+  const { seasons, open, showMore, refresh } = useSeasonRecords(useSendAway(openPath ?? PATH));
+  const seasonsAgain = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    seasonsAgain.current = () => void refresh();
+  });
   const wasOpen = useRef(opened);
   useEffect(() => {
-    // Where the list was not read beside the record, coming back to it reads it by itself (`when`).
-    if (wasOpen.current && !opened && beside) readAgain();
+    if (wasOpen.current && !opened) {
+      // Where the list was not read beside the record, coming back to it reads it by itself (`when`).
+      if (beside) readAgain();
+      seasonsAgain.current();
+    }
     wasOpen.current = opened;
   }, [opened, beside, readAgain]);
-  const { seasons, open, showMore } = useSeasonRecords(sendAway);
 
   const draw = ({ measures, reports, summary }: OpenRecords) => {
     const now = new Date();

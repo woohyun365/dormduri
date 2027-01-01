@@ -88,7 +88,8 @@ for (const [name, width, height, text] of [
       await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       ),
-    ).toBe(0);
+      // Less than none where a scrollbar takes its own room.
+    ).toBeLessThanOrEqual(0);
   });
 }
 

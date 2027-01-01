@@ -1,8 +1,10 @@
 import type { SupportTicketResponse } from '@repo/shared/support';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
-import { ok, stubBff } from '@/settings/test-support/memberPage';
+import { loginPathFor } from '@/screens/auth';
+import { inquiryPath } from '@/screens/ui/model/servicePaths';
+import { ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import InquiriesLayout from './InquiriesLayout';
 
 // The layout of the member's inquiries stays while they go between the list and the inquiries in it: what it reads, and when.
@@ -79,6 +81,23 @@ describe('the layout of the inquiries', () => {
     await waitFor(() => expect(rows()[0]).toHaveTextContent('문의 t2'));
     expect(reads()).toBe(2);
     expect(rows().some((row) => row.hasAttribute('aria-current'))).toBe(false);
+  });
+
+  it('sends a member whose session ended to the login that comes back to the open inquiry', async () => {
+    window(true);
+    stubBff({
+      [LIST]: [ok({ items: [ticket('t1')], pageInfo: { hasNextPage: true, nextCursor: 'c1' } })],
+      [`${LIST}?cursor=c1`]: [refused(401, 'AUTH_SESSION_INVALID')],
+      'POST /api/auth/session/resolve': Array.from({ length: 3 }, () =>
+        ok({ status: 'unauthenticated' }),
+      ),
+    });
+    segment = 't1';
+    render(layout());
+    fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith(loginPathFor(inquiryPath('t1'))),
+    );
   });
 
   it('does not read the list for a window that shows the open inquiry alone', async () => {
