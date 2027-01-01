@@ -1,4 +1,3 @@
-import type { Picking } from '@/screens/ui/list';
 import type { FaqEntry, InquiryDetail, InquiryGroups, InquiryRow } from '../model/supportRows';
 
 // Story fixtures of the help center: four FAQ entries, the member's inquiries in different states, one inquiry's
@@ -276,22 +275,3 @@ export const longThread: InquiryDetail = {
 /** What the operators write to it while its page is open. */
 export const arrivedAnswer =
   '고쳤어요.\n이제 신청서를 다시 열면 생활 습관 답을 바꿀 수 있어요. 바꾼 뒤에는 저장을 눌러 주세요.';
-
-const noop = () => undefined;
-/** The picking as a screen is given it, with these rows picked. */
-export const picking = (
-  ids: readonly string[] | null,
-  state: Picking['state'] = 'idle',
-): Picking => ({
-  picked: ids && new Set(ids),
-  all: ids?.length === 3,
-  state,
-  removals: 0,
-  onStart: noop,
-  onCancel: noop,
-  onPick: noop,
-  onPickAll: noop,
-  onAsk: noop,
-  onKeep: noop,
-  onConfirm: noop,
-});

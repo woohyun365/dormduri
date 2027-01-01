@@ -89,7 +89,7 @@ export function PickButtons({ picked, all, onStart, onCancel, onPickAll }: Picki
 
 // Beside the pane the button ends where the pane does, which is where its list cuts off what is drawn past it.
 const ringInside =
-  'panes:focus-visible:focus-ring-inset panes:not-aria-disabled:[--band-focus-color:var(--color-fg-on-danger)]';
+  'panes:focus-visible:focus-ring-inset panes:not-aria-disabled:focus-on-danger-solid';
 
 /**
  * The button that deletes what is picked: under the thumb on a phone, and held at the end of its list from md, unless the

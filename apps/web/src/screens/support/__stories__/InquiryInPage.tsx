@@ -5,7 +5,8 @@ import type { RestrictedBar } from '@/screens/ui/nav';
 import { InquiriesScreen } from '../components/InquiriesScreen';
 import { InquiryDetailScreen } from '../components/InquiryDetailScreen';
 import type { InquiryDetail, InquiryPage } from '../model/supportRows';
-import { grouped, picking } from './fixtures';
+import { grouped } from './fixtures';
+import { picking } from './picking';
 
 export type InquiryInPageProps = Omit<ComponentProps<typeof InquiryDetailScreen>, 'restricted'> & {
   /** The member's inquiries beside it, read until told otherwise. */

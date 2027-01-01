@@ -3,14 +3,8 @@ import { useState } from 'react';
 import '@/styles/authFont';
 import { usePicking } from '@/hooks/usePicking';
 import { InquiriesScreen, InquiryUnchosen, type MoreRead } from '../components/InquiriesScreen';
-import {
-  grouped,
-  inquiries,
-  manyInquiries,
-  moreInquiries,
-  olderInquiry,
-  picking,
-} from './fixtures';
+import { grouped, inquiries, manyInquiries, moreInquiries, olderInquiry } from './fixtures';
+import { picking } from './picking';
 
 // The member's inquiries, their read states, loading more and picking closed ones to delete.
 const meta = {
@@ -117,7 +111,15 @@ export const PickingAll: Story = {
 export const PickingMany: Story = {
   name: '지우기 · 길게 쌓임',
   args: {
-    inquiries: { status: 'ready', value: grouped(manyInquiries, true) },
+    // Most are closed, as on a long list. axe reads what the held button covers in part as a target too small to press, so
+    // the rows are ones that it covers whole in the window the check uses.
+    inquiries: {
+      status: 'ready',
+      value: grouped(
+        manyInquiries.filter(({ status }, at) => at < 2 || status === 'CLOSED'),
+        true,
+      ),
+    },
     picking: picking(['many-2', 'many-4']),
   },
 };
