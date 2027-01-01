@@ -39,8 +39,9 @@ pnpm --dir apps/web ci:storybook:visual
 
 ## Boundary
 
-- Web-only smoke는 PR 기본 Web 검사 후보로 가볍게 유지한다.
-- API/DB/Docker가 필요한 흐름은 최상위 `e2e/`다(CI의 `e2e` 행은 plan이 고른 그 project target만 돌고, browser 실행은 e2e workspace나 app 제품 code를 바꾼 PR에서 돈다).
+- Web-only smoke는 PR 기본 Web 검사 후보로 가볍게 유지한다. CI에서는 `web-browser-1-of-2`·`2-of-2` 행이 `ci:e2e:shard`로 반씩 돌고, 행 표가 준
+  `DORMDURI_WEB_BROWSER_SHARD`(`1/2`, `2/2`)를 Playwright `--shard`에 넘긴다. 로컬에서는 나누지 않는 `ci:e2e`를 쓴다.
+- API/DB/Docker가 필요한 흐름은 최상위 `e2e/`다(CI는 plan이 고른 그 project target만 돌고, browser 실행은 e2e workspace나 app 제품 code를 바꾼 PR에서 `e2e` 행과 `e2e-operations` 행이 나눠 돈다).
 - Web dev server를 띄운 뒤(최상위 `e2e/` 포함) `apps/web/next-env.d.ts`가 `.next/dev/types`로 바뀔 수 있다. 이 generated drift는 commit하지 않고 원복한다.
 - Home UI state를 빠르게 시각 비교하는 용도는 Storybook/visual workshop에서 다루고, 실제 auth/API/DB 정합성은 최상위 `e2e/`가 담당한다.
 - Password Reset의 controller→transaction recovery evidence는 API의 disposable-schema HTTP E2E가 소유하고, Web test(`web-unit`·`web` 행)는 BFF grant cookie와 production flow reducer/component를 검증한다. 통합 release command는 `infra/release/runbooks/components/auth/password-reset-evidence.md`를 따른다.

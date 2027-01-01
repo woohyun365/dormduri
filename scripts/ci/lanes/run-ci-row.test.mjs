@@ -33,7 +33,7 @@ const call = (task, excluded = false) => {
 
 test('a row runs each task once as its own timed Nx call, its dependencies first and without the cache', () => {
   const dependencies = {
-    'web:ci:e2e': ['web:ci:build'],
+    'web:ci:e2e:shard': ['web:ci:build'],
     'web:ci:sentry:verify': ['web:ci:build'],
     'e2e:ci:test': ['backoffice-api:ci:build', 'backoffice-web:ci:build'],
     'web:ci:typecheck': [null],
@@ -41,8 +41,8 @@ test('a row runs each task once as its own timed Nx call, its dependencies first
   const dependenciesOf = (task) => dependencies[task] ?? [];
   // The browser smoke and the Sentry check reuse the build that ran before them in the row.
   assert.deepEqual(
-    nxCalls(['web:ci:e2e', 'web:ci:build', 'web:ci:sentry:verify'], dependenciesOf),
-    [call('web:ci:build'), call('web:ci:e2e', true), call('web:ci:sentry:verify', true)],
+    nxCalls(['web:ci:e2e:shard', 'web:ci:build', 'web:ci:sentry:verify'], dependenciesOf),
+    [call('web:ci:build'), call('web:ci:e2e:shard', true), call('web:ci:sentry:verify', true)],
   );
   // A dependency outside the row runs first as its own call, staged by task name, when another dependency of the task
   // ran in the row, so the row's build runs once (the backoffice Web e2e also starts the backoffice API build).
@@ -56,17 +56,16 @@ test('a row runs each task once as its own timed Nx call, its dependencies first
     call('backoffice-web:ci:e2e', true),
   ]);
   // When no dependency ran in the row, or one this reader cannot name, the dependencies run with their task.
-  assert.deepEqual(nxCalls(['web:ci:e2e', 'e2e:ci:test', 'web:ci:typecheck'], dependenciesOf), [
-    call('web:ci:e2e'),
-    call('e2e:ci:test'),
-    call('web:ci:typecheck'),
-  ]);
+  assert.deepEqual(
+    nxCalls(['web:ci:e2e:shard', 'e2e:ci:test', 'web:ci:typecheck'], dependenciesOf),
+    [call('web:ci:e2e:shard'), call('e2e:ci:test'), call('web:ci:typecheck')],
+  );
   assert.throws(
     () => nxCalls(['a:x', 'a:y'], (task) => (task === 'a:x' ? ['a:y'] : ['a:x'])),
     /task dependency cycle/u,
   );
   const graph = loadProjectGraph({ cwd: repoRoot });
-  assert.deepEqual(taskDependencies(graph, 'web:ci:e2e'), ['web:ci:build']);
+  assert.deepEqual(taskDependencies(graph, 'web:ci:e2e:shard'), ['web:ci:build']);
   assert.deepEqual(taskDependencies(graph, 'e2e:ci:test'), [
     'backoffice-api:ci:build',
     'backoffice-web:ci:build',
@@ -79,7 +78,12 @@ test('a row runs each task once as its own timed Nx call, its dependencies first
       .filter((step) => step.includes('--excludeTaskDependencies'))
       .map(([stage]) => stage)
       .sort(),
-    ['ci:e2e', 'ci:sentry:verify'],
+    ['ci:sentry:verify'],
+  );
+  // A browser shard's build is outside its row, so its one call runs the build with it.
+  assert.deepEqual(
+    nxCalls(byId['web-browser-1-of-2'].tasks, (task) => taskDependencies(graph, task)),
+    [call('web:ci:e2e:shard')],
   );
   // The story check's build is in the Web row, not in the shard rows, so each shard's call runs the build with it.
   assert.deepEqual(

@@ -2,12 +2,21 @@
   {
     "name": "web-only",
     "paths": ["apps/web/src/auth/api/client.ts"],
-    "rows": ["web", "web-unit", "e2e"]
+    "rows": ["web", "web-browser-1-of-2", "web-browser-2-of-2", "web-unit", "e2e", "e2e-operations"]
   },
   {
     "name": "web-route-selects-ingress-check",
     "paths": ["apps/web/src/app/login/page.tsx"],
-    "rows": ["web", "web-unit", "e2e", "infra-tests", "infra-checks"]
+    "rows": [
+      "web",
+      "web-browser-1-of-2",
+      "web-browser-2-of-2",
+      "web-unit",
+      "e2e",
+      "e2e-operations",
+      "infra-tests",
+      "infra-checks"
+    ]
   },
   {
     "name": "static-page-web-source-selects-ingress-check",
@@ -17,8 +26,11 @@
       "web-storybook-1-of-3",
       "web-storybook-2-of-3",
       "web-storybook-3-of-3",
+      "web-browser-1-of-2",
+      "web-browser-2-of-2",
       "web-unit",
       "e2e",
+      "e2e-operations",
       "infra-tests",
       "infra-checks"
     ]
@@ -26,7 +38,7 @@
   {
     "name": "web-public-placeholder-skips-ingress-check",
     "paths": ["apps/web/public/.gitkeep"],
-    "rows": ["web", "web-unit", "e2e"]
+    "rows": ["web", "web-browser-1-of-2", "web-browser-2-of-2", "web-unit", "e2e", "e2e-operations"]
   },
   {
     "name": "storybook-only",
@@ -36,6 +48,8 @@
       "web-storybook-1-of-3",
       "web-storybook-2-of-3",
       "web-storybook-3-of-3",
+      "web-browser-1-of-2",
+      "web-browser-2-of-2",
       "web-unit",
       "e2e"
     ]
@@ -48,7 +62,8 @@
       "api-integration-1-of-3",
       "api-integration-2-of-3",
       "api-integration-3-of-3",
-      "e2e"
+      "e2e",
+      "e2e-operations"
     ]
   },
   {
@@ -60,6 +75,7 @@
       "api-integration-2-of-3",
       "api-integration-3-of-3",
       "e2e",
+      "e2e-operations",
       "infra-checks"
     ]
   },
@@ -71,7 +87,8 @@
       "api-integration-1-of-3",
       "api-integration-2-of-3",
       "api-integration-3-of-3",
-      "e2e"
+      "e2e",
+      "e2e-operations"
     ]
   },
   {
@@ -82,7 +99,8 @@
       "api-integration-1-of-3",
       "api-integration-2-of-3",
       "api-integration-3-of-3",
-      "e2e"
+      "e2e",
+      "e2e-operations"
     ]
   },
   {
@@ -93,6 +111,8 @@
       "web-storybook-1-of-3",
       "web-storybook-2-of-3",
       "web-storybook-3-of-3",
+      "web-browser-1-of-2",
+      "web-browser-2-of-2",
       "web-unit",
       "api",
       "api-integration-1-of-3",
@@ -100,7 +120,9 @@
       "api-integration-3-of-3",
       "backoffice-api",
       "backoffice-web",
+      "backoffice-web-storybook",
       "e2e",
+      "e2e-operations",
       "shared",
       "infra-checks"
     ]
@@ -240,6 +262,8 @@
       "web-storybook-1-of-3",
       "web-storybook-2-of-3",
       "web-storybook-3-of-3",
+      "web-browser-1-of-2",
+      "web-browser-2-of-2",
       "web-unit",
       "api",
       "api-integration-1-of-3",
@@ -247,7 +271,9 @@
       "api-integration-3-of-3",
       "backoffice-api",
       "backoffice-web",
+      "backoffice-web-storybook",
       "e2e",
+      "e2e-operations",
       "shared",
       "infra-tests",
       "infra-checks",
@@ -328,6 +354,8 @@
       "web-storybook-1-of-3",
       "web-storybook-2-of-3",
       "web-storybook-3-of-3",
+      "web-browser-1-of-2",
+      "web-browser-2-of-2",
       "web-unit",
       "api",
       "api-integration-1-of-3",
@@ -335,7 +363,9 @@
       "api-integration-3-of-3",
       "backoffice-api",
       "backoffice-web",
+      "backoffice-web-storybook",
       "e2e",
+      "e2e-operations",
       "shared",
       "infra-tests",
       "infra-checks",
@@ -347,7 +377,7 @@
   {
     "name": "web-standalone-prepare",
     "paths": ["apps/web/scripts/prepare-next-standalone.mjs"],
-    "rows": ["web", "web-unit", "e2e"]
+    "rows": ["web", "web-browser-1-of-2", "web-browser-2-of-2", "web-unit", "e2e", "e2e-operations"]
   },
   {
     "name": "web-sentry-build-check",
@@ -453,7 +483,7 @@
   {
     "name": "backoffice-api-only",
     "paths": ["apps/backoffice-api/src/main.ts"],
-    "rows": ["backoffice-api", "backoffice-web", "e2e"]
+    "rows": ["backoffice-api", "backoffice-web", "e2e", "e2e-operations"]
   },
   {
     "name": "backoffice-api-test-only",
@@ -463,12 +493,12 @@
   {
     "name": "backoffice-web-only",
     "paths": ["apps/backoffice-web/src/app/api/auth/login/password/route.ts"],
-    "rows": ["backoffice-web", "e2e"]
+    "rows": ["backoffice-web", "backoffice-web-storybook", "e2e", "e2e-operations"]
   },
   {
     "name": "backoffice-web-e2e-only",
     "paths": ["apps/backoffice-web/e2e/backoffice-flow.spec.ts"],
-    "rows": ["backoffice-web", "e2e"]
+    "rows": ["backoffice-web", "backoffice-web-storybook", "e2e"]
   },
   {
     "name": "backoffice-cd-workflow-selects-infra-and-policy",
@@ -498,6 +528,8 @@
       "web-storybook-1-of-3",
       "web-storybook-2-of-3",
       "web-storybook-3-of-3",
+      "web-browser-1-of-2",
+      "web-browser-2-of-2",
       "web-unit",
       "api",
       "api-integration-1-of-3",
@@ -505,7 +537,9 @@
       "api-integration-3-of-3",
       "backoffice-api",
       "backoffice-web",
+      "backoffice-web-storybook",
       "e2e",
+      "e2e-operations",
       "shared",
       "infra-tests",
       "infra-checks",

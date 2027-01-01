@@ -36,6 +36,7 @@
     "ci:storybook:visual": "playwright test -c playwright.storybook.config.ts",
     "ci:storybook:visual:shard": "playwright test -c playwright.storybook.config.ts --shard=${DORMDURI_WEB_STORYBOOK_SHARD:?DORMDURI_WEB_STORYBOOK_SHARD is required}",
     "ci:e2e": "PLAYWRIGHT_PREBUILT=1 playwright test",
+    "ci:e2e:shard": "PLAYWRIGHT_PREBUILT=1 playwright test --shard=${DORMDURI_WEB_BROWSER_SHARD:?DORMDURI_WEB_BROWSER_SHARD is required}",
     "ci:standalone:prepare": "node scripts/prepare-next-standalone.mjs --web-root=.",
     "ci:sentry:verify": "node ../../infra/observability/scripts/sentry/check-build.mjs",
     "ci:test:contracts": "node --test test/contracts/*.test.mjs"
@@ -154,7 +155,7 @@
           }
         ]
       },
-      "ci:e2e": {
+      "ci:e2e:shard": {
         "dependsOn": [
           "ci:build"
         ],
