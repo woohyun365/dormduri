@@ -67,16 +67,15 @@ export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens, in the frame of a talk (TalkFrame, Owner
-// 2027-01-01): its subject, state, kind and time stay on top, and the way to write more while it is open stays at the bottom.
-// Between them scroll its text with no box and, past a line, the operators' answers and the member's follow-ups like a chat in
-// the order they were written (Owner 2026-12-26). An appeal names what it is
-// about with the way to that record, and once it is sent a line says when its result comes. An inquiry the operators asked
-// about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
-// 2026-12-22). What the member was writing when the inquiry closed stays in its box, and the button carries it into a new
-// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
-// off, and a withdrawal request can be taken back at the end of the talk. An inquiry the member cannot see reads as not found,
-// never as someone else's. It stands in the page of the member's inquiries (InquiriesScreen), from lg beside them. A long one
-// opens at its last message (Owner 2026-12-30).
+// 2027-01-01): its subject, state, kind and time stay on top, and the way to write more while it is open stays at the
+// bottom. Between them scroll its text with no box and, past a line, the operators' answers and the member's follow-ups like
+// a chat in the order they were written (Owner 2026-12-26). An appeal names what it is about with the way to that record,
+// and once it is sent a line says when its result comes. An inquiry the operators asked about says so above the answer box;
+// a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). What the member was writing when
+// the inquiry closed stays in its box, and the button carries it into a new inquiry (Owner 2026-12-21). A withdrawal request
+// can be taken back at the end of the talk. An inquiry the member cannot see reads as not found, never as someone else's. It
+// stands in the page of the member's inquiries (InquiriesScreen), from lg beside them. A long one opens at its last message
+// (Owner 2026-12-30).
 export function InquiryDetailScreen({
   inquiry,
   appealed = null,

@@ -116,7 +116,7 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 - model unit: `model/supportModel.test.ts`(주소 읽기와 되만들기, 빈 칸 순서, 요청 모양, 거절, 시각, 이의 대상).
 - 화면: `components/*.test.tsx`(질문 주소, 찾기, 이의 form, 칸 이유와 초점, 상세의 상태별 자리).
-- controller: `src/support/supportPages.test.tsx`(로그인 상태마다 문의하는 길, 주제 고르기, 더 보기, 작성 결과, 추가 문의·닫힘·메일 켜고 끄기, 느린 연결, 401).
+- controller: `src/support/supportPages.test.tsx`(로그인 상태마다 문의하는 길, 주제 고르기, 더 보기, 작성 결과, 추가 문의·닫힘, 닫힌 문의 지우기, 느린 연결, 401).
 - 탈퇴 요청의 철회: `src/support/withdrawalCancel.test.tsx`(창에서 답하기 전에는 보내지 않음, 닫힌 모습과 초점, 거절, 다시 시도, 철회할 것이 없는 문의).
 - 열어 둔 상세: `src/support/openInquiry.test.tsx`(알림과 놓친 신호, 겹친 읽기, 쓰던 글·초점, 닫힘, 정지된 회원, 옆 목록), 문의를 옮겨 열 때의 목록은
   `src/support/inquiriesLayout.test.tsx`와 `inquiryList.test.ts`, 실제 browser의 칸 자리와
