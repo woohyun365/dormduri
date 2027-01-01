@@ -22,8 +22,7 @@ describe('toTombstonePublicProfile', () => {
         resultRead: { resultReadable: false, context: 'NONE' },
       });
 
-      expect(Object.keys(profile.tombstone)).toEqual(['reason', 'displayName']);
-      expect(profile.tombstone.reason).toBe(reason);
+      expect(profile.tombstone).toEqual({ reason, displayName: profile.tombstone.displayName });
       expect(publicProfileTombstoneSchema.safeParse(profile).success).toBe(true);
     },
   );
