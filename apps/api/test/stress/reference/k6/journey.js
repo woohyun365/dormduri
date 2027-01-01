@@ -63,9 +63,11 @@ export function journey() {
 }
 
 function walk(person, plan) {
-  get('/login', 'login-page');
-  sendEntrySignal(visited);
-  sendEntrySignal(signupOpened);
+  // 신호는 열린 화면이 보낸다.
+  if (get('/login', 'login-page').outcome === 'ok') {
+    sendEntrySignal(visited);
+    sendEntrySignal(signupOpened);
+  }
   const code = requestCode('/api/auth/send-signup-code', person.email, 'send-code');
   if (!code) return;
   pause();

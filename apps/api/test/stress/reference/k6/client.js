@@ -77,7 +77,7 @@ function outcomeOf(response) {
   if (response.status === 429) return 'limited';
   if (response.status >= 500) return 'error';
   if (response.status >= 400 || body?.success === false) return 'rejected';
-  // 방문 신호를 세지 못해도 Web은 200으로 답한다.
+  // 방문 신호를 세지 못했거나 API의 답이 늦어도 Web은 200으로 답한다.
   if (body?.settled === false) return 'error';
   return 'ok';
 }

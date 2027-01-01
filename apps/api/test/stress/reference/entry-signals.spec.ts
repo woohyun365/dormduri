@@ -31,6 +31,20 @@ describe('방문 신호', () => {
     ]);
   });
 
+  it('열리지 않은 화면은 신호를 보내지 않고, 신호의 답은 로그인까지 기다린 시간에 넣지 않는다', () => {
+    expect(read('k6/journey.js')).toMatch(
+      /if \(get\('\/login', 'login-page'\)\.outcome === 'ok'\) \{\s+sendEntrySignal\(visited\);\s+sendEntrySignal\(signupOpened\);\s+\}/u,
+    );
+    expect(read('k6/public-read.k6.js')).toMatch(
+      /if \(get\(page, 'public-page'\)\.outcome === 'ok'\)\s+sendEntrySignal\(/u,
+    );
+    const shared = /function shared\([\s\S]*?\n\}/u.exec(read('k6/addresses.k6.js'))?.[0] ?? '';
+    expect(shared).toMatch(
+      /if \(result\.outcome === 'ok'\) \{\s+opened = true;[^}]*sendEntrySignal\('visited'\);\s+signalMs = Date\.now\(\) - sentAt;/u,
+    );
+    expect(shared).toContain('recordLoginWait(Date.now() - startedAt - signalMs)');
+  });
+
   it('세지 못했다는 답은 실패로 적고, 화면 이름은 제품의 목록에 있다', () => {
     expect(read('k6/client.js')).toMatch(/if \(body\?\.settled === false\) return 'error';/u);
     const pages = ['client.js', 'public-read.k6.js'].flatMap((file) =>

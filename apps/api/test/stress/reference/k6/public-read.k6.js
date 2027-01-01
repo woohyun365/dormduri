@@ -57,8 +57,9 @@ export const options = {
 export function pages() {
   setPhase(exec.scenario.name.replace('pages_', ''));
   const page = PUBLIC_PAGES[exec.scenario.iterationInTest % PUBLIC_PAGES.length];
-  get(page, 'public-page');
-  sendEntrySignal('visited', page === '/' ? 'LANDING' : 'LEGAL');
+  // 신호는 열린 화면이 보낸다.
+  if (get(page, 'public-page').outcome === 'ok')
+    sendEntrySignal('visited', page === '/' ? 'LANDING' : 'LEGAL');
 }
 export function traffic() {
   spreadStart(journeyUsers);
