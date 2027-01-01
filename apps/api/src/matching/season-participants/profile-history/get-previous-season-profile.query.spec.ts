@@ -82,4 +82,18 @@ describe('get-previous-season-profile.query', () => {
     });
     expect(prisma.seasonParticipantProfileHistory.findFirst).not.toHaveBeenCalled();
   });
+
+  it('보일 프로필이 없으면 글 없이 이유만 보낸다', async () => {
+    const { service, prisma } = createSeasonParticipantsServiceTestKit();
+    prisma.seasonParticipant.findFirst.mockResolvedValue(null);
+
+    await expect(service.getPreviousSeasonProfile('user-1', now)).resolves.toEqual({
+      detailState: 'EMPTY',
+      reason: 'NO_PREVIOUS_SEASON_PROFILE',
+    });
+    await expect(service.getSeasonProfileHistory('user-1', 'season-1', now)).resolves.toEqual({
+      detailState: 'EMPTY',
+      reason: 'SEASON_PROFILE_NOT_FOUND',
+    });
+  });
 });

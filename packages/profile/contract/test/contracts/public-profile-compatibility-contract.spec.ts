@@ -109,7 +109,6 @@ const tombstoneFixture = {
   tombstone: {
     reason: 'TARGET_NO_LONGER_DISCOVERABLE',
     displayName: '상대 프로필',
-    message: '현재는 상대 프로필 상세 정보를 볼 수 없어요.',
   },
 } as const;
 
@@ -141,13 +140,14 @@ describe('PublicProfileCompatibility contract', () => {
     ).toBe(false);
   });
 
-  it('TOMBSTONE detail은 이유만 있어도, 전에 보내던 글이 함께 있어도 읽는다', () => {
-    const { reason, displayName } = tombstoneFixture.tombstone;
+  it('TOMBSTONE detail은 이유만 읽고 완성된 글이 함께 오면 거절한다', () => {
     expect(publicProfileSchema.safeParse(tombstoneFixture).success).toBe(true);
     expect(
-      publicProfileSchema.safeParse({ ...tombstoneFixture, tombstone: { reason, displayName } })
-        .success,
-    ).toBe(true);
+      publicProfileSchema.safeParse({
+        ...tombstoneFixture,
+        tombstone: { ...tombstoneFixture.tombstone, message: '볼 수 없어요.' },
+      }).success,
+    ).toBe(false);
   });
 
   it('TOMBSTONE detail에는 compatibility를 허용하지 않는다', () => {

@@ -587,7 +587,6 @@ describe('MatchingTab canonical runtime', () => {
             tombstone: {
               reason: 'TARGET_NO_LONGER_DISCOVERABLE',
               displayName: '도윤',
-              message: '상대가 시즌 참여를 철회해 프로필을 볼 수 없어요.',
             },
           }),
         ),
@@ -950,7 +949,6 @@ describe('MatchingTab canonical runtime', () => {
             tombstone: {
               reason: 'DETAIL_CONTEXT_NO_LONGER_VALID',
               displayName: '탈퇴한 사용자',
-              message: '현재는 상대 프로필 상세 정보를 볼 수 없어요.',
             },
           }),
         ),

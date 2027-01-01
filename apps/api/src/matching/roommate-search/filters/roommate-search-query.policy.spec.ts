@@ -4,6 +4,7 @@ import { assertRoommateSearchQueryAllowed } from './roommate-search-query.policy
 
 const actionableManifest: RoommateSearchManifest = {
   manifestRevision: 'test',
+  seasonReferenceYear: 2026,
   scope: 'SAME_BUILDING_ONLY',
   purpose: 'ACTIONABLE_DETAIL_DISCOVERY',
   filters: {
@@ -23,22 +24,17 @@ const actionableManifest: RoommateSearchManifest = {
         enabled: true,
         source: 'PROFILE_ENUM',
         operators: ['INCLUDE'],
-        options: [{ code: '3', label: '3' }],
+        options: [{ code: '3' }],
       },
       ageBand: {
         enabled: true,
         source: 'AGE_BAND',
-        options: [{ code: '24', label: '24세' }],
+        options: [{ code: '24' }],
       },
       minScore: {
         enabled: true,
         source: 'MATCH_SCORE_PRESET',
-        options: [
-          { code: '90', label: '90점 이상' },
-          { code: '80', label: '80점 이상' },
-          { code: '70', label: '70점 이상' },
-          { code: '60', label: '60점 이상' },
-        ],
+        options: [{ code: '90' }, { code: '80' }, { code: '70' }, { code: '60' }],
       },
     },
   },

@@ -3,10 +3,7 @@ export {
   ROOMMATE_STORY_SCENARIO_KEYS,
   ROOMMATE_STORY_SEASON_GROUP_KEYS,
 } from './fixtures/roommateStoryTypes';
-export {
-  createRoommateStoryAgeBandOptions,
-  resolveRoommateStorySeasonReferenceYear,
-} from './fixtures/roommateStoryBuilders';
+export { resolveRoommateStorySeasonReferenceYear } from './fixtures/roommateStoryBuilders';
 export type {
   RoommateStoryAutoOpen,
   RoommateStoryCategory,

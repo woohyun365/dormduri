@@ -443,7 +443,6 @@ describe('RoommateProfileDetailDialog', () => {
         tombstone: {
           reason: 'TARGET_NO_LONGER_DISCOVERABLE',
           displayName: '하린',
-          message: '상대가 시즌 참여를 철회해 프로필을 볼 수 없어요.',
         },
       }),
       error: null,
@@ -491,7 +490,6 @@ describe('RoommateProfileDetailDialog', () => {
           tombstone: {
             reason: 'TARGET_NO_LONGER_DISCOVERABLE',
             displayName: '하린',
-            message: '상대가 시즌 참여를 철회해 프로필을 볼 수 없어요.',
           },
         }),
         error: null,

@@ -184,11 +184,11 @@ describe('response copy boundary', () => {
   });
 
   it('다른 응답에 이미 있는 이름이나 문자열을 다시 써도 새 칸으로 센다', () => {
-    // `tombstone.message` is a kept field of the profile answer. The new answer has the same key and the same string.
+    // `tombstone.displayName` is a kept field of the profile answer. The new answer has the same key and the same string.
     const { tombstone } = publicProfileTombstoneSchema.shape;
     const newSchema = publicProfileTombstoneSchema
       .pick({ tombstone: true })
-      .extend({ tombstone: tombstone.pick({ message: true }) });
+      .extend({ tombstone: tombstone.pick({ displayName: true }) });
 
     expect(
       freeTextFields(
@@ -197,7 +197,7 @@ describe('response copy boundary', () => {
           [newSchema, 'zNewResponseSchema'],
         ]),
       ),
-    ).toContain('zNewResponseSchema.tombstone.message');
+    ).toContain('zNewResponseSchema.tombstone.displayName');
   });
 
   it('모르는 종류의 schema는 지나치지 않고 멈춘다', () => {

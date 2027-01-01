@@ -90,11 +90,7 @@ export function createGetPreviousSeasonProfileQuery(deps: SeasonParticipantUseCa
     });
 
     if (!participant) {
-      return {
-        detailState: 'EMPTY',
-        reason: 'NO_PREVIOUS_SEASON_PROFILE',
-        message: '직전 시즌에 확인할 수 있는 내 시즌 프로필이 없어요.',
-      };
+      return { detailState: 'EMPTY', reason: 'NO_PREVIOUS_SEASON_PROFILE' };
     }
 
     return getSeasonProfileHistoryResponse(participant, true);
@@ -124,11 +120,7 @@ export function createGetPreviousSeasonProfileQuery(deps: SeasonParticipantUseCa
     });
 
     if (!participant) {
-      return {
-        detailState: 'EMPTY',
-        reason: 'SEASON_PROFILE_NOT_FOUND',
-        message: '이 시즌에서 확인할 수 있는 내 프로필이 없어요.',
-      };
+      return { detailState: 'EMPTY', reason: 'SEASON_PROFILE_NOT_FOUND' };
     }
 
     return getSeasonProfileHistoryResponse(participant, false);
@@ -163,11 +155,7 @@ export function createGetPreviousSeasonProfileQuery(deps: SeasonParticipantUseCa
       );
     }
 
-    return {
-      detailState: 'EMPTY',
-      reason: 'PROFILE_NOT_AVAILABLE',
-      message: '이 시즌 프로필 상세 정보를 더 이상 확인할 수 없어요.',
-    };
+    return { detailState: 'EMPTY', reason: 'PROFILE_NOT_AVAILABLE' };
   }
 
   return { getPreviousSeasonProfile, getSeasonProfileHistory };
@@ -182,11 +170,7 @@ function toPreviousSeasonProfileFromHistory(
 ): PreviousSeasonProfileResponse {
   const lifestyle = toLifestyleFromColumns(history);
   if (!lifestyle) {
-    return {
-      detailState: 'EMPTY',
-      reason: 'PROFILE_NOT_AVAILABLE',
-      message: '이 시즌 프로필 상세 정보를 더 이상 확인할 수 없어요.',
-    };
+    return { detailState: 'EMPTY', reason: 'PROFILE_NOT_AVAILABLE' };
   }
 
   return {
@@ -213,20 +197,12 @@ function toPreviousSeasonProfileFromParticipantProfile(
   introMeasure: ContentMeasureNotice | undefined,
 ): PreviousSeasonProfileResponse {
   if (!participant.profile) {
-    return {
-      detailState: 'EMPTY',
-      reason: 'PROFILE_NOT_AVAILABLE',
-      message: '이 시즌 프로필 상세 정보를 더 이상 확인할 수 없어요.',
-    };
+    return { detailState: 'EMPTY', reason: 'PROFILE_NOT_AVAILABLE' };
   }
 
   const lifestyle = toLifestyleFromColumns(participant.profile);
   if (!lifestyle) {
-    return {
-      detailState: 'EMPTY',
-      reason: 'PROFILE_NOT_AVAILABLE',
-      message: '직전 시즌 프로필 상세 정보를 더 이상 확인할 수 없어요.',
-    };
+    return { detailState: 'EMPTY', reason: 'PROFILE_NOT_AVAILABLE' };
   }
 
   return {

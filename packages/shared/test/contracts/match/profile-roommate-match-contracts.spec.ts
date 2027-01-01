@@ -109,7 +109,6 @@ const PUBLIC_PROFILE_TOMBSTONE_DETAIL = {
   tombstone: {
     reason: 'TARGET_NO_LONGER_DISCOVERABLE',
     displayName: '탈퇴한 사용자',
-    message: '상대가 시즌 참여를 철회했거나 더 이상 공개 가능한 상태가 아닙니다.',
   },
 } as const;
 
@@ -170,6 +169,7 @@ const ROOMMATE_SEARCH_MANIFEST_RESPONSE = {
   },
   manifest: {
     manifestRevision: 'same-building:v1:college-rev-1',
+    seasonReferenceYear: 2026,
     scope: 'SAME_BUILDING_ONLY',
     purpose: 'ACTIONABLE_DETAIL_DISCOVERY',
     filters: {
@@ -188,12 +188,7 @@ const ROOMMATE_SEARCH_MANIFEST_RESPONSE = {
         minScore: {
           enabled: true,
           source: 'MATCH_SCORE_PRESET',
-          options: [
-            { code: '90', label: '90점 이상' },
-            { code: '80', label: '80점 이상' },
-            { code: '70', label: '70점 이상' },
-            { code: '60', label: '60점 이상' },
-          ],
+          options: [{ code: '90' }, { code: '80' }, { code: '70' }, { code: '60' }],
         },
       },
     },

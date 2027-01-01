@@ -13,7 +13,7 @@ describe('HistorySelfProfileDialog', () => {
         state={{
           status: 'success',
           target: { seasonId: 'season-1', seasonName: '지난 시즌' },
-          profile: { detailState: 'EMPTY', reason, message: 'API가 보낸 글' },
+          profile: { detailState: 'EMPTY', reason },
           error: null,
         }}
         onClose={vi.fn()}
@@ -22,6 +22,5 @@ describe('HistorySelfProfileDialog', () => {
     );
 
     expect(screen.getByText(words)).toBeInTheDocument();
-    expect(screen.queryByText('API가 보낸 글')).not.toBeInTheDocument();
   });
 });

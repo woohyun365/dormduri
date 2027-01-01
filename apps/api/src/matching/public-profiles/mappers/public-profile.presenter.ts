@@ -173,7 +173,6 @@ export function toTombstonePublicProfile(
   options: {
     reason: PublicProfileTombstoneReason;
     displayName?: string;
-    message?: string;
     relation: PublicTargetRelation;
     actions: PublicProfileActionCapabilities;
     resultRead: PublicTargetResultRead;
@@ -206,26 +205,10 @@ export function toTombstonePublicProfile(
         reason: options.reason,
         displayName: options.displayName,
       }),
-      message: options.message ?? toTombstoneMessage(options.reason),
     },
   };
 }
 
 function toTombstoneUnavailableReason(): PublicProfileActionCapabilities['unavailableReasons'][number] {
   return 'TARGET_NOT_PUBLIC';
-}
-
-function toTombstoneMessage(reason: PublicProfileTombstoneReason) {
-  switch (reason) {
-    case 'DETAIL_NOT_AVAILABLE_DIFFERENT_DORMITORY':
-      return '본인 기숙사 외의 사용자의 상세 프로필은 열람할 수 없습니다.';
-    case 'DETAIL_REQUIRES_REGISTRATION':
-      return '시즌 등록을 완료한 뒤 상세 프로필을 볼 수 있습니다.';
-    case 'DETAIL_REQUIRES_ASSIGNED_DORMITORY':
-      return '기숙사 배정이 완료된 뒤 상세 프로필을 볼 수 있습니다.';
-    case 'DETAIL_CONTEXT_NO_LONGER_VALID':
-      return '이 상세 프로필 진입 경로가 더 이상 유효하지 않습니다.';
-    case 'TARGET_NO_LONGER_DISCOVERABLE':
-      return '상대가 시즌 참여를 철회했거나 더 이상 공개 가능한 상태가 아닙니다.';
-  }
 }
