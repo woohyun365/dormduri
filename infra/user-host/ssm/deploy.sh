@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# dormduri-web-deploy 본문(web 묶음: web·ingress). infra/user-host/scripts/ssm-document.mjs가 이 파일, lib.sh,
-# ../compose.yml(web 묶음 조각)로 SSM Command document(dormduri-web-deploy.json)를 만든다. 파라미터는 interpolationType
+# dormduri-web-deploy 본문(web 묶음: web·ingress). infra/user-host/scripts/ssm-document.mjs가 이 파일, lib.sh, rollout.sh(Web을 끊지 않고
+# 바꾸는 함수), ../compose.yml(web 묶음 조각)로 SSM Command document(dormduri-web-deploy.json)를 만든다. 파라미터는 interpolationType
 # ENV_VAR로 SSM_action·SSM_webDigest·SSM_ingressDigest 환경 변수로만 받는다(shell에 끼워 넣지 않음). 임의 명령을 받지 않는다.
-# 표준 출력은 SSM 결과로 deploy role에 보이므로 RESULT 줄과 digest만 쓴다. registry 주소가 들어가는 docker·compose 출력은
+# 표준 출력은 SSM 결과로 deploy role에 보이므로 RESULT·ROLLOUT 줄과 digest만 쓴다. registry 주소가 들어가는 docker·compose 출력은
 # root 전용 host log(/opt/dormduri/state/deploy.log)에만 남긴다.
 # release 기록·조각·compose 규칙은 lib.sh 머리말. API 묶음 `current`가 있으면 그 조각을 함께 넘기고 web·ingress만 다룬다.
 # 종료 코드: 0 성공, 1 실패(되돌림 또는 점검 mode), 2 입력·상태 거부, 75 다른 배포가 실행 중(host lock).
@@ -135,12 +135,16 @@ smoke_maintenance() {
   page_ok / 503 '점검 중' && page_ok /privacy 503 '점검 중'
 }
 
-# 기록 하나의 web 묶음을 띄운다(API 묶음은 기록된 current 조각을 함께 넘기기만 한다). 둘째 인자 `legal-source`는 새 쌍 deploy의
-# 문서 출처 gate를 더한다.
+# 옛 순서로 기록 하나의 web 묶음을 띄운다(API 묶음은 기록된 current 조각을 함께 넘기기만 한다). 둘째 인자 `legal-source`는 새 쌍
+# deploy의 문서 출처 gate를 더한다. 보낼 곳 파일을 지우고 둘 다 다시 만들어 ingress가 없어진 Web 이름을 들고 있지 않게 한다. 멈출 때
+# 1초만 기다린다: 종료 신호를 정하지 않은 옛 조각의 ingress는 실시간 연결이 열려 있으면 유예 15초를 다 쓰고 그동안 새 연결을 받지 않는다.
 start_record() {
   rm -f "${mode_dir}/maintenance"
   use_web_record "$1" || return 1
-  run_compose up -d $(orphan_flag) --wait --wait-timeout 120 web ingress || return 1
+  drop_spare_web
+  write_web_route web
+  export WEB_TRANSIT_ADDRESS=''
+  run_compose up -d $(orphan_flag) --force-recreate --timeout 1 --wait --wait-timeout 120 web ingress || return 1
   smoke_serving || return 1
   [ "${2:-}" != legal-source ] || smoke_legal_source
 }
@@ -158,6 +162,8 @@ enter_maintenance() {
   run_compose rm -f web ingress || true
   return 1
 }
+
+#__WEB_ROLLOUT__
 
 # Auth 닫힘 전환 시각을 적는다: 닫혀 있고 기록이 없으면 $1을 적고, 이미 있으면 그대로 두고(닫힌 채 다시 배포해도 밀리지 않음),
 # 열려 있으면 지운다. 응답이 없거나 점검 mode면 바꾸지 않는다. 배포 결과를 바꾸지 않는다.
@@ -182,7 +188,8 @@ prune_images() {
       [ -n "${digest}" ] && keep="${keep} $(ref "${name}" "${digest}")"
     done
   done
-  prune_repository_images 'web ingress' "${keep}"
+  # 내용이 같아 다시 만들지 않은 ingress는 기록보다 앞선 digest로 떠 있다.
+  prune_repository_images 'web ingress' "${keep} $(running_ingress_ref)"
 }
 
 finish_records() {
@@ -199,7 +206,9 @@ case "${action}" in
       had_current=1
       cp "${web_state}/current" "${state}/.current-before"
     fi
-    if start_record "${new_dir}/record" legal-source; then
+    replaced=0
+    replace_web "${new_dir}/record" legal-source "${state}/.current-before" || replaced=$?
+    if [ "${replaced}" = 0 ]; then
       # 직전 current가 다른 쌍이면 rollback 대상(previous)으로 남긴다.
       if [ "${had_current}" = 1 ] && { [ "$(record_get "${state}/.current-before" web)" != "${web}" ] \
         || [ "$(record_get "${state}/.current-before" ingress)" != "${ingress}" ]; }; then
@@ -208,12 +217,14 @@ case "${action}" in
       record_put "${web_state}/current" "${new_dir}/record"
       note_auth_stage "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       rm -f "${state}/.current-before"
+      retire_old_web
       finish_records
       say "RESULT=succeeded action=deploy web=${web} ingress=${ingress}"
       exit 0
     fi
-    # 새 쌍이 health·내부 smoke를 통과하지 못했다: 직전 current의 기록된 조각으로 되돌리고, 없으면(첫 배포) 점검 mode.
-    if [ "${had_current}" = 1 ] && start_record "${state}/.current-before"; then
+    # 새 쌍이 health·내부 smoke를 통과하지 못했다: 옛 Web이 그대로 돌면(1) 그대로 두고, 아니면 직전 current의 기록된 조각으로
+    # 되돌리고, 없으면(첫 배포) 점검 mode.
+    if [ "${replaced}" = 1 ] || { [ "${had_current}" = 1 ] && start_record "${state}/.current-before"; }; then
       rm -f "${state}/.current-before"
       rm -rf "${new_dir}"
       fail rolled-back-to-current
@@ -233,16 +244,19 @@ case "${action}" in
     note_auth_stage "${current_since}"
     # previous 기록을 그대로 current로 쓴다. 옛 형식 기록(형식 표지 없음)으로 돌아가면 current도 옛 형식이고, 그동안 API
     # document의 deploy·rollback은 멈춘다(옛 ingress는 private listener를 API로 보내지 않는다).
-    if start_record "${web_state}/previous"; then
+    replaced=0
+    replace_web "${web_state}/previous" '' "${web_state}/current" || replaced=$?
+    if [ "${replaced}" = 0 ]; then
       record_put "${web_state}/current" "${web_state}/previous"
       note_auth_stage "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       # 되돌린 쌍은 다시 rollback 대상이 되지 않는다. host는 그보다 이전 안전 쌍을 모르므로 previous를 비운다.
       rm -f "${web_state}/previous"
+      retire_old_web
       finish_records
       say "RESULT=succeeded action=rollback web=${web} ingress=${ingress}"
       exit 0
     fi
-    if start_record "${web_state}/current"; then fail rollback-failed-kept-current; fi
+    if [ "${replaced}" = 1 ] || start_record "${web_state}/current"; then fail rollback-failed-kept-current; fi
     enter_maintenance "${web_state}/current" || fail maintenance-failed
     fail entered-maintenance
     ;;

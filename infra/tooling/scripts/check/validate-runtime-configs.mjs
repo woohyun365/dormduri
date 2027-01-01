@@ -20,6 +20,7 @@ import { runApiRolloutSmoke } from '../../../user-host/scripts/api-rollout-smoke
 import { runGatewaySmoke } from '../../../user-host/scripts/gateway-smoke.mjs';
 import { renderMarkdownTable, runIngressSmoke } from '../../../user-host/scripts/ingress-smoke.mjs';
 import { runAllDocumentChecks } from '../../../user-host/scripts/ssm-document-runtime.mjs';
+import { runWebRolloutSmoke } from '../../../user-host/scripts/web-rollout-smoke.mjs';
 import { runAlertmanagerRenderCheck } from '../../../observability/scripts/production/alertmanager-render.mjs';
 import { runAlloyPipelineCheck } from '../../../observability/scripts/production/alloy-pipeline.mjs';
 
@@ -42,6 +43,7 @@ try {
   await validateUserHostIngress();
   validateUserHostDocument();
   await validateUserHostApiRollout();
+  await validateUserHostWebRollout();
   validateUserHostGateway();
   validateBackofficeHost();
   validatePrometheus();
@@ -152,6 +154,20 @@ async function validateUserHostApiRollout() {
     name: 'user-host-api-rollout',
     image: requiredImage('web-build-node'),
     requests: switches.traffic.sent + failure.traffic.sent,
+  });
+}
+
+// User host Web 전환: 실시간 연결을 연 채 배포 document의 전환 함수를 실제 Docker·compose·ingress로 돌려 끊긴 길이를 본다.
+async function validateUserHostWebRollout() {
+  const { steps, problems } = await runWebRolloutSmoke({ repoRoot });
+  if (problems.length) {
+    console.error(problems.join('\n'));
+    fail('user-host web rollout runtime validation failed');
+  }
+  checks.push({
+    name: 'user-host-web-rollout',
+    image: requiredImage('web-build-node'),
+    requests: Object.values(steps).reduce((sum, { traffic }) => sum + traffic.sent, 0),
   });
 }
 

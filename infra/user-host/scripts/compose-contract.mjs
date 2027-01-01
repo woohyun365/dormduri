@@ -24,7 +24,8 @@ export const USER_HOST_MEMORY_LIMITS = Object.freeze({
   'obs-gateway': 64 * MiB,
 });
 // Web transit: web 조각이 정의한다. 고정 주소는 동적 할당 범위 밖이고, ingress private listener는 web 주소와 loopback만 받고
-// 그 밖의 peer에는 403을 낸다(infra/user-host/ingress/conf.d/dormduri.conf). API transit: 두 document가 lib.sh 값으로 만들고
+// 그 밖의 peer에는 403을 낸다(infra/user-host/ingress/conf.d/dormduri.conf). webBeside는 배포가 새 Web을 옆에 띄울 때 지금 Web과
+// 번갈아 쓰는 둘째 주소다(ssm/rollout.sh). API transit: 두 document가 lib.sh 값으로 만들고
 // 조각은 external로만 쓴다(transitSubnetProblems가 lib.sh 값과 대조한다).
 export const WEB_TRANSIT = Object.freeze({
   key: 'web-transit',
@@ -32,6 +33,7 @@ export const WEB_TRANSIT = Object.freeze({
   ipRange: '10.217.10.8/29',
   gateway: '10.217.10.1',
   web: '10.217.10.2',
+  webBeside: '10.217.10.4',
   ingress: '10.217.10.3',
 });
 // Web의 유일한 mount: 법적 문서 마지막 성공본 named volume. host bind가 아니고 쓰기 가능하며,
@@ -551,6 +553,9 @@ export function checkUserHostCompose(config) {
   ) {
     problems.push('ingress: healthcheck does not probe the private health location');
   }
+  // nginx image의 종료 신호(SIGQUIT)는 열린 연결이 끝나기를 기다리며 새 연결을 받지 않는다. 실시간 연결은 스스로 끝나지 않는다.
+  if (ingress.stop_signal !== 'SIGTERM')
+    problems.push('ingress: stop_signal is not SIGTERM, so open sockets hold the public ports');
   return problems;
 }
 

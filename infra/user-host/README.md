@@ -24,7 +24,7 @@ SSM document가 정한다.
 infra/user-host/
 ├── compose.yml                      # Web 묶음 조각: web·ingress service와 hardening
 ├── ingress/                         # ingress image: nginx.conf, conf.d/, snippets/, html/(정적 안내 화면 다섯)
-├── ssm/                             # lib.sh(배포 document 공통), deploy.sh(원본)와 dormduri-web-deploy.json(생성본)
+├── ssm/                             # lib.sh(배포 document 공통), deploy.sh·rollout.sh(원본)와 dormduri-web-deploy.json(생성본)
 ├── api/
 │   ├── compose.yml                  # API 묶음 조각: api service, migrate one-off(profile migrate), 관측 service 다섯·수신 gateway(profile observability)
 │   ├── ssm/                         # deploy-api.sh·rollout.sh·secret_bundle.py(원본)와 dormduri-api-deploy.json(생성본)
@@ -149,6 +149,20 @@ Ingress는 private listener와 실시간 socket의 요청을 이름 하나로 �
   실패한다. 유지 연결로 온 다음 요청 하나는 앞 설정이 답하고 그 응답이 연결을 닫는다(`ingress-smoke.mjs`가 본다).
 - 전환 순서, 결과 줄, 손으로 되돌리는 절차는 [API를 바꾸는 순서](../release/runbooks/api-stage-deploy.md#api를-바꾸는-순서)가 소유한다.
 
+### Web으로 보낼 곳
+
+공개 server가 Web으로 보낼 이름도 같은 방식이다. `ingress/snippets/web-upstream.conf`가 기본값 `web`(compose service 이름)을 정하고, host의
+`/opt/dormduri/mode/web-upstream.conf`가 있으면 그 안의 container 이름이 이긴다(`ingress-config.test.mjs`가 대조한다).
+
+- 파일은 Web 배포 document만 쓰고, Web container가 둘인 배포 중에만 있다. 확인 listener는 `127.0.0.1:8083`의 `/__ingress/web-upstream`이다.
+- 두 Web은 Web transit 고정 주소 둘(`compose-contract.mjs`의 `WEB_TRANSIT`)을 번갈아 쓴다. Private listener는 이 둘과 loopback만 받는다.
+  새 Web은 지금 Web이 쓰지 않는 주소로 뜨므로, 배포를 거듭하면 container 번호와 주소가 바뀐다.
+- Ingress container를 바꾸는 동안에는 공개 주소가 짧게 끊긴다. 그래서 내용이 바뀐 배포에서만 바꾸고, 그때는 열린 연결을 기다리지 않고 바로
+  끝낸다(`compose.yml`의 `stop_signal: SIGTERM`). nginx image의 기본 종료 신호(SIGQUIT)는 새 연결을 받지 않은 채 열린 연결이 끝나기를
+  기다리는데, 실시간 연결은 스스로 끝나지 않아 유예 15초를 다 쓴다.
+- Reload 뒤 옛 worker는 열린 실시간 연결과 함께 남고 1시간 뒤 끝난다(`ingress/nginx.conf`의 `worker_shutdown_timeout`).
+- 전환 순서와 결과 줄은 [Web을 바꾸는 순서](../release/runbooks/web-stage-deploy.md#web을-바꾸는-순서)가 소유한다.
+
 ### 렌더 경로 요청 한도
 
 Web이 화면을 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리·고객센터 화면과 이미지 최적화)는 요청마다 Web 렌더와 API 읽기를 부른다. 공격이 아니어도
@@ -201,14 +215,14 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
 
 ### 배포 명령(SSM document)
 
-- `ssm/deploy.sh`가 원본이다. `node infra/user-host/scripts/ssm-document.mjs`가 이 파일, 공통 `ssm/lib.sh`와
-  `compose.yml`을 묶어 `ssm/dormduri-web-deploy.json`을 만든다. 생성본은 손으로 고치지 않고 prettier에서 제외한다(내용이 바뀌면 AWS
+- `ssm/deploy.sh`와 `ssm/rollout.sh`(Web을 끊지 않고 바꾸는 함수)가 원본이다. `node infra/user-host/scripts/ssm-document.mjs`가 두 파일,
+  공통 `ssm/lib.sh`와 `compose.yml`을 묶어 `ssm/dormduri-web-deploy.json`을 만든다. 생성본은 손으로 고치지 않고 prettier에서 제외한다(내용이 바뀌면 AWS
   document version이 바뀐다). `--check`는 다시 쓰지 않고 원본과 같은지만 본다.
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 `webDigest`·`ingressDigest`(`sha256:` 뒤 64자)뿐이다. 형식이 틀리면
-  Docker·AWS에 닿기 전에 exit 2, 다른 실행이 host lock을 잡고 있으면 exit 75로 끝난다. 표준 출력에는 `RESULT` 줄과
+  Docker·AWS에 닿기 전에 exit 2, 다른 실행이 host lock을 잡고 있으면 exit 75로 끝난다. 표준 출력에는 `RESULT`·`ROLLOUT` 줄과
   digest만 쓰고 registry 주소가 든 출력은 root 전용 host log에만 남긴다.
-- `deploy`는 새 digest 쌍을 올리고 health와 경로별 smoke(`deploy.sh`의 `smoke_serving`. 경로와 기대 응답은
-  `ingress-responses.test.mjs`가 [경로와 응답](#경로와-응답) 원본 표와 대조한다)를 본다. 실패하면 직전 쌍으로 되돌리고, 직전 쌍이 없으면(첫 배포) 점검 mode로 둔다. Host 상태는
+- `deploy`는 새 digest 쌍을 [끊지 않는 순서](../release/runbooks/web-stage-deploy.md#web을-바꾸는-순서)로 올리고 health와 경로별 smoke(`deploy.sh`의 `smoke_serving`. 경로와 기대 응답은
+  `ingress-responses.test.mjs`가 [경로와 응답](#경로와-응답) 원본 표와 대조한다)를 본다. 실패하면 지금 Web이 그대로 돌거나 직전 쌍으로 되돌리고, 직전 쌍이 없으면(첫 배포) 점검 mode로 둔다. Host 상태는
   `/opt/dormduri/state/{current,previous}`다. 기록마다 그 release의 조각 경로와 형식 표지(`recordFormat=2`)를 쓴다. 조각 경로가
   없는 옛 기록은 처음 만났을 때 옛 compose 파일을 `releases/web/legacy-*`로 복사해 채택하고, 옛 형식으로 되돌린 동안은
   표지 없이 둔다(API document가 이 표지로 Web 상태를 본다).
@@ -287,6 +301,9 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   API container를 바꾸는 순서는 두 가지로 본다. 가짜 `docker` 위에서 자리마다의 실패, 끊긴 배포, 옛 순서로 가는 조건을 돌리고(위 document
   실행에 들어 있음), 실제 Docker·compose·ingress image에서 배포 두 번과 전환 뒤 실패 한 번 동안 실패한 요청이 없는지 본다
   (`node infra/user-host/scripts/api-rollout-smoke.mjs`. API 자리는 stub image다).
+  Web container를 바꾸는 순서도 같은 두 가지로 본다. 실제 Docker 쪽은 실시간 연결 하나를 열어 둔 채 요청을 계속 보내며, ingress 내용이 같은
+  배포와 실패한 배포는 실패한 요청이 없어야 하고 내용이 바뀐 배포와 rollback은 5초 안에 다시 받아야 한다
+  (`node infra/user-host/scripts/web-rollout-smoke.mjs`. Web과 API 자리는 stub image다).
 - 실제 Web image로 같은 smoke를 돌릴 때: `node infra/user-host/scripts/ingress-smoke.mjs --web-image=<local image>`
   (`--ingress-image=<local image>`를 더하면 ingress를 build하지 않고 그 image를 쓴다). Web CD build job은 push 전에 방금 build한
   Web·ingress 쌍으로 이 smoke를 돌려, stub이 아닌 실제 Web 응답이 smoke 표와 다르면 배포하지 않는다(stub 전용 case와 query 요청의

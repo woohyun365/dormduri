@@ -35,13 +35,14 @@
    listener로 요청한다(공개 `/api/**`는 JSON 503이라 밖에서는 볼 수 없다).
 
    ```sh
+   web=$(docker ps -q --filter label=com.docker.compose.project=dormduri-web --filter label=com.docker.compose.service=web | head -n 1)
    for kind in TERMS_OF_SERVICE PRIVACY_POLICY PERSONAL_DATA_COLLECTION_USE_CONSENT AGE_14_OR_ABOVE_NOTICE; do
-     docker exec dormduri-web-web-1 node -e "fetch('http://ingress:8081/api/legal/documents/${kind}/page').then(async (r) => { const b = await r.json(); console.log('${kind}', r.status, b.viewing?.versionKey, b.viewing?.status, b.versions?.length); })"
+     docker exec "$web" node -e "fetch('http://ingress:8081/api/legal/documents/${kind}/page').then(async (r) => { const b = await r.json(); console.log('${kind}', r.status, b.viewing?.versionKey, b.viewing?.status, b.versions?.length); })"
    done
    ```
 
-   네 문서 모두 200이고 처리방침은 판 둘(`2026-11-20` 시행 중, `2026-06-22` 이전)이어야 한다. Container 이름은
-   `docker ps --format '{{.Names}}'`로 확인한다.
+   네 문서 모두 200이고 처리방침은 판 둘(`2026-11-20` 시행 중, `2026-06-22` 이전)이어야 한다. Web container의 이름은
+   배포마다 번호가 바뀌므로 label로 찾는다.
 
 5. 첫 개정 초안(`apps/api/prisma/seed-data/reference/legal/*-first-revision.draft.json`)을 가져와 시행일([판을 고르는 법](../../../docs/runbooks/legal-publication.md#판을-고르는-법))을
    골라 승인한다([개정](../../../docs/runbooks/legal-publication.md#개정)). 4를 다시 돌려 그 문서의 판 수가 하나 늘었는지

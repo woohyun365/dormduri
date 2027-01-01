@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'vitest';
 
+import { WEB_TRANSIT } from './compose-contract.mjs';
 import {
   ACTIONS,
   API_DOCUMENT_NAME,
@@ -835,4 +836,59 @@ test('the SES boot refresh runs before Docker with a time limit and without bloc
   assert.match(unit, /^TimeoutStartSec=120$/mu);
   assert.match(unit, /^WantedBy=multi-user\.target$/mu);
   assert.doesNotMatch(unit, /Require|docker\.service[\s\S]*docker\.service/u);
+});
+
+// The Web switch without a cut (ssm/rollout.sh). The harness runs every order and failure; these pin what only the text shows.
+test('the Web switch checks the new Web before it gets requests and retires the old one after the requests it has', () => {
+  const roll = functionBody(web.body, 'roll_web');
+  const steps = [
+    'pin-current pin_web "${old_web_name}"',
+    'start start_web_beside',
+    'direct-smoke direct_web_smoke',
+    'switch switch_web "${new_web_name}"',
+    'host-smoke web_host_smoke',
+    'switch-back switch_web_back',
+    'remove-new remove_web_except "${old_web_id}"',
+  ].map((step) => roll.indexOf(`web_step ${step}`));
+  assert.ok(steps[0] >= 0, 'the switch starts by pinning the running Web');
+  assert.deepEqual(
+    steps,
+    [...steps].sort((a, b) => a - b),
+  );
+  assert.match(
+    functionBody(web.body, 'start_web_beside'),
+    /run_compose up -d --no-deps --no-recreate --scale web=2 --wait --wait-timeout 120 web \|\| return 1/u,
+  );
+  // The private listener accepts exactly the addresses the switch hands out (ingress-config.test.mjs).
+  assert.ok(
+    web.lines.includes(`web_addresses='${WEB_TRANSIT.web} ${WEB_TRANSIT.webBeside}'`),
+    'web_addresses',
+  );
+  for (const name of ['deploy', 'rollback']) {
+    const body = caseBody(web.body, name);
+    const order = ['replace_web', 'record_put "${web_state}/current"', 'retire_old_web'].map(
+      (call) => body.indexOf(call),
+    );
+    assert.ok(order[0] >= 0, name);
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+      name,
+    );
+  }
+  const retire = functionBody(web.body, 'retire_old_web');
+  const wait = Number(/^\s*sleep (\d+)$/mu.exec(retire)?.[1]);
+  // The Web gives up an API call after 8 seconds (BFF_DEFAULT_TIMEOUT_MS), and a page makes a few in a row.
+  assert.ok(wait >= 30, `${wait}s`);
+  assert.ok(retire.indexOf('sleep') < retire.indexOf('remove_web_except'));
+});
+
+// The stop-first order replaces an ingress of an earlier fragment too, whose own stop signal still waits for open sockets.
+test('the stop-first order never waits for the sockets of the ingress it replaces', () => {
+  const start = functionBody(web.body, 'start_record');
+  assert.match(start, /run_compose up -d \$\(orphan_flag\) --force-recreate --timeout 1 /u);
+  const order = ['drop_spare_web', 'write_web_route web', 'run_compose up'].map((part) =>
+    start.indexOf(part),
+  );
+  assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2]);
 });

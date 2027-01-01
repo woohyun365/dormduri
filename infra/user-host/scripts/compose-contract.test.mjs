@@ -111,6 +111,7 @@ function validConfig() {
         healthcheck: {
           test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/__ingress/health'],
         },
+        stop_signal: 'SIGTERM',
       },
     },
   };
@@ -1029,4 +1030,32 @@ test('the migrate one-off takes the Auth stage and the closed time from the depl
   const compose = readFileSync(resolve(repoRoot, 'infra/user-host/api/compose.yml'), 'utf8');
   assert.ok(compose.includes('AUTH_MAIL_OUTBOX_STAGE: ${AUTH_MAIL_OUTBOX_STAGE:-}'));
   assert.ok(compose.includes('AUTH_MAIL_OUTBOX_CLOSED_SINCE: ${AUTH_MAIL_OUTBOX_CLOSED_SINCE:-}'));
+});
+
+// An open member socket never ends by itself, so an ingress that waits for open connections answers nobody until its grace
+// period is over.
+test('the ingress ends at once when a deploy replaces it', () => {
+  assert.deepEqual(checkUserHostCompose(validConfig()), []);
+  for (const signal of [undefined, 'SIGQUIT']) {
+    const config = validConfig();
+    config.services.ingress.stop_signal = signal;
+    assert.match(checkUserHostCompose(config).join('\n'), /ingress: stop_signal is not SIGTERM/u);
+  }
+});
+
+// A deploy starts the new Web beside the current one: the two take turns on two fixed addresses, and no container that gets
+// its address from Docker can take either.
+test('the two Web addresses are fixed, different and outside the range Docker gives out', () => {
+  const last = (address) => Number(address.split('.')[3]);
+  const fixed = [WEB_TRANSIT.gateway, WEB_TRANSIT.web, WEB_TRANSIT.webBeside, WEB_TRANSIT.ingress];
+  assert.equal(new Set(fixed).size, fixed.length);
+  for (const address of fixed) {
+    assert.ok(address.startsWith('10.217.10.'), address);
+    assert.ok(last(address) < last(WEB_TRANSIT.ipRange.split('/')[0]), address);
+  }
+  const compose = readFileSync(resolve(repoRoot, 'infra/user-host/compose.yml'), 'utf8');
+  assert.ok(
+    compose.includes(`ipv4_address: \${WEB_TRANSIT_ADDRESS:-${WEB_TRANSIT.web}}`),
+    'the first address is the default',
+  );
 });
