@@ -1,7 +1,7 @@
 'use client';
 
 import type { AuthSessionDevice } from '@repo/account-contract';
-import { Monitor, Smartphone } from 'lucide-react';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
 import { useRef, type ReactNode, type Ref } from 'react';
 import { quietButton, tallQuietButton } from '@/screens/ui/controls';
 import { Bar, LoadAnnouncement, LoadFailure, Skeleton, Spot } from '@/screens/ui/feedback';
@@ -10,11 +10,19 @@ import { useFocusRequest } from '@/screens/ui/form/focus';
 import { TitleFocus, useFocusPageTitle } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { QuestionDialog } from '@/screens/ui/overlay';
-import { countOtherDevices, formatLastUsed, orderDevices, type DeviceList } from '../model/devices';
+import {
+  countOtherDevices,
+  formatLastUsed,
+  orderDevices,
+  shapeOfDevice,
+  type DeviceList,
+} from '../model/devices';
 import { devicesCopy } from '../model/devicesCopy';
 import { AccountFrame } from './AccountFrame';
 
 const row = 'flex min-h-19 items-center gap-4';
+
+const shapes = { phone: Smartphone, tablet: Tablet, computer: Monitor };
 
 /**
  * What the last logout left to say: it ended nothing (`none`, `gone`), or it failed, for the device of `id` or, without
@@ -241,7 +249,7 @@ function DeviceRow({
   onAsk: () => void;
 }) {
   const copy = devicesCopy;
-  const Icon = device.clientKind === 'WEB' ? Monitor : Smartphone;
+  const Icon = shapes[shapeOfDevice(device)];
 
   return (
     <li>

@@ -1,6 +1,6 @@
-import type { AuthSessionDevice } from '@repo/account-contract';
+import { AUTH_UNKNOWN_DEVICE_NAME, type AuthSessionDevice } from '@repo/account-contract';
 import { describe, expect, it } from 'vitest';
-import { formatLastUsed, orderDevices } from './devices';
+import { formatLastUsed, orderDevices, shapeOfDevice } from './devices';
 
 const device = (id: string, lastUsedAt: string, current = false): AuthSessionDevice => ({
   id,
@@ -20,6 +20,24 @@ describe('device list', () => {
     ]);
     expect(ordered.map(({ id }) => id)).toEqual(['this', 'new', 'old']);
   });
+
+  it.each([
+    ['WEB', 'Safari · iOS', 'phone'],
+    ['WEB', 'Samsung Internet · Android', 'phone'],
+    ['WEB', 'Android', 'phone'],
+    ['MOBILE', AUTH_UNKNOWN_DEVICE_NAME, 'phone'],
+    ['WEB', 'Safari · iPadOS', 'tablet'],
+    ['MOBILE', 'iPadOS', 'tablet'],
+    ['WEB', 'Chrome · macOS', 'computer'],
+    ['WEB', 'Edge · Windows', 'computer'],
+    ['WEB', 'Chrome', 'computer'],
+    ['WEB', AUTH_UNKNOWN_DEVICE_NAME, 'computer'],
+  ] as const)(
+    'draws the device of a %s login named %s as a %s',
+    (clientKind, deviceName, shape) => {
+      expect(shapeOfDevice({ clientKind, deviceName })).toBe(shape);
+    },
+  );
 
   it('reads the last use in Korean time, with the year only when it is not this year', () => {
     const now = new Date('2026-12-10T03:00:00Z');

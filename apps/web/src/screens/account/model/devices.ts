@@ -24,6 +24,23 @@ export function orderDevices(devices: readonly AuthSessionDevice[]): AuthSession
   });
 }
 
+/** What a device is drawn as. */
+export type DeviceShape = 'phone' | 'tablet' | 'computer';
+
+/**
+ * The shape by the operating system at the end of the device's name ('브라우저 · OS', from the service's fixed table). An
+ * Android tablet says Android as a phone does, so it is drawn as a phone. Our own app on a system the name does not tell is a
+ * phone; any other unknown device is drawn as a computer.
+ */
+export function shapeOfDevice({
+  deviceName,
+  clientKind,
+}: Pick<AuthSessionDevice, 'deviceName' | 'clientKind'>): DeviceShape {
+  const system = deviceName.split(' · ').at(-1);
+  if (system === 'iPadOS') return 'tablet';
+  return system === 'iOS' || system === 'Android' || clientKind === 'MOBILE' ? 'phone' : 'computer';
+}
+
 const seoulDay = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
   month: 'long',
