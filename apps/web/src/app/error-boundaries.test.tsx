@@ -14,9 +14,6 @@ vi.mock('@sentry/nextjs', () => ({
   withScope: vi.fn(),
 }));
 
-// The global error document brings the root font variables itself; next/font runs only in the Next.js build.
-vi.mock('@/styles/fonts', () => ({ fontVariablesClassName: 'font-variables' }));
-
 type ImageSource = string | { src: string };
 const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
 

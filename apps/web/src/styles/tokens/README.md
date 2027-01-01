@@ -34,7 +34,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   글꼴은 `@theme inline`, namespace가 없는 token(duration, focus ring 두께·offset)은 `:root` 변수입니다. `primitive` root는
   내보내지 않습니다. `text.<단계>.$root`는 `--text-<단계>`, 같은 단계의 `line-height`·`font-weight`는 Tailwind 하위 속성
   `--text-<단계>--line-height`·`--font-weight`가 됩니다. `spacing.$root`는 `--spacing`(배수 기준)입니다.
-- `$extensions["knu-roommate"]`: fontFamily token의 `cssVariables`는 글꼴 이름을 `next/font` CSS 변수로 바꿔 씁니다. modifier의
+- `$extensions["knu-roommate"]`: fontFamily token의 `cssVariables`는 글꼴 이름을 글꼴 CSS 변수로 바꿔 씁니다. modifier의
   `cssContexts`는 문맥을 CSS 조건에 연결합니다.
   - `motion.reduced` → `@media (prefers-reduced-motion: reduce)`의 `:root` override.
   - `spacing.steady` → `@media (max-width: 17.5rem)` 안 `[data-spacing='steady']`. 폭은 `utilities.css`의 `large-text` variant와 같고
@@ -172,9 +172,12 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   주제(`CategoryNav`)는 고른 것도 600이고 색으로 구분합니다. 여기에 적지 않은 자리의 굵기는 그 부품의 class가 정합니다.
 - 인증 화면은 묻는 것 하나가 크게 서서 위의 줄 이름 규칙과 다릅니다. 고르는 줄(`ChoiceRows`, `Select look="row"`), 혼자 서는 글자 link(`textLink`)와 지킨 비밀번호
   규칙(`PasswordRules`)은 600, 6자리 코드(`CodeBoxes`)와 동의 화면의 '모두' 줄은 700입니다. 동그란 체크의 항목 이름은 400이고, 아래에 설명이 딸리면 600입니다.
-- 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
-  하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로
-  보이게 합니다. 기존 화면의 body 글꼴(Arial)과 `--font-sans`(Geist)는 그대로입니다.
+- 글꼴 파일은 저장소의 [`../fonts`](../fonts/README.md)에 있고 외부 글꼴 서버에서 받지 않습니다(`../fontSources.test.ts`).
+  [`../fonts.ts`](../fonts.ts)가 stylesheet를 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일 하나이고 한글
+  slice는 unicode-range로 쓰일 때 받습니다. 글꼴이 오기 전 영문과 숫자는 크기를 맞춘 Arial(`Noto Sans KR Fallback`)이 자리를 지키고,
+  fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로 보이게 합니다.
+- 기존 화면의 body 글꼴(Arial)과 `--font-sans`(Geist, [`../geistFonts.ts`](../geistFonts.ts))는 그대로입니다. Geist로 그리는 화면이 없어
+  Geist는 preload하지 않습니다(Owner 2027-01-01).
 - `font-auth`: Pretendard Variable → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 인증·계정·설정·내 정보·고객센터·공지·법적 문서 화면 root에만 겁니다(나머지
   새 화면은 `font-body`). 글꼴은 npm `pretendard` 1.3.9의 dynamic-subset(woff2 92조각, unicode-range)을
   `../fonts/pretendard`에 SIL OFL 1.1 고지([`LICENSE.txt`](../fonts/pretendard/LICENSE.txt))와 함께 두고, [`../authFont.ts`](../authFont.ts)가 그
