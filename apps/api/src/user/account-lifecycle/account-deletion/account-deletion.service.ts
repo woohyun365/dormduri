@@ -6,6 +6,7 @@ import type {
 } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
 import type { WithdrawalRun } from '@repo/support-data-access';
+import { errorType } from '#platform/observability/logging/error-type.js';
 import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { AuthAddressRecordEraser } from '../../auth/application/auth-address-record-eraser.service.js';
 import { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
@@ -85,9 +86,7 @@ export class AccountDeletionService {
       await this.reasons.collect({ reason: reason ?? null, note: note || null });
     } catch (error) {
       this.metrics.recordDeletionReasonCountFailure();
-      this.logger.error(
-        `withdrawal reason was not counted: ${error instanceof Error ? error.name : 'UnknownError'}`,
-      );
+      this.logger.error(`withdrawal reason was not counted: ${errorType(error)}`);
     }
   }
 

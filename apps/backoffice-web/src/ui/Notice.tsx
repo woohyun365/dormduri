@@ -12,7 +12,7 @@ export type NoticeTone = keyof typeof TONES;
 /**
  * A result or a notice in words, in place near the action it reports (design guide ⑥: no toast). `role` says how it is
  * read: `alert` for a failure or an ended session, `status` for a success or a quiet notice. A screen can hand it focus
- * (`focusRef`) when the control that started the action is gone after it.
+ * (`focusRef`) when the control that started the action is gone or at rest after it.
  */
 export function Notice({
   tone,
