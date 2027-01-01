@@ -69,8 +69,9 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
      `policy-history-rule-not-in-read-paths`는 경고가 가리키는 규칙 owner 문서를 `paths`에 더할지 판단합니다.
      `evidence-claim-source-missing`(`--basis` commit 대비 바뀐 `docs/evidence/**` 문서의 추가 줄 수치가 runner 출력과
      `docs/evidence/**` 밖 subject `paths` 파일 어디에도 없음)은 그 원천 출력 파일을 `paths`에 더하고,
-     `evidence-source-outside-read-paths`(그 수치를 출력에 가진 record의 읽기 trace가 read path 밖 ignored 파일을 읽었거나, trace가
-     없거나, node가 아닌 process·worker 읽기를 보지 못함)는 그 원천을 `paths`에 더하거나 record를 읽기 trace로 감쌉니다.
+     `evidence-source-outside-read-paths`(그 수치 가운데 `docs/evidence/**` 밖 subject `paths` 파일에 없는 것을 출력에 가진 record의 읽기
+     trace가 read path 밖 ignored 파일을 읽었거나, trace가 없거나, node가 아닌 process·worker 읽기를 보지 못함. Trace가 없는 record는 한
+     줄로 묶임)는 경고가 적은 수치의 원천 파일을 `paths`에 더하거나 record를 읽기 trace로 감쌉니다.
 2. 그 digest로 runner evidence를 만듭니다(기록 형식은 native subject 경로 2단계와 같습니다).
 3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --parent-subject <absolute-subject-path> --runner-evidence <absolute-evidence-path> --basis <ref> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
    이 명령이 결정적 검사, `review`, `prepare`를 이어 실행합니다. 출력과 실패 처리는 아래 [review-run 결과](#review-run-결과)를

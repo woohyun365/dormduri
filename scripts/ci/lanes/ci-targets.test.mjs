@@ -89,8 +89,8 @@ test('the CI targets of the libraries the shared build builds run after that bui
 });
 
 // A row runs a preparation once and skips the ones another preparation includes (PREPARE_INCLUDES), so a preparation that
-// includes the shared build builds every library the root `shared:build` filters: the cross-app e2e row runs only the
-// backoffice API preparation and then starts the user API, which imports those libraries by their built dist.
+// includes the shared build builds every library the root `shared:build` filters: the two cross-app e2e rows run only the
+// backoffice API preparation and then start the user API, which imports those libraries by their built dist.
 test('a preparation that includes the shared build builds every library the shared build builds', () => {
   const rootScripts = JSON.parse(
     readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
