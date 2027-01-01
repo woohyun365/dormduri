@@ -3116,7 +3116,84 @@ test('evidence-source-outside-read-paths takes the trace among other JSON output
   );
   assert.match(
     notObserved,
-    /record 1 \(node scripts\/half\.mjs\) holds claim numbers and its reads are not observed/u,
+    /the reads of 1 record are not observed: record 1 \(node scripts\/half\.mjs\) holds claim numbers 4321 /u,
+  );
+});
+
+test('evidence-source-outside-read-paths leaves out a number a subject path file holds (R18-2)', (t) => {
+  const e = evidenceRepo(t);
+  const doc = e.file('docs/evidence/held.md', '# Held\n\nThe run read 4321 rows and 8765 lines.\n');
+  // Another evidence document is no source, so the number it repeats still counts.
+  const copy = e.file('docs/evidence/copy.md', 'rows 4321\nlines 8765\n');
+  const source = e.file('.artifacts/plans/helper-test/inputs/rows.txt', 'rows 4321\n');
+  const both = e.file(`${RUN_DIR}/both.log`, 'rows 4321\nlines 8765\n');
+  const rows = e.file(`${RUN_DIR}/rows.log`, 'rows 4321\n');
+  const records = [
+    { command: 'node scripts/both.mjs', outputPaths: [both] },
+    { command: 'node scripts/rows.mjs', outputPaths: [rows] },
+  ];
+  const warnings = (paths, given = records) =>
+    evidenceWarnings(e.build(claimSubject(paths), given), 'evidence-source-outside-read-paths');
+  const [onlyOpen, ...more] = warnings([doc, copy, source]);
+  assert.deepEqual(more, [], 'R18-2: the record that prints only the held number has no warning');
+  assert.match(onlyOpen, /record 1 \(node scripts\/both\.mjs\)[^;]* 8765\b/u, 'R18-2: open number');
+  assert.doesNotMatch(onlyOpen, /4321|scripts\/rows\.mjs/u, 'R18-2: the held number is not named');
+  const lines = e.file('.artifacts/plans/helper-test/inputs/lines.txt', 'lines 8765\n');
+  assert.deepEqual(warnings([doc, copy, source, lines]), [], 'R18-2: the subject files hold both');
+  // evidence-claim-source-missing keeps its answer: a number only an output holds has a source, one nobody holds has none.
+  const missing = (paths, given) =>
+    evidenceWarnings(e.build(claimSubject(paths), given), 'evidence-claim-source-missing');
+  assert.deepEqual(missing([doc, source], records), []);
+  assert.deepEqual(missing([doc, source], [records[1]]), [
+    `evidence-claim-source-missing: numbers 8765 is in no runner output and no subject path file outside docs/evidence/ (added lines of ${doc}); put the output files the claims come from in the subject paths`,
+  ]);
+});
+
+test('evidence-source-outside-read-paths names the records without a read trace in one line, with their numbers (R18-3)', (t) => {
+  const e = evidenceRepo(t);
+  const doc = e.file('docs/evidence/one.md', '# One\n\nThe run read 4321 rows and 8765 lines.\n');
+  const record = (name, text, trace) => {
+    const log = e.file(`${RUN_DIR}/${name}.log`, text);
+    const command = `node scripts/${name}.mjs`;
+    const outputPaths = [log];
+    if (trace)
+      outputPaths.push(
+        e.file(
+          `${RUN_DIR}/${name}.trace.json`,
+          JSON.stringify({
+            schema: 'runner-read-trace/v1',
+            header: 'KNU review snapshot sha256:0',
+            argv: command.split(' '),
+            log: { path: log, sha256: sha256(readFileSync(join(e.r.root, log))) },
+            reads: [{ path: '.artifacts/state/claude-native/t1/task.json', kinds: ['read'] }],
+            nonNodeSpawns: 0,
+            unobserved: [],
+          }),
+        ),
+      );
+    return { command, outputPaths };
+  };
+  const warnings = evidenceWarnings(
+    e.build(claimSubject([doc]), [
+      record('first', 'rows 4321\n'),
+      record('reader', 'lines 8765\n', true),
+      record('nothing', 'nothing counted\n'),
+      record('second', 'rows 4321\nlines 8765\n'),
+    ]),
+    'evidence-source-outside-read-paths',
+  );
+  const unobserved = warnings.filter((warning) => warning.includes('are not observed'));
+  assert.equal(unobserved.length, 1, `R18-3: one line: ${JSON.stringify(warnings, null, 1)}`);
+  assert.match(
+    unobserved[0],
+    /the reads of 2 records are not observed: record 1 \(node scripts\/first\.mjs\) holds claim numbers 4321; record 4 \(node scripts\/second\.mjs\) holds claim numbers 4321, 8765 /u,
+  );
+  // A record whose trace read an ignored file outside the read paths keeps its own line, with the file and the number.
+  const own = warnings.filter((warning) => !unobserved.includes(warning));
+  assert.equal(own.length, 1, JSON.stringify(warnings, null, 1));
+  assert.match(
+    own[0],
+    /record 2 \(node scripts\/reader\.mjs\) holds claim numbers 8765 and read ignored files outside the reviewer read paths: \.artifacts\/state\/claude-native\/t1\/task\.json;/u,
   );
 });
 
