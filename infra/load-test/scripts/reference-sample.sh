@@ -34,7 +34,7 @@ while :; do
       printf '@@api %s\n' "$number"
       address=$(docker inspect -f '{{(index .NetworkSettings.Networks "dormduri-api-transit").IPAddress}}' "$id" 2>/dev/null)
       curl --silent --max-time 4 --config "$curl_config" "http://$address:4000/internal/metrics" |
-        grep -E '^(# TYPE )?(api_(auth|prisma|mail|http|realtime)_|api_background_job_lock_held|(api_)?nodejs_(eventloop_lag_p99|heap_size_used)|(api_)?process_(resident_memory|cpu_seconds_total))' |
+        grep -E '^(# TYPE )?(api_(auth|entry|prisma|mail|http|realtime)_|api_background_job_lock_held|(api_)?nodejs_(eventloop_lag_p99|heap_size_used)|(api_)?process_(resident_memory|cpu_seconds_total))' |
         sed -E '/^api_http_request_duration_seconds_bucket[{].*route="\/(auth|api\/legal)\//b; /^api_realtime_connection_recheck_duration_seconds_bucket[{]/b; /_bucket[{]/d'
     done
   printf '@@end\n'

@@ -60,6 +60,7 @@ const measured = (change: Partial<MeasuredStage> = {}): MeasuredStage => ({
     sampleGaps: 0,
     unpreparedRatio: 0,
     rejectedLoginRatio: 0,
+    entrySignalsLeftOut: 0,
   },
   memory: { rssPeakBytes: 5e8, heapPeakBytes: 2e8, heapLastMinuteBytes: 1e8 },
   host: {

@@ -71,6 +71,7 @@ export function invalidReasons(input: {
   readonly burstEmptied: boolean | null;
   readonly unpreparedRatio: number | null;
   readonly rejectedLoginRatio: number | null;
+  readonly entrySignalsLeftOut: number | null;
   readonly rehearsal: boolean;
 }): string[];
 export function decideRepeats(verdicts: readonly Verdict[]): {
