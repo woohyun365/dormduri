@@ -10,8 +10,10 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 
 ## 제품 책임
 
-- 신고·제재 기록은 고객센터 메뉴에서, 차단 관리는 내 정보에서만 엽니다(Owner 2026-12-28). 신고 하나와 조치 하나의 위 경로는 '고객센터 › 신고·제재
-  기록 ›'이고, 막대에서는 기록이 고객센터, 차단 관리가 내 정보의 아이콘을 켭니다.
+- 신고·제재 기록은 고객센터 메뉴에서, 차단 관리는 내 정보에서만 엽니다(Owner 2026-12-28). 신고 하나와 조치 하나의 위 경로는 1024px보다 좁을 때
+  '고객센터 › 신고·제재 기록 ›'이고, 막대에서는 기록이 고객센터, 차단 관리가 내 정보의 아이콘을 켭니다.
+- 기록 화면은 1024px부터 목록과 고른 신고나 조치를 나란히 둡니다(Owner 2027-01-01, [목록과 상세](../README.md#목록과-상세)). 기록을 옮겨 열어도 펼친 시즌과 목록의 자리가 남습니다. 이용이
+  제한된 회원의 조치 상세에는 목록이 없습니다.
 - 모든 화면은 로그인한 회원 본인의 기록만 보입니다. 없는 기록과 남의 기록은 같은 '찾을 수 없음' 화면입니다.
 - 기록 화면은 위에 진행 중인 조치와 처리 중인 신고를 모두 두고, 끝난 기록은 시즌마다 한 줄로 모두 접습니다(Owner 2026-12-29. 가장 새 시즌만 펼치던 OUX-Q26을
   바꿈). 시즌의 목록은 그 줄을 펼칠 때 읽습니다. 시즌이 없는 기록(문의에 대한 신고 등)은 끝의 '시즌 밖' 줄입니다.
@@ -48,7 +50,7 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 
 | 파일                                     | 책임                                                                      |
 | ---------------------------------------- | ------------------------------------------------------------------------- |
-| `components/RecordsScreen.tsx`           | 기록: 진행 중인 것, 시즌마다 한 줄로 접은 지난 기록                       |
+| `components/RecordsScreen.tsx`           | 기록: 목록과 고른 기록의 틀, 진행 중인 것, 시즌마다 접은 지난 기록        |
 | `components/ReportDetailScreen.tsx`      | 신고 하나: 단계, 결과, 이의, 내가 보낸 내용                               |
 | `components/MeasureDetailScreen.tsx`     | 조치 하나: 기간, 사유, 근거, 이의                                         |
 | `components/BlocksScreen.tsx`            | 차단 목록: 줄마다 해제, 확인 창, 실패                                     |
@@ -67,6 +69,7 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 
 [`src/safety`](../../safety)의 page client가 로그인 gate 뒤에서 BFF를 부릅니다(`api/safetyApi.ts`, 탈퇴 요청과 철회는 `api/withdrawalRequestApi.ts`). 문의 상세가 이의 대상의 제목과 link를
 얻는 `hooks/useAppealedRecord.ts`도 여기 있습니다. 정지 안내와 탈퇴 요청은 `hooks/useRestrictedOnly.ts`로 정지되지 않은 회원을 내보냅니다.
+기록의 `layout`(`RecordsLayout.tsx`)이 `RecordsPageClient`로 틀과 목록을 그리고 상세의 page client는 그 안에서 자기 기록만 읽습니다.
 
 ## 검사
 

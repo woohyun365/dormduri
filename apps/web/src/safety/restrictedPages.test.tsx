@@ -9,6 +9,7 @@ import { NotificationFeedContext } from '@/notifications/NotificationFeedProvide
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import { makeCurrentUser } from '@/test/current-user';
 import MeasureDetailPageClient from './MeasureDetailPageClient';
+import RecordsPageClient from './RecordsPageClient';
 import RestrictedPageClient from './RestrictedPageClient';
 import WithdrawalRequestPageClient from './WithdrawalRequestPageClient';
 
@@ -528,9 +529,16 @@ describe('a restriction that ended while its page stood open', () => {
 });
 
 describe('one measure on a restricted member', () => {
+  /** In the page of the member's records, which has the bar, as its route's layout puts it. */
+  const measureInPage = (
+    <RecordsPageClient openPath="/account/records/measures/sanction.e1">
+      <MeasureDetailPageClient id="sanction.e1" />
+    </RecordsPageClient>
+  );
+
   it('stands in the restricted frame before the check answers', () => {
     checking(suspended);
-    render(<MeasureDetailPageClient id="sanction.e1" />);
+    render(measureInPage);
     expect(button('로그아웃')).toBeVisible();
     expect(screen.queryByRole('link', { name: /알림/ })).toBeNull();
   });
@@ -540,9 +548,7 @@ describe('one measure on a restricted member', () => {
     const calls = stubBff({ [MEASURE]: [read()] });
     const followNotices = vi.fn(() => new Promise<never>(() => undefined));
     render(
-      <NotificationFeedContext value={followNotices}>
-        <MeasureDetailPageClient id="sanction.e1" />
-      </NotificationFeedContext>,
+      <NotificationFeedContext value={followNotices}>{measureInPage}</NotificationFeedContext>,
     );
     expect(await screen.findByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     expect(followNotices).not.toHaveBeenCalled();

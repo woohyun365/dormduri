@@ -15,7 +15,9 @@ export type RestrictedBar = {
 };
 
 /** The way back to the restriction's page, from every other page open to its member. */
-const toRestriction = [{ href: serviceRoute(servicePaths.restricted), label: copy.name }] as const;
+export const toRestriction = [
+  { href: serviceRoute(servicePaths.restricted), label: copy.name },
+] as const;
 
 /**
  * The parts of a suspended or banned member's frame (docs/policies/authentication.md AU-R164): one column, the logo

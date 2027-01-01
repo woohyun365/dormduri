@@ -78,6 +78,12 @@ export const moreInquiries: InquiryRow[] = [
   },
 ];
 
+/** A first page of twenty, longer than a window. */
+export const manyInquiries: InquiryRow[] = Array.from({ length: 20 }, (_, at) => ({
+  ...inquiries[at % inquiries.length]!,
+  id: `many-${at}`,
+}));
+
 export const waitingInquiry: InquiryDetail = {
   id: 't-104',
   category: 'SEASON',

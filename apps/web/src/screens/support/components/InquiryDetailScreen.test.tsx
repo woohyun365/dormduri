@@ -26,7 +26,7 @@ const copy = inquiryDetailCopy;
 
 type Props = Partial<Omit<ComponentProps<typeof InquiryDetailScreen>, 'inquiry'>>;
 const show = (value: InquiryDetail, props: Props = {}) =>
-  render(<InquiryDetailScreen inquiry={{ status: 'ready', value }} unreadCount={0} {...props} />);
+  render(<InquiryDetailScreen inquiry={{ status: 'ready', value }} {...props} />);
 
 describe('InquiryDetailScreen', () => {
   it('says when an appeal sent right now gets its result, and how an inquiry gets its answer', () => {
@@ -178,7 +178,7 @@ describe('InquiryDetailScreen', () => {
   });
 
   it('reads an inquiry it cannot show as not found, without saying whose it is', () => {
-    render(<InquiryDetailScreen inquiry={{ status: 'missing' }} unreadCount={0} />);
+    render(<InquiryDetailScreen inquiry={{ status: 'missing' }} />);
     expect(screen.getByRole('heading', { level: 1, name: copy.missing.title })).toBeVisible();
     expect(screen.getByRole('link', { name: copy.missing.action })).toHaveAttribute(
       'href',

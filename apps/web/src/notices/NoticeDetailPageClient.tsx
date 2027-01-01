@@ -24,7 +24,7 @@ export default function NoticeDetailPageClient({
   const { viewer } = useOpenPageVisitor(noticePath(id), mayBeSignedIn);
   const read = useCallback((signal: AbortSignal) => noticesApi.notice(id, signal), [id]);
   const { state, retry } = usePageRead(read, { keep: noticeKeep(id) });
-  const wide = useWideWindow();
+  const wide = useWideWindow('2xl');
   const list = usePageRead(firstPage, { keep: noticesKeep(null), when: wide });
   return (
     <NoticeDetailScreen

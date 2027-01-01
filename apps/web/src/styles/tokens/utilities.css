@@ -491,6 +491,51 @@
    scrolls under it (Owner 2026-12-30), on a screen of 30rem (480px) or more in height. */
 @custom-variant bar-stays (@media screen and (min-height: 30rem));
 
+/* A page that holds its frame still and lets its parts scroll inside it (a talk, a list beside what it opens, Owner
+   2027-01-01): as tall as the window while the window is at least 34rem (544px) high, and as tall as its parts below that,
+   so that a low window or large text moves the whole page again. Counted in the rem of the page, which also sees text that
+   only the page itself enlarges, as no media query does. The small viewport decides (svh), so a phone's toolbars never
+   switch it while the member scrolls. On paper nothing is cut. Over a phone's keyboard it is what the keyboard leaves of the
+   window, and stands there (screens/ui/frame/useKeyboardRoom.ts). */
+@utility holds-window {
+  min-height: var(--seen-height, 100dvh);
+
+  @media screen {
+    max-height: max(var(--seen-height, 100dvh), (34rem - 100svh) * 1000000);
+  }
+
+  &[data-typing] {
+    position: relative;
+    top: var(--seen-top);
+  }
+}
+
+/* The list and what it opens side by side (screens/ui/frame/PanesPage.tsx): from lg, and only where its box named `panes` has
+   room for both at the size the page's text has. */
+@custom-variant panes {
+  @media (min-width: 64rem) {
+    @container panes (min-width: 48rem) {
+      @slot;
+    }
+  }
+}
+
+/* The same in a window too low to hold the frame (holds-window): what is open ends where its own parts end, not at the end
+   of a longer list. */
+@custom-variant panes-low {
+  @media (min-width: 64rem) and (max-height: 34rem) {
+    @container panes (min-width: 48rem) {
+      @slot;
+    }
+  }
+}
+
+/* What stays under a talk (screens/ui/talk/TalkFrame.tsx), its box to write in most of all: where a reason and a long answer
+   would take the talk's own room, it scrolls inside. */
+@utility talk-foot {
+  max-height: max(18rem, 55dvh);
+}
+
 /* A page whose text is enlarged on a phone: every space, icon and button counted in rem would grow with the words and push
    them out of the screen. Here they grow with the text no further than the share of the screen they have on a 320px phone,
    and the largest words no further than a word of seven letters fits in one line, so at 100% nothing changes and the words
@@ -580,6 +625,11 @@
     min-height: var(--spacing-control);
     max-height: --spacing(52);
     padding-block: calc((var(--spacing-control) - 1lh) / 2 - 1px);
+
+    /* Over a phone's keyboard what it answers keeps a place above it (screens/ui/frame/useKeyboardRoom.ts). */
+    [data-low] & {
+      max-height: --spacing(28);
+    }
   }
 }
 
@@ -723,6 +773,17 @@
   body:has([data-bottom-action='note']) & {
     @media (width < 48rem) and (height >= 37.5rem) {
       bottom: 11rem;
+    }
+  }
+
+  /* Over the box to write in of a talk, which stays at the bottom of the window (screens/ui/talk/TalkFrame.tsx). */
+  body:has([data-bottom-action='talk']) & {
+    @media (width < 48rem) and (height >= 34rem) {
+      bottom: 5.25rem;
+    }
+
+    @media (width >= 48rem) and (height >= 34rem) {
+      bottom: 7rem;
     }
   }
 

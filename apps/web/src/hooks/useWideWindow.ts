@@ -1,19 +1,27 @@
 import { useSyncExternalStore } from 'react';
 
-// Where the list beside an inquiry shows (Tailwind's 2xl, screens/ui/nav ActivityPage `listPane`).
-const WIDE_WINDOW = '(min-width: 96rem)';
+// From where a list shows beside what it opened: Tailwind's 2xl for a notice's page (screens/ui/nav ActivityPage `listPane`),
+// its lg for the inquiries and the records (ListDetailPage).
+const WIDE_WINDOWS = { '2xl': '(min-width: 96rem)', lg: '(min-width: 64rem)' } as const;
 
-function subscribe(onChange: () => void) {
-  const query = window.matchMedia(WIDE_WINDOW);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
+const watchers = {
+  '2xl': watch(WIDE_WINDOWS['2xl']),
+  lg: watch(WIDE_WINDOWS.lg),
+};
+
+function watch(media: string) {
+  return {
+    subscribe: (onChange: () => void) => {
+      const query = window.matchMedia(media);
+      query.addEventListener('change', onChange);
+      return () => query.removeEventListener('change', onChange);
+    },
+    matches: () => window.matchMedia(media).matches,
+  };
 }
 
 /** Whether the window has room for the list beside a page, so a narrow one does not read a list it never shows. */
-export function useWideWindow(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(WIDE_WINDOW).matches,
-    () => false,
-  );
+export function useWideWindow(from: keyof typeof WIDE_WINDOWS): boolean {
+  const { subscribe, matches } = watchers[from];
+  return useSyncExternalStore(subscribe, matches, () => false);
 }

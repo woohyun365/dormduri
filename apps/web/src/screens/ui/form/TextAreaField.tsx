@@ -103,7 +103,10 @@ export function TextAreaField({
         {area}
         {error || hint ? <div className="row-start-2 flex flex-col gap-2 pt-2">{said}</div> : null}
         {action ? (
-          <div className="col-start-1 row-start-1 self-end justify-self-end p-1.25">{action}</div>
+          // relative: WebKit draws a box that scrolls over what only follows it, and the button would be under the words.
+          <div className="relative col-start-1 row-start-1 self-end justify-self-end p-1.25">
+            {action}
+          </div>
         ) : null}
       </div>
     </div>

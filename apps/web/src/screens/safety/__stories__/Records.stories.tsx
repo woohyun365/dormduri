@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent } from 'storybook/test';
 import '@/styles/authFont';
-import { RecordsScreen } from '../components/RecordsScreen';
+import { RecordsScreen, RecordUnchosen } from '../components/RecordsScreen';
 import type { MoreRead, SafetyRecords, SeasonRecords } from '../model/safetyRows';
 import {
   currentSeason,
@@ -27,7 +27,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '신고·제재 기록(`/account/records`). 위에 진행 중인 조치와 처리 중인 신고, 아래 지난 기록을 시즌별로 접음(줄마다 신고·조치 수). 시즌을 펼치면 그 시즌 목록을 20개씩 읽음. 행을 누르면 그 신고·조치 상세로 감.',
+          '신고·제재 기록(`/account/records`). 위에 진행 중인 조치와 처리 중인 신고, 아래 지난 기록을 시즌별로 접음(줄마다 신고·조치 수). 시즌을 펼치면 그 시즌 목록을 20개씩 읽음. 행을 누르면 그 신고·조치 상세로 감. 1024px부터는 왼쪽에 목록, 오른쪽에 아직 고른 기록이 없다는 상자. 고를 기록이 없으면(읽는 중, 못 읽음, 빔) 한 칸.',
       },
     },
   },
@@ -35,9 +35,11 @@ const meta = {
     records: { status: 'ready', value: records },
     unreadCount: 3,
     palette: 'dark',
+    children: <RecordUnchosen />,
   },
   argTypes: {
     palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
+    children: { control: false },
   },
 } satisfies Meta<typeof RecordsScreen>;
 export default meta;

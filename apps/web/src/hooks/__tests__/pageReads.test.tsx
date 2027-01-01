@@ -59,17 +59,11 @@ const noticePage = (notice: Read<typeof infoDetail>) => (
   <NoticeDetailScreen viewer={visitor} notice={notice} />
 );
 const inquiryPage = (inquiry: Read<typeof openInquiry>, appealed?: AppealedRead) => (
-  <InquiryDetailScreen
-    inquiry={inquiry}
-    unreadCount={0}
-    {...(appealed === undefined ? {} : { appealed })}
-  />
+  <InquiryDetailScreen inquiry={inquiry} {...(appealed === undefined ? {} : { appealed })} />
 );
-const reportPage = (report: Read<typeof reportReceived>) => (
-  <ReportDetailScreen report={report} unreadCount={0} />
-);
+const reportPage = (report: Read<typeof reportReceived>) => <ReportDetailScreen report={report} />;
 const measurePage = (measure: Read<typeof measureActive>) => (
-  <MeasureDetailScreen measure={measure} unreadCount={0} />
+  <MeasureDetailScreen measure={measure} />
 );
 const restrictedPage = (
   restriction: Exclude<Read<typeof restrictedSuspended>, typeof missing>,
@@ -242,8 +236,10 @@ const blocksPage = (state: Parameters<typeof BlocksScreen>[0]['blocks']) => (
 const bundle = seedActiveLegalDocumentsBundle();
 const owed = { kind: 'TERMS_OF_SERVICE', document: bundle.termsOfService } as const;
 
-const besideInquiry = (list: Parameters<typeof InquiryDetailScreen>[0]['list']) => (
-  <InquiryDetailScreen {...chrome} inquiry={ready(openInquiry)} list={list} />
+const besideInquiry = (list: Parameters<typeof InquiriesScreen>[0]['inquiries']) => (
+  <InquiriesScreen {...chrome} inquiries={list} openId={openInquiry.id}>
+    <InquiryDetailScreen inquiry={ready(openInquiry)} />
+  </InquiriesScreen>
 );
 const besideNotice = (list: Parameters<typeof NoticeDetailScreen>[0]['list']) => (
   <NoticeDetailScreen viewer={visitor} notice={ready(infoDetail)} list={list} />

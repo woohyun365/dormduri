@@ -72,6 +72,9 @@ function open<T>(from: Read<T>, keep: Keep<T>): Held<T> {
 // leaves at once, and whoever waits for the value of now (`latest`) is told that there is none. A page that holds other
 // values back until this one is there lets them go once this one is `unanswered`.
 //
+// A list that shows more than its first page gives `join`: what was read again joins what this page read before, so the rows
+// under the member do not go away. What the tab kept is replaced.
+//
 // Another `read` reads another thing in the same place (another kind of a list). What the tab kept of it shows at once;
 // without that, what the last one gave stays, marked `stale`, until the new read is answered or fails. Anything but a value
 // makes way for the new read at once.
@@ -81,7 +84,13 @@ export function usePageRead<T>(
     keep,
     when = true,
     onRefused,
-  }: { keep: Keep<T>; when?: boolean; onRefused?: (refusal: AccountRefusal) => boolean },
+    join,
+  }: {
+    keep: Keep<T>;
+    when?: boolean;
+    onRefused?: (refusal: AccountRefusal) => boolean;
+    join?: (shown: T, now: T) => T;
+  },
 ) {
   const login = useMemoryLogin();
   const [ask, setAsk] = useState({ attempt: 0, quiet: false });
@@ -112,10 +121,12 @@ export function usePageRead<T>(
   // What the page changed since its read went out may not be in the answer, so that answer is asked for again.
   const changes = useRef(0);
   const keeping = useRef(keep);
+  const joining = useRef(join);
   const shows = useRef(false);
   const waiting = useRef<((value: T | null) => void)[]>([]);
   useEffect(() => {
     keeping.current = keep;
+    joining.current = join;
     shows.current = state.status === 'ready';
   });
 
@@ -125,7 +136,13 @@ export function usePageRead<T>(
     const { signal } = controller;
     const asked = memoryLogin();
     const before = changes.current;
-    const settle = (next: PageRead<T>) => setHeld({ from: read, state: next });
+    const settle = (now: T) =>
+      setHeld((current) => {
+        const mine =
+          current.from === read && current.kept === undefined && current.state.status === 'ready';
+        const value = mine && joining.current ? joining.current(current.state.value, now) : now;
+        return { from: read, state: { status: 'ready', value } };
+      });
     /** What this page read itself stays when a read behind it fails. */
     const staysQuiet = ({ state: shows, kept }: Held<T>) =>
       ask.quiet && kept === undefined && shows.status === 'ready' && !shows.failed;
@@ -163,7 +180,7 @@ export function usePageRead<T>(
         afterSkeleton(() => {
           if (signal.aborted) return;
           setUnanswered(false);
-          if (answer.ok) drawAroundBox(() => settle({ status: 'ready', value: answer.data }));
+          if (answer.ok) drawAroundBox(() => settle(answer.data));
           else if (!onRefused?.(answer)) fail(answer);
         });
       },

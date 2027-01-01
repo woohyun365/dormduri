@@ -1,10 +1,9 @@
 'use client';
 
-import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
-import type { AuthPalette } from '@/screens/ui/form';
+import { PaneTitle, RecordPane } from '@/screens/ui/frame';
 import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
+import { crumbs, serviceRoute, toRestriction } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
 import {
   appealCopy,
@@ -30,48 +29,46 @@ import { measurePeriod, MeasureState } from './RecordsScreen';
 // Under its name stands when it ends. It shows what the measure limits, why, for how long and the policy it rests on, and nothing of the reporter, the
 // report's words or how the measure was weighed (docs/policies/incident-enforcement.md 상세/Support). The appeal is
 // here: the appeal written as an inquiry with its state, or the way to write one. A measure the member cannot see
-// reads as not found.
+// reads as not found. It stands in the page of the member's records (RecordsScreen), from lg beside them.
 export function MeasureDetailScreen({
   measure,
-  unreadCount,
-  restricted,
+  restricted = false,
   onRetry,
-  palette = 'auto',
 }: {
   measure: RecordRead<MeasureDetail>;
-  unreadCount: number;
-  /** The bar of a suspended or banned member, whose page keeps to the restriction's frame. */
-  restricted?: RestrictedBar;
+  /** Of a suspended or banned member, whose pages are under the restriction's. */
+  restricted?: boolean;
   onRetry?: () => void;
-  palette?: AuthPalette;
 }) {
   const copy = measureDetailCopy;
   const detail = measure.status === 'ready' ? measure.value : null;
   const first = useFirstReading(measure.status === 'loading');
   return (
-    <ActivityPage
-      current="records"
-      viewer={{ signedIn: true, unreadCount, restricted }}
-      homeHref={AUTH_ARRIVAL_PATH}
-      back={[crumbs.support, { href: serviceRoute(servicePaths.records), label: copy.back }]}
-      palette={palette}
-      title={
-        detail
-          ? measureLabels[detail.action]
-          : measure.status === 'missing'
-            ? copy.missing.title
-            : copy.name
-      }
-      reading={first}
-      description={
-        detail ? (
-          <>
-            <MeasureState measure={detail} /> ·{' '}
-            {detail.active && detail.end ? copy.ends(detail.end) : measurePeriod(detail)}
-          </>
-        ) : undefined
-      }
-    >
+    <RecordPane name={copy.name}>
+      <PaneTitle
+        look="page"
+        trail={
+          restricted
+            ? toRestriction
+            : [crumbs.support, { href: serviceRoute(servicePaths.records), label: copy.back }]
+        }
+        title={
+          detail
+            ? measureLabels[detail.action]
+            : measure.status === 'missing'
+              ? copy.missing.title
+              : copy.name
+        }
+        reading={first}
+        description={
+          detail ? (
+            <>
+              <MeasureState measure={detail} /> ·{' '}
+              {detail.active && detail.end ? copy.ends(detail.end) : measurePeriod(detail)}
+            </>
+          ) : undefined
+        }
+      />
       <LoadStatus
         status={measure.status}
         copy={copy.load}
@@ -87,7 +84,7 @@ export function MeasureDetailScreen({
       ) : measure.status === 'ready' ? (
         <Parts measure={measure.value} />
       ) : null}
-    </ActivityPage>
+    </RecordPane>
   );
 }
 

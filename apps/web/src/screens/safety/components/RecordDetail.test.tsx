@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { MeasureDetail, ReportDetail } from '../model/safetyRows';
 import { MeasureDetailScreen } from './MeasureDetailScreen';
+import { RecordsScreen } from './RecordsScreen';
 import { ReportDetailScreen } from './ReportDetailScreen';
 
 const report: ReportDetail = {
@@ -46,7 +47,7 @@ const ready = <T,>(value: T) => ({ status: 'ready', value }) as const;
 // docs/policies/incident-enforcement.md).
 describe('ReportDetailScreen', () => {
   it('marks the stage now and has no result or appeal before the report is resolved', () => {
-    render(<ReportDetailScreen report={ready(report)} unreadCount={0} palette="dark" />);
+    render(<ReportDetailScreen report={ready(report)} />);
 
     const steps = screen.getAllByRole('listitem').filter((item) => item.closest('ol'));
     expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, 'step', null]);
@@ -57,7 +58,7 @@ describe('ReportDetailScreen', () => {
   });
 
   it('says whom and why the member reported, and has no line for attachments', () => {
-    render(<ReportDetailScreen report={ready(report)} unreadCount={0} />);
+    render(<ReportDetailScreen report={ready(report)} />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: '푸른고래님 매칭 요청 신고' }),
@@ -74,13 +75,13 @@ describe('ReportDetailScreen', () => {
     ['done', '차단했어요'],
     ['failed', '차단하지 못했어요'],
   ] as const)('says what came of a block asked with the report (%s)', (block, words) => {
-    render(<ReportDetailScreen report={ready({ ...report, block })} unreadCount={0} />);
+    render(<ReportDetailScreen report={ready({ ...report, block })} />);
     expect(screen.getByText('함께 한 차단').nextElementSibling).toHaveTextContent(words);
   });
 
   it('leaves out the review of a report resolved without one', () => {
     const passedOver = { ...resolved, stages: { ...resolved.stages, IN_REVIEW: null } };
-    render(<ReportDetailScreen report={ready(passedOver)} unreadCount={0} />);
+    render(<ReportDetailScreen report={ready(passedOver)} />);
     const steps = screen.getAllByRole('listitem').filter((item) => item.closest('ol'));
     expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, 'step']);
     expect(steps[0]).toHaveTextContent('접수됨');
@@ -89,7 +90,7 @@ describe('ReportDetailScreen', () => {
   });
 
   it('tells the coarse result of a resolved report and leads to an appeal against it', () => {
-    render(<ReportDetailScreen report={ready(resolved)} unreadCount={0} palette="dark" />);
+    render(<ReportDetailScreen report={ready(resolved)} />);
 
     expect(screen.getByText('검토했지만 추가 조치는 하지 않았습니다')).toBeVisible();
     expect(screen.getByRole('link', { name: /^이의 신청하기/ })).toHaveAttribute(
@@ -105,7 +106,6 @@ describe('ReportDetailScreen', () => {
           ...resolved,
           appeal: { inquiryId: 'q7', status: 'WAITING_OPERATOR', sentAt: '12월 3일' },
         })}
-        unreadCount={0}
       />,
     );
 
@@ -116,7 +116,7 @@ describe('ReportDetailScreen', () => {
   });
 
   it('reads a report it cannot show as not found, with the way back to the records', () => {
-    render(<ReportDetailScreen report={{ status: 'missing' }} unreadCount={0} />);
+    render(<ReportDetailScreen report={{ status: 'missing' }} />);
 
     expect(screen.getByRole('link', { name: '신고·제재 기록으로' })).toHaveAttribute(
       'href',
@@ -131,7 +131,15 @@ describe('MeasureDetailScreen', () => {
     ['its start when it has no end', { end: null }, '진행 중 · 12월 10일부터'],
     ['its period once it is over', { active: false }, '끝남 · 12월 10일 ~ 12월 24일'],
   ])('says under its name %s', (_what, patch, words) => {
-    render(<MeasureDetailScreen measure={ready({ ...measure, ...patch })} unreadCount={0} />);
+    render(
+      <RecordsScreen
+        records={{ status: 'loading' }}
+        openPath="/account/records/measures/e3"
+        unreadCount={0}
+      >
+        <MeasureDetailScreen measure={ready({ ...measure, ...patch })} />
+      </RecordsScreen>,
+    );
     expect(screen.getByRole('heading', { level: 1 }).closest('main')).toHaveTextContent(words);
     expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
       '사유',
@@ -147,13 +155,7 @@ describe('MeasureDetailScreen', () => {
   ] as const)(
     'shows what a measure (%s) limits and why, and leads to its appeal',
     (action, kind) => {
-      render(
-        <MeasureDetailScreen
-          measure={ready({ ...measure, action })}
-          unreadCount={0}
-          palette="dark"
-        />,
-      );
+      render(<MeasureDetailScreen measure={ready({ ...measure, action })} />);
 
       expect(screen.getByText('2027학년도 1학기 시즌 룸메 찾기·매칭')).toBeVisible();
       expect(screen.getByText('위반이 확인된 콘텐츠 또는 프로필')).toBeVisible();
@@ -176,10 +178,7 @@ describe('MeasureDetailScreen', () => {
     'says that an operator took the measure back (%s), with nothing left to appeal',
     (closure, state, words) => {
       const { rerender } = render(
-        <MeasureDetailScreen
-          measure={ready({ ...measure, active: false, closure })}
-          unreadCount={0}
-        />,
+        <MeasureDetailScreen measure={ready({ ...measure, active: false, closure })} />,
       );
       expect(screen.getByText(state)).toBeVisible();
       expect(screen.getByText(words)).toBeVisible();
@@ -187,10 +186,7 @@ describe('MeasureDetailScreen', () => {
 
       const appeal = { inquiryId: 'q8', status: 'RESOLVED', sentAt: '12월 11일' } as const;
       rerender(
-        <MeasureDetailScreen
-          measure={ready({ ...measure, active: false, closure, appeal })}
-          unreadCount={0}
-        />,
+        <MeasureDetailScreen measure={ready({ ...measure, active: false, closure, appeal })} />,
       );
       expect(screen.getByRole('link', { name: /보낸 이의 신청/ })).toHaveAttribute(
         'href',
@@ -208,7 +204,6 @@ describe('MeasureDetailScreen', () => {
           active: false,
           closure: 'RESTORED',
         })}
-        unreadCount={0}
       />,
     );
     expect(screen.getByText('운영팀이 이 조치를 취소했습니다.')).toBeVisible();
@@ -222,7 +217,6 @@ describe('MeasureDetailScreen', () => {
           ...measure,
           appeal: { inquiryId: 'q8', status: 'WAITING_USER', sentAt: '12월 11일' },
         })}
-        unreadCount={0}
       />,
     );
 

@@ -1,8 +1,7 @@
 'use client';
 
-import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Bar, LoadStatus, Skeleton, Spot, useFirstReading, WordsBar } from '@/screens/ui/feedback';
-import type { AuthPalette } from '@/screens/ui/form';
+import { PaneTitle, RecordPane } from '@/screens/ui/frame';
 import { phaseOf } from '@/screens/ui/model/loadState';
 import {
   reportedMember,
@@ -10,7 +9,7 @@ import {
   reportTargetLabels,
 } from '@/screens/ui/model/reportNames';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
+import { crumbs, serviceRoute } from '@/screens/ui/nav';
 import { reportPageTitle } from '../model/recordNames';
 import { appealCopy, recordsCopy, reportDetailCopy, reportStageLabels } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
@@ -29,42 +28,37 @@ const stageOrder: readonly ReportRow['stage'][] = ['RECEIVED', 'IN_REVIEW', 'RES
 // open. It names whom the member reported. Its stages stand on top with the day each began; a resolved report tells the
 // coarse result only, never which measure the reported member got or for how long
 // (docs/policies/incident-enforcement.md 신고인 고지), and leads to an appeal against it (APPEAL with REPORT_RESULT) or to
-// the appeal already written. What the member sent closes the page. A report the member cannot see reads as not found.
+// the appeal already written. What the member sent closes the page. A report the member cannot see reads as not found. It
+// stands in the page of the member's records (RecordsScreen), from lg beside them.
 export function ReportDetailScreen({
   report,
-  unreadCount,
   onRetry,
-  palette = 'auto',
 }: {
   report: RecordRead<ReportDetail>;
-  unreadCount: number;
   onRetry?: () => void;
-  palette?: AuthPalette;
 }) {
   const copy = reportDetailCopy;
   const detail = report.status === 'ready' ? report.value : null;
   const first = useFirstReading(report.status === 'loading');
   return (
-    <ActivityPage
-      current="records"
-      viewer={{ signedIn: true, unreadCount }}
-      homeHref={AUTH_ARRIVAL_PATH}
-      back={[crumbs.support, { href: serviceRoute(servicePaths.records), label: copy.back }]}
-      palette={palette}
-      title={
-        detail
-          ? reportPageTitle(detail)
-          : report.status === 'missing'
-            ? copy.missing.title
-            : copy.name
-      }
-      reading={first}
-      description={
-        detail
-          ? `${reportReasonLabels[detail.reason]} · ${recordsCopy.received(detail.receivedAt)}`
-          : undefined
-      }
-    >
+    <RecordPane name={copy.name}>
+      <PaneTitle
+        look="page"
+        trail={[crumbs.support, { href: serviceRoute(servicePaths.records), label: copy.back }]}
+        title={
+          detail
+            ? reportPageTitle(detail)
+            : report.status === 'missing'
+              ? copy.missing.title
+              : copy.name
+        }
+        reading={first}
+        description={
+          detail
+            ? `${reportReasonLabels[detail.reason]} · ${recordsCopy.received(detail.receivedAt)}`
+            : undefined
+        }
+      />
       <LoadStatus
         status={phaseOf(report)}
         copy={copy.load}
@@ -78,7 +72,7 @@ export function ReportDetailScreen({
       ) : report.status === 'ready' ? (
         <Parts report={report.value} />
       ) : null}
-    </ActivityPage>
+    </RecordPane>
   );
 }
 

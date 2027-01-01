@@ -80,7 +80,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 랜딩, 법적 문서, 인증 화면이 아닌 서비스 화면은 모두 같은 자리에 로고와 아이콘이 있는 상단 막대를 씁니다
 ([fe.ds.member-bar](../../../../docs/architecture/decisions/fe.md#fedsmember-bar)). 화면을 옮겨도 막대가 움직이지 않게 하려는 것입니다.
 
-- frame: 새 화면은 `ActivityPage`(`@/screens/ui/nav`)나 `ServicePage`(`@/screens/ui/frame`)를 쓰고, 계정 화면은 `AccountFrame`을 씁니다. 화면이 막대를
+- frame: 새 화면은 `ActivityPage`(`@/screens/ui/nav`)나 `ServicePage`(`@/screens/ui/frame`)를, 목록과 그 상세가 나란한 화면은 `ListDetailPage`([목록과 상세](#목록과-상세))를,
+  계정 화면은 `AccountFrame`을 씁니다. 화면이 막대를
   따로 그리지 않습니다.
 - 폭: 막대의 폭은 `ui/frame/serviceBarWidth.ts` 하나이고 `ServiceBar`와 없는 주소·오류 화면의 `LogoBar`가 씁니다. 본문이 좁거나 넓어도 막대는 그대로입니다. 막대 위아래의 띠(`aboveBar`, `topNotice`)는 frame이
   넘기는 폭 class를 그대로 씁니다.
@@ -92,8 +93,9 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   `ActivityBarLinks`를 고칩니다.
 - 종: 1024px부터는 누르면 화면을 옮기지 않고 그 아래에 최근 알림 창을 엽니다(Owner 2026-12-28). 그보다 좁은 화면과 알림함에서는 알림함으로 가는 link입니다. 창의
   내용은 root layout의 provider가 넘깁니다([notifications](../notifications/README.md)). provider가 없는 자리(story·test)에서는 어느 폭에서나 link입니다.
-- 고객센터 메뉴: 고객센터, 내 문의, 신고·제재 기록 셋은 `ActivityPage`가 제목 위(1024px부터 오른쪽 위)에 글자 셋으로 된 메뉴(`ActivityMenu`)를 두고
-  뒤로 가기는 두지 않습니다(Owner 2026-12-28). 그 아래 화면(문의·신고·조치 하나)은 메뉴 대신 '고객센터 ›'로 시작하는 경로입니다. 로그인하지 않은
+- 고객센터 메뉴: 고객센터, 내 문의, 신고·제재 기록 셋은 `ActivityPage`와 `ListDetailPage`가 제목 위(1024px부터 오른쪽 위)에 글자 셋으로 된 메뉴(`ActivityMenu`)를 두고
+  뒤로 가기는 두지 않습니다(Owner 2026-12-28). 그 아래 화면(문의·신고·조치 하나)은 1024px부터 메뉴가 그대로 있고, 그보다 좁으면 메뉴 대신
+  '고객센터 ›'로 시작하는 경로입니다. 로그인하지 않은
   사람과 이용이 제한된 회원에게는 메뉴가 없습니다. 화면마다 들어가는 길은 하나입니다(1024 미만의 약관 두 화면만 예외, [설정](settings/README.md)). 알림은 종, 공지는 도착 화면, 차단 관리는 내 정보에서만
   엽니다.
 - 안 읽은 수: controller가 `useUnreadNotifications(page.signedIn)`으로 읽어 `unreadCount`로 넘깁니다. 종의 숫자는 9까지 적고 10부터는 `9+`이며, `9+`는 종을 덜 가리게 조금 더 오른쪽에 둡니다(Owner
@@ -126,7 +128,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   `BlankPlainRow`입니다. 값이 그 화면을 연 이유면 진하게(`strong`, 굵기 600), 이름에 딸린 것이면 옅게(`quiet`) 둡니다. 줄 이름은 한 줄이면 500, 아래에 딸린 글이
   있으면 600입니다. 지금 바꿀 수 없는 값의 줄은 `LockedRow`입니다. 화살표 자리에 자물쇠가 있고, 줄을 누르면 이유가 말풍선으로 열립니다. 문의로 풀리는 이유에만
   '문의하기'를 두고, 줄 아래에 규칙이나 이유를 적지 않아 줄의 높이가 상태와 상관없이 같습니다(Owner 2026-12-29). 기록의 상태는
-  상자 없이 색 글자 하나(`@/screens/ui/feedback`의 `StatusWord`)이고, 상세 옆 목록은 `PaneList`·`PaneRow`입니다.
+  상자 없이 색 글자 하나(`@/screens/ui/feedback`의 `StatusWord`)이고, 상세 옆 목록은 공지가 `PaneList`·`PaneRow`, 문의와 기록이
+  `SideRow`입니다([목록과 상세](#목록과-상세)).
 - 더 보기: 나눠 읽는 목록은 `@/screens/ui/list`의 `MoreRows`로 감쌉니다. 단추는 상자가 아니라 목록의 마지막 줄이고(목록 폭, 위에 가는 선 하나, 가운데 글과 아래 화살표),
   읽는 동안 같은 자리에서 글만 바뀝니다. 실패 안내는 그 위에, 누른 뒤의 초점은 새로 온 첫 줄에 둡니다(Owner 2026-12-29).
 - 탭: 보이는 목록을 바꾸는 글자 줄은 `ui/controls/tabLine.ts`의 `tabLine`·`tabLook` 하나입니다. 같은 화면 안에서 목록을 바꾸면 `Tabs`(tablist), 주소가 바뀌면 link 묶음(공지의
@@ -283,15 +286,36 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   안내와 앞 값이 함께 남는지도 그 표의 화면마다 봅니다. 지우는 때, 다른 회원에게 보이지 않는 것, 확인 전의 누름도 이 test가 봅니다. `usePageRead`를 거치지 않고
   `afterSkeleton`을 쓰는 읽기는 기억을 쓰거나 그 까닭을 적습니다. 장면마다 빈 자리가 없는 것은 `e2e/reopened-pages.spec.ts`가 봅니다.
 
+## 목록과 상세
+
+내 문의와 신고·제재 기록은 1024px부터 목록과 고른 것을 나란히 두고, 그보다 좁으면 화면 하나씩입니다(Owner 2027-01-01,
+[fe.ds.list-beside-detail](../../../../docs/architecture/decisions/fe.md#fedslist-beside-detail)).
+
+- 틀은 `@/screens/ui/nav`의 `ListDetailPage`입니다(머리와 메뉴 없이 두 칸만 쓰는 것은 `ui/frame/PanesPage.tsx`). 목록 route의 `layout`이 이 틀과 목록을 그리고, `page`는 고른 것이나 '고른 것이
+  없음'(`NothingOpen`)만 그립니다. 그래서 줄을 옮겨도 목록을 다시 읽지 않고 스크롤과 펼친 줄이 남습니다.
+- `open`은 주소가 연 것입니다. `talk`(대화)는 모든 폭에서 틀을 고정하고, `record`(기록)는 좁은 화면에서 화면째 움직입니다. `alone`은 목록을 읽는 중이거나 비었거나 읽지 못해 고를 것이 없을 때입니다.
+- 상세는 `PaneTitle`로 제목을 두고 `TalkFrame`(대화)이나 `RecordPane`(기록)에 담습니다. 큰 화면 제목은 목록의 이름이고, 그때도 `h1`은 연 것의 제목입니다.
+- 목록의 줄은 `SideRow`, 묶음은 `SideSection`입니다. 고른 줄은 회색 면과 `aria-current`로 알립니다. 상세 옆에서 읽지 못하면 `SideListStatus`가 회색 한 줄로 알리고 본문은 그대로입니다.
+- 모양은 창이 아니라 `panes:`로 나눕니다. 1024px 이상이고 글자 크기에 견주어 두 칸이 들어갈 때입니다. 고정은 `holds-window`이고, 창 높이가 34rem(544px)보다 낮으면(글자를 키우면 그만큼
+  더) 화면째 움직입니다. 좁은 창에서는 상세가 목록을 읽지 않습니다(`useWideWindow('lg')`).
+- 안에서 움직이는 칸은 키보드로 들어갈 수 있고 이름이 있어야 합니다. Safari는 저절로 해 주지 않습니다.
+- 지키는 검사: `e2e/list-detail.spec.ts`(줄을 옮길 때의 목록), `e2e/storybook/list-detail.storybook.ts`(폭별 자리, 낮은 창, 큰 글자, 키보드).
+
 ## 대화를 여는 자리
 
 글이 차례로 쌓이는 화면(문의 상세, 나중의 채팅)은 마지막 글에서 엽니다
 ([fe.state.talk-opens-last](../../../../docs/architecture/decisions/fe.md#festatetalk-opens-last)).
 
-- `@/screens/ui/list`의 `useOpenAtLast(talk, last, topFirst)`를 씁니다. `talk`는 글을 읽은 뒤의 id이고 읽는 동안은 `null`입니다. `last`는 마지막 글, `topFirst`는 맨 위에 먼저 읽을 것이
-  있는지입니다. 글이 처음 놓일 때의 `topFirst`로 한 번만 정합니다. 그 뒤에 맨 위의 것이 없어지거나 새 글이 와도 스크롤하지 않습니다.
-- 글에는 `scroll-mt-*`로 자기 위 여백만 둡니다. 화면 위에 붙는 막대의 높이는 page의 `scroll-padding`이 비워 둡니다([회원 머리](#회원-머리)).
-- 지키는 검사: `e2e/inquiry-opening.spec.ts`(실제 이동, 다시 열기, 바뀌는 장면), `e2e/storybook/inquiry-thread.storybook.ts`(폭별 자리와 예외).
+- 틀은 `@/screens/ui/talk`의 `TalkFrame`입니다. 제목(`head`)은 위에, 쓰는 칸(`foot`)은 아래에 고정되고 그 사이의 대화 칸만 움직입니다. 낮은 창과 큰 글자에서는 화면째 움직입니다.
+- 자리는 `useTalkPlace({ talk, talkRef, lastRef, topFirst })`가 정합니다. `talk`는 글을 읽은 뒤의 id이고 읽는 동안은 `null`입니다. `lastRef`는 마지막 글, `topFirst`는 맨 위에 먼저 읽을 것이
+  있는지입니다. 처음 자리는 글이 처음 놓일 때의 `topFirst`로 한 번만 정합니다. 그 뒤에 맨 위의 것이 없어져도 스크롤하지 않습니다.
+- 열어 둔 사이 온 글은, 끝(48px 안)을 보고 있으면 따라 보이고 위를 읽고 있으면 옮기지 않습니다. 위를 읽는 회원에게 새 글을 알리는 단추는 화면이 `over`에 둡니다. 대화 칸보다 긴 글은 첫 줄부터 보입니다.
+- 휴대전화의 자판은 화면 위를 덮고 보이는 높이만 줄입니다. 글을 쓰는 동안 틀은 보이는 높이에 맞춰 서서 제목, 마지막 글, 쓰는 칸이 함께 보입니다(`ui/frame/useKeyboardRoom.ts`). 그 높이가
+  34rem보다 낮으면 상단 막대와 위 경로가 자리를 내줍니다. 그때 함께 빠질 것은 화면이 `group-data-low/page:hidden`으로 정합니다. 자판은 browser test에 없어 보이는 창의 값을 바꿔 흉내 냅니다.
+  이 동작을 고치면 iOS 시뮬레이터의 Safari로도 봅니다.
+- 글에는 `scroll-mt-*`로 자기 위 여백만 둡니다. 화면째 움직일 때 위에 붙는 막대의 높이는 page의 `scroll-padding`이 비워 둡니다([회원 머리](#회원-머리)).
+- 지키는 검사: `e2e/inquiry-opening.spec.ts`(실제 이동, 다시 열기, 바뀌는 장면), `e2e/storybook/inquiry-thread.storybook.ts`(폭별 자리와 예외),
+  `e2e/storybook/list-detail.storybook.ts`(고정한 틀, 새 글을 따라가는 때).
 
 ## 연결이 느리거나 끊길 때
 

@@ -1,17 +1,18 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { use, useCallback, useEffect, useState } from 'react';
 import type { AccountRefusal } from '@/auth/api';
 import { useNotificationSignals } from '@/hooks/useNotificationSignals';
-import { useWideWindow } from '@/hooks/useWideWindow';
 import { inquiryNews, type InquiryAnnouncement } from '@/screens/support';
 import { seenInquiry } from '@/hooks/seenTargets';
 import { supportApi } from '../api/supportApi';
-import { inquiriesKeep, inquiryKeep } from '../keptReads';
+import { InquiryList } from '../inquiryList';
+import { inquiryKeep } from '../keptReads';
 import { useOpenRead } from './useOpenRead';
 
-// One inquiry and, on a wide window, the member's inquiries beside it, kept as the service has them while the page is
-// open: read again when a notification names the inquiry and when some may have been missed (useNotificationSignals).
+// One inquiry, kept as the service has it while the page is open: read again when a notification names it and when some may
+// have been missed (useNotificationSignals). The list around it (InquiriesPageClient) hears what was read last, for the row
+// of this inquiry, and reads itself again after a follow-up.
 export function useOpenInquiry(
   id: string,
   {
@@ -20,7 +21,7 @@ export function useOpenInquiry(
     onRefused,
   }: { signedIn: boolean; restricted: boolean; onRefused: (refusal: AccountRefusal) => boolean },
 ) {
-  const beside = useWideWindow() && !restricted;
+  const list = use(InquiryList);
   const [announcement, setAnnouncement] = useState<InquiryAnnouncement>();
   const read = useCallback((signal: AbortSignal) => supportApi.inquiry(id, signal), [id]);
   const inquiry = useOpenRead(read, {
@@ -37,22 +38,20 @@ export function useOpenInquiry(
       }));
     },
   });
-  const list = useOpenRead(supportApi.inquiries, {
-    keep: inquiriesKeep,
-    when: signedIn && beside,
-  });
 
-  function refreshList() {
-    if (beside) void list.refresh();
-  }
   /** After a follow-up: no notification tells a suspended or banned member of an answer that came before it. */
   function refreshAfterReply() {
     if (restricted) void inquiry.refresh();
-    refreshList();
+    list.refresh();
   }
   const { state, unchecked } = inquiry;
+  const ticket = state.status === 'ready' && !unchecked ? state.value.ticket : null;
+  const { show } = list;
+  useEffect(() => {
+    if (ticket) show(ticket);
+  }, [ticket, show]);
   const seen = state.status === 'ready' && !unchecked ? seenInquiry(state.value) : null;
-  const unreadCount = useNotificationSignals(
+  useNotificationSignals(
     { signedIn, restricted, seen },
     {
       onArrival: (arrived) => {
@@ -60,20 +59,10 @@ export function useOpenInquiry(
         const target = 'target' in arrived ? arrived.target : null;
         if (target && target.type !== 'SUPPORT_TICKET') return;
         if (!target || target.id === id) void inquiry.refresh();
-        refreshList();
       },
-      onStale: () => {
-        void inquiry.refresh();
-        refreshList();
-      },
+      onStale: () => void inquiry.refresh(),
     },
   );
 
-  return {
-    inquiry,
-    list: beside ? list.state : undefined,
-    refreshAfterReply,
-    unreadCount,
-    announcement,
-  };
+  return { inquiry, refreshAfterReply, announcement };
 }

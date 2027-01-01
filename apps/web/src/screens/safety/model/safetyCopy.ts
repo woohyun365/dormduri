@@ -16,6 +16,8 @@ import type { MeasureClosure } from './safetyRows';
 // 차단): both lists drop each other, match requests stop, the other side is not told, unblocking is always possible.
 export const recordsCopy = {
   title: '신고·제재 기록',
+  /** Beside the list while none of it is open. */
+  unchosen: '선택한 기록이 없어요',
   /** For a screen reader. */
   description: '조치에 동의하지 않으면 이의를 신청할 수 있습니다.',
   activeMeasures: '진행 중인 조치',

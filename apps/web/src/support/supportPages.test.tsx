@@ -657,6 +657,13 @@ describe("a restricted member's inquiries", () => {
     expect(screen.queryByRole('link', { name: /알림/ })).toBeNull();
   };
 
+  /** One inquiry in the page of the member's inquiries, which has the bar, as its route's layout puts it. */
+  const inquiryInPage = (justSent: boolean) => (
+    <InquiriesPageClient key="one" openId="t1">
+      <InquiryDetailPageClient id="t1" justSent={justSent} />
+    </InquiriesPageClient>
+  );
+
   it('opens the help center with no way to write from it, and reads no inquiry for it', async () => {
     const calls = stubBff({ [FAQ]: [faqs] });
     render(<SupportHomePageClient mayBeSignedIn />);
@@ -674,7 +681,7 @@ describe("a restricted member's inquiries", () => {
     ['a question', <SupportHomePageClient key="faq" openId="f1" mayBeSignedIn />],
     ['the inquiries', <InquiriesPageClient key="list" />],
     ['the form', <NewInquiryPageClient key="form" query={{ category: 'PRIVACY_REQUEST' }} />],
-    ['one inquiry', <InquiryDetailPageClient key="one" id="t1" justSent={false} />],
+    ['one inquiry', inquiryInPage(false)],
   ])('does not follow the notifications on %s', async (_name, shown) => {
     const load = vi.fn(() => new Promise<never>(() => undefined));
     const follow = () => <NotificationFeedContext value={load}>{shown}</NotificationFeedContext>;
@@ -698,7 +705,7 @@ describe("a restricted member's inquiries", () => {
     ['a question', <SupportHomePageClient key="faq" openId="f1" mayBeSignedIn />],
     ['the inquiries', <InquiriesPageClient key="list" />],
     ['the form', <NewInquiryPageClient key="form" query={{ category: 'PRIVACY_REQUEST' }} />],
-    ['one inquiry', <InquiryDetailPageClient key="one" id="t1" justSent={false} />],
+    ['one inquiry', inquiryInPage(false)],
   ])('stands in the restricted frame before the check answers on %s', async (_name, shown) => {
     checking(suspended);
     stubBff({ [FAQ]: [faqs] });
@@ -859,7 +866,7 @@ describe("a restricted member's inquiries", () => {
 
   it('shows a restricted member one inquiry with the answers, and does not say again that it was sent', async () => {
     stubBff({ [DETAIL]: [detail()] });
-    render(<InquiryDetailPageClient id="t1" justSent />);
+    render(inquiryInPage(true));
     expect(await screen.findByText('처음 글')).toBeVisible();
     expectRestrictedFrame();
     // The notice came when it was sent; the address read again says nothing of it.

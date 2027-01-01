@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inquiryDetailCopy } from '@/screens/support/model/supportCopy';
 
 // The service's bar stays at the top while the page scrolls under it (fe.ds.member-bar, Owner 2026-12-30), and nothing the
 // page is moved to stands under it.
@@ -87,7 +88,9 @@ test('with larger text, a link of the bar does not move the page either', async 
   const browser = await page.context().newCDPSession(page);
   await browser.send('Page.enable');
   await browser.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
-  await open(page, PAGES[0]!, 390, 844);
+  // A page that scrolls as a whole in a window this high: an inquiry holds its frame there.
+  await open(page, 'notifications-page-inbox--list', 390, 844);
+  await page.addStyleTag({ content: LONG });
   await scrollTo(page, 600);
   expect(await barTop(page)).toBe(0);
   for (const link of await page.locator('#storybook-root header a').all()) {
@@ -169,11 +172,14 @@ test('the way back goes away also when the phone is turned before it is pressed'
   page,
 }) => {
   await open(page, 'support-page-inquirydetail--answered-while-open', 390, 844);
-  // An answer lower than the room kept for the bar, left above the screen.
+  // An answer lower than the room kept for the bar, left above what shows of the talk, which scrolls in its frame.
   await page.addStyleTag({
-    content: 'main { padding-bottom: 200vh } main li:last-child { height: 90px; overflow: hidden }',
+    content:
+      'main [role=region] > div { padding-bottom: 200vh } main li:last-child { height: 90px; overflow: hidden }',
   });
-  await scrollTo(page, 100_000);
+  await page
+    .getByRole('region', { name: inquiryDetailCopy.talk })
+    .evaluate((talk) => talk.scrollTo({ top: 100_000, behavior: 'instant' }));
   await page.getByRole('button', { name: '답변이 옴', exact: true }).click();
   const way = page.getByRole('button', { name: '새 답변 보기' });
   await expect(way).toBeVisible();

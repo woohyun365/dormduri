@@ -24,7 +24,6 @@ const importsOf = (file: string) =>
   [...source(file).matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)].map(([, specifier]) => specifier ?? '');
 
 const controllers: Readonly<Record<string, string>> = {
-  'app/account/records/page.tsx': 'RecordsPageClient',
   'app/account/records/reports/[id]/page.tsx': 'ReportDetailPageClient',
   'app/account/records/measures/[id]/page.tsx': 'MeasureDetailPageClient',
   'app/account/blocks/page.tsx': 'BlocksPageClient',
@@ -33,6 +32,13 @@ const controllers: Readonly<Record<string, string>> = {
 };
 
 describe('the safety routes', () => {
+  // The list stays while the member goes from one record to another, so its controller stands in the layout.
+  it('draw the gated controller of the records in their layout', () => {
+    expect(source('app/account/records/layout.tsx')).toContain("from '@/safety/RecordsLayout'");
+    expect(source('safety/RecordsLayout.tsx')).toContain("from './RecordsPageClient'");
+    expect(source('safety/RecordsPageClient.tsx')).toContain('<GatedPage');
+  });
+
   it('draw a gated controller under the service notices', () => {
     for (const [file, controller] of Object.entries(controllers)) {
       expect([file, source(file)]).toEqual([

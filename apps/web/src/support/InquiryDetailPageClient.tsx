@@ -15,7 +15,6 @@ import {
   InquiryDetailScreen,
   mapInquiryRefusal,
   toInquiryDetail,
-  toInquiryRows,
   type InquiryFocusTarget,
   type MailChange,
   type ReplySubmit,
@@ -24,7 +23,7 @@ import {
 import { useAppealedRecord } from '@/safety/hooks/useAppealedRecord';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { readAs, readRecordAs } from '@/hooks/usePageRead';
+import { readRecordAs } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import { GatedPage } from '@/components/GatedPage';
 import { supportApi } from './api/supportApi';
@@ -66,7 +65,8 @@ function withdrawalWay(
 // withdrawal request leads to the withdrawal instead (`withdrawalWay`), and an open one can be taken back until the
 // operators run it (`useWithdrawalCancel`), whether or not the restriction is over. A not-found one
 // (deleted, or another member's) reads as missing. An appeal's record is read beside it. While the page is open the
-// operators' answers and the inquiry's state appear in their place (useOpenInquiry).
+// operators' answers and the inquiry's state appear in their place (useOpenInquiry). The page around it, with the list, is
+// InquiriesPageClient's.
 export default function InquiryDetailPageClient({
   id,
   justSent,
@@ -80,7 +80,7 @@ export default function InquiryDetailPageClient({
   const page = useSignedInPage(session, { path });
   const restricted = useRestrictedBar(session);
   const sendAway = useSendAway(path);
-  const { inquiry, list, refreshAfterReply, unreadCount, announcement } = useOpenInquiry(id, {
+  const { inquiry, refreshAfterReply, announcement } = useOpenInquiry(id, {
     signedIn: page.signedIn,
     restricted: restricted !== undefined,
     onRefused: sendAway,
@@ -164,18 +164,7 @@ export default function InquiryDetailPageClient({
       <InquiryDetailScreen
         inquiry={readRecordAs(state, (detail) => toInquiryDetail(detail, new Date()))}
         appealed={appealed}
-        list={
-          list &&
-          readAs(list, ({ items, pageInfo }) => ({
-            rows: toInquiryRows(
-              items.map((item) => (item.id === ticket?.id ? ticket : item)),
-              new Date(),
-            ),
-            hasMore: pageInfo.nextCursor !== null,
-          }))
-        }
-        unreadCount={unreadCount}
-        restricted={restricted}
+        restricted={restricted !== undefined}
         justSent={justSent}
         reply={limit.over ? 'idle' : reply}
         replyLimit={limit.limit}
