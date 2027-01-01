@@ -126,7 +126,7 @@ export function InquiriesScreen({
           <PickedAction
             picking={picks}
             unit="건"
-            className="mt-auto max-md:mt-6 md:pt-3.5 md:pb-1"
+            className="mt-auto max-md:mt-6 md:pt-3.5 md:pb-1 panes:pb-0"
           />
           <TitleFocus request={picks.removals || null} />
         </>

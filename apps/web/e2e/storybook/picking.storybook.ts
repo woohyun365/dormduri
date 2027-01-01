@@ -29,7 +29,8 @@ for (const { width, height } of [
   }) => {
     await openStory(page, MANY, width, height);
     const remove = removeTwo(page);
-    await expect(remove).toBeInViewport({ ratio: 1 });
+    // The list ends on a part of a pixel in WebKit.
+    await expect(remove).toBeInViewport({ ratio: 0.99 });
     const held = await boxOf(remove);
     const boxes = page.getByRole('checkbox');
     const count = await boxes.count();
@@ -47,6 +48,25 @@ for (const { width, height } of [
     // Before the end of the list, where the button comes to rest under the last row.
     await boxes.first().focus();
     await expect.poll(() => boxOf(remove)).toEqual(held);
+  });
+}
+
+for (const width of [1024, 1440]) {
+  test(`the button that deletes ends where the pane beside the list does at ${width}px`, async ({
+    page,
+  }) => {
+    for (const id of [MANY, 'support-page-inquiries--picking-some']) {
+      await openStory(page, id, width, 768);
+      const pane = page.getByText(inquiriesCopy.unchosen).locator('..');
+      await expect(pane).toBeVisible();
+      const bottomOf = async (locator: Locator) => {
+        const box = await boxOf(locator);
+        return box.y + box.height;
+      };
+      await expect
+        .poll(async () => Math.abs((await bottomOf(removeTwo(page))) - (await bottomOf(pane))))
+        .toBeLessThanOrEqual(1);
+    }
   });
 }
 

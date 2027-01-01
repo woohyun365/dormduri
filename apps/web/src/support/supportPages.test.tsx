@@ -345,6 +345,21 @@ describe("the member's inquiries", () => {
       expect(mockReplace).not.toHaveBeenCalled();
     });
 
+    it('takes them away also when the list cannot be read again', async () => {
+      stubBff({
+        [LIST]: [page(['t1']), offline],
+        [CLOSED]: [closed('t2', 't3'), offline],
+        [HIDE]: [ok({ hiddenCount: 1 })],
+      });
+      await start();
+      fireEvent.click(box(/문의 t2/));
+      fireEvent.click(button('1건 지우기'));
+      await confirm();
+      await expectDone('1건을 지웠어요');
+      expect(screen.queryByText(/문의 t2/)).toBeNull();
+      expect(screen.getByRole('link', { name: /문의 t3/ })).toBeVisible();
+    });
+
     it.each([
       ['does not reach the service', offline],
       ['is refused', refused(409, 'SUPPORT_TICKET_NOT_CLOSED')],

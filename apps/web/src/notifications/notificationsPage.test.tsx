@@ -177,6 +177,28 @@ describe('the notification inbox', () => {
       expect(rowNames()).toEqual(['a']);
     });
 
+    it('takes them from both tabs also when the lists cannot be read again', async () => {
+      stubBff({
+        [LIST]: [page([replied('b', 2), replied('a', 1)])],
+        [UNREAD]: [page([replied('b', 2), replied('a', 1)])],
+        [HIDE]: [ok({ hiddenCount: 1 })],
+        [REREAD]: [offline],
+        [UNREAD_AGAIN]: [offline, offline, offline],
+      });
+      await draw();
+      fireEvent.click(screen.getByRole('tab', { name: /안 읽음/ }));
+      await waitFor(() => expect(rowNames()).toEqual(['b', 'a']));
+      fireEvent.click(screen.getByRole('tab', { name: '전체' }));
+      fireEvent.click(button('지우기'));
+      fireEvent.click(box(/질문 b/));
+      fireEvent.click(button('1개 지우기'));
+      await confirm();
+      await expectDone('1개를 지웠어요');
+      expect(rowNames()).toEqual(['a']);
+      fireEvent.click(screen.getByRole('tab', { name: /안 읽음/ }));
+      expect(rowNames()).toEqual(['a']);
+    });
+
     it('ends the picking when the other tab is opened, and picks from that one', async () => {
       stubBff({
         [LIST]: [page([replied('b', 2, at(4)), replied('a', 1)])],

@@ -685,6 +685,33 @@ describe('the list beside an inquiry left open', () => {
     expect(reads(calls)).toBe(2);
   });
 
+  it('keeps the talk and what is being written while a closed one is deleted beside it', async () => {
+    const calls = stubBff({
+      [LIST]: [page(ticket('OPEN')), page(ticket('OPEN'))],
+      [CLOSED_LIST]: [page(ticket('CLOSED', 't2')), page()],
+      [DETAIL]: [inquiry('OPEN')],
+      'POST /api/support/tickets/hide': [ok({ hiddenCount: 1 })],
+    });
+    await openBeside();
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    write('쓰던 글');
+    const writing = box();
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    press('지우기');
+    fireEvent.click(screen.getByRole('checkbox', { name: /문의 t2/ }));
+    press('1건 지우기');
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '지우기' }),
+    );
+    await waitFor(() => expect(screen.queryByText('문의 t2')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(box()).toBe(writing);
+    expect(writing).toHaveValue('쓰던 글');
+    expect(screen.getByText('처음 글')).toBeVisible();
+    expect(reads(calls)).toBe(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
   it("shows this inquiry's state when the list itself could not be read again", async () => {
     stubBff({
       [LIST]: [page(ticket('OPEN')), offline],
