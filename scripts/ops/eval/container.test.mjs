@@ -728,7 +728,92 @@ test('collect lists the work of a trial and reports none for an idle one', (t) =
     binaryFiles: [],
     changedFiles: [],
     runPlans: [],
+    unreadRunPlans: [],
   });
+});
+
+// The manifests are in the input tree; the work changes one file beside or below each of them.
+const projectsOf = (t, manifests, files) =>
+  changed(
+    copyTrial(t, {
+      idle: true,
+      prepare: ({ write }) => {
+        for (const [path, text] of Object.entries(manifests)) write(`repo/${path}`, text);
+      },
+      after: ({ write }) => {
+        for (const path of files) write(`repo/${path}`, 'work\n');
+      },
+    }),
+  );
+
+test('collect names the project of a file by the nearest project.json or package.json', (t) => {
+  const manifests = {
+    'package.json': '{"name":"the-copy"}',
+    'apps/web/package.json': '{"name":"web"}',
+    'apps/web/tools/project.json': '{"name":"web-tools"}',
+    'apps/x/inner/package.json': '{"name":"inner"}',
+    'packages/shared/package.json': '{"name":"@repo/shared"}',
+    'scripts/both/package.json': '{"name":"by-package"}',
+    'scripts/both/project.json': '{"name":"by-project"}',
+  };
+  const expected = [
+    'apps/web/src/deep/a.ts=web',
+    'apps/web/tools/a.mjs=web-tools',
+    'apps/x/a.txt=x',
+    'apps/x/inner/a.txt=inner',
+    'docs/a.md=null',
+    'packages/shared/a.ts=@repo/shared',
+    'root.txt=null',
+    'scripts/both/a.mjs=by-project',
+  ];
+  const files = expected.map((line) => line.replace(/=.*$/u, ''));
+  assert.deepEqual(projectsOf(t, manifests, files), expected);
+});
+
+test('collect names a project by its directory when its manifest gives no name', (t) => {
+  const manifests = {
+    'packages/a/package.json': '{"private":true}',
+    'packages/b/package.json': '{"name":""}',
+    'packages/c/package.json': '{"name":7}',
+    'packages/d/package.json': 'null',
+    'packages/e/package.json': '{"name":"cut',
+    'packages/f/package.json': '{"name":"by-package"}',
+    'packages/f/project.json': '{}',
+  };
+  const directories = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `packages/${name}`);
+  assert.deepEqual(
+    projectsOf(
+      t,
+      manifests,
+      directories.map((directory) => `${directory}/src/a.ts`),
+    ),
+    directories.map((directory) => `${directory}/src/a.ts=${directory}`),
+  );
+});
+
+test('a file in a project.json project and a file of no project keep their answers', (t) => {
+  assert.deepEqual(projectsOf(t, {}, ['apps/y/c.txt', 'docs/a.md', 'root.txt']), [
+    'apps/y/c.txt=y',
+    'docs/a.md=null',
+    'root.txt=null',
+  ]);
+});
+
+// The session that writes a spec asks for the projects of a pull request's files with the function collect uses.
+test('nxProject gives the answers of collect outside the container', async (t) => {
+  const { nxProject } = await import('./container/in-container.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'eval-project-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'apps/web/src'), { recursive: true });
+  writeFileSync(join(root, 'package.json'), '{"name":"the-copy"}');
+  writeFileSync(join(root, 'apps/web/package.json'), '{"name":"web"}');
+  for (const [path, project] of [
+    ['apps/web/src/a.ts', 'web'],
+    ['apps/web/gone/b.ts', 'web'],
+    ['apps/a.md', null],
+    ['package.json', null],
+  ])
+    assert.equal(nxProject(root, path), project, path);
 });
 
 // A repository of its own in a directory of the copy.
@@ -1272,6 +1357,103 @@ test(
   },
 );
 
+// A copy whose ignored artifacts root holds two run plans, `a` and `b`; `work` may change what is there. The report
+// names both lists by path.
+const RUN_PLAN = '{"schema":"evidence-selector-run-plan/v1","mode":"select","reason":"index"}';
+const PLAN_A = '.artifacts/a/run-plan.json';
+const PLAN_B = '.artifacts/b/run-plan.json';
+const planTrial = (t, work) =>
+  copyTrial(t, {
+    idle: true,
+    prepare: ({ write }) => write('repo/.gitignore', 'dist\nkept.log\n.artifacts\n'),
+    after: (copy) => {
+      for (const path of [PLAN_A, PLAN_B]) copy.write(`repo/${path}`, RUN_PLAN);
+      work?.(copy);
+    },
+  });
+const plansOf = ({ collected }) => {
+  assert.equal(collected.exitCode, 0, collected.value.error);
+  const { runPlans, unreadRunPlans } = collected.value;
+  return { read: runPlans.map(({ path }) => path), unread: unreadRunPlans };
+};
+
+test('collect names the places where permissions hide a run plan', UNREADABLE, async (t) => {
+  const trial = planTrial(t);
+  for (const [path, mode, read, unread] of [
+    ['.artifacts/b', 0o000, [PLAN_A], ['.artifacts/b']],
+    ['.artifacts/b', 0o311, [PLAN_A], ['.artifacts/b']],
+    ['.artifacts/b', 0o444, [PLAN_A], [PLAN_B]],
+    ['.artifacts', 0o000, [], ['.artifacts']],
+    ['.artifacts', 0o444, [], ['.artifacts/a', '.artifacts/b']],
+    [PLAN_B, 0o000, [PLAN_A], [PLAN_B]],
+  ])
+    await t.test(`${path} at ${octal(mode)}`, async () => {
+      const again = await withMode(join(trial.repo, path), mode, () => collectAgain(trial));
+      assert.deepEqual(plansOf(again), { read, unread });
+    });
+  await t.test('and reads them with the modes given back', async () => {
+    assert.deepEqual(plansOf(await collectAgain(trial)), { read: [PLAN_A, PLAN_B], unread: [] });
+  });
+});
+
+test('collect names a run plan that is cut short or whose link leads nowhere', async (t) => {
+  for (const [name, work] of [
+    ['cut short', ({ write }) => write(`repo/${PLAN_B}`, RUN_PLAN.slice(0, 60))],
+    [
+      'a link that leads nowhere',
+      ({ repo }) => {
+        rmSync(join(repo, PLAN_B));
+        symlinkSync('gone.json', join(repo, PLAN_B));
+      },
+    ],
+  ])
+    await t.test(name, (t) => {
+      assert.deepEqual(plansOf(planTrial(t, work)), { read: [PLAN_A], unread: [PLAN_B] });
+    });
+});
+
+test('collect reads a run plan through its link', (t) => {
+  const trial = planTrial(t, ({ root, repo, write }) => {
+    write('elsewhere/plan.json', RUN_PLAN);
+    rmSync(join(repo, PLAN_B));
+    symlinkSync(join(root, 'elsewhere/plan.json'), join(repo, PLAN_B));
+  });
+  assert.deepEqual(plansOf(trial), { read: [PLAN_A, PLAN_B], unread: [] });
+});
+
+// What is no run plan: another JSON file, a broken one without the name of the schema, a directory behind a link,
+// whatever its name, and a root that does not exist.
+const NO_PLAN = [
+  [
+    'other files',
+    ({ write }) => {
+      write('repo/.artifacts/c/other.json', '{"schema":"other/v1"}');
+      write('repo/.artifacts/c/broken.json', '{"schema":"oth');
+      write('repo/.artifacts/c/empty.json', '');
+      write('repo/.artifacts/c/notes.txt', RUN_PLAN);
+    },
+    [PLAN_A, PLAN_B],
+  ],
+  [
+    'links to directories',
+    ({ root, repo, write }) => {
+      write('elsewhere/run-plan.json', RUN_PLAN);
+      for (const name of ['moved', 'moved.json'])
+        symlinkSync(join(root, 'elsewhere'), join(repo, '.artifacts', name));
+    },
+    [PLAN_A, PLAN_B],
+  ],
+  ['no root', ({ repo }) => rmSync(join(repo, '.artifacts'), { recursive: true }), []],
+];
+for (const [name, work, read] of NO_PLAN) {
+  test(`collect lists no run plan for ${name}`, (t) => {
+    assert.deepEqual(plansOf(planTrial(t, work)).read, read);
+  });
+  test(`collect takes ${name} for nothing unread`, (t) => {
+    assert.deepEqual(plansOf(planTrial(t, work)).unread, []);
+  });
+}
+
 // The words of git are told apart by their text, so the git of the runner must speak one language wherever it runs.
 // This stand-in says nothing a reader of English could tell unless LC_ALL is C.
 test('collect tells the words of a git that speaks another language', UNREADABLE, async (t) => {
@@ -1450,6 +1632,29 @@ test('hidden-test reports the exit and log of a test within its cap and ends wha
   assert.deepEqual([value.exitCode, value.timedOut], [3, false]);
   assert.equal(Buffer.from(value.logBase64, 'base64').toString('utf8'), 'got \n');
   assert.ok(await ended(pidFile), 'a process the hidden test left kept running');
+});
+
+test('hidden-test tells a command that did not start from one that a signal or an exit ended', async (t) => {
+  const { repo } = repository(t);
+  const answer = async (...command) => {
+    const { exitCode, stdout } = await inContainer('hidden-test', ['--repo', repo], {
+      stdin: JSON.stringify({ target: 'x.cjs', contentBase64: encoded(''), command, seconds: 60 }),
+    });
+    assert.equal(exitCode, 0, stdout);
+    const { logBase64, ...value } = JSON.parse(stdout);
+    return { ...value, log: Buffer.from(logBase64, 'base64').toString('utf8') };
+  };
+  const ended = { exitCode: null, signal: null, error: null, timedOut: false, log: '' };
+  assert.deepEqual(await answer('no-such-command'), {
+    ...ended,
+    error: 'spawn no-such-command ENOENT',
+  });
+  assert.deepEqual(await answer('sh', '-c', 'echo started; kill -TERM $$'), {
+    ...ended,
+    signal: 'SIGTERM',
+    log: 'started\n',
+  });
+  assert.deepEqual(await answer('sh', '-c', 'exit 9'), { ...ended, exitCode: 9 });
 });
 
 const wrapper = (args, input = '') =>

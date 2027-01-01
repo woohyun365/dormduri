@@ -59,64 +59,90 @@
         }
       ]
     },
-    "binaryFiles": {
-      "description": "Binary files of the produced diff, whose bodies stay out of diff.patch; sha256 and size are null for a removed file.",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "sha256": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "size": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
+    "collectError": {
+      "description": "Why the changed files could not be collected, whatever the status; null when they were and when the trial ended before or in the middle of it.",
+      "anyOf": [
+        {
+          "type": "string"
         },
-        "required": ["path", "sha256", "size"],
-        "additionalProperties": false
-      }
+        {
+          "type": "null"
+        }
+      ]
     },
-    "scopeViolations": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "project": {
-            "anyOf": [
-              {
+    "binaryFiles": {
+      "description": "Binary files of the produced diff, whose bodies stay out of diff.patch; sha256 and size are null for a removed file. Null when the changed files were not collected.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
                 "type": "string"
               },
-              {
-                "type": "null"
+              "sha256": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "size": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
-            ]
+            },
+            "required": ["path", "sha256", "size"],
+            "additionalProperties": false
           }
         },
-        "required": ["path", "project"],
-        "additionalProperties": false
-      }
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scopeViolations": {
+      "description": "Changed files whose project is not in scopeProjects; null when the changed files were not collected or the spec has no scopeProjects.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "project": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["path", "project"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "questions": {
       "type": "integer",
@@ -145,37 +171,59 @@
           "type": "object",
           "properties": {
             "runPlans": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "mode": {
-                    "anyOf": [
-                      {
+              "description": "The run plans below the artifacts root of the copy; null when the changed files were not collected.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
                         "type": "string"
                       },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "reason": {
-                    "anyOf": [
-                      {
-                        "type": "string"
+                      "mode": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
-                      {
-                        "type": "null"
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
-                    ]
+                    },
+                    "required": ["path", "mode", "reason"],
+                    "additionalProperties": false
                   }
                 },
-                "required": ["path", "mode", "reason"],
-                "additionalProperties": false
-              }
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unreadRunPlans": {
+              "description": "The places below that root that could not be read, by path; null when the changed files were not collected.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "calls": {
               "type": "array",
@@ -199,7 +247,7 @@
               }
             }
           },
-          "required": ["runPlans", "calls"],
+          "required": ["runPlans", "unreadRunPlans", "calls"],
           "additionalProperties": false
         },
         {
@@ -214,6 +262,7 @@
     "reason",
     "detail",
     "hiddenTest",
+    "collectError",
     "binaryFiles",
     "scopeViolations",
     "questions",

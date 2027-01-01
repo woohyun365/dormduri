@@ -6,6 +6,8 @@ services:
     image: ${EVAL_IMAGE}
     pull_policy: never
     platform: linux/arm64
+    # PID 1 of the container reaps the processes whose parent ended; `sleep` would not.
+    init: true
     command: ['sleep', 'infinity']
     cpus: ${EVAL_CPUS}
     mem_limit: ${EVAL_MEM_LIMIT}

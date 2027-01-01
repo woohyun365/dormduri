@@ -90,6 +90,10 @@ export function maskText(text, { repoRoot = REPO_ROOT } = {}) {
   return { exitCode: run.status ?? -1, text: run.stdout ?? '' };
 }
 
+// Why a container command gave no answer to use: what it said, or how it ended.
+const failureOf = (name, { exitCode, value }) =>
+  value?.error || `${name} exit ${exitCode ?? 'none'}`;
+
 const spans = (text) => {
   const counts = {};
   for (const [, kind] of text.matchAll(/\[masked:([a-z0-9-]+)\]/gu))
@@ -97,6 +101,8 @@ const spans = (text) => {
   return counts;
 };
 
+// The result of a trial that nothing was observed of. A list is null until the files were collected: an empty one says
+// that there was nothing.
 function emptyResult(status, reason, detail, durationMs) {
   return {
     schemaVersion: 1,
@@ -104,8 +110,9 @@ function emptyResult(status, reason, detail, durationMs) {
     reason,
     detail,
     hiddenTest: null,
-    binaryFiles: [],
-    scopeViolations: [],
+    collectError: null,
+    binaryFiles: null,
+    scopeViolations: null,
     questions: 0,
     outOfTableQuestions: 0,
     deniedPermissionRequests: 0,
@@ -156,6 +163,7 @@ async function attemptInCompose(
     init: null,
     messages: [],
     collected: null,
+    collectError: null,
     hidden: null,
   };
   try {
@@ -292,12 +300,12 @@ async function attemptInCompose(
       CONSTANT_ENV,
     );
     if (collected.exitCode === 0 && collected.value) attempt.collected = collected.value;
-    else if (judged.status === 'success')
-      judged = {
-        status: 'failure',
-        reason: 'collect-error',
-        detail: collected.value?.error ?? null,
-      };
+    else {
+      // Kept apart from the judgment: a trial judged before has no lists either, and nothing else would say why.
+      attempt.collectError = failureOf('collect', collected);
+      if (judged.status === 'success')
+        judged = { status: 'failure', reason: 'collect-error', detail: attempt.collectError };
+    }
 
     if (judged.status === 'success' && verified.hiddenTest) {
       const hidden = await execJson(
@@ -312,14 +320,25 @@ async function attemptInCompose(
           seconds: HIDDEN_TEST_SECONDS,
         }),
       );
-      const exitCode = Number.isInteger(hidden.value?.exitCode) ? hidden.value.exitCode : null;
-      attempt.hidden = { exitCode, passed: exitCode === 0, log: hidden.value?.logBase64 ?? '' };
-      if (exitCode !== 0)
+      const { exitCode = null, signal = null, timedOut, logBase64 = '' } = hidden.value ?? {};
+      // A test that ran ended by its exit, by a signal or at the cap. One that did not run says nothing about the work, so
+      // it is no failure of the task.
+      const ran = hidden.exitCode === 0 && (Number.isInteger(exitCode) || signal || timedOut);
+      if (!ran)
         judged = {
-          status: 'failure',
-          reason: 'hidden-test',
-          detail: hidden.value?.timedOut === true ? 'time cap' : null,
+          status: 'invalid',
+          reason: 'hidden-test-error',
+          detail: failureOf('hidden-test', hidden),
         };
+      else {
+        attempt.hidden = { exitCode, passed: exitCode === 0, log: logBase64 };
+        if (exitCode !== 0)
+          judged = {
+            status: 'failure',
+            reason: 'hidden-test',
+            detail: timedOut ? 'time cap' : signal,
+          };
+      }
     }
     return { ...attempt, ...judged };
   } catch (error) {
@@ -539,18 +558,23 @@ async function runTrial(context, { specPath, imageDigest }) {
       hiddenTest: final.hidden
         ? { exitCode: final.hidden.exitCode, passed: final.hidden.passed }
         : null,
-      binaryFiles: final.collected?.binaryFiles ?? [],
+      collectError: final.collectError,
+      binaryFiles: final.collected?.binaryFiles ?? null,
       scopeViolations:
         scope.length && final.collected
           ? final.collected.changedFiles.filter((file) => !scope.includes(file.project))
-          : [],
+          : null,
       questions: final.questions,
       outOfTableQuestions: final.outOfTable,
       deniedPermissionRequests: final.denied,
       rateLimitRetries: attempts.length - 1,
       reviewRunner:
         spec.arm === 'workflow'
-          ? { runPlans: final.collected?.runPlans ?? [], calls: reviewRunCalls(final.messages) }
+          ? {
+              runPlans: final.collected?.runPlans ?? null,
+              unreadRunPlans: final.collected?.unreadRunPlans ?? null,
+              calls: reviewRunCalls(final.messages),
+            }
           : null,
     });
     writeJson(join(exportDir, 'usage.json'), 'usage', {

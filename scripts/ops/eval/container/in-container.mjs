@@ -12,9 +12,10 @@
 // copy's index stays as it was. collect records the copy again in that git directory and diffs the two trees, so the
 // produced diff holds only the executor's changes, whatever the executor did to the copy's .git. The diff is a text diff
 // whose binary files are listed by path, sha256 and size instead of carried. collect also lists the run plans under the
-// root the runner passes (the workspace layout's artifacts root, read on the host). hidden-test and executor run their command under a cap (see
-// runCapped); executor passes its stdin and stdout through and exits with the command's exit, or TIMEOUT_EXIT at the
-// cap. Node built-in modules only.
+// root the runner passes (the workspace layout's artifacts root, read on the host) and the places there it could not
+// read. hidden-test and executor run their command under a cap (see runCapped); hidden-test prints how the command ended
+// ({exitCode, signal, error, timedOut, logBase64}, `error` for one that did not start); executor passes its stdin and
+// stdout through and exits with the command's exit, or TIMEOUT_EXIT at the cap. Node built-in modules only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -24,6 +25,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -81,9 +83,9 @@ const run = (command, args, options) =>
   spawnSync(command, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...options });
 
 // Runs a command in a process group of its own under a cap of `seconds`: at the cap the group gets SIGTERM and, after
-// the grace, SIGKILL; once the command exits, what is left of its group gets SIGKILL. Resolves { status, timedOut,
-// stdout, stderr } (the output buffers are empty unless `stdio` pipes them); a command that cannot start has status
-// null.
+// the grace, SIGKILL; once the command exits, what is left of its group gets SIGKILL. Resolves { status, signal, error,
+// timedOut, stdout, stderr } (the output buffers are empty unless `stdio` pipes them). A command that cannot start has
+// the status null and the reason in `error`; one that a signal ended has the status null and that signal.
 export function runCapped(command, args, { seconds, cwd, env, stdio }) {
   return new Promise((resolvePromise) => {
     const child = spawn(command, args, { cwd, env, stdio, detached: true });
@@ -98,20 +100,22 @@ export function runCapped(command, args, { seconds, cwd, env, stdio }) {
       }
     };
     let timedOut = false;
-    let started = true;
+    let failure = null;
     const timer = setTimeout(() => {
       timedOut = true;
       signalGroup('SIGTERM');
       setTimeout(() => signalGroup('SIGKILL'), KILL_GRACE_SECONDS * 1000).unref();
     }, seconds * 1000);
-    child.on('error', () => {
-      started = false;
+    child.on('error', (error) => {
+      failure = error.message;
     });
     child.on('exit', () => signalGroup('SIGKILL'));
-    child.on('close', (status) => {
+    child.on('close', (status, signal) => {
       clearTimeout(timer);
       resolvePromise({
-        status: started ? status : null,
+        status: failure === null ? status : null,
+        signal,
+        error: failure,
         timedOut,
         stdout: Buffer.concat(output.stdout),
         stderr: Buffer.concat(output.stderr),
@@ -327,43 +331,60 @@ function applyInputs({ repo }, stdin) {
   return { exitCode: 0, value: { tree: recordTree(record), gitDir: record.gitDir } };
 }
 
-// The Nx project of a changed file: the name in the nearest project.json between the file and the copy root.
-function nxProject(repo, file) {
-  for (let directory = dirname(join(repo, file)); ; directory = dirname(directory)) {
-    const project = join(directory, 'project.json');
-    if (existsSync(project)) {
-      try {
-        return JSON.parse(readFileSync(project, 'utf8')).name ?? null;
-      } catch {
-        return null;
-      }
+// The Nx project of a file (a path relative to the copy root): the name in the project.json, or else the package.json,
+// of the nearest directory below the copy root that has one. A file with no such directory above it is in no project
+// (null). A directory whose manifest gives no name is named by its path, so that its files never read as files of no
+// project. Exported for the one who writes `scopeProjects` into a spec: the names must be the ones collect gives.
+export function nxProject(repo, file) {
+  for (const parts = file.split('/').slice(0, -1); parts.length; parts.pop()) {
+    const directory = parts.join('/');
+    const manifest = ['project.json', 'package.json']
+      .map((name) => join(repo, directory, name))
+      .find((path) => existsSync(path));
+    if (!manifest) continue;
+    try {
+      const { name } = JSON.parse(readFileSync(manifest, 'utf8'));
+      if (typeof name === 'string' && name) return name;
+    } catch {
+      // Named by its path below.
     }
-    if (directory === repo || relative(repo, directory).startsWith('..')) return null;
+    return directory;
   }
+  return null;
 }
 
+// The run plans below the root, and the places there that could not be read: a directory, a JSON file, or a broken JSON
+// file that holds the name of the run plan schema. A link to a file is read as that file; a link to a directory is not
+// followed. A root that does not exist holds no run plan.
 function runPlans(repo, root) {
   const plans = [];
+  const unread = [];
+  const place = (path) => relative(repo, path).split('\\').join('/');
   const walk = (directory) => {
     let entries;
     try {
       entries = readdirSync(directory, { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      if (directory !== root || error.code !== 'ENOENT') unread.push(place(directory));
       return;
     }
     for (const entry of entries) {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (entry.isFile() && entry.name.endsWith('.json')) {
+      else if ((entry.isFile() || entry.isSymbolicLink()) && entry.name.endsWith('.json')) {
+        let text = null;
         let value;
         try {
-          value = JSON.parse(readFileSync(path, 'utf8'));
+          if (!statSync(path).isFile()) continue;
+          text = readFileSync(path, 'utf8');
+          value = JSON.parse(text);
         } catch {
+          if (text === null || text.includes(RUN_PLAN_SCHEMA)) unread.push(place(path));
           continue;
         }
         if (value?.schema === RUN_PLAN_SCHEMA)
           plans.push({
-            path: relative(repo, path).split('\\').join('/'),
+            path: place(path),
             mode: typeof value.mode === 'string' ? value.mode : null,
             reason: typeof value.reason === 'string' ? value.reason : null,
           });
@@ -371,7 +392,10 @@ function runPlans(repo, root) {
     }
   };
   walk(root);
-  return plans.sort((a, b) => (a.path < b.path ? -1 : 1));
+  return {
+    runPlans: plans.sort((a, b) => (a.path < b.path ? -1 : 1)),
+    unreadRunPlans: unread.sort(),
+  };
 }
 
 // No external diff and no textconv, whatever attribute names one, and every repository in the copy, whatever its
@@ -427,7 +451,7 @@ function collect({ repo, tree, plans, 'git-dir': gitDir }) {
       diffBase64: diff.toString('base64'),
       binaryFiles: binaryFiles(record, diffFields),
       changedFiles: names.sort().map((path) => ({ path, project: nxProject(repo, path) })),
-      runPlans: runPlans(repo, planRoot),
+      ...runPlans(repo, planRoot),
     },
   };
 }
@@ -451,6 +475,8 @@ async function hiddenTest({ repo }, stdin, env) {
     exitCode: 0,
     value: {
       exitCode: result.timedOut ? null : result.status,
+      signal: result.signal,
+      error: result.error,
       timedOut: result.timedOut,
       logBase64: log.toString('base64'),
     },

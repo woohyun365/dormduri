@@ -75,7 +75,7 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 | prompt         | spec 지시문 파일 내용(stdin)                                                                                                                                                                                                     |
 | env            | key, `DATABASE_URL`(sidecar), `HOME=/eval-home`. 컨테이너 process는 image env에 이 셋을 더해 봅니다                                                                                                                              |
 | 복사·적용 파일 | spec `trialInputs`(kind `copy`는 `target`에 쓰고, `apply`는 `git apply`)를 model 호출 전에 사본에 넣습니다                                                                                                                       |
-| compose        | `compose.yml`: trial과 DB sidecar(dev compose와 같은 postgres pin, data는 tmpfs, port 없음), 출력 bind mount 하나(`/eval-out`), spec `cpus`·`mem_limit`, `linux/arm64`                                                           |
+| compose        | `compose.yml`: trial과 DB sidecar(dev compose와 같은 postgres pin, data는 tmpfs, port 없음), trial의 PID 1은 부모를 잃은 process를 거두는 init, 출력 bind mount 하나(`/eval-out`), spec `cpus`·`mem_limit`, `linux/arm64`        |
 | 질문 답        | `container/answer-server.mjs`(MCP permission prompt tool)가 질문을 `/eval-out/exchange/`에 쓰면 host runner가 답 고정표로 답합니다. 표에 없는 질문은 기본 답을 받고 따로 셉니다. 질문이 아닌 permission 요청은 거부합니다        |
 
 ## Trial 흐름과 판정
@@ -85,11 +85,11 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 하나이고 전역 정리 명령은 없습니다. `down -v`는 시도 중 오류가 나도 돌고, 실패하면 그 시도는 `invalid`(`cleanup-error`)이며
 재시도하지 않고 run을 멈춥니다(같은 이름의 compose project가 남아 있을 수 있음).
 
-| 상태      | 사유                                                                                                                                                                                                                                                     |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `transcript-shape`, `permission-mode-fallback`, `input-apply`, `backend-error`, `output-entry`, `cleanup-error` |
-| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`(상한을 넘긴 숨긴 test는 detail `time cap`), `executor-error`, `collect-error`                                                                           |
-| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                                                                   |
+| 상태      | 사유                                                                                                                                                                                                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `transcript-shape`, `permission-mode-fallback`, `input-apply`, `hidden-test-error`(숨긴 test를 돌리지 못함), `backend-error`, `output-entry`, `cleanup-error` |
+| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`(상한을 넘긴 숨긴 test는 detail `time cap`, signal로 끝난 것은 그 signal 이름), `executor-error`, `collect-error`                                                                                      |
+| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                                                                                                                 |
 
 - preflight(컨테이너 안): Node 판이 사본 `.node-version`, pnpm 판이 `packageManager`와 같고, key 변수가 비지 않았고, env에
   host DB(`host.docker.internal`·`localhost`·`127.0.0.1`의 5432) URL이 없으며 `DATABASE_URL`이 sidecar를 가리키고,
@@ -106,10 +106,18 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   바뀐 파일 목록을 냅니다. 사본과 HOME의 git 설정, attributes·exclude 파일, hook, index 표시, replace ref는 읽지 않으므로
   executor가 그것을 바꿔도 결과가 같습니다. 사본 파일인 `.gitignore`와 `.gitattributes`는 산출물의 일부라
   따릅니다. 바뀐 파일 목록은 이름 변경으로 짝짓지 않아 옮긴 파일은 옛 경로와 새 경로가 모두 들고, 바뀐 것이 없으면
-  빈 목록입니다. 수집 오류는 그때까지 `success`이던 trial만 `failure`(`collect-error`)로 바꾸고 detail에 까닭을
-  적습니다. 이미 다르게 판정된 trial(`cap`, `executor-error` 등)은 상태와 사유가 그대로이고 수집 오류가 결과에 적히지
-  않습니다. 수집하지 못한 trial의 빈 `scopeViolations`·`binaryFiles`·`runPlans`는 "없음"이 아니라 "모름"이고,
-  `diff.patch`가 없는 것으로 가립니다.
+  빈 목록입니다. 수집 오류는 그때까지 `success`이던 trial만 `failure`(`collect-error`)로 바꾸고, 이미 다르게 판정된
+  trial(`cap`, `executor-error` 등)은 상태와 사유가 그대로입니다. 까닭은 상태와 상관없이 `collectError`에 적고(명령이
+  오류 문장 없이 끝났으면 `collect exit <수>`), `collect-error`의 detail도 같은 값입니다. 수집하지 못한 trial의 목록은
+  `null`입니다(아래 "출력").
+- 바뀐 파일의 Nx project: 사본 root 아래에서 그 파일에 가장 가까운, `project.json`이나 `package.json`이 있는 디렉터리의
+  것입니다. 한 디렉터리에 둘 다 있으면 `project.json`을 봅니다. 이름을 읽지 못하면 디렉터리 경로를 이름으로 쓰고, 그런
+  디렉터리가 없는 파일(문서, 저장소 root의 파일)은 `null`입니다. spec의 `scopeProjects`는 고쳐도 되는 project의 이름이고,
+  `null`을 넣으면 project가 없는 파일을 고쳐도 된다는 뜻입니다. `container/in-container.mjs`가 export하는
+  `nxProject(<저장소 root>, <root 기준 파일 경로>)`로 구하면 판정과 같은 이름을 얻습니다.
+- 숨긴 test를 돌리지 못하면(없는 명령, 컨테이너 안 도구의 오류, 답 없이 끝남) 산출물을 판정하지 못한 것이라 `failure`가
+  아니라 `invalid`(`hidden-test-error`)이고 detail에 까닭을 적습니다. executor가 그 명령을 지웠을 때도 같습니다.
+  `hiddenTest`는 `null`이고 `hidden-test.log`는 내지 않습니다.
 - 사본 index(`.git/index`)는 `.gitignore`가 무시하지만 index에 든 파일(원래 추적되던 것, `git add -f`로 넣은 것)을 더할
   때만, 도구 git 디렉터리에 복사해 읽습니다. 항목은 빈 자리에만 더하고, 이미 담은 파일이나 디렉터리와 자리가 겹치는
   항목은 버려서 그 항목이 사본 파일의 변경을 가리지 않습니다. index가 없거나 깨졌으면 무엇을 더할지 알 수 없으므로
@@ -145,10 +153,15 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 
 - `manifest.json`: spec 전부, spec·기록 sha256, image digest와 label, 허용 도구 목록(init `tools`), 관측 model·권한 모드,
   executor 인자, env 이름(값 없음), compose project.
-- `result.json`: 상태·사유, 숨긴 test, 산출 binary 파일 목록(경로·sha256·크기, 지운 파일은 둘 다 null), scope 위반(scope
-  기준 밖 Nx project의 변경 파일), 질문 수·표 밖 질문 수·거부한
-  permission 요청 수, 429 재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본의 artifacts root 아래 run plan의
-  mode·사유, transcript의 `review-run` 호출 시간).
+- `result.json`: 상태·사유, 숨긴 test, 수집 오류(`collectError`), 산출 binary 파일 목록(경로·sha256·크기, 지운 파일은 둘 다
+  null), scope 위반(`scopeProjects`에 없는 project의 변경 파일), 질문 수·표 밖 질문 수·거부한 permission 요청 수, 429
+  재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본의 artifacts root 아래 run plan의 mode·사유 `runPlans`, 그 아래에서
+  읽지 못한 자리의 경로 `unreadRunPlans`, transcript의 `review-run` 호출 시간).
+- `result.json`의 빈 목록은 보고 나서 없었다는 뜻이고, `null`은 모른다는 뜻입니다. 수집하지 못했거나 수집까지 가지 않은
+  trial은 `binaryFiles`, `scopeViolations`, `runPlans`, `unreadRunPlans`가 모두 `null`입니다. `scopeProjects`가 빈 spec은
+  scope를 검사하지 않으므로 `scopeViolations`가 늘 `null`입니다. 그래서 무엇을 고쳤는지 모르는 trial은 `binaryFiles`가
+  `null`인 것으로 가립니다. `collectError`는 마지막 시도의 수집 명령이 실패했을 때만 문자열이라, 수집까지 가지 않은 trial과
+  수집이 backstop을 넘긴 trial(`backend-error`, 까닭은 detail)에서는 `null`입니다.
 - `usage.json`: 시도마다 결과 메시지의 usage·비용 field 원문.
 - `transcript.jsonl`(가린 뒤), `mount/exchange/`(질문·답·거부 교환 파일 가운데 일반 파일만, 가린 뒤), `diff.patch`(입력
   적용 뒤 상태 대비 산출. `--binary` 없는 text diff라 binary 파일은 `Binary files … differ` 한 줄이고 본문은 반출하지
@@ -180,12 +193,14 @@ encode 꼴은 본문에서 글자 escape의 머리(`\n`·`\r`·`\t`, `\x`, `\u00
 - 바뀐 파일 목록에 없는 것: 사본 index에서 뺀 무시 파일(`git add -f` 뒤 `git rm --cached`, 또는 `.git`을 지우고 새로 만든 뒤
   `git add -A`)은 처음부터 더하지 않은 것과 같아 목록에 없습니다. 입력 tree에 있던 무시 파일은 index에서 빼도 고친 것이
   보입니다. 자기 자신까지 무시하는 새 `.gitignore`(예: 한 줄 `*`)를 만들면 그 디렉터리의 새 파일과 그 `.gitignore`가 모두
-  목록에 없습니다. 추적되던 파일을 고친 것은 보입니다. 권한이 막혀 git이 보지 못한 것은 입력 tree에 이미 있던
-  submodule만 빼고 목록에서 빠뜨리지 않고 오류로 알립니다(아래 두 항목).
+  목록에 없습니다. 추적되던 파일을 고친 것은 보입니다. 권한이 막혀 git이 보지 못한 것은 대개 오류로 알리고, 오류가
+  아닌 자리는 아래 "권한이 막힌 자리"에 있습니다.
 - 다르게 보이는 것: sparse-checkout이 치운 파일은 지운 파일로 보입니다. 사본 안에 새로 만든 git 저장소는 commit이 있으면
-  디렉터리 이름 하나로 보이고, 없으면 수집 오류입니다. 안의 파일은 하나씩 나오지 않습니다. 사본의 `.gitmodules`가 그
-  저장소에 `ignore = all`을 적어도 이름은 보입니다. 안쪽 `.git`을 지우면 파일이 보이지만, 무시되는 디렉터리에
-  만들어 `git add -f`로 넣은 저장소는 지운 뒤에도 이름 하나로 보입니다.
+  디렉터리 이름 하나로 보이고, 없으면 수집 오류입니다. 안의 파일은 하나씩 나오지 않습니다. 다만 그 `.git` 디렉터리에
+  들어갈 수 없으면(권한 000·444·644) git이 저장소로 알아보지 못합니다. 그때는 commit이 있든 없든 오류 없이 안의 파일이
+  하나씩 보이고, 파일이 없으면 목록에 없습니다. 사본의 `.gitmodules`가 그 저장소에 `ignore = all`을 적어도 이름은
+  보입니다. 안쪽 `.git`을 지우면 파일이 보이지만, 무시되는 디렉터리에 만들어 `git add -f`로 넣은 저장소는 지운 뒤에도
+  이름 하나로 보입니다.
 - 입력 tree에 이미 있던 저장소(submodule)는 새 저장소와 다릅니다. 그 디렉터리의 권한이 막히면 git이 아무 말 없이 지나가,
   안에서 새로 한 commit이 목록에 없습니다. `ignore = all`이 적힌 submodule은 git 판에 따라 다릅니다. image의 git 2.47.3에서는
   보이고, `git add`가 그런 submodule을 건너뛰는 git 2.55.0에서는 목록에 없습니다.
@@ -193,16 +208,22 @@ encode 꼴은 본문에서 글자 escape의 머리(`\n`·`\r`·`\t`, `\x`, `\u00
   없어도 목록을 내지 않고 오류로 끝냅니다. 오류 문장에 그 디렉터리나 파일이 나옵니다. 입력 적용은
   `invalid`(`input-apply`)이고, 수집 오류는 위 "산출 수집"대로 `success`이던 trial만 `failure`(`collect-error`)가 됩니다.
   그 trial이 무엇을 고쳤는지는 알 수 없습니다. 도구가 권한을 되돌려 다시 읽으면 산출물을 고치게 되므로 그렇게 하지
-  않습니다. 막혀 있어도 오류가 아닌 디렉터리는 둘입니다. 입력 tree에 이미 있던 submodule(위 항목)과, git이 열지 않는
-  무시되는 디렉터리입니다. 무시되는 디렉터리도 그 안에 있는 index의 파일을 볼 수 없으면 오류입니다.
+  않습니다. 막혀 있어도 오류가 아닌 자리는 입력 tree에 이미 있던 submodule(위 항목), 새로 만든 저장소의 `.git`(위 항목),
+  읽을 수는 있고 들어갈 수는 없는(권한 444·644) 새 디렉터리 가운데 파일이 없는 것(목록에 없음), git이 열지 않는 무시되는
+  디렉터리입니다. 무시되는 디렉터리도 그 안에 있는 index의 파일을 볼 수 없으면 오류입니다.
 - git은 못 본 것이 있어도 한 줄 말만 하고 exit 0으로 이어 가므로, 도구는 git의 말을 `LC_ALL=C`로 고정하고 두 꼴만 오류로
   봅니다. `warning: could not open directory`로 시작하는 줄(열린 파일 수 초과처럼 권한이 아닌 까닭도 포함)과
   `: Permission denied`로 끝나는 줄입니다. git이 다른 까닭으로 파일을 보지 못하고 이 두 꼴이 아닌 말을 하면 알아보지
   못해 목록에서 빠질 수 있습니다.
-- run plan 목록은 git이 아니라 도구가 artifacts root를 직접 읽은 값입니다. 읽을 수 없는 디렉터리의 run plan은 오류 없이
-  빠집니다.
-- 바뀐 파일의 Nx project는 산출물 쪽 `project.json`의 이름으로 정합니다. executor가 그 이름을 바꾸면 scope 판정이
-  따라갑니다.
+- run plan 목록은 git이 아니라 도구가 artifacts root를 직접 읽은 값입니다. 읽지 못한 디렉터리와 JSON 파일(대상이 없는 link
+  포함), run plan schema 이름이 든 깨진 JSON은 `unreadRunPlans`에 경로를 적고 수집은 이어 갑니다. 파일을 가리키는 `.json`
+  link는 따라가 읽고, 디렉터리 link는 따라가지 않아 그 안의 run plan은 어느 목록에도 없습니다. schema 이름까지 잘린 run
+  plan은 다른 JSON과 구별하지 못해 빠집니다. artifacts root가 없으면 두 목록 모두 비었습니다.
+- 바뀐 파일의 Nx project 이름은 산출물 쪽 `project.json`이나 `package.json`에서 읽습니다. executor가 그 이름을 바꾸면 scope
+  판정이 따라가고, 그 파일을 JSON으로 읽을 수 없게 만들면 디렉터리 경로로, 지우면 위쪽 디렉터리의 project나 `null`로
+  보입니다.
+- 숨긴 test의 명령이 시작된 뒤 스스로 낸 오류(예: node가 모르는 option의 exit 9)는 test 실패와 구별하지 못해
+  `failure`(`hidden-test`)이고, 까닭은 `hidden-test.log`에만 남습니다.
 - transcript 모양 검사는 result·init 줄의 수·위치와 `session_id`만 봅니다. 컨테이너 안 process(평가 대상 CLI와 같은 사용자)가
   CLI를 result 줄 전에 멈추고 init의 `session_id`를 담은 result 줄 하나를 마지막 JSON 줄로 쓰면 모양 안이라 그 줄의 비용·
   subtype으로 판정합니다. result 줄이 있는 시도의 판정에는 wrapper exit를 쓰지 않습니다(exit는 `usage.json`에 남음). 숨긴
