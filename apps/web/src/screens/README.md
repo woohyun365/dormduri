@@ -203,9 +203,9 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 
 - `phone-fit`: rem으로 센 여백·아이콘·누를 자리와 창의 모서리는 320px 휴대폰에서 갖는 화면 폭의 몫까지만 커지고, 가장 큰 글 둘(`text-title-1`, `text-display-3`)은 일곱 글자 낱말이 한 줄에 드는 크기까지만
   커집니다. 보통 글자 크기에서는 아무것도 바꾸지 않습니다. 그보다 작은 글은 그대로 두 배가 됩니다.
-- 나란한 것이 좁아지면: 부모에 `@container`를 두고 `cramped:`로 위아래에 놓습니다(신고의 단계, 이용 제한의 이름과 값, 비밀번호 규칙). 한 줄에 두는 묶음은 `flex-wrap`을 씁니다.
+- 나란한 것이 좁아지면: 부모에 `@container`를 두고 `cramped:`로 위아래에 놓습니다(신고의 단계, 이용 제한의 이름과 값, 비밀번호 규칙, 탈퇴의 `FactRows`). 한 줄에 두는 묶음은 `flex-wrap`을 씁니다.
 - 가운데로 모은 세로 묶음(`items-center`)의 글에는 `w-full`이나 `max-w-full`을 줍니다. 없으면 가장 긴 낱말의 폭으로 늘어나 양쪽으로 넘칩니다.
-- browser의 글자 설정을 키운 때와 page의 글자만 키운 때가 같습니다. `e2e/storybook/large-text.storybook.ts`와 `page-text.storybook.ts`가 `<기능>/Page/`로 시작하는 모든 화면의 상태마다 폭 320·390px에서 봅니다. 새
+- browser의 글자 설정을 키운 때와 page의 글자만 키운 때가 같습니다. `e2e/storybook/large-text.storybook.ts`와 `page-text.storybook.ts`가 `<기능>/Page/`로 시작하는 모든 화면의 상태마다 폭 320·390px에서 보고, `page-text`는 화면마다 하나를 두 칸이 시작되는 1024px에서도 봅니다. 새
   화면은 목록에 더하지 않아도 봅니다.
 
 ## 창과 안내

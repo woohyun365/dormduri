@@ -64,6 +64,8 @@ for (const viewport of SCREENS) {
 }
 
 const PHONES = SCREENS.filter(({ width }) => width < 400);
+// The narrowest screen with two columns.
+const COLUMNS = { width: 1024, height: 768 };
 
 test.describe('every page', () => {
   // One project measures it: the phone, whose scrollbar takes no room of the screen on any system.
@@ -72,8 +74,10 @@ test.describe('every page', () => {
   test.use({ deviceScaleFactor: 1 });
 
   for (const [title, stories] of pageStories) {
-    test(`${title} keeps every word within a phone with its own text at 200%`, async ({ page }) => {
-      // Every state of the page, each at both widths.
+    test(`${title} keeps every word within the screen with its own text at 200%`, async ({
+      page,
+    }) => {
+      // Every state of the page at both widths of a phone, and its first at the one with columns.
       test.slow();
       // Enlarged before the page is drawn: Chromium goes on with the old size in a container query until the next resize.
       await page.addInitScript(() => {
@@ -91,7 +95,7 @@ test.describe('every page', () => {
         expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
           '32px',
         );
-        for (const viewport of PHONES) {
+        for (const viewport of id === stories[0]!.id ? [...PHONES, COLUMNS] : PHONES) {
           await page.setViewportSize(viewport);
           expect(await pastScreen(page), `${id} at ${viewport.width}px`).toEqual([]);
         }

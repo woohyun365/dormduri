@@ -34,7 +34,7 @@ pnpm --dir apps/web ci:storybook:visual
 - `token-values` tag story(토큰 견본)는 견본마다 browser가 계산한 값(색·글자 크기·줄 높이·굵기·폭·radius·focus 표시)을 `toMatchSnapshot`으로 `e2e/storybook/stories.storybook.ts-snapshots/<story id>.txt`와 비교하고, 제목 글꼴이 새 층 글꼴로 적재됐는지 본다. 계산값은 OS·viewport와 무관해 story마다 기준 파일 하나를 모든 platform과 두 project가 함께 쓴다(`snapshotPathTemplate`).
 - `loading-layout.storybook.ts`는 불러오는 중 story와 읽은 뒤 story에 함께 보이는 글이 같은 높이에 있는지 본다. 내용이 와도 화면이 밀리지 않게 하는 검사이고, 길이를 읽기만 아는 상자 아래의 글은 목록에 적은 만큼까지만 밀릴 수 있다. 자료를 읽는 새 화면은 그 목록에 더한다.
 - `large-text.storybook.ts`와 `page-text.storybook.ts`는 글자 200%를 본다. 앞의 것은 browser의 글자 설정을, 뒤의 것은 page의 글자만 키운다. 둘 다 `<기능>/Page/` story를 상태마다 하나씩(색만 다른 story는 하나로) 폭
-  320·390px에서 열어 화면과 창이 옆으로 넘치지 않고 글이 화면 밖으로 나가지 않는지 본다. 스크롤 막대가 화면의 자리를 차지하지 않는 휴대전화를 재므로 이 부분은 `mobile-chromium`에서만 돈다.
+  320·390px에서 열어 화면과 창이 옆으로 넘치지 않고 글이 화면 밖으로 나가지 않는지 본다. `page-text`는 화면마다 story 하나를 1024px에서도 본다. 스크롤 막대가 화면의 자리를 차지하지 않는 휴대전화를 재므로 이 부분은 `mobile-chromium`에서만 돈다.
 - story 목록은 `built-stories.ts`의 `builtStories()`로 읽는다. 로컬에서 `src`·`.storybook`의 파일이 build보다 새로우면 옛 화면을 재지 않도록 멈추고 다시 build하라고 알린다. CI는 바로 앞에서 build하므로 보지 않는다.
 - 픽셀 스크린샷은 비교하지 않는다. 글자 가장자리 픽셀이 Chromium 판마다 달라져 Playwright를 올릴 때마다 기준 그림이 실패했다(#1249). 의도한 token 값 변경은 어느 OS에서든 `--update-snapshots`로 기준 파일을 다시 만들어 함께 commit하고, 바뀐 줄이 의도한 token인지 diff로 확인한다.
 - Storybook의 `next/font/google`은 글꼴을 build에 포함하지 않고 실행 때 `fonts.gstatic.com`에서 받는다. 그래서 이 검사는 network가 필요하고, 글꼴을 받지 못하면 글꼴 적재 단언이 실패한다.
