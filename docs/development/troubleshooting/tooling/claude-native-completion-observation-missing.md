@@ -85,7 +85,8 @@ evidence에 남기고 정산 도구를 고치는 이슈로 넘깁니다.
 ## 검증
 
 ```bash
-node --test scripts/ci/agents/claude/claude-native-session.test.mjs
+node --test scripts/ci/agents/claude/claude-native-session.test.mjs \
+  scripts/ci/agents/claude/claude-native-session-groups-and-models.test.mjs
 ```
 
 `async stop/notification association`과 `unseen-dispatch check` 테스트가 알림 전 거부, 알림 후 정산, 128 MiB를 넘는 부모

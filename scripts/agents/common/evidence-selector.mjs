@@ -1505,7 +1505,8 @@ export function missReport({
 // The CI row of the sub-selected suite (scripts/ci/lanes/run-repo-policy.mjs calls it with the suite's test files and
 // the KNU_AGENT_CI text). A pull request run takes the base index of the dev push run and runs the CI sub-selection; a
 // dev push run (full) runs every target test under the read trace as that commit's index, fails on a failed suite test
-// and reports the missed ones. Both write the step summary. Returns the exit of the row.
+// and reports the missed ones. Both run `concurrency` test files at a time and write the step summary. Returns the exit
+// of the row.
 export async function ciRun({
   root,
   tests,
@@ -1611,11 +1612,11 @@ export async function ciRun({
   );
   summary();
   if (!selection.run.length) return 0;
-  const result = run(process.execPath, ['--test', ...selection.run], {
-    cwd: root,
-    stdio: 'inherit',
-    env: testEnvironment(environment),
-  });
+  const result = run(
+    process.execPath,
+    ['--test', `--test-concurrency=${concurrency}`, ...selection.run],
+    { cwd: root, stdio: 'inherit', env: testEnvironment(environment) },
+  );
   return result.status ?? 1;
 }
 

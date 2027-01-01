@@ -505,7 +505,7 @@
       "transition": "P1d PR ②(옛 모양 읽기 제거)"
     },
     {
-      "file": "scripts/ci/agents/claude/claude-native-session.test.mjs",
+      "file": "scripts/ci/agents/claude/claude-native-session-groups-and-models.test.mjs",
       "text": "'.artifacts/tools/claude-review-packets/abcd1234-0123abcd.result.json',",
       "category": "old-shape",
       "transition": "P1d PR ②(옛 모양 읽기 제거)"

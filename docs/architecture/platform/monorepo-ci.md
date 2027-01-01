@@ -103,8 +103,8 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   어디든 경로가 더해지거나 빠지면 닿은 것으로 본다. `node_modules/` 아래를 읽은 test는 `pnpm-lock.yaml`·
   `pnpm-workspace.yaml`·어느 위치의 `package.json`이 바뀐 PR에서 돈다. Index를 받지 못하거나, 행의 Node.js 판이 index와 다르거나,
   선택 장치 경로(선택기·trace와 그 import, suite 실행기, CI plan·행 실행기와 그 import, agent target, `nx.json`, 이 workflow,
-  `.github/actions/**`, root `package.json`)가 바뀌면 suite 전체를 돈다. 뺀 test와 이유는 행 step summary에 적는다. 이 제외는 base
-  index의 닫힌 trace에 근거한 관측 닫힘이라 merge 전 전체 실행을 두지 않는다.
+  `.github/actions/**`, root `package.json`)가 바뀌면 suite 전체를 돈다. 어느 쪽이든 test 파일을 `dev` push처럼 4개씩 돌린다. 뺀 test와
+  이유는 행 step summary에 적는다. 이 제외는 base index의 닫힌 trace에 근거한 관측 닫힘이라 merge 전 전체 실행을 두지 않는다.
 - `dev` push의 agent workflow 행은 설치한 뒤 policy test 전체(두 suite)를 test 파일마다 읽기 trace 아래 4개씩 돌려 그 commit의
   index를 만들어 artifact로 올리고(보존 30일, 같은 run의 재실행은 덮어씀), agent workflow test가 하나라도 실패하면 행 실패다.
   Trace 아래 실패한 repository policy test는 summary에만 적고 이 행을 실패시키지 않는다(그 suite 행이 trace 없이 돌아 판정). 같은 행은 push 범위(`before`..`after`)에 PR 하위 선택을 `before` commit index로 적용해 실패한 agent workflow test
@@ -401,8 +401,9 @@ run 가운데 문서만 바꾼 run을 뺀 것이고, 분류되지 않은 경로 
 넣지 않는다. 16 run의 중앙값은 wall 288s·분 올림 합 12분이다. 문서만 바꾼 4 run을 더한 product 영역 없는 PR 20 run(p95 376s·14분)의
 중앙값(265s·11.5분)은 옛 job 그래프(classify, Repository policy gate, Agent workflow gate)의 같은 모양 표본 셋 중앙값(279s·14분)보다
 짧다. 그 전 선(wall 6m, 분 올림 합 13분)은 새 job 그래프 표본 3 run의 최댓값이었고, 옛 선(wall 4m, 분 올림 합 7분)은 옛 job 그래프의
-agent-only 표본 14개 p95였으며 그 wall은 첫 job 시작부터 마지막 job 끝까지였다. Agent workflow 행 자체의 길이는 이 선이 아니라 agent
-test를 나누는 별도 후속 작업이 줄인다.
+agent-only 표본 14개 p95였으며 그 wall은 첫 job 시작부터 마지막 job 끝까지였다. Agent workflow 행 자체의 길이는 이 선이 아니라 긴
+agent test 파일을 둘씩 나누고 PR에서도 파일을 4개씩 돌려 줄인다. 전후 실측은
+[CI change classification evidence](../../evidence/ci/ci-change-classification-evidence.md) §6에 있다.
 
 Docs-only wall(3m)과 Docs/config/tooling 분(6분)은 바꾼 경로가 모두 `docs/`인 PR 표본 4 run(wall 125~141s, 분 올림 합 모두
 6분)의 최댓값을 분 단위로 올린 값이다. 새 job 그래프에서는 문서만 바꾼 PR도 plan, governance 세 행, Lifecycle gate, CI summary의

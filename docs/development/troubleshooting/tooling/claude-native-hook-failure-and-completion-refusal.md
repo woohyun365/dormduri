@@ -63,7 +63,8 @@ guard와 SendMessage·SubagentStop 처리는 열린 리뷰와 실행 중인 task
 ## 검증
 
 ```bash
-node --test scripts/ci/agents/claude/claude-native-session.test.mjs
+node --test scripts/ci/agents/claude/claude-native-session.test.mjs \
+  scripts/ci/agents/claude/claude-native-session-groups-and-models.test.mjs
 pnpm test:repo-policy
 ```
 
