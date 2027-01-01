@@ -12,7 +12,6 @@ const inquiry: InquiryDetail = {
   subject: '시즌 신청서를 다시 고칠 수 있나요?',
   status: 'OPEN',
   createdAt: '12월 21일',
-  emailReplyConsent: false,
   messages: [{ id: 'm1', sender: 'USER', at: '12월 21일 오후 3:10', body: '고칠 수 있나요?' }],
   appealOf: null,
 };
@@ -146,35 +145,10 @@ describe('InquiryDetailScreen', () => {
     );
   });
 
-  it.each([true, false])('asks for the other side of the mailed answers (now %s)', (on) => {
-    const onMailChange = vi.fn();
-    show({ ...inquiry, emailReplyConsent: on }, { onMailChange });
-    const mail = screen.getByRole('switch', { name: copy.mail.title });
-    expect(mail).toHaveAttribute('aria-checked', String(on));
-    fireEvent.click(mail);
-    expect(onMailChange).toHaveBeenCalledExactlyOnceWith(!on);
-  });
-
-  it('shows the asked side while it is saved, takes no second press, and goes back when it failed', () => {
-    const onMailChange = vi.fn();
-    const { unmount } = show(inquiry, { mail: 'pending', onMailChange });
-    const saving = screen.getByRole('switch', { name: copy.mail.title });
-    expect(saving).toHaveAttribute('aria-checked', 'true');
-    expect(saving).toHaveAttribute('aria-disabled', 'true');
-    expect(saving).toBeEnabled();
-    fireEvent.click(saving);
-    expect(onMailChange).not.toHaveBeenCalled();
-    unmount();
-
-    show(inquiry, { mail: 'failed', onMailChange });
-    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('alert')).toHaveTextContent(copy.mail.failed.title);
-  });
-
-  it('has no mail switch on a closed inquiry', () => {
-    show({ ...inquiry, status: 'CLOSED', emailReplyConsent: true });
+  it.each(['OPEN', 'RESOLVED', 'CLOSED'] as const)('has nothing to switch (%s)', (status) => {
+    show({ ...inquiry, status });
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByText(copy.mail.title)).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('reads an inquiry it cannot show as not found, without saying whose it is', () => {

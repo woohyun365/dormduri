@@ -102,7 +102,8 @@ const answers: Record<string, (query: URLSearchParams) => unknown> = {
   'GET /api/support/faq': () => ({
     items: [{ id: 'q1', category: 'ACCOUNT', question: '질문 q1', answer: '답변' }],
   }),
-  'GET /api/support/tickets': () => list([ticket('t1')]),
+  'GET /api/support/tickets': (query) =>
+    list(query.get('group') === 'CLOSED' ? [] : [ticket('t1')]),
   'GET /api/support/tickets/t1': () => ({
     ticket: ticket('t1'),
     messages: [message('처음 글')],

@@ -5,7 +5,11 @@ import {
   AUTH_RESTRICTED_SESSION_HEADER,
 } from '@repo/account-contract';
 import type { PrismaClient } from '@repo/database/client';
-import { supportTicketRateLimitErrorSchema } from '@repo/shared/support';
+import {
+  hideSupportTicketsResponseSchema,
+  supportTicketListResponseSchema,
+  supportTicketRateLimitErrorSchema,
+} from '@repo/shared/support';
 import {
   decideSupportAppeal,
   replyToSupportTicket,
@@ -303,6 +307,23 @@ describe('Support integration', () => {
         await withSession(request(httpServer()).get('/api/support/tickets')).expect(200)
       ).body as SupportTicketListResponseBody;
       expect(list.items).toHaveLength(3);
+    });
+
+    it('정지된 회원은 닫힌 문의도 목록에서 지우지 못한다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const { ticket } = (await createTicket(token, { category: 'BUG' }).expect(201))
+        .body as SupportTicketResponseBody;
+      await resolveAsOperator(ticket.id, 'CLOSED');
+      await suspend('user-a');
+
+      await request(httpServer())
+        .post('/api/support/tickets/hide')
+        .set('Authorization', `Bearer ${token}`)
+        .set(AUTH_RESTRICTED_SESSION_HEADER, AUTH_RESTRICTED_SESSION_ACCEPTED)
+        .send({ ticketIds: [ticket.id] })
+        .expect(403);
+
+      expect(await suite.prisma.supportTicket.count({ where: { hiddenAt: null } })).toBe(1);
     });
 
     it('영구정지된 회원도 이의를 보내고, 결정이 나오기 전까지만 글을 더하며, 결정은 본인만 읽는다', async () => {
@@ -758,6 +779,142 @@ describe('Support integration', () => {
       data: { status: 'CLOSED', closedAt: new Date('2026-12-01T00:00:00.000Z') },
     });
     await setBothWays('CLOSED');
+  });
+
+  describe('목록 나누기와 지우기', () => {
+    const STATUSES = ['OPEN', 'WAITING_OPERATOR', 'WAITING_USER', 'RESOLVED', 'CLOSED'] as const;
+    let token: string;
+
+    beforeEach(async () => {
+      token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+    });
+
+    /** Tickets by id, the first the newest. */
+    async function seed(
+      tickets: Record<string, (typeof STATUSES)[number]>,
+      requesterUserId = 'user-a',
+    ) {
+      const now = await suite.prisma.getDatabaseNow();
+      await admin.supportTicket.createMany({
+        data: Object.entries(tickets).map(([id, status], index) => ({
+          id,
+          requesterUserId,
+          category: 'BUG' as const,
+          subject: id,
+          status,
+          closedAt: status === 'CLOSED' ? now : null,
+          lastMessageAt: new Date(now.getTime() - index * 60_000),
+        })),
+      });
+    }
+
+    async function list(query: Record<string, string> = {}) {
+      const response = await request(httpServer())
+        .get('/api/support/tickets')
+        .query(query)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      const body = supportTicketListResponseSchema.parse(response.body);
+      return { ids: body.items.map(({ id }) => id), nextCursor: body.pageInfo.nextCursor };
+    }
+
+    const hide = (ticketIds: string[]) =>
+      request(httpServer())
+        .post('/api/support/tickets/hide')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ticketIds });
+
+    const hidden = async () =>
+      (
+        await admin.supportTicket.findMany({
+          where: { hiddenAt: { not: null } },
+          orderBy: { id: 'asc' },
+          select: { id: true },
+        })
+      ).map(({ id }) => id);
+
+    it('닫힌 것과 그 밖의 상태를 따로 읽고, 묶음마다 이어 읽는다', async () => {
+      await seed({
+        'closed-1': 'CLOSED',
+        open: 'OPEN',
+        'closed-2': 'CLOSED',
+        'waiting-operator': 'WAITING_OPERATOR',
+        resolved: 'RESOLVED',
+        'closed-3': 'CLOSED',
+        'waiting-user': 'WAITING_USER',
+      });
+
+      expect((await list({ group: 'ACTIVE' })).ids).toEqual([
+        'open',
+        'waiting-operator',
+        'resolved',
+        'waiting-user',
+      ]);
+      const first = await list({ group: 'CLOSED', limit: '2' });
+      expect(first.ids).toEqual(['closed-1', 'closed-2']);
+      await expect(
+        list({ group: 'CLOSED', limit: '2', cursor: first.nextCursor! }),
+      ).resolves.toEqual({ ids: ['closed-3'], nextCursor: null });
+      // The Web before the groups asks without one.
+      expect((await list()).ids).toHaveLength(7);
+      await request(httpServer())
+        .get('/api/support/tickets')
+        .query({ group: 'RESOLVED' })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(400);
+    });
+
+    it('고른 닫힌 문의만 목록에서 빠지고, 주소와 기록은 남는다', async () => {
+      await seed({ 'closed-1': 'CLOSED', 'closed-2': 'CLOSED', open: 'OPEN' });
+
+      const response = await hide(['closed-1']).expect(201);
+      expect(hideSupportTicketsResponseSchema.parse(response.body)).toEqual({ hiddenCount: 1 });
+
+      expect((await list({ group: 'CLOSED' })).ids).toEqual(['closed-2']);
+      expect((await list()).ids).toEqual(['closed-2', 'open']);
+      const detail = await request(httpServer())
+        .get('/api/support/tickets/closed-1')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(detail.body).toMatchObject({ ticket: { id: 'closed-1', status: 'CLOSED' } });
+      // The same request again finds nothing left to hide, and the time of the first stays.
+      const { hiddenAt } = await admin.supportTicket.findUniqueOrThrow({
+        where: { id: 'closed-1' },
+      });
+      await expect(hide(['closed-1']).expect(201)).resolves.toMatchObject({
+        body: { hiddenCount: 0 },
+      });
+      await expect(
+        admin.supportTicket.findUniqueOrThrow({ where: { id: 'closed-1' } }),
+      ).resolves.toMatchObject({ hiddenAt });
+    });
+
+    it.each(STATUSES.filter((status) => status !== 'CLOSED'))(
+      '닫히지 않은 문의(%s)가 섞이면 하나도 지우지 않는다',
+      async (status) => {
+        await seed({ 'closed-1': 'CLOSED', open: status });
+
+        expect((await hide(['closed-1', 'open']).expect(409)).body).toMatchObject({
+          code: 'SUPPORT_TICKET_NOT_CLOSED',
+        });
+        await expect(hidden()).resolves.toEqual([]);
+      },
+    );
+
+    it('다른 회원의 문의와 없는 문의는 바꾸지 않고, 있는지도 알리지 않는다', async () => {
+      await seed({ 'closed-1': 'CLOSED' });
+      await seed({ 'other-closed': 'CLOSED', 'other-open': 'OPEN' }, 'user-b');
+
+      await expect(
+        hide(['closed-1', 'other-closed', 'other-open', 'none']).expect(201),
+      ).resolves.toMatchObject({ body: { hiddenCount: 1 } });
+      await expect(hidden()).resolves.toEqual(['closed-1']);
+    });
+
+    it('고른 것이 없거나 50건을 넘으면 거절한다', async () => {
+      await hide([]).expect(400);
+      await hide(Array.from({ length: 51 }, (_, index) => `ticket-${index}`)).expect(400);
+    });
   });
 
   it('FAQ API는 Support Center에 배치된 published article만 반환한다', async () => {

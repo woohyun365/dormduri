@@ -230,7 +230,7 @@ for (const { width, height } of [
 test('a last message with more under it than the screen holds opens at its start', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 240 });
+  await page.setViewportSize({ width: 390, height: 170 });
   await openStory(page, 'support-page-inquirydetail--grown-thread');
   const last = page.getByRole('listitem').last();
   await expect.poll(() => pageTop(page)).toBeGreaterThan(0);

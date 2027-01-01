@@ -19,7 +19,8 @@ vi.mock('@/auth/hooks', async (importOriginal) => ({
   useAuthSession: vi.fn(),
 }));
 
-const LIST = 'GET /api/support/tickets';
+const LIST = 'GET /api/support/tickets?group=ACTIVE';
+const CLOSED = 'GET /api/support/tickets?group=CLOSED';
 const at = '2026-12-20T03:00:00.000Z';
 const ticket = (id: string): SupportTicketResponse => ({
   id,
@@ -61,7 +62,10 @@ beforeEach(() => {
 describe('the layout of the inquiries', () => {
   it('reads the list once for the inquiries opened one after another, and again on the way back to it', async () => {
     window(true);
-    const calls = stubBff({ [LIST]: [page('t1', 't2'), page('t2', 't1')] });
+    const calls = stubBff({
+      [LIST]: [page('t1', 't2'), page('t2', 't1')],
+      [CLOSED]: [page(), page()],
+    });
     const reads = () => calls.filter(({ call }) => call === LIST).length;
     const { rerender } = render(layout());
     await waitFor(() => expect(rows()).toHaveLength(2));
@@ -87,7 +91,8 @@ describe('the layout of the inquiries', () => {
     window(true);
     stubBff({
       [LIST]: [ok({ items: [ticket('t1')], pageInfo: { hasNextPage: true, nextCursor: 'c1' } })],
-      [`${LIST}?cursor=c1`]: [refused(401, 'AUTH_SESSION_INVALID')],
+      [CLOSED]: [page()],
+      [`${LIST}&cursor=c1`]: [refused(401, 'AUTH_SESSION_INVALID')],
       'POST /api/auth/session/resolve': Array.from({ length: 3 }, () =>
         ok({ status: 'unauthenticated' }),
       ),
@@ -102,7 +107,7 @@ describe('the layout of the inquiries', () => {
 
   it('does not read the list for a window that shows the open inquiry alone', async () => {
     window(false);
-    const calls = stubBff({ [LIST]: [page('t1')] });
+    const calls = stubBff({ [LIST]: [page('t1')], [CLOSED]: [page()] });
     segment = 't1';
     const { rerender } = render(layout());
     await waitFor(() => expect(screen.getByText('열린 것')).toBeVisible());
@@ -116,7 +121,7 @@ describe('the layout of the inquiries', () => {
 
   it('is not there where an inquiry is written', () => {
     window(true);
-    const calls = stubBff({ [LIST]: [page('t1')] });
+    const calls = stubBff({ [LIST]: [page('t1')], [CLOSED]: [page()] });
     segment = 'new';
     const { container } = render(layout());
     expect(container).toHaveTextContent(/^열린 것$/u);

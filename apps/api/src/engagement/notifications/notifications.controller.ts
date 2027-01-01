@@ -1,8 +1,10 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
+  hideNotificationsRequestSchema,
   listNotificationsQuerySchema,
   markNotificationsReadRequestSchema,
   markNotificationTargetReadRequestSchema,
+  type HideNotificationsRequest,
   type ListNotificationsQuery,
   type MarkNotificationsReadRequest,
   type MarkNotificationTargetReadRequest,
@@ -19,7 +21,7 @@ import { NotificationsService } from './application/notifications.service.js';
 
 /**
  * The member's own notifications. A synthetic account (deploy smoke, scheduled check) reads the list and the unread count
- * and cannot mark anything read (docs/policies/account.md AC-R19).
+ * and can neither mark anything read nor take it out (docs/policies/account.md AC-R19).
  */
 @Controller('api/notifications')
 @RequireCapability()
@@ -86,6 +88,23 @@ export class NotificationsController {
   @Post('read-all')
   markAllRead(@CurrentUser() authUser: AuthenticatedUserContext) {
     return this.notificationsService.markAllRead(authUser);
+  }
+
+  @Post('hide')
+  hide(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @Body(
+      new ZodRequestPipe((body: unknown) =>
+        parseRequestBody(
+          hideNotificationsRequestSchema,
+          body ?? {},
+          '알림 지우기 요청 본문이 올바르지 않습니다.',
+        ),
+      ),
+    )
+    body: HideNotificationsRequest,
+  ) {
+    return this.notificationsService.hide(authUser, body.notificationIds);
   }
 
   @Post(':notificationId/read')

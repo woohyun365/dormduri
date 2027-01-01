@@ -6,6 +6,7 @@ import { LoadStatus } from '../feedback/LoadStatus';
 import { Bar, Skeleton } from '../feedback/Skeleton';
 import { activityCopy } from '../model/activityCopy';
 import { phaseOf, type LoadState } from '../model/loadState';
+import { PickBox, type RowPick } from './Picking';
 import { PlainList } from './PlainRows';
 
 // The rows of a list that has what it opens beside it (PanesPage): a page's rows (PlainRow) until then, and from there closer
@@ -23,51 +24,65 @@ export function SideRow({
   valueFirst = false,
   dense = false,
   current = false,
+  pick,
 }: {
   href: Route;
   label: ReactNode;
   /** The line under the name. */
   note: ReactNode;
   /** The state, at the row's end. */
-  value: ReactNode;
+  value?: ReactNode;
   /** Beside the pane the state opens the line under the name, where a long name needs the whole width. */
   valueFirst?: boolean;
   /** Closer rows, for a long list that is looked up and not chosen from. */
   dense?: boolean;
   /** The row of what is open beside the list. */
   current?: boolean;
+  /** While rows are picked the whole row ticks its box and opens nothing. */
+  pick?: RowPick;
 }) {
+  const look = `${row} ${dense ? 'py-2.75' : 'py-3.5'} ${current ? 'panes:bg-control-fill' : ''}`;
+  const parts = (
+    <span
+      className={`flex min-w-0 flex-1 items-center gap-x-3.5 ${valueFirst ? 'panes:flex-wrap panes:gap-x-0 panes:gap-y-0.5' : ''}`}
+    >
+      <span
+        className={`flex min-w-0 flex-1 flex-col gap-0.5 ${valueFirst ? 'panes:contents' : ''}`}
+      >
+        <span className={`font-semibold wrap-anywhere ${valueFirst ? 'panes:w-full' : ''}`}>
+          {label}
+        </span>
+        <span className={`text-body-sm text-fg-quiet ${valueFirst ? 'panes:order-1' : ''}`}>
+          {valueFirst && value ? (
+            <span aria-hidden="true" className="hidden whitespace-pre panes:inline">
+              {' · '}
+            </span>
+          ) : null}
+          {note}
+        </span>
+      </span>
+      {value ? (
+        <span
+          className={`max-w-2/3 min-w-0 text-right font-semibold wrap-anywhere ${valueFirst ? 'panes:text-body-sm' : ''}`}
+        >
+          {value}
+        </span>
+      ) : null}
+    </span>
+  );
+  if (pick)
+    return (
+      <li>
+        <label className={`${look} cursor-pointer panes:gap-x-4`}>
+          <PickBox {...pick} />
+          {parts}
+        </label>
+      </li>
+    );
   return (
     <li>
-      <Link
-        href={href}
-        aria-current={current ? 'page' : undefined}
-        className={`${row} ${dense ? 'py-2.75' : 'py-3.5'} ${current ? 'panes:bg-control-fill' : ''}`}
-      >
-        <span
-          className={`flex min-w-0 flex-1 items-center gap-x-3.5 ${valueFirst ? 'panes:flex-wrap panes:gap-x-0 panes:gap-y-0.5' : ''}`}
-        >
-          <span
-            className={`flex min-w-0 flex-1 flex-col gap-0.5 ${valueFirst ? 'panes:contents' : ''}`}
-          >
-            <span className={`font-semibold wrap-anywhere ${valueFirst ? 'panes:w-full' : ''}`}>
-              {label}
-            </span>
-            <span className={`text-body-sm text-fg-quiet ${valueFirst ? 'panes:order-1' : ''}`}>
-              {valueFirst ? (
-                <span aria-hidden="true" className="hidden whitespace-pre panes:inline">
-                  {' · '}
-                </span>
-              ) : null}
-              {note}
-            </span>
-          </span>
-          <span
-            className={`max-w-2/3 min-w-0 text-right font-semibold wrap-anywhere ${valueFirst ? 'panes:text-body-sm' : ''}`}
-          >
-            {value}
-          </span>
-        </span>
+      <Link href={href} aria-current={current ? 'page' : undefined} className={look}>
+        {parts}
         <ChevronRight
           aria-hidden="true"
           className="size-5 shrink-0 text-fg-subtle-large max-md:hidden panes:hidden"

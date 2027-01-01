@@ -462,31 +462,22 @@ describe('backoffice support tickets', () => {
 
     // The backoffice cannot read the member's mail choice (database-boundary.integration.spec.ts), so every answer and
     // resolution queues a mail and the user API decides when it sends (support-communication.md SC-R5).
-    it('queues the mail copy of an answer and of a resolution with the notification id only', async () => {
+    it('queues no mail copy of an answer or of a resolution', async () => {
       const ticketId = await ticket();
       await reply(ticketId).expect(200);
       await resolve(ticketId).expect(200);
 
       const { rows } = await sandbox.admin.query<Record<string, unknown>>(
-        `SELECT m.*, n."kind" FROM ${sandbox.table('NotificationMailOutboxEvent')} m
+        `SELECT m."id" FROM ${sandbox.table('NotificationMailOutboxEvent')} m
          JOIN ${sandbox.table('UserNotification')} n ON n."id" = m."notificationId"
-         WHERE n."targetId" = $1 ORDER BY n."createdAt", n."id"`,
+         WHERE n."targetId" = $1`,
         [ticketId],
       );
-      expect(rows.map(({ kind }) => kind)).toEqual([
+      expect((await notifications(ticketId)).map(({ kind }) => kind)).toEqual([
         'SUPPORT_TICKET_REPLIED',
         'SUPPORT_TICKET_RESOLVED',
       ]);
-      expect(Object.keys(rows[0]!).sort()).toEqual([
-        'availableAt',
-        'createdAt',
-        'id',
-        'kind',
-        'lockedAt',
-        'lockedBy',
-        'notificationId',
-        'sendAttempts',
-      ]);
+      expect(rows).toEqual([]);
     });
 
     it('tells the member once for each answer and each resolution, and again after a reopened ticket is resolved', async () => {

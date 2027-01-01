@@ -1694,6 +1694,8 @@ model SupportTicket {
   // The admin audit event of the decision. No foreign key. A measure with the same event came from this decision.
   appealAuditEventId String?
   closedAt           DateTime?              @db.Timestamptz(3)
+  // When the member took the closed ticket out of their list (SC-R9). Nothing else reads it: the ticket itself stays.
+  hiddenAt           DateTime?              @db.Timestamptz(3)
   createdAt          DateTime               @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
   requester          UserAccount            @relation("SupportTicketRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
@@ -2373,6 +2375,8 @@ model UserNotification {
   // State, category and time only, checked against the payload schema of the kind.
   payload         Json
   readAt          DateTime?                    @db.Timestamptz(3)
+  // When the member took it out of their inbox (NI-R20). The list and the unread count leave it out.
+  hiddenAt        DateTime?                    @db.Timestamptz(3)
   createdAt       DateTime                     @default(now()) @db.Timestamptz(3)
   recipient       UserAccount                  @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
   actor           UserAccount?                 @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)

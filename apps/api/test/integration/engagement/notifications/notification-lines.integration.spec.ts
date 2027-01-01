@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import {
+  hideNotificationsResponseSchema,
   markNotificationsReadResponseSchema,
   notificationListResponseSchema,
   notificationUnreadCountResponseSchema,
@@ -319,6 +320,93 @@ describe('Notification lines integration', () => {
     await expect(unreadIds('user-b')).resolves.toEqual(['n03']);
 
     await post('read-target', { target: { type: 'REPORT', id: 'report-1' } }).expect(400);
+  });
+
+  describe('지우기', () => {
+    async function hide(...notificationIds: string[]) {
+      const response = await post('hide', { notificationIds }).expect(201);
+      return hideNotificationsResponseSchema.parse(response.body).hiddenCount;
+    }
+
+    it('모인 줄은 그 알림까지 통째로 사라지고, 안 읽은 수에서도 빠지며, 행은 남는다', async () => {
+      const readAt = new Date(start.getTime() + 30_000);
+      await store([
+        row(1, 'SUPPORT_TICKET_CREATED', 'ticket-1', { readAt }),
+        row(2, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+        row(3, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+        row(4, 'ENFORCEMENT_APPLIED', 'sanction.1'),
+        row(5, 'ENFORCEMENT_LIFTED', 'sanction.1', { readAt }),
+        row(6, 'REPORT_RECEIVED', 'report-1'),
+      ]);
+      await expect(unreadCount()).resolves.toBe(3);
+
+      // A measure's notifications are lines of their own.
+      await expect(hide('n03', 'n05')).resolves.toBe(4);
+
+      expect(ids(await list())).toEqual(['n06', 'n04']);
+      expect(ids(await list({ filter: 'UNREAD' }))).toEqual(['n06', 'n04']);
+      await expect(unreadCount()).resolves.toBe(2);
+      await expect(prisma.userNotification.count()).resolves.toBe(6);
+      // Hiding is not reading.
+      await expect(unreadIds()).resolves.toEqual(['n02', 'n03', 'n04', 'n06']);
+    });
+
+    it('지운 줄에 새 소식이 오면 새 소식만으로 다시 나타난다', async () => {
+      await store([
+        row(1, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+        row(2, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+        row(3, 'REPORT_RESOLVED', 'report-1'),
+      ]);
+      await expect(hide('n02')).resolves.toBe(2);
+      expect(ids(await list())).toEqual(['n03']);
+
+      await store([row(4, 'SUPPORT_TICKET_REPLIED', 'ticket-1')]);
+
+      expect((await list()).items.map((item) => [item.id, item.line.count])).toEqual([
+        ['n04', 1],
+        ['n03', 1],
+      ]);
+      await expect(unreadCount()).resolves.toBe(2);
+    });
+
+    it('누르는 사이에 온 알림은 남는다', async () => {
+      await store([
+        row(1, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+        row(2, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+      ]);
+
+      await expect(hide('n01')).resolves.toBe(1);
+      expect(ids(await list())).toEqual(['n02']);
+    });
+
+    it('이어 읽는 사이에 지워도 남은 줄은 빠지거나 겹치지 않는다', async () => {
+      await store([
+        row(1, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+        row(2, 'REPORT_RECEIVED', 'report-1'),
+        row(3, 'SUPPORT_TICKET_REPLIED', 'ticket-2'),
+        row(4, 'ENFORCEMENT_APPLIED', 'sanction.1'),
+        row(5, 'SUPPORT_TICKET_REPLIED', 'ticket-3'),
+      ]);
+
+      await expect(walk('ALL', () => hide('n05', 'n03'))).resolves.toEqual([
+        ['n05', 'n04'],
+        ['n02', 'n01'],
+      ]);
+    });
+
+    it('다른 회원의 알림과 없는 알림은 바꾸지 않는다', async () => {
+      await store([
+        row(1, 'SUPPORT_TICKET_REPLIED', 'ticket-1'),
+        row(2, 'SUPPORT_TICKET_REPLIED', 'ticket-1', { recipientUserId: 'user-b' }),
+      ]);
+
+      await expect(hide('n02', 'none')).resolves.toBe(0);
+      await expect(hide('n01')).resolves.toBe(1);
+      await expect(
+        prisma.userNotification.findMany({ where: { hiddenAt: null }, select: { id: true } }),
+      ).resolves.toEqual([{ id: 'n02' }]);
+      await post('hide', { notificationIds: [] }).expect(400);
+    });
   });
 
   it('문의와 신고의 상세가 보여 주는 때로 그 알림이 읽음이 된다', async () => {

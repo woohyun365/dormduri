@@ -564,7 +564,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
   이의는 조치 대신 신고 id를 준다. 이의가 아닌 문의는 `not_found`다.
 - 메일 이의(`POST /appeals`): 회원이 메일로 보낸 이의를 운영자가 대신 접수한다. 로그인해 보낸 이의와 같은 규칙이다. 그 회원의 조치여야 하고(아니면 `not_found`), 조치마다 한 번이며, 이의의 결정으로 생긴
   조치는 받지 않는다. 메일을 보낸 주소가 계정의 학교 메일일 때만 받는다(아니면 `conflict`). 주소는 대조에만 쓰고 저장·감사·log에 남기지 않는다. 문의의 첫 글은 회원의 글이고 옮겨 적은 운영자는 그 글이 가리키는
-  감사 행에 남는다. 감사 → 문의와 글 → 접수 알림(`SUPPORT_TICKET_CREATED`)을 serializable transaction 하나에 쓰므로 동시에 접수한 둘 가운데 하나만 남는다. 답변 메일 동의는 꺼진 채로 둔다.
+  감사 행에 남는다. 감사 → 문의와 글 → 접수 알림(`SUPPORT_TICKET_CREATED`)을 serializable transaction 하나에 쓰므로 동시에 접수한 둘 가운데 하나만 남는다.
 - 결정(`POST /appeals/:ticketId/decision`): 어느 결정이든 회원이 읽을 답변(`message`)이 있어야 한다. 철회와 변경의 이유(`reason`)는 조치 행에만 남고 회원에게 보이지 않는다.
   - `UPHELD`는 조치를 그대로 둔다. `REVOKED`는 제재를 취소하거나 가린 글·바꾼 닉네임을 되돌린다. 닉네임이면 실제로 돌아왔는지를 응답의 `nicknameRestore`로 준다. `CHANGED`는 제재를 다른 제재로 바꾸며, 가린 글과 닉네임에는 쓸 수 없다.
   - 운영자가 이미 취소·변경·복원한 조치는 `ALREADY_CLOSED`로만 끝내고, 결과에는 그 사실(`REVOKED`나 `CHANGED`)이 남는다. 그런 조치에 다른 결정을 하거나 그대로 있는 조치에 `ALREADY_CLOSED`를 보내면

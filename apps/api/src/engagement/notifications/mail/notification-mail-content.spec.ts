@@ -7,93 +7,8 @@ import {
   supportTicketUrl,
 } from './notification-mail-content.js';
 
-const occurredAt = '2026-12-23T01:00:00.000Z';
 const TICKET_ID = '0f8b6a52-3f0e-4c55-9f0a-2f4c1f1f7a10';
 const URL = `https://dormduri.com/support/inquiries/${TICKET_ID}`;
-
-describe('문의 답변·해결 메일', () => {
-  it.each([
-    [
-      '답변',
-      'SUPPORT_TICKET_REPLIED',
-      'WAITING_USER',
-      '[돔두리] 문의에 답변이 왔어요',
-      '남겨 주신 문의에 운영팀이 답변했어요.',
-    ],
-    [
-      '답변과 함께 해결',
-      'SUPPORT_TICKET_REPLIED',
-      'RESOLVED',
-      '[돔두리] 문의에 답변이 왔어요',
-      '남겨 주신 문의에 운영팀이 답변하고 처리를 마쳤어요.',
-    ],
-    [
-      '답변과 함께 닫음',
-      'SUPPORT_TICKET_REPLIED',
-      'CLOSED',
-      '[돔두리] 문의에 답변이 왔어요',
-      '남겨 주신 문의에 운영팀이 답변하고 처리를 마쳤어요.',
-    ],
-    [
-      '답변 없이 해결',
-      'SUPPORT_TICKET_RESOLVED',
-      'RESOLVED',
-      '[돔두리] 문의 처리가 끝났어요',
-      '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
-    ],
-    [
-      '답변 없이 닫음',
-      'SUPPORT_TICKET_RESOLVED',
-      'CLOSED',
-      '[돔두리] 문의 처리가 끝났어요',
-      '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
-    ],
-  ] as const)('%s 메일은 상태 문장과 문의 link를 담는다', (_name, kind, status, subject, line) => {
-    const mail = renderNotificationMail({
-      kind,
-      payload: { status, occurredAt },
-      ticketId: TICKET_ID,
-    });
-
-    expect(mail.subject).toBe(subject);
-    expect(mail.text).toBe(
-      [
-        line,
-        '',
-        `문의 확인하기: ${URL}`,
-        '',
-        '답변 내용은 로그인 후 확인해 주세요.',
-        '',
-        '--',
-        'dormduri.com',
-      ].join('\n'),
-    );
-    expect(mail.html).toContain(`href="${URL}"`);
-    expect(mail.html).toContain(line);
-  });
-
-  it('알림 payload의 모양이 다르면 메일을 만들지 않는다', () => {
-    expect(() =>
-      renderNotificationMail({
-        kind: 'SUPPORT_TICKET_REPLIED',
-        payload: { status: 'WAITING_USER', occurredAt, body: '답변 원문' },
-        ticketId: TICKET_ID,
-      }),
-    ).toThrow();
-  });
-
-  it('link는 문의 id를 한 경로 조각으로만 넣는다', () => {
-    expect(supportTicketUrl('../a?b#c')).toBe(
-      'https://dormduri.com/support/inquiries/..%2Fa%3Fb%23c',
-    );
-  });
-
-  it('접수·신고·채팅 알림은 메일 종류가 아니다', () => {
-    expect(isNotificationMailKind('SUPPORT_TICKET_CREATED')).toBe(false);
-    expect(isNotificationMailKind('REPORT_RECEIVED')).toBe(false);
-    expect(isNotificationMailKind('CHAT_THREAD_CREATED')).toBe(false);
-  });
-});
 
 describe('이의 결과 메일', () => {
   it('검토를 마쳤다는 문장과 이의 link만 담고 어떤 결정인지는 담지 않는다', () => {
@@ -114,6 +29,12 @@ describe('이의 결과 메일', () => {
     );
     expect(mail.html).toContain(`href="${URL}"`);
     expect(mail.html).toContain('이의 신청 결과를 안내해 드립니다');
+  });
+
+  it('link는 문의 id를 한 경로 조각으로만 넣는다', () => {
+    expect(supportTicketUrl('../a?b#c')).toBe(
+      'https://dormduri.com/support/inquiries/..%2Fa%3Fb%23c',
+    );
   });
 });
 
@@ -192,6 +113,14 @@ describe('계정이 다시 열린 메일', () => {
 
 // Two places name the kinds that go by mail: the writer's channel decision makes the mail row, and the words here send it.
 describe('메일로 보내는 종류', () => {
+  it('문의의 접수·답변·해결, 신고·채팅 알림은 메일 종류가 아니다', () => {
+    expect(isNotificationMailKind('SUPPORT_TICKET_CREATED')).toBe(false);
+    expect(isNotificationMailKind('SUPPORT_TICKET_REPLIED')).toBe(false);
+    expect(isNotificationMailKind('SUPPORT_TICKET_RESOLVED')).toBe(false);
+    expect(isNotificationMailKind('REPORT_RECEIVED')).toBe(false);
+    expect(isNotificationMailKind('CHAT_THREAD_CREATED')).toBe(false);
+  });
+
   it('대기 행을 만드는 채널 판단과 문안이 있는 종류가 같다', () => {
     const mailed = notificationKindSchema.options.filter((kind) =>
       [undefined, ...notifiedEnforcementSchema.options].some((enforcement) =>

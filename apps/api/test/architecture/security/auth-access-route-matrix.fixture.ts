@@ -690,6 +690,13 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
   {
     controller: SupportController,
+    handler: 'hideOwnTickets',
+    method: RequestMethod.POST,
+    path: 'api/support/tickets/hide',
+    access: 'protected',
+  },
+  {
+    controller: SupportController,
     handler: 'getOwnTicket',
     method: RequestMethod.GET,
     path: 'api/support/tickets/:ticketId',
@@ -778,6 +785,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     handler: 'markAllRead',
     method: RequestMethod.POST,
     path: 'api/notifications/read-all',
+    access: 'protected',
+  },
+  {
+    controller: NotificationsController,
+    handler: 'hide',
+    method: RequestMethod.POST,
+    path: 'api/notifications/hide',
     access: 'protected',
   },
   {

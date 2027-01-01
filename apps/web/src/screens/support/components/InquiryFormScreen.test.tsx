@@ -66,7 +66,7 @@ describe('InquiryFormScreen', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('sends the filled form, the mailed answer only when the member asked for it', () => {
+  it('sends the filled form, which asks for nothing else', () => {
     const onSubmit = vi.fn();
     render(
       <InquiryFormScreen
@@ -88,12 +88,9 @@ describe('InquiryFormScreen', () => {
       appealCategory: null,
       subject: '제목',
       body: '본문',
-      emailReplyConsent: false,
     });
 
-    fireEvent.click(screen.getByRole('checkbox', { name: copy.emailConsent }));
-    send(copy.submit);
-    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ emailReplyConsent: true }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('keeps what was written after a refused send and moves the focus to the reason', () => {

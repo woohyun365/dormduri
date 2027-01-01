@@ -176,7 +176,6 @@ function WriteFlowDemo(args: Parameters<typeof InquiryFormScreen>[0]) {
             category: sent.category,
             appealCategory: sent.appealCategory,
             subject: sent.subject,
-            emailReplyConsent: sent.emailReplyConsent,
             appealOf: appealAbout(args.address),
             messages: [{ id: 'm1', sender: 'USER', at: '방금', body: sent.body }],
           },

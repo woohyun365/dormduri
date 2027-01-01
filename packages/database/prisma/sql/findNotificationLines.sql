@@ -7,8 +7,8 @@
 -- @param {Int} $7:limit
 -- The lines of a member's inbox, newest first. The notifications of one target of $2 are one line, every other one is a
 -- line of its own, and a line stands where its newest notification does. Pages after the first count only what was there
--- as of $4, so a line that a new notification moves to the top meanwhile still comes in its old place. It reads all the
--- member's notifications, which a year's retention bounds.
+-- as of $4, so a line that a new notification moves to the top meanwhile still comes in its old place. What the member took
+-- out of the inbox ("hiddenAt") is in no line. It reads all the member's notifications, which a year's retention bounds.
 WITH mine AS MATERIALIZED (
   SELECT
     id,
@@ -19,6 +19,7 @@ WITH mine AS MATERIALIZED (
     "createdAt"
   FROM "UserNotification"
   WHERE "recipientUserId" = $1
+    AND "hiddenAt" IS NULL
     AND ($4::timestamptz IS NULL OR "createdAt" <= $4)
 ), newest AS (
   SELECT DISTINCT ON ("targetType", line)

@@ -172,7 +172,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
   `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT, 학업 변경 기회를 여는 `UserAcademicIdentityChangeAllowance` INSERT와 남은 기회·초기화 까닭(`resetReason`)·수정 시각(`updatedAt`) 열 UPDATE, 신고 처리가 쓰는 신고 상태 열 UPDATE와 `ReportCaseEvent` INSERT, 제재·참여 숨김·임시조치
   장부의 INSERT(숨김 해제, 임시조치 끝과 복원, 제재 철회는 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 닉네임을 바꾸고 되돌리는 `UserDisplayIdentity`의 닉네임 세 열·수정 시각과 시즌 프로필·그 이력·`SeasonMatchHistoryEntry`의 닉네임 사본 열 UPDATE와 `UserDisplayIdentityNicknameChangeEvent` INSERT, 탈퇴한 피신고인의 보존 요청과 이용이 제한된 회원의 탈퇴 요청(`SafetyRetentionRequest`)
-  INSERT, 홍보 링크(`PromotionLink`)의 INSERT와 끝낸 시각 UPDATE뿐이다. 그 요청에서 읽는 것은 탈퇴 요청의 결과를 보일 열(종류·대상 회원·요청 시각·건너뛴 시각과 이유·시즌 끝 날짜)뿐이고 신고 id와 감사 사건 id는 없다. 알림의 내용·읽음 열과 문의의 메일 회신 동의는 읽지 않고, 지우는 권한은 회원 의견 글(`MemberFeedbackNote`) 하나뿐이다(임시조치로 지우는 글은 본문 열을 비움)
+  INSERT, 홍보 링크(`PromotionLink`)의 INSERT와 끝낸 시각 UPDATE뿐이다. 그 요청에서 읽는 것은 탈퇴 요청의 결과를 보일 열(종류·대상 회원·요청 시각·건너뛴 시각과 이유·시즌 끝 날짜)뿐이고 신고 id와 감사 사건 id는 없다. 알림의 내용·읽음 열과 문의의 메일 회신 칸은 읽지 않고, 지우는 권한은 회원 의견 글(`MemberFeedbackNote`) 하나뿐이다(임시조치로 지우는 글은 본문 열을 비움)
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
   default privilege로 runtime에 새 table DML 자동 부여(RRPD·감사 table이 처음부터 열림), 관리자 기록 폐기·익명화를

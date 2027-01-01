@@ -1,6 +1,9 @@
 'use client';
 
-import type { ReceivedNotification } from '@repo/notifications-contract';
+import {
+  HIDE_NOTIFICATIONS_MAX_IDS,
+  type ReceivedNotification,
+} from '@repo/notifications-contract';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AccountRefusal } from '@/auth/api';
 import {
@@ -11,9 +14,13 @@ import {
   type InboxList,
   type MarkAllState,
 } from '@/screens/notifications';
+import { sayDone } from '@/done/doneNotice';
+import { removeInParts } from '@/hooks/removeInParts';
 import { readAs } from '@/hooks/usePageRead';
+import type { Removal } from '@/hooks/usePicking';
 import { useSendAway } from '@/hooks/useSendAway';
 import { useLastCount } from '@/hooks/useUnreadNotifications';
+import { pickCopy } from '@/screens/ui/model/pickCopy';
 import { notificationsApi } from '../api/notificationsApi';
 import { useInboxList } from './useInboxList';
 import { useNotificationFeed } from './useNotificationFeed';
@@ -102,6 +109,26 @@ export function useInbox(
     } else if (!answer || !sendAway(answer)) setMarkAll('failed');
   }
 
+  /** Deletes rows from the inbox. The lists are read again, for the rows that take their place and what came meanwhile. */
+  async function remove(ids: readonly string[]): Promise<Removal> {
+    const { removed, refusal } = await removeInParts(
+      ids,
+      HIDE_NOTIFICATIONS_MAX_IDS,
+      notificationsApi.hide,
+    );
+    if (removed.length > 0) {
+      all.remove(removed);
+      unread.remove(removed);
+    }
+    if (refusal && sendAway(refusal)) return 'leaving';
+    feed?.refreshCount();
+    void all.refresh();
+    void unread.refresh();
+    if (removed.length < ids.length) return 'failed';
+    sayDone(pickCopy.removed(removed.length, '개'));
+    return 'done';
+  }
+
   const draw = ({ state, more, loadMore, retry }: typeof all): InboxList => ({
     read: readAs(state, ({ items, pageInfo }) => ({
       rows: items.map((item) => {
@@ -122,5 +149,6 @@ export function useInbox(
     state: { unreadCount, readFailed, markAll, announcement },
     onRead: (id: string) => void read(id),
     onMarkAll: () => void readAll(),
+    remove,
   };
 }

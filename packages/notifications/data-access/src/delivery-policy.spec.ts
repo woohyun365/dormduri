@@ -22,15 +22,15 @@ describe('알림 종류마다 끌 수 있는지와 보낼 채널', () => {
     });
   });
 
-  it('모든 종류를 알림함으로 보내고, 운영팀 답변과 해결·종료만 메일로도 보낸다', () => {
+  it('모든 종류를 알림함으로 보내고, 문의의 알림은 이의 결과만 메일로도 보낸다', () => {
     expect(
       Object.fromEntries(
         notificationKindSchema.options.map((kind) => [kind, notificationChannels(kind)]),
       ),
     ).toEqual({
       SUPPORT_TICKET_CREATED: ['INBOX'],
-      SUPPORT_TICKET_REPLIED: ['INBOX', 'EMAIL'],
-      SUPPORT_TICKET_RESOLVED: ['INBOX', 'EMAIL'],
+      SUPPORT_TICKET_REPLIED: ['INBOX'],
+      SUPPORT_TICKET_RESOLVED: ['INBOX'],
       SUPPORT_APPEAL_RESOLVED: ['INBOX', 'EMAIL'],
       REPORT_RECEIVED: ['INBOX'],
       REPORT_RESOLVED: ['INBOX'],

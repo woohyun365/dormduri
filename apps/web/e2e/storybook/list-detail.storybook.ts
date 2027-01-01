@@ -222,14 +222,14 @@ test('the talk stays at its end while the box to write in grows', async ({ page 
 test('a talk that opens at its top stays there while its part changes its size', async ({
   page,
 }) => {
-  await openStory(page, 'support-page-inquirydetail--restricted-appeal-sent', 390, 760);
+  await openStory(page, 'support-page-inquirydetail--restricted-appeal-sent', 390, 700);
   const talk = talkOf(page);
   const room = () => talk.evaluate((element) => element.scrollHeight - element.clientHeight);
   const top = () => talk.evaluate((element) => element.scrollTop);
   await expect.poll(room).toBeGreaterThan(0);
   expect(await top()).toBe(0);
   const before = await room();
-  await page.setViewportSize({ width: 390, height: 740 });
+  await page.setViewportSize({ width: 390, height: 680 });
   await expect.poll(room).toBeGreaterThan(before);
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),

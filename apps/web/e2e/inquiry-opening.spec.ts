@@ -46,7 +46,11 @@ test.beforeEach(async ({ context, baseURL }) => {
   );
   await context.route('**/api/support/tickets*', (route) =>
     route.fulfill({
-      json: { items: [ticket], pageInfo: { hasNextPage: false, nextCursor: null } },
+      json: {
+        items:
+          new URL(route.request().url()).searchParams.get('group') === 'CLOSED' ? [] : [ticket],
+        pageInfo: { hasNextPage: false, nextCursor: null },
+      },
     }),
   );
   await context.route('**/api/support/tickets/t1', (route) =>

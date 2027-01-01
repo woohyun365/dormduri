@@ -69,7 +69,7 @@ Dispatcher는 1초마다 최대 8통을 집어 앞에 집은 메일의 답을 �
 
 중대 판의 개정 안내 메일(메일 종류 `LEGAL_REVISION_NOTICE`)도 같은 dispatcher·지표·경보로 나간다. 처리 가능 시각을 줄 선 안내 메일 전체로 초당 5통씩 늦춰 넣으므로 지연은 그 시각부터 잰다. 함께 밀려 있으면 인증 메일과 변경 알림을 먼저 집는다. 지연 지표는 집지 못하고 뒤에 남은 안내 메일까지 재므로, 인증 메일이 제때 나가도 안내 메일이 60초 넘게 밀리면 `AuthMailOutboxLagHigh`가 울린다. 안내 메일의 대상과 확인 절차는 [개정 안내 메일](legal-publication.md#개정-안내-메일)이 소유한다.
 
-문의 답변·해결 메일과 이용 정지·영구정지 고지 메일은 알림 module의 다른 dispatcher(`notification_mail_dispatcher`)가 같은 SES 설정으로 보낸다. `NotificationMailDeliveryFailing`은 1시간 안에 `api_notification_mail_dispatch_total`의 `failed`·`abandoned`가 세 번 이상 늘면 울린다. `[NotificationMailDispatcher] send failed` log 줄의 항목은 아래 4와 같으므로 SES 계정·credential·발신 주소를 같은 순서로 본다. 실패한 메일은 처음 발송을 합쳐 약 두 시간 동안 8번까지 스스로 시도하고, 그 뒤에는 대기열 행을 지운다(`abandoned`). 회원의 알림함에는 이미 알림이 있어 손으로 다시 보내지 않는다. `skipped`는 회원이 메일을 껐거나 탈퇴한 정상 결과다.
+이용 정지·영구정지 고지, 그 이의 결과, 조치 풀림 메일은 알림 module의 다른 dispatcher(`notification_mail_dispatcher`)가 같은 SES 설정으로 보낸다. `NotificationMailDeliveryFailing`은 1시간 안에 `api_notification_mail_dispatch_total`의 `failed`·`abandoned`가 세 번 이상 늘면 울린다. `[NotificationMailDispatcher] send failed` log 줄의 항목은 아래 4와 같으므로 SES 계정·credential·발신 주소를 같은 순서로 본다. 실패한 메일은 처음 발송을 합쳐 약 두 시간 동안 8번까지 스스로 시도하고, 그 뒤에는 대기열 행을 지운다(`abandoned`). 회원의 알림함에는 이미 알림이 있어 손으로 다시 보내지 않는다. `skipped`는 회원이 탈퇴했거나 조치가 이미 끝나 보낼 것이 없는 정상 결과다.
 
 1. `api_auth_mail_dispatch_total`의 `failed`, `unknown`, `superseded`, `accepted`를 비교한다.
 2. `api_auth_mail_outbox_lag_seconds`, dispatcher container health, DB connection waiting을 같은 시간 범위로 확인한다. 지연이 늘었으면 `api_auth_mail_send_duration_seconds`(결과 종류마다 발송 시작부터 메일 서버의 답이나 5초 제한까지)로 메일 서버가 느려졌는지 본다. 이 시간이 평소와 같으면 DB와 dispatcher 쪽이다.

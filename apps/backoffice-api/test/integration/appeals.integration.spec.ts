@@ -412,6 +412,22 @@ describe('backoffice appeals', () => {
         },
       ]);
       expect(JSON.stringify([audit, told])).not.toMatch(/private|what the member reads/u);
+      // The mail row waits with the id of the notification only.
+      expect(
+        await data.db.notificationMailOutboxEvent.findMany({
+          where: { notification: { targetId: ticketId } },
+        }),
+      ).toEqual([
+        {
+          id: expect.any(String),
+          notificationId: expect.any(String),
+          sendAttempts: 0,
+          availableAt: expect.any(Date),
+          lockedAt: null,
+          lockedBy: null,
+          createdAt: expect.any(Date),
+        },
+      ]);
     });
 
     it('takes a suspension back: the account opens again and the member hears of it once', async () => {

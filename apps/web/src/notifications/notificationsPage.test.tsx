@@ -6,6 +6,7 @@ import { AboutScreen, settingsPaths } from '@/screens/settings';
 import MePageClient from '@/settings/MePageClient';
 import SignedInGate from '@/settings/SignedInGate';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
+import { expectDone } from '@/done/test-support/expectDone';
 import InquiriesPageClient from '@/support/InquiriesPageClient';
 import SupportHomePageClient from '@/support/SupportHomePageClient';
 import { NotificationFeedProvider } from './NotificationFeedProvider';
@@ -124,6 +125,92 @@ describe('the notification inbox', () => {
     await row(/질문 c/);
     expect(rowNames()).toEqual(['c', 'a']);
     expect(await row(/질문 a/)).not.toHaveTextContent('안 읽음');
+  });
+
+  describe('deleting rows', () => {
+    const HIDE = 'POST /api/notifications/hide';
+    const button = (name: string) => screen.getByRole('button', { name });
+    const box = (name: RegExp) => screen.getByRole('checkbox', { name });
+    const confirm = async () => {
+      const question = await screen.findByRole('alertdialog', { name: '선택한 항목을 지울까요?' });
+      fireEvent.click(within(question).getByRole('button', { name: '지우기' }));
+    };
+    const draw = async () => {
+      const feed = fakeFeed(2);
+      render(<NotificationsPageClient />, { wrapper: feed.wrapper });
+      await row(/질문 a/);
+      await waitFor(() => expect(feed.listening()).toBe(2));
+      return feed;
+    };
+
+    it('deletes read and unread ones from both tabs, and counts the unread ones again', async () => {
+      const calls = stubBff({
+        [LIST]: [page([replied('c', 3), replied('b', 2, at(4)), replied('a', 1)])],
+        [UNREAD]: [page([replied('c', 3), replied('a', 1)])],
+        [HIDE]: [ok({ hiddenCount: 2 })],
+        [REREAD]: [page([replied('a', 1)])],
+        [UNREAD_AGAIN]: [page([replied('a', 1)]), page([replied('a', 1)])],
+      });
+      const feed = await draw();
+      fireEvent.click(screen.getByRole('tab', { name: /안 읽음/ }));
+      await waitFor(() => expect(rowNames()).toEqual(['c', 'a']));
+      fireEvent.click(screen.getByRole('tab', { name: '전체' }));
+
+      fireEvent.click(button('지우기'));
+      expect(screen.queryByRole('button', { name: '모두 읽음' })).toBeNull();
+      expect(within(screen.getByRole('tabpanel')).queryByRole('link')).toBeNull();
+      fireEvent.click(box(/질문 c/));
+      fireEvent.click(box(/질문 b/));
+      fireEvent.click(button('2개 지우기'));
+      await confirm();
+      await expectDone('2개를 지웠어요');
+
+      expect(calls.find(({ call }) => call === HIDE)?.body).toEqual({
+        notificationIds: ['c', 'b'],
+      });
+      await row(/질문 a/);
+      expect(rowNames()).toEqual(['a']);
+      expect(feed.refreshCount).toHaveBeenCalled();
+      expect(button('모두 읽음')).toBeVisible();
+      await waitFor(() => expect(screen.getByRole('heading', { name: '알림' })).toHaveFocus());
+      fireEvent.click(screen.getByRole('tab', { name: /안 읽음/ }));
+      expect(rowNames()).toEqual(['a']);
+    });
+
+    it('ends the picking when the other tab is opened, and picks from that one', async () => {
+      stubBff({
+        [LIST]: [page([replied('b', 2, at(4)), replied('a', 1)])],
+        [UNREAD]: [page([replied('a', 1)])],
+      });
+      await draw();
+      fireEvent.click(button('지우기'));
+      fireEvent.click(button('전체 선택'));
+      expect(button('2개 지우기')).toBeVisible();
+      fireEvent.click(screen.getByRole('tab', { name: /안 읽음/ }));
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      await waitFor(() => expect(rowNames()).toEqual(['a']));
+      fireEvent.click(button('지우기'));
+      fireEvent.click(button('전체 선택'));
+      expect(button('1개 지우기')).toBeVisible();
+      fireEvent.click(screen.getByRole('tab', { name: '전체' }));
+      expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+
+    it('keeps them and says so when it does not go through', async () => {
+      stubBff({
+        [LIST]: [page([replied('b', 2), replied('a', 1)])],
+        [HIDE]: [offline],
+        [REREAD]: [page([replied('b', 2), replied('a', 1)])],
+      });
+      await draw();
+      fireEvent.click(button('지우기'));
+      fireEvent.click(box(/질문 b/));
+      fireEvent.click(button('1개 지우기'));
+      await confirm();
+      expect(await screen.findByText('지우지 못했어요')).toBeVisible();
+      expect(box(/질문 b/)).toBeChecked();
+      expect(rowNames()).toEqual(['b', 'a']);
+    });
   });
 
   it('keeps what arrives while the list is read again', async () => {

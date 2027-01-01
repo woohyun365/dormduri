@@ -42,9 +42,14 @@ test.beforeEach(async ({ context, baseURL }) => {
   );
   await context.route('**/api/support/faq*', (route) => route.fulfill({ json: faq }));
   await context.route('**/api/support/tickets*', (route) => {
-    listReads += 1;
+    const closed = new URL(route.request().url()).searchParams.get('group') === 'CLOSED';
+    // The page reads both halves of the list at a time.
+    if (!closed) listReads += 1;
     return route.fulfill({
-      json: { items, pageInfo: { hasNextPage: false, nextCursor: null } },
+      json: {
+        items: closed ? [] : items,
+        pageInfo: { hasNextPage: false, nextCursor: null },
+      },
     });
   });
   await context.route('**/api/support/tickets/t*', (route) => {
@@ -152,7 +157,7 @@ test('목록만 보이는 화면으로 옮겨도 맨 위에서 시작한다', as
 
   // From an inquiry opened by its address, on a window too low for its frame and moved down, by the way up over its title.
   // (Opened from the list, that way goes back to where the list was.)
-  await page.setViewportSize({ width: 390, height: 300 });
+  await page.setViewportSize({ width: 390, height: 260 });
   await page.goto(inquiryPath('t3'));
   await expect(page.getByText('t3의 글', { exact: true })).toBeVisible();
   await page.evaluate(() => window.scrollTo({ top: 100_000, behavior: 'instant' }));

@@ -108,6 +108,15 @@ export const withRead = (
   ),
 });
 
+/** The list without the rows the member deleted. */
+export const withoutRows = (
+  read: ReceivedNotificationListResponse,
+  ids: readonly string[],
+): ReceivedNotificationListResponse => ({
+  ...read,
+  items: read.items.filter(({ id }) => !ids.includes(id)),
+});
+
 /** What the next visit starts with after the list was read again: its first page, not all the page shows. */
 export const firstOf = (
   read: ReceivedNotificationListResponse,

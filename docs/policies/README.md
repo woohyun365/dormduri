@@ -75,7 +75,7 @@ PR diff에 적용하며, 기술 layer 영역(FE·BFF·BE) 판정과는 다른 �
 9. **데이터 보유기간·파기 절차·법적 근거는 `data-retention.md`가 단독 소유한다.**
 10. **적용 법령 계층 구조·서비스 행위별 법령 매핑은 `legal-basis.md`가 단독 소유한다.**
 11. **신고 카테고리·제재 사다리·증거 판단·임시조치·고지 원칙은 `incident-enforcement.md`가 단독 소유한다.**
-12. **support ticket, appeal, FAQ, 이메일 회신 동의는 `support-communication.md`가 단독 소유한다.**
+12. **support ticket, appeal, FAQ는 `support-communication.md`가 단독 소유한다.**
 13. **알림함, notification writer/outbox payload privacy, Push 제외 경계는 `notification-inbox.md`가 단독 소유한다.**
 14. **운영 관측 수집 목적, 로그·메트릭 개인정보, 접근, 보존과 fail-open 규칙은 `operational-observability.md`가 단독 소유한다.**
 15. **Production secret, DB, migration, ingress, health, rollback과 release blocker 불변 조건은 `production-runtime-safety.md`가 단독 소유한다.**

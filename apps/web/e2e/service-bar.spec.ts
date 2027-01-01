@@ -70,7 +70,10 @@ test.beforeEach(async ({ context, baseURL }) => {
     route.fulfill({ json: { status: 'authenticated', user: makeCurrentUser().user } }),
   );
   await context.route('**/api/support/faq*', (route) => route.fulfill({ json: faq }));
-  await context.route('**/api/support/tickets*', (route) => route.fulfill({ json: tickets }));
+  await context.route('**/api/support/tickets*', (route) => {
+    const closed = new URL(route.request().url()).searchParams.get('group') === 'CLOSED';
+    return route.fulfill({ json: closed ? { ...tickets, items: [] } : tickets });
+  });
 });
 
 test('내린 화면에서 막대로 옮기면 새 화면은 첫 장면부터 맨 위이고, 뒤로 가면 보던 자리다', async ({

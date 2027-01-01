@@ -1,7 +1,4 @@
-import {
-  notificationPayloadSchemaByKind,
-  type NotificationKind,
-} from '@repo/notifications-contract';
+import type { NotificationKind } from '@repo/notifications-contract';
 import { renderMailCard } from '#platform/mail/mail-card.js';
 import {
   MAIL_SITE_LABEL,
@@ -14,37 +11,16 @@ import type { RenderedMail } from '#platform/mail/ses-mail-transport.js';
 import type { NotificationEnforcementMailMeasure } from '../application/ports/notification-enforcement-mail.port.js';
 
 // The mail copy of a notification: what happened and where to read on, also because a bounce notice repeats the subject
-// line. For a ticket (docs/policies/support-communication.md SC-R5) neither the answer nor its title or category goes in.
+// line. Of a decided appeal (docs/policies/support-communication.md SC-R5) neither the decision nor the ticket's title or
+// category goes in.
 // A suspension or a permanent ban says which it is and until when, and leads to the login that shows the rest; the reason,
 // the report and the measure's id do not go in, nor anything of the measure when the account opens again
 // (docs/policies/notification-inbox.md NI-R17).
 
-type TicketMailKind = Extract<
+export type NotificationMailKind = Extract<
   NotificationKind,
-  'SUPPORT_TICKET_REPLIED' | 'SUPPORT_TICKET_RESOLVED'
+  'SUPPORT_APPEAL_RESOLVED' | 'ENFORCEMENT_APPLIED' | 'ENFORCEMENT_LIFTED'
 >;
-export type NotificationMailKind =
-  TicketMailKind | 'SUPPORT_APPEAL_RESOLVED' | 'ENFORCEMENT_APPLIED' | 'ENFORCEMENT_LIFTED';
-
-type TicketMailWords = Pick<MailContent, 'subject' | 'title'> & { line: string };
-
-const OPEN_TICKET_LABEL = '문의 확인하기';
-const ANSWER_AFTER_LOGIN = '답변 내용은 로그인 후 확인해 주세요.';
-
-const ANSWERED = {
-  subject: '[돔두리] 문의에 답변이 왔어요',
-  title: '문의에 답변이 왔어요',
-  line: '남겨 주신 문의에 운영팀이 답변했어요.',
-};
-const ANSWERED_AND_DONE = {
-  ...ANSWERED,
-  line: '남겨 주신 문의에 운영팀이 답변하고 처리를 마쳤어요.',
-};
-const DONE = {
-  subject: '[돔두리] 문의 처리가 끝났어요',
-  title: '문의 처리가 끝났어요',
-  line: '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
-};
 
 // The decision on an appeal bears on the member's rights, so its mail speaks formally (fe.ds.copy-style).
 const DECIDED_TITLE = '이의 신청 결과를 안내해 드립니다';
@@ -125,8 +101,6 @@ function appealMail(ticketId: string): MailContent {
 
 export function isNotificationMailKind(kind: NotificationKind): kind is NotificationMailKind {
   return (
-    kind === 'SUPPORT_TICKET_REPLIED' ||
-    kind === 'SUPPORT_TICKET_RESOLVED' ||
     kind === 'SUPPORT_APPEAL_RESOLVED' ||
     kind === 'ENFORCEMENT_APPLIED' ||
     kind === 'ENFORCEMENT_LIFTED'
@@ -139,7 +113,6 @@ export function supportTicketUrl(ticketId: string): string {
 }
 
 export type NotificationMailInput =
-  | { kind: TicketMailKind; payload: unknown; ticketId: string }
   | { kind: 'SUPPORT_APPEAL_RESOLVED'; ticketId: string }
   | { kind: 'ENFORCEMENT_APPLIED'; measure: NotificationEnforcementMailMeasure }
   | { kind: 'ENFORCEMENT_LIFTED' };
@@ -147,19 +120,7 @@ export type NotificationMailInput =
 export function buildNotificationMailContent(input: NotificationMailInput): MailContent {
   if (input.kind === 'ENFORCEMENT_APPLIED') return restrictedMail(input.measure);
   if (input.kind === 'ENFORCEMENT_LIFTED') return REOPENED_MAIL;
-  if (input.kind === 'SUPPORT_APPEAL_RESOLVED') return appealMail(input.ticketId);
-  const words = ticketMailWords(input.kind, input.payload);
-  return {
-    subject: words.subject,
-    preheader: words.line,
-    title: words.title,
-    lead: [words.line],
-    code: null,
-    summary: null,
-    action: { label: OPEN_TICKET_LABEL, url: supportTicketUrl(input.ticketId) },
-    safety: [ANSWER_AFTER_LOGIN],
-    footer: [MAIL_SITE_LABEL],
-  };
+  return appealMail(input.ticketId);
 }
 
 export function renderNotificationMail(input: NotificationMailInput): RenderedMail {
@@ -169,10 +130,4 @@ export function renderNotificationMail(input: NotificationMailInput): RenderedMa
     html: renderMailCard(content, MAIL_THEME),
     text: renderMailText(content),
   };
-}
-
-function ticketMailWords(kind: TicketMailKind, payload: unknown): TicketMailWords {
-  const { status } = notificationPayloadSchemaByKind[kind].parse(payload);
-  if (kind === 'SUPPORT_TICKET_RESOLVED') return DONE;
-  return status === 'WAITING_USER' ? ANSWERED : ANSWERED_AND_DONE;
 }

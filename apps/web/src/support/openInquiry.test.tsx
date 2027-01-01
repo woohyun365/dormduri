@@ -28,7 +28,8 @@ const sessionIs = (restriction?: Session['restriction']) =>
     resume: vi.fn(),
   } as unknown as Session);
 
-const LIST = 'GET /api/support/tickets';
+const LIST = 'GET /api/support/tickets?group=ACTIVE';
+const CLOSED_LIST = 'GET /api/support/tickets?group=CLOSED';
 const DETAIL = 'GET /api/support/tickets/t1';
 const REPLY = 'POST /api/support/tickets/t1/messages';
 const SESSION = 'POST /api/auth/session/resolve';
@@ -672,6 +673,7 @@ describe('the list beside an inquiry left open', () => {
         page(ticket('WAITING_USER'), ticket('OPEN', 't2')),
         page(ticket('WAITING_USER', 't2'), ticket('WAITING_USER')),
       ],
+      [CLOSED_LIST]: [page(), page(), page()],
       [DETAIL]: [inquiry('OPEN'), answered()],
     });
     const feed = await openBeside();
@@ -686,6 +688,7 @@ describe('the list beside an inquiry left open', () => {
   it("shows this inquiry's state when the list itself could not be read again", async () => {
     stubBff({
       [LIST]: [page(ticket('OPEN')), offline],
+      [CLOSED_LIST]: [page(), page()],
       [DETAIL]: [inquiry('OPEN'), answered()],
     });
     const feed = await openBeside();

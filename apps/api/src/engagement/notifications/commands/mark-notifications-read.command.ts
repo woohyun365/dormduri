@@ -1,38 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@repo/database/client';
-import {
-  NOTIFICATION_LINE_TARGET_TYPES,
-  type MarkNotificationReadResponse,
-  type MarkNotificationsReadResponse,
-  type MarkNotificationTargetReadRequest,
-  type NotificationTargetType,
+import type {
+  MarkNotificationReadResponse,
+  MarkNotificationsReadResponse,
+  MarkNotificationTargetReadRequest,
 } from '@repo/notifications-contract';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { notificationErrors } from '../errors/notification.errors.js';
-
-const lineTargetTypes: ReadonlySet<NotificationTargetType> = new Set(
-  NOTIFICATION_LINE_TARGET_TYPES,
-);
-
-/** The notifications of one line up to the given one, in the order of the list (docs/policies/notification-inbox.md NI-R18). */
-function lineThrough({
-  id,
-  targetType,
-  targetId,
-  createdAt,
-}: {
-  id: string;
-  targetType: NotificationTargetType;
-  targetId: string;
-  createdAt: Date;
-}): Prisma.UserNotificationWhereInput {
-  if (!lineTargetTypes.has(targetType)) return { id };
-  return {
-    targetType,
-    targetId,
-    OR: [{ createdAt: { lt: createdAt } }, { createdAt, id: { lte: id } }],
-  };
-}
+import { lineThrough, notificationLineSelect } from './notification-line.js';
 
 /** Marks the member's own notifications read; another member's notification is never told apart from none. */
 @Injectable()
@@ -64,7 +38,7 @@ export class MarkNotificationsReadCommand {
     const now = await this.prisma.getDatabaseNow();
     const through = await this.prisma.userNotification.findMany({
       where: { id: { in: [...notificationIds] }, recipientUserId: userId },
-      select: { id: true, targetType: true, targetId: true, createdAt: true },
+      select: notificationLineSelect,
     });
     const result = await this.prisma.userNotification.updateMany({
       where: { recipientUserId: userId, readAt: null, OR: through.map(lineThrough) },

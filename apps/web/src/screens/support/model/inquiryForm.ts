@@ -21,7 +21,6 @@ export type InquiryValues = {
   readonly appealCategory: SupportAppealCategory | null;
   readonly subject: string;
   readonly body: string;
-  readonly emailReplyConsent: boolean;
 };
 
 export type InquiryField = 'category' | 'appealCategory' | 'subject' | 'body';
@@ -67,7 +66,6 @@ export function startInquiry(address: InquiryAddress): InquiryValues {
     appealCategory: appeal !== null && appealChoices(address).includes(appeal) ? appeal : null,
     subject: '',
     body: '',
-    emailReplyConsent: false,
   };
 }
 
@@ -101,17 +99,19 @@ export function missingInquiryFields(values: InquiryValues): readonly InquiryFie
   return missing;
 }
 
+/** What the form sends. Answers come as notifications, so it asks for no mail (support-communication.md). */
+export type NewInquiry = Omit<CreateSupportTicketRequest, 'emailReplyConsent'>;
+
 /** The create request of a filled form: the appeal's parts go only with an appeal. */
 export function toCreateRequest(
   values: InquiryValues & { readonly category: SupportTicketCategory },
   { related, faq }: InquiryAddress,
-): CreateSupportTicketRequest {
-  const { category, appealCategory, subject, body, emailReplyConsent } = values;
+): NewInquiry {
+  const { category, appealCategory, subject, body } = values;
   return {
     category,
     subject: subject.trim(),
     body: body.trim(),
-    emailReplyConsent,
     ...(category === 'APPEAL' ? { appealCategory, relatedEntityId: related } : {}),
     ...(faq === null ? {} : { sourceFaqArticleId: faq }),
   };

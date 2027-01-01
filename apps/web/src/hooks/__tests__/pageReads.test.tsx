@@ -40,6 +40,7 @@ import {
 } from '@/screens/support';
 import {
   faqs,
+  grouped,
   inquiries,
   openInquiry,
   reportAppealInquiry,
@@ -314,7 +315,7 @@ const pages: Record<string, Phases> = {
   'the inquiries': {
     loading: inquiriesPage(loading),
     failed: inquiriesPage(failed),
-    ready: [inquiriesPage(ready({ rows: inquiries, hasMore: false }))],
+    ready: [inquiriesPage(ready(grouped(inquiries)))],
   },
   'an inquiry': {
     loading: inquiryPage(loading),
@@ -386,7 +387,7 @@ const pages: Record<string, Phases> = {
   },
   'the inquiries beside an inquiry': {
     loading: besideInquiry(loading),
-    ready: [besideInquiry(ready({ rows: inquiries, hasMore: false }))],
+    ready: [besideInquiry(ready(grouped(inquiries)))],
   },
   'the notices beside a notice': {
     loading: besideNotice(loading),

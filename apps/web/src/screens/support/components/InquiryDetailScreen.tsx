@@ -22,7 +22,7 @@ import {
   useFirstReading,
   WordsBar,
 } from '@/screens/ui/feedback';
-import { Callout, ResultNote, Switch, TextAreaField } from '@/screens/ui/form';
+import { Callout, ResultNote, TextAreaField } from '@/screens/ui/form';
 import { useFocusAfterResult, useFocusRequest } from '@/screens/ui/form/focus';
 import { PaneTitle, PaneTitleWhole } from '@/screens/ui/frame';
 import { BlankPlainRow, PlainList, PlainRow } from '@/screens/ui/list';
@@ -57,9 +57,6 @@ export type ReplySubmit = 'idle' | 'pending' | 'failed';
 /** When the member may answer again; `held` keeps the button off until then. */
 export type ReplyLimit = { readonly until: string; readonly held: boolean };
 
-/** Turning the mailed copy of answers on or off: as it is, being saved, or failed (it stays as it was). */
-export type MailChange = 'idle' | 'pending' | 'failed';
-
 /** The inquiry's read, or none to show: deleted or not the member's own (the same answer for both). */
 export type InquiryRead = LoadState<InquiryDetail> | { readonly status: 'missing' };
 
@@ -90,13 +87,11 @@ export function InquiryDetailScreen({
   sentCount = 0,
   draft = '',
   announcement,
-  mail = 'idle',
   focus = null,
   withdrawal,
   cancel,
   onReply,
   onCarryOn,
-  onMailChange,
   onRetry,
 }: {
   inquiry: InquiryRead;
@@ -114,7 +109,6 @@ export function InquiryDetailScreen({
   /** What the box holds at first. */
   draft?: string;
   announcement?: InquiryAnnouncement;
-  mail?: MailChange;
   focus?: FocusRequest<InquiryFocusTarget> | null;
   /** Set for a withdrawal request, which goes on there once it is closed and not in a new inquiry. */
   withdrawal?: WithdrawalWay;
@@ -126,7 +120,6 @@ export function InquiryDetailScreen({
    * a suspended or banned member writes only some kinds).
    */
   onCarryOn?: (body: string) => void;
-  onMailChange?: (on: boolean) => void;
   onRetry?: () => void;
 }) {
   const copy = inquiryDetailCopy;
@@ -244,9 +237,6 @@ export function InquiryDetailScreen({
             lastRef={lastMessage}
             items={items}
           />
-          {detail.status !== 'CLOSED' ? (
-            <MailPart on={detail.emailReplyConsent} mail={mail} onChange={onMailChange} />
-          ) : null}
           {cancel ? <WithdrawalCancelPart cancel={cancel} /> : null}
         </>
       ) : null}
@@ -406,7 +396,7 @@ function Message({
     <li
       ref={itemRef}
       tabIndex={-1}
-      className={`flex scroll-mt-4 flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
+      className={`flex scroll-my-4 flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
       <p className="flex flex-wrap gap-x-1.5 text-body-sm text-fg-quiet">
         <span
@@ -615,33 +605,5 @@ function LockedReply({
         </Link>
       ) : null}
     </Part>
-  );
-}
-
-// Whether the answers are also mailed. The switch shows the side asked for while it is saved and goes back when that
-// failed; it stays in its place, so it keeps the focus and the reason is read as an alert.
-function MailPart({
-  on,
-  mail,
-  onChange,
-}: {
-  on: boolean;
-  mail: MailChange;
-  onChange?: (on: boolean) => void;
-}) {
-  const copy = inquiryDetailCopy.mail;
-  const pending = mail === 'pending';
-  return (
-    <div className="flex flex-col gap-2 border-t border-stroke-subtle pt-2">
-      <Switch
-        label={copy.title}
-        checked={pending ? !on : on}
-        onChange={onChange}
-        pending={pending}
-      />
-      {mail === 'failed' ? (
-        <ResultNote tone="danger" title={copy.failed.title} detail={copy.failed.detail} />
-      ) : null}
-    </div>
   );
 }

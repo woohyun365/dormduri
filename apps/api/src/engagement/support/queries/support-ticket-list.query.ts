@@ -15,6 +15,7 @@ export class SupportTicketListQuery {
   ): Promise<SupportTicketListResponse> {
     const records = await this.repository.listForRequester({
       requesterUserId: authUser.id,
+      group: query.group,
       status: query.status,
       category: query.category,
       cursor: decodeSupportTicketCursor(query.cursor),

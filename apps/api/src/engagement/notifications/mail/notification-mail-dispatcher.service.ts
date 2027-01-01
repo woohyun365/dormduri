@@ -32,14 +32,14 @@ import {
 } from '#platform/observability/metrics/domain-metrics.port.js';
 import { errorType } from '#platform/observability/logging/error-type.js';
 import { NOTIFICATION_ENFORCEMENT_MAILS } from '../application/ports/notification-enforcement-mail.port.js';
-import { NOTIFICATION_MAIL_CHOICES } from '../application/ports/notification-mail-choice.port.js';
+import { NOTIFICATION_APPEAL_MAILS } from '../application/ports/notification-appeal-mail.port.js';
 import notificationDispatcherConfig from '../config/notification-dispatcher.config.js';
 import {
   NOTIFICATION_MAIL_DISPATCH_METRIC,
   type NotificationMailOutcome,
 } from '../observability/notification-metric.definitions.js';
 import type { NotificationEnforcementMails } from './notification-enforcement-mails.js';
-import type { NotificationMailChoices } from './notification-mail-choices.js';
+import type { NotificationAppealMails } from './notification-appeal-mails.js';
 import {
   isNotificationMailKind,
   renderNotificationMail,
@@ -73,8 +73,8 @@ export type NotificationMailDispatchResult = Record<NotificationMailOutcome, num
 
 /**
  * Sends the mail copies of notifications (docs/policies/notification-inbox.md NI-R17). The outbox row names the
- * notification only: the address, whether the member takes the mail and whether the suspension or ban it tells of still
- * holds are read right before each send, and the row is deleted once nothing is left to send. The inbox already has the
+ * notification only: the address, whether the appeal it tells of is one on a suspension or a ban and whether the restriction
+ * it tells of still holds are read right before each send, and the row is deleted once nothing is left to send. The inbox already has the
  * notification, so a mail that keeps failing is dropped. Delivery is at least once: a send that timed out after the
  * provider took it, or a process that ended before the delete, is sent again. Logs carry the row id, the outcome and the provider message id, never the address or the text.
  */
@@ -89,8 +89,8 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     private readonly prisma: PrismaService,
     @Inject(NOTIFICATION_MAIL_SENDER)
     private readonly sender: NotificationMailSender,
-    @Inject(NOTIFICATION_MAIL_CHOICES)
-    private readonly choices: NotificationMailChoices,
+    @Inject(NOTIFICATION_APPEAL_MAILS)
+    private readonly appealMails: Pick<NotificationAppealMails, 'goesByMail'>,
     @Inject(NOTIFICATION_ENFORCEMENT_MAILS)
     private readonly enforcementMails: Pick<NotificationEnforcementMails, 'measure'>,
     @Inject(notificationDispatcherConfig.KEY)
@@ -211,9 +211,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       select: {
         kind: true,
         recipientUserId: true,
-        targetType: true,
         targetId: true,
-        payload: true,
       },
     });
     if (!record || !isNotificationMailKind(record.kind)) {
@@ -221,13 +219,6 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     }
     const toEmail = await findActiveMemberEmail(this.prisma, record.recipientUserId);
     if (toEmail === null) {
-      return null;
-    }
-    const takesMail =
-      record.kind === 'SUPPORT_APPEAL_RESOLVED'
-        ? await this.choices.takesAppealDecisionMail(this.prisma, record)
-        : await this.choices.wantsMail(this.prisma, record);
-    if (!takesMail) {
       return null;
     }
     const input = await this.readMailInput({ ...record, kind: record.kind }, now);
@@ -247,7 +238,6 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       kind: NotificationMailKind;
       recipientUserId: string;
       targetId: string;
-      payload: unknown;
     },
     now: Date,
   ): Promise<NotificationMailInput | null> {
@@ -266,9 +256,9 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
           ? null
           : { kind: record.kind };
       case 'SUPPORT_APPEAL_RESOLVED':
-        return { kind: record.kind, ticketId: record.targetId };
-      default:
-        return { kind: record.kind, payload: record.payload, ticketId: record.targetId };
+        return (await this.appealMails.goesByMail(this.prisma, record))
+          ? { kind: record.kind, ticketId: record.targetId }
+          : null;
     }
   }
 

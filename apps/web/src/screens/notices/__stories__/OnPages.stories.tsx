@@ -153,7 +153,10 @@ function OnServicePage({ palette }: Args) {
       <InquiriesScreen
         palette={palette}
         unreadCount={0}
-        inquiries={{ status: 'ready', value: { rows: [], hasMore: false } }}
+        inquiries={{
+          status: 'ready',
+          value: { active: { rows: [], hasMore: false }, closed: { rows: [], hasMore: false } },
+        }}
       />
     </StandingNotice>
   );

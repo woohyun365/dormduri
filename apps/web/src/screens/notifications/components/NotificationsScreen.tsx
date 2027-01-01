@@ -4,7 +4,15 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Tabs } from '@/screens/ui/controls';
 import { EmptyState, LoadAnnouncement, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
-import { MoreRows } from '@/screens/ui/list';
+import { titleButton } from '@/screens/ui/controls/buttons';
+import { TitleFocus } from '@/screens/ui/frame';
+import {
+  MoreRows,
+  PickButtons,
+  PickedAction,
+  PickedQuestion,
+  type Picking,
+} from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage } from '@/screens/ui/nav';
 import { notificationCopy } from '../model/notificationCopy';
@@ -35,7 +43,7 @@ export type InboxAnnouncement = { readonly id: string; readonly text: string };
 // OUX-Q23). The unread tab is a list of its own that the service filters, read when it is opened, and its number is the
 // service's count (the bar's number). A row opens the page of what it is about, or only marks itself read while that page
 // does not exist, and says under itself when the mark failed. The tabs come with the rows: an inbox without a notification
-// has none. A notification that comes while the inbox is open is read out and never takes the focus.
+// has none. The member picks rows of the open tab to delete them, unread ones too (Owner 2027-01-01). A notification that comes while the inbox is open is read out and never takes the focus.
 export function NotificationsScreen({
   all,
   unread,
@@ -46,6 +54,7 @@ export function NotificationsScreen({
   onMarkAll,
   onRead,
   onTab,
+  picking,
   palette = 'auto',
 }: {
   all: InboxList;
@@ -60,8 +69,11 @@ export function NotificationsScreen({
   /** An unread row was opened or pressed. */
   onRead?: (id: string) => void;
   onTab?: (tab: InboxTab) => void;
+  /** Deleting rows of the open tab. */
+  picking?: Picking;
   palette?: AuthPalette;
 }) {
+  const reading = { readFailed, onRead, picking };
   const rows = all.read.status === 'ready' ? all.read.value.rows : [];
   const listed = rows.length > 0;
   const phase = phaseOf(all.read);
@@ -75,12 +87,17 @@ export function NotificationsScreen({
       title={notificationCopy.title}
       headerAction={
         listed ? (
-          <MarkAllButton
-            anyUnread={anyUnread}
-            state={markAll}
-            onMarkAll={onMarkAll}
-            className="-mr-3"
-          />
+          <div className="flex flex-wrap gap-x-5">
+            {picking?.picked ? null : (
+              <MarkAllButton
+                anyUnread={anyUnread}
+                state={markAll}
+                onMarkAll={onMarkAll}
+                look={titleButton}
+              />
+            )}
+            {picking ? <PickButtons {...picking} /> : null}
+          </div>
         ) : (
           // The button's height from the start, so the title does not move when it comes.
           <span aria-hidden="true" className="min-h-target-primary" />
@@ -121,18 +138,31 @@ export function NotificationsScreen({
               {
                 id: 'all',
                 label: notificationCopy.all,
-                panel: <ListPanel list={all} silent readFailed={readFailed} onRead={onRead} />,
+                panel: <ListPanel list={all} silent {...reading} />,
               },
               {
                 id: 'unread',
                 label: notificationCopy.unread,
                 count: unreadCount ?? undefined,
-                panel: <ListPanel list={unread} readFailed={readFailed} onRead={onRead} />,
+                panel: <ListPanel list={unread} {...reading} />,
               },
             ]}
           />
+          {picking ? (
+            <PickedAction
+              picking={picking}
+              unit="개"
+              className="md:-mx-5 md:px-5 md:pt-4 md:pb-5"
+            />
+          ) : null}
         </>
       )}
+      {picking ? (
+        <>
+          <PickedQuestion {...picking} />
+          <TitleFocus request={picking.removals || null} />
+        </>
+      ) : null}
     </ActivityPage>
   );
 }
@@ -167,8 +197,7 @@ function Pages({
   page,
   more,
   onMore,
-  readFailed,
-  onRead,
+  ...reading
 }: {
   page: NotificationPage;
   more: InboxList['more'];
@@ -185,8 +214,7 @@ function Pages({
             <NotificationRows
               rows={group.rows}
               label={notificationCopy.days[group.day]}
-              readFailed={readFailed}
-              onRead={onRead}
+              {...reading}
             />
           </section>
         ))}

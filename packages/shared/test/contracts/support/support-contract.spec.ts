@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hideSupportTicketsRequestSchema,
+  hideSupportTicketsResponseSchema,
   SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
   appendSupportTicketMessageRequestSchema,
   createSupportTicketRequestSchema,
@@ -146,6 +148,42 @@ describe('support shared/API contract', () => {
       listSupportTicketsQuerySchema.parse({ status: 'OPEN', category: 'BUG', limit: '10' }),
     ).toEqual({ status: 'OPEN', category: 'BUG', limit: 10 });
     expect(listSupportFaqQuerySchema.parse({ category: 'OTHER' })).toEqual({ category: 'OTHER' });
+  });
+
+  it('목록 query는 묶음 둘만 받고, 지우기는 서로 다른 문의 1건에서 50건까지다', () => {
+    for (const group of ['ACTIVE', 'CLOSED']) {
+      expect(listSupportTicketsQuerySchema.parse({ group })).toMatchObject({ group });
+    }
+    expect(listSupportTicketsQuerySchema.parse({})).not.toHaveProperty('group');
+    expect(listSupportTicketsQuerySchema.safeParse({ group: 'RESOLVED' }).success).toBe(false);
+
+    const ids = (count: number) => Array.from({ length: count }, (_, index) => `ticket-${index}`);
+    const accepts = (ticketIds: unknown) =>
+      hideSupportTicketsRequestSchema.safeParse({ ticketIds }).success;
+    expect([accepts(ids(1)), accepts(ids(50))]).toEqual([true, true]);
+    for (const refused of [[], ids(51), ['ticket-1', ' ticket-1 '], [''], undefined]) {
+      expect([refused, accepts(refused)]).toEqual([refused, false]);
+    }
+    expect(hideSupportTicketsResponseSchema.parse({ hiddenCount: 1 })).toEqual({ hiddenCount: 1 });
+  });
+
+  // The API before or after the one that sends the member's old choice of a mail.
+  it('문의 응답은 메일 회신 칸이 없어도 읽는다', () => {
+    const ticket = {
+      id: 'ticket-1',
+      category: 'BUG',
+      subject: '버그 문의',
+      status: 'OPEN',
+      relatedEntityId: null,
+      appealCategory: null,
+      lastMessageAt: '2026-06-08T00:00:00.000Z',
+      closedAt: null,
+      createdAt: '2026-06-08T00:00:00.000Z',
+      updatedAt: '2026-06-08T00:00:00.000Z',
+    };
+    expect(supportTicketDetailResponseSchema.parse({ ticket, messages: [] }).ticket).toEqual(
+      ticket,
+    );
   });
 
   it('FAQ 목록 query는 배치 위치 둘만 받고 위치 기본값을 schema에 두지 않는다', () => {

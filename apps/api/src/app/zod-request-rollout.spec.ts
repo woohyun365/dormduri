@@ -375,6 +375,15 @@ row(SupportController, 'listOwnTickets', 'get', '/api/support/tickets', SupportS
 ]);
 row(
   SupportController,
+  'hideOwnTickets',
+  'post',
+  '/api/support/tickets/hide',
+  SupportService,
+  [actor, ['ticket-1']],
+  { body: { ticketIds: [' ticket-1 '] } },
+);
+row(
+  SupportController,
   'getOwnTicket',
   'get',
   '/api/support/tickets/%20ticket-1%20',
@@ -427,6 +436,15 @@ row(
   'markManyRead',
   'post',
   '/api/notifications/read',
+  NotificationsService,
+  [actor, ['notification-1']],
+  { body: { notificationIds: [' notification-1 '] } },
+);
+row(
+  NotificationsController,
+  'hide',
+  'post',
+  '/api/notifications/hide',
   NotificationsService,
   [actor, ['notification-1']],
   { body: { notificationIds: [' notification-1 '] } },

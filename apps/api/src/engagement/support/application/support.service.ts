@@ -10,6 +10,7 @@ import type { AuthenticatedUserContext } from '#platform/security/access/auth-ac
 import { SupportFaqCache } from '../cache/support-faq.cache.js';
 import { AppendSupportTicketMessageCommand } from '../commands/append-support-ticket-message.command.js';
 import { CreateSupportTicketCommand } from '../commands/create-support-ticket.command.js';
+import { HideSupportTicketsCommand } from '../commands/hide-support-tickets.command.js';
 import { SetSupportTicketEmailRepliesCommand } from '../commands/set-support-ticket-email-replies.command.js';
 import { SupportTicketDetailQuery } from '../queries/support-ticket-detail.query.js';
 import { SupportTicketListQuery } from '../queries/support-ticket-list.query.js';
@@ -20,6 +21,7 @@ export class SupportService {
     private readonly createTicketCommand: CreateSupportTicketCommand,
     private readonly appendMessageCommand: AppendSupportTicketMessageCommand,
     private readonly setEmailRepliesCommand: SetSupportTicketEmailRepliesCommand,
+    private readonly hideTicketsCommand: HideSupportTicketsCommand,
     private readonly ticketListQuery: SupportTicketListQuery,
     private readonly ticketDetailQuery: SupportTicketDetailQuery,
     private readonly faqCache: SupportFaqCache,
@@ -43,6 +45,10 @@ export class SupportService {
     request: AppendSupportTicketMessageRequest,
   ) {
     return this.appendMessageCommand.execute({ authUser, ticketId, request });
+  }
+
+  hideOwnTickets(authUser: AuthenticatedUserContext, ticketIds: readonly string[]) {
+    return this.hideTicketsCommand.execute({ authUser, ticketIds });
   }
 
   setOwnEmailReplies(

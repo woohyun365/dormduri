@@ -554,7 +554,8 @@ describe('a read again that fails', () => {
     fireEvent.click(retry());
     fireEvent.click(retry());
     await settle();
-    expect(asked()).toBe(before + 1);
+    // Both halves of the list, once each.
+    expect(asked()).toBe(before + 2);
     expect(shows('문의 t1')).toBe(true);
     answer(FAILED);
     await waitFor(() => expect(told).not.toBeInTheDocument());
@@ -739,7 +740,7 @@ describe('a read again that fails', () => {
 
   it.each([
     ['the help center', <SupportHomePageClient key="h" mayBeSignedIn />, '질문 q1', 0],
-    ['the inquiries', <InquiriesPageClient key="i" />, '문의 t1', 1],
+    ['the inquiries', <InquiriesPageClient key="i" />, '문의 t1', 2],
   ])(
     'stays in %s through checks that fail, and reads the values once one is answered',
     async (_what, page, words, own) => {
@@ -810,7 +811,12 @@ describe('more of a list whose last rows are under a failure', () => {
             }));
       return {
         status: 200,
-        body: { ...body, items: rows, pageInfo: cursor === null ? next : list([]).pageInfo },
+        body: {
+          ...body,
+          items: rows,
+          // The half of the inquiries that has none ends with its first page.
+          pageInfo: cursor === null && rows.length > 0 ? next : list([]).pageInfo,
+        },
       };
     };
     return { asked, reply };
@@ -875,9 +881,18 @@ describe('more of a list whose last rows are under a failure', () => {
       '문의 t1',
       'GET /api/support/tickets',
       'subject',
+      // Both halves of the list.
+      [null, null, 'c1'],
     ],
-    ['the blocks', <BlocksPageClient key="b" />, '막은 회원', 'GET /api/blocks', 'displayName'],
-  ])('goes on by itself once %s were read again', async (_what, page, words, call, key) => {
+    [
+      'the blocks',
+      <BlocksPageClient key="b" />,
+      '막은 회원',
+      'GET /api/blocks',
+      'displayName',
+      [null, 'c1'],
+    ],
+  ])('goes on by itself once %s were read again', async (_what, page, words, call, key, reads) => {
     const { asked, reply } = paged(call, key);
     bff.instead(call, reply);
     await visit(page, words);
@@ -892,7 +907,7 @@ describe('more of a list whose last rows are under a failure', () => {
       'true',
     );
     await waitFor(() => expect(shows('둘째 쪽')).toBe(true));
-    expect(asked).toEqual([null, 'c1']);
+    expect(asked).toEqual(reads);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

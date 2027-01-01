@@ -7,4 +7,5 @@ SELECT
   )::int AS count
 FROM "UserNotification"
 WHERE "recipientUserId" = $1
-  AND "readAt" IS NULL;
+  AND "readAt" IS NULL
+  AND "hiddenAt" IS NULL;

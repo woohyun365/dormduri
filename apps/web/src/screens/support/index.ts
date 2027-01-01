@@ -6,7 +6,6 @@ export {
   InquiryDetailScreen,
   type InquiryFocusTarget,
   type InquiryRead,
-  type MailChange,
   type ReplySubmit,
   type WithdrawalWay,
 } from './components/InquiryDetailScreen';
@@ -24,7 +23,7 @@ export {
   readInquiryAddress,
   type AddressQuery,
 } from './model/inquiryAddress';
-export { mapInquiryRefusal, toCreateRequest } from './model/inquiryForm';
+export { mapInquiryRefusal, toCreateRequest, type NewInquiry } from './model/inquiryForm';
 export { inquirySent } from './model/inquirySent';
 export { inquiryNews, toInquiryDetail, toInquiryRows } from './model/supportAnswers';
 export { appealDecisionCopy, supportStatusLabels } from './model/supportCopy';
@@ -33,6 +32,7 @@ export {
   type AppealedRead,
   type AppealedRecord,
   type InquiryAnnouncement,
+  type InquiryGroup,
 } from './model/supportRows';
 export { formatWaitEnd } from './model/supportTime';
 export { mapCancelRefusal, type WithdrawalCancelState } from './model/withdrawalCancel';

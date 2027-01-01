@@ -20,7 +20,7 @@ import { useStandingNotice } from './standingNotice';
 // - single: one narrow column, no menu, for a page someone not logged in opens
 //   (the help center home, the notices).
 // - reading: one column of the reading width, no menu, for a member's page that stands alone (the notifications) or under
-//   another (an inquiry).
+//   another (a notice, a new inquiry).
 // - side: the settings' pages (Owner 2026-12-28): from lg their menu on the left and the page right of it, both inside the
 //   bar's width, so the menu and the title stand still from page to page. Below lg there is no menu and the way up over
 //   the title leads to the list of the same pages; from lg the menu is that way.

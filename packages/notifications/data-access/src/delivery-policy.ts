@@ -23,8 +23,8 @@ export type NotificationChannel = 'INBOX' | 'EMAIL';
 
 const CHANNELS_BY_KIND = {
   SUPPORT_TICKET_CREATED: ['INBOX'],
-  SUPPORT_TICKET_REPLIED: ['INBOX', 'EMAIL'],
-  SUPPORT_TICKET_RESOLVED: ['INBOX', 'EMAIL'],
+  SUPPORT_TICKET_REPLIED: ['INBOX'],
+  SUPPORT_TICKET_RESOLVED: ['INBOX'],
   SUPPORT_APPEAL_RESOLVED: ['INBOX', 'EMAIL'],
   REPORT_RECEIVED: ['INBOX'],
   REPORT_RESOLVED: ['INBOX'],
@@ -42,8 +42,8 @@ const MAILED_ENFORCEMENTS: readonly NotifiedEnforcement[] = ['SUSPENSION', 'PERM
 /**
  * The one place that decides where a notification goes (NI-R17): by its kind, for the notice of a measure by the measure,
  * and for a lifted measure by whether the member can use the account again because of it. A member's own settings will
- * be read here too. EMAIL means a mail may go: for a support notification the mail dispatcher of the user API reads the
- * member's choice on the ticket when it sends (docs/policies/support-communication.md SC-R5).
+ * be read here too. EMAIL means a mail may go: for the decision on an appeal the mail dispatcher of the user API reads what
+ * the appeal is about when it sends (docs/policies/support-communication.md SC-R5).
  */
 export function notificationChannels(
   kind: NotificationKind,
