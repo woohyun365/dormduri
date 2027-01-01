@@ -61,7 +61,7 @@ export function QuestionDialog({
         <div
           className={`flex shrink-0 flex-col gap-1 px-6 pt-6.5 break-keep ${children ? 'pb-2 on-side:pt-3' : ''}`}
         >
-          <h2 id={`${id}-title`} className="text-title-3 font-bold wrap-anywhere">
+          <h2 id={`${id}-title`} className="question-title text-title-3 font-bold wrap-anywhere">
             {title}
           </h2>
           <p id={`${id}-description`} className="text-body text-fg-quiet wrap-anywhere">

@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { badgeFit, lostWords, pageOverflow, pageStories, pastScreen } from './large-text-measures';
+import {
+  brokenWords,
+  badgeFit,
+  lostWords,
+  pageOverflow,
+  pageStories,
+  pastScreen,
+} from './large-text-measures';
 
 // Phones with the browser's text at 200%: the words grow and the bar, the bands and the window over the screen keep the
 // spacing, icons and buttons of 100% (data-spacing="steady"), so nothing is pushed out of the screen.
@@ -187,7 +194,9 @@ for (const { viewport, scrolls } of [
     const question = page.getByRole('alertdialog');
     const answers = question.getByRole('button');
     await expect(answers.first()).toBeFocused();
-    await expect(question.getByRole('heading')).toBeInViewport({ ratio: 1 });
+    const title = question.getByRole('heading');
+    await expect(title).toBeInViewport({ ratio: 1 });
+    expect(await brokenWords(title)).toEqual([]);
     const last = answers.last();
     if (scrolls === 'its list') await expect(last).toBeInViewport({ ratio: 1 });
     else {
@@ -247,21 +256,6 @@ test('the title of a page breaks no word in its middle', async ({ page, isMobile
     await openStory(page, id);
     const title = page.locator('#storybook-root h1');
     await expect(title).toBeVisible();
-    const broken = await title.evaluate((heading) => {
-      const found: string[] = [];
-      const words = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
-      while (words.nextNode()) {
-        for (const { 0: word, index } of (words.currentNode as Text).data.matchAll(/\S+/gu)) {
-          const range = document.createRange();
-          range.setStart(words.currentNode, index);
-          range.setEnd(words.currentNode, index + word.length);
-          if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) {
-            found.push(word);
-          }
-        }
-      }
-      return found;
-    });
-    expect(broken, id).toEqual([]);
+    expect(await brokenWords(title), id).toEqual([]);
   }
 });

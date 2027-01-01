@@ -506,6 +506,12 @@
   --text-display-3: min(2rem, max(32px, 14.5vw));
 }
 
+/* The title of a question: it grows with the text no further than a word of eight letters with its question mark fits in one
+   line of the window. Counted in the width of the window's layer (cqi, ModalLayer), so a scrollbar beside it is left out. */
+@utility question-title {
+  --text-title-3: min(1.25rem, max(20px, 10.9cqi));
+}
+
 /* Over the notice of a poor connection (z-50), as the bar holds the window of its bell. Its four links and the logo fill a
    320px phone at 100%, so on a phone they grow with the text no further than that share of the screen (vw), however the
    text was enlarged. Under large-text data-spacing="steady" holds them at 100%. */

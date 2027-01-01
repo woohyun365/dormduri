@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { builtStories, type StoryEntry } from './built-stories';
 
 const isPage = ({ type, title, importPath }: StoryEntry) =>
@@ -136,6 +136,24 @@ export const pastScreen = (page: Page) =>
         found.push(
           `icon ${icon.getAttribute('class') ?? ''} by ${icon.parentElement!.textContent}`,
         );
+      }
+    }
+    return found;
+  });
+
+/** The words of a title that are divided between two lines. */
+export const brokenWords = (title: Locator) =>
+  title.evaluate((heading) => {
+    const found: string[] = [];
+    const words = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      for (const { 0: word, index } of (words.currentNode as Text).data.matchAll(/\S+/gu)) {
+        const range = document.createRange();
+        range.setStart(words.currentNode, index);
+        range.setEnd(words.currentNode, index + word.length);
+        if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) {
+          found.push(word);
+        }
       }
     }
     return found;

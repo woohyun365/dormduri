@@ -48,13 +48,19 @@ export function ModalLayer({
     dialog.showModal();
     initialFocusRef?.current?.focus();
     // A window taller than the screen opens at its title, not at the answer under it that took the focus.
-    dialog.scrollTop = 0;
+    // Safari scrolls to what has the focus in a timer that showModal set, so the one set after it has the last word.
+    const toTitle = () => {
+      dialog.scrollTop = 0;
+    };
+    toTitle();
+    const afterFocus = setTimeout(toTitle);
     page.overflow = 'hidden';
     // The page keeps the room of its scrollbar (globals.css), where a scrollbar takes room: a window that is the whole
     // screen would leave that strip of the page beside it. From md the page stays in view and must not move.
     if (fillsPhone && !window.matchMedia('(min-width: 48rem)').matches)
       page.scrollbarGutter = 'auto';
     return () => {
+      clearTimeout(afterFocus);
       page.overflow = overflow;
       page.scrollbarGutter = scrollbarGutter;
       dialog.close();
