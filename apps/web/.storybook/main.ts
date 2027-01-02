@@ -61,6 +61,7 @@ const config: StorybookConfig = {
           'ListPane',
           'Dialogs',
           'ServicePage',
+          'MemberShell',
           'Connection',
           'Legal document',
         ],

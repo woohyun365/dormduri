@@ -12,12 +12,16 @@ const colorScheme: Record<AuthPalette, string> = {
   light: 'scheme-light',
 };
 
-/** What a page stands on: the grey under cards and panels, or white for a page whose parts have no boxes. */
-export type PageGround = 'basement' | 'plain';
+/**
+ * What a page stands on: the grey under cards and panels, white for a page whose parts have no boxes, or the ground of the
+ * pages of the five tabs.
+ */
+export type PageGround = 'basement' | 'plain' | 'shell';
 
 const grounds: Record<PageGround, string> = {
   basement: 'bg-layer-basement',
   plain: 'bg-layer-plain',
+  shell: 'bg-layer-shell',
 };
 
 export function authRootProps(palette: AuthPalette = 'auto', ground: PageGround = 'basement') {

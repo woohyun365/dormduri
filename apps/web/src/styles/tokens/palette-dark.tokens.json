@@ -294,6 +294,9 @@
     "layer-plain": {
       "$value": "{primitive.color.dark.night.950}"
     },
+    "layer-shell": {
+      "$value": "{primitive.color.dark.night.950}"
+    },
     "fg-neutral": {
       "$value": "{primitive.color.dark.night.50}"
     },

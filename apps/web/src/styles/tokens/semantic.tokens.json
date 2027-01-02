@@ -19,6 +19,10 @@
       "$value": "{primitive.color.ink.0}",
       "$description": "The page of a screen whose parts stand without boxes (the notifications): white, and in the dark palette the same as layer-basement."
     },
+    "layer-shell": {
+      "$value": "{primitive.color.ink.25}",
+      "$description": "The ground of the pages of the five tabs (screens/ui/shell), on which their boxes stand. A role of its own, so that their ground changes in one place."
+    },
     "fg-neutral": {
       "$value": "{primitive.color.ink.950}"
     },
