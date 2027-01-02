@@ -189,6 +189,21 @@ describe('the record of reports and measures', () => {
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
   });
 
+  it('asks for the next ones once however often it is pressed', async () => {
+    const reports = Array.from({ length: 20 }, (_, index) => report(`r${index}`, 1));
+    const next = Promise.withResolvers<ReturnType<typeof page>>();
+    const more = 'GET /api/reports?progress=RESOLVED&cursor=c1&limit=20';
+    const calls = stubBff(
+      records({ [ENDED_REPORTS]: [page(reports, 'c1')], [more]: [next.promise, offline] }),
+    );
+    render(<RecordsPageClient />);
+    fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '불러오는 중' }));
+    await act(async () => next.resolve(page([report('r20', 1)])));
+    expect(await screen.findByRole('link', { name: /프로필 r20/ })).toBeVisible();
+    expect(calls.filter(({ call }) => call === more)).toHaveLength(1);
+  });
+
   it('reads the ended records again after they failed', async () => {
     stubBff({
       [OPEN_MEASURES]: twice(() => page([])),
