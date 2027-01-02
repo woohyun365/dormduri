@@ -13,25 +13,25 @@
 
 ## Delivery channel baseline
 
-| 채널                      | MVP 정책                                            | 비고                                                      |
-| ------------------------- | --------------------------------------------------- | --------------------------------------------------------- |
-| In-app notification inbox | primary                                             | API/BFF와 realtime sync가 읽기/상태 변경을 소유           |
-| Realtime event            | 보조 동기화                                         | DB 상태가 source of truth. 누락 시 REST snapshot으로 수렴 |
-| Push notification         | 제외                                                | native push/device token/campaign은 후속 이슈             |
-| Email notification        | 이용 정지·영구정지와 그 이의 결과, 조치 풀림에 한정 | marketing/campaign 제외                                   |
+| 채널                                 | MVP 정책                                            | 비고                                                      |
+| ------------------------------------ | --------------------------------------------------- | --------------------------------------------------------- |
+| **NI-R21** In-app notification inbox | primary                                             | API/BFF와 realtime sync가 읽기/상태 변경을 소유           |
+| **NI-R22** Realtime event            | 보조 동기화                                         | DB 상태가 source of truth. 누락 시 REST snapshot으로 수렴 |
+| **NI-R23** Push notification         | 제외                                                | native push/device token/campaign은 후속 이슈             |
+| **NI-R24** Email notification        | 이용 정지·영구정지와 그 이의 결과, 조치 풀림에 한정 | marketing/campaign 제외                                   |
 
 ## Notification owner matrix
 
-| 이벤트 계열                                  | owner                                | writer 사용                                       | 이동 대상 / payload                                                                              |
-| -------------------------------------------- | ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| chat thread created                          | chat                                 | 알림 writer(`packages/notifications/data-access`) | 대화방 / 시각                                                                                    |
-| match request / active match notice          | matching                             | 알림 writer(`packages/notifications/data-access`) | 매칭 요청 또는 확정 매칭 / season id, occurredAt                                                 |
-| report receipt / status / enforcement notice | social-safety / incident-enforcement | 알림 writer(`packages/notifications/data-access`) | 신고·조치 상세 / 신고는 상태·결과·시각, 조치는 종류·사유 분류·시각, 프로필 안내는 사유 분류·시각 |
-| support ticket update                        | support                              | 알림 writer(`packages/notifications/data-access`) | 문의 / 상태·분류·시각, action code                                                               |
-| season lifecycle notice                      | seasons/lifecycle                    | 알림 writer(`packages/notifications/data-access`) | 시즌 / campus/dormitory id, notice kind, deadline                                                |
-| system notice                                | operations/system                    | 알림 writer(`packages/notifications/data-access`) | 공지 / title key, severity                                                                       |
+| 이벤트 계열                                             | owner                                | writer 사용                                       | 이동 대상 / payload                                                                              |
+| ------------------------------------------------------- | ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **NI-R25** chat thread created                          | chat                                 | 알림 writer(`packages/notifications/data-access`) | 대화방 / 시각                                                                                    |
+| **NI-R26** match request / active match notice          | matching                             | 알림 writer(`packages/notifications/data-access`) | 매칭 요청 또는 확정 매칭 / season id, occurredAt                                                 |
+| **NI-R27** report receipt / status / enforcement notice | social-safety / incident-enforcement | 알림 writer(`packages/notifications/data-access`) | 신고·조치 상세 / 신고는 상태·결과·시각, 조치는 종류·사유 분류·시각, 프로필 안내는 사유 분류·시각 |
+| **NI-R28** support ticket update                        | support                              | 알림 writer(`packages/notifications/data-access`) | 문의 / 상태·분류·시각, action code                                                               |
+| **NI-R29** season lifecycle notice                      | seasons/lifecycle                    | 알림 writer(`packages/notifications/data-access`) | 시즌 / campus/dormitory id, notice kind, deadline                                                |
+| **NI-R30** system notice                                | operations/system                    | 알림 writer(`packages/notifications/data-access`) | 공지 / title key, severity                                                                       |
 
-Notification writer는 durable `UserNotification` row와 outbox append를 같은 transaction boundary에서 수행한다. 외부 도메인은 notification outbox/repository/dispatcher concrete를 직접 import하지 않는다.
+**NI-R31** Notification writer는 durable `UserNotification` row와 outbox append를 같은 transaction boundary에서 수행한다. 외부 도메인은 notification outbox/repository/dispatcher concrete를 직접 import하지 않는다.
 
 ## 알림 한 건의 모양
 
@@ -46,48 +46,48 @@ Notification writer는 durable `UserNotification` row와 outbox append를 같은
 
 ## 끌 수 있는 알림과 보낼 채널
 
-| 알림 종류                 | 끌 수 있는지 | 보낼 채널                                         |
-| ------------------------- | ------------ | ------------------------------------------------- |
-| `SUPPORT_TICKET_CREATED`  | 끌 수 없음   | 알림함                                            |
-| `SUPPORT_TICKET_REPLIED`  | 끌 수 없음   | 알림함                                            |
-| `SUPPORT_TICKET_RESOLVED` | 끌 수 없음   | 알림함                                            |
-| `SUPPORT_APPEAL_RESOLVED` | 끌 수 없음   | 알림함, 메일(이용 정지·영구정지에 대한 이의일 때) |
-| `REPORT_RECEIVED`         | 끌 수 없음   | 알림함                                            |
-| `REPORT_RESOLVED`         | 끌 수 없음   | 알림함                                            |
-| `ENFORCEMENT_APPLIED`     | 끌 수 없음   | 알림함, 메일(이용 정지·영구정지일 때)             |
-| `ENFORCEMENT_LIFTED`      | 끌 수 없음   | 알림함, 메일(계정을 다시 쓸 수 있게 됐을 때)      |
-| `NICKNAME_ENFORCED`       | 끌 수 없음   | 알림함                                            |
-| `NICKNAME_RESTORED`       | 끌 수 없음   | 알림함                                            |
-| `PROFILE_FEEDBACK`        | 끌 수 없음   | 알림함                                            |
-| `CHAT_THREAD_CREATED`     | 끌 수 있음   | 알림함                                            |
+| 알림 종류                            | 끌 수 있는지 | 보낼 채널                                         |
+| ------------------------------------ | ------------ | ------------------------------------------------- |
+| **NI-R32** `SUPPORT_TICKET_CREATED`  | 끌 수 없음   | 알림함                                            |
+| **NI-R33** `SUPPORT_TICKET_REPLIED`  | 끌 수 없음   | 알림함                                            |
+| **NI-R34** `SUPPORT_TICKET_RESOLVED` | 끌 수 없음   | 알림함                                            |
+| **NI-R35** `SUPPORT_APPEAL_RESOLVED` | 끌 수 없음   | 알림함, 메일(이용 정지·영구정지에 대한 이의일 때) |
+| **NI-R36** `REPORT_RECEIVED`         | 끌 수 없음   | 알림함                                            |
+| **NI-R37** `REPORT_RESOLVED`         | 끌 수 없음   | 알림함                                            |
+| **NI-R38** `ENFORCEMENT_APPLIED`     | 끌 수 없음   | 알림함, 메일(이용 정지·영구정지일 때)             |
+| **NI-R39** `ENFORCEMENT_LIFTED`      | 끌 수 없음   | 알림함, 메일(계정을 다시 쓸 수 있게 됐을 때)      |
+| **NI-R40** `NICKNAME_ENFORCED`       | 끌 수 없음   | 알림함                                            |
+| **NI-R41** `NICKNAME_RESTORED`       | 끌 수 없음   | 알림함                                            |
+| **NI-R42** `PROFILE_FEEDBACK`        | 끌 수 없음   | 알림함                                            |
+| **NI-R43** `CHAT_THREAD_CREATED`     | 끌 수 있음   | 알림함                                            |
 
 - **NI-R16** 알림 종류마다 회원이 끌 수 있는지를 위 표로 정한다. 문의·신고·제재처럼 서비스가 꼭 알려야 하는 알림은 끌 수 없고, 회원 사이 상호작용 알림만 끌 수 있는 종류로 둔다. 끄는 설정은 앱이 나올 때 만들고, 그 전에는 모든 종류를 알림함에 남긴다. 종류를 더하는 변경은 이 표의 행을 함께 더한다.
 - **NI-R17** 알림을 어느 채널로 보낼지는 알림 writer 안의 한 자리에서만 정한다. 모든 종류를 알림함에 남기고, 메일은 위 표의 종류만 함께 보낸다. 문의 답변과 해결은 메일로 보내지 않고, 이의 결과 메일은 [SC-R5](./support-communication.md)를 따른다. 이용 정지·영구정지 고지 메일과 조치 풀림 메일도 보낸다. 조치 풀림 메일은 그 풀림으로 계정을 다시 쓸 수 있게 됐을 때만 보내고, 보내기 직전에 계정이 다시 제한돼 있으면 보내지 않는다. 이용 정지·영구정지 고지 메일에는 정지 종류와 정지가 끝나는 시각(정해지지 않았으면 운영팀 검토 후 안내한다는 문장), 로그인해 이유를 보는 link, 로그인할 수 없을 때의 고객센터 안내를 담는다. 이유와 신고 내용은 담지 않고, 보내기 직전에 그 조치가 취소됐거나 끝났으면 보내지 않는다. 조치 풀림 메일에는 상태 문장과 서비스 link만 담는다. 메일 대기열 행에는 알림 id와 시도 상태만 두고 주소와 내용을 두지 않는다. push를 더할 때도 그 자리에 더한다.
-- 기기별 push 등록 table은 `UserPushDevice`라는 이름만 예약하고 아직 만들지 않는다.
+- **NI-R44** 기기별 push 등록 table은 `UserPushDevice`라는 이름만 예약하고 아직 만들지 않는다.
 
 ## Payload privacy baseline
 
-Notification payload는 allowlist DTO이며, 아래 raw/민감값을 넣지 않는다.
+**NI-R45** Notification payload는 allowlist DTO이며, 아래 raw/민감값을 넣지 않는다.
 
-| 금지 payload                                             | 이유                                                         |
-| -------------------------------------------------------- | ------------------------------------------------------------ |
-| report detail, raw evidence body, report screenshot body | 신고 원문/증거는 report/support owner와 RRPD 경계에서만 처리 |
-| support body, support reply body 원문                    | 문의 본문은 support ticket detail에서 권한 확인 후 조회      |
-| block note/internal moderation note                      | 운영 내부 판단과 사용자별 relation을 노출하지 않음           |
-| email, nickname, academic identity 원문                  | identity projection은 각 domain read model이 소유            |
-| RRPD/retained vault payload/key/reference                | product notification에 복원 가능 개인정보를 싣지 않음        |
-| stack trace, provider raw error                          | 운영 로그 전용                                               |
+| 금지 payload                                                        | 이유                                                         |
+| ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **NI-R46** report detail, raw evidence body, report screenshot body | 신고 원문/증거는 report/support owner와 RRPD 경계에서만 처리 |
+| **NI-R47** support body, support reply body 원문                    | 문의 본문은 support ticket detail에서 권한 확인 후 조회      |
+| **NI-R48** block note/internal moderation note                      | 운영 내부 판단과 사용자별 relation을 노출하지 않음           |
+| **NI-R49** email, nickname, academic identity 원문                  | identity projection은 각 domain read model이 소유            |
+| **NI-R50** RRPD/retained vault payload/key/reference                | product notification에 복원 가능 개인정보를 싣지 않음        |
+| **NI-R51** stack trace, provider raw error                          | 운영 로그 전용                                               |
 
-User-facing 알림은 “상태가 바뀌었다/확인할 항목이 있다”를 알려주는 pointer다. 상세 본문과 증거는 각 owner API에서 다시 권한을 확인하고 제공한다.
+**NI-R52** User-facing 알림은 “상태가 바뀌었다/확인할 항목이 있다”를 알려주는 pointer다. 상세 본문과 증거는 각 owner API에서 다시 권한을 확인하고 제공한다.
 
 ## Global notice vs inbox
 
-| Surface                 | 의미                                           | payload/body 정책                                                                                                                                                                  | 읽기 경계                                                                                                                        |
-| ----------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Global notice           | 운영자가 모든 사용자에게 공개하는 1:N 공지사항 | 목록과 띠의 미리보기는 제목·요약·중요도와 게시·점검 시각을 주고, 본문은 상세에서만 준다. 공지 창도 상세를 읽어 본문을 보인다                                                       | 공개 읽기: `GET /api/notices`, `/api/notices/banner`, `/api/notices/:noticeId`. 회원 본인만: 닫기 기록 `/api/notices/dismissals` |
-| User notification inbox | 특정 사용자에게 전달된 개인 알림 pointer       | 알림에는 owner resource id와 상태 pointer만 저장한다. 문의 알림은 본인 문의의 제목을, 신고 알림은 본인 신고 기록에 보이는 이름을 읽을 때 붙이고, 문의·신고·채팅 본문은 넣지 않는다 | `GET /api/notifications*` protected self-only path                                                                               |
+| Surface                            | 의미                                           | payload/body 정책                                                                                                                                                                  | 읽기 경계                                                                                                                        |
+| ---------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **NI-R53** Global notice           | 운영자가 모든 사용자에게 공개하는 1:N 공지사항 | 목록과 띠의 미리보기는 제목·요약·중요도와 게시·점검 시각을 주고, 본문은 상세에서만 준다. 공지 창도 상세를 읽어 본문을 보인다                                                       | 공개 읽기: `GET /api/notices`, `/api/notices/banner`, `/api/notices/:noticeId`. 회원 본인만: 닫기 기록 `/api/notices/dismissals` |
+| **NI-R54** User notification inbox | 특정 사용자에게 전달된 개인 알림 pointer       | 알림에는 owner resource id와 상태 pointer만 저장한다. 문의 알림은 본인 문의의 제목을, 신고 알림은 본인 신고 기록에 보이는 이름을 읽을 때 붙이고, 문의·신고·채팅 본문은 넣지 않는다 | `GET /api/notifications*` protected self-only path                                                                               |
 
-Global notice는 개인 알림함의 `SEASON_SYSTEM_NOTICE` filter로 대체하지 않는다. 개인 알림함은 “내가 확인해야 할 상태 변화”를 소유하고, global notice는 “모든 사용자에게 공개된 운영 공지”를 소유한다. Home 같은 dashboard surface는 두 feed를 UI에서 함께 배치할 수 있지만 contract/API/BFF 경계는 분리한다.
+**NI-R55** Global notice는 개인 알림함의 `SEASON_SYSTEM_NOTICE` filter로 대체하지 않는다. 개인 알림함은 “내가 확인해야 할 상태 변화”를 소유하고, global notice는 “모든 사용자에게 공개된 운영 공지”를 소유한다. Home 같은 dashboard surface는 두 feed를 UI에서 함께 배치할 수 있지만 contract/API/BFF 경계는 분리한다.
 
 - **NI-R7** 공지의 표시 자리는 중요도가 정한다. 안내(`INFO`)는 목록과 상세에만 있고, 주의·점검·긴급은 화면 위 띠에도 올 수 있다. 공지 창에는 긴급 공지만 뜨고, 로그인한 회원에게만 보인다. 초안, 시작 전 예약, 내린 공지, 게시가 끝난 공지는 어느 자리에도 없고 없는 공지와 같은 답을 준다.
 - **NI-R8** 회원이 띠를 닫거나 창에서 '다시 보지 않기'를 누르면 계정에 적어, 다른 기기에서도 그 공지를 띠와 창에 다시 띄우지 않는다. 목록과 상세에는 남는다. 비회원이 띠를 닫은 기억은 그 기기에만 둔다. 창의 '닫기'와 ✕는 그날(한국 날짜) 그 기기에서만 그 창의 공지를 창으로 다시 열지 않고 띠에는 남긴다. 마지막 공지의 '다시 보지 않기'로 창이 끝나면 앞에서 넘긴 공지도 이와 같다. 회원의 닫기 기록은 탈퇴 때 지운다([data-retention.md](./data-retention.md) `DR-R21`).
@@ -96,52 +96,52 @@ Global notice는 개인 알림함의 `SEASON_SYSTEM_NOTICE` filter로 대체하�
 
 ### Matching notification payload
 
-Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 상태 변화 pointer만 제공한다. 닉네임, 시즌 프로필 요약, 요청 메시지 원문, 채팅 내용은 matching/chat owner API에서 권한 확인 후 조회한다.
+**NI-R56** Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 상태 변화 pointer만 제공한다. 닉네임, 시즌 프로필 요약, 요청 메시지 원문, 채팅 내용은 matching/chat owner API에서 권한 확인 후 조회한다.
 
-| kind                     | 이동 대상 | payload allowlist        | 사용자 의미                             |
-| ------------------------ | --------- | ------------------------ | --------------------------------------- |
-| `MATCH_REQUEST_RECEIVED` | 매칭 요청 | `seasonId`, `occurredAt` | 새롭게 받은 매칭 요청이 있음            |
-| `MATCH_REQUEST_ACCEPTED` | 확정 매칭 | `seasonId`, `occurredAt` | 보낸 매칭 요청이 수락되어 매칭이 확정됨 |
-| `MATCH_REQUEST_REJECTED` | 매칭 요청 | `seasonId`, `occurredAt` | 보낸 매칭 요청이 거절됨                 |
-| `ACTIVE_MATCH_CREATED`   | 확정 매칭 | `seasonId`, `occurredAt` | 매칭 성공 상태가 생성됨                 |
+| kind                                | 이동 대상 | payload allowlist        | 사용자 의미                             |
+| ----------------------------------- | --------- | ------------------------ | --------------------------------------- |
+| **NI-R57** `MATCH_REQUEST_RECEIVED` | 매칭 요청 | `seasonId`, `occurredAt` | 새롭게 받은 매칭 요청이 있음            |
+| **NI-R58** `MATCH_REQUEST_ACCEPTED` | 확정 매칭 | `seasonId`, `occurredAt` | 보낸 매칭 요청이 수락되어 매칭이 확정됨 |
+| **NI-R59** `MATCH_REQUEST_REJECTED` | 매칭 요청 | `seasonId`, `occurredAt` | 보낸 매칭 요청이 거절됨                 |
+| **NI-R60** `ACTIVE_MATCH_CREATED`   | 확정 매칭 | `seasonId`, `occurredAt` | 매칭 성공 상태가 생성됨                 |
 
 ## Inbox behavior
 
-| 기능                       | 정책                                                                                                                                                                                                                          |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| list                       | 줄(NI-R18)을 최신순으로 준다. cursor pagination 사용. 안 읽은 줄만 볼 수 있다. 이어 읽는 사이 새 알림이 와도 줄이 빠지지 않는다                                                                                               |
-| unread count               | 안 읽은 알림(`readAt is null`)이 있는 줄의 수                                                                                                                                                                                 |
-| mark read                  | 사용자 본인의 notification만 가능. 여러 알림을 한 번에 읽음 처리할 수 있다(최대 50개). 알림 하나를 읽으면 같은 줄에서 그 알림까지 함께 읽고, 그 뒤에 온 알림은 안 읽음으로 남는다. 상세를 다른 길로 연 읽음은 NI-R19를 따른다 |
-| mark all read              | 사용자 본인의 unread notification만 일괄 read 처리. 반환값은 updatedCount/readAt pointer                                                                                                                                      |
-| duplicate                  | (받는 회원, 원천 사건 키) 단위로 한 번만 쓴다(NI-R13)                                                                                                                                                                         |
-| retention/deletion         | [data-retention.md](./data-retention.md)의 notification inbox 보관 기준을 따른다                                                                                                                                              |
-| deleted/deidentified actor | 보낸 사람 표시는 NI-R12를 따른다                                                                                                                                                                                              |
+| 기능                                  | 정책                                                                                                                                                                                                                          |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **NI-R61** list                       | 줄(NI-R18)을 최신순으로 준다. cursor pagination 사용. 안 읽은 줄만 볼 수 있다. 이어 읽는 사이 새 알림이 와도 줄이 빠지지 않는다                                                                                               |
+| **NI-R62** unread count               | 안 읽은 알림(`readAt is null`)이 있는 줄의 수                                                                                                                                                                                 |
+| **NI-R63** mark read                  | 사용자 본인의 notification만 가능. 여러 알림을 한 번에 읽음 처리할 수 있다(최대 50개). 알림 하나를 읽으면 같은 줄에서 그 알림까지 함께 읽고, 그 뒤에 온 알림은 안 읽음으로 남는다. 상세를 다른 길로 연 읽음은 NI-R19를 따른다 |
+| **NI-R64** mark all read              | 사용자 본인의 unread notification만 일괄 read 처리. 반환값은 updatedCount/readAt pointer                                                                                                                                      |
+| **NI-R65** duplicate                  | (받는 회원, 원천 사건 키) 단위로 한 번만 쓴다(NI-R13)                                                                                                                                                                         |
+| **NI-R66** retention/deletion         | [data-retention.md](./data-retention.md)의 notification inbox 보관 기준을 따른다                                                                                                                                              |
+| **NI-R67** deleted/deidentified actor | 보낸 사람 표시는 NI-R12를 따른다                                                                                                                                                                                              |
 
 ### Support notification payload
 
-- `SUPPORT_TICKET_CREATED`는 문의 id를 이동 대상에 두고, payload는 `category`, `status=OPEN`, `occurredAt`만 포함한다.
-- `SUPPORT_TICKET_REPLIED`는 문의 id를 이동 대상에 두고, payload는 `status`, `occurredAt`만 포함한다.
-- `SUPPORT_TICKET_RESOLVED`는 운영자가 답변 없이 해결하거나 닫은 문의의 id를 이동 대상에 두고, payload는 `status`(`RESOLVED`·`CLOSED`), `occurredAt`만 포함한다.
-- `SUPPORT_APPEAL_RESOLVED`는 조치에 대한 이의가 결정됐을 때 그 문의 id를 이동 대상에 두고, payload는 `outcome`(`UPHELD`·`REVOKED`·`CHANGED`), `occurredAt`만 포함한다. `SUPPORT_TICKET_ACTION_REQUIRED`는 쓰지 않고, 추가 정보 요청은 답변 알림으로 알린다.
-- support ticket body, reply body, email, raw appeal detail, RRPD payload는 notification payload에 넣지 않는다.
+- **NI-R68** `SUPPORT_TICKET_CREATED`는 문의 id를 이동 대상에 두고, payload는 `category`, `status=OPEN`, `occurredAt`만 포함한다.
+- **NI-R69** `SUPPORT_TICKET_REPLIED`는 문의 id를 이동 대상에 두고, payload는 `status`, `occurredAt`만 포함한다.
+- **NI-R70** `SUPPORT_TICKET_RESOLVED`는 운영자가 답변 없이 해결하거나 닫은 문의의 id를 이동 대상에 두고, payload는 `status`(`RESOLVED`·`CLOSED`), `occurredAt`만 포함한다.
+- **NI-R71** `SUPPORT_APPEAL_RESOLVED`는 조치에 대한 이의가 결정됐을 때 그 문의 id를 이동 대상에 두고, payload는 `outcome`(`UPHELD`·`REVOKED`·`CHANGED`), `occurredAt`만 포함한다. `SUPPORT_TICKET_ACTION_REQUIRED`는 쓰지 않고, 추가 정보 요청은 답변 알림으로 알린다.
+- **NI-R72** support ticket body, reply body, email, raw appeal detail, RRPD payload는 notification payload에 넣지 않는다.
 
 ### Report notification payload
 
-- `REPORT_RECEIVED`는 신고 접수 직후 receipt pointer다. 신고 id는 이동 대상에 두고 payload는 `status=RECEIVED`, `occurredAt`만 포함하며 신고 상세 원문, 증거 본문, 내부 risk tier, 운영자 메모를 넣지 않는다.
-- `REPORT_RESOLVED`는 운영자가 신고 검토를 끝냈을 때 신고인에게 발행한다. 신고 id는 이동 대상에 두고 payload는 `status=RESOLVED`, `outcome`(조치함·조치 없음 두 가지), `occurredAt`만 포함한다. 상대에게 내린 조치의 종류·사유·기간은 넣지 않는다.
-- 피신고인 개인정보, 세부 제재 기간, 내부 risk tier, 운영자 메모, RRPD/vault payload는 report notification payload에 넣지 않는다.
-- 신고 처리 결과에 대한 이의 신청 CTA가 필요한 경우 notification payload에는 report/support pointer만 두고, support owner가 `APPEAL` + `REPORT_RESULT` ticket 생성 시 `relatedEntityId`로 연결한다.
+- **NI-R73** `REPORT_RECEIVED`는 신고 접수 직후 receipt pointer다. 신고 id는 이동 대상에 두고 payload는 `status=RECEIVED`, `occurredAt`만 포함하며 신고 상세 원문, 증거 본문, 내부 risk tier, 운영자 메모를 넣지 않는다.
+- **NI-R74** `REPORT_RESOLVED`는 운영자가 신고 검토를 끝냈을 때 신고인에게 발행한다. 신고 id는 이동 대상에 두고 payload는 `status=RESOLVED`, `outcome`(조치함·조치 없음 두 가지), `occurredAt`만 포함한다. 상대에게 내린 조치의 종류·사유·기간은 넣지 않는다.
+- **NI-R75** 피신고인 개인정보, 세부 제재 기간, 내부 risk tier, 운영자 메모, RRPD/vault payload는 report notification payload에 넣지 않는다.
+- **NI-R76** 신고 처리 결과에 대한 이의 신청 CTA가 필요한 경우 notification payload에는 report/support pointer만 두고, support owner가 `APPEAL` + `REPORT_RESULT` ticket 생성 시 `relatedEntityId`로 연결한다.
 
 ### Enforcement notification payload
 
-- `ENFORCEMENT_APPLIED`는 피신고인에게 제재/임시 제한 decision이 적용됐음을 알리는 pointer다.
-- 조치 고지 id는 이동 대상에 두고, payload는 `enforcement`(조치 종류), `reason`(위반 사유 분류), `occurredAt`만 포함한다.
-- `PROFILE_FEEDBACK`은 프로필 정보를 다시 확인해 달라는 안내다. 같은 조치 고지 id를 이동 대상에 두고, payload는 `reason`, `occurredAt`만 포함한다.
-- `ENFORCEMENT_LIFTED`는 운영자가 조치를 취소하거나 가린 글을 되돌렸을 때, 또는 조치를 바꿔 계정을 다시 쓸 수 있게 됐을 때의 pointer다. 풀린 조치의 고지 id를 이동 대상에 두고, payload는 `enforcement`(풀린 조치 종류), `accountReopened`(계정을 다시 쓸 수 있게 됐는지), `occurredAt`만 포함한다. 취소한 사유는 넣지 않는다.
-- `NICKNAME_ENFORCED`는 운영자가 닉네임을 임시 닉네임으로 바꿨음을, `NICKNAME_RESTORED`는 그 조치를 취소했음을 알리는 pointer다. 조치 고지 id를 이동 대상에 둔다. 앞의 payload는 `reason`, `occurredAt`만, 뒤의 payload는 `nickname`(되돌렸는지, 회원이 정한 닉네임이나 다른 회원 때문에 그대로 두었는지)과 `occurredAt`만 포함한다. 닉네임 원문은 넣지 않는다.
-- 알림 copy는 “서비스 이용 제한이 적용됐어요”, “위반 사유: {category}”, “이의가 있으면 고객센터에서 재검토를 요청할 수 있어요” 수준으로 제한한다.
-- 적용 범위/기간과 정책 기준 요약은 social-safety owner의 self-read API와 Support 화면에서 다시 권한 확인 후 제공한다.
-- 신고인 정보, 신고 원문, 증거 원문, 내부 risk tier, 운영자 메모, 세부 제재 산정 기준은 notification payload에 넣지 않는다.
+- **NI-R77** `ENFORCEMENT_APPLIED`는 피신고인에게 제재/임시 제한 decision이 적용됐음을 알리는 pointer다.
+- **NI-R78** 조치 고지 id는 이동 대상에 두고, payload는 `enforcement`(조치 종류), `reason`(위반 사유 분류), `occurredAt`만 포함한다.
+- **NI-R79** `PROFILE_FEEDBACK`은 프로필 정보를 다시 확인해 달라는 안내다. 같은 조치 고지 id를 이동 대상에 두고, payload는 `reason`, `occurredAt`만 포함한다.
+- **NI-R80** `ENFORCEMENT_LIFTED`는 운영자가 조치를 취소하거나 가린 글을 되돌렸을 때, 또는 조치를 바꿔 계정을 다시 쓸 수 있게 됐을 때의 pointer다. 풀린 조치의 고지 id를 이동 대상에 두고, payload는 `enforcement`(풀린 조치 종류), `accountReopened`(계정을 다시 쓸 수 있게 됐는지), `occurredAt`만 포함한다. 취소한 사유는 넣지 않는다.
+- **NI-R81** `NICKNAME_ENFORCED`는 운영자가 닉네임을 임시 닉네임으로 바꿨음을, `NICKNAME_RESTORED`는 그 조치를 취소했음을 알리는 pointer다. 조치 고지 id를 이동 대상에 둔다. 앞의 payload는 `reason`, `occurredAt`만, 뒤의 payload는 `nickname`(되돌렸는지, 회원이 정한 닉네임이나 다른 회원 때문에 그대로 두었는지)과 `occurredAt`만 포함한다. 닉네임 원문은 넣지 않는다.
+- **NI-R82** 알림 copy는 “서비스 이용 제한이 적용됐어요”, “위반 사유: {category}”, “이의가 있으면 고객센터에서 재검토를 요청할 수 있어요” 수준으로 제한한다.
+- **NI-R83** 적용 범위/기간과 정책 기준 요약은 social-safety owner의 self-read API와 Support 화면에서 다시 권한 확인 후 제공한다.
+- **NI-R84** 신고인 정보, 신고 원문, 증거 원문, 내부 risk tier, 운영자 메모, 세부 제재 산정 기준은 notification payload에 넣지 않는다.
 
 ## Realtime/outbox policy
 
@@ -151,7 +151,7 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 - **NI-R4** 저장된 알림은 DB 신호를 받아 바로 발행한다. 신호를 놓쳐도 20초마다, 그리고 DB 연결이 다시 붙은 직후에 대기열을 다시 읽어 발행한다.
 - **NI-R5** 발행에 실패하면 간격을 늘려 가며 다시 시도한다. 그래서 같은 event가 두 번 갈 수 있고, 받는 화면은 같은 알림을 한 번만 보여야 한다.
 - **NI-R6** DB 신호에는 알림 내용이나 받는 사람을 싣지 않는다. 발행 실패 로그에는 payload 원문, 신고·문의 본문, RRPD payload를 출력하지 않는다.
-- Native push/device token과 marketing campaign은 MVP notification inbox와 분리된 후속 범위다.
+- **NI-R85** Native push/device token과 marketing campaign은 MVP notification inbox와 분리된 후속 범위다.
 
 ## 후행 구현
 
@@ -190,3 +190,4 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 | 2026-12-28 | 같은 문의와 같은 신고의 알림을 한 줄로 모으고(`NI-R18`), 안 읽은 수와 목록, 읽음을 줄로 세며, 신고 알림에 본인 신고 기록의 이름을 읽을 때 붙인다고 `NI-R14`에 적었다(Owner 확인)                                                                                                      | #1606                     |
 | 2026-12-28 | 문의·신고·조치 상세를 다른 길로 열어도 화면이 보여 준 때까지의 알림을 읽음으로 한다고 `NI-R19`에 적었다(Owner 확인)                                                                                                                                                                   | #1606                     |
 | 2027-01-01 | 문의 답변·해결을 메일로 보내지 않고 이의 결과 메일은 이용 정지·영구정지에 대한 이의에만 보낸다고 `NI-R16` 표와 `NI-R17`을 고쳤다. 알림함의 줄을 골라 지우는 `NI-R20`을 두었다(Owner 확인)                                                                                             | #1692                     |
+| 2027-01-02 | 번호가 없던 규칙에 `NI-R21`~`NI-R85`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                                                                                                         | #1711                     |
