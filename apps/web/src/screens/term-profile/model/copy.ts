@@ -227,6 +227,8 @@ export const registrationCopy = {
   next: '다음',
   skip: '건너뛰기',
   back: '이전 질문',
+  /** Back to a screen that is no question, or from one. */
+  backOut: '뒤로',
   leave: '나가기',
   place: (at: number, of: number) => `질문 ${of}개 중 ${at}번째`,
   wishes: '룸메이트에게 바라는 것',
@@ -313,7 +315,8 @@ export const previewCopy = {
 } as const;
 
 export const registeredCopy = {
-  ...failures,
+  network: { ...failures.network, detail: '연결을 확인하고 다시 눌러 주세요.' },
+  failed: { ...failures.failed, detail: '잠시 뒤 다시 눌러 주세요.' },
   title: (term: TermNames) => [`${term.name} 프로필을`, '만들었어요'] satisfies QuestionWords,
   before: (from: string) =>
     [`룸메이트 찾기는 ${from}에 시작해요.`, '그날 바로 공개할까요?'] satisfies QuestionWords,

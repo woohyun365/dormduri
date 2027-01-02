@@ -13,7 +13,8 @@ import { panel } from './looks';
 import { ProfileCard, type ProfileMember } from './ProfileCard';
 import { StepFoot, StepScreen } from './StepScreen';
 
-/** What came of registering. `dormitoryGone`: the dormitory can no longer be registered. */
+/** What came of registering. `dormitoryGone`: the dormitory can no longer be registered, and is
+ * not offered again. */
 export type RegisterResult = 'registered' | 'dormitoryGone' | 'failed' | 'network';
 
 // How others will see the member, before anything is registered. Registering asks once more by the dormitory's name, as it
@@ -57,7 +58,7 @@ export function PreviewStep({
       title={copy.title}
       titleRef={titleRef}
       place="past"
-      back={{ label: registrationCopy.back, onClick: onBack }}
+      back={{ label: registrationCopy.backOut, onClick: onBack }}
       from={from}
     >
       <div className="mt-4">

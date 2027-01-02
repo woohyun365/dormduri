@@ -5,7 +5,7 @@ import type { RegisterResult } from '../components/PreviewStep';
 import type { FindingRoommates } from '../components/RegisteredStep';
 import { TermProfileRegistration } from '../components/TermProfileRegistration';
 import { INTRO_MAX_LENGTH, withAnswers } from '../model/answers';
-import { previewCopy, registrationCopy, reviewCopy } from '../model/copy';
+import { previewCopy, registeredCopy, registrationCopy, reviewCopy } from '../model/copy';
 import { startRegistration, type RegistrationDraft } from '../model/registration';
 import { dormitories, fullAnswers, lastTermAnswers, noAnswers, term } from './fixtures';
 
@@ -34,7 +34,7 @@ const meta = {
     member: { nickname: '고요한새벽', age: 22, bear: 'plain' },
     finding: { from: '1월 26일' } as FindingRoommates,
     onRegister: async (): Promise<RegisterResult> => 'registered',
-    onPublish: fn(async () => 'done' as const),
+    onPublish: async (): Promise<'done' | 'failed' | 'network'> => 'done',
     onLater: fn(),
     palette: 'light',
   },
@@ -261,4 +261,19 @@ export const RegisteredOpen: Story = {
   ...Registered,
   name: '만들었음 · 룸메이트를 찾는 중',
   args: { ...Registered.args, finding: 'open' },
+};
+export const Publishing: Story = {
+  name: '만들었음 · 공개하는 중',
+  args: { ...Registered.args, onPublish: () => new Promise(() => undefined) },
+  play: async (context) => {
+    await register(context);
+    await userEvent.click(
+      await context.canvas.findByRole('button', { name: registeredCopy.publishOn('1월 26일') }),
+    );
+  },
+};
+export const PublishNetwork: Story = {
+  ...Publishing,
+  name: '공개하지 못함 · 연결 끊김',
+  args: { ...Registered.args, onPublish: async () => 'network' },
 };

@@ -22,6 +22,7 @@ import {
   reviewCopy,
   topicNames,
 } from '../model/copy';
+import type { TermProfileAnswers } from '../model/answers';
 import type { QuestionId } from '../model/questions';
 import { startRegistration, type RegistrationDraft } from '../model/registration';
 import type { RegisterResult } from './PreviewStep';
@@ -49,7 +50,7 @@ function show(
 ) {
   const onDraftChange = vi.fn();
   const onLeave = vi.fn();
-  render(
+  const screenWith = (changed: typeof props = {}) => (
     <TermProfileRegistration
       term={term}
       dormitories={dormitories}
@@ -62,9 +63,16 @@ function show(
       onPublish={async () => 'done'}
       onLater={() => undefined}
       {...props}
-    />,
+      {...changed}
+    />
   );
-  return { onDraftChange, onLeave };
+  const { rerender } = render(screenWith());
+  return {
+    onDraftChange,
+    onLeave,
+    /** The caller gives something anew. */
+    give: (changed: typeof props) => rerender(screenWith(changed)),
+  };
 }
 const at = (place: RegistrationDraft['place'], answers = noAnswers): RegistrationDraft => ({
   answers: { ...answers, dormitoryId: 'dasan', grade: '3' },
@@ -221,9 +229,9 @@ describe('TermProfileRegistration', () => {
 
   describe('at the end', () => {
     const card = () => screen.getByRole('region', { name: profileCopy.card(term) });
-    const registerWith = async (result: RegisterResult) => {
+    const registerWith = async (result: RegisterResult, props: Parameters<typeof show>[1] = {}) => {
       const onRegister = vi.fn(async () => result);
-      const shown = show(at('end', fullAnswers), { onRegister });
+      const shown = show(at('end', fullAnswers), { ...props, onRegister });
       fireEvent.click(button(previewCopy.register));
       const dialog = screen.getByRole('alertdialog', { name: previewCopy.ask('다산관 2인실') });
       expect(onRegister).not.toHaveBeenCalled();
@@ -249,7 +257,7 @@ describe('TermProfileRegistration', () => {
       const { onLeave } = show(at('end', fullAnswers));
       fireEvent.click(button(previewCopy.answers));
       fireEvent.click(screen.getByRole('button', { name: /^기숙사/ }));
-      fireEvent.click(button(copy.back));
+      fireEvent.click(button(copy.backOut));
       expect(title()).toHaveTextContent(answersCopy.title);
       expect(screen.getByRole('button', { name: /^기숙사/ })).toHaveFocus();
       expect(onLeave).not.toHaveBeenCalled();
@@ -279,10 +287,77 @@ describe('TermProfileRegistration', () => {
       await registerWith('dormitoryGone');
       expect(title()).toHaveTextContent(titleOf('dormitory'));
       expect(screen.getByRole('alert')).toHaveTextContent(copy.dormitoryGone.title);
+      expect(screen.queryByRole('radio', { name: new RegExp(dormitories[0]!.name) })).toBeNull();
       fireEvent.click(answer(`${dormitories[1]!.name} ${dormitoryRoom(2)}`));
       expect(screen.queryByRole('alert')).toBeNull();
       fireEvent.click(button(copy.next));
       expect(card()).toHaveTextContent('새롬관 2인실 · 3학년');
     });
+
+    it('says so when registering breaks off, and takes it again', async () => {
+      const onRegister = vi
+        .fn<(answers: TermProfileAnswers) => Promise<RegisterResult>>()
+        .mockRejectedValueOnce(new Error('no answer'))
+        .mockResolvedValueOnce('registered');
+      show(at('end', fullAnswers), { onRegister });
+      const register = async () => {
+        fireEvent.click(button(previewCopy.register));
+        const dialog = screen.getByRole('alertdialog');
+        await act(async () => {
+          fireEvent.click(within(dialog).getByRole('button', { name: previewCopy.register }));
+        });
+      };
+      await register();
+      expect(screen.getByRole('alert')).toHaveTextContent(previewCopy.failed.title);
+      await register();
+      expect(title()).toHaveTextContent(registeredCopy.title(term).join(' '));
+    });
+
+    it('puts the profile up once for two presses, and says what failed', async () => {
+      let finish: (result: 'done' | 'failed' | 'network') => void = () => undefined;
+      const onPublish = vi.fn(
+        () => new Promise<'done' | 'failed' | 'network'>((done) => (finish = done)),
+      );
+      const onLater = vi.fn();
+      await registerWith('registered', { onPublish, onLater });
+      const publish = button(registeredCopy.publishOn('1월 26일'));
+      fireEvent.click(publish);
+      fireEvent.click(publish);
+      fireEvent.click(button(registeredCopy.later));
+      expect(onPublish).toHaveBeenCalledOnce();
+      expect(onLater).not.toHaveBeenCalled();
+      expect(screen.getByRole('status')).toHaveTextContent(registeredCopy.publishing);
+      await act(async () => finish('network'));
+      expect(screen.getByRole('alert')).toHaveTextContent(registeredCopy.network.title);
+      onPublish.mockRejectedValueOnce(new Error('no answer'));
+      await act(async () => {
+        fireEvent.click(publish);
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent(registeredCopy.failed.title);
+    });
+
+    it('leaves the profile to the member alone when they put it off', async () => {
+      const onPublish = vi.fn(async () => 'done' as const);
+      const onLater = vi.fn();
+      await registerWith('registered', { onPublish, onLater });
+      fireEvent.click(button(registeredCopy.later));
+      expect(onLater).toHaveBeenCalledOnce();
+      expect(onPublish).not.toHaveBeenCalled();
+    });
+
+    it('stays registered when the dormitory leaves the list afterwards', async () => {
+      const { give } = await registerWith('registered');
+      give({ dormitories: dormitories.slice(1) });
+      expect(title()).toHaveTextContent(registeredCopy.title(term).join(' '));
+    });
+  });
+
+  it('puts the focus on the title of the list when the dormitory was asked again before it', () => {
+    const answers = { ...fullAnswers, dormitoryId: 'gone' };
+    show({ answers, place: 'review', answeredBefore: true, returnTo: null });
+    fireEvent.click(answer(`${dormitories[1]!.name} ${dormitoryRoom(2)}`));
+    fireEvent.click(button(copy.next));
+    expect(title()).toHaveTextContent(reviewCopy.title.join(' '));
+    expect(title()).toHaveFocus();
   });
 });

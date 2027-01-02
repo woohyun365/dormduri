@@ -117,6 +117,28 @@ describe('the end of the registration', () => {
     }
   });
 
+  it('never leaves the list of every answer with one that is needed and gone', () => {
+    const list = run(at('end'), { type: 'open' });
+    const emptied = run(
+      list,
+      { type: 'edit', question: 'importantTopics' },
+      { type: 'toggleImportant', topic: 'SMOKING' },
+      { type: 'toggleImportant', topic: 'CLEAN_LEVEL' },
+      { type: 'back' },
+    );
+    for (const type of ['next', 'back'] as const) {
+      const asked = run(emptied, { type });
+      expect(asked).toMatchObject({ place: 'importantTopics', returnTo: 'answers' });
+      const again = run(asked, { type: 'toggleImportant', topic: 'SMOKING' }, { type: 'next' });
+      expect(again).toMatchObject({ place: 'answers', returnTo: null });
+      expect(run(again, { type }).place).toBe('end');
+    }
+  });
+
+  it('tells no place among the questions while one is asked again at the end', () => {
+    expect(placeAmongQuestions(run(at('end'), { type: 'dormitoryGone' }))).toBeNull();
+  });
+
   it('asks for another dormitory when the one picked can no longer be registered', () => {
     const gone = run(at('end'), { type: 'dormitoryGone' });
     expect(gone).toMatchObject({ place: 'dormitory', returnTo: 'end' });

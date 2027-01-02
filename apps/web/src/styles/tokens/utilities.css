@@ -145,10 +145,16 @@
 /* The room at the end of a registration: what it stands on is the page, so the shadow follows the picture's own edge. A dark
    page takes a deeper shadow, and one right under the floor, or the room lies flat on it (Owner 2027-01-03). */
 @utility depth-room {
-  filter: drop-shadow(0 4px 6px light-dark(transparent, #00000059))
+  filter: drop-shadow(
+      0 4px 6px
+        light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 35%, transparent))
+    )
     drop-shadow(
       0 22px 22px
-        light-dark(color-mix(in oklab, var(--color-media-scrim) 15%, transparent), #000000b3)
+        light-dark(
+          color-mix(in oklab, var(--color-media-scrim) 15%, transparent),
+          color-mix(in oklab, var(--color-media-scrim) 70%, transparent)
+        )
     );
 }
 

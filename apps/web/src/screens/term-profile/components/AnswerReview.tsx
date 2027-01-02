@@ -35,7 +35,9 @@ export function AnswerReview({
   onBack: () => void;
 }) {
   const id = useId();
-  const titleRef = useArrivalTitle(from !== null && backFrom === null);
+  // The dormitory may be asked again on the way to a list that does not have it.
+  const hasRow = groups.some((group) => group.rows.some((row) => row.id === backFrom));
+  const titleRef = useArrivalTitle(from !== null && !hasRow);
   const rowRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     rowRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -45,7 +47,7 @@ export function AnswerReview({
     <StepScreen
       title={title}
       titleRef={titleRef}
-      back={{ label: registrationCopy.back, onClick: onBack }}
+      back={{ label: registrationCopy.backOut, onClick: onBack }}
       from={from}
     >
       {note ? <p className="mt-1.5 text-body text-fg-quiet">{note}</p> : null}

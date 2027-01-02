@@ -71,18 +71,22 @@ export function TermProfileRegistration({
   );
   const [asksToResume, setAsksToResume] = useState(resumed);
   const { answers, place, answeredBefore, returnTo, from, row } = state;
-  const [registered, setRegistered] = useState(false);
+  /** The dormitory the profile was registered with, '다산관 2인실'. It stands when the list changes afterwards. */
+  const [registered, setRegistered] = useState<string | null>(null);
+  /** The dormitories that were refused while the caller's list still had them. */
+  const [refused, setRefused] = useState<readonly string[]>([]);
   const dormitory = dormitories.find(({ id }) => id === answers.dormitoryId);
   const [dormitoryGone, setDormitoryGone] = useState(
     draft.answers.dormitoryId !== null && answers.dormitoryId === null,
   );
   const askDormitoryAgain = () => {
     setDormitoryGone(true);
+    if (answers.dormitoryId) setRefused([...refused, answers.dormitoryId]);
     dispatch({ type: 'dormitoryGone' });
   };
   const register = async () => {
     const result = await onRegister(answers);
-    if (result === 'registered') setRegistered(true);
+    if (result === 'registered' && dormitory) setRegistered(roomName(dormitory));
     if (result === 'dormitoryGone') askDormitoryAgain();
     return result;
   };
@@ -106,10 +110,10 @@ export function TermProfileRegistration({
 
   return (
     <TermProfileFrame palette={palette}>
-      {registered && dormitory ? (
+      {registered ? (
         <RegisteredStep
           term={term}
-          dormitory={roomName(dormitory)}
+          dormitory={registered}
           finding={finding}
           onPublish={onPublish}
           onLater={onLater}
@@ -170,7 +174,7 @@ export function TermProfileRegistration({
           question={place}
           answers={answers}
           term={term}
-          dormitories={dormitories}
+          dormitories={dormitories.filter(({ id }) => !refused.includes(id))}
           place={placeAmongQuestions(state)}
           dormitoryGone={dormitoryGone}
           from={from}
@@ -183,7 +187,11 @@ export function TermProfileRegistration({
           onNext={(change) => dispatch({ type: 'next', change })}
           onSkip={() => dispatch({ type: 'skip' })}
           back={{
-            label: leaves ? registrationCopy.leave : registrationCopy.back,
+            label: leaves
+              ? registrationCopy.leave
+              : returnTo === null
+                ? registrationCopy.back
+                : registrationCopy.backOut,
             onClick: back,
           }}
         />

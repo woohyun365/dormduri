@@ -52,17 +52,16 @@ export interface RegistrationState extends RegistrationDraft {
 
 /**
  * How far the member is among the questions asked one by one. One whose habits were answered before is asked the dormitory
- * and the grade alone. Null at a screen that is no question, at an answer put right from the list, and at one that an
- * earlier term had no answer to.
+ * and the grade alone. Null at a screen that is no question, at an answer put right from the list, and at one that is
+ * asked after all the others.
  */
 export function placeAmongQuestions(
   state: RegistrationState,
 ): { readonly at: number; readonly of: number } | null {
   const { place, answers, answeredBefore, returnTo } = state;
-  if (!isQuestion(place) || isList(returnTo)) return null;
+  if (!isQuestion(place) || isList(returnTo) || returnTo === 'end') return null;
   const { at, of } = questionPlace(place, answers);
-  if (!answeredBefore) return { at, of };
-  return at > 2 ? null : { at, of: 2 };
+  return answeredBefore ? { at: Math.min(at, 2), of: 2 } : { at, of };
 }
 
 /** How far the member had come, also while a question before that place is asked again. */
@@ -183,10 +182,21 @@ function step(state: RegistrationState, action: RegistrationAction): Registratio
   }
 }
 
+/**
+ * Out of the list of every answer, by its button or the arrow. An answer that was taken back there and is needed is asked
+ * first, so that the end never has less than can be registered.
+ */
+function leaveAnswers(state: RegistrationState): RegistrationState {
+  const missing = firstMissing(state.answers);
+  return missing
+    ? { ...state, place: missing, from: 'next', returnTo: 'answers' }
+    : { ...state, place: 'end', from: 'back' };
+}
+
 function goOn(state: RegistrationState): RegistrationState {
   const { place, answers } = state;
   if (place === 'end') return state;
-  if (place === 'answers') return { ...state, place: 'end', from: 'back' };
+  if (place === 'answers') return leaveAnswers(state);
   if (place === 'review') {
     // What an earlier term had no answer to is asked once the list is looked over, and leads on from there.
     const missing = firstMissing(answers);
@@ -230,7 +240,7 @@ function goBack(state: RegistrationState): RegistrationState {
   if (place === 'end') {
     return { ...state, place: state.answeredBefore ? 'review' : 'intro', from: 'back' };
   }
-  if (place === 'answers') return { ...state, place: 'end', from: 'back' };
+  if (place === 'answers') return leaveAnswers(state);
   if (place === 'review') return { ...state, place: 'grade', from: 'back' };
   if (state.returnTo !== null && isList(state.returnTo)) {
     return { ...state, place: state.returnTo, from: 'back', returnTo: null };
