@@ -244,7 +244,7 @@ describe('profile basics correction, member side', () => {
     });
 
     // A closed college of the new campus, and an open one of the campus the member leaves.
-    for (const collegeCode of [SAMCHEOK_COLLEGE, COLLEGE]) {
+    for (const collegeCode of [SAMCHEOK_COLLEGE, COLLEGE] as const) {
       await expect(correct({ ...TO_SAMCHEOK, collegeCode })).rejects.toMatchObject({
         response: currentUserErrors.academicCollegeUnavailable().getResponse(),
       });
