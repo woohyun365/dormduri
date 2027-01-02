@@ -73,6 +73,10 @@
   --text-body--line-height: 1.5;
   --text-body-lg: 1.0625rem;
   --text-body-lg--line-height: 1.75;
+  --text-chip: 1rem;
+  --text-chip--line-height: 1.5;
+  --text-choice: 1.125rem;
+  --text-choice--line-height: 1.5;
   --text-title-3: 1.25rem;
   --text-title-3--line-height: 1.4;
   --text-title-2: 1.5rem;
@@ -107,6 +111,7 @@
   --radius-panel: 0.75rem;
   --radius-action: 0.875rem;
   --radius-sheet: 1rem;
+  --radius-choice: 1.25rem;
   --radius-window: 1.5rem;
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -156,6 +161,7 @@
     --radius-panel: 12px;
     --radius-action: 14px;
     --radius-sheet: 16px;
+    --radius-choice: 20px;
     --radius-window: 24px;
 
     --spacing-target-min: 24px;

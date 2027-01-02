@@ -128,6 +128,8 @@ const config: StorybookConfig = {
             'BirthYear',
           ],
         ],
+        'TermProfile',
+        ['Page', ['Registration']],
         'Support',
         ['Page', ['Home', 'Inquiries', 'InquiryForm', 'InquiryDetail']],
         'Notices',

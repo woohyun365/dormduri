@@ -5,7 +5,8 @@ import { builtStories, type StoryEntry } from './built-stories';
 // place on every page, whatever the page under the bar is wide, so nothing jumps when a member moves between pages. The
 // pages are read from the build, one story each as the frame draws the same bar in every state, so a new page is held to it
 // without a line here. The features below draw another bar: a page for someone who has not logged in, or one of its own.
-const OTHER_BARS = ['Landing', 'Legal', 'Auth', 'Exception'];
+// The pages of a term's profile have an arrow back and no bar: one thing is done there from its start to its end.
+const OTHER_BARS = ['Landing', 'Legal', 'Auth', 'Exception', 'TermProfile'];
 // The pages only a suspended member opens: the bar holds a logout in the links' place. On every other page the first
 // story is a member's, with the four links.
 const WITHOUT_LINKS = ['Safety/Page/Restricted', 'Safety/Page/WithdrawalRequest'];

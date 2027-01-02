@@ -127,6 +127,21 @@
     0 12px 32px -12px color-mix(in oklab, var(--color-media-scrim) 45%, transparent);
 }
 
+/* A white panel on the faint ground of a page (Owner 2027-01-02): the answers of a question and the parts of a term's profile.
+   The one that is picked has the brand's edge inside it. */
+@utility depth-panel {
+  --panel-depth:
+    0 1px 2px color-mix(in oklab, var(--color-media-scrim) 5%, transparent),
+    0 12px 28px -14px color-mix(in oklab, var(--color-media-scrim) 22%, transparent);
+  box-shadow: var(--panel-depth);
+}
+
+@utility picked-panel {
+  box-shadow:
+    inset 0 0 0 2px var(--color-brand-solid),
+    var(--panel-depth);
+}
+
 /* A window that hangs over the page under the bar (the newest notifications): wide and faint (Owner 2026-12-29). */
 @utility depth-popover {
   box-shadow: 0 16px 44px color-mix(in oklab, var(--color-media-scrim) 22%, transparent);
@@ -380,6 +395,13 @@
   }
 }
 
+/* Short answers side by side, four to a row, also on a screen of 320px with a scrollbar. Enlarged text takes fewer. */
+@utility tile-grid {
+  display: grid;
+  gap: --spacing(2.5);
+  grid-template-columns: repeat(auto-fill, minmax(max(3.5rem, (100% - --spacing(7.5)) / 4), 1fr));
+}
+
 /* The next question of a flow comes in from the side it lies on. Only the place moves: the words are never faint. */
 @keyframes question-in {
   from {
@@ -596,6 +618,34 @@
     /* The bar keeps its size there (data-spacing="steady"), and so does its room. */
     @variant large-text {
       scroll-padding-top: 64px;
+    }
+  }
+}
+
+/* The bar over one question of a flow: the way back, how far the member is and the way past. It stays as the service bar
+   does, and the room under it is the page's in the same way: the bar's height with room for a focus ring. */
+@utility step-bar {
+  @variant bar-stays {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+
+    & button {
+      scroll-margin-top: --spacing(-16);
+
+      @variant lg {
+        scroll-margin-top: --spacing(-21);
+      }
+    }
+  }
+}
+
+:root:has(.step-bar) {
+  @variant bar-stays {
+    scroll-padding-top: min(4rem, max(64px, 20vw));
+
+    @variant lg {
+      scroll-padding-top: min(5.25rem, max(84px, 26.25vw));
     }
   }
 }
