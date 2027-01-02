@@ -126,36 +126,131 @@ test('the dock stands clear of a phone’s home indicator', async ({ page }) => 
     .toBe(844 - 34);
 });
 
-test('the keyboard never stands under the bar or the dock, and the page ends over the dock', async ({
+for (const [name, text, foot] of [
+  ['', '100%', 0],
+  [' on a phone with a home indicator', '100%', 34],
+  [' with large text', '200%', 34],
+] as const) {
+  test(`the keyboard never stands under the bar or the dock, and the page ends over the dock${name}`, async ({
+    page,
+  }) => {
+    if (text === '200%') await enlarge(page);
+    for (const [width, height] of [
+      [390, 700],
+      [1280, 700],
+    ] as const) {
+      await open(page, `${SHELL}--long`, width, height);
+      if (foot > 0) {
+        const devtools = await page.context().newCDPSession(page);
+        await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: foot } });
+      }
+      // Every line is made a stop of the keyboard.
+      const found = await page.evaluate(async () => {
+        const root = document.querySelector('#storybook-root')!;
+        const bar = root.querySelector('header')!;
+        const dock = root.querySelector('.tab-dock > nav')!;
+        const lines = [...root.querySelectorAll<HTMLElement>('main p')];
+        const hidden: (string | null)[] = [];
+        document.documentElement.style.scrollBehavior = 'auto';
+        for (const line of lines) line.tabIndex = 0;
+        for (const line of [...lines, ...lines.toReversed()]) {
+          line.focus();
+          await new Promise(requestAnimationFrame);
+          const { top, bottom } = line.getBoundingClientRect();
+          const floor = dock.checkVisibility()
+            ? dock.getBoundingClientRect().top
+            : window.innerHeight;
+          if (top < bar.getBoundingClientRect().bottom || bottom > floor)
+            hidden.push(line.textContent);
+        }
+        // The links that stay in sight move nothing.
+        window.scrollTo(0, 400);
+        const moved: (string | null)[] = [];
+        for (const link of root.querySelectorAll<HTMLElement>('header a, .tab-dock a')) {
+          if (!link.checkVisibility()) continue;
+          link.focus();
+          await new Promise(requestAnimationFrame);
+          if (window.scrollY !== 400) moved.push(`${link.textContent} ${window.scrollY}`);
+          window.scrollTo(0, 400);
+        }
+        return { hidden, moved };
+      });
+      expect(found, `at ${width}px`).toEqual({ hidden: [], moved: [] });
+    }
+  });
+}
+
+for (const text of ['100%', '200%']) {
+  test(`the notice of a poor connection stands over the dock with the text at ${text}`, async ({
+    page,
+  }) => {
+    if (text === '200%') await enlarge(page);
+    for (const [width, height] of [
+      [390, 844],
+      [834, 1112],
+      [1280, 800],
+    ] as const) {
+      await open(page, `${SHELL}--connection`, width, height);
+      const { over, dock } = await page.evaluate(() => {
+        const notice = document.querySelector('[data-shown] button')!.parentElement!;
+        const nav = document.querySelector('.tab-dock > nav')!;
+        return {
+          over: notice.getBoundingClientRect().bottom,
+          dock: nav.checkVisibility() ? nav.getBoundingClientRect().top : window.innerHeight,
+        };
+      });
+      expect(over, `at ${width}px`).toBeLessThanOrEqual(dock);
+    }
+  });
+}
+
+test('what is read fades into its place under the bar and the tabs, which still take a press', async ({
   page,
 }) => {
+  /** How red the reddest point of a part of the screen is, of 255. */
+  async function reddest(clip: { x: number; y: number; width: number; height: number }) {
+    const picture = (await page.screenshot({ clip })).toString('base64');
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(data)).blob());
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      canvas.drawImage(image, 0, 0);
+      const { data: points } = canvas.getImageData(0, 0, image.width, image.height);
+      let most = 0;
+      for (let at = 0; at < points.length; at += 4)
+        most = Math.max(most, points[at]! - points[at + 1]!);
+      return most;
+    }, `data:image/png;base64,${picture}`);
+  }
+
   for (const [width, height] of [
-    [390, 600],
-    [1280, 600],
+    [390, 844],
+    [1280, 800],
   ] as const) {
     await open(page, `${SHELL}--long`, width, height);
-    // Every line is made a stop of the keyboard.
-    const hidden = await page.evaluate(async () => {
-      const root = document.querySelector('#storybook-root')!;
-      const bar = root.querySelector('header')!;
-      const dock = root.querySelector('.tab-dock > nav')!;
-      const lines = [...root.querySelectorAll<HTMLElement>('main p')];
-      const found: string[] = [];
-      document.documentElement.style.scrollBehavior = 'auto';
-      for (const line of lines) line.tabIndex = 0;
-      for (const line of [...lines, ...lines.toReversed()]) {
-        line.focus();
-        await new Promise(requestAnimationFrame);
-        const { top, bottom } = line.getBoundingClientRect();
-        const floor = dock.checkVisibility()
-          ? dock.getBoundingClientRect().top
-          : window.innerHeight;
-        if (top < bar.getBoundingClientRect().bottom || bottom > floor)
-          found.push(line.textContent);
-      }
-      return found;
+    await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+    await page.addStyleTag({
+      content:
+        'main { background: #f00 } ::view-transition-group(*) { animation-duration: 20s !important }',
     });
-    expect(hidden, `at ${width}px`).toEqual([]);
+    // The left end of the tabs, where no picture of theirs is, and the same of the bar.
+    const nav = (await tabs(page).boundingBox())!;
+    const bar = (await page.locator('#storybook-root header').boundingBox())!;
+    const parts = [
+      { x: nav.x + 24, y: nav.y + 1, width: 8, height: nav.height - 2 },
+      { x: width / 2 - 230 / 2, y: 0, width: 20, height: bar.height - 1 },
+    ].map((part) => ({ ...part, x: Math.max(0, part.x) }));
+    const before = [];
+    for (const part of parts) before.push(await reddest(part));
+    await page.evaluate(() => {
+      document.addEventListener('click', ({ target }) => {
+        document.title = (target as Element).closest('a')?.textContent ?? 'nothing';
+      });
+      return document.startViewTransition(() => undefined).ready.then(() => undefined);
+    });
+    for (const [at, part] of parts.entries())
+      expect(await reddest(part), `part ${at} at ${width}px`).toBeLessThanOrEqual(before[at]!);
+    await page.mouse.click(nav.x + nav.width / 2, nav.y + nav.height / 2);
+    await expect(page).toHaveTitle(/^대화/u);
   }
 });
 

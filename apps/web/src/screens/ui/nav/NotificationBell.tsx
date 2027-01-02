@@ -17,7 +17,6 @@ import { quietButton } from '../controls/buttons';
 import { LoadStatus } from '../feedback/LoadStatus';
 import { activityCopy } from '../model/activityCopy';
 import { servicePaths } from '../model/servicePaths';
-import { BellIcon } from '../shell/ShellIcons';
 import { BarIcon, barIcon, type BarIconProps } from './BarIcon';
 import { BarIconLink } from './BarIconLink';
 import { NotificationWindowContext, type NotificationWindowContent } from './notificationWindow';
@@ -28,14 +27,15 @@ import { NotificationWindowContext, type NotificationWindowContent } from './not
 export function NotificationBell({
   count,
   current,
+  icon = Bell,
   look = 'bar',
 }: {
   count: number;
   current: boolean;
+  icon?: BarIconProps['icon'];
   look?: BarIconProps['look'];
 }) {
   const load = use(NotificationWindowContext);
-  const icon = look === 'shell' ? BellIcon : Bell;
   const link = (
     <BarIconLink
       href={servicePaths.notifications}

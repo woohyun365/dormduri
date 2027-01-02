@@ -81,6 +81,22 @@
       "$value": "{primitive.color.violet.100}",
       "$description": "The same circle for a nickname or a profile."
     },
+    "bear-blue": {
+      "$value": "{primitive.color.ultramarine.100}",
+      "$description": "The circle behind a member's bear (screens/ui/bear). A hue and no meaning."
+    },
+    "bear-peach": {
+      "$value": "{primitive.color.orange.100}"
+    },
+    "bear-rose": {
+      "$value": "{primitive.color.red.100}"
+    },
+    "bear-mint": {
+      "$value": "{primitive.color.green.100}"
+    },
+    "bear-lilac": {
+      "$value": "{primitive.color.violet.100}"
+    },
     "fg-on-mark-positive": {
       "$value": "{primitive.color.green.800}",
       "$description": "The letter on mark-positive."

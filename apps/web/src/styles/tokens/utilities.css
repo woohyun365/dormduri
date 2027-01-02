@@ -119,7 +119,7 @@
   animation: card-in var(--duration-settle) var(--ease-emphasized) both;
 }
 
-/* Depth, for window frames, cards and text that floats above the page only. Shadows mix the scrim role into transparency, so they follow the palette,
+/* Depth, for window frames, cards, the tabs that float over a page (floating-surface) and text that floats above the page only. Shadows mix the scrim role into transparency, so they follow the palette,
    dark included; nothing else uses a shadow. */
 @utility depth-card {
   box-shadow:
@@ -638,8 +638,9 @@
 @utility tab-dock {
   display: flex;
   justify-content: center;
+  --dock-foot: max(--spacing(3), env(safe-area-inset-bottom));
   padding-inline: max(--spacing(4), env(safe-area-inset-left), env(safe-area-inset-right));
-  padding-bottom: max(--spacing(3), env(safe-area-inset-bottom));
+  padding-bottom: var(--dock-foot);
   pointer-events: none;
 
   & > nav {
@@ -654,7 +655,25 @@
     z-index: 40;
 
     & a {
-      scroll-margin-block: --spacing(-26);
+      scroll-margin-block: calc(--spacing(-40) - env(safe-area-inset-bottom));
+    }
+
+    /* The page fades into its ground toward the foot of the screen (Owner 2027-01-02): no line of it runs sharp around the
+       tabs, and under their names it is faint enough for them to be read over anything. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: --spacing(-10) 0 0;
+      z-index: -1;
+      background-image: linear-gradient(
+        to top,
+        color-mix(in oklab, var(--color-layer-shell) 94%, transparent),
+        color-mix(in oklab, var(--color-layer-shell) 80%, transparent)
+          calc(var(--dock-foot) + --spacing(7)),
+        color-mix(in oklab, var(--color-layer-shell) 28%, transparent)
+          calc(var(--dock-foot) + --spacing(16)),
+        transparent
+      );
     }
   }
 
@@ -663,15 +682,21 @@
   }
 }
 
-/* The surface the tabs float on: what is under it shows through out of focus. */
+/* The surface the tabs float on, as of glass (Owner 2027-01-02): the color and the shape of what is under it show through out
+   of focus, and its edge catches the light. */
 @utility floating-surface {
-  background-color: color-mix(in oklab, var(--color-layer-floating) 86%, transparent);
-  backdrop-filter: blur(22px) saturate(170%);
+  background-color: color-mix(in oklab, var(--color-layer-floating) 60%, transparent);
+  backdrop-filter: blur(12px) saturate(185%);
   box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--color-media-scrim) 6%, transparent),
-    0 2px 6px color-mix(in oklab, var(--color-media-scrim) 8%, transparent),
-    0 18px 36px -12px color-mix(in oklab, var(--color-media-scrim) 38%, transparent),
-    inset 0 1px 0 color-mix(in oklab, var(--color-fg-on-media) 30%, transparent);
+    inset 0 0 0 1px color-mix(in oklab, var(--color-layer-floating) 50%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, var(--color-fg-on-media) 10%, transparent),
+    inset 0 1px 1px color-mix(in oklab, var(--color-fg-on-media) 16%, transparent),
+    0 1px 3px color-mix(in oklab, var(--color-media-scrim) 8%, transparent),
+    0 14px 30px -14px color-mix(in oklab, var(--color-media-scrim) 34%, transparent);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-layer-floating);
+  }
 }
 
 /* The name of a tab in the dock: text-label, which grows with the text until the longest name fills its fifth of a 320px
@@ -714,7 +739,8 @@
 /* What the keyboard or an address moves the page to stands clear of the shell's bar and dock, with room for a focus ring. */
 :root:has(.shell-bar) {
   @variant bar-stays {
-    scroll-padding-block: min(4.5rem, max(72px, 22vw)) min(5.5rem, max(88px, 28vw));
+    scroll-padding-block: min(4.5rem, max(72px, 22vw))
+      calc(min(7.25rem, max(116px, 36.25vw)) + env(safe-area-inset-bottom));
 
     @media (min-width: 64rem) {
       scroll-padding-top: 6.5rem;
@@ -898,10 +924,15 @@
     }
   }
 
-  /* Over the tabs that float over the foot of the screen (screens/ui/shell). */
+  /* Over the tabs that float over the foot of the screen (screens/ui/shell): under lg, and in a wider window while the text is
+     too large for the tabs in the bar (tabs-on-top), which the rem of the page tells and no media query does. */
   body:has([data-bottom-action='tabs']) & {
-    @media (width < 64rem) and (height >= 30rem) {
+    @media (height >= 30rem) {
       bottom: 4rem;
+    }
+
+    @media (width >= 64rem) and (height >= 30rem) {
+      bottom: clamp(0rem, (61rem - 100vw) * 1000000, 4rem);
     }
   }
 
@@ -994,6 +1025,37 @@
     @variant large-text {
       clip-path: inset(57px 0 0);
     }
+  }
+}
+
+/* Over the bar and the tabs of the shell (screens/ui/shell) it would lie sharp, over what can be pressed there, so it ends
+   under the bar and, as the page itself does (tab-dock), fades out at the tabs. Where the tabs are in the bar, which the rem
+   of the page tells (tabs-on-top), the bar is higher and nothing is at the foot. */
+:root:has(.shell-bar)::view-transition {
+  --unit: min(0.25rem, max(4px, 1.25vw));
+  --on-top: 0rem;
+
+  @media (min-width: 64rem) {
+    --on-top: clamp(0rem, (100vw - 61rem) * 1000000, 64rem);
+  }
+
+  @variant bar-stays {
+    clip-path: inset(calc(14 * var(--unit) + min(var(--on-top), 8 * var(--unit))) 0 0);
+  }
+}
+
+:root:has(.tab-dock)::view-transition {
+  --tabs: calc(
+    max(3 * var(--unit), env(safe-area-inset-bottom)) + 16 * var(--unit) - var(--on-top)
+  );
+
+  @variant bar-stays {
+    mask-image: linear-gradient(
+      to top,
+      transparent var(--tabs),
+      rgb(0 0 0 / 72%) var(--tabs),
+      #000 calc(var(--tabs) + 10 * var(--unit))
+    );
   }
 }
 

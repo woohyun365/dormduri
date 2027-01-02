@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import type { Route } from 'next';
 import '@/styles/authFont';
+import { ConnectionNotice } from '../connection';
 import { MemberShell, type ShellPaths } from '../shell';
 
 // The pages of the tabs have no address yet.
@@ -73,4 +74,17 @@ export const LongDark: Story = {
 export const Inside: Story = {
   name: '탭에서 연 안쪽 화면',
   args: { current: 'profile', unreadCount: 0, inside: true },
+};
+// The notice stands outside the page, as the app's root layout has it.
+export const Connection: Story = {
+  name: '연결 안내가 뜬 화면',
+  args: { ...Long.args },
+  decorators: [
+    (Story) => (
+      <>
+        <Story />
+        <ConnectionNotice shown phase="offered" onRetry={() => undefined} palette="light" />
+      </>
+    ),
+  ],
 };

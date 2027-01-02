@@ -25,6 +25,11 @@
   --color-mark-measure: #ffe5e3;
   --color-mark-positive: #dff3e8;
   --color-mark-profile: #f0e8ff;
+  --color-bear-blue: #dbe1ff;
+  --color-bear-peach: #ffecd9;
+  --color-bear-rose: #ffe5e3;
+  --color-bear-mint: #dff3e8;
+  --color-bear-lilac: #f0e8ff;
   --color-fg-on-mark-positive: #0a6b48;
   --color-annotation-marker: #fcd34d;
   --color-fg-on-annotation: #0f172a;
@@ -179,6 +184,11 @@
   --color-mark-measure: #4d1f1d;
   --color-mark-positive: #143d2d;
   --color-mark-profile: #38235c;
+  --color-bear-blue: #252c5e;
+  --color-bear-peach: #4a2c12;
+  --color-bear-rose: #4d1f1d;
+  --color-bear-mint: #143d2d;
+  --color-bear-lilac: #38235c;
   --color-fg-on-mark-positive: #7fd9b0;
   --color-window-close: #f2817a;
   --color-window-minimize: #f0b44c;
@@ -228,6 +238,11 @@
     --color-mark-measure: #4d1f1d;
     --color-mark-positive: #143d2d;
     --color-mark-profile: #38235c;
+    --color-bear-blue: #252c5e;
+    --color-bear-peach: #4a2c12;
+    --color-bear-rose: #4d1f1d;
+    --color-bear-mint: #143d2d;
+    --color-bear-lilac: #38235c;
     --color-fg-on-mark-positive: #7fd9b0;
     --color-window-close: #f2817a;
     --color-window-minimize: #f0b44c;
@@ -277,6 +292,11 @@
   --color-mark-measure: #ffe5e3;
   --color-mark-positive: #dff3e8;
   --color-mark-profile: #f0e8ff;
+  --color-bear-blue: #dbe1ff;
+  --color-bear-peach: #ffecd9;
+  --color-bear-rose: #ffe5e3;
+  --color-bear-mint: #dff3e8;
+  --color-bear-lilac: #f0e8ff;
   --color-fg-on-mark-positive: #0a6b48;
   --color-window-close: #b91c1c;
   --color-window-minimize: #b45309;

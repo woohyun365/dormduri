@@ -59,13 +59,17 @@ describe('MemberShell', () => {
     ]);
     expect(links[0]).toHaveAccessibleName(frameCopy.home);
     expect(links[1]).toHaveAccessibleName(activityCopy.support);
-    expect(links[2]).toHaveAccessibleName('알림, 안 읽은 알림 12개');
+    expect(links[2]).toHaveAccessibleName(
+      `${activityCopy.notifications}, ${activityCopy.unread(12)}`,
+    );
     expect(links[2]!.querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent(/^9\+$/u);
   });
 
   it('says how many talks wait, and shows up to nine', () => {
     openPage({ waitingTalks: 12 });
-    const link = dock().getByRole('link', { name: '대화, 확인할 대화 12개' });
+    const link = dock().getByRole('link', {
+      name: `${shellCopy.tabs.talks}, ${shellCopy.waitingTalks(12)}`,
+    });
     expect(within(link).getByText('9+')).toHaveAttribute('aria-hidden', 'true');
   });
 

@@ -61,6 +61,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain` | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕                                     |
 | 탭 화면      | `layer-shell`                                                      | 다섯 탭 화면의 바탕                                                                                  |
+| 곰두리       | `bear-<색>`                                                        | 회원 곰두리 얼굴의 원 바탕                                                                           |
 | 글자         | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-on-brand`    | 본문 → 보조 글자 → 설명 글자, 강조 글자·링크, 주 행동 위 글자                                        |
 | 옅은 글자    | `fg-subtle`, `fg-subtle-large`                                     | 입력 안내처럼 없어도 되는 글자. `-large`는 24px(`title-2`)부터의 글자와 글자 옆 작은 그림에만 씁니다 |
 | 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                                                |
@@ -93,6 +94,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - `mark-<뜻>`은 알림 종류의 원 바탕이고 그림을 받치는 장식입니다. 문의 `inquiry`, 신고 `report`, 조치 `measure`, 풀림과 대화 `positive`, 닉네임·프로필
   `profile`입니다. 상태 역할의 옅은 면보다 진해 흰 바탕 위에서 원이 보입니다. 라이트의 안 읽은 줄 위에서는
   `mark-profile`과 그 면의 밝기가 비슷해 원의 가장자리가 거의 보이지 않습니다. 뜻은 문장이 전하므로 대비 짝으로 재지 않습니다.
+- `bear-<색>`은 회원 곰두리 얼굴의 원 바탕입니다(`@/screens/ui/bear`). 지금 값은 `mark-<뜻>`과 같지만 뜻이 없는 장식이라 이름을 나눕니다. 대비 짝으로 재지 않습니다.
 - 그림 속 묘사 색(형광펜 표시, 창 단추)은 UI 의미 역할과 이름을 나눕니다. 한 값을 두 쓰임이 나눠 쓰면 한쪽을 고칠 때 다른 화면이
   함께 바뀝니다.
 - 상태 역할은 인증 화면이 처음 보이며 더했습니다. `<상태>`는 막는 상태 `danger`(칸 오류·요청 실패), 막지 않는 주의 `caution`, 통과한
@@ -111,6 +113,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 앞                                               | 뒤                                | 기준  |
 | ------------------------------------------------ | --------------------------------- | ----- |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | 네 층                             | 4.5:1 |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `layer-shell`                     | 4.5:1 |
+| `fg-danger`                                      | `layer-shell`                     | 4.5:1 |
+| `stroke-focus`                                   | `layer-shell`                     | 3:1   |
 | `fg-on-brand`                                    | `brand-solid`                     | 4.5:1 |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `brand-weak`, `unread-weak`       | 4.5:1 |
 | `fg-on-mark-positive`                            | `mark-positive`                   | 4.5:1 |
@@ -220,8 +225,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30),
   `rounded-sheet`(16px), 화면 가운데에 서는 창의 `rounded-window`(24px, Owner 2026-12-29). 둥근
   pill은 `rounded-full`입니다. 한 줄이면 알약이고 늘어나면 모서리만 둥근 추가 문의 칸은 `rounded-composer`(누르는 칸 높이의 절반)입니다.
-- 떠 있는 탭의 면은 `floating-surface`입니다. 아래가 흐리게 비치는 `layer-floating` 86%에 그림자를 둡니다.
-- 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
+- 떠 있는 탭의 면은 유리 같은 `floating-surface`입니다(Owner 2027-01-02). 아래의 색과 모양이 흐리게 비치는 `layer-floating` 60%에 빛나는 가장자리와 그림자를 둡니다. OS에서 투명도를 줄이면
+  비치지 않습니다. 뒤로 지나가는 것이 무엇이든 이름이 읽히도록 `tab-dock`이 화면 아래로 갈수록 내용을 바탕색으로 옅게 합니다. 면이나 옅어지는 값을 바꾸면 이름의 대비를 다시 잽니다.
+- 그림자는 창 틀·카드·떠 있는 안내와 탭, 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus

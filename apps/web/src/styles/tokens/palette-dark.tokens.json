@@ -348,6 +348,21 @@
     "mark-profile": {
       "$value": "{primitive.color.dark.violet.900}"
     },
+    "bear-blue": {
+      "$value": "{primitive.color.dark.ultramarine.850}"
+    },
+    "bear-peach": {
+      "$value": "{primitive.color.dark.orange.900}"
+    },
+    "bear-rose": {
+      "$value": "{primitive.color.dark.red.900}"
+    },
+    "bear-mint": {
+      "$value": "{primitive.color.dark.green.900}"
+    },
+    "bear-lilac": {
+      "$value": "{primitive.color.dark.violet.900}"
+    },
     "fg-on-mark-positive": {
       "$value": "{primitive.color.dark.green.200}"
     },

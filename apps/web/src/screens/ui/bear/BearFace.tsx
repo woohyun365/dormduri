@@ -11,15 +11,15 @@ import panda from './art/panda.webp';
 import plain from './art/plain.webp';
 
 const faces: Readonly<Record<BearName, { picture: StaticImageData; ground: string }>> = {
-  plain: { picture: plain, ground: 'bg-mark-report' },
-  headphones: { picture: headphones, ground: 'bg-mark-inquiry' },
-  nightcap: { picture: nightcap, ground: 'bg-mark-profile' },
-  glasses: { picture: glasses, ground: 'bg-mark-positive' },
-  mug: { picture: mug, ground: 'bg-mark-measure' },
-  leaf: { picture: leaf, ground: 'bg-mark-positive' },
-  panda: { picture: panda, ground: 'bg-mark-inquiry' },
-  beanie: { picture: beanie, ground: 'bg-mark-report' },
-  hoodie: { picture: hoodie, ground: 'bg-mark-positive' },
+  plain: { picture: plain, ground: 'bg-bear-peach' },
+  headphones: { picture: headphones, ground: 'bg-bear-blue' },
+  nightcap: { picture: nightcap, ground: 'bg-bear-lilac' },
+  glasses: { picture: glasses, ground: 'bg-bear-mint' },
+  mug: { picture: mug, ground: 'bg-bear-rose' },
+  leaf: { picture: leaf, ground: 'bg-bear-mint' },
+  panda: { picture: panda, ground: 'bg-bear-blue' },
+  beanie: { picture: beanie, ground: 'bg-bear-peach' },
+  hoodie: { picture: hoodie, ground: 'bg-bear-mint' },
 };
 
 // The face of a member's bear in a circle, as large as `className` says. It is an ornament beside the name it stands for, so
