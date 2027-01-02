@@ -23,6 +23,14 @@
       "$value": "{primitive.color.ink.25}",
       "$description": "The ground of the pages of the tabs (screens/ui/shell), on which their boxes stand. A role of its own, so that their ground changes in one place."
     },
+    "layer-glass": {
+      "$value": "{primitive.color.ultramarine.75}",
+      "$description": "The color in the glass of the tabs that float over a page (floating-surface), which lets what is under it through. Not white, so that the glass is seen over a white box too."
+    },
+    "layer-glass-chosen": {
+      "$value": "{primitive.color.ink.0}",
+      "$description": "The face a tab stands on in that glass: the one chosen, and the one the keyboard is on. Lighter than the glass in both palettes."
+    },
     "fg-neutral": {
       "$value": "{primitive.color.ink.950}"
     },

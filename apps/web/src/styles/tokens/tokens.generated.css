@@ -8,6 +8,8 @@
   --color-layer-bubble: #ffffff;
   --color-layer-plain: #ffffff;
   --color-layer-shell: #f5f6fb;
+  --color-layer-glass: #e4e8ff;
+  --color-layer-glass-chosen: #ffffff;
   --color-fg-neutral: #10131f;
   --color-fg-muted: #474c5e;
   --color-fg-quiet: #5f6579;
@@ -169,6 +171,8 @@
   --color-layer-bubble: #262a44;
   --color-layer-plain: #0b0d18;
   --color-layer-shell: #0b0d18;
+  --color-layer-glass: #252c5e;
+  --color-layer-glass-chosen: #323a70;
   --color-fg-neutral: #eceefa;
   --color-fg-muted: #b0b5c9;
   --color-fg-quiet: #b0b5c9;
@@ -223,6 +227,8 @@
     --color-layer-bubble: #262a44;
     --color-layer-plain: #0b0d18;
     --color-layer-shell: #0b0d18;
+    --color-layer-glass: #252c5e;
+    --color-layer-glass-chosen: #323a70;
     --color-fg-neutral: #eceefa;
     --color-fg-muted: #b0b5c9;
     --color-fg-quiet: #b0b5c9;
@@ -277,6 +283,8 @@
   --color-layer-bubble: #ffffff;
   --color-layer-plain: #ffffff;
   --color-layer-shell: #f5f6fb;
+  --color-layer-glass: #e4e8ff;
+  --color-layer-glass-chosen: #ffffff;
   --color-fg-neutral: #10131f;
   --color-fg-muted: #474c5e;
   --color-fg-quiet: #5f6579;

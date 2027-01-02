@@ -114,25 +114,35 @@ test('the logo stands where the bar of the other pages has it', async ({ page })
   }
 });
 
-test('the ring of the keyboard stands on the face of its tab, not on the glass', async ({
+test('the tab the keyboard is on has its ring on the face it stands on, one size in every width', async ({
   page,
 }) => {
-  await open(page, `${SHELL}--long`, 390, 844);
-  const places = await tabs(page)
-    .getByRole('link')
-    .evaluateAll((links) =>
-      links.map((link) => {
-        (link as HTMLElement).focus({ focusVisible: true } as FocusOptions);
-        const ring = getComputedStyle(link);
-        const face = getComputedStyle(link, '::before');
-        return {
-          ring: -parseFloat(ring.outlineOffset) - parseFloat(ring.outlineWidth),
-          face: Math.max(parseFloat(face.top), parseFloat(face.left)),
-        };
-      }),
+  for (const [width, face] of [
+    [320, 56],
+    [390, 70],
+    [834, 70],
+  ] as const) {
+    await open(page, `${SHELL}--long`, width, 844);
+    const places = await tabs(page)
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.map((link) => {
+          (link as HTMLElement).focus({ focusVisible: true } as FocusOptions);
+          const on = getComputedStyle(link, '::before');
+          return {
+            link: getComputedStyle(link).outlineStyle,
+            ring: on.outlineStyle,
+            // Drawn inward from the edge of the face by its own width.
+            inside: -parseFloat(on.outlineOffset) >= parseFloat(on.outlineWidth),
+            width: Math.round(parseFloat(on.width)),
+            height: Math.round(parseFloat(on.height)),
+          };
+        }),
+      );
+    expect(places, `at ${width}px`).toEqual(
+      NAMES.map(() => ({ link: 'none', ring: 'solid', inside: true, width: face, height: 58 })),
     );
-  expect(places).toHaveLength(5);
-  for (const { ring, face } of places) expect(ring).toBeGreaterThanOrEqual(face);
+  }
 });
 
 test('the dock stands clear of a phone’s home indicator', async ({ page }) => {

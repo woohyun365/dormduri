@@ -617,6 +617,8 @@
 
 /* Their bar: on the page's own ground, which shows through a little, and staying at the top as the service's bar does. */
 @utility shell-bar {
+  --glass: var(--color-layer-floating);
+
   --spacing: min(0.25rem, max(4px, 1.25vw));
   --spacing-target-primary: min(2.75rem, max(44px, 13.75vw));
   background-color: color-mix(in oklab, var(--color-layer-shell) 88%, transparent);
@@ -677,27 +679,41 @@
   }
 
   /* The tab of the page stands on a face of its own, so that its name in the brand's color is read over anything that
-     passes under the glass. So does the tab the keyboard is on, for its ring to be seen. */
+     passes under the glass. So does the tab the keyboard is on, whose ring is drawn on that face. The face is one size
+     however wide the tab is (Owner 2027-01-03), and only a tab narrower than it makes it smaller. */
   & a:is([aria-current='page'], :focus-visible) {
     isolation: isolate;
 
     &::before {
       content: '';
       position: absolute;
-      inset: --spacing(0.75) -1px;
+      inset-block: --spacing(0.75);
+      left: 50%;
       z-index: -1;
+      width: min(100% + 2px, --spacing(17.5));
+      translate: -50% 0;
       border-radius: 9999px;
       background-color: light-dark(
-        color-mix(in oklab, var(--color-layer-floating) 86%, transparent),
-        color-mix(in oklab, var(--color-layer-floating) 88%, transparent)
+        color-mix(in oklab, var(--color-layer-glass-chosen) 86%, transparent),
+        color-mix(in oklab, var(--color-layer-glass-chosen) 92%, transparent)
       );
-      box-shadow: 0 1px 4px color-mix(in oklab, var(--color-media-scrim) 10%, transparent);
+      box-shadow:
+        inset 0 1px 0
+          light-dark(transparent, color-mix(in oklab, var(--color-fg-on-media) 18%, transparent)),
+        0 1px 4px
+          light-dark(
+            color-mix(in oklab, var(--color-media-scrim) 10%, transparent),
+            color-mix(in oklab, var(--color-media-scrim) 40%, transparent)
+          );
     }
   }
 
-  /* All of the ring stands on that face and none of it on the glass. */
   & a:focus-visible {
-    outline-offset: calc(--spacing(0.75) * -1 - var(--focus-ring-width));
+    outline-style: none;
+
+    &::before {
+      @apply focus-ring-inset;
+    }
   }
 
   @media print {
@@ -705,30 +721,35 @@
   }
 }
 
-/* The surface the tabs float on, as of glass (Owner 2027-01-02): the color and the shape of what is under it show through out
-   of focus, and its edge catches the light. */
+/* The surface the tabs float on, as of glass (Owner 2027-01-02, 2027-01-03): the color and the shape of what is under it
+   show through a little out of focus, a faint blue in it tells it from a white box, and its edge catches the light. In the
+   bar, whose ground is not white, it is white (--glass), so that the names in it are read. */
 @utility floating-surface {
   background-color: light-dark(
-    color-mix(in oklab, var(--color-layer-floating) 52%, transparent),
-    color-mix(in oklab, var(--color-layer-floating) 67%, transparent)
+    color-mix(in oklab, var(--glass, var(--color-layer-glass)) 58%, transparent),
+    color-mix(in oklab, var(--glass, var(--color-layer-glass)) 72%, transparent)
   );
-  backdrop-filter: blur(10px) saturate(200%);
+  backdrop-filter: blur(4px) saturate(200%);
   box-shadow:
     inset 0 0 0 1px
       light-dark(
-        color-mix(in oklab, var(--color-fg-on-media) 55%, transparent),
+        color-mix(in oklab, var(--color-fg-on-media) 70%, transparent),
         color-mix(in oklab, var(--color-fg-on-media) 14%, transparent)
       ),
     inset 0 1px 1px
       light-dark(
-        color-mix(in oklab, var(--color-fg-on-media) 88%, transparent),
+        var(--color-fg-on-media),
         color-mix(in oklab, var(--color-fg-on-media) 22%, transparent)
       ),
+    inset 0 -1px 3px
+      light-dark(color-mix(in oklab, var(--color-brand-solid) 12%, transparent), transparent),
+    0 0 0 0.5px
+      light-dark(color-mix(in oklab, var(--color-brand-solid) 15%, transparent), transparent),
     0 1px 3px color-mix(in oklab, var(--color-media-scrim) 8%, transparent),
     0 14px 30px -14px color-mix(in oklab, var(--color-media-scrim) 34%, transparent);
 
   @media (prefers-reduced-transparency: reduce) {
-    background-color: var(--color-layer-floating);
+    background-color: var(--glass, var(--color-layer-glass));
   }
 }
 

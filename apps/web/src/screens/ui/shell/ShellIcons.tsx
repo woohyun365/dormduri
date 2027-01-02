@@ -82,13 +82,3 @@ export function BellIcon(props: IconProps) {
     </LineIcon>
   );
 }
-
-export function HelpIcon(props: IconProps) {
-  return (
-    <LineIcon {...props}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M9.3 9.3a2.8 2.8 0 0 1 5.45.9c0 1.8-2.75 2.3-2.75 4" />
-      <path d="M12 17.2h.01" />
-    </LineIcon>
-  );
-}

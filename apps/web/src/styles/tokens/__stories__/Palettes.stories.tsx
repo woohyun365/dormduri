@@ -33,6 +33,8 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
       'layer-bubble',
       'layer-plain',
       'layer-shell',
+      'layer-glass',
+      'layer-glass-chosen',
     ],
   },
   {
@@ -95,6 +97,8 @@ const swatchClassName: Record<string, string> = {
   'layer-bubble': 'bg-layer-bubble',
   'layer-plain': 'bg-layer-plain',
   'layer-shell': 'bg-layer-shell',
+  'layer-glass': 'bg-layer-glass',
+  'layer-glass-chosen': 'bg-layer-glass-chosen',
   'unread-weak': 'bg-unread-weak',
   'mark-inquiry': 'bg-mark-inquiry',
   'mark-report': 'bg-mark-report',

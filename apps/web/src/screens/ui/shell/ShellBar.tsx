@@ -1,3 +1,4 @@
+import { Headset } from 'lucide-react';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import { HomeLink } from '../frame/HomeLink';
@@ -6,7 +7,7 @@ import { activityCopy } from '../model/activityCopy';
 import { servicePaths } from '../model/servicePaths';
 import { BarIconLink } from '../nav/BarIconLink';
 import { NotificationBell } from '../nav/NotificationBell';
-import { BellIcon, HelpIcon } from './ShellIcons';
+import { BellIcon } from './ShellIcons';
 
 // The bar over the pages of the tabs: the logo, the help center and the bell with what is unread, and in a wide window the
 // tabs between them (Owner 2027-01-01). What the member's own pages opened from the bar before, the profile tab holds. It
@@ -34,7 +35,7 @@ export function ShellBar({
           <BarIconLink
             href={servicePaths.support}
             label={activityCopy.support}
-            icon={HelpIcon}
+            icon={Headset}
             look="shell"
           />
           <NotificationBell count={unreadCount} current={false} icon={BellIcon} look="shell" />

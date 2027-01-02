@@ -119,6 +119,14 @@
               "hex": "#4353ff"
             }
           },
+          "800": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.1961, 0.2275, 0.4392],
+              "alpha": 1,
+              "hex": "#323a70"
+            }
+          },
           "850": {
             "$value": {
               "colorSpace": "srgb",
@@ -296,6 +304,12 @@
     },
     "layer-shell": {
       "$value": "{primitive.color.dark.night.950}"
+    },
+    "layer-glass": {
+      "$value": "{primitive.color.dark.ultramarine.850}"
+    },
+    "layer-glass-chosen": {
+      "$value": "{primitive.color.dark.ultramarine.800}"
     },
     "fg-neutral": {
       "$value": "{primitive.color.dark.night.50}"
