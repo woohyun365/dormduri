@@ -16,8 +16,9 @@ export type BearChange = 'idle' | 'running' | 'failed';
 // The window in which a member changes their bear (Owner 2027-01-02): the one they look at now, large, over the nine to
 // choose from, and the two answers. It opens on the bear they have. The choices are radio buttons, so the arrow keys go
 // through them and a screen reader hears each by its name; the large face only repeats the choice. On a low screen the faces
-// scroll between the title and the answers. Changing to the bear they have already sends nothing. While the change is sent
-// the choices only stop answering: disabled, the one that sent it with Enter would lose the focus.
+// scroll between the title and the answers, and on one with no room left for them the whole window does. Changing to the
+// bear they have already sends nothing. While the change is sent the choices only stop answering: disabled, the one that
+// sent it with Enter would lose the focus.
 export function BearWindow({
   bear,
   change = 'idle',

@@ -804,10 +804,15 @@
     font-size: min(1.0625rem, max(17px, 6.25vw));
   }
 
+  /* It leaves with the page there, so what it holds comes back clear of the shell's bar when the keyboard goes to it. */
   @variant tabs-on-top {
     position: static;
     background-color: transparent;
     backdrop-filter: none;
+
+    & :is(a, button):not([role='dialog'] *) {
+      scroll-margin-block: 0;
+    }
   }
 }
 

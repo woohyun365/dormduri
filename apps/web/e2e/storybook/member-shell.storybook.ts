@@ -181,6 +181,42 @@ for (const [width, text] of [
   });
 }
 
+for (const width of [390, 834, 1280]) {
+  test(`what an inside bar holds is clear of the tabs' bar when the keyboard goes to it at ${width}px`, async ({
+    page,
+  }) => {
+    // The page moves at once, and not while the next control is looked at.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(`/iframe.html?id=${SHELL}--inside-with-end&viewMode=story`);
+    for (const control of [
+      page.getByRole('link', { name: '뒤로 가기' }),
+      page.getByRole('button', { name: '저장' }),
+    ]) {
+      await expect(control).toBeVisible();
+      // A little down, the bar of the page is under the tabs' bar; further down it has left the screen.
+      for (const top of [60, 600]) {
+        await control.evaluate((part: HTMLElement, to) => {
+          part.blur();
+          window.scrollTo({ top: to, behavior: 'instant' });
+          part.focus();
+        }, top);
+        await expect
+          .poll(
+            () =>
+              control.evaluate((part) => {
+                const tabs = document.querySelector('#storybook-root header')!;
+                const above = tabs.checkVisibility() ? tabs.getBoundingClientRect().bottom : 0;
+                return part.getBoundingClientRect().top - above;
+              }),
+            { message: `scrolled by ${top}` },
+          )
+          .toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+}
+
 test('the logo stands where the bar of the other pages has it', async ({ page }) => {
   for (const width of [390, 768, 1280, 1920]) {
     const places: number[] = [];

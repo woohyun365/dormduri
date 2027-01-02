@@ -28,10 +28,10 @@ function Faces() {
 }
 
 /** Lines enough for the page to scroll under the bar and the tabs. */
-function Lines({ count }: { count: number }) {
+function Lines({ count, titled = true }: { count: number; titled?: boolean }) {
   return (
     <div className="flex flex-col gap-6 text-body">
-      <h1 className="text-title-2 font-extrabold">화면 제목</h1>
+      {titled ? <h1 className="text-title-2 font-extrabold">화면 제목</h1> : null}
       {Array.from({ length: count }, (_, line) => (
         <Fragment key={line}>
           <p>{line + 1}번째 줄입니다. 막대와 탭 아래로 지나가는 모습을 봅니다.</p>
@@ -104,6 +104,7 @@ export const InsideWithEnd: Story = {
   name: '안쪽 화면의 막대 · 끝의 할 일',
   args: {
     ...InsideWithBar.args,
+    children: <Lines count={40} titled={false} />,
     bar: (
       <InsideBar
         back={'/#profile' as Route}
