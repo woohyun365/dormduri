@@ -74,10 +74,11 @@ function getSemesterDefaults(academicYear, semester) {
 
 async function seedSeasons(client) {
   for (const season of SEASON_FIXTURES) {
-    const earliestRoomSelectionDate = [...(season.dormitoryOperations ?? [])]
+    const roomSelectionDates = [...(season.dormitoryOperations ?? [])]
       .filter((operation) => operation.isOperated !== false)
       .map((operation) => operation.roomSelectionDate)
-      .sort()[0];
+      .sort();
+    const earliestRoomSelectionDate = roomSelectionDates[0];
 
     if (!earliestRoomSelectionDate) {
       throw new Error(
@@ -100,6 +101,10 @@ async function seedSeasons(client) {
           name,
           "preparationStartDate",
           "matchingStartDate",
+          "matchingEndDate",
+          "firstRoomSelectionDate",
+          "residenceStartDate",
+          "semesterEndDate",
           "seasonEndDate",
           "overrideState",
           "overrideReason",
@@ -116,6 +121,10 @@ async function seedSeasons(client) {
           $4,
           $5::date,
           $6::date,
+          $12::date,
+          $13::date,
+          $12::date + 1,
+          $7::date,
           $7::date,
           $8::"SeasonOverrideState",
           $9,
@@ -130,6 +139,10 @@ async function seedSeasons(client) {
           "campusCode" = EXCLUDED."campusCode",
           "preparationStartDate" = EXCLUDED."preparationStartDate",
           "matchingStartDate" = EXCLUDED."matchingStartDate",
+          "matchingEndDate" = EXCLUDED."matchingEndDate",
+          "firstRoomSelectionDate" = EXCLUDED."firstRoomSelectionDate",
+          "residenceStartDate" = EXCLUDED."residenceStartDate",
+          "semesterEndDate" = EXCLUDED."semesterEndDate",
           "seasonEndDate" = EXCLUDED."seasonEndDate",
           "overrideState" = EXCLUDED."overrideState",
           "overrideReason" = EXCLUDED."overrideReason",
@@ -149,6 +162,8 @@ async function seedSeasons(client) {
         season.overrideReason ?? null,
         season.overrideStartedAt ?? null,
         season.overrideEndsAt ?? null,
+        roomSelectionDates.at(-1),
+        earliestRoomSelectionDate,
       ],
     );
 

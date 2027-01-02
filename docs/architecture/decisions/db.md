@@ -222,12 +222,15 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   진행 중인 시즌을 적음(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"). 성별은 읽지 않음. 출처 #1692, Owner 확인 2027-01-02.
   2027-01-02 `backoffice_runtime`은 `UserProfileBasics`에 쓰지 않음. 바꾼 이유: 운영자가 캠퍼스나 성별을 고칠 기회를 열 때 남은 기회 수를 고침. 캠퍼스와
   성별 값은 고치지 못하고 성별은 읽지도 않음. 출처 #1709, Owner 확인 2027-01-02
+  2027-01-03 `backoffice_runtime`은 `Season`을 읽기만 하고 `SeasonDormitoryOperation`과 `Dormitory`에 닿지 않음. 바꾼 이유: 운영자가 백오피스에서 학기를
+  만들고 날짜와 운영하는 생활관을 고침. 강제 상태 열은 읽지도 쓰지도 않고, 만든 학기의 캠퍼스·학년도·학기·이름은 고치지 못하며 지우지 못함. 출처 #1727,
+  Owner 확인 2027-01-03
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, #1507, #1590, #1639, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, #1507, #1590, #1639, #1727, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
   (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)·2026-12-25(백오피스의 닉네임 바꾸기 권한)·2026-12-27

@@ -20,7 +20,8 @@ export function reportData(sandbox: IntegrationSandbox) {
     poolMax: 2,
     applicationName: 'backoffice-report-fixtures',
   });
-  let year = 2000;
+  const firstYear = 2000;
+  let year = firstYear;
 
   const pair = (first: string, second: string) => {
     const [min, max] = [first, second].sort() as [string, string];
@@ -45,7 +46,8 @@ export function reportData(sandbox: IntegrationSandbox) {
           academicYear: year,
           semester: 1,
           name: `${year}-1`,
-          preparationStartDate: day(-120),
+          // A campus starts preparing one season a day.
+          preparationStartDate: day(-120 - (year - firstYear)),
           matchingStartDate: day(-90),
           seasonEndDate: day(endsInDays),
         },

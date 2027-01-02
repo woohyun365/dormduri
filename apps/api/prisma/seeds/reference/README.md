@@ -118,6 +118,10 @@ sh infra/database/apply-reference-seed.sh --file <reference-seed.sql>
   <https://dormitory.kangwon.ac.kr/bbs/content.php?co_id=1_5>
 - 도계캠퍼스 생활관:
   <https://dorm.kangwon.ac.kr/>
+- 삼척캠퍼스 2027학년도 1학기 생활관비 책정표:
+  <https://dormitory.kangwon.ac.kr/bbs/board.php?bo_table=4_1&wr_id=2564>
+- 도계캠퍼스 2027학년도 1학기 생활관비:
+  <https://dorm.kangwon.ac.kr/bbs/board.php?bo_table=sub04_1&wr_id=4060>
 - 삼척·도계 생활관 인실 구성(2026학년도 강원대학교 모집요강):
   <https://wwwk.kangwon.ac.kr/DATA/download/admission/2026%ED%95%99%EB%85%84%EB%8F%84%20%EA%B0%95%EC%9B%90%EB%8C%80%ED%95%99%EA%B5%90%20%EC%A0%95%EC%8B%9C%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95_1%EC%B0%A8%20%EC%88%98%EC%A0%95%2820250915%29%28%EA%B3%B5%EA%B0%9C%EC%9A%A9%29.pdf>
 - Prisma seeding: <https://www.prisma.io/docs/orm/prisma-migrate/workflows/seeding>
