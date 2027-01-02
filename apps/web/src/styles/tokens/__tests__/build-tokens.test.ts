@@ -571,6 +571,20 @@ describe('contrast pairs', () => {
     }
   });
 
+  // The ground of the pages of the tabs may change apart from the other layers, and its words stay readable on it.
+  it.each(palettes)(
+    'keeps the words on the ground of the tabs readable in palette %s',
+    (palette) => {
+      const tokens = loadTokens(tokensDir, { palette });
+      const contrast = (role: string) =>
+        contrastRatio(colorOf(tokens, role), colorOf(tokens, 'layer-shell'));
+      for (const words of ['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand', 'fg-danger']) {
+        expect(contrast(words), words).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast('stroke-focus')).toBeGreaterThanOrEqual(3);
+    },
+  );
+
   it.each(palettes)('keeps every color opaque in palette %s', (palette) => {
     const colors = [...loadTokens(tokensDir, { palette }).values()].filter(
       (token) => token.type === 'color',
