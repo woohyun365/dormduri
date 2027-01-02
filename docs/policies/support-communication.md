@@ -13,49 +13,49 @@
 
 ## 용어와 owner
 
-| 용어                        | 의미                                                                           | owner                                        |
-| --------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
-| support ticket              | 사용자가 서비스 운영자에게 보내는 일반 문의/버그/계정/시즌/매칭/신고 관련 요청 | support                                      |
-| appeal                      | 제재, 임시조치, 신고 처리 결과에 대한 이의 신청                                | support intake + incident-enforcement review |
-| FAQ                         | 반복 문의를 줄이기 위한 공개 도움말 콘텐츠                                     | support                                      |
-| in-app support notification | 답변 등록, 상태 변경, 추가 정보 요청을 알리는 알림함 항목                      | notifications via support writer             |
+| 용어                                   | 의미                                                                           | owner                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
+| **SC-R10** support ticket              | 사용자가 서비스 운영자에게 보내는 일반 문의/버그/계정/시즌/매칭/신고 관련 요청 | support                                      |
+| **SC-R11** appeal                      | 제재, 임시조치, 신고 처리 결과에 대한 이의 신청                                | support intake + incident-enforcement review |
+| **SC-R12** FAQ                         | 반복 문의를 줄이기 위한 공개 도움말 콘텐츠                                     | support                                      |
+| **SC-R13** in-app support notification | 답변 등록, 상태 변경, 추가 정보 요청을 알리는 알림함 항목                      | notifications via support writer             |
 
 ## 지원 카테고리 baseline
 
-| 카테고리      | 예시                                     | 연결 policy                                     |
-| ------------- | ---------------------------------------- | ----------------------------------------------- |
-| 계정/인증     | 로그인, 이메일 인증, 비밀번호, 탈퇴      | authentication.md / data-retention.md           |
-| 시즌/기숙사   | 시즌 등록, 기숙사 선택, 참여 철회        | season-lifecycle.md / season-participation.md   |
-| 매칭/채팅     | 요청, 확정, 대화, read-only 전환         | matching-lifecycle.md / chat-lifecycle.md       |
-| 신고/차단     | 신고 접수 상태, 차단 관리                | incident-enforcement.md / matching-lifecycle.md |
-| 이의 신청     | 제재/임시조치/신고 처리 결과 재검토 요청 | incident-enforcement.md                         |
-| 개인정보 요청 | 열람, 정정, 삭제, 처리정지               | 이 문서 SC-R4                                   |
-| 기타/버그     | 위 카테고리에 속하지 않는 운영 문의      | support                                         |
+| 카테고리                 | 예시                                     | 연결 policy                                     |
+| ------------------------ | ---------------------------------------- | ----------------------------------------------- |
+| **SC-R14** 계정/인증     | 로그인, 이메일 인증, 비밀번호, 탈퇴      | authentication.md / data-retention.md           |
+| **SC-R15** 시즌/기숙사   | 시즌 등록, 기숙사 선택, 참여 철회        | season-lifecycle.md / season-participation.md   |
+| **SC-R16** 매칭/채팅     | 요청, 확정, 대화, read-only 전환         | matching-lifecycle.md / chat-lifecycle.md       |
+| **SC-R17** 신고/차단     | 신고 접수 상태, 차단 관리                | incident-enforcement.md / matching-lifecycle.md |
+| **SC-R18** 이의 신청     | 제재/임시조치/신고 처리 결과 재검토 요청 | incident-enforcement.md                         |
+| **SC-R19** 개인정보 요청 | 열람, 정정, 삭제, 처리정지               | 이 문서 SC-R4                                   |
+| **SC-R20** 기타/버그     | 위 카테고리에 속하지 않는 운영 문의      | support                                         |
 
 ## Support ticket lifecycle
 
-| 상태               | 의미                                                                        | 사용자-facing 동작                                           |
-| ------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `OPEN`             | 접수 완료, 아직 답변 없음                                                   | 접수 확인 알림 가능                                          |
-| `WAITING_USER`     | 추가 정보 요청                                                              | 사용자가 답변/첨부 보완 가능                                 |
-| `WAITING_OPERATOR` | 사용자가 보완했고 운영자 확인 대기                                          | 중복 제출을 막고 기존 ticket thread에 누적                   |
-| `RESOLVED`         | 답변 또는 처리 완료                                                         | 답변이나 해결 알림. 이어 쓰면 `WAITING_OPERATOR`로 다시 열림 |
-| `CLOSED`           | 운영자가 닫았거나 저절로 닫힘(SC-R2), 또는 회원이 탈퇴 요청을 철회함(SC-R4) | read-only                                                    |
+| 상태                          | 의미                                                                        | 사용자-facing 동작                                           |
+| ----------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **SC-R21** `OPEN`             | 접수 완료, 아직 답변 없음                                                   | 접수 확인 알림 가능                                          |
+| **SC-R22** `WAITING_USER`     | 추가 정보 요청                                                              | 사용자가 답변/첨부 보완 가능                                 |
+| **SC-R23** `WAITING_OPERATOR` | 사용자가 보완했고 운영자 확인 대기                                          | 중복 제출을 막고 기존 ticket thread에 누적                   |
+| **SC-R24** `RESOLVED`         | 답변 또는 처리 완료                                                         | 답변이나 해결 알림. 이어 쓰면 `WAITING_OPERATOR`로 다시 열림 |
+| **SC-R25** `CLOSED`           | 운영자가 닫았거나 저절로 닫힘(SC-R2), 또는 회원이 탈퇴 요청을 철회함(SC-R4) | read-only                                                    |
 
-지원 ticket은 신고/제재 결정을 직접 수행하지 않는다. 신고 사유 판단, 제재 단계, 임시조치, 외부기관 이관은 [incident-enforcement.md](./incident-enforcement.md)가 소유한다.
+**SC-R26** 지원 ticket은 신고/제재 결정을 직접 수행하지 않는다. 신고 사유 판단, 제재 단계, 임시조치, 외부기관 이관은 [incident-enforcement.md](./incident-enforcement.md)가 소유한다.
 
 ## API/access baseline
 
-| API                                                              | access    | 정책                                                                                                                                                                                                                                      |
-| ---------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/support/faq`, `GET /api/support/faq/:articleId`        | public    | `published=true` FAQ만 반환하고 unpublished article은 숨긴다. 목록은 `surface` query의 노출 위치(`SUPPORT_CENTER`·`LANDING`, 없으면 `SUPPORT_CENTER`)에 배치된 FAQ만 그 위치의 순서로 반환하고, 질문 하나는 고객센터에 배치된 FAQ만 연다. |
-| `POST /api/support/tickets`                                      | protected | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다. 작성 한도와 FAQ 출발 기록은 SC-R3을 따른다.                                                                                                                          |
-| `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected | 본인 ticket만 list/detail 조회할 수 있다. 합성 계정은 목록만 읽는다([account.md](./account.md) AC-R19).                                                                                                                                   |
-| `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다. 한도는 SC-R3을 따른다.                                                                                                                                       |
-| `PATCH /api/support/tickets/:ticketId/email-reply-consent`       | protected | 본인 ticket에 저장한 이메일 회신 값을 바꾼다. 회원 화면에서는 쓰지 않고, 저장한 값은 어떤 메일에도 쓰지 않는다.                                                                                                                           |
-| `POST /api/support/tickets/hide`                                 | protected | 본인의 닫힌 ticket을 목록에서 숨긴다(SC-R9).                                                                                                                                                                                              |
-| `POST /api/users/me/withdrawal-request`                          | protected | 이용이 정지된 회원의 탈퇴 요청. 비밀번호를 확인하고 개인정보 요청 문의를 만든다. 작성 한도는 SC-R3을 따른다. 일반 문의 만들기(`POST /api/support/tickets`)는 탈퇴 요청을 받지 않는다.                                                     |
-| `POST /api/users/me/withdrawal-request/cancel`                   | protected | 그 요청의 철회(SC-R4).                                                                                                                                                                                                                    |
+| API                                                                         | access    | 정책                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SC-R27** `GET /api/support/faq`, `GET /api/support/faq/:articleId`        | public    | `published=true` FAQ만 반환하고 unpublished article은 숨긴다. 목록은 `surface` query의 노출 위치(`SUPPORT_CENTER`·`LANDING`, 없으면 `SUPPORT_CENTER`)에 배치된 FAQ만 그 위치의 순서로 반환하고, 질문 하나는 고객센터에 배치된 FAQ만 연다. |
+| **SC-R28** `POST /api/support/tickets`                                      | protected | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다. 작성 한도와 FAQ 출발 기록은 SC-R3을 따른다.                                                                                                                          |
+| **SC-R29** `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected | 본인 ticket만 list/detail 조회할 수 있다. 합성 계정은 목록만 읽는다([account.md](./account.md) AC-R19).                                                                                                                                   |
+| **SC-R30** `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다. 한도는 SC-R3을 따른다.                                                                                                                                       |
+| **SC-R31** `PATCH /api/support/tickets/:ticketId/email-reply-consent`       | protected | 본인 ticket에 저장한 이메일 회신 값을 바꾼다. 회원 화면에서는 쓰지 않고, 저장한 값은 어떤 메일에도 쓰지 않는다.                                                                                                                           |
+| **SC-R32** `POST /api/support/tickets/hide`                                 | protected | 본인의 닫힌 ticket을 목록에서 숨긴다(SC-R9).                                                                                                                                                                                              |
+| **SC-R33** `POST /api/users/me/withdrawal-request`                          | protected | 이용이 정지된 회원의 탈퇴 요청. 비밀번호를 확인하고 개인정보 요청 문의를 만든다. 작성 한도는 SC-R3을 따른다. 일반 문의 만들기(`POST /api/support/tickets`)는 탈퇴 요청을 받지 않는다.                                                     |
+| **SC-R34** `POST /api/users/me/withdrawal-request/cancel`                   | protected | 그 요청의 철회(SC-R4).                                                                                                                                                                                                                    |
 
 **SC-R1** 운영 queue 조회·답변·해결은 사용자 API route가 없다. 사용자 session은 운영 권한을 주지 않고, 운영 경로는 백오피스가
 운영자 신원·권한·감사와 함께 둔다. 그 경로에서 운영자 답변은 답변 메시지를 append하고 ticket을 `WAITING_USER`·`RESOLVED`·`CLOSED`
@@ -108,22 +108,22 @@
 
 ## Appeal policy
 
-- 이의 신청은 support ticket의 category로 접수하되, 판단 owner는 incident-enforcement review다.
-- 신고자가 신고 처리 결과에 이의가 있는 경우 `category=APPEAL`, `appealCategory=REPORT_RESULT`, `relatedEntityId=reportCaseId`로 접수한다.
-- 피신고자가 제재나 임시 제한에 이의가 있는 경우 `category=APPEAL`, `appealCategory=SANCTION` 또는 `TEMPORARY_RESTRICTION`, 본인 고지의 `relatedEntityId=enforcementNoticeId`로 접수한다. 횟수는 [incident-enforcement.md](./incident-enforcement.md) IE-R9를 따르고, 이미 이의를 낸 조치면 `SUPPORT_APPEAL_ALREADY_SUBMITTED`(409)로 거절한다.
-- 연결 ID는 본인에게 노출 가능한 제재/제한 pointer이며 신고 원장, 신고인 정보, 내부 심사 메모를 대체하지 않는다.
-- 현재 사용자-facing 이의 신청은 텍스트 설명만 받는다. 이미지 파일이나 추가 자료 제출은 별도 attachment owner와 검토/보관 정책이 확정될 때까지 제외한다.
-- user-facing reply에는 신고인 정보, 내부 심사 메모, RRPD payload, 운영자 개인 식별 정보를 포함하지 않는다.
-- 조치에 대한 이의의 결과는 알림함으로 알린다. 이용 정지·영구정지에 대한 이의의 최종 결정만 메일로도 한 번 알린다.
+- **SC-R35** 이의 신청은 support ticket의 category로 접수하되, 판단 owner는 incident-enforcement review다.
+- **SC-R36** 신고자가 신고 처리 결과에 이의가 있는 경우 `category=APPEAL`, `appealCategory=REPORT_RESULT`, `relatedEntityId=reportCaseId`로 접수한다.
+- **SC-R37** 피신고자가 제재나 임시 제한에 이의가 있는 경우 `category=APPEAL`, `appealCategory=SANCTION` 또는 `TEMPORARY_RESTRICTION`, 본인 고지의 `relatedEntityId=enforcementNoticeId`로 접수한다. 횟수는 [incident-enforcement.md](./incident-enforcement.md) IE-R9를 따르고, 이미 이의를 낸 조치면 `SUPPORT_APPEAL_ALREADY_SUBMITTED`(409)로 거절한다.
+- **SC-R38** 연결 ID는 본인에게 노출 가능한 제재/제한 pointer이며 신고 원장, 신고인 정보, 내부 심사 메모를 대체하지 않는다.
+- **SC-R39** 현재 사용자-facing 이의 신청은 텍스트 설명만 받는다. 이미지 파일이나 추가 자료 제출은 별도 attachment owner와 검토/보관 정책이 확정될 때까지 제외한다.
+- **SC-R40** user-facing reply에는 신고인 정보, 내부 심사 메모, RRPD payload, 운영자 개인 식별 정보를 포함하지 않는다.
+- **SC-R41** 조치에 대한 이의의 결과는 알림함으로 알린다. 이용 정지·영구정지에 대한 이의의 최종 결정만 메일로도 한 번 알린다.
 
 ## 문의 메일
 
-| 항목             | 정책                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| 기본 채널        | in-app support inbox / notification                                                |
-| 메일을 보내는 때 | 이용 정지·영구정지에 대한 이의의 최종 결정 하나뿐(SC-R5)                           |
-| 이메일 payload   | 상태 문장과 문의 상세 link만 담는다(SC-R5). 문의 제목·분류와 답변 내용은 담지 않음 |
-| 운영 로그        | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록          |
+| 항목                        | 정책                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------- |
+| **SC-R42** 기본 채널        | in-app support inbox / notification                                                |
+| **SC-R43** 메일을 보내는 때 | 이용 정지·영구정지에 대한 이의의 최종 결정 하나뿐(SC-R5)                           |
+| **SC-R44** 이메일 payload   | 상태 문장과 문의 상세 link만 담는다(SC-R5). 문의 제목·분류와 답변 내용은 담지 않음 |
+| **SC-R45** 운영 로그        | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록          |
 
 **SC-R5** 문의의 메일은 이용 정지·영구정지에 대한 이의의 최종 결정 하나뿐이고 한 번 보낸다. 답변·해결·종료는 알림함으로만 알린다.
 
@@ -134,11 +134,11 @@
 
 ## FAQ policy
 
-- FAQ는 공개 도움말 콘텐츠이며 개인 사건/신고 결과를 포함하지 않는다.
-- FAQ 항목은 `question`, `answer`, `category`, `published`, `updatedAt`을 기본 속성으로 본다.
-- FAQ 공개 노출 위치는 article content와 분리해 관리한다. Landing 같은 공개 위치는 `published=true` article 중 해당 surface placement가 있는 항목만 노출한다.
-- FAQ는 support ticket을 대체하지 않는다. 사용자가 해결하지 못한 경우 ticket 생성으로 이어져야 한다.
-- 신고/제재/개인정보/탈퇴 FAQ는 각 official policy 문서의 source-of-truth를 요약해야 하며, 정책 owner와 충돌하면 policy 문서를 우선한다.
+- **SC-R46** FAQ는 공개 도움말 콘텐츠이며 개인 사건/신고 결과를 포함하지 않는다.
+- **SC-R47** FAQ 항목은 `question`, `answer`, `category`, `published`, `updatedAt`을 기본 속성으로 본다.
+- **SC-R48** FAQ 공개 노출 위치는 article content와 분리해 관리한다. Landing 같은 공개 위치는 `published=true` article 중 해당 surface placement가 있는 항목만 노출한다.
+- **SC-R49** FAQ는 support ticket을 대체하지 않는다. 사용자가 해결하지 못한 경우 ticket 생성으로 이어져야 한다.
+- **SC-R50** 신고/제재/개인정보/탈퇴 FAQ는 각 official policy 문서의 source-of-truth를 요약해야 하며, 정책 owner와 충돌하면 policy 문서를 우선한다.
 
 **SC-R6** FAQ의 원본, 편집, 게시 규칙은 다음과 같다.
 
@@ -154,24 +154,24 @@
 
 ## Notification handoff
 
-지원 도메인은 notification outbox나 realtime dispatcher를 직접 소유하지 않는다.
+**SC-R51** 지원 도메인은 notification outbox나 realtime dispatcher를 직접 소유하지 않는다.
 
-| 이벤트              | notification kind 후보    | payload 원칙                                                                          |
-| ------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
-| ticket 접수         | `SUPPORT_TICKET_CREATED`  | ticket id, category, 상태, 발생시각                                                   |
-| 답변 등록           | `SUPPORT_TICKET_REPLIED`  | ticket id, 상태, 답변 존재 여부. 답변 본문 원문 제외                                  |
-| 답변 없이 해결·닫기 | `SUPPORT_TICKET_RESOLVED` | ticket id, 상태(`RESOLVED`·`CLOSED`), 발생시각. 저절로 닫힌 문의는 알리지 않음(SC-R2) |
-| 추가 정보 요청      | `SUPPORT_TICKET_REPLIED`  | 답변 등록과 같음. `SUPPORT_TICKET_ACTION_REQUIRED`는 쓰지 않음                        |
-| 이의 결과           | `SUPPORT_APPEAL_RESOLVED` | ticket id, 결과(유지·철회·변경), 발생시각. 운영자의 답변과 이유 제외                  |
+| 이벤트                         | notification kind 후보    | payload 원칙                                                                          |
+| ------------------------------ | ------------------------- | ------------------------------------------------------------------------------------- |
+| **SC-R52** ticket 접수         | `SUPPORT_TICKET_CREATED`  | ticket id, category, 상태, 발생시각                                                   |
+| **SC-R53** 답변 등록           | `SUPPORT_TICKET_REPLIED`  | ticket id, 상태, 답변 존재 여부. 답변 본문 원문 제외                                  |
+| **SC-R54** 답변 없이 해결·닫기 | `SUPPORT_TICKET_RESOLVED` | ticket id, 상태(`RESOLVED`·`CLOSED`), 발생시각. 저절로 닫힌 문의는 알리지 않음(SC-R2) |
+| **SC-R55** 추가 정보 요청      | `SUPPORT_TICKET_REPLIED`  | 답변 등록과 같음. `SUPPORT_TICKET_ACTION_REQUIRED`는 쓰지 않음                        |
+| **SC-R56** 이의 결과           | `SUPPORT_APPEAL_RESOLVED` | ticket id, 결과(유지·철회·변경), 발생시각. 운영자의 답변과 이유 제외                  |
 
-MVP의 사용자 통지는 in-app notification이 primary다. Push와 native email marketing/campaign은 이 문서 범위가 아니며 [notification-inbox.md](./notification-inbox.md)의 제외 범위를 따른다.
+**SC-R57** MVP의 사용자 통지는 in-app notification이 primary다. Push와 native email marketing/campaign은 이 문서 범위가 아니며 [notification-inbox.md](./notification-inbox.md)의 제외 범위를 따른다.
 
 ## 보관/개인정보 경계
 
-- support ticket 본문은 운영 문의 처리 목적의 개인정보가 될 수 있다. 파일/이미지 첨부는 별도 attachment owner 전까지 사용자-facing support intake 범위에서 제외한다.
-- 신고/제재 관련 ticket은 incident/report retention과 같은 3년 보관 기준에 맞춘다.
-- 일반 support ticket은 처리 완료 후 운영상 필요한 기간만 보관하고, 구체 기간은 [data-retention.md](./data-retention.md)가 소유한다.
-- support notification payload에는 raw support body, 이메일 주소, 첨부 원문, RRPD payload를 넣지 않는다.
+- **SC-R58** support ticket 본문은 운영 문의 처리 목적의 개인정보가 될 수 있다. 파일/이미지 첨부는 별도 attachment owner 전까지 사용자-facing support intake 범위에서 제외한다.
+- **SC-R59** 신고/제재 관련 ticket은 incident/report retention과 같은 3년 보관 기준에 맞춘다.
+- **SC-R60** 일반 support ticket은 처리 완료 후 운영상 필요한 기간만 보관하고, 구체 기간은 [data-retention.md](./data-retention.md)가 소유한다.
+- **SC-R61** support notification payload에는 raw support body, 이메일 주소, 첨부 원문, RRPD payload를 넣지 않는다.
 
 ## 후행 구현
 
@@ -204,3 +204,4 @@ MVP의 사용자 통지는 in-app notification이 primary다. Push와 native ema
 | 2026-12-29 | SC-R8에 내용의 글자 수(문의와 추가 문의 1,000자, 이의 신청 2,000자, 운영자가 쓰는 글 4,000자)를 두었다(Owner 확인)                                                                                    | #1606             |
 | 2026-12-31 | SC-R2에 읽지 않은 글이 있으면 탈퇴 실행도 거절하는 것과 회원이 탈퇴 요청을 철회할 때만 문의가 닫히는 것을, SC-R4에 철회하는 방법을, API 표에 탈퇴 요청과 철회를 더했다(Owner 확인)                    | #1642             |
 | 2027-01-01 | 문의마다 답변을 메일로도 받는 선택을 없애고 문의의 메일을 이용 정지·영구정지에 대한 이의의 최종 결정 하나로 줄였다(SC-R5). 닫힌 문의를 회원의 목록에서 지우는 SC-R9를 두었다(Owner 확인)              | #1692             |
+| 2027-01-02 | 번호가 없던 규칙에 `SC-R10`~`SC-R61`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                         | #1711             |
