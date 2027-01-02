@@ -251,6 +251,34 @@
         "$value": 1.75
       }
     },
+    "chip": {
+      "$description": "A short answer among many side by side (a topic, an MBTI), and a value beside its name.",
+      "$root": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1,
+          "unit": "rem"
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "$value": 1.5
+      }
+    },
+    "choice": {
+      "$description": "An answer that has a box of its own, one to a row, under a question that fills the screen.",
+      "$root": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1.125,
+          "unit": "rem"
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "$value": 1.5
+      }
+    },
     "title-3": {
       "$root": {
         "$type": "dimension",
@@ -450,6 +478,13 @@
     "sheet": {
       "$value": {
         "value": 1,
+        "unit": "rem"
+      }
+    },
+    "choice": {
+      "$description": "The box of one answer under a question that fills the screen.",
+      "$value": {
+        "value": 1.25,
         "unit": "rem"
       }
     },

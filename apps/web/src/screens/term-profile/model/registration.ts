@@ -1,0 +1,163 @@
+import {
+  toggleImportant,
+  toggleMustMatch,
+  withAnswers,
+  type TermProfileAnswers,
+  type Topic,
+} from './answers';
+import {
+  canSkip,
+  firstMissing,
+  HABIT_QUESTIONS,
+  isAnswered,
+  questionBeside,
+  questionsFor,
+  type QuestionId,
+} from './questions';
+
+/** Where the member is: at a question, at the list of the answers given before, or past the last question. */
+export type RegistrationPlace = QuestionId | 'review' | 'end';
+
+/** The side a screen comes in from. Null for the one a page opens on, which stands still and takes no focus. */
+export type ArrivalSide = 'next' | 'back' | null;
+
+/** What is kept of a registration that is not finished, for the member to go on with later. */
+export interface RegistrationDraft {
+  readonly answers: TermProfileAnswers;
+  readonly place: RegistrationPlace;
+  /** The habits were answered in an earlier term, so they are looked over in one list and not asked again. */
+  readonly answeredBefore: boolean;
+}
+
+export interface RegistrationState extends RegistrationDraft {
+  readonly from: ArrivalSide;
+  /** One answer is put right, and where the member goes back to with it. */
+  readonly returnTo: RegistrationPlace | null;
+}
+
+export type AnswerChange = Parameters<typeof withAnswers>[1];
+
+export type RegistrationAction =
+  | { readonly type: 'change'; readonly change: AnswerChange }
+  | { readonly type: 'toggleImportant'; readonly topic: Topic }
+  | { readonly type: 'toggleMustMatch'; readonly topic: Topic }
+  /** Goes on, with the answer just pressed when there is one. */
+  | { readonly type: 'next'; readonly change?: AnswerChange }
+  | { readonly type: 'skip' }
+  | { readonly type: 'back' }
+  | { readonly type: 'edit'; readonly question: QuestionId }
+  | { readonly type: 'restart' }
+  /** The member goes on from where the draft was opened, and the screen there takes the focus. */
+  | { readonly type: 'arrive' };
+
+/** A new registration. Answers of an earlier term come without its dormitory, which every term asks again. */
+export function startRegistration(answers: TermProfileAnswers): RegistrationDraft {
+  return {
+    answers,
+    place: 'dormitory',
+    answeredBefore: HABIT_QUESTIONS.every((id) => answers.lifestyle[id] !== null),
+  };
+}
+
+/**
+ * Opens a draft where the member left it. A question before that place that needs an answer and has none comes first, as
+ * when the dormitory is gone from the list, and the member goes back to the place from there.
+ */
+export function openRegistration(
+  draft: RegistrationDraft,
+  dormitoryIds: readonly string[],
+): RegistrationState {
+  const { dormitoryId } = draft.answers;
+  const gone = dormitoryId !== null && !dormitoryIds.includes(dormitoryId);
+  const answers = gone ? { ...draft.answers, dormitoryId: null } : draft.answers;
+  const missing = firstMissing(answers);
+  const all: readonly RegistrationPlace[] = questionsFor(answers);
+  const reached = all.includes(draft.place) ? all.indexOf(draft.place) : all.length;
+  const passed = missing !== null && all.indexOf(missing) < reached;
+  return {
+    ...draft,
+    answers,
+    place: passed ? missing : draft.place,
+    from: null,
+    returnTo: passed ? draft.place : null,
+  };
+}
+
+export function registrationReducer(
+  state: RegistrationState,
+  action: RegistrationAction,
+): RegistrationState {
+  switch (action.type) {
+    case 'change':
+      return { ...state, answers: withAnswers(state.answers, action.change) };
+    case 'toggleImportant':
+      return { ...state, answers: toggleImportant(state.answers, action.topic) };
+    case 'toggleMustMatch':
+      return { ...state, answers: toggleMustMatch(state.answers, action.topic) };
+    case 'next': {
+      const answers = action.change ? withAnswers(state.answers, action.change) : state.answers;
+      return goOn({ ...state, answers });
+    }
+    case 'skip':
+      return skip(state);
+    case 'back':
+      return goBack(state);
+    case 'edit':
+      return { ...state, place: action.question, from: 'next', returnTo: 'review' };
+    case 'arrive':
+      return { ...state, from: 'next' };
+    case 'restart':
+      return { ...state, place: 'dormitory', from: 'next', returnTo: null };
+  }
+}
+
+function goOn(state: RegistrationState): RegistrationState {
+  const { place, answers } = state;
+  if (place === 'end') return state;
+  if (place === 'review') {
+    const missing = firstMissing(answers);
+    return missing
+      ? { ...state, place: missing, from: 'next', returnTo: 'review' }
+      : { ...state, place: 'end', from: 'next' };
+  }
+  if (!canSkip(place) && !isAnswered(place, answers)) return state;
+  if (state.returnTo !== null) {
+    // A new answer may open a question that was not asked before.
+    const missing = firstMissing(answers);
+    return missing
+      ? { ...state, place: missing, from: 'next' }
+      : {
+          ...state,
+          place: state.returnTo,
+          from: state.returnTo === 'review' ? 'back' : 'next',
+          returnTo: null,
+        };
+  }
+  if (state.answeredBefore && place === 'grade') return { ...state, place: 'review', from: 'next' };
+  return { ...state, place: questionBeside(place, 1, answers) ?? 'end', from: 'next' };
+}
+
+function skip(state: RegistrationState): RegistrationState {
+  const { place } = state;
+  if (place === 'review' || place === 'end' || !canSkip(place)) return state;
+  const none: AnswerChange =
+    place === 'intro'
+      ? { intro: '' }
+      : place === 'mbti'
+        ? { mbti: null }
+        : { lifestyle: { [place]: null } };
+  return goOn({ ...state, answers: withAnswers(state.answers, none) });
+}
+
+function goBack(state: RegistrationState): RegistrationState {
+  const { place, answers } = state;
+  if (place === 'end') {
+    return { ...state, place: state.answeredBefore ? 'review' : 'intro', from: 'back' };
+  }
+  if (place === 'review') return { ...state, place: 'grade', from: 'back' };
+  if (state.returnTo === 'review') {
+    return { ...state, place: 'review', from: 'back', returnTo: null };
+  }
+  const before = questionBeside(place, -1, answers);
+  return before ? { ...state, place: before, from: 'back' } : state;
+}
