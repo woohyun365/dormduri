@@ -714,7 +714,11 @@
 /* What the keyboard or an address moves the page to stands clear of the shell's bar and dock, with room for a focus ring. */
 :root:has(.shell-bar) {
   @variant bar-stays {
-    scroll-padding-block: 6.5rem;
+    scroll-padding-block: min(4.5rem, max(72px, 22vw)) min(5.5rem, max(88px, 28vw));
+
+    @media (min-width: 64rem) {
+      scroll-padding-top: 6.5rem;
+    }
   }
 }
 

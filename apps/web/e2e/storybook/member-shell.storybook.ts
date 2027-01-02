@@ -141,6 +141,7 @@ test('the keyboard never stands under the bar or the dock, and the page ends ove
       const dock = root.querySelector('.tab-dock > nav')!;
       const lines = [...root.querySelectorAll<HTMLElement>('main p')];
       const found: string[] = [];
+      document.documentElement.style.scrollBehavior = 'auto';
       for (const line of lines) line.tabIndex = 0;
       for (const line of [...lines, ...lines.toReversed()]) {
         line.focus();

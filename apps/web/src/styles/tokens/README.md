@@ -60,6 +60,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 묶음         | 역할                                                               | 쓰는 곳                                                                                              |
 | ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain` | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕                                     |
+| 탭 화면      | `layer-shell`                                                      | 다섯 탭 화면의 바탕                                                                                  |
 | 글자         | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-on-brand`    | 본문 → 보조 글자 → 설명 글자, 강조 글자·링크, 주 행동 위 글자                                        |
 | 옅은 글자    | `fg-subtle`, `fg-subtle-large`                                     | 입력 안내처럼 없어도 되는 글자. `-large`는 24px(`title-2`)부터의 글자와 글자 옆 작은 그림에만 씁니다 |
 | 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                                                |
@@ -83,6 +84,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
 - `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림, 설정과 그 아래 화면, 도착, 재동의, 이용 제한, 없는 주소)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
+- `layer-shell`은 다섯 탭 화면의 바탕입니다(Owner 2027-01-01). 지금 값은 두 문맥 모두 `layer-basement`와 같지만, 그 화면들의 바탕만 한 번에 바꿀 수 있게 역할을 나눕니다.
+  그 위 글자의 대비는 `__tests__/build-tokens.test.ts`가 따로 봅니다.
 - `layer-bubble`은 라이트에서 흰색이고 어두운 화면에서 아래 층보다 밝습니다(Owner 2026-12-29).
 - 창과 펼친 목록(`layer-floating`) 안의 회색 면은 `control-fill-floating`입니다. 어두운 화면에서 `control-fill`은 창보다 어두워 구멍처럼 보입니다(Owner 2026-12-29). 창의 상자에 `on-floating`을
   걸면 그 안의 `bg-control-fill`이 이 값이 되므로 부품은 class를 바꾸지 않습니다.
@@ -205,6 +208,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 눕힌 휴대폰: `on-side:`는 높이 216~480px에 폭 560px 이상인 화면입니다. 화면 위 창에만 씁니다. 창 둘레의 여백을 줄이고, 고를 것이
   있는 확인 창은 넓혀서 두 단추를 나란히 두고 고를 것을 두 칸씩 둡니다. `short:`와 겹치는 높이에서는 `on-side:`가 이기고, 창 위의 여백을 더 줄입니다.
 - 붙는 막대: `bar-stays:`는 높이 480px(30rem) 이상인 화면입니다. 서비스 화면의 막대가 위에 붙는 때와 같습니다.
+- 막대의 탭: `tabs-on-top:`은 1024px 이상이고 다섯 탭 화면의 폭이 글자 크기의 60배 이상일 때입니다. page의 글자만 키워도 탭이 아래로 내려갑니다.
 - 큰 글자: `large-text:`는 화면 폭이 글자 크기의 17.5배보다 좁을 때(휴대폰에서 글자 설정을 크게 키운 화면)입니다. `data-spacing="steady"`를
   단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
   모서리도 보통 글자 크기의 px로 두어, 커진 모서리가 창 안의 글과 단추를 자르지 않습니다. 화면 위 창과 끝났다는 알약에도 씁니다.
@@ -216,6 +220,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30),
   `rounded-sheet`(16px), 화면 가운데에 서는 창의 `rounded-window`(24px, Owner 2026-12-29). 둥근
   pill은 `rounded-full`입니다. 한 줄이면 알약이고 늘어나면 모서리만 둥근 추가 문의 칸은 `rounded-composer`(누르는 칸 높이의 절반)입니다.
+- 떠 있는 탭의 면은 `floating-surface`입니다. 아래가 흐리게 비치는 `layer-floating` 86%에 그림자를 둡니다.
 - 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
