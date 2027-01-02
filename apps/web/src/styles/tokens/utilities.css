@@ -142,6 +142,39 @@
     var(--panel-depth);
 }
 
+/* Such a panel whole: its face, its corner and its depth. A shadow alone is faint on a dark ground, so there its face is
+   lit from above, its edge catches the light, and what is grey on it is lighter too (Owner 2027-01-03). A part that is
+   smaller than a panel keeps its own corner, and the one that is picked adds picked-panel. */
+@utility panel-surface {
+  @apply depth-panel;
+
+  --color-control-fill: var(--color-control-fill-panel);
+  --color-control-fill-floating: var(--color-control-fill-panel);
+  --color-stroke-subtle: var(--color-stroke-panel);
+  --color-fg-subtle: var(--color-fg-subtle-panel);
+  --panel-depth:
+    inset 0 1px 0
+      light-dark(transparent, color-mix(in oklab, var(--color-fg-on-media) 18%, transparent)),
+    inset 0 0 0 1px
+      light-dark(transparent, color-mix(in oklab, var(--color-fg-on-media) 7%, transparent)),
+    0 1px 2px
+      light-dark(
+        color-mix(in oklab, var(--color-media-scrim) 5%, transparent),
+        color-mix(in oklab, var(--color-media-scrim) 70%, transparent)
+      ),
+    0 12px 28px -14px
+      light-dark(
+        color-mix(in oklab, var(--color-media-scrim) 22%, transparent),
+        color-mix(in oklab, var(--color-media-scrim) 90%, transparent)
+      );
+  border-radius: var(--radius-window);
+  background: linear-gradient(var(--color-layer-panel-lit), var(--color-layer-panel));
+
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
+
 /* A window that hangs over the page under the bar (the newest notifications): wide and faint (Owner 2026-12-29). */
 @utility depth-popover {
   box-shadow: 0 16px 44px color-mix(in oklab, var(--color-media-scrim) 22%, transparent);
@@ -680,6 +713,22 @@
     & :is(a, button):not([role='dialog'] *) {
       scroll-margin-block: --spacing(-26);
     }
+  }
+}
+
+/* The bar of a page opened from a tab: the shell's bar on a phone, and a line of the page where the tabs are in that bar. */
+@utility inside-bar {
+  @apply shell-bar;
+
+  /* The title grows with the text until ten letters fill the room of a 320px phone beside the way back. */
+  & h1 {
+    font-size: min(1.0625rem, max(17px, 6.25vw));
+  }
+
+  @variant tabs-on-top {
+    position: static;
+    background-color: transparent;
+    backdrop-filter: none;
   }
 }
 

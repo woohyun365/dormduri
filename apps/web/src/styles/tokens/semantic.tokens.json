@@ -23,6 +23,14 @@
       "$value": "{primitive.color.ink.25}",
       "$description": "The ground of the pages of the tabs (screens/ui/shell), on which their boxes stand. A role of its own, so that their ground changes in one place."
     },
+    "layer-panel": {
+      "$value": "{primitive.color.ink.0}",
+      "$description": "A panel on the ground of a page (panel-surface), at its foot. In the dark palette lighter than the ground, which shows no shadow."
+    },
+    "layer-panel-lit": {
+      "$value": "{primitive.color.ink.0}",
+      "$description": "The same panel at its top, where the light falls in the dark palette."
+    },
     "layer-glass": {
       "$value": "{primitive.color.ultramarine.75}",
       "$description": "The color in the glass of the tabs that float over a page (floating-surface), which lets what is under it through. Not white, so that the glass is seen over a white box too."
@@ -180,6 +188,18 @@
     "control-fill-floating": {
       "$value": "{primitive.color.ink.25}",
       "$description": "control-fill inside a window (the on-floating utility): in the dark palette lighter than layer-floating, where control-fill is darker and looks like a hole."
+    },
+    "control-fill-panel": {
+      "$value": "{primitive.color.ink.25}",
+      "$description": "control-fill on a panel (panel-surface): in the dark palette lighter than the panel."
+    },
+    "stroke-panel": {
+      "$value": "{primitive.color.ink.100}",
+      "$description": "stroke-subtle on a panel (panel-surface): in the dark palette lighter than the panel."
+    },
+    "fg-subtle-panel": {
+      "$value": "{primitive.color.ink.550}",
+      "$description": "fg-subtle on a panel (panel-surface): in the dark palette as light as fg-quiet."
     },
     "fg-danger": {
       "$description": "Text and icons of a blocking state: a field error, a failed request.",

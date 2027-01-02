@@ -5,7 +5,7 @@ import '@/styles/authFont';
 import { BearFace } from '../bear';
 import { ConnectionNotice } from '../connection';
 import { bearNames } from '../model/bears';
-import { MemberShell, type ShellPaths } from '../shell';
+import { InsideBar, MemberShell, type ShellPaths } from '../shell';
 
 // The pages of the tabs have no address yet.
 const paths: ShellPaths = {
@@ -91,6 +91,43 @@ export const LongDark: Story = {
 export const Inside: Story = {
   name: '탭에서 연 안쪽 화면',
   args: { current: 'profile', unreadCount: 0, inside: true },
+};
+export const InsideWithBar: Story = {
+  name: '안쪽 화면의 막대',
+  args: {
+    ...Inside.args,
+    bar: <InsideBar back={'/#profile' as Route} title="차단하거나 숨긴 사람" />,
+    children: <p>휴대전화에서는 뒤로 가는 길과 제목이 막대 자리에 섭니다.</p>,
+  },
+};
+export const InsideWithFace: Story = {
+  name: '안쪽 화면의 막대 · 얼굴과 단추',
+  args: {
+    ...Inside.args,
+    current: 'talks',
+    palette: 'dark',
+    bar: (
+      <InsideBar
+        start
+        back={'/#talks' as Route}
+        title={
+          <span className="flex items-center gap-2.5">
+            <BearFace bear="glasses" className="size-9" />
+            이른아침
+          </span>
+        }
+        end={
+          <button
+            type="button"
+            className="inline-flex min-h-target-primary items-center rounded-action bg-brand-solid px-4 text-body-sm font-bold text-fg-on-brand focus-visible:focus-ring"
+          >
+            할 일
+          </button>
+        }
+      />
+    ),
+    children: <p>얼굴과 이름은 뒤로 가는 길 옆에 섭니다.</p>,
+  },
 };
 // The notice stands outside the page, as the app's root layout has it.
 export const Connection: Story = {

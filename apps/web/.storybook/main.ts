@@ -63,6 +63,7 @@ const config: StorybookConfig = {
           'ServicePage',
           'MemberShell',
           'Bears',
+          'Panels',
           'Connection',
           'Legal document',
         ],

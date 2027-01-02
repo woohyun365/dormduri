@@ -112,6 +112,47 @@ test('a page opened from a tab has no dock on a phone and keeps the tabs in the 
   await expect(tabs(page)).toHaveCount(1);
 });
 
+test('the bar of an inside page stands where the logo was on a phone, and under the tabs in a wide window', async ({
+  page,
+}) => {
+  const at = async (width: number) => {
+    await page.setViewportSize({ width, height: 800 });
+    return {
+      logo: await page.locator('#storybook-root header').isVisible(),
+      title: (await page.getByRole('heading', { level: 1 }).boundingBox())!,
+      back: (await page.getByRole('link', { name: '뒤로 가기' }).boundingBox())!,
+      bar: (await page.locator('.inside-bar').boundingBox())!,
+    };
+  };
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`/iframe.html?id=${SHELL}--inside-with-bar&viewMode=story`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const phone = await at(390);
+  expect(phone.logo).toBe(false);
+  expect(phone.bar).toMatchObject({ y: 0, height: 56 });
+  expect(Math.abs(phone.title.x * 2 + phone.title.width - 390)).toBeLessThanOrEqual(1);
+  expect(Math.min(phone.back.width, phone.back.height)).toBeGreaterThanOrEqual(44);
+  const wide = await at(1280);
+  expect(wide.logo).toBe(true);
+  expect(wide.bar.y).toBe(88);
+});
+
+test('the title of an inside page stays on one line on the smallest phone with large text', async ({
+  page,
+}) => {
+  await enlarge(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/iframe.html?id=${SHELL}--inside-with-bar&viewMode=story`);
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toBeVisible();
+  const lines = await title.evaluate((heading) => {
+    const words = document.createRange();
+    words.selectNodeContents(heading);
+    return words.getClientRects().length;
+  });
+  expect(lines).toBe(1);
+});
+
 test('the logo stands where the bar of the other pages has it', async ({ page }) => {
   for (const width of [390, 768, 1280, 1920]) {
     const places: number[] = [];

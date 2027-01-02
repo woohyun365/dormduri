@@ -1,6 +1,6 @@
 # Profile
 
-`apps/web/src/screens/profile`은 다섯 탭 가운데 프로필의 화면과 renderer 중립 model을 소유합니다([다섯 탭의 틀](../README.md#다섯-탭의-틀)). 아직 어느 route도 쓰지 않습니다. 화면 계층 공통
+`apps/web/src/screens/profile`은 탭 화면 가운데 프로필의 화면과 renderer 중립 model을 소유합니다([탭 화면의 틀](../README.md#탭-화면의-틀)). 아직 어느 route도 쓰지 않습니다. 화면 계층 공통
 규칙(구조, import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다.
 
 ## 곰두리 변경

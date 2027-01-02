@@ -8,6 +8,8 @@
   --color-layer-bubble: #ffffff;
   --color-layer-plain: #ffffff;
   --color-layer-shell: #f5f6fb;
+  --color-layer-panel: #ffffff;
+  --color-layer-panel-lit: #ffffff;
   --color-layer-glass: #e4e8ff;
   --color-layer-glass-chosen: #ffffff;
   --color-fg-neutral: #10131f;
@@ -53,6 +55,9 @@
   --color-fg-subtle-large: #7b8297;
   --color-control-fill: #f5f6fb;
   --color-control-fill-floating: #f5f6fb;
+  --color-control-fill-panel: #f5f6fb;
+  --color-stroke-panel: #e1e4ee;
+  --color-fg-subtle-panel: #6a7084;
   --color-fg-danger: #b3261e;
   --color-danger-weak: #fdeeed;
   --color-danger-stroke: #b3261e;
@@ -177,6 +182,8 @@
   --color-layer-bubble: #262a44;
   --color-layer-plain: #0b0d18;
   --color-layer-shell: #151930;
+  --color-layer-panel: #1e2446;
+  --color-layer-panel-lit: #242a52;
   --color-layer-glass: #252c5e;
   --color-layer-glass-chosen: #323a70;
   --color-fg-neutral: #eceefa;
@@ -214,6 +221,9 @@
   --color-fg-subtle-large: #8289a1;
   --color-control-fill: #12152a;
   --color-control-fill-floating: #262a44;
+  --color-control-fill-panel: #363d6e;
+  --color-stroke-panel: #363d6e;
+  --color-fg-subtle-panel: #b0b5c9;
   --color-fg-danger: #ff9a92;
   --color-danger-weak: #2b1619;
   --color-danger-stroke: #ff9a92;
@@ -233,6 +243,8 @@
     --color-layer-bubble: #262a44;
     --color-layer-plain: #0b0d18;
     --color-layer-shell: #151930;
+    --color-layer-panel: #1e2446;
+    --color-layer-panel-lit: #242a52;
     --color-layer-glass: #252c5e;
     --color-layer-glass-chosen: #323a70;
     --color-fg-neutral: #eceefa;
@@ -270,6 +282,9 @@
     --color-fg-subtle-large: #8289a1;
     --color-control-fill: #12152a;
     --color-control-fill-floating: #262a44;
+    --color-control-fill-panel: #363d6e;
+    --color-stroke-panel: #363d6e;
+    --color-fg-subtle-panel: #b0b5c9;
     --color-fg-danger: #ff9a92;
     --color-danger-weak: #2b1619;
     --color-danger-stroke: #ff9a92;
@@ -289,6 +304,8 @@
   --color-layer-bubble: #ffffff;
   --color-layer-plain: #ffffff;
   --color-layer-shell: #f5f6fb;
+  --color-layer-panel: #ffffff;
+  --color-layer-panel-lit: #ffffff;
   --color-layer-glass: #e4e8ff;
   --color-layer-glass-chosen: #ffffff;
   --color-fg-neutral: #10131f;
@@ -326,6 +343,9 @@
   --color-fg-subtle-large: #7b8297;
   --color-control-fill: #f5f6fb;
   --color-control-fill-floating: #f5f6fb;
+  --color-control-fill-panel: #f5f6fb;
+  --color-stroke-panel: #e1e4ee;
+  --color-fg-subtle-panel: #6a7084;
   --color-fg-danger: #b3261e;
   --color-danger-weak: #fdeeed;
   --color-danger-stroke: #b3261e;

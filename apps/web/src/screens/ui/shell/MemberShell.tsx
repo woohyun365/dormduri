@@ -13,6 +13,7 @@ export function MemberShell({
   homeHref,
   unreadCount = 0,
   inside = false,
+  bar,
   palette = 'auto',
   children,
   ...tabs
@@ -21,17 +22,22 @@ export function MemberShell({
   unreadCount?: number;
   /** A page opened from a tab's first page. */
   inside?: boolean;
+  /** The bar of such a page (InsideBar), which stands where the logo's bar is until the tabs are in that one. */
+  bar?: ReactNode;
   palette?: AuthPalette;
   children: ReactNode;
 }) {
   const { className, ...root } = authRootProps(palette, 'shell');
   return (
     <div {...root} className={`${className} @container/shell flex min-h-svh flex-col`}>
-      <ShellBar
-        homeHref={homeHref}
-        unreadCount={unreadCount}
-        tabs={<ShellTabs place="top" {...tabs} />}
-      />
+      <div className={bar ? 'hidden tabs-on-top:contents' : 'contents'}>
+        <ShellBar
+          homeHref={homeHref}
+          unreadCount={unreadCount}
+          tabs={<ShellTabs place="top" {...tabs} />}
+        />
+      </div>
+      {bar}
       <main
         className={`mx-auto flex w-full max-w-168 flex-1 flex-col px-4 pt-3 pb-4 lg:max-w-266 lg:px-10 tabs-on-top:pt-4 tabs-on-top:pb-14`}
       >

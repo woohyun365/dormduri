@@ -127,6 +127,14 @@
               "hex": "#4353ff"
             }
           },
+          "790": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.2118, 0.2392, 0.4314],
+              "alpha": 1,
+              "hex": "#363d6e"
+            }
+          },
           "800": {
             "$value": {
               "colorSpace": "srgb",
@@ -141,6 +149,22 @@
               "components": [0.1451, 0.1725, 0.3686],
               "alpha": 1,
               "hex": "#252c5e"
+            }
+          },
+          "860": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.1412, 0.1647, 0.3216],
+              "alpha": 1,
+              "hex": "#242a52"
+            }
+          },
+          "870": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.1176, 0.1412, 0.2745],
+              "alpha": 1,
+              "hex": "#1e2446"
             }
           },
           "880": {
@@ -313,6 +337,12 @@
     "layer-shell": {
       "$value": "{primitive.color.dark.night.880}"
     },
+    "layer-panel": {
+      "$value": "{primitive.color.dark.ultramarine.870}"
+    },
+    "layer-panel-lit": {
+      "$value": "{primitive.color.dark.ultramarine.860}"
+    },
     "layer-glass": {
       "$value": "{primitive.color.dark.ultramarine.850}"
     },
@@ -423,6 +453,15 @@
     },
     "control-fill-floating": {
       "$value": "{primitive.color.dark.night.800}"
+    },
+    "control-fill-panel": {
+      "$value": "{primitive.color.dark.ultramarine.790}"
+    },
+    "stroke-panel": {
+      "$value": "{primitive.color.dark.ultramarine.790}"
+    },
+    "fg-subtle-panel": {
+      "$value": "{primitive.color.dark.night.300}"
     },
     "window-close": {
       "$value": "{primitive.color.dark.red.300}"
