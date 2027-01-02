@@ -71,6 +71,16 @@ export const AfterRegistration: Story = {
     },
   },
 };
+export const Chance: Story = {
+  name: '운영자가 정정 기회를 엶',
+  args: {
+    account: { status: 'ready', value: { ...account, campusBlock: null, genderBlock: null } },
+  },
+};
+export const ChanceLight: Story = {
+  name: '운영자가 정정 기회를 엶 · light',
+  args: { ...Chance.args, palette: 'light' },
+};
 const pressRow = (name: RegExp) => async () => {
   const row = await screen.findByRole('button', { name });
   await userEvent.click(row);
@@ -85,6 +95,10 @@ export const ReasonLight: Story = {
   name: '막힌 이유 연 모습 · light',
   args: { ...AfterRegistration.args, palette: 'light' },
   play: pressRow(/단과대/),
+};
+export const AskReason: Story = {
+  name: '캠퍼스를 문의로 안내',
+  play: pressRow(/캠퍼스/),
 };
 export const NoCycle: Story = {
   name: '정정할 학년도 없음',

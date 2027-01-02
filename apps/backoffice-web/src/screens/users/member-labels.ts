@@ -33,6 +33,16 @@ export const SESSION_END_REASON_LABELS: Record<BackofficeUserSessionEndReason, s
 export const ACADEMIC_GRANT_KIND_LABELS: Record<BackofficeAcademicGrantKind, string> = {
   COLLEGE: '단과대',
   BIRTH_YEAR: '출생 연도',
+  CAMPUS: '캠퍼스',
+  GENDER: '성별',
+};
+
+/** The kind as the object of a sentence. */
+export const ACADEMIC_GRANT_KIND_OBJECTS: Record<BackofficeAcademicGrantKind, string> = {
+  COLLEGE: '단과대를',
+  BIRTH_YEAR: '출생 연도를',
+  CAMPUS: '캠퍼스를',
+  GENDER: '성별을',
 };
 
 export const ACADEMIC_GRANT_REASON_LABELS: Record<BackofficeAcademicGrantReason, string> = {
@@ -100,12 +110,14 @@ const ACCOUNT_CHANGE_LABELS: Readonly<Record<string, string>> = {
   SYNTHETIC_ACCOUNT_CREATED: '점검 계정 만듦',
   SYNTHETIC_PASSWORD_RESET: '점검 계정 비밀번호 재설정',
   SESSIONS_ENDED_BY_OPERATOR: '운영자가 접속을 모두 끝냄',
-  ACADEMIC_CHANGE_GRANTED: '운영자가 학업 변경 기회를 엶',
+  ACADEMIC_CHANGE_GRANTED: '운영자가 정보 변경 기회를 엶',
   ACCOUNT_SUSPENDED: '이용 정지',
   ACCOUNT_BANNED: '영구 정지',
   SUSPENSION_ENDED: '이용 제한 끝',
   NICKNAME_ENFORCED: '운영자가 임시 닉네임으로 바꿈',
   NICKNAME_RESTORED: '운영자가 닉네임을 되돌림',
+  CAMPUS_CORRECTED: '캠퍼스 정정',
+  GENDER_CORRECTED: '성별 정정',
 };
 
 const ACTOR_LABELS: Readonly<Record<string, string>> = {

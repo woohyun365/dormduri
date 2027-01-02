@@ -12,6 +12,8 @@ export const settingsPaths = {
 export const mePaths = {
   hub: servicePaths.me,
   profile: '/me/profile',
+  campus: '/me/profile/campus',
+  gender: '/me/profile/gender',
   college: '/me/profile/college',
   birthYear: '/me/profile/birth-year',
   nickname: '/me/nickname',

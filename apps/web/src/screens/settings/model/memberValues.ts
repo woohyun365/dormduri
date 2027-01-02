@@ -1,8 +1,18 @@
-import type { AuthSessionDevice, RecoveryEmailStatusResponse } from '@repo/account-contract';
-import { getCollegeCatalog, type Campus, type CollegeCode } from '@repo/profile-contract';
+import type {
+  AcademicIdentityEditUnavailableReason,
+  AuthSessionDevice,
+  ProfileBasicsEditState,
+  RecoveryEmailStatusResponse,
+} from '@repo/account-contract';
+import {
+  getCollegeCatalog,
+  type Campus,
+  type CollegeCode,
+  type Gender,
+} from '@repo/profile-contract';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { CAMPUS_NAMES, GENDER_OPTIONS } from '../../ui/model/academicOptions';
-import type { AcademicEditBlock, NicknameLock, ProfileAccount } from './profileRows';
+import type { CorrectionBlock, NicknameLock, ProfileAccount } from './profileRows';
 import type { SettingsAccount } from './settingsRows';
 
 const NICKNAME_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -31,12 +41,12 @@ export function nicknameLock({
   return { kind: 'open' };
 }
 
-const collegeBlocks: readonly AcademicEditBlock[] = [
+const collegeBlocks: readonly AcademicIdentityEditUnavailableReason[] = [
   'CURRENT_SEASON_REGISTRATION_LOCK',
   'COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED',
   'ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE',
 ];
-const birthYearBlocks: readonly AcademicEditBlock[] = [
+const birthYearBlocks: readonly AcademicIdentityEditUnavailableReason[] = [
   'CURRENT_SEASON_REGISTRATION_LOCK',
   'BIRTH_YEAR_LOCKED_AFTER_REGISTRATION',
 ];
@@ -45,7 +55,7 @@ const birthYearBlocks: readonly AcademicEditBlock[] = [
 export function academicBlock(
   field: 'college' | 'birthYear',
   { capabilities }: Pick<CurrentUserResponse, 'capabilities'>,
-): AcademicEditBlock | null {
+): CorrectionBlock | null {
   const reasons = capabilities.academicIdentityEditUnavailableReasons;
   const blocks = field === 'college' ? collegeBlocks : birthYearBlocks;
   return blocks.find((block) => reasons.includes(block)) ?? null;
@@ -89,14 +99,23 @@ export function toMeSummary({ user, displayIdentity, academicIdentity }: Current
   };
 }
 
-export function toProfileAccount(member: CurrentUserResponse): ProfileAccount {
-  const { gender } = member.user;
+/** The gender's name. */
+export function genderName(gender: Gender): string {
+  return GENDER_OPTIONS.find((option) => option.value === gender)?.label ?? gender;
+}
+
+/** `basics`: what the service says of the campus and the gender, left out while it is not read. */
+export function toProfileAccount(
+  member: CurrentUserResponse,
+  basics?: ProfileBasicsEditState,
+): ProfileAccount {
   return {
     ...toMeSummary(member),
     nicknameLock: nicknameLock(member),
-    gender: GENDER_OPTIONS.find((option) => option.value === gender)?.label ?? gender,
+    gender: genderName(member.user.gender),
     birthYear: member.academicIdentity.birthYear,
     collegeBlock: academicBlock('college', member),
     birthYearBlock: academicBlock('birthYear', member),
+    ...basics,
   };
 }

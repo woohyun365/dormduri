@@ -2,7 +2,7 @@ import type {
   CurrentUserNicknameCheckRejectionReason,
   CurrentUserNicknameCheckResponse,
 } from '@repo/account-contract';
-import type { AcademicEditBlock } from './profileRows';
+import type { CorrectionBlock } from './profileRows';
 
 type Refusal = { readonly code?: string };
 export type NicknameRefusalReason = 'format' | 'taken' | 'notAllowed' | 'same';
@@ -47,25 +47,30 @@ export function mapNicknameSaveRefusal({ code }: Refusal): NicknameSaveFailure {
   }
 }
 
-const academicBlocks: Readonly<Record<string, AcademicEditBlock>> = {
+const correctionBlocks: Readonly<Record<string, CorrectionBlock>> = {
   ACADEMIC_IDENTITY_LOCKED_BY_REGISTRATION: 'CURRENT_SEASON_REGISTRATION_LOCK',
   ACADEMIC_BIRTH_YEAR_LOCKED_AFTER_REGISTRATION: 'BIRTH_YEAR_LOCKED_AFTER_REGISTRATION',
   ACADEMIC_COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED: 'COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED',
   ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE: 'ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE',
+  PROFILE_BASICS_GRANT_REQUIRED: 'OPERATOR_GRANT_REQUIRED',
+  PROFILE_BASICS_LOCKED_BY_REGISTRATION: 'CURRENT_SEASON_REGISTRATION_LOCK',
 };
 
-/** The same for a correction; only a changed college can be one the member cannot pick (`unavailable`). */
+/** What a correction page corrects. */
+export type CorrectionField = 'college' | 'birthYear' | 'campus' | 'gender';
+
+/** The same for a correction; only a picked college can be one the member cannot pick (`unavailable`). */
 export type CorrectionSaveFailure =
   | { readonly kind: 'unavailable' }
-  | { readonly kind: 'blocked'; readonly reason: AcademicEditBlock }
+  | { readonly kind: 'blocked'; readonly reason: CorrectionBlock }
   | { readonly kind: 'failed' };
 
 export function mapCorrectionSaveRefusal(
-  field: 'college' | 'birthYear',
+  field: CorrectionField,
   { code = '' }: Refusal,
 ): CorrectionSaveFailure {
-  if (field === 'college' && code === 'ACADEMIC_COLLEGE_UNAVAILABLE')
+  if ((field === 'college' || field === 'campus') && code === 'ACADEMIC_COLLEGE_UNAVAILABLE')
     return { kind: 'unavailable' };
-  const reason = Object.hasOwn(academicBlocks, code) ? academicBlocks[code] : undefined;
+  const reason = Object.hasOwn(correctionBlocks, code) ? correctionBlocks[code] : undefined;
   return reason ? { kind: 'blocked', reason } : { kind: 'failed' };
 }

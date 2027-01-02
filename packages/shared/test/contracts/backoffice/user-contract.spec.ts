@@ -190,7 +190,7 @@ describe('backoffice member operations request contract', () => {
       expect(passes(backofficeUserSessionEndRequestSchema, { reason }), reason).toBe(true);
     }
     expect(passes(backofficeUserSessionEndRequestSchema, { reason: 'REVIEW_FINDING' })).toBe(false);
-    for (const kind of ['COLLEGE', 'BIRTH_YEAR']) {
+    for (const kind of ['COLLEGE', 'BIRTH_YEAR', 'CAMPUS', 'GENDER']) {
       for (const reason of ['MEMBER_REQUEST', 'REVIEW_FINDING']) {
         expect(passes(backofficeAcademicGrantRequestSchema, { kind, reason }), kind).toBe(true);
       }

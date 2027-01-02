@@ -140,8 +140,9 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 - `backoffice_runtime`의 회원 접속 끝내기 권한: `AuthSession`은 끝나지 않은 session을 고르는 열(`id`·`userId`·`revokedAt`·`expiresAt`)의 SELECT와
   종료 시각 열(`revokedAt`·`updatedAt`)의 UPDATE, `AuthSecurityEvent`·`AccountChangeEvent`는 쓰는 열의 INSERT다. token hash와 기기 이름 열은 열지
   않는다.
-- `backoffice_runtime`의 학업 변경 기회 열기 권한: `UserAcademicIdentityChangeAllowance`는 남은 기회 두 열과 `userId`의 SELECT, 새 행의 INSERT, 남은 기회
-  두 열과 `resetReason`·`updatedAt`의 UPDATE이고, 계정 변경 기록은 위의 INSERT를 함께 쓴다. 회원이 시즌에 등록한 적이 있는지와 그 학년도를 보려고
+- `backoffice_runtime`의 정보 변경 기회 열기 권한: `UserAcademicIdentityChangeAllowance`는 남은 기회 두 열과 `userId`의 SELECT, 새 행의 INSERT, 남은 기회
+  두 열과 `resetReason`·`updatedAt`의 UPDATE다. 캠퍼스·성별의 기회는 `UserProfileBasics`의 남은 기회 두 열(`campusCorrectionRemaining`·
+  `genderCorrectionRemaining`)의 SELECT와, 그 두 열과 `updatedAt`의 UPDATE다. 계정 변경 기록은 위의 INSERT를 함께 쓴다. 회원이 시즌에 등록한 적이 있는지와 그 학년도를 보려고
   `SeasonParticipant`(`id`·`userId`·`seasonId`)·`SeasonParticipantProfileHistory`(`id`·`participantId`·`source`)·`Season`(`id`·`academicYear`)을
   읽는다. 이 기능은 시즌 프로필 내용을 읽지 않고, 단과대·출생 연도·캠퍼스·성별도 읽지 않는다.
 - `backoffice_runtime`의 신고·제재 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/safety/reports`·`src/safety/sanctions`가 쓰는 것뿐):

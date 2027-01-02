@@ -19,15 +19,15 @@ const UNNUMBERED_LINES = {
   'access-eligibility': 3,
   account: 0,
   authentication: 0,
-  'chat-lifecycle': 10,
-  'community-safety': 8,
+  'chat-lifecycle': 8,
+  'community-safety': 7,
   'data-retention': 27,
   'dependency-security': 12,
-  'incident-enforcement': 24,
+  'incident-enforcement': 18,
   'legal-basis': 12,
   'matching-algorithm': 24,
   'matching-lifecycle': 14,
-  'notification-inbox': 2,
+  'notification-inbox': 1,
   'operational-observability': 0,
   'operator-access': 7,
   'production-runtime-safety': 7,
@@ -36,7 +36,7 @@ const UNNUMBERED_LINES = {
   'season-lifecycle': 16,
   'season-participation': 11,
   'service-boundary': 0,
-  'support-communication': 21,
+  'support-communication': 17,
 };
 
 // Ids these documents wrote twice, or borrowed from another document, before this check.

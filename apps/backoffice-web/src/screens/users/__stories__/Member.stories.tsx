@@ -46,7 +46,7 @@ type Story = StoryObj<typeof meta>;
 type Play = NonNullable<Story['play']>;
 
 const openGrant: Play = async ({ canvas, userEvent }) => {
-  await userEvent.click(canvas.getByRole('button', { name: '학업 변경 기회 열기' }));
+  await userEvent.click(canvas.getByRole('button', { name: '정보 변경 기회 열기' }));
   await canvas.findByRole('alertdialog');
 };
 

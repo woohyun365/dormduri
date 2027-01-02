@@ -37,15 +37,17 @@ perspective_score(evaluator, target):
 
 **MA-R3** 기본 max (전 쌍 참여 시): **35**
 
+**MA-R63** 항목별 점수는 그 쌍의 점수에 100을 곱해 반올림한 값이고, 축별 점수는 그 축에 든 쌍만으로 같은 가중 평균을 낸 값이다. 비교할 쌍이 없으면 점수를 내지 않는다. 음주 쌍은 총점에만 들어가고 항목·축 점수로 내지 않는다. 축 구성, 점수 구간과 이력 저장은 [matching-lifecycle.md](./matching-lifecycle.md)(`ML-R35`~`ML-R53`, `ML-R146`)가 소유한다.
+
 ## 13쌍 분류
 
-| 유형              | 패턴                     | 해당 쌍                                                                                 | 점수 방식                                                       |
-| ----------------- | ------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| **MA-R4** TYPE A  | Threshold (임계값)       | smoking                                                                                 | 행동이 허용 범위 안이면 1.0, 밖이면 0.0. 허용 범위 내 정밀 차등 |
-| **MA-R5** TYPE A' | 하이브리드 (거리+무조건) | drinking                                                                                | ANY이면 무조건 1.0, LOW_ONLY이면 거리 계산                      |
-| **MA-R6** TYPE B  | Matrix (행렬)            | sleepHabit×noise, phone, earphone, sleepEnv(소리), screenUsage(빛), indoorEating, clean | 조합별 개별 점수 (0.0~1.0)                                      |
-| **MA-R7** TYPE C  | Distance (거리)          | bedtime, wakeTime, temperature                                                          | 순서 스케일 간 거리 기반                                        |
-| **MA-R8** TYPE D  | Match (일치)             | relationshipStyle                                                                       | 동일 값이면 1.0, 다르면 0.0                                     |
+| 유형              | 패턴                     | 해당 쌍                                                                                 | 점수 방식                                  |
+| ----------------- | ------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------ |
+| **MA-R4** TYPE A  | Threshold (임계값)       | smoking                                                                                 | 행동이 허용 범위 안이면 1.0, 밖이면 0.0.   |
+| **MA-R5** TYPE A' | 하이브리드 (거리+무조건) | drinking                                                                                | ANY이면 무조건 1.0, LOW_ONLY이면 거리 계산 |
+| **MA-R6** TYPE B  | Matrix (행렬)            | sleepHabit×noise, phone, earphone, sleepEnv(소리), screenUsage(빛), indoorEating, clean | 조합별 개별 점수 (0.0~1.0)                 |
+| **MA-R7** TYPE C  | Distance (거리)          | bedtime, wakeTime, temperature                                                          | 순서 스케일 간 거리 기반                   |
+| **MA-R8** TYPE D  | Match (일치)             | relationshipStyle                                                                       | 동일 값이면 1.0, 다르면 0.0                |
 
 ## 점수 행렬
 
@@ -240,3 +242,4 @@ score = 1.0 - (|indexA - indexB| / 2)
 | 2026-05-11 | 사용자-facing canonical score를 `perspectiveScore(viewer, target)` 단일값으로 고정하고, 문서의 `min(A,B)`/partial 설명을 제거. 알고리즘 문서는 관점 점수 계산식 자체만 소유하도록 정리                                                                | #195        |
 | 2026-07-10 | sleepHabit×noise 행렬에서 SNORING 패널티를 추가 강화했다. NORMAL은 0.3→0.2, DEEP은 0.8→0.6으로 낮춰 코골이가 잠귀가 둔한 사용자에게도 조율 필요 축으로 남도록 했다.                                                                                   | RoommateTab |
 | 2027-01-02 | 번호가 없던 규칙에 `MA-R1`~`MA-R62`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                                                                          | #1711       |
+| 2027-01-02 | 항목별·축별 점수의 계산(MA-R63)을 더하고 TYPE A의 설명을 고친다(Owner 확인)                                                                                                                                                                           | #1711       |

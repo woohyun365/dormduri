@@ -24,21 +24,22 @@
 
 | 카테고리                 | 예시                                     | 연결 policy                                     |
 | ------------------------ | ---------------------------------------- | ----------------------------------------------- |
-| **SC-R14** 계정/인증     | 로그인, 이메일 인증, 비밀번호, 탈퇴      | authentication.md / data-retention.md           |
-| **SC-R15** 시즌/기숙사   | 시즌 등록, 기숙사 선택, 참여 철회        | season-lifecycle.md / season-participation.md   |
-| **SC-R16** 매칭/채팅     | 요청, 확정, 대화, read-only 전환         | matching-lifecycle.md / chat-lifecycle.md       |
-| **SC-R17** 신고/차단     | 신고 접수 상태, 차단 관리                | incident-enforcement.md / matching-lifecycle.md |
+| **SC-R14** 계정          | 로그인, 이메일 인증, 비밀번호, 탈퇴      | authentication.md / data-retention.md           |
+| **SC-R15** 시즌          | 시즌 등록, 기숙사 선택, 참여 철회        | season-lifecycle.md / season-participation.md   |
+| **SC-R16** 매칭          | 요청, 확정, 대화, read-only 전환         | matching-lifecycle.md / chat-lifecycle.md       |
+| **SC-R17** 신고·차단     | 신고 접수 상태, 차단 관리                | incident-enforcement.md / matching-lifecycle.md |
 | **SC-R18** 이의 신청     | 제재/임시조치/신고 처리 결과 재검토 요청 | incident-enforcement.md                         |
 | **SC-R19** 개인정보 요청 | 열람, 정정, 삭제, 처리정지               | 이 문서 SC-R4                                   |
-| **SC-R20** 기타/버그     | 위 카테고리에 속하지 않는 운영 문의      | support                                         |
+| **SC-R20** 기타          | 위 카테고리에 속하지 않는 운영 문의      | support                                         |
+| **SC-R62** 오류 신고     | 화면이나 기능이 제대로 되지 않는 문제    | support                                         |
 
 ## Support ticket lifecycle
 
 | 상태                          | 의미                                                                        | 사용자-facing 동작                                           |
 | ----------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | **SC-R21** `OPEN`             | 접수 완료, 아직 답변 없음                                                   | 접수 확인 알림 가능                                          |
-| **SC-R22** `WAITING_USER`     | 추가 정보 요청                                                              | 사용자가 답변/첨부 보완 가능                                 |
-| **SC-R23** `WAITING_OPERATOR` | 사용자가 보완했고 운영자 확인 대기                                          | 중복 제출을 막고 기존 ticket thread에 누적                   |
+| **SC-R22** `WAITING_USER`     | 추가 정보 요청                                                              | 사용자가 글을 더해 보완 가능                                 |
+| **SC-R23** `WAITING_OPERATOR` | 사용자가 보완했고 운영자 확인 대기                                          | 더한 글을 기존 ticket thread에 누적                          |
 | **SC-R24** `RESOLVED`         | 답변 또는 처리 완료                                                         | 답변이나 해결 알림. 이어 쓰면 `WAITING_OPERATOR`로 다시 열림 |
 | **SC-R25** `CLOSED`           | 운영자가 닫았거나 저절로 닫힘(SC-R2), 또는 회원이 탈퇴 요청을 철회함(SC-R4) | read-only                                                    |
 
@@ -159,7 +160,7 @@
 | 이벤트                         | notification kind 후보    | payload 원칙                                                                          |
 | ------------------------------ | ------------------------- | ------------------------------------------------------------------------------------- |
 | **SC-R52** ticket 접수         | `SUPPORT_TICKET_CREATED`  | ticket id, category, 상태, 발생시각                                                   |
-| **SC-R53** 답변 등록           | `SUPPORT_TICKET_REPLIED`  | ticket id, 상태, 답변 존재 여부. 답변 본문 원문 제외                                  |
+| **SC-R53** 답변 등록           | `SUPPORT_TICKET_REPLIED`  | ticket id, 상태, 발생시각. 답변 본문 원문 제외                                        |
 | **SC-R54** 답변 없이 해결·닫기 | `SUPPORT_TICKET_RESOLVED` | ticket id, 상태(`RESOLVED`·`CLOSED`), 발생시각. 저절로 닫힌 문의는 알리지 않음(SC-R2) |
 | **SC-R55** 추가 정보 요청      | `SUPPORT_TICKET_REPLIED`  | 답변 등록과 같음. `SUPPORT_TICKET_ACTION_REQUIRED`는 쓰지 않음                        |
 | **SC-R56** 이의 결과           | `SUPPORT_APPEAL_RESOLVED` | ticket id, 결과(유지·철회·변경), 발생시각. 운영자의 답변과 이유 제외                  |
@@ -172,15 +173,6 @@
 - **SC-R59** 신고/제재 관련 ticket은 incident/report retention과 같은 3년 보관 기준에 맞춘다.
 - **SC-R60** 일반 support ticket은 처리 완료 후 운영상 필요한 기간만 보관하고, 구체 기간은 [data-retention.md](./data-retention.md)가 소유한다.
 - **SC-R61** support notification payload에는 raw support body, 이메일 주소, 첨부 원문, RRPD payload를 넣지 않는다.
-
-## 후행 구현
-
-| 구현 항목                   | 관련 이슈                            |
-| --------------------------- | ------------------------------------ |
-| support ticket API backend  | #79                                  |
-| FAQ API backend             | #220                                 |
-| support notification writer | #220 / #196                          |
-| appeal review workflow      | #79 / incident-enforcement follow-up |
 
 ## 변경 이력
 
@@ -205,3 +197,4 @@
 | 2026-12-31 | SC-R2에 읽지 않은 글이 있으면 탈퇴 실행도 거절하는 것과 회원이 탈퇴 요청을 철회할 때만 문의가 닫히는 것을, SC-R4에 철회하는 방법을, API 표에 탈퇴 요청과 철회를 더했다(Owner 확인)                    | #1642             |
 | 2027-01-01 | 문의마다 답변을 메일로도 받는 선택을 없애고 문의의 메일을 이용 정지·영구정지에 대한 이의의 최종 결정 하나로 줄였다(SC-R5). 닫힌 문의를 회원의 목록에서 지우는 SC-R9를 두었다(Owner 확인)              | #1692             |
 | 2027-01-02 | 번호가 없던 규칙에 `SC-R10`~`SC-R61`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                         | #1711             |
+| 2027-01-02 | 문의 분류의 이름과 오류 신고(SC-R62), 보완과 답변 알림의 내용을 지금 동작대로 적고 끝난 후행 구현을 지운다(Owner 확인)                                                                                | #1711             |

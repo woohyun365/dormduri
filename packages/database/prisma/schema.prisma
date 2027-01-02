@@ -45,6 +45,8 @@ enum AccountChangeEventType {
   SUSPENSION_ENDED
   NICKNAME_ENFORCED
   NICKNAME_RESTORED
+  CAMPUS_CORRECTED
+  GENDER_CORRECTED
 }
 
 enum AccountChangeActorType {
@@ -1046,12 +1048,15 @@ model UserRecoveryEmail {
 }
 
 model UserProfileBasics {
-  userId    String      @id
-  gender    Gender
-  campus    Campus
-  createdAt DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
-  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                    String      @id
+  gender                    Gender
+  campus                    Campus
+  /// One correction of the campus (with a college of the new one) or of the gender. An operator opens it, the member uses it.
+  campusCorrectionRemaining Int         @default(0)
+  genderCorrectionRemaining Int         @default(0)
+  createdAt                 DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user                      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model AccountChangeEvent {

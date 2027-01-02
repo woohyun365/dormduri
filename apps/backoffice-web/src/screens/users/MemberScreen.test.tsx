@@ -54,7 +54,7 @@ const show = (props: Partial<Parameters<typeof MemberScreen>[0]> = {}) =>
     />,
   );
 const END = { name: '모든 접속 끝내기' };
-const GRANT = { name: '학업 변경 기회 열기' };
+const GRANT = { name: '정보 변경 기회 열기' };
 const ENFORCE = { name: '임시 닉네임으로 바꾸기' };
 /** Fills the open dialog; the caller sends it. */
 const fillEnforce = async () => {
@@ -101,6 +101,23 @@ describe('MemberScreen', () => {
     fetchMock.mockResolvedValueOnce(respond(200, { endedSessionCount: 0 }));
     await userEvent.click(within(dialog).getByRole('button', END));
     expect(await screen.findByText(/끝낼 접속이 없었습니다\./u)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['캠퍼스', 'CAMPUS', '캠퍼스를'],
+    ['성별', 'GENDER', '성별을'],
+  ])('opens one correction of the %s, which only the member makes', async (label, kind, object) => {
+    fetchMock.mockResolvedValueOnce(respond(200, { kind }));
+    show();
+    await userEvent.click(screen.getByRole('button', GRANT));
+    const dialog = screen.getByRole('alertdialog', GRANT);
+    await userEvent.selectOptions(within(dialog).getByLabelText('무엇을 고치게 할지'), label);
+    await userEvent.selectOptions(within(dialog).getByLabelText('사유'), '회원 요청');
+    await userEvent.click(within(dialog).getByRole('button', { name: '기회 열기' }));
+    expect(await screen.findByText(new RegExp(`${object} 한 번 고칠 기회를`, 'u'))).toBeVisible();
+    expect(calls()).toEqual([
+      [`/api/users/${MEMBER_ID}/academic-grants`, { kind, reason: 'MEMBER_REQUEST' }],
+    ]);
   });
 
   it('opens one academic change after the passkey is confirmed, and says nobody tells the member', async () => {

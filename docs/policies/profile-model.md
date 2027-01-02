@@ -13,15 +13,15 @@
 
 ## 기본 식별/표시 필드
 
-| 필드                    | owner                                                        | 정책                                                                                                                             |
-| ----------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| **PM-R1** `nickname`    | `UserDisplayIdentity`                                        | 사용자 표시 이름. service-wide case-insensitive unique                                                                           |
-| **PM-R2** `gender`      | `UserProfileBasics` / `SeasonParticipant.genderSnapshot`     | 가입 identity이며, 시즌 참여 row 생성 시 snapshot으로 고정해 matching/search 조건에 사용                                         |
-| **PM-R3** `campus`      | `UserProfileBasics` / `SeasonParticipant.campusCodeSnapshot` | 계정 레벨 속성이며, 시즌 참여 row 생성 시 snapshot으로 고정                                                                      |
-| **PM-R4** `collegeCode` | `UserAcademicIdentity` / registration snapshot               | 계정 학업 identity. registration finalize 시 season profile/history snapshot에 복사                                              |
-| **PM-R5** `birthYear`   | `UserAcademicIdentity` / registration snapshot               | 계정 학업/연령 identity. registration finalize 시 season profile/history snapshot에 복사하고 search `ageBand` 계산 source로 사용 |
+| 필드                    | owner                                                        | 정책                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **PM-R1** `nickname`    | `UserDisplayIdentity`                                        | 사용자 표시 이름. service-wide case-insensitive unique                                                                                                                         |
+| **PM-R2** `gender`      | `UserProfileBasics` / `SeasonParticipant.genderSnapshot`     | 가입 identity이며, 시즌 참여 row 생성 시 snapshot으로 고정해 matching/search 조건에 사용. 회원이 성별을 고치면 아직 등록하지 않은 이번 시즌 참여의 값도 함께 바꾼다(`PM-R172`) |
+| **PM-R3** `campus`      | `UserProfileBasics` / `SeasonParticipant.campusCodeSnapshot` | 계정 레벨 속성이며, 시즌 참여 row 생성 시 snapshot으로 고정                                                                                                                    |
+| **PM-R4** `collegeCode` | `UserAcademicIdentity` / registration snapshot               | 계정 학업 identity. registration finalize 시 season profile/history snapshot에 복사                                                                                            |
+| **PM-R5** `birthYear`   | `UserAcademicIdentity` / registration snapshot               | 계정 학업/연령 identity. registration finalize 시 season profile/history snapshot에 복사하고 search `ageBand` 계산 source로 사용                                               |
 
-**PM-R6** `UserProfile`은 더 이상 profile owner가 아니다. Signup/auth는 계정과 표시 identity를 생성할 뿐, lifestyle/condition/intro를 orchestration하지 않는다. Auth API와 auth module은 lifestyle parser를 소유하지 않으며, lifestyle/condition validation source는 shared lifestyle contract와 season-participants/profile domain이다.
+**PM-R6** `UserProfile`은 더 이상 profile owner가 아니다. Signup/auth는 계정과 표시 identity, 학업 identity를 생성할 뿐, lifestyle/condition/intro를 orchestration하지 않는다. Auth API와 auth module은 lifestyle parser를 소유하지 않으며, lifestyle/condition validation source는 shared lifestyle contract와 season-participants/profile domain이다.
 
 ### live 표시 identity와 registration snapshot
 
@@ -43,17 +43,17 @@
 | **PM-R17** 공백         | 앞뒤 공백은 제거하며 내부 공백·구두점·기호·emoji·단독 자모는 허용하지 않음                                                                                                                                                                                                 |
 | **PM-R18** 중복         | NFKC canonical value의 lowercase normalized key를 기준으로 서비스 전체 unique. DB `nicknameNormalized` unique constraint가 경쟁 상태의 최종 방어선                                                                                                                         |
 | **PM-R19** moderation   | 구조 검증을 통과한 뒤 PostgreSQL active moderation term을 적용. 사용자 오류에는 탐지된 금칙어를 노출하지 않음                                                                                                                                                              |
-| **PM-R20** 예약어       | 서비스 운영·tombstone 표시와 혼동되는 닉네임은 차단                                                                                                                                                                                                                        |
+| **PM-R20** 예약어       | 서비스 운영·tombstone 표시와 혼동되는 닉네임은 차단. 아래 표는 기본 목록이며, 운영자는 정확·포함·앞부분 일치 가운데 하나를 골라 예약어를 더할 수 있다                                                                                                                      |
 | **PM-R21** 변경 주기    | 30일 1회. 단, current season에서 현재 registration 완료 상태이면 일반 사용자 닉네임 변경 action은 registration snapshot lock으로 거부한다. 현재 API error code는 `NICKNAME_LOCKED_BY_SEASON`을 유지한다                                                                    |
 | **PM-R22** lock 해제    | registration 전 draft/selection-only, current season 없음/OFF_SEASON, 철회/거절 상태는 registration snapshot lock 대상이 아니며 기존 30일/중복/예약어 정책만 따른다                                                                                                        |
 | **PM-R23** 제재 시 예외 | 신고/제재/개인정보 노출 대응을 위한 운영자 override path에서 임시 닉네임 대체와 30일 cooldown / registration snapshot lock 우회가 가능하다. 바꾸기·확정·복원은 [community-safety.md](./community-safety.md) `CS-R9`·`CS-R10`을 따른다. 일반 사용자 API에는 노출하지 않는다 |
 
 ### 예약어 규칙
 
-| 언어            | 매칭 방식 | 예시                           |
-| --------------- | --------- | ------------------------------ |
-| **PM-R24** 한글 | 포함 검사 | 관리자, 운영자, 운영팀, 테스트 |
-| **PM-R25** 영문 | 정확 일치 | admin, system, test, demo      |
+| 언어                        | 매칭 방식 | 예시                           |
+| --------------------------- | --------- | ------------------------------ |
+| **PM-R24** 한글 (기본 목록) | 포함 검사 | 관리자, 운영자, 운영팀, 테스트 |
+| **PM-R25** 영문 (기본 목록) | 정확 일치 | admin, system, test, demo      |
 
 **PM-R170** 합성 계정([account.md AC-R17](./account.md)) 만들기 command만 예약어 차단(PM-R20, PM-R24·PM-R25)을 건너뛴다. 그 닉네임은 `운영자점검`과 숫자 한 자여서 사람 회원이 가질 수 없고, 구조 규칙(PM-R14~PM-R17)·parser(PM-R26)·중복(PM-R18)·금칙어(PM-R19)는 그대로 적용한다. 회원가입, 사용자 변경, 운영자 override(PM-R23)에는 이 예외가 없다.
 
@@ -72,15 +72,20 @@
 | **PM-R29** 수집 시점 | 회원가입 학적 정보 단계([account.md AC-R8](./account.md))                    |
 | **PM-R30** 타입      | `CHUNCHEON`, `SAMCHEOK`, `DOGYE` 등 확장 가능 구조                           |
 | **PM-R31** 현재 운영 | `CHUNCHEON`만 매칭 서비스 운영. 타 캠퍼스는 가입 가능하나 매칭 서비스 미제공 |
-| **PM-R32** 변경      | 관리자 요청으로만 변경                                                       |
+| **PM-R32** 변경      | 운영자가 고칠 기회를 열면 회원이 한 번 고친다(`PM-R171`)                     |
 
 **PM-R33** 캠퍼스는 계정 레벨 속성으로 취급한다.
-매칭 필터링과 기숙사 건물 범위를 결정하지만, 사용자 자율 변경 대상은 아니다.
+매칭 필터링과 기숙사 건물 범위를 결정하며, 회원이 아무 때나 바꾸는 값은 아니다.
 캠퍼스 운영 상태, 비운영 캠퍼스 기능 범위, 매칭 참여 자격 상세는 [access-eligibility.md](./access-eligibility.md)를 참조한다.
 
 ### 성별
 
-**PM-R34** `gender`는 회원가입 학적 정보 단계([account.md AC-R8](./account.md))에서 필수로 받는다.
+**PM-R34** `gender`는 회원가입 학적 정보 단계([account.md AC-R8](./account.md))에서 필수로 받는다. 가입한 뒤에는 운영자가 고칠 기회를 열면 회원이 한 번 고친다(`PM-R171`).
+
+### 캠퍼스와 성별을 고칠 기회
+
+1. **PM-R171** 캠퍼스와 성별은 평소에 회원이 바꿀 수 없다. 잘못 고른 회원이 문의하면 운영자가 확인하고 캠퍼스나 성별을 고칠 기회를 한 번 열고, 회원이 설정에서 직접 고친다. 기회는 값마다 한 번에 하나만 열리고, 회원이 쓴 뒤에는 다시 열 수 있다. 운영자는 값을 보거나 정하지 않는다. 기회를 열 때마다 관리자 감사와 계정 변경 기록이 남고, 회원이 고치면 무엇을 고쳤는지만 계정 변경 기록에 남는다. 기회가 없으면 API는 `PROFILE_BASICS_GRANT_REQUIRED`를 반환한다. 단과대는 캠퍼스에 딸린 값이라(`PM-R40`) 캠퍼스를 고칠 때 새 캠퍼스의 단과대를 함께 고르며, 이 단과대 변경은 `PM-R52`의 횟수를 쓰지 않고 학업 변경 이력에 남는다.
+2. **PM-R172** 이번 시즌에 등록한 회원은 참여를 먼저 거두어야 캠퍼스와 성별을 고칠 수 있다. 정해진 룸메이트가 있으면 해제가 먼저이고, 참여를 거둘 수 없는 때([season-participation.md](./season-participation.md#시즌-참여-철회--재등록--계정-삭제와의-분리))에는 시즌이 끝난 뒤에 고친다. 등록한 동안 API는 `PROFILE_BASICS_LOCKED_BY_REGISTRATION`을 반환하고, 거절된 정정은 기회를 쓰지 않는다. 성별을 고치면 끝나지 않은 시즌에서 등록한 적이 없는 참여의 성별을 함께 바꾸고 고른 건물을 비운다. 등록했던 참여와 지난 시즌의 캠퍼스·성별은 바뀌지 않는다.
 
 ## 학업 identity 정책
 
@@ -116,8 +121,8 @@ Readiness / correction 규칙:
 1. **PM-R49** 이메일 인증이 끝난 active verified user에게 `UserAcademicIdentity`가 없으면 current-user도 `ACCOUNT_IDENTITY_INCOMPLETE / USER_ACADEMIC_IDENTITY_REQUIRED`로 fail-closed한다. 이는 registration readiness incomplete가 아니라 account invariant 위반이다.
 2. **PM-R50** 최초 season registration finalize 전에는 `birthYear`를 account setup mistake correction으로 정정할 수 있다. 이 정책은 별도 1회 카운터가 아니라 `SeasonParticipantProfileHistory(source = SEASON_REGISTRATION)` snapshot 존재 여부 기준이다. 따라서 아직 한 번도 registration finalize를 완료하지 않았다면 self-service 정정은 횟수로 잠그지 않는다.
 3. **PM-R51** registration snapshot이 한 번이라도 확정된 뒤에는 일반 사용자 self-service `birthYear` 변경을 막고, API는 `ACADEMIC_BIRTH_YEAR_LOCKED_AFTER_REGISTRATION`을 반환한다. 운영자가 정정 기회를 열면 회원이 한 번 고칠 수 있다. 기회는 한 번에 하나만 열리고, 회원이 쓴 뒤에는 다시 열 수 있다. 운영자는 값을 보거나 정하지 않으며, 열 때마다 관리자 감사와 계정 변경 기록이 남는다. 지난 시즌 snapshot의 출생 연도는 바뀌지 않는다.
-4. **PM-R52** `collegeCode`는 전과 가능성을 고려해 academic year/off-season cycle 단위의 self-service allowance를 둔다. 단, current season registration 완료 이후에는 registration snapshot 정합성을 위해 일반 사용자 변경을 막는다. Allowance를 다 쓴 회원에게는 운영자가 변경 기회를 한 번 다시 열 수 있고, 회원이 그 기회를 쓴 뒤에는 또 열 수 있다. 운영자가 값을 보거나 정하지 않는 것과 남는 기록은 PM-R51과 같다. 운영자가 연 단과대·출생 연도 기회는 모두 registration snapshot lock 중에는 쓸 수 없고, 거절된 변경은 기회를 쓰지 않는다.
-5. **PM-R53** College correction allowance는 season-transition scheduler가 모든 사용자를 bulk reset하는 모델이 아니라, 변경 요청 transaction 안에서 `AcademicIdentityCorrectionAllowanceOwner`가 current/upcoming academic cycle을 계산해 lazy rollover 후 atomic decrement하는 모델을 canonical로 둔다. Scheduler는 correctness source가 아니며, 필요 시 관측/prewarm/오래된 row 정리 보조 작업으로만 둔다.
+4. **PM-R52** `collegeCode`는 전과 가능성을 고려해 학년도마다 1회의 self-service allowance를 둔다. 학년도는 캠퍼스의 현재 시즌에서 읽고, 현재 시즌이 없으면 가장 가까운 다음 시즌에서 읽는다. 단, current season registration 완료 이후에는 registration snapshot 정합성을 위해 일반 사용자 변경을 막는다. Allowance를 다 쓴 회원에게는 운영자가 변경 기회를 한 번 다시 열 수 있고, 회원이 그 기회를 쓴 뒤에는 또 열 수 있다. 운영자가 값을 보거나 정하지 않는 것과 남는 기록은 PM-R51과 같다. 운영자가 연 단과대·출생 연도 기회는 모두 registration snapshot lock 중에는 쓸 수 없고, 거절된 변경은 기회를 쓰지 않는다.
+5. **PM-R53** College correction allowance는 season-transition scheduler가 모든 사용자를 bulk reset하는 모델이 아니라, 변경 요청 transaction 안에서 `consumeAcademicCollegeChangeAllowanceTx`가 current/upcoming academic cycle을 계산해 lazy rollover 후 atomic decrement하는 모델을 canonical로 둔다. Scheduler는 correctness source가 아니며, 필요 시 관측/prewarm/오래된 row 정리 보조 작업으로만 둔다.
 6. **PM-R54** 해당 academic-cycle allowance를 모두 사용한 뒤 일반 사용자 `collegeCode` 변경을 요청하면 API는 `ACADEMIC_COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED`를 반환한다. Campus의 current/upcoming academic cycle을 산출할 수 없으면 calendar year fallback 없이 `ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE`로 fail-closed한다.
 7. **PM-R55** `UserAcademicIdentity` 변경 정책은 nickname의 30일 cooldown을 재사용하지 않는다. Birth year는 최초 등록 전 snapshot-existence guard와 등록 뒤 운영자가 연 정정 기회(PM-R51), college는 academic-cycle allowance라는 field-specific correction policy를 따른다. 다만 nickname과 academic identity 모두 registration 완료 후에는 season-facing snapshot과 live source 불일치를 막기 위한 **registration snapshot lock**을 공유한다.
 8. **PM-R56** registration snapshot lock으로 일반 사용자 `UserAcademicIdentity` 변경이 막히면 API는 `ACADEMIC_IDENTITY_LOCKED_BY_REGISTRATION`을 반환한다. Nickname의 기존 `NICKNAME_LOCKED_BY_SEASON` code와 같은 잠금 축이지만, 변경 대상과 복구 UX가 다르므로 별도 code를 사용한다.
@@ -148,7 +153,7 @@ Readiness / correction 규칙:
 - **PM-R67** `reason`: `USER_CORRECTION`, `ACADEMIC_CYCLE_ALLOWANCE`
 - **PM-R68** `actorType`, `actorId`
 - **PM-R69** `previousCollegeCode`, `nextCollegeCode`, `previousBirthYear`, `nextBirthYear`
-- **PM-R70** `seasonId`, `participantId`
+- **PM-R70** `seasonId`, `participantId` (칸만 있고 지금은 채우지 않는다)
 - **PM-R72** `changedAt`, `redactedAt`, `redactionReason`
 
 **PM-R73** 계정 삭제 시 academic identity event의 원문 payload는 RRPD `RetainedVaultObject(target = ACADEMIC_IDENTITY_AUDIT_EVENT)`로 이동하고 hot row의 직접 식별 가능 값은 redaction한다. Active `UserAcademicIdentity` live row는 삭제해 product path에 `collegeCode`/`birthYear`가 남지 않게 한다. Disclosure는 retained vault 접근 승인/로그 정책을 따른다.
@@ -170,7 +175,7 @@ Readiness / correction 규칙:
 | **PM-R80** `screenUsage`      | 잠들 때 활동 (그냥 자요/음악만/영상·게임 등 화면) |
 | **PM-R81** `noiseSensitivity` | 잠귀                                              |
 
-**PM-R82** `screenUsage`와 `sleepEnvironment`는 조건부 관계다. `screenUsage`가 음악/영상일 때만 `sleepEnvironment`를 입력하고, 그냥 자요 선택 시 `sleepEnvironment`는 `QUIET`로 해석한다.
+**PM-R82** `screenUsage`와 `sleepEnvironment`는 조건부 관계다. `screenUsage`가 음악/영상일 때만 `sleepEnvironment`를 입력하고, 그냥 자요(`NONE`) 선택 시 `sleepEnvironment`는 `QUIET`이어야 한다. 다른 값이면 요청을 거절한다.
 
 ### 생활 패턴 (필수 8개)
 
@@ -207,7 +212,7 @@ Readiness / correction 규칙:
 | **PM-R101** `grade`      | `SeasonParticipantProfile`                     | 필수                       | 시즌별 학년 additional profile. Registration 이후 다른 season profile field와 함께 잠근다                                                                        |
 | **PM-R102** `mbti`       | `SeasonParticipantProfile`                     | 필수                       | 프로필 작성/수정에서는 4자리 full MBTI(`ENFP` 등)를 요구한다. Search filter는 별도 `mbtiTraits` dimension pattern을 사용할 수 있다                               |
 
-**PM-R103** `collegeCode`와 `birthYear`는 더 이상 season draft의 optional additional 입력이 아니다. Account-level `UserAcademicIdentity`가 canonical owner이며, season registration은 해당 값을 snapshot으로 고정한다. Draft/registration 준비 UI가 단과대나 출생연도를 보여줘야 할 때도 `SeasonProfileDraftResponse`가 아니라 `CurrentUserResponse.academicIdentity`를 표시 source로 사용한다. `SeasonProfileDraftResponse`는 `grade`/`mbti` 같은 season additional draft만 반환하고 account academic identity를 포함하지 않는다. `UserAcademicIdentity`는 `UserDisplayIdentity`처럼 active verified account의 account identity invariant에 속한다. 누락은 정상 사용자 상태가 아니라 signup/account setup atomicity 위반 또는 migration gap이며, current-user도 `ACCOUNT_IDENTITY_INCOMPLETE / USER_ACADEMIC_IDENTITY_REQUIRED`로 fail-closed해야 한다. Registration finalize/public snapshot/search도 동일하게 fail-closed해야 한다. Current season registration 완료 후 일반 사용자 `UserAcademicIdentity` 변경도 registration snapshot lock으로 잠기며 API는 `ACADEMIC_IDENTITY_LOCKED_BY_REGISTRATION`을 반환한다. 그 외 correction policy 위반은 `birthYear`는 `ACADEMIC_BIRTH_YEAR_LOCKED_AFTER_REGISTRATION`, `collegeCode`는 `ACADEMIC_COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED`처럼 field-specific code로 구분한다. `birthYear`는 1회 카운터가 아니라 최초 `SEASON_REGISTRATION` snapshot 존재 여부로 잠그며, 아직 한 번도 registration finalize를 완료하지 않았다면 account setup mistake correction을 횟수로 제한하지 않는다. 잠긴 뒤에는 운영자가 연 정정 기회(PM-R51)로만 한 번 고칠 수 있다. `grade`와 full `mbti`는 season additional profile로 남지만 registration complete 필수 요건이다. `messageToRoommate`는 더 이상 profile field가 아니며 DB column/history/contract/public response/request schema/test에서 제거 대상이다.
+**PM-R103** `collegeCode`와 `birthYear`는 더 이상 season draft의 optional additional 입력이 아니다. Account-level `UserAcademicIdentity`가 canonical owner이며, season registration은 해당 값을 snapshot으로 고정한다. Draft/registration 준비 UI가 단과대나 출생연도를 보여줘야 할 때도 `SeasonProfileDraftResponse`가 아니라 `CurrentUserResponse.academicIdentity`를 표시 source로 사용한다. `SeasonProfileDraftResponse`는 `grade`/`mbti` 같은 season additional draft만 반환하고 account academic identity를 포함하지 않는다. `UserAcademicIdentity`는 `UserDisplayIdentity`처럼 active verified account의 account identity invariant에 속한다. 누락은 정상 사용자 상태가 아니라 signup/account setup atomicity 위반 또는 migration gap이며, current-user도 `ACCOUNT_IDENTITY_INCOMPLETE / USER_ACADEMIC_IDENTITY_REQUIRED`로 fail-closed해야 한다. Registration finalize/public snapshot/search도 동일하게 fail-closed해야 한다. Current season registration 완료 후 일반 사용자 `UserAcademicIdentity` 변경도 registration snapshot lock으로 잠기며 API는 `ACADEMIC_IDENTITY_LOCKED_BY_REGISTRATION`을 반환한다. 그 외 correction policy 위반은 `birthYear`는 `ACADEMIC_BIRTH_YEAR_LOCKED_AFTER_REGISTRATION`, `collegeCode`는 `ACADEMIC_COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED`처럼 field-specific code로 구분한다. `birthYear`는 1회 카운터가 아니라 최초 `SEASON_REGISTRATION` snapshot 존재 여부로 잠그며, 아직 한 번도 registration finalize를 완료하지 않았다면 account setup mistake correction을 횟수로 제한하지 않는다. 잠긴 뒤에는 운영자가 연 정정 기회(PM-R51)로만 한 번 고칠 수 있다. `grade`와 full `mbti`는 season additional profile로 남지만 registration complete 필수 요건이다. `messageToRoommate`는 profile field가 아니며 DB·contract·API에 두지 않는다.
 
 ### 텍스트
 
@@ -279,12 +284,12 @@ Readiness / correction 규칙:
 | **PM-R137** 조회 anchor          | `/api/matches/history`가 반환한 특정 이력 entry의 `entryId`                                                                                                                         |
 | **PM-R138** 권한                 | 해당 entry의 `viewerParticipantId` 소유자만 조회 가능                                                                                                                               |
 | **PM-R139** 허용 결과            | final matched partner profile read가 의미 있는 최종 매칭(`MATCHED_SUCCESS`) 이력. `UNMATCHED_AFTER_SUCCESS`는 summary history로만 유지                                              |
-| **PM-R140** snapshot 기준        | 해당 시즌 종료 시점 이하의 최신 season participant profile history row. 없으면 같은 시즌의 latest registration/retention snapshot fallback                                          |
+| **PM-R140** snapshot 기준        | 해당 시즌 종료 시점 이하의 최신 season participant profile history row. 없으면 같은 시즌의 latest registration snapshot fallback                                                    |
 | **PM-R141** 비사용 source        | `SeasonMatchHistoryEntry`의 lifestyle/condition snapshot 컬럼은 full profile read source로 쓰지 않음                                                                                |
 | **PM-R142** 노출 필드            | detail capability가 허용하는 public fields와 viewer 기준 `matchScore` snapshot. `drinkingFrequency`, `drinkingTolerance`처럼 상대에게 공개하지 않는 필드는 포함하지 않음            |
 | **PM-R143** 탈퇴/비식별 우선순위 | target user/participant가 account deletion 또는 de-identification 상태이면 snapshot 존재 여부와 무관하게 user-facing full detail을 반환하지 않고 tombstone/minimal result로 degrade |
 
-**PM-R144** 이 API는 사용자-facing final matched partner profile history read만 다룬다. admin/dispute/debug 조회, restricted audit query, backoffice permission matrix는 별도 후속 범위로 둔다. 신고/분쟁/법적 보존용 복원은 user-facing API가 아니라 restricted audit/backoffice workflow에서만 가능하다.
+**PM-R144** 이 API는 사용자-facing final matched partner profile history read만 다룬다. admin/dispute/debug 조회와 restricted audit query는 이 API가 다루지 않는다. 신고/분쟁/법적 보존용 복원은 user-facing API가 아니라 백오피스의 승인된 열람([operator-access.md](./operator-access.md) `OA-R11`)에서만 가능하다.
 
 ### 탈퇴/비식별화와 profile read 우선순위
 
@@ -306,7 +311,7 @@ Readiness / correction 규칙:
 
 **PM-R152** Direct match request 수신 화면의 프로필 요약은 별도 profile field set을 만들지 않고 roommate-search summary projection을 재사용한다. Request note는 match request payload이며 profile field가 아니다.
 
-**PM-R153** Roommate-search summary에서 profile detail로 진입하는 경우에는 search response가 발급한 `detailEntryToken`으로 정상 entry context를 확인한다. 이 token은 권한 부여 수단이 아니라 “해당 viewer가 해당 season/search summary entry를 정상적으로 받았다”는 context proof이며, profile detail owner는 token 검증 후에도 최신 public target policy를 다시 계산한다. Full detail을 제공할 수 없으면 retained payload를 복원하지 않고 tombstone shell로 degrade할 수 있으며, token이 없거나 위조/만료된 direct/probing 접근은 fail-closed한다.
+**PM-R153** Roommate-search summary에서 profile detail로 진입하는 경우에는 search response가 발급한 `detailEntryToken`으로 정상 entry context를 확인한다. 이 token은 권한 부여 수단이 아니라 “해당 viewer가 해당 season/search summary entry를 정상적으로 받았다”는 context proof이며, profile detail owner는 token 검증 후에도 최신 public target policy를 다시 계산한다. Full detail을 제공할 수 없으면 retained payload를 복원하지 않고 tombstone shell로 degrade할 수 있으며, token이 없거나 위조/만료된 direct/probing 접근은 fail-closed한다. 확정된 매칭 상대는 token 없이도 연다([roommate-searching.md](./roommate-searching.md) `RS-R82`).
 
 ### detail field set / public non-exposure
 
@@ -387,3 +392,5 @@ Readiness / correction 규칙:
 | 2026-12-11 | 성별·캠퍼스의 저장 table을 프로필 기본 정보(`UserProfileBasics`)로 고치고, 합성 계정 만들기만 예약어 차단을 건너뛰는 예외(PM-R170)를 더했다                                                                                                                                                                                                                                                                                                                                    | #1194          |
 | 2026-12-24 | 운영자가 단과대 변경 기회나 출생 연도 정정 기회를 한 번 열 수 있게 하고 `support/admin override` 문장을 바꿨다(`PM-R51`·`PM-R52`·`PM-R55`·`PM-R103`). 학업 변경 이력은 회원의 변경만 담으므로 값 목록과 쓰임을 줄이고(`PM-R64`·`PM-R66`·`PM-R67`) 신고·조치 참조 열을 적은 `PM-R71`을 지웠다. 이 번호는 다시 쓰지 않는다(Owner 확인)                                                                                                                                           | #1151          |
 | 2026-12-25 | 운영자가 닉네임을 임시 닉네임으로 바꾸거나 되돌릴 때 시즌 snapshot과 매칭 이력의 닉네임도 바꾼다고 적었다(`PM-R13`·`PM-R23`)(Owner 확인)                                                                                                                                                                                                                                                                                                                                       | #1151          |
+| 2027-01-02 | 운영자가 캠퍼스나 성별을 고칠 기회를 한 번 열고 회원이 직접 고치는 규칙(`PM-R171`)과 시즌에 등록한 회원의 처리(`PM-R172`)를 더하고, `PM-R2`·`PM-R32`·`PM-R33`·`PM-R34`를 그에 맞췄다(Owner 확인)                                                                                                                                                                                                                                                                               | #1709          |
+| 2027-01-02 | 예약어의 일치 방식, 단과대 변경의 횟수, 그냥 자요의 입력을 지금 동작대로 적는다. 다른 문서가 고친 사실을 같은 말로 맞춘다(Owner 확인)                                                                                                                                                                                                                                                                                                                                          | #1711          |

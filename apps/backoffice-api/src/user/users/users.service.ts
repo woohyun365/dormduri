@@ -160,9 +160,9 @@ export class UsersService {
   }
 
   /**
-   * Opens one academic change of a member, who then makes it. The audit row, the chance and the member's account change
+   * Opens one change of a member's college, birth year, campus or gender, who then makes it. The audit row, the chance and the member's account change
    * share one Serializable transaction: two operators, or a withdrawal under way, cannot leave a chance nobody may use.
-   * Neither the answer nor the audit names a college or a birth year.
+   * Neither the answer nor the audit holds a value of the four.
    */
   async grantAcademicChange(
     session: AdminRequestSession,

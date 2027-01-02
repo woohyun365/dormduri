@@ -39,11 +39,11 @@ planning budget)은
 
 ## Config·secret·KMS 경계
 
-- **PRS-R9** Production env key는 owner, category, required 여부와 secret 여부를 registry에서 추적한다.
+- **PRS-R9** 사용자 API의 production env key는 owner, category, required 여부와 secret 여부를 registry에서 추적한다. 사용자 Web은 key의 범위, required 여부와 secret 여부를 적고, 백오피스 API는 설정 schema로 확인한다.
 - **PRS-R10** Production required key가 누락되거나 placeholder/default secret이 남아 있으면 fail-fast한다.
 - **PRS-R11** AWS production secret origin은 Secrets Manager로 고정하고 runtime에는 필요한 값만 materialize한다.
 - **PRS-R12** Lightsail production application read source는 release plane이 설치한 read-only `mounted-files`다.
-- **PRS-R13** Release principal은 GitHub protected environment의 OIDC 임시 role이며, Lightsail host와 application
+- **PRS-R13** Release principal은 GitHub OIDC 임시 role이다. 배포 role은 protected environment에, image를 올리는 publish role은 `main`의 CD workflow에 묶는다. Lightsail host와 application
   container에는 장기 AWS access key를 저장하지 않는다.
 - **PRS-R14** `secret origin`(Secrets Manager), `application read source`(mounted files), `release principal`(OIDC
   role)을 서로 다른 책임으로 유지한다. Release plane 안에서 secret을 꺼내는 주체는 host role(SSM이 user host와 백오피스 host에 주는 1시간
@@ -59,7 +59,7 @@ planning budget)은
 - **PRS-R20** Verification/reset code, proof와 auth token은 sender log나 security event metadata에 원문으로 남기지 않는다.
 - **PRS-R21** Provider 결과는 bounded category로 기록하고 raw provider message를 저장하지 않는다. 진단에 더하는 값은 오류 이름(영숫자 code 모양)·HTTP status·정해진 목록의 hint처럼 값의 범위가 정해진 field로 한정한다.
 - **PRS-R22** Provider가 메시지를 접수한 상태와 최종 delivery, bounce, complaint를 구분한다.
-- **PRS-R23** Provider 설정 오류는 listener 전 bootstrap failure이며 일시적 delivery 오류와 분리한다.
+- **PRS-R23** Provider 설정의 누락과 잘못된 모양은 listener 전 bootstrap failure다. 실제 발송 credential·계정·구성 세트·발신 domain은 배포가 rollout 전에 확인해 틀리면 멈춘다. 둘 다 일시적 delivery 오류와 분리한다.
 
 ## Database·migration·backup 경계
 
@@ -67,7 +67,7 @@ planning budget)은
 - **PRS-R25** Migration은 app rollout 전에 단일 owner가 `prisma migrate deploy`로 한 번만 수행한다.
 - **PRS-R26** Production 배포 경로에서 `prisma db push`를 사용하지 않는다.
 - **PRS-R27** API container startup은 migration이나 role grant를 자동 실행하지 않는다.
-- **PRS-R28** Runtime, migration, retention/disclosure와 미래 BackOffice credential은 최소 권한으로 분리한다.
+- **PRS-R28** Runtime, migration, retention/disclosure, 사람 조회용 read-only와 백오피스(runtime·retention) credential은 최소 권한으로 분리한다.
 - **PRS-R29** Role grant script는 password, LOGIN role 또는 membership 생성이 아니라 **schema/table privilege baseline 적용을 소유한다**.
 - **PRS-R30** Migration, role grant 또는 credential smoke 실패는 rollout blocker다.
 - **PRS-R31** Backup/restore drill은 release 전에 실행하고 restored DB의 migration baseline, grant와 readiness를 검증한다.
@@ -84,17 +84,17 @@ planning budget)은
 - **PRS-R35** REST CORS와 realtime origin은 wildcard가 아닌 explicit allowlist로 관리한다.
 - **PRS-R36** `/internal/metrics`, DB, Prometheus, Loki, Grafana와 Alertmanager는 public internet에 직접 노출하지 않는다.
 - **PRS-R37** Browser session cookie는 Web BFF가 materialize하고 API upstream은 browser `Set-Cookie` ownership을 갖지 않는다.
-- **PRS-R38** Cookie는 `httpOnly`, `secure`, 승인된 `SameSite`, path와 expiry를 명시한다.
+- **PRS-R38** Cookie는 `httpOnly`, `secure`, 승인된 `SameSite`, path를 명시하고, 수명은 만료 시각이나 browser session 가운데 하나로 정한다.
 - **PRS-R39** Cross-site cookie가 필요하면 canonical host와 proxy topology를 근거로 별도 결정을 남긴다.
 
 ## Health·readiness·metrics 경계
 
 - **PRS-R40** `GET /health`와 `GET /health/live`는 process liveness를 나타낸다.
 - **PRS-R41** `GET /health/ready`는 routing 전 단일 bounded DB probe와 immutable runtime bootstrap receipt를 확인한다.
-- **PRS-R42** Runtime config, required secret과 critical provider config는 listener 전 bootstrap에서 fail-fast하며 readiness 요청마다 다시 검사하지 않는다.
+- **PRS-R42** Runtime config, required secret과 critical provider config의 있음과 모양은 listener 전 bootstrap에서 fail-fast하며 readiness 요청마다 다시 검사하지 않는다. 메일 provider 쪽의 실제 상태는 배포 전 확인(`PRS-R23`)이 본다.
 - **PRS-R43** Readiness failure는 HTTP 503과 bounded code로 반환하며 secret, DB URL, raw provider error와 stack trace를 노출하지 않는다.
 - **PRS-R44** 제품 도메인 운영 상태는 `/health/auth`, `/health/realtime` 같은 snapshot route로 복제하지 않고 owner-local metric과 Prometheus rule로 관측한다.
-- **PRS-R45** Metrics는 token과 ingress allowlist를 함께 적용한다.
+- **PRS-R45** Metrics는 token을 요구하고 ingress에 열지 않으며, 내부 network의 관측 수집기만 긁는다.
 - **PRS-R46** Metric label은 bounded cardinality만 허용하고 user/email/token/IP 같은 식별자를 사용하지 않는다.
 
 ## CI·release·rollback 경계
@@ -107,7 +107,7 @@ planning budget)은
 - **PRS-R50** 최종 `GO`, `NO_GO`, `GO_WITH_FOLLOW_UP` 판정은 `infra/release/runbooks/production-release-evidence.md`만 소유한다.
 - **PRS-R51** 최종 판정 입력이 아직 다 모이지 않았으면(실제 target 입력이 없거나 단계 배포가 진행 중이면) 실패로 바꾸지 않고
   `PENDING_TARGET`로 유지한다. 단계 배포는 최종 판정을 선언하지 않는다.
-- **PRS-R52** Rollback은 previous safe image와 traffic recovery를 우선하며 DB 영향은 자동 down migration이 아니라 backup/PITR restore escalation으로 판단한다.
+- **PRS-R52** Rollback은 previous safe image와 traffic recovery를 우선하며 DB 영향은 자동 down migration이 아니라 backup/PITR restore escalation으로 판단한다. 복원하면 트래픽을 열기 전에 복원 시점 뒤의 탈퇴를 다시 적용한다([data-retention.md](./data-retention.md) `DR-R14`).
 - **PRS-R53** Release/incident evidence에는 secret-free identifier와 bounded 결과만 남긴다.
 
 ## Release blocker와 follow-up
@@ -143,3 +143,4 @@ blocker로 승격한다.
 | 2026-11-22 | `PRS-R32`의 RDS security group 문장에 백오피스 host 주소를 더했다(runner가 닿지 않는다는 뜻은 그대로).                                                                                 | backoffice host (#974)    |
 | 2026-11-24 | `PRS-R32`의 사람 조회 경로를 백오피스 host 경유로 적고(user host 경유는 관리 permission set의 Deny로 막음) 주절의 user host 경유를 뺐다. `PRS-R14` host role에 백오피스 host를 더했다. | backoffice stage (#82)    |
 | 2026-12-17 | `PRS-R21`에 진단에 더하는 값을 오류 이름(code 모양)·HTTP status·정해진 hint처럼 범위가 정해진 field로 한정한다는 문장을 더했다.                                                        | SES 진단 (#820)           |
+| 2027-01-02 | 배포와 publish role, 메일 설정을 확인하는 때, 지표 경로, cookie 수명, 복원 뒤 다시 적용을 지금 동작대로 적는다. 환경 값 목록의 범위를 적는다(Owner 확인)                               | #1711                     |

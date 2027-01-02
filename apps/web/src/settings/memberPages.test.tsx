@@ -30,6 +30,11 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
 
 const ME = 'GET /api/users/me';
 const BLOCKS = 'GET /api/blocks';
+const BASICS = 'GET /api/users/me/profile-basics';
+const NO_CHANCE = {
+  campusBlock: 'OPERATOR_GRANT_REQUIRED',
+  genderBlock: 'OPERATOR_GRANT_REQUIRED',
+};
 
 // The member's hub (/me), the profile (/me/profile) and the gate alone (/settings/about).
 describe('member pages', () => {
@@ -93,7 +98,7 @@ describe('member pages', () => {
   });
 
   it('shows the profile values with the pages that change them', async () => {
-    stubBff({ [ME]: [ok(makeCurrentUser())] });
+    stubBff({ [ME]: [ok(makeCurrentUser())], [BASICS]: [ok(NO_CHANCE)] });
     render(<ProfilePageClient />);
 
     expect(await screen.findByRole('link', { name: /닉네임/ })).toHaveAttribute(
@@ -109,6 +114,34 @@ describe('member pages', () => {
       '/me/profile/birth-year',
     );
     expect(screen.getByText('여성')).toBeInTheDocument();
+  });
+
+  it('opens the correction of the campus or the gender once an operator gave the chance', async () => {
+    stubBff({
+      [ME]: [ok(makeCurrentUser())],
+      [BASICS]: [ok({ ...NO_CHANCE, genderBlock: null })],
+    });
+    render(<ProfilePageClient />);
+
+    expect(await screen.findByRole('link', { name: /성별/ })).toHaveAttribute(
+      'href',
+      '/me/profile/gender',
+    );
+    expect(screen.getByRole('button', { name: /캠퍼스/ })).toBeInTheDocument();
+  });
+
+  it('opens both pages, which read it again, when the chances cannot be read', async () => {
+    stubBff({ [ME]: [ok(makeCurrentUser())], [BASICS]: [refused(500, 'X')] });
+    render(<ProfilePageClient />);
+
+    expect(await screen.findByText('여성')).toBeInTheDocument();
+    for (const [name, href] of [
+      [/캠퍼스/, '/me/profile/campus'],
+      [/성별/, '/me/profile/gender'],
+    ] as const) {
+      expect(await screen.findByRole('link', { name })).toHaveAttribute('href', href);
+    }
+    expect(screen.queryByText(/고객센터에 문의하면/)).toBeNull();
   });
 
   it('says a failed read in the card place', async () => {

@@ -68,6 +68,20 @@ export const currentUserErrors = {
     );
   },
 
+  profileBasicsGrantRequired() {
+    return conflictError(
+      'PROFILE_BASICS_GRANT_REQUIRED',
+      '캠퍼스와 성별은 고객센터에 문의한 뒤에 정정할 수 있습니다.',
+    );
+  },
+
+  profileBasicsLockedByRegistration() {
+    return conflictError(
+      'PROFILE_BASICS_LOCKED_BY_REGISTRATION',
+      '현재 시즌 등록 완료 후에는 캠퍼스와 성별을 정정할 수 없습니다.',
+    );
+  },
+
   nicknameAlreadyTaken() {
     return conflictError(
       'NICKNAME_ALREADY_TAKEN',

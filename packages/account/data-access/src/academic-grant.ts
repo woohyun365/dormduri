@@ -8,11 +8,18 @@ export type SeasonRegistrationClient = Pick<
 export type MemberAcademicGrantClient = SeasonRegistrationClient &
   Pick<
     Prisma.TransactionClient,
-    'userAccount' | 'userAcademicIdentityChangeAllowance' | 'season' | 'accountChangeEvent'
+    | 'userAccount'
+    | 'userAcademicIdentityChangeAllowance'
+    | 'userProfileBasics'
+    | 'season'
+    | 'accountChangeEvent'
   >;
 
-/** `COLLEGE`: one more college change. `BIRTH_YEAR`: one correction after the first season registration. */
-export type MemberAcademicGrantKind = 'COLLEGE' | 'BIRTH_YEAR';
+/**
+ * `COLLEGE`: one more college change. `BIRTH_YEAR`: one correction after the first season registration. `CAMPUS` (with a
+ * college of the new campus) and `GENDER`: one correction of a value the member cannot change without a chance.
+ */
+export type MemberAcademicGrantKind = 'COLLEGE' | 'BIRTH_YEAR' | 'CAMPUS' | 'GENDER';
 
 /**
  * - `MEMBER_NOT_FOUND`: no account has this id.
@@ -40,9 +47,9 @@ export interface MemberAcademicGrant {
 }
 
 /**
- * Opens one academic change of a member, for an operator (docs/policies/profile-model.md PM-R51·PM-R52). The member makes
- * the change; this reads no college, birth year or campus. The caller's transaction must be Serializable and run again on
- * a conflict: a withdrawal or another grant that overlaps then ends as a refusal here.
+ * Opens one change of a member's own values, for an operator (docs/policies/profile-model.md PM-R51·PM-R52·PM-R171). The
+ * member makes the change; this reads no college, birth year, campus or gender. The caller's transaction must be
+ * Serializable and run again on a conflict: a withdrawal or another grant that overlaps then ends as a refusal here.
  */
 export async function grantAcademicChange(
   tx: MemberAcademicGrantClient,
@@ -55,11 +62,7 @@ export async function grantAcademicChange(
   if (account === null) throw new MemberAcademicGrantError('MEMBER_NOT_FOUND');
   if (account.deletedAt !== null) throw new MemberAcademicGrantError('MEMBER_WITHDRAWN');
 
-  const opened =
-    kind === 'COLLEGE'
-      ? await openCollegeChange(tx, userId)
-      : await openBirthYearCorrection(tx, userId);
-  if (!opened) throw new MemberAcademicGrantError('GRANT_NOT_NEEDED');
+  if (!(await openChance(tx, userId, kind))) throw new MemberAcademicGrantError('GRANT_NOT_NEEDED');
 
   await tx.accountChangeEvent.create({
     data: {
@@ -94,6 +97,36 @@ export async function hasSeasonRegistration(
     select: { id: true },
   });
   return registration !== null;
+}
+
+function openChance(
+  tx: MemberAcademicGrantClient,
+  userId: string,
+  kind: MemberAcademicGrantKind,
+): Promise<boolean> {
+  switch (kind) {
+    case 'COLLEGE':
+      return openCollegeChange(tx, userId);
+    case 'BIRTH_YEAR':
+      return openBirthYearCorrection(tx, userId);
+    case 'CAMPUS':
+      return openBasicsCorrection(tx, userId, 'campusCorrectionRemaining');
+    case 'GENDER':
+      return openBasicsCorrection(tx, userId, 'genderCorrectionRemaining');
+  }
+}
+
+/** The condition is in the write, so of two grants at once one finds the chance already open. */
+async function openBasicsCorrection(
+  tx: MemberAcademicGrantClient,
+  userId: string,
+  chance: 'campusCorrectionRemaining' | 'genderCorrectionRemaining',
+): Promise<boolean> {
+  const { count } = await tx.userProfileBasics.updateMany({
+    where: { userId, [chance]: 0 },
+    data: { [chance]: 1 },
+  });
+  return count === 1;
 }
 
 /** A member without a row has never changed the college, so the chance of the academic year is still there. */
