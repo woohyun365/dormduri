@@ -17,22 +17,33 @@ import { quietButton } from '../controls/buttons';
 import { LoadStatus } from '../feedback/LoadStatus';
 import { activityCopy } from '../model/activityCopy';
 import { servicePaths } from '../model/servicePaths';
-import { BarIcon, barIcon } from './BarIcon';
+import { BarIcon, barIcon, type BarIconProps } from './BarIcon';
 import { BarIconLink } from './BarIconLink';
 import { NotificationWindowContext, type NotificationWindowContent } from './notificationWindow';
 
 // The bell of the service bar. Under lg it goes to the notifications; from lg it opens the newest ones in a window under
 // it (Owner 2026-12-28), except on their own page. Both are drawn and the width shows one, so the page the build drew needs
 // no second draw.
-export function NotificationBell({ count, current }: { count: number; current: boolean }) {
+export function NotificationBell({
+  count,
+  current,
+  icon = Bell,
+  look = 'bar',
+}: {
+  count: number;
+  current: boolean;
+  icon?: BarIconProps['icon'];
+  look?: BarIconProps['look'];
+}) {
   const load = use(NotificationWindowContext);
   const link = (
     <BarIconLink
       href={servicePaths.notifications}
       label={activityCopy.notifications}
-      icon={Bell}
+      icon={icon}
       count={count}
       countLabel={activityCopy.unread}
+      look={look}
       current={current}
     />
   );
@@ -40,7 +51,7 @@ export function NotificationBell({ count, current }: { count: number; current: b
   return (
     <>
       <div className="lg:hidden">{link}</div>
-      <BellButton count={count} load={load} />
+      <BellButton count={count} look={look} icon={icon} load={load} />
     </>
   );
 }
@@ -50,8 +61,10 @@ export function NotificationBell({ count, current }: { count: number; current: b
 // to the history: going back goes to the page before.
 function BellButton({
   count,
+  look,
+  icon,
   load,
-}: {
+}: Pick<BarIconProps, 'look' | 'icon'> & {
   count: number;
   load: () => Promise<NotificationWindowContent>;
 }) {
@@ -122,9 +135,10 @@ function BellButton({
       >
         <BarIcon
           label={activityCopy.notifications}
-          icon={Bell}
+          icon={icon}
           count={count}
           countLabel={activityCopy.unread}
+          look={look}
         />
       </button>
       {open ? (

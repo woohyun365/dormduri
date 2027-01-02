@@ -26,7 +26,16 @@ const autoPalette = {
 const roleGroups: Array<{ title: string; roles: string[] }> = [
   {
     title: '층',
-    roles: ['layer-basement', 'layer-default', 'layer-floating', 'layer-bubble', 'layer-plain'],
+    roles: [
+      'layer-basement',
+      'layer-default',
+      'layer-floating',
+      'layer-bubble',
+      'layer-plain',
+      'layer-shell',
+      'layer-glass',
+      'layer-glass-chosen',
+    ],
   },
   {
     title: '글자',
@@ -59,6 +68,10 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
     ],
   },
   {
+    title: '곰두리',
+    roles: ['bear-blue', 'bear-peach', 'bear-rose', 'bear-mint', 'bear-lilac'],
+  },
+  {
     title: '상태',
     roles: [
       'fg-danger',
@@ -83,6 +96,9 @@ const swatchClassName: Record<string, string> = {
   'layer-floating': 'bg-layer-floating',
   'layer-bubble': 'bg-layer-bubble',
   'layer-plain': 'bg-layer-plain',
+  'layer-shell': 'bg-layer-shell',
+  'layer-glass': 'bg-layer-glass',
+  'layer-glass-chosen': 'bg-layer-glass-chosen',
   'unread-weak': 'bg-unread-weak',
   'mark-inquiry': 'bg-mark-inquiry',
   'mark-report': 'bg-mark-report',
@@ -90,6 +106,11 @@ const swatchClassName: Record<string, string> = {
   'mark-positive': 'bg-mark-positive',
   'mark-profile': 'bg-mark-profile',
   'fg-on-mark-positive': 'bg-fg-on-mark-positive',
+  'bear-blue': 'bg-bear-blue',
+  'bear-peach': 'bg-bear-peach',
+  'bear-rose': 'bg-bear-rose',
+  'bear-mint': 'bg-bear-mint',
+  'bear-lilac': 'bg-bear-lilac',
   'fg-neutral': 'bg-fg-neutral',
   'fg-muted': 'bg-fg-muted',
   'fg-quiet': 'bg-fg-quiet',
@@ -139,6 +160,10 @@ const contrastPairs: Array<[string, string, number]> = [
   ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].flatMap((fg) =>
     layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
   ),
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand', 'fg-danger'].map(
+    (fg): [string, string, number] => [fg, 'layer-shell', 4.5],
+  ),
+  ['stroke-focus', 'layer-shell', 3],
   ['fg-on-brand', 'brand-solid', 4.5],
   ['fg-neutral', 'brand-weak', 4.5],
   ['fg-on-annotation', 'annotation-marker', 4.5],
