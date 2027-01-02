@@ -14,6 +14,7 @@ import {
 } from './questions';
 import {
   openRegistration,
+  placeAmongQuestions,
   registrationReducer,
   startRegistration,
   type RegistrationAction,
@@ -167,6 +168,17 @@ describe('registration', () => {
     expect(questionPlace('dormitory', fullAnswers)).toEqual({ at: 1, of: 27 });
     const quiet = withAnswers(fullAnswers, { lifestyle: { screenUsage: 'NONE' } });
     expect(questionPlace('intro', quiet)).toEqual({ at: 26, of: 26 });
+  });
+
+  it('counts two questions for one whose habits were answered before, and none for an answer put right', () => {
+    const state = open(startRegistration(lastTermAnswers));
+    expect(placeAmongQuestions(state)).toEqual({ at: 1, of: 2 });
+    const grade = run(state, { type: 'next', change: { dormitoryId: 'dasan' } });
+    expect(placeAmongQuestions(grade)).toEqual({ at: 2, of: 2 });
+    const list = run(grade, { type: 'next', change: { grade: '3' } });
+    expect(placeAmongQuestions(list)).toBeNull();
+    const editing = run(list, { type: 'edit', question: 'mbti' });
+    expect(placeAmongQuestions(editing)).toBeNull();
   });
 
   it('lists every answer but the sound that was not asked', () => {

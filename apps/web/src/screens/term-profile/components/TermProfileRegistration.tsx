@@ -4,9 +4,10 @@ import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { AuthPalette } from '@/screens/ui/form';
 import type { DormitoryChoice, TermProfileAnswers } from '../model/answers';
 import { registrationCopy, type TermNames } from '../model/copy';
-import { QUESTIONS, questionPlace } from '../model/questions';
+import { QUESTIONS } from '../model/questions';
 import {
   openRegistration,
+  placeAmongQuestions,
   registrationReducer,
   type RegistrationDraft,
 } from '../model/registration';
@@ -68,7 +69,7 @@ export function TermProfileRegistration({
     <TermProfileFrame palette={palette}>
       {asksToResume ? (
         <ResumeStep
-          place={place === 'review' || place === 'end' ? null : questionPlace(place, answers)}
+          place={placeAmongQuestions(state)}
           onResume={() => {
             setAsksToResume(false);
             dispatch({ type: 'arrive' });
@@ -96,6 +97,7 @@ export function TermProfileRegistration({
           answers={answers}
           term={term}
           dormitories={dormitories}
+          place={placeAmongQuestions(state)}
           from={from}
           onChange={(change) => dispatch({ type: 'change', change })}
           onToggleImportant={(topic) => dispatch({ type: 'toggleImportant', topic })}

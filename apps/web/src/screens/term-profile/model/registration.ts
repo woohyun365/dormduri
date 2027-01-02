@@ -11,6 +11,7 @@ import {
   HABIT_QUESTIONS,
   isAnswered,
   questionBeside,
+  questionPlace,
   questionsFor,
   type QuestionId,
 } from './questions';
@@ -33,6 +34,19 @@ export interface RegistrationState extends RegistrationDraft {
   readonly from: ArrivalSide;
   /** One answer is put right, and where the member goes back to with it. */
   readonly returnTo: RegistrationPlace | null;
+}
+
+/**
+ * How far the member is among the questions asked one by one. One whose habits were answered before is asked the dormitory
+ * and the grade alone. Null at a screen that is no question, and at an answer put right from the list.
+ */
+export function placeAmongQuestions(
+  state: RegistrationState,
+): { readonly at: number; readonly of: number } | null {
+  const { place, answers, answeredBefore, returnTo } = state;
+  if (place === 'review' || place === 'end' || returnTo === 'review') return null;
+  const { at, of } = questionPlace(place, answers);
+  return answeredBefore ? { at: Math.min(at, 2), of: 2 } : { at, of };
 }
 
 export type AnswerChange = Parameters<typeof withAnswers>[1];

@@ -24,7 +24,6 @@ import {
   isAnswered,
   isLifestyleQuestion,
   isWishQuestion,
-  questionPlace,
   type QuestionId,
 } from '../model/questions';
 import type { AnswerChange, ArrivalSide } from '../model/registration';
@@ -38,6 +37,8 @@ export type QuestionStepProps = {
   answers: TermProfileAnswers;
   term: TermNames;
   dormitories: readonly DormitoryChoice[];
+  /** How far the member is. Null for one answer put right by itself. */
+  place: { readonly at: number; readonly of: number } | null;
   from: ArrivalSide;
   onChange: (change: AnswerChange) => void;
   onToggleImportant: (topic: Topic) => void;
@@ -57,6 +58,7 @@ export function QuestionStep({
   answers,
   term,
   dormitories,
+  place,
   from,
   onChange,
   onToggleImportant,
@@ -89,7 +91,7 @@ export function QuestionStep({
       titleRef={titleRef}
       titleId={titleId}
       kicker={isWishQuestion(question) ? copy.wishes : undefined}
-      place={questionPlace(question, answers)}
+      place={place ?? undefined}
       back={back}
       onSkip={canSkip(question) ? onSkip : undefined}
       from={from}
