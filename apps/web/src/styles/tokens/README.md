@@ -57,26 +57,27 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 `data-palette="dark"` 안에서 다크 값으로 바뀝니다. `data-palette="auto"`는 브라우저·OS가 어두운 화면을 고를 때
 (`prefers-color-scheme: dark`) 다크 값, 아니면 라이트 값입니다. 역할 이름은 두 문맥에서 같습니다.
 
-| 묶음         | 역할                                                               | 쓰는 곳                                                                                              |
-| ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain` | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕                                     |
-| 탭 화면      | `layer-shell`                                                      | 탭 화면의 바탕                                                                                       |
-| 떠 있는 탭   | `layer-glass`, `layer-glass-chosen`                                | 유리에 섞는 색, 고른 탭이 서는 밝은 바탕                                                             |
-| 곰두리       | `bear-<색>`                                                        | 회원 곰두리 얼굴의 원 바탕                                                                           |
-| 글자         | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-on-brand`    | 본문 → 보조 글자 → 설명 글자, 강조 글자·링크, 주 행동 위 글자                                        |
-| 옅은 글자    | `fg-subtle`, `fg-subtle-large`                                     | 입력 안내처럼 없어도 되는 글자. `-large`는 24px(`title-2`)부터의 글자와 글자 옆 작은 그림에만 씁니다 |
-| 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                                                |
-| 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                        | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                                           |
-| 옅은 control | `control-fill`, `control-fill-floating`                            | 선 없이 면으로 그리는 입력 칸과 회색 단추(회원 화면), 창 안의 같은 면                                |
-| 알림         | `unread-weak`, `mark-<뜻>`, `fg-on-mark-positive`                  | 안 읽은 알림의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자                                         |
-| 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                            | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                                              |
-| 떠 있는 안내 | `layer-notice`                                                     | 어느 화면 위에나 뜨는 연결 안내의 면                                                                 |
-| 말풍선       | `layer-bubble`                                                     | 막힌 줄의 이유를 말하는 작은 말풍선의 면                                                             |
-| 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                                                 |
-| 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`                   | 그림 위 scrim과 글자, 빈 자리의 면(막대의 바탕). 이 면에는 글자를 두지 않습니다                      |
-| 편지         | `letter-paper`, `letter-shade`, `fg-on-letter(-muted)`             | 찾은 이메일을 적는 편지의 종이와 그림자, 그 위 글자(두 문맥에서 같습니다)                            |
-| 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다                          |
-| 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자                                |
+| 묶음         | 역할                                                                                      | 쓰는 곳                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain`                        | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕                                     |
+| 탭 화면      | `layer-shell`                                                                             | 탭 화면의 바탕                                                                                       |
+| 판           | `layer-panel-lit`, `layer-panel`, `control-fill-panel`, `stroke-panel`, `fg-subtle-panel` | 탭 화면의 판(`panel-surface`)의 위쪽과 아래쪽, 그 안의 단추와 선, 흐린 글자                          |
+| 떠 있는 탭   | `layer-glass`, `layer-glass-chosen`                                                       | 유리에 섞는 색, 고른 탭이 서는 밝은 바탕                                                             |
+| 곰두리       | `bear-<색>`                                                                               | 회원 곰두리 얼굴의 원 바탕                                                                           |
+| 글자         | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-on-brand`                           | 본문 → 보조 글자 → 설명 글자, 강조 글자·링크, 주 행동 위 글자                                        |
+| 옅은 글자    | `fg-subtle`, `fg-subtle-large`                                                            | 입력 안내처럼 없어도 되는 글자. `-large`는 24px(`title-2`)부터의 글자와 글자 옆 작은 그림에만 씁니다 |
+| 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                                         | control 경계, 장식 구분선, focus 표시                                                                |
+| 브랜드       | `brand-solid`, `brand-weak`, `brand-stroke`                                               | 주 행동 배경, 옅은 강조 면, 주 행동 테두리                                                           |
+| 옅은 control | `control-fill`, `control-fill-floating`                                                   | 선 없이 면으로 그리는 입력 칸과 회색 단추(회원 화면), 창 안의 같은 면                                |
+| 알림         | `unread-weak`, `mark-<뜻>`, `fg-on-mark-positive`                                         | 안 읽은 알림의 면, 종류 그림이 서는 원, 그 원 위 닉네임 글자                                         |
+| 형광펜 표시  | `annotation-marker`, `fg-on-annotation`                                                   | 그린 화면 속 손 표시와 그 위 글자. 두 문맥에서 같습니다                                              |
+| 떠 있는 안내 | `layer-notice`                                                                            | 어느 화면 위에나 뜨는 연결 안내의 면                                                                 |
+| 말풍선       | `layer-bubble`                                                                            | 막힌 줄의 이유를 말하는 작은 말풍선의 면                                                             |
+| 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`                                   | 반전 면과 그 위 글자                                                                                 |
+| 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`                                          | 그림 위 scrim과 글자, 빈 자리의 면(막대의 바탕). 이 면에는 글자를 두지 않습니다                      |
+| 편지         | `letter-paper`, `letter-shade`, `fg-on-letter(-muted)`                                    | 찾은 이메일을 적는 편지의 종이와 그림자, 그 위 글자(두 문맥에서 같습니다)                            |
+| 창 단추      | `window-close`, `window-minimize`, `window-zoom`                                          | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다                          |
+| 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`                         | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자                                |
 
 - 회원 화면의 회색 글자는 하는 일로 나눕니다(Owner 2026-12-29). 제목 아래에 이어 읽는 문단(질문의 답, 탈퇴로 달라지는 것, 공지 목록의 요약)과 단추
   안의 회색 글자·그림은 `fg-muted`, 다른 글에 딸린 글(설명 한 줄, 날짜, 경로, 구역 이름, 글자 수, 보조 글자 링크, 고르지 않은 메뉴와 탭)은
@@ -88,6 +89,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림, 설정과 그 아래 화면, 도착, 재동의, 이용 제한, 없는 주소)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
 - `layer-shell`은 탭 화면의 바탕입니다(Owner 2027-01-01). 밝은 화면의 값은 `layer-basement`와 같고, 어두운 화면의 값은 떠 있는 것의 그림자가 보이도록 `layer-basement`보다 밝은 남색입니다(Owner 2027-01-03).
   그 위 글자의 대비는 `__tests__/build-tokens.test.ts`가 따로 봅니다.
+- 탭 화면의 판은 라이트에서 흰색입니다. 다크에서는 면이 바탕보다 밝고 위(`layer-panel-lit`)에서 아래(`layer-panel`)로 어두워지며 가장자리가
+  빛납니다(Owner 2027-01-03). 다크의 판은 회색 단추와 가는 선의 색과 거의 같으므로, 판 안의 `control-fill`, `control-fill-floating`, `stroke-subtle`, `fg-subtle`은 `panel-surface`가 `-panel`이 붙은 값으로 바꿉니다.
 - `layer-bubble`은 라이트에서 흰색이고 어두운 화면에서 아래 층보다 밝습니다(Owner 2026-12-29).
 - 창과 펼친 목록(`layer-floating`) 안의 회색 면은 `control-fill-floating`입니다. 어두운 화면에서 `control-fill`은 창보다 어두워 구멍처럼 보입니다(Owner 2026-12-29). 창의 상자에 `on-floating`을
   걸면 그 안의 `bg-control-fill`이 이 값이 되므로 부품은 class를 바꾸지 않습니다.
@@ -111,36 +114,38 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 대비 짝은 `__tests__/build-tokens.test.ts`가 두 문맥 모두에서 token 값으로 WCAG 2.2 공식에 따라 판정합니다(1.4.3 글자 4.5:1, 24px부터 3:1,
 1.4.11 UI 요소 3:1). `Foundations/Samples/Palettes`가 같은 짝의 계산값을 보입니다.
 
-| 앞                                               | 뒤                                | 기준  |
-| ------------------------------------------------ | --------------------------------- | ----- |
-| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | 네 층                             | 4.5:1 |
-| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `layer-shell`                     | 4.5:1 |
-| `fg-danger`                                      | `layer-shell`                     | 4.5:1 |
-| `stroke-focus`                                   | `layer-shell`                     | 3:1   |
-| `fg-on-brand`                                    | `brand-solid`                     | 4.5:1 |
-| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `brand-weak`, `unread-weak`       | 4.5:1 |
-| `fg-on-mark-positive`                            | `mark-positive`                   | 4.5:1 |
-| `fg-on-annotation`                               | `annotation-marker`               | 4.5:1 |
-| `fg-on-inverse`, `fg-on-inverse-muted`           | `layer-inverse`, `layer-notice`   | 4.5:1 |
-| `fg-on-media`                                    | `media-scrim`                     | 4.5:1 |
-| `fg-on-letter`, `fg-on-letter-muted`             | `letter-paper`                    | 4.5:1 |
-| `fg-neutral`, `fg-brand`                         | `layer-bubble`                    | 4.5:1 |
-| `stroke-focus`                                   | `layer-bubble`                    | 3:1   |
-| `fg-subtle`                                      | `layer-default`, `layer-plain`    | 4.5:1 |
-| `fg-subtle-large`                                | `layer-default`, `layer-plain`    | 3:1   |
-| `fg-neutral`, `fg-muted`, `fg-quiet`             | `control-fill`                    | 4.5:1 |
-| `fg-subtle`                                      | `control-fill`                    | 4.5:1 |
-| `stroke-focus`, `danger-stroke`                  | `control-fill`                    | 3:1   |
-| `fg-neutral`, `fg-muted`, `fg-quiet`             | `control-fill-floating`           | 4.5:1 |
-| `fg-danger`                                      | `control-fill-floating`           | 4.5:1 |
-| `stroke-focus`                                   | `control-fill-floating`           | 3:1   |
-| `stroke-focus`                                   | 네 층                             | 3:1   |
-| `brand-stroke`                                   | `unread-weak`                     | 3:1   |
-| `stroke-neutral`, `brand-stroke`                 | `layer-default`, `layer-basement` | 3:1   |
-| `fg-<상태>`                                      | 네 층, 자기 `<상태>-weak`         | 4.5:1 |
-| `fg-neutral`                                     | 세 `<상태>-weak`                  | 4.5:1 |
-| `fg-on-danger`                                   | `danger-solid`                    | 4.5:1 |
-| `<상태>-stroke`                                  | `layer-default`, `layer-basement` | 3:1   |
+| 앞                                                                                                            | 뒤                                                     | 기준  |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----- |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                                              | 네 층                                                  | 4.5:1 |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                                              | `layer-shell`                                          | 4.5:1 |
+| `fg-danger`                                                                                                   | `layer-shell`                                          | 4.5:1 |
+| `stroke-focus`, `brand-solid`(고른 판의 가장자리)                                                             | `layer-shell`                                          | 3:1   |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-danger`, `fg-subtle-panel`, `fg-positive`, `fg-caution` | `layer-panel-lit`, `layer-panel`, `control-fill-panel` | 4.5:1 |
+| `stroke-focus`                                                                                                | `layer-panel-lit`, `layer-panel`, `control-fill-panel` | 3:1   |
+| `fg-on-brand`                                                                                                 | `brand-solid`                                          | 4.5:1 |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                                              | `brand-weak`, `unread-weak`                            | 4.5:1 |
+| `fg-on-mark-positive`                                                                                         | `mark-positive`                                        | 4.5:1 |
+| `fg-on-annotation`                                                                                            | `annotation-marker`                                    | 4.5:1 |
+| `fg-on-inverse`, `fg-on-inverse-muted`                                                                        | `layer-inverse`, `layer-notice`                        | 4.5:1 |
+| `fg-on-media`                                                                                                 | `media-scrim`                                          | 4.5:1 |
+| `fg-on-letter`, `fg-on-letter-muted`                                                                          | `letter-paper`                                         | 4.5:1 |
+| `fg-neutral`, `fg-brand`                                                                                      | `layer-bubble`                                         | 4.5:1 |
+| `stroke-focus`                                                                                                | `layer-bubble`                                         | 3:1   |
+| `fg-subtle`                                                                                                   | `layer-default`, `layer-plain`                         | 4.5:1 |
+| `fg-subtle-large`                                                                                             | `layer-default`, `layer-plain`                         | 3:1   |
+| `fg-neutral`, `fg-muted`, `fg-quiet`                                                                          | `control-fill`                                         | 4.5:1 |
+| `fg-subtle`                                                                                                   | `control-fill`                                         | 4.5:1 |
+| `stroke-focus`, `danger-stroke`                                                                               | `control-fill`                                         | 3:1   |
+| `fg-neutral`, `fg-muted`, `fg-quiet`                                                                          | `control-fill-floating`                                | 4.5:1 |
+| `fg-danger`                                                                                                   | `control-fill-floating`                                | 4.5:1 |
+| `stroke-focus`                                                                                                | `control-fill-floating`                                | 3:1   |
+| `stroke-focus`                                                                                                | 네 층                                                  | 3:1   |
+| `brand-stroke`                                                                                                | `unread-weak`                                          | 3:1   |
+| `stroke-neutral`, `brand-stroke`                                                                              | `layer-default`, `layer-basement`                      | 3:1   |
+| `fg-<상태>`                                                                                                   | 네 층, 자기 `<상태>-weak`                              | 4.5:1 |
+| `fg-neutral`                                                                                                  | 세 `<상태>-weak`                                       | 4.5:1 |
+| `fg-on-danger`                                                                                                | `danger-solid`                                         | 4.5:1 |
+| `<상태>-stroke`                                                                                               | `layer-default`, `layer-basement`                      | 3:1   |
 
 - `stroke-subtle`은 장식 구분선이라 기준이 없습니다. 선으로 그리는 control의 경계에는 `stroke-neutral`을 씁니다. 흰 바탕(`layer-plain`) 위의
   입력 칸은 선 대신 `control-fill` 면으로 그릴 수 있고(Owner 2026-12-29), 주 행동 곁의 단추는 모두 선 없이 그 면입니다(Owner 2026-12-29). 면과 바탕의
@@ -233,7 +238,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   바탕 위에 섭니다. 초점 선은 그 바탕 안쪽에 그립니다. 막대 가운데의 바탕은 탭의 폭을 채웁니다. 화면 아래(`tab-dock`)의 바탕은 70×58px 타원으로, 화면이 넓어져도 그대로이고 한 칸이 그보다 좁은
   화면에서만 칸에 맞추며, 글자를 키우면 이름이 모두 그 위에 서도록 모서리가 덜 둥글어집니다. 유리와 바탕의 몫은 까만 그림과 흰 그림 위에서도 이름이 4.5:1을 넘는 값입니다. 이 값들이나 `layer-shell`, 탭 이름의
   색을 바꾸면 이름의 대비를 다시 잽니다.
-- 그림자는 창 틀·카드·흰 판·떠 있는 안내와 탭, 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-panel`(고른 답은 `picked-panel`)·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
+- 그림자는 창 틀·카드·흰 판·떠 있는 안내와 탭, 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-panel`(판 전체는 `panel-surface`, 고른 답은 `picked-panel`)·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus

@@ -63,7 +63,7 @@ export function LockedRow({ lock, ...parts }: PlainRowParts & { lock: RowLock })
         <span className="flex size-5 shrink-0 items-center justify-center">
           <Lock
             aria-hidden="true"
-            className={`size-4.5 ${open ? 'text-fg-brand' : 'text-fg-subtle-large'}`}
+            className={`size-4.5 ${open ? 'text-fg-brand' : parts.size === 'panel' ? 'text-fg-quiet' : 'text-fg-subtle-large'}`}
           />
           <span className="sr-only">{lockedRowCopy.locked}</span>
         </span>

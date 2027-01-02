@@ -6,6 +6,7 @@ export type ShellTab = (typeof shellTabs)[number];
 // Words of the frame every page after the login stands in (screens/ui/shell).
 export const shellCopy = {
   tabsName: '주요 화면',
+  back: '뒤로 가기',
   tabs: {
     home: '홈',
     find: '찾기',

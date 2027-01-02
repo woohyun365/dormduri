@@ -585,6 +585,43 @@ describe('contrast pairs', () => {
     },
   );
 
+  // A panel goes from one color to another, and what is grey on it has roles of its own.
+  it.each(palettes)(
+    'keeps the words on a panel and on its buttons readable in palette %s',
+    (palette) => {
+      const tokens = loadTokens(tokensDir, { palette });
+      const contrast = (role: string, ground: string) =>
+        contrastRatio(colorOf(tokens, role), colorOf(tokens, ground));
+      const words = [
+        'fg-neutral',
+        'fg-muted',
+        'fg-quiet',
+        'fg-brand',
+        'fg-danger',
+        'fg-subtle-panel',
+        'fg-positive',
+        'fg-caution',
+      ];
+      for (const ground of ['layer-panel-lit', 'layer-panel', 'control-fill-panel']) {
+        for (const role of words) {
+          expect(contrast(role, ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(contrast('stroke-focus', ground), ground).toBeGreaterThanOrEqual(3);
+      }
+      // The edge of the one that is picked is told from the page around it.
+      expect(contrast('brand-solid', 'layer-shell')).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it('draws the lines and the buttons on a dark panel lighter than the panel', () => {
+    const tokens = loadTokens(tokensDir, { palette: 'dark' });
+    const light = (role: string) =>
+      contrastRatio(colorOf(tokens, role), colorOf(tokens, 'layer-shell'));
+    for (const role of ['control-fill-panel', 'stroke-panel']) {
+      expect(light(role), role).toBeGreaterThan(light('layer-panel-lit'));
+    }
+  });
+
   it.each(palettes)('keeps every color opaque in palette %s', (palette) => {
     const colors = [...loadTokens(tokensDir, { palette }).values()].filter(
       (token) => token.type === 'color',

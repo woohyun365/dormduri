@@ -62,6 +62,8 @@ const config: StorybookConfig = {
           'Dialogs',
           'ServicePage',
           'MemberShell',
+          'Bears',
+          'Panels',
           'Connection',
           'Legal document',
         ],
@@ -113,6 +115,8 @@ const config: StorybookConfig = {
           'Components',
           ['Account Frame', 'Account Menu'],
         ],
+        'Profile',
+        ['Page', 'Components'],
         'Settings',
         [
           'Page',
