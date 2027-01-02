@@ -186,11 +186,11 @@ export const LastTermDark: Story = {
   name: '지난 답이 있음 · 모아 보기 · dark',
   args: { ...LastTerm.args, palette: 'dark' },
 };
+// Opened at the question and not by a press, as a question reached by one slides in and is measured on its way.
 export const LastTermEditing: Story = {
-  ...LastTerm,
   name: '지난 답이 있음 · 하나 고치기',
+  args: { draft: { ...LastTerm.args!.draft!, place: 'cleanLevel', returnTo: 'review' } },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /^방 청소.*정리해요$/ }));
     await expect(canvas.getByRole('button', { name: registrationCopy.next })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: reviewCopy.confirm })).toBeNull();
   },
@@ -241,8 +241,8 @@ export const RegisterNetwork: Story = {
 };
 export const RegisterDormitoryGone: Story = {
   name: '만들지 못함 · 기숙사가 없어짐',
-  args: { ...Preview.args, onRegister: async () => 'dormitoryGone' },
-  play: register,
+  // The one picked has left the list. Opened there for the same reason as one answer put right.
+  args: { ...Preview.args, dormitories: dormitories.slice(1) },
 };
 
 export const RegisterDormitoryGoneDark: Story = {
