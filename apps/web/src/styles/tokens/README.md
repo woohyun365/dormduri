@@ -114,38 +114,38 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 대비 짝은 `__tests__/build-tokens.test.ts`가 두 문맥 모두에서 token 값으로 WCAG 2.2 공식에 따라 판정합니다(1.4.3 글자 4.5:1, 24px부터 3:1,
 1.4.11 UI 요소 3:1). `Foundations/Samples/Palettes`가 같은 짝의 계산값을 보입니다.
 
-| 앞                                                                               | 뒤                                                     | 기준  |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------ | ----- |
-| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                 | 네 층                                                  | 4.5:1 |
-| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                 | `layer-shell`                                          | 4.5:1 |
-| `fg-danger`                                                                      | `layer-shell`                                          | 4.5:1 |
-| `stroke-focus`                                                                   | `layer-shell`                                          | 3:1   |
-| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-danger`, `fg-subtle-panel` | `layer-panel-lit`, `layer-panel`, `control-fill-panel` | 4.5:1 |
-| `stroke-focus`                                                                   | `layer-panel-lit`, `layer-panel`, `control-fill-panel` | 3:1   |
-| `fg-on-brand`                                                                    | `brand-solid`                                          | 4.5:1 |
-| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                 | `brand-weak`, `unread-weak`                            | 4.5:1 |
-| `fg-on-mark-positive`                                                            | `mark-positive`                                        | 4.5:1 |
-| `fg-on-annotation`                                                               | `annotation-marker`                                    | 4.5:1 |
-| `fg-on-inverse`, `fg-on-inverse-muted`                                           | `layer-inverse`, `layer-notice`                        | 4.5:1 |
-| `fg-on-media`                                                                    | `media-scrim`                                          | 4.5:1 |
-| `fg-on-letter`, `fg-on-letter-muted`                                             | `letter-paper`                                         | 4.5:1 |
-| `fg-neutral`, `fg-brand`                                                         | `layer-bubble`                                         | 4.5:1 |
-| `stroke-focus`                                                                   | `layer-bubble`                                         | 3:1   |
-| `fg-subtle`                                                                      | `layer-default`, `layer-plain`                         | 4.5:1 |
-| `fg-subtle-large`                                                                | `layer-default`, `layer-plain`                         | 3:1   |
-| `fg-neutral`, `fg-muted`, `fg-quiet`                                             | `control-fill`                                         | 4.5:1 |
-| `fg-subtle`                                                                      | `control-fill`                                         | 4.5:1 |
-| `stroke-focus`, `danger-stroke`                                                  | `control-fill`                                         | 3:1   |
-| `fg-neutral`, `fg-muted`, `fg-quiet`                                             | `control-fill-floating`                                | 4.5:1 |
-| `fg-danger`                                                                      | `control-fill-floating`                                | 4.5:1 |
-| `stroke-focus`                                                                   | `control-fill-floating`                                | 3:1   |
-| `stroke-focus`                                                                   | 네 층                                                  | 3:1   |
-| `brand-stroke`                                                                   | `unread-weak`                                          | 3:1   |
-| `stroke-neutral`, `brand-stroke`                                                 | `layer-default`, `layer-basement`                      | 3:1   |
-| `fg-<상태>`                                                                      | 네 층, 자기 `<상태>-weak`                              | 4.5:1 |
-| `fg-neutral`                                                                     | 세 `<상태>-weak`                                       | 4.5:1 |
-| `fg-on-danger`                                                                   | `danger-solid`                                         | 4.5:1 |
-| `<상태>-stroke`                                                                  | `layer-default`, `layer-basement`                      | 3:1   |
+| 앞                                                                                                            | 뒤                                                     | 기준  |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----- |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                                              | 네 층                                                  | 4.5:1 |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                                              | `layer-shell`                                          | 4.5:1 |
+| `fg-danger`                                                                                                   | `layer-shell`                                          | 4.5:1 |
+| `stroke-focus`, `brand-solid`(고른 판의 가장자리)                                                             | `layer-shell`                                          | 3:1   |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-danger`, `fg-subtle-panel`, `fg-positive`, `fg-caution` | `layer-panel-lit`, `layer-panel`, `control-fill-panel` | 4.5:1 |
+| `stroke-focus`                                                                                                | `layer-panel-lit`, `layer-panel`, `control-fill-panel` | 3:1   |
+| `fg-on-brand`                                                                                                 | `brand-solid`                                          | 4.5:1 |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`                                                              | `brand-weak`, `unread-weak`                            | 4.5:1 |
+| `fg-on-mark-positive`                                                                                         | `mark-positive`                                        | 4.5:1 |
+| `fg-on-annotation`                                                                                            | `annotation-marker`                                    | 4.5:1 |
+| `fg-on-inverse`, `fg-on-inverse-muted`                                                                        | `layer-inverse`, `layer-notice`                        | 4.5:1 |
+| `fg-on-media`                                                                                                 | `media-scrim`                                          | 4.5:1 |
+| `fg-on-letter`, `fg-on-letter-muted`                                                                          | `letter-paper`                                         | 4.5:1 |
+| `fg-neutral`, `fg-brand`                                                                                      | `layer-bubble`                                         | 4.5:1 |
+| `stroke-focus`                                                                                                | `layer-bubble`                                         | 3:1   |
+| `fg-subtle`                                                                                                   | `layer-default`, `layer-plain`                         | 4.5:1 |
+| `fg-subtle-large`                                                                                             | `layer-default`, `layer-plain`                         | 3:1   |
+| `fg-neutral`, `fg-muted`, `fg-quiet`                                                                          | `control-fill`                                         | 4.5:1 |
+| `fg-subtle`                                                                                                   | `control-fill`                                         | 4.5:1 |
+| `stroke-focus`, `danger-stroke`                                                                               | `control-fill`                                         | 3:1   |
+| `fg-neutral`, `fg-muted`, `fg-quiet`                                                                          | `control-fill-floating`                                | 4.5:1 |
+| `fg-danger`                                                                                                   | `control-fill-floating`                                | 4.5:1 |
+| `stroke-focus`                                                                                                | `control-fill-floating`                                | 3:1   |
+| `stroke-focus`                                                                                                | 네 층                                                  | 3:1   |
+| `brand-stroke`                                                                                                | `unread-weak`                                          | 3:1   |
+| `stroke-neutral`, `brand-stroke`                                                                              | `layer-default`, `layer-basement`                      | 3:1   |
+| `fg-<상태>`                                                                                                   | 네 층, 자기 `<상태>-weak`                              | 4.5:1 |
+| `fg-neutral`                                                                                                  | 세 `<상태>-weak`                                       | 4.5:1 |
+| `fg-on-danger`                                                                                                | `danger-solid`                                         | 4.5:1 |
+| `<상태>-stroke`                                                                                               | `layer-default`, `layer-basement`                      | 3:1   |
 
 - `stroke-subtle`은 장식 구분선이라 기준이 없습니다. 선으로 그리는 control의 경계에는 `stroke-neutral`을 씁니다. 흰 바탕(`layer-plain`) 위의
   입력 칸은 선 대신 `control-fill` 면으로 그릴 수 있고(Owner 2026-12-29), 주 행동 곁의 단추는 모두 선 없이 그 면입니다(Owner 2026-12-29). 면과 바탕의

@@ -116,7 +116,7 @@ const config: StorybookConfig = {
           ['Account Frame', 'Account Menu'],
         ],
         'Profile',
-        ['Page', 'Component'],
+        ['Page', 'Components'],
         'Settings',
         [
           'Page',

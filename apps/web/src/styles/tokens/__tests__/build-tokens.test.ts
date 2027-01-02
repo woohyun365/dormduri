@@ -599,6 +599,8 @@ describe('contrast pairs', () => {
         'fg-brand',
         'fg-danger',
         'fg-subtle-panel',
+        'fg-positive',
+        'fg-caution',
       ];
       for (const ground of ['layer-panel-lit', 'layer-panel', 'control-fill-panel']) {
         for (const role of words) {
@@ -606,6 +608,8 @@ describe('contrast pairs', () => {
         }
         expect(contrast('stroke-focus', ground), ground).toBeGreaterThanOrEqual(3);
       }
+      // The edge of the one that is picked is told from the page around it.
+      expect(contrast('brand-solid', 'layer-shell')).toBeGreaterThanOrEqual(3);
     },
   );
 

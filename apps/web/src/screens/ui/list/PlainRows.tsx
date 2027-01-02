@@ -99,7 +99,7 @@ export function Parts({
   valueTone = 'strong',
   size = 'plain',
 }: Omit<PlainRowParts, 'dense'>) {
-  // On a panel a long value gives way first, so the name keeps its line.
+  // On a panel a long value gives way first, so the name keeps its line up to 3/5 of the row.
   const inPanel = size === 'panel';
   return (
     <>

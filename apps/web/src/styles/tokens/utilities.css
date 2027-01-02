@@ -732,10 +732,11 @@
   }
 }
 
-/* What stands in it: the title in the middle of the bar, whose two ends are alike, or beside the way back. */
+/* What stands in it: the title in the middle of the bar, whose two ends are alike where there is room, or beside the way
+   back. What is at the end keeps its width, and a title too long for the rest takes another line. */
 @utility inside-bar-line {
   display: grid;
-  grid-template-columns: minmax(--spacing(11), 1fr) minmax(0, auto) minmax(--spacing(11), 1fr);
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
 }
 
 @utility inside-bar-from-start {

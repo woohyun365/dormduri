@@ -153,6 +153,34 @@ test('the title of an inside page stays on one line on the smallest phone with l
   expect(lines).toBe(1);
 });
 
+for (const [width, text] of [
+  [390, '100%'],
+  [320, '100%'],
+  [320, '200%'],
+] as const) {
+  test(`what an inside page does stands clear of its title at ${width}px with the text at ${text}`, async ({
+    page,
+  }) => {
+    if (text === '200%') await enlarge(page);
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto(`/iframe.html?id=${SHELL}--inside-with-end&viewMode=story`);
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toBeVisible();
+    const words = await title.evaluate((heading) => {
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      const { left, right } = range.getBoundingClientRect();
+      return { left, right };
+    });
+    const back = (await page.getByRole('link', { name: '뒤로 가기' }).boundingBox())!;
+    const end = (await page.getByRole('button', { name: '저장' }).boundingBox())!;
+    expect(words.left).toBeGreaterThanOrEqual(back.x + back.width);
+    expect(words.right).toBeLessThanOrEqual(end.x);
+    expect(end.x + end.width).toBeLessThanOrEqual(width);
+    if (width === 390) expect(Math.abs(words.left + words.right - width)).toBeLessThanOrEqual(2);
+  });
+}
+
 test('the logo stands where the bar of the other pages has it', async ({ page }) => {
   for (const width of [390, 768, 1280, 1920]) {
     const places: number[] = [];

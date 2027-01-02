@@ -179,11 +179,19 @@ const contrastPairs: Array<[string, string, number]> = [
     (fg): [string, string, number] => [fg, 'layer-shell', 4.5],
   ),
   ['stroke-focus', 'layer-shell', 3],
+  ['brand-solid', 'layer-shell', 3],
   ...['layer-panel-lit', 'layer-panel', 'control-fill-panel'].flatMap(
     (ground): Array<[string, string, number]> => [
-      ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand', 'fg-danger', 'fg-subtle-panel'].map(
-        (fg): [string, string, number] => [fg, ground, 4.5],
-      ),
+      ...[
+        'fg-neutral',
+        'fg-muted',
+        'fg-quiet',
+        'fg-brand',
+        'fg-danger',
+        'fg-subtle-panel',
+        'fg-positive',
+        'fg-caution',
+      ].map((fg): [string, string, number] => [fg, ground, 4.5]),
       ['stroke-focus', ground, 3],
     ],
   ),

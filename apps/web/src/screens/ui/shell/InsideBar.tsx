@@ -37,7 +37,7 @@ export function InsideBar({
         >
           {title}
         </h1>
-        <div className="flex justify-end">{end}</div>
+        <div className="flex min-w-target-primary justify-end whitespace-nowrap">{end}</div>
       </div>
     </div>
   );

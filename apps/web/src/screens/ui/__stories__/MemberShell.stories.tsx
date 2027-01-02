@@ -100,6 +100,26 @@ export const InsideWithBar: Story = {
     children: <p>휴대전화에서는 뒤로 가는 길과 제목이 막대 자리에 섭니다.</p>,
   },
 };
+export const InsideWithEnd: Story = {
+  name: '안쪽 화면의 막대 · 끝의 할 일',
+  args: {
+    ...InsideWithBar.args,
+    bar: (
+      <InsideBar
+        back={'/#profile' as Route}
+        title="차단하거나 숨긴 사람"
+        end={
+          <button
+            type="button"
+            className="inline-flex min-h-target-primary items-center rounded-action bg-brand-solid px-4 text-body-sm font-bold text-fg-on-brand focus-visible:focus-ring"
+          >
+            저장
+          </button>
+        }
+      />
+    ),
+  },
+};
 export const InsideWithFace: Story = {
   name: '안쪽 화면의 막대 · 얼굴과 단추',
   args: {
