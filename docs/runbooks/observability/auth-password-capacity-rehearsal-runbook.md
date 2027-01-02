@@ -106,7 +106,7 @@ pnpm infra:compose -- observability-rehearsal down
 
 ## 선택적 외부 재검증으로 넘길 정보
 
-별도 AWS/managed PostgreSQL reference 환경은 현재 최초 배포 gate에 포함하지 않는다. 운영 지표 악화나 인프라 변경으로 외부 재검증이 필요해질 때만 이 runbook과 `docs/architecture/platform/production-runtime-topology.md`, `infra/release/runbooks/components/infrastructure-target/readiness.md`를 입력으로 새 계획을 작성한다. 후속 계획은 특정 cloud vendor를 전제하지 않고 다음을 새로 결정해야 한다.
+별도 AWS/managed PostgreSQL reference 환경은 현재 최초 배포 gate에 포함하지 않는다. 2027-01-02에 한 번 쟀고 결과는 [인증 부하 시험 evidence](../../evidence/infra/load-test-auth-evidence.md), 환경과 도구는 [부하 시험 구성 요소](../../../infra/load-test/README.md)가 소유한다. 운영 지표 악화나 인프라 변경으로 외부 재검증이 필요해질 때만 이 runbook과 `docs/architecture/platform/production-runtime-topology.md`, `infra/release/runbooks/components/infrastructure-target/readiness.md`를 입력으로 새 계획을 작성한다. 후속 계획은 특정 cloud vendor를 전제하지 않고 다음을 새로 결정해야 한다.
 
 - 실제 app host의 CPU/memory 및 CPU credit 또는 throttling 특성
 - managed PostgreSQL 연결 방식과 fixture 격리·정리 전략
@@ -115,4 +115,4 @@ pnpm infra:compose -- observability-rehearsal down
 - host CPU/memory, API RSS/event-loop lag, DB CPU/connection/lock/IOPS 수집 방법
 - local constrained 결과와 외부 결과를 비교하는 GO/NO-GO 기준
 
-현재 저장소는 외부 DB adapter나 cloud resource 생성을 구현하지 않는다. 이 미구현 상태는 승인된 H1~H7/H9 local baseline의 blocker가 아니다.
+이 runbook의 명령은 외부 DB adapter나 cloud resource 생성을 포함하지 않는다. 이 상태는 승인된 H1~H7/H9 local baseline의 blocker가 아니다.
