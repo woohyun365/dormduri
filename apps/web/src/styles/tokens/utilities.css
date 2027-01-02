@@ -654,8 +654,11 @@
     bottom: 0;
     z-index: 40;
 
+    /* A tab is in sight, though it stands in the page's scroll-padding: what the focus brings into sight is as tall, and
+       higher up. */
     & a {
-      scroll-margin-block: calc(--spacing(-40) - env(safe-area-inset-bottom));
+      --up: calc(--spacing(28) + env(safe-area-inset-bottom));
+      scroll-margin-block: var(--up) calc(-1 * var(--up));
     }
 
     /* The page fades into its ground toward the foot of the screen (Owner 2027-01-02): no line of it runs sharp around the
