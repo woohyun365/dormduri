@@ -19,9 +19,9 @@ fail-open 불변 조건을 소유한다. 구체적인 도구 선택과 데이터
 
 ## 수집 목적 제한
 
-- 운영 관측은 장애 감지, 원인 분석, 성능 회귀와 release 안정성 판단에만 사용한다.
-- Auth Journey, Main 기능 funnel, 사용자 행동 분석과 매칭 성공률 같은 제품 분석은 별도 목적·보존·privacy 결정 없이는 운영 로그나 RUM으로 수집하지 않는다. Auth 여정은 `OO-R2`의 익명 집계로만 세고, 제품 분석은 `OO-R6`이 정한 합계로만 센다.
-- 제품 상태, 제재, 신고, 문의와 법적 감사 기록은 제품 DB가 소유하며 Loki나 metric을 source of truth로 사용하지 않는다.
+- **OO-R7** 운영 관측은 장애 감지, 원인 분석, 성능 회귀와 release 안정성 판단에만 사용한다.
+- **OO-R8** Auth Journey, Main 기능 funnel, 사용자 행동 분석과 매칭 성공률 같은 제품 분석은 별도 목적·보존·privacy 결정 없이는 운영 로그나 RUM으로 수집하지 않는다. Auth 여정은 `OO-R2`의 익명 집계로만 세고, 제품 분석은 `OO-R6`이 정한 합계로만 센다.
+- **OO-R9** 제품 상태, 제재, 신고, 문의와 법적 감사 기록은 제품 DB가 소유하며 Loki나 metric을 source of truth로 사용하지 않는다.
 
 **OO-R2** 가입·로그인·비밀번호 변경 여정은 단계별 익명 집계 counter로만 센다. 목적은 어느 단계에서 멈추거나 실패하는지 찾아 Auth 화면과
 처리 흐름을 고치는 것이다. Counter label은 흐름·단계·결과 종류만 두고 Auth 운영 지표와 다른 metric 이름을 쓰며, 계정을 아는 단계는
@@ -47,23 +47,23 @@ Grafana로 본다. 집계 실패는 제품 요청을 바꾸지 않는다.
 
 ## 허용 로그
 
-- requestId/correlationId
-- trace 번호(요청의 Sentry trace에 붙은 임의 값. 같은 요청의 log와 오류를 잇는 데만 쓰고 metric label로 쓰지 않는다. Sentry가 꺼져 있으면 남기지 않는다)
-- route template, method, status class와 duration
-- bounded domain, operation과 outcome
-- 승인된 비가역 actor/session 식별자
-- bounded error code, error name과 retry reason
-- queue/outbox lag, cleanup saturation과 resource 상태 같은 운영 수치
+- **OO-R10** requestId/correlationId
+- **OO-R11** trace 번호(요청의 Sentry trace에 붙은 임의 값. 같은 요청의 log와 오류를 잇는 데만 쓰고 metric label로 쓰지 않는다. Sentry가 꺼져 있으면 남기지 않는다)
+- **OO-R12** route template, method, status class와 duration
+- **OO-R13** bounded domain, operation과 outcome
+- **OO-R14** 승인된 비가역 actor/session 식별자
+- **OO-R15** bounded error code, error name과 retry reason
+- **OO-R16** queue/outbox lag, cleanup saturation과 resource 상태 같은 운영 수치
 
 ## 금지 로그와 metric label
 
-- raw email, password와 verification code
-- JWT/access/renewal token, cookie와 Authorization header
-- raw request/response body
-- chat, support와 report 상세 본문
-- retained original body, vault/encrypted payload와 internal audit payload
-- raw userId, sessionId, threadId, messageId와 IP
-- user/email/request/token/IP처럼 cardinality와 개인정보 위험이 큰 metric label
+- **OO-R17** raw email, password와 verification code
+- **OO-R18** JWT/access/renewal token, cookie와 Authorization header
+- **OO-R19** raw request/response body
+- **OO-R20** chat, support와 report 상세 본문
+- **OO-R21** retained original body, vault/encrypted payload와 internal audit payload
+- **OO-R22** raw userId, sessionId, threadId, messageId와 IP
+- **OO-R23** user/email/request/token/IP처럼 cardinality와 개인정보 위험이 큰 metric label
 
 ## 접속 log
 
@@ -77,14 +77,14 @@ Grafana로 본다. 집계 실패는 제품 요청을 바꾸지 않는다.
 ## Browser와 Web 관측 정책
 
 - **OO-R3** Browser는 runtime error, sampled Web Vitals와 표본 운영 span만 운영 관측 범위로 수집한다. 표본 운영 span은 page load·navigation·fetch 요청 span과 가입·로그인·비밀번호 변경의 FE 동작 span이고 이름·결과 종류·시간만 담는다. 여정 단계와 실시간 연결 실패는 이 범위와 따로 익명 집계 counter로만 센다(OO-R2·OO-R5).
-- Browser event와 span은 allowlist된 error/performance field만 허용한다. Span 이름은 route group이나 정해 둔 bounded 이름이고 raw pathname, query, hash와 경로 매개변수를 span 이름·attribute에 넣지 않는다.
-- Session Replay, heatmap, DOM autocapture, user identity 수집, Sentry Logs, User Feedback, 생성형 AI 기능과 release health(session 추적)는 사용하지 않는다.
-- Browser SDK는 쿠키와 브라우저 저장소를 쓰지 않는다. 이전 trace 연결은 memory에만 두고 전송 실패분을 브라우저에 저장하는 offline 전송은 쓰지 않는다.
-- Runtime error에서 raw message, form value, source context와 local variable을 제거한다.
-- Symbolication에 필요한 stack file, function, line과 column만 허용한다.
-- BFF는 bounded operation, outcome, status class와 duration을 structured stdout log로 남긴다.
-- BFF route handler 안 cookie·세션 처리와 API 호출 단계는 Sentry 표본 span으로 보내고 `OO-R4`를 따른다.
-- Browser provider 또는 관측 collector 장애는 사용자 화면, navigation과 mutation을 차단하지 않는다.
+- **OO-R24** Browser event와 span은 allowlist된 error/performance field만 허용한다. Span 이름은 route group이나 정해 둔 bounded 이름이고 raw pathname, query, hash와 경로 매개변수를 span 이름·attribute에 넣지 않는다.
+- **OO-R25** Session Replay, heatmap, DOM autocapture, user identity 수집, Sentry Logs, User Feedback, 생성형 AI 기능과 release health(session 추적)는 사용하지 않는다.
+- **OO-R26** Browser SDK는 쿠키와 브라우저 저장소를 쓰지 않는다. 이전 trace 연결은 memory에만 두고 전송 실패분을 브라우저에 저장하는 offline 전송은 쓰지 않는다.
+- **OO-R27** Runtime error에서 raw message, form value, source context와 local variable을 제거한다.
+- **OO-R28** Symbolication에 필요한 stack file, function, line과 column만 허용한다.
+- **OO-R29** BFF는 bounded operation, outcome, status class와 duration을 structured stdout log로 남긴다.
+- **OO-R30** BFF route handler 안 cookie·세션 처리와 API 호출 단계는 Sentry 표본 span으로 보내고 `OO-R4`를 따른다.
+- **OO-R31** Browser provider 또는 관측 collector 장애는 사용자 화면, navigation과 mutation을 차단하지 않는다.
 
 ## 서버 오류와 trace
 
@@ -94,37 +94,37 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 
 ## Metric과 접근 정책
 
-- Metrics는 pull model을 기준으로 하고 endpoint는 internal route로 유지한다.
-- `/internal/metrics`는 bearer token, ingress allowlist와 bounded label 정책을 함께 만족해야 한다.
-- Prometheus, Grafana, Loki, Alertmanager와 collector 관리 port는 public internet에 직접 노출하지 않는다.
-- Grafana operator 접근은 인증과 private ingress를 사용한다.
-- 관측 도구의 접근 권한을 BackOffice 제품 권한과 동일하게 취급하지 않는다.
+- **OO-R32** Metrics는 pull model을 기준으로 하고 endpoint는 internal route로 유지한다.
+- **OO-R33** `/internal/metrics`는 bearer token, ingress allowlist와 bounded label 정책을 함께 만족해야 한다.
+- **OO-R34** Prometheus, Grafana, Loki, Alertmanager와 collector 관리 port는 public internet에 직접 노출하지 않는다.
+- **OO-R35** Grafana operator 접근은 인증과 private ingress를 사용한다.
+- **OO-R36** 관측 도구의 접근 권한을 BackOffice 제품 권한과 동일하게 취급하지 않는다.
 
 ## 보존 정책
 
-- Application operational log의 기본 보존 목표는 30일이다.
-- Browser와 서버의 오류 event와 표본 span은 Sentry EU 지역(Frankfurt)에 받은 뒤 30일 보존하고, 접속 IP와 Sentry가 접속 IP로 계산하는 지역 정보를 저장하지 않는다([data-retention.md DR-R9](./data-retention.md)). IP 저장은 Sentry 조직 설정으로 끄고 지역 정보는 조직 가림 규칙으로 지우며, 저장된 시험 event로 확인한다([API Sentry readiness](../../infra/release/runbooks/components/api-sentry/readiness.md#확인-항목)).
-- Security, audit와 retention access log는 각 owning domain의 공식 보존 정책을 따른다.
-- Release·stress evidence는 해당 release cycle 동안 재검증 가능한 형태로 보존한다.
-- Raw stress credential, token과 사용자 payload는 report에 저장하지 않는다.
-- 실제 volume, disk budget, backup 또는 허용 손실은 target release evidence가 소유한다.
+- **OO-R37** Application operational log의 기본 보존 목표는 30일이다.
+- **OO-R38** Browser와 서버의 오류 event와 표본 span은 Sentry EU 지역(Frankfurt)에 받은 뒤 30일 보존하고, 접속 IP와 Sentry가 접속 IP로 계산하는 지역 정보를 저장하지 않는다([data-retention.md DR-R9](./data-retention.md)). IP 저장은 Sentry 조직 설정으로 끄고 지역 정보는 조직 가림 규칙으로 지우며, 저장된 시험 event로 확인한다([API Sentry readiness](../../infra/release/runbooks/components/api-sentry/readiness.md#확인-항목)).
+- **OO-R39** Security, audit와 retention access log는 각 owning domain의 공식 보존 정책을 따른다.
+- **OO-R40** Release·stress evidence는 해당 release cycle 동안 재검증 가능한 형태로 보존한다.
+- **OO-R41** Raw stress credential, token과 사용자 payload는 report에 저장하지 않는다.
+- **OO-R42** 실제 volume, disk budget, backup 또는 허용 손실은 target release evidence가 소유한다.
 
 ## Fail-open과 장애 격리
 
-- 로그, metric, dashboard 또는 browser provider 장애가 제품 요청을 실패시키면 안 된다.
-- 관측 실패 자체는 bounded operational event와 health signal로 남기되 제품 응답에 내부 상세를 노출하지 않는다.
-- Collector는 수집 대상 service allowlist와 최소 권한을 사용한다.
-- Docker socket 사용은 읽기 전용 표기만으로 안전하다고 간주하지 않고 single-tenant host, private port, immutable image와 migration trigger를 함께 요구한다.
-- 관측 component의 resource 고갈이 Web/API container의 memory와 latency를 침범하면 release blocker로 승격한다.
+- **OO-R43** 로그, metric, dashboard 또는 browser provider 장애가 제품 요청을 실패시키면 안 된다.
+- **OO-R44** 관측 실패 자체는 bounded operational event와 health signal로 남기되 제품 응답에 내부 상세를 노출하지 않는다.
+- **OO-R45** Collector는 수집 대상 service allowlist와 최소 권한을 사용한다.
+- **OO-R46** Docker socket 사용은 읽기 전용 표기만으로 안전하다고 간주하지 않고 single-tenant host, private port, immutable image와 migration trigger를 함께 요구한다.
+- **OO-R47** 관측 component의 resource 고갈이 Web/API container의 memory와 latency를 침범하면 release blocker로 승격한다.
 
 ## Stress와 release evidence 안전 경계
 
-- Stress test의 기본 허용 target은 local과 staging이다.
-- Production stress는 명시적 운영 승인과 explicit environment guard가 있을 때만 가능하다.
-- Production DB에 개발·test seed와 fixture를 넣거나 reset하는 일, destructive cleanup은 금지한다. 운영 reference data(캠퍼스·생활관·
+- **OO-R48** Stress test의 기본 허용 target은 local과 staging이다.
+- **OO-R49** Production stress는 명시적 운영 승인과 explicit environment guard가 있을 때만 가능하다.
+- **OO-R50** Production DB에 개발·test seed와 fixture를 넣거나 reset하는 일, destructive cleanup은 금지한다. 운영 reference data(캠퍼스·생활관·
   단과대·moderation term)는 API 배포의 migrate image `reference` 단계만 적용한다([DB operator scripts](../../infra/database/README.md#reference-data)).
-- Threshold 실패는 release evidence에서 숨기지 않으며 blocker 또는 owner가 지정된 follow-up으로 분류한다.
-- Dashboard, alert, retention과 target별 검증 목록은 release readiness에서 관리하고 이 정책에 고정하지 않는다.
+- **OO-R51** Threshold 실패는 release evidence에서 숨기지 않으며 blocker 또는 owner가 지정된 follow-up으로 분류한다.
+- **OO-R52** Dashboard, alert, retention과 target별 검증 목록은 release readiness에서 관리하고 이 정책에 고정하지 않는다.
 
 ## 변경 이력
 
@@ -143,3 +143,4 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 | 2026-12-21 | `OO-R3` browser 수집 범위에 여정 단계와 실시간 연결 실패는 따로 익명 집계 counter로만 센다고 적었다(Owner 확인).                                       | #1370                     |
 | 2026-12-31 | 제품 분석의 합계 `OO-R6`을 정하고 수집 목적 제한에 적었다(Owner 확인).                                                                                 | #1639                     |
 | 2026-12-31 | 허용 로그에 요청의 trace 번호를 더했다. 같은 요청의 log와 오류를 잇는 데만 쓴다(Owner 확인).                                                           | #1643                     |
+| 2027-01-02 | 번호가 없던 규칙에 `OO-R7`~`OO-R52`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                           | #1711                     |

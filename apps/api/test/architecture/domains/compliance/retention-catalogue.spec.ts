@@ -191,7 +191,12 @@ function parsePolicy(text: string): PolicyTable {
   return { rows, ruleIds };
 }
 
-// 4. Policy rows both ways: every cited row exists, every summary row and rule id is cited, and personal data cites one.
+// Every rule of the policy has an id, and most of them describe how records are split or handled. These say how long
+// something stays and are not rows of the summary table, so the reverse check names them. Add a new one here.
+const RETENTION_RULES_OUTSIDE_SUMMARY = ['DR-R7', 'DR-R14', 'DR-R24'] as const;
+
+// 4. Policy rows both ways: every cited row exists, every summary row and every retention rule outside the summary is
+// cited, and personal data cites one.
 function findPolicyRowViolations(
   policy: PolicyTable,
   catalogue: Catalogue,
@@ -223,7 +228,7 @@ function findPolicyRowViolations(
       violations.push(`data-retention.md ${row.id}: summary row not in the catalogue`);
     }
   }
-  for (const ruleId of policy.ruleIds) {
+  for (const ruleId of RETENTION_RULES_OUTSIDE_SUMMARY) {
     if (!cited.has(ruleId))
       violations.push(`data-retention.md ${ruleId}: rule not in the catalogue`);
   }
