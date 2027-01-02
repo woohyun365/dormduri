@@ -18,7 +18,7 @@
 | [season-lifecycle.md](./season-lifecycle.md)                   | 시즌 운영        | 제품 | SL             | 시즌 기간, 지원 건물, 시즌별 기능 on/off, 시즌 전환 데이터 처리                                          |
 | [season-participation.md](./season-participation.md)           | 시즌 참여        | 제품 | SP             | 시즌 참여자 등록의 의미, `SeasonParticipantProfile` draft/final, registration 완료 조건, capability 용어 |
 | [profile-model.md](./profile-model.md)                         | 프로필 구조      | 제품 | PM             | 표시·학업 identity, 캠퍼스 값·수집·성별, `SeasonParticipantProfile`, profile history, 필드 레벨 노출     |
-| [matching-lifecycle.md](./matching-lifecycle.md)               | 매칭 상태        | 제품 | ML             | 2인(pair) 매칭 호환도, 신청/대화/확정 상태 전이, 북마크, 리스트 표현, group matching 비지원 경계         |
+| [matching-lifecycle.md](./matching-lifecycle.md)               | 매칭 상태        | 제품 | ML             | 2인(pair) 매칭 호환도, 신청/확정 상태 전이, 북마크, 리스트 표현, group matching 비지원 경계              |
 | [matching-algorithm.md](./matching-algorithm.md)               | 매칭 알고리즘    | 제품 | MA             | 호환도 점수 행렬, 정규화 공식, 관점별 점수와 예외 처리                                                   |
 | [chat-lifecycle.md](./chat-lifecycle.md)                       | 채팅 상태        | 제품 | CH             | 1:1 chat thread 생성/쓰기/read-only/archive, block/report/realtime/retention 경계                        |
 | [roommate-searching.md](./roommate-searching.md)               | 룸메이트 찾기 UX | 제품 | RS             | 검색 scope, summary/detail/action capability, manifest/filter/sort/cursor 계약                           |
@@ -122,26 +122,26 @@ PR diff에 적용하며, 기술 layer 영역(FE·BFF·BE) 판정과는 다른 �
 
 ## 문서 변경 이력
 
-| 날짜       | 변경 내용                                                                                                                                                            | 관련 이슈                               |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| 2026-05-20 | #195 2026-05-20 결정에 맞춰 README의 기본 프로필/`LIMITED/FULL` 설명을 `SeasonParticipantProfile`과 capability 용어로 갱신                                           | #195                                    |
-| 2026-05-25 | RRPD retained vault 관련 policy owner mapping을 추가하고, data-retention/legal/profile/matching/chat/incident/service-boundary의 책임 분리를 정리                    | #195                                    |
-| 2026-05-29 | 정책 문서의 날짜 고정/시간 의존 표현을 문서 본문, 날짜, 맥락 기준 표현으로 정리했다                                                                                  | #195                                    |
-| 2026-06-08 | chat-lifecycle.md, support-communication.md, notification-inbox.md를 official policy set에 추가하고 chat/support/notification owner 경계를 정리했다                  | #79 / #196 / #198 / #220                |
-| 2026-06-13 | 운영 관측·로그·부하 테스트 정책 문서를 official policy set에 추가하고 runtime observability/release gate/server spec owner 경계를 정리했다                           | logging-stress-test-infrastructure-plan |
-| 2026-06-17 | Production 배포 준비 정책을 official policy set에 추가하고 BE API/RDS release safety owner 경계를 정리했다.                                                          | production deployment readiness         |
-| 2026-08-11 | 배포·관측 정책에서 topology, provider 가격, resource 값과 rehearsal 절차를 architecture/release owner로 분리했다.                                                    | documentation responsibility            |
-| 2026-08-24 | Dependency vulnerability triage, exception, dismissal과 release blocker 정책을 추가했다.                                                                             | GitHub Security baseline                |
-| 2026-10-17 | `matching-algorithm.md` 색인 행, 규칙 id 접두어 열, 규칙 id·인용 형식과 경로 → 정책 도메인 표(`path-domains.json`)를 추가했다                                        | #634                                    |
-| 2026-10-24 | `사용 순서` 머리 문장에서 Sprint 5를 빼고 목록에 `matching-algorithm.md`·`roommate-searching.md`를 넣어 정책 문서 19개를 모두 담았다                                 | #677                                    |
-| 2026-10-31 | 문서 구성 표에 종류 칸(제품·운영·혼합)을 더하고, 정리 원칙 16에 지금 운영 환경·실제 비용(`docs/deploy/`)과 release target 입력(`infra/runbooks/`)의 소유를 나눴다    | #723                                    |
-| 2026-11-21 | `operator-access.md`(운영자 접근, 접두어 `OA`)를 문서 구성 표·정리 원칙 18·사용 순서에 더했다                                                                        | #949                                    |
-| 2026-11-21 | `operator-access.md` 행과 정리 원칙 18에 권한 부여의 직무 분리·첫 계정·RRPD 열람 승인을 더했다                                                                       | #958                                    |
-| 2026-12-05 | 정리 원칙 16에서 운영 환경·실제 비용의 소유를 `infra/README.md`의 운영 환경과 비용 절로, release target 입력과 실행 결과의 소유를 `infra/release/runbooks/`로 바꿨다 | #1119                                   |
-| 2026-12-06 | `account-authentication.md`를 `account.md`(`AC`)·`authentication.md`(`AU`)로 나누고 캠퍼스·성별·학업 identity 규칙을 `profile-model.md`로 옮겼다(정책 문서 21개)     | #1154                                   |
-| 2027-01-02 | 문의 답변 메일을 없앤 것에 맞춰 정리 원칙 12에서 `이메일 회신 동의`를 뺐다                                                                                           | #1692                                   |
-| 2027-01-02 | 모든 정책 문서의 규칙에 id를 붙인 것에 맞춰 `규칙 id와 인용`을 고쳤다: id를 두는 줄과 두지 않는 줄, 번호를 막는 검사                                                 | #1711                                   |
-| 2027-01-02 | 문서별 소유를 지금과 맞춘다(계정·법적 근거·보유기간·문의의 범위, RRPD 열람 승인의 소유). 빠졌던 두 변경의 이력 행을 더한다(Owner 확인)                               | #1711                                   |
+| 날짜       | 변경 내용                                                                                                                                                                        | 관련 이슈                               |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 2026-05-20 | #195 2026-05-20 결정에 맞춰 README의 기본 프로필/`LIMITED/FULL` 설명을 `SeasonParticipantProfile`과 capability 용어로 갱신                                                       | #195                                    |
+| 2026-05-25 | RRPD retained vault 관련 policy owner mapping을 추가하고, data-retention/legal/profile/matching/chat/incident/service-boundary의 책임 분리를 정리                                | #195                                    |
+| 2026-05-29 | 정책 문서의 날짜 고정/시간 의존 표현을 문서 본문, 날짜, 맥락 기준 표현으로 정리했다                                                                                              | #195                                    |
+| 2026-06-08 | chat-lifecycle.md, support-communication.md, notification-inbox.md를 official policy set에 추가하고 chat/support/notification owner 경계를 정리했다                              | #79 / #196 / #198 / #220                |
+| 2026-06-13 | 운영 관측·로그·부하 테스트 정책 문서를 official policy set에 추가하고 runtime observability/release gate/server spec owner 경계를 정리했다                                       | logging-stress-test-infrastructure-plan |
+| 2026-06-17 | Production 배포 준비 정책을 official policy set에 추가하고 BE API/RDS release safety owner 경계를 정리했다.                                                                      | production deployment readiness         |
+| 2026-08-11 | 배포·관측 정책에서 topology, provider 가격, resource 값과 rehearsal 절차를 architecture/release owner로 분리했다.                                                                | documentation responsibility            |
+| 2026-08-24 | Dependency vulnerability triage, exception, dismissal과 release blocker 정책을 추가했다.                                                                                         | GitHub Security baseline                |
+| 2026-10-17 | `matching-algorithm.md` 색인 행, 규칙 id 접두어 열, 규칙 id·인용 형식과 경로 → 정책 도메인 표(`path-domains.json`)를 추가했다                                                    | #634                                    |
+| 2026-10-24 | `사용 순서` 머리 문장에서 Sprint 5를 빼고 목록에 `matching-algorithm.md`·`roommate-searching.md`를 넣어 정책 문서 19개를 모두 담았다                                             | #677                                    |
+| 2026-10-31 | 문서 구성 표에 종류 칸(제품·운영·혼합)을 더하고, 정리 원칙 16에 지금 운영 환경·실제 비용(`docs/deploy/`)과 release target 입력(`infra/runbooks/`)의 소유를 나눴다                | #723                                    |
+| 2026-11-21 | `operator-access.md`(운영자 접근, 접두어 `OA`)를 문서 구성 표·정리 원칙 18·사용 순서에 더했다                                                                                    | #949                                    |
+| 2026-11-21 | `operator-access.md` 행과 정리 원칙 18에 권한 부여의 직무 분리·첫 계정·RRPD 열람 승인을 더했다                                                                                   | #958                                    |
+| 2026-12-05 | 정리 원칙 16에서 운영 환경·실제 비용의 소유를 `infra/README.md`의 운영 환경과 비용 절로, release target 입력과 실행 결과의 소유를 `infra/release/runbooks/`로 바꿨다             | #1119                                   |
+| 2026-12-06 | `account-authentication.md`를 `account.md`(`AC`)·`authentication.md`(`AU`)로 나누고 캠퍼스·성별·학업 identity 규칙을 `profile-model.md`로 옮겼다(정책 문서 21개)                 | #1154                                   |
+| 2027-01-02 | 문의 답변 메일을 없앤 것에 맞춰 정리 원칙 12에서 `이메일 회신 동의`를 뺐다                                                                                                       | #1692                                   |
+| 2027-01-02 | 모든 정책 문서의 규칙에 id를 붙인 것에 맞춰 `규칙 id와 인용`을 고쳤다: id를 두는 줄과 두지 않는 줄, 번호를 막는 검사                                                             | #1711                                   |
+| 2027-01-02 | 문서별 소유를 지금과 맞춘다(계정·법적 근거·보유기간·문의의 범위, RRPD 열람 승인의 소유). 빠졌던 두 변경의 이력 행을 더한다. 다른 문서가 고친 사실을 같은 말로 맞춘다(Owner 확인) | #1711                                   |
 
 ## 사용 순서
 

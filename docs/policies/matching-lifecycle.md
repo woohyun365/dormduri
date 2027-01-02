@@ -60,7 +60,7 @@
 
 ### 점수 노출 capability 처리 (2레이어)
 
-**ML-R20** **1차: UI/도메인 capability 게이팅** — 조건/프로필 완성도에 따라 `scoreVisible`을 분기한다.
+**ML-R20** **1차: UI/도메인 capability 게이팅** — 시즌 상태, 같은 기숙사인지, 매칭 여부, 프로필 완성도에 따라 `scoreVisible`을 분기한다.
 
 | capability                        | 조건                                                                                                                                                                          | 표시                               | 설명                         |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------- |
@@ -183,7 +183,7 @@
 
 ### 터미널 상태별 재교류 규칙
 
-> **ML-R72** 재교류 규칙은 **캠퍼스 시즌 단위**로 적용된다. 같은 방향(A→B) request는 `seasonEndDate` 전까지 누적 생성 5회, terminal 진입 후 cooldown 2일을 따른다. A→B와 B→A는 서로 독립된 direction으로 계산한다.
+> **ML-R72** 재교류 규칙은 **캠퍼스 시즌 단위**로 적용된다. 같은 방향(A→B) request는 `seasonEndDate` 전까지 누적 생성 5회, `ML-R88`이 정한 종료 뒤의 cooldown 2일을 따른다. A→B와 B→A는 서로 독립된 direction으로 계산한다.
 
 | 터미널 상태                         | 출발      | 같은 방향 재신청                    | 역방향 신청 |
 | ----------------------------------- | --------- | ----------------------------------- | ----------- |
@@ -422,15 +422,15 @@ overview는 지난 시즌 history를 포함하지 않으며 history는 별도 ow
 이번 시즌의 매칭과 끝난 request는 `activity`로 함께 제공한다. group projection은
 pair-only 제품 계약에 존재하지 않는다.
 
-| 항목                              | 계약                                                                                                                                                                                          |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **ML-R184** 시간 기준             | API가 기록한 `serverNow`를 응답한다. FE는 countdown 표시에는 사용할 수 있지만 action 허용을 재판정하지 않는다.                                                                                |
-| **ML-R185** season                | `id`, canonical four-season `state`, viewer 기숙사의 `roomSelectionDate`, `seasonEndDate`를 함께 제공한다.                                                                                    |
-| **ML-R186** capability            | current matching surface를 읽을 수 있는지와 public reason만 제공한다. 내부 moderation/audit 사유는 노출하지 않는다.                                                                           |
-| **ML-R187** request rows          | sent/received를 분리하고 각 row의 `actions.accept`/`actions.reject`/`actions.cancel`마다 `allowed`와 public `reason`을 따로 제공한다.                                                         |
-| **ML-R188** active relation       | current `ACTIVE` result와 unmatch progress만 제공한다. `SEASON_POST_MATCH`에서는 result를 유지하되 request/unmatch action은 닫힌다.                                                           |
-| **ML-R189** ordering / pagination | current-season request는 `createdAt DESC, id DESC`의 안정 순서로 전부 반환한다. pending 동시 상한이 작고 terminal row도 current state 설명에 필요하므로 이 read에는 pagination을 두지 않는다. |
-| **ML-R190** consistency           | due pending request 정리, request row, active relation은 한 serializable read snapshot에서 읽는다. mutation 직후 FE는 optimistic merge 대신 overview를 다시 읽는다.                           |
+| 항목                              | 계약                                                                                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ML-R184** 시간 기준             | API가 기록한 `serverNow`를 응답한다. FE는 countdown 표시에는 사용할 수 있지만 action 허용을 재판정하지 않는다.                                                                                          |
+| **ML-R185** season                | `id`, canonical four-season `state`, viewer 기숙사의 `roomSelectionDate`, `seasonEndDate`를 함께 제공한다.                                                                                              |
+| **ML-R186** capability            | current matching surface를 읽을 수 있는지와 public reason만 제공한다. 내부 moderation/audit 사유는 노출하지 않는다.                                                                                     |
+| **ML-R187** request rows          | sent/received를 분리하고 각 row의 `actions.accept`/`actions.reject`/`actions.cancel`마다 `allowed`와 public `reason`을 따로 제공한다.                                                                   |
+| **ML-R188** active relation       | current `ACTIVE` result와 unmatch progress만 제공한다. `SEASON_POST_MATCH`에서는 result를 유지하되 새 request, 수락과 unmatch action은 닫힌다. 대기 중인 request의 거절과 취소는 할 수 있다(`ML-R232`). |
+| **ML-R189** ordering / pagination | current-season request는 `createdAt DESC, id DESC`의 안정 순서로 전부 반환한다. pending 동시 상한이 작고 terminal row도 current state 설명에 필요하므로 이 read에는 pagination을 두지 않는다.           |
+| **ML-R190** consistency           | due pending request 정리, request row, active relation은 한 serializable read snapshot에서 읽는다. mutation 직후 FE는 optimistic merge 대신 overview를 다시 읽는다.                                     |
 
 **ML-R191** overview DTO는 public summary/score visibility allowlist만 재사용한다. hidden, deactivated,
 withdrawn, deleted, deidentified target과 raw audit/moderation payload는 current overview의
@@ -596,4 +596,4 @@ withdrawn, deleted, deidentified target과 raw audit/moderation payload는 curre
 | 2026-12-24 | 북마크 소유 module 이름을 `bookmarks`로 고쳤다(폴더 이동, 규칙 뜻은 같음)                                                                                                                                                                                                                                                                                                               |
 | 2026-12-28 | 차단을 푸는 자리를 내 정보로 고쳤다(차단 관리는 내 정보에서만 들어감, 차단 규칙은 같음, Owner 확인)                                                                                                                                                                                                                                                                                     | #1606                    |
 | 2027-01-02 | 번호가 없던 규칙에 `ML-R1`~`ML-R235`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                                                                                                                                                                                                           | #1711                    |
-| 2027-01-02 | 요청의 상태 이름과 응답, 북마크의 담기와 해제(ML-R236), 점수의 노출 조건, 화면의 색과 이름, 이력이 생기는 때를 지금 동작대로 적는다(Owner 확인)                                                                                                                                                                                                                                         | #1711                    |
+| 2027-01-02 | 요청의 상태 이름과 응답, 북마크의 담기와 해제(ML-R236), 점수의 노출 조건, 화면의 색과 이름, 이력이 생기는 때를 지금 동작대로 적는다. 다른 문서가 고친 사실을 같은 말로 맞춘다(Owner 확인)                                                                                                                                                                                               | #1711                    |

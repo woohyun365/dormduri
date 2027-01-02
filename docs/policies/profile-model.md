@@ -21,7 +21,7 @@
 | **PM-R4** `collegeCode` | `UserAcademicIdentity` / registration snapshot               | 계정 학업 identity. registration finalize 시 season profile/history snapshot에 복사                                              |
 | **PM-R5** `birthYear`   | `UserAcademicIdentity` / registration snapshot               | 계정 학업/연령 identity. registration finalize 시 season profile/history snapshot에 복사하고 search `ageBand` 계산 source로 사용 |
 
-**PM-R6** `UserProfile`은 더 이상 profile owner가 아니다. Signup/auth는 계정과 표시 identity를 생성할 뿐, lifestyle/condition/intro를 orchestration하지 않는다. Auth API와 auth module은 lifestyle parser를 소유하지 않으며, lifestyle/condition validation source는 shared lifestyle contract와 season-participants/profile domain이다.
+**PM-R6** `UserProfile`은 더 이상 profile owner가 아니다. Signup/auth는 계정과 표시 identity, 학업 identity를 생성할 뿐, lifestyle/condition/intro를 orchestration하지 않는다. Auth API와 auth module은 lifestyle parser를 소유하지 않으며, lifestyle/condition validation source는 shared lifestyle contract와 season-participants/profile domain이다.
 
 ### live 표시 identity와 registration snapshot
 
@@ -284,7 +284,7 @@ Readiness / correction 규칙:
 | **PM-R142** 노출 필드            | detail capability가 허용하는 public fields와 viewer 기준 `matchScore` snapshot. `drinkingFrequency`, `drinkingTolerance`처럼 상대에게 공개하지 않는 필드는 포함하지 않음            |
 | **PM-R143** 탈퇴/비식별 우선순위 | target user/participant가 account deletion 또는 de-identification 상태이면 snapshot 존재 여부와 무관하게 user-facing full detail을 반환하지 않고 tombstone/minimal result로 degrade |
 
-**PM-R144** 이 API는 사용자-facing final matched partner profile history read만 다룬다. admin/dispute/debug 조회, restricted audit query, backoffice permission matrix는 별도 후속 범위로 둔다. 신고/분쟁/법적 보존용 복원은 user-facing API가 아니라 restricted audit/backoffice workflow에서만 가능하다.
+**PM-R144** 이 API는 사용자-facing final matched partner profile history read만 다룬다. admin/dispute/debug 조회와 restricted audit query는 이 API가 다루지 않는다. 신고/분쟁/법적 보존용 복원은 user-facing API가 아니라 백오피스의 승인된 열람([operator-access.md](./operator-access.md) `OA-R11`)에서만 가능하다.
 
 ### 탈퇴/비식별화와 profile read 우선순위
 
@@ -306,7 +306,7 @@ Readiness / correction 규칙:
 
 **PM-R152** Direct match request 수신 화면의 프로필 요약은 별도 profile field set을 만들지 않고 roommate-search summary projection을 재사용한다. Request note는 match request payload이며 profile field가 아니다.
 
-**PM-R153** Roommate-search summary에서 profile detail로 진입하는 경우에는 search response가 발급한 `detailEntryToken`으로 정상 entry context를 확인한다. 이 token은 권한 부여 수단이 아니라 “해당 viewer가 해당 season/search summary entry를 정상적으로 받았다”는 context proof이며, profile detail owner는 token 검증 후에도 최신 public target policy를 다시 계산한다. Full detail을 제공할 수 없으면 retained payload를 복원하지 않고 tombstone shell로 degrade할 수 있으며, token이 없거나 위조/만료된 direct/probing 접근은 fail-closed한다.
+**PM-R153** Roommate-search summary에서 profile detail로 진입하는 경우에는 search response가 발급한 `detailEntryToken`으로 정상 entry context를 확인한다. 이 token은 권한 부여 수단이 아니라 “해당 viewer가 해당 season/search summary entry를 정상적으로 받았다”는 context proof이며, profile detail owner는 token 검증 후에도 최신 public target policy를 다시 계산한다. Full detail을 제공할 수 없으면 retained payload를 복원하지 않고 tombstone shell로 degrade할 수 있으며, token이 없거나 위조/만료된 direct/probing 접근은 fail-closed한다. 확정된 매칭 상대는 token 없이도 연다([roommate-searching.md](./roommate-searching.md) `RS-R82`).
 
 ### detail field set / public non-exposure
 
@@ -387,4 +387,4 @@ Readiness / correction 규칙:
 | 2026-12-11 | 성별·캠퍼스의 저장 table을 프로필 기본 정보(`UserProfileBasics`)로 고치고, 합성 계정 만들기만 예약어 차단을 건너뛰는 예외(PM-R170)를 더했다                                                                                                                                                                                                                                                                                                                                    | #1194          |
 | 2026-12-24 | 운영자가 단과대 변경 기회나 출생 연도 정정 기회를 한 번 열 수 있게 하고 `support/admin override` 문장을 바꿨다(`PM-R51`·`PM-R52`·`PM-R55`·`PM-R103`). 학업 변경 이력은 회원의 변경만 담으므로 값 목록과 쓰임을 줄이고(`PM-R64`·`PM-R66`·`PM-R67`) 신고·조치 참조 열을 적은 `PM-R71`을 지웠다. 이 번호는 다시 쓰지 않는다(Owner 확인)                                                                                                                                           | #1151          |
 | 2026-12-25 | 운영자가 닉네임을 임시 닉네임으로 바꾸거나 되돌릴 때 시즌 snapshot과 매칭 이력의 닉네임도 바꾼다고 적었다(`PM-R13`·`PM-R23`)(Owner 확인)                                                                                                                                                                                                                                                                                                                                       | #1151          |
-| 2027-01-02 | 예약어의 일치 방식, 단과대 변경의 횟수, 그냥 자요의 입력을 지금 동작대로 적는다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                    | #1711          |
+| 2027-01-02 | 예약어의 일치 방식, 단과대 변경의 횟수, 그냥 자요의 입력을 지금 동작대로 적는다. 다른 문서가 고친 사실을 같은 말로 맞춘다(Owner 확인)                                                                                                                                                                                                                                                                                                                                          | #1711          |
