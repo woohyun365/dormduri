@@ -18,6 +18,13 @@ function Panels({ palette }: { palette: AuthPalette }) {
             href="/"
           />
           <PlainRow size="panel" label="여는 줄" value="값" valueTone="quiet" href="/" />
+          <PlainRow
+            size="panel"
+            label="이름과 값이 긴 줄"
+            value="줄 하나에 들어가지 않는 긴 값은 먼저 접힙니다"
+            valueTone="quiet"
+            href="/"
+          />
           <PlainRow size="panel" label="값만 있는 줄" value="확인함" valueTone="quiet" />
           <PlainRow size="panel" label="되돌릴 수 없는 일" tone="danger" href="/" />
         </PlainList>
@@ -49,7 +56,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '탭 화면의 옅은 바탕에 서는 판입니다(Owner 2027-01-02). 면, 모서리, 그림자는 `panel-surface` 하나입니다. 어두운 화면에서는 그림자가 보이지 않아 면이 위에서 밝아지고 가장자리가 빛납니다(Owner 2027-01-03).',
+          '탭 화면의 옅은 바탕에 서는 판입니다(Owner 2027-01-02). 면, 모서리, 그림자는 `panel-surface` 하나입니다. 어두운 화면에서는 면이 바탕보다 밝고 위쪽이 더 밝으며 가장자리가 빛납니다(Owner 2027-01-03). 판 안의 회색 단추와 가는 선, 흐린 글자도 함께 밝아집니다.',
       },
     },
   },
