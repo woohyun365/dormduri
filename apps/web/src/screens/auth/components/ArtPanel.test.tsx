@@ -35,7 +35,7 @@ describe('ArtPanel', () => {
     const source = container.querySelector('source');
     expect(source).not.toHaveAttribute('media');
     expect(source?.getAttribute('srcset')).toContain('rug-notebook-tall.webp');
-    expect(source).toHaveAttribute('sizes', '(min-width: 64rem) 50vw, 100vw');
+    expect(source).toHaveAttribute('sizes', '(min-width: 64rem) 70vw, 100vw');
     expect(getByRole('link', { name: frameCopy.home })).toHaveAttribute('href', '/');
   });
 });

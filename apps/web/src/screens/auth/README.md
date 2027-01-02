@@ -38,21 +38,24 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 골격은 둘입니다. 골격 H는 로그인·이메일 찾기·가입·비밀번호 찾기의 것으로 한 화면에 한 가지만 묻고(Owner 2026-12-28), 골격 A는 재동의의
 것입니다. 두 골격 모두 `@/screens/ui/form`의 `authRootProps`로 OS 색 설정(`data-palette='auto'`)과 인증 글꼴을 씁니다.
 
-| 파일                               | 책임                                                                                                                |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `components/AuthSplitFrame.tsx`    | 골격 H: 1024 이상 질문 열과 그림 면, 그보다 좁으면 카드 없는 한 열. `picture`를 준 화면은 그 위에 그림 띠           |
-| `components/AuthQuestion.tsx`      | 골격 H 안의 화면 하나: 돌아가는 화살표, 단계 막대, 큰 제목인 질문, 답할 자리. 단추 자리 class(`questionStack` 등)도 |
-| `components/AuthColumnFrame.tsx`   | 골격 A(재동의): 상단 막대 아래 카드 없는 한 열, 흰 바탕                                                             |
-| `components/ArtPanel.tsx`          | 골격 H의 그림 면과 그림 띠(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                             |
-| `components/useLivingRug.ts`       | 그 그림을 움직임([살아 있는 그림](../README.md#살아-있는-그림)). 자리와 눈·빛은 `livingRug.ts`                      |
-| `components/StepBar.tsx`           | 흐름의 단계 막대. 눈에는 막대만 보이고 몇 단계인지와 단계 이름은 화면 읽기 프로그램이 읽음                          |
-| `components/ChoiceRows.tsx`        | 누르면 다음으로 가는 선택 줄(캠퍼스, 성별)                                                                          |
-| `components/CodeBoxes.tsx`         | 인증 코드의 큰 칸 여섯. 실제 입력 칸은 그 위에 놓인 투명한 칸 하나                                                  |
-| `components/AccountNameField.tsx`  | 비밀번호만 묻는 화면에서 비밀번호 관리자에게 계정 이름을 알리는 보이지 않는 칸                                      |
-| `components/AuthServiceFooter.tsx` | 독립 운영 고지와 이용약관·개인정보 처리방침 link. 모든 화면의 맨 아래                                               |
+| 파일                               | 책임                                                                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `components/AuthSplitFrame.tsx`    | 골격 H: 1024 이상은 화면 전체의 밤 그림 위에 뜬 판, 그보다 좁으면 카드 없는 한 열. `picture`를 준 화면은 그 위에 그림 띠 |
+| `components/AuthQuestion.tsx`      | 골격 H 안의 화면 하나: 돌아가는 화살표, 단계 막대, 큰 제목인 질문, 답할 자리. 단추 자리 class(`questionStack` 등)도      |
+| `components/AuthColumnFrame.tsx`   | 골격 A(재동의): 상단 막대 아래 카드 없는 한 열, 흰 바탕                                                                  |
+| `components/ArtPanel.tsx`          | 골격 H의 그림 면과 그림 띠(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                                  |
+| `components/useLivingRug.ts`       | 그 그림을 움직임([살아 있는 그림](../README.md#살아-있는-그림)). 자리와 눈·빛은 `livingRug.ts`                           |
+| `components/StepBar.tsx`           | 흐름의 단계 막대. 눈에는 막대만 보이고 몇 단계인지와 단계 이름은 화면 읽기 프로그램이 읽음                               |
+| `components/ChoiceRows.tsx`        | 누르면 다음으로 가는 선택 줄(캠퍼스, 성별). `hint`를 주면 이름 아래에 뜻을 한 줄 적음                                    |
+| `components/CodeBoxes.tsx`         | 인증 코드의 큰 칸 여섯. 실제 입력 칸은 그 위에 놓인 투명한 칸 하나                                                       |
+| `components/AccountNameField.tsx`  | 비밀번호만 묻는 화면에서 비밀번호 관리자에게 계정 이름을 알리는 보이지 않는 칸                                           |
+| `components/AuthServiceFooter.tsx` | 독립 운영 고지와 이용약관·개인정보 처리방침 link. 모든 화면의 맨 아래                                                    |
 
 인증 흐름에 화면을 더할 때는 이 모양을 따릅니다.
 
+- 1024부터 판의 폭과 높이는 단계가 바뀌어도 같습니다(`auth-panel`, Owner 2027-01-02). 높이는 화면에서 위아래 여백을 뺀 만큼이고, 내용이 더 길 때만
+  늘어나 page가 스크롤합니다. 그림과 문구는 제자리에 남습니다. 어두운 색에서는 판을 한 층 밝게 두고 선을 둘러 밤 그림과 가릅니다. 치수는
+  [`utilities.css`](../../styles/tokens/utilities.css)의 `auth-*`가 갖습니다.
 - 질문이 제목입니다. `model`의 `QuestionTitle`(줄을 나눌 두 조각)로 적고, 화면 읽기 프로그램과 test는 `questionName()`이 준 한 줄로 읽습니다.
   칸은 밑줄만 있는 `FormField look="line"`이고, 이름은 읽는 프로그램에만 둡니다(`labelHidden`). 여러 칸이 함께 있는 회원 화면의 회색 칸은 쓰지 않습니다.
   목록에서 고르는 답(단과대, 출생연도)은 캠퍼스 줄과 같은 높이와 선의 `Select look="row"`입니다.
@@ -62,7 +65,7 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 - 390×664와 360×640에서 고지와 두 link까지 스크롤 없이 보입니다(Owner 2026-12-29). 높이 720px 미만에서는 간격이 줄고(`airy:`), 그림 띠는 남는
   높이만 가져 그림이 먼저 줄어듭니다. 더 낮은 화면에서는 동의 화면처럼 긴 질문만 스크롤합니다.
 - 그림 띠는 로그인과 가입·비밀번호 찾기의 마침 화면에만 있습니다(Owner 2026-12-29). 그 밖의 화면은 1024 미만에서 그림을 그리지도 받지도 않습니다. 띠에서 그림을
-  잡는 자리는 `band-picture`이고, 높이 600px 이하에서는 얼굴이 보이게 올리고 로고를 왼쪽에 둡니다.
+  잡는 자리는 `band-picture`이고, 높이 600px 이하에서는 얼굴이 보이게 올리고 로고를 왼쪽에 둡니다. 질문 열은 위쪽 모서리를 둥글게 하고 띠의 아랫부분에 겹칩니다.
 - 앞 질문과 뒤 질문은 그 방향에서 들어옵니다(`question-next`·`question-back`). 자리만 움직이고 글자는 늘 또렷하며, 처음 연 화면은 움직이지 않습니다.
   도착한 화면의 초점은 제목에 두고, 마우스가 있는 기기에서는 적을 칸에 바로 둡니다.
 - 그림의 곰은 비밀번호를 적는 동안 눈을 감습니다. 글자를 보이면 오른쪽 곰만 뜨고, 마침 화면에서는 아침 빛이 듭니다. 비밀번호 칸은
@@ -70,7 +73,8 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
   단계가 바뀔 때 5초 안쪽으로 움직이다 저절로 멎습니다. 그래서 멈춤 버튼이 없습니다(Owner 2026-12-29). 틀에 `step`을 넘기면 됩니다.
 - 그림은 글자와 같은 장면에 나오게 그립니다([그림](../README.md#그림)). 그림을 바꾸면 그 위 글자의 화소 대비를 다시 잽니다.
 - 골격 H·A는 문서 배경·화면 높이·줄바꿈을, 골격 H는 1536px부터 큰 그림 면 문구도 [화면 root와 큰 창](../README.md#화면-root와-큰-창)대로
-  둡니다. 문구는 곰에 닿지 않게 면의 가운데보다 위에 둡니다.
+  둡니다. 문구는 곰에 닿지 않게 판 옆의 위쪽에 둡니다. 곰은 그림의 폭만큼 커지므로, 폭에 견주어 낮은 창에서는 그림의 폭을 창 높이에 묶습니다
+  (`auth-night-picture`).
 
 ## 로그인 화면
 
@@ -115,13 +119,13 @@ props로 넘깁니다.
 | 4 학교·기본 정보  | `SignupCampusStep`, `SignupGenderStep`, `SignupSchoolStep`(여기서 가입) |
 | 5 가입 완료       | `SignupCompleteStep`                                                    |
 
-| 파일                                 | 책임                                                                                                                                     |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `components/signup/*.tsx`            | 가입의 골격과 위 화면 아홉, 나가기 확인 창                                                                                               |
-| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창. 본문은 공개 문서 화면과 같은 부품(`@/screens/ui/legal`)이 그림                         |
-| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 이메일·코드, 새 비밀번호, 완료                                                                                    |
-| `components/EmailCodeForms.tsx`      | 가입과 두 찾기가 함께 쓰는 이메일 form, 코드 질문, 메일 도움말. 계정 화면의 코드 form과 단추 곁의 글은 `@/screens/ui/form/EmailCodeForm` |
-| `components/SessionNotice.tsx`       | 로그인한 사람을 도착 화면으로 보내는 동안의 한 줄                                                                                        |
+| 파일                                 | 책임                                                                                                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/signup/*.tsx`            | 가입의 골격과 위 화면 아홉, 나가기 확인 창. 이메일 둘의 가입 화면 셋(아래 절)                                                                                        |
+| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창. 본문은 공개 문서 화면과 같은 부품(`@/screens/ui/legal`)이 그림                                                     |
+| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 이메일·코드, 새 비밀번호, 완료                                                                                                                |
+| `components/EmailCodeForms.tsx`      | 가입과 두 찾기, 이메일을 한 번 권하는 화면이 함께 쓰는 이메일 form, 코드 질문, 메일 도움말. 계정 화면의 코드 form과 단추 곁의 글은 `@/screens/ui/form/EmailCodeForm` |
+| `components/SessionNotice.tsx`       | 로그인한 사람을 도착 화면으로 보내는 동안의 한 줄                                                                                                                    |
 
 - 코드는 여섯째 숫자를 적으면 바로 확인합니다. 틀리면 칸을 비우고 이유를 말하며, 확인하는 동안에는 칸이 바뀌지 않습니다(Owner 2026-12-29). 틀린
   동안에는 적을 자리에 글자 커서를 그립니다. 연결이 끊겨 확인하지 못했으면 코드를 남기고 단추로 다시 합니다.
@@ -191,9 +195,29 @@ props로 넘깁니다.
   처리 용량 초과(503)는 API 문장의 '비밀번호 처리' 대신 그 화면의 행동
   이름으로 말합니다('로그인이 잠시 지연되고 있어요'·'가입이 잠시 지연되고 있어요', Owner 2026-12-12). test와 story는 문구를 글자로 되풀이하지 않고 이 상수를
   가져옵니다.
-- 가입 행동의 이름은 서비스 전체에서 하나("학교 이메일로 시작하기")입니다.
+- 가입 행동의 이름은 서비스 전체에서 하나("학교 이메일로 시작하기")입니다. 아직 걸지 않은 이메일 둘의 로그인 화면은 "가입하기"이고, 주소에 걸 때 모든
+  화면의 이름을 그것 하나로 바꿉니다.
 - 독립 서비스 고지와 문의 주소는 [`../ui/model/serviceNotices.ts`](../ui/model/serviceNotices.ts) 원본을 import합니다
   ([fe.ds.copy-authority](../../../../../docs/architecture/decisions/fe.md#fedscopy-authority)).
+
+## 이메일 둘의 로그인과 가입
+
+학교 이메일과 자주 쓰는 이메일 가운데 어느 것으로도 로그인하고, 학교 이메일이 아직 없으면 가입 코드로 가입하는 화면입니다. 아직 어느 주소에도 걸지 않았고
+Storybook(`Auth/Page/Two emails`)에서 예시 값으로만 그립니다. 지금 화면과 함께 쓰는 부품은 골격에 `bothEmails`를 준 자리에서만 새 글과 새 막대를
+보입니다(`components/bothEmails.tsx`).
+
+| 가입의 단계(막대)            | 화면                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| 1 학교 이메일 또는 가입 코드 | `SignupStartStep`(첫 질문), 이어서 `SignupEmailStep`이나 `SignupCodeStep`       |
+| 2 자주 쓰는 이메일           | `SignupLoginEmailStep`: 이메일, 6자리 코드                                      |
+| 3~5                          | 지금의 2~4단계와 같은 화면                                                      |
+| 모두 채움                    | `SignupCompleteStep`. 가입 코드로 들어온 사람에게는 학교 이메일을 확인할 날짜도 |
+
+- 쓸 수 없는 가입 코드는 까닭을 가르지 않고 한 문장으로 말합니다.
+- 캠퍼스 줄 아래의 안내는 그 학기에 룸메이트 찾기를 열지 않는 캠퍼스(`notOpen`)를 고른 사람에게만 보입니다.
+- 가입의 메일 도움말은 어느 주소에나 같은 말을 합니다. 이미 가입한 주소에는 코드 대신 안내 메일이 간다는 것까지입니다. 로그인한 회원이 이메일을 더할
+  때는 어느 주소에나 코드가 가므로 그 줄이 없습니다.
+- `LoginEmailOfferScreen`은 학교 이메일로만 가입한 회원에게 자주 쓰는 이메일을 한 번 권합니다. 적지 않고 넘어가는 단추를 바로 아래에 둡니다.
 
 ## model
 
@@ -214,6 +238,7 @@ props로 넘깁니다.
 | `model/passwordResetCopy.ts`·`passwordResetFailure.ts` | 비밀번호 찾기의 문구와 실패 변환                                                   |
 | `model/passwordResetFlow.ts`                           | 비밀번호 찾기의 단계와 전환                                                        |
 | `model/reconsent.ts`·`reconsentCopy.ts`                | 재동의 목록의 확인 상태·실패 변환·돌아갈 경로와 문구                               |
+| `model/bothEmailsCopy.ts`                              | 이메일 둘로 로그인하고 학교 이메일이나 가입 코드로 가입하는 화면의 문구            |
 
 그림 면의 문장은 랜딩 첫 화면과 함께 쓰는 [`../ui/model/serviceIntro.ts`](../ui/model/serviceIntro.ts)입니다.
 
@@ -222,7 +247,7 @@ props로 넘깁니다.
 - model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 처리 용량, 가입·비밀번호 찾기 단계 전환, 동의 문구와 seed 문서 대조, 재동의 확인
   상태와 돌아갈 경로, 모든 문구에 내부 낱말 없음). 남은 시간은 `@/screens/ui/model/remainingTime.test.ts`.
 - component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·요청 반복 제한
-  단추 시간·처리 용량의 잠시 후·입력 유지·정지된 계정의 문의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 단계 막대, 그림을 받는 화면, 그림이 움직이지 않는 경우와 눈 감기, 가입 질문과 동의, 눌러 넘어가기와 키보드로 고르기, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
+  단추 시간·처리 용량의 잠시 후·입력 유지·정지된 계정의 문의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 단계 막대, 그림을 받는 화면, 그림이 움직이지 않는 경우와 눈 감기, 가입 질문과 동의, 눌러 넘어가기와 키보드로 고르기, 이메일 둘의 로그인과 가입, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
   확인·바뀐 판·로그아웃과 탈퇴 link).
   한도가 끝나 글이 사라진 뒤 초점이 단추로 가는 것은 [`src/auth/focusAfterResult.test.tsx`](../../auth/focusAfterResult.test.tsx)가 form마다 봅니다.
   가입·비밀번호 찾기·이메일 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
@@ -231,7 +256,8 @@ props로 넘깁니다.
 - browser: [`e2e/storybook/auth-reading-window.storybook.ts`](../../../e2e/storybook/auth-reading-window.storybook.ts)(가입 동의와 재동의의
   문서 창 높이, 남는 제목과 닫기, 키보드로 본문 끝까지 내리기),
   [`e2e/storybook/auth-first-screen.storybook.ts`](../../../e2e/storybook/auth-first-screen.storybook.ts)(390×664와 360×640에서 고지까지 첫 화면에
-  들어옴, 폭 320에서 옆으로 넘치지 않음, 고대비 색에서도 고른 것이 구분됨),
+  들어옴, 폭 320에서 옆으로 넘치지 않음, 1024부터 단계마다 같은 판의 크기와 연결 안내의 자리, 낮은 창과 키운 글자에서 판 옆 문구의 자리, 고대비
+  색에서도 고른 것이 구분됨),
   [`e2e/storybook/large-text.storybook.ts`](../../../e2e/storybook/large-text.storybook.ts)(browser 글자 설정 200%에서 글과 아이콘이 잘리거나 겹치지
   않음), [`e2e/storybook/page-text.storybook.ts`](../../../e2e/storybook/page-text.storybook.ts)(page의 글자만 200%로 키웠을 때의 막대, 이메일 찾기 결과, 비밀번호 규칙마다 한 줄). 옆으로 넘치지 않는 것은 두 파일이
   모든 화면에서 봅니다([큰 글자](../README.md#큰-글자)). 글끼리 겹치는 것도 볼 인증 화면을 더하면 첫 파일의 목록에 story를 더합니다.

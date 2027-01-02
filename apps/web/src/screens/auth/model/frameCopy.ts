@@ -14,6 +14,7 @@ export const legalDocumentWindowCopy = { close: '문서 닫기' } as const;
 export const stepBarCopy = {
   current: '지금 단계',
   place: (index: number, count: number) => `${count}단계 중 ${index}단계`,
+  allDone: (count: number) => `${count}단계를 모두 마쳤어요`,
 } as const;
 
 // The arrow over a question: back a question, or out of a flow whose first question it stands over.

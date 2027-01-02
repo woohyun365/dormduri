@@ -9,7 +9,7 @@ export function StepBar({
   labels,
   name,
 }: {
-  /** The current step, counted from 1. */
+  /** The current step, counted from 1; one past the last when every step is done. */
   index: number;
   labels: readonly string[];
   /** The step list's name for screen readers. */
@@ -17,7 +17,11 @@ export function StepBar({
 }) {
   return (
     <>
-      <p className="sr-only">{stepBarCopy.place(index, labels.length)}</p>
+      <p className="sr-only">
+        {index > labels.length
+          ? stepBarCopy.allDone(labels.length)
+          : stepBarCopy.place(index, labels.length)}
+      </p>
       <ol aria-label={name} className="grid auto-cols-fr grid-flow-col gap-1.5">
         {labels.map((label, at) => (
           <li

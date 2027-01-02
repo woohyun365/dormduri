@@ -395,6 +395,85 @@
   }
 }
 
+/* The login, signup and password-reset pages (screens/auth AuthSplitFrame, Owner 2027-01-02). From lg the night room fills
+   the window and the question stands on a panel that floats over its left side, as tall as the window and as wide from step
+   to step. Below lg the picture is a band, and the panel's round top lies over its foot. The notice of a poor connection
+   stands outside the page's root and reads the panel's place too, so it is set here. Text the page itself enlarges leaves
+   the words beside the panel half of the window. */
+:root {
+  --auth-panel: clamp(min(28.75rem, 50vw), 42vw, 38.75rem);
+  --auth-gap: 1.5rem;
+}
+
+@utility auth-panel {
+  --auth-panel-line: color-mix(in oklab, var(--color-layer-floating) 87%, var(--color-fg-neutral));
+
+  /* The bars of the steps to come and the dividers, as clear of the panel as they are of a phone's page. */
+  [data-palette='dark'] & {
+    --color-stroke-subtle: var(--auth-panel-line);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    [data-palette='auto'] & {
+      --color-stroke-subtle: var(--auth-panel-line);
+    }
+  }
+  width: var(--auth-panel);
+  min-height: calc(100svh - 2 * var(--auth-gap));
+  margin: var(--auth-gap);
+  border: 1px solid var(--color-stroke-subtle);
+  border-radius: 2rem;
+  /* On the dark palette, where a shadow is hardly seen, a step lighter than the night it floats on, with a bright line along
+     its top edge and the deeper shadow of the floating tabs (floating-surface). */
+  background-color: var(--color-layer-floating);
+  box-shadow:
+    inset 0 1px 0
+      light-dark(transparent, color-mix(in oklab, var(--color-fg-on-media) 22%, transparent)),
+    0 2px 4px light-dark(color-mix(in oklab, var(--color-media-scrim) 5%, transparent), transparent),
+    0 30px 60px -24px
+      light-dark(color-mix(in oklab, var(--color-media-scrim) 32%, transparent), transparent),
+    0 2px 6px
+      light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 35%, transparent)),
+    0 16px 32px -8px
+      light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 65%, transparent));
+}
+
+@utility auth-panel-over-band {
+  margin-top: -1.875rem;
+  border-radius: 1.75rem 1.75rem 0 0;
+}
+
+@utility auth-band {
+  max-height: clamp(9.375rem, 35svh, 18.25rem);
+
+  /* On a tablet the wider picture needs the height, or the logo lies on the bears. */
+  @media (width >= 48rem) {
+    max-height: 24rem;
+  }
+}
+
+/* The dark the room's picture ends in. Its palette is the dark one (ArtPanel). */
+@utility auth-night {
+  background-color: color-mix(
+    in oklab,
+    var(--color-layer-default) 55%,
+    var(--color-layer-basement)
+  );
+}
+
+/* The right seven tenths. In a window much wider than it is tall the picture stays this many heights wide, or the bears,
+   which grow with its width, reach the words above them. */
+@utility auth-night-picture {
+  left: max(30%, 100% - 145svh);
+  mask-image: linear-gradient(90deg, transparent, black 22%);
+}
+
+@utility auth-night-words {
+  top: 10svh;
+  left: calc(var(--auth-panel) + var(--auth-gap) + 5vw);
+  right: 2.5rem;
+}
+
 /* Short answers side by side, four to a row, also on a screen of 320px with a scrollbar. Enlarged text takes fewer. */
 @utility tile-grid {
   display: grid;
@@ -1072,10 +1151,10 @@
     }
   }
 
-  /* Beside a picture panel, in the middle of the form's column, unless it would cover the column's last line there. */
+  /* Over the picture's panel (auth-panel), in its middle, unless it would cover the panel's last line there. */
   body:has([data-notice-column]) &:not([data-tight]) {
     @media (width >= 64rem) {
-      right: 50%;
+      right: calc(100% - var(--auth-panel) - 2 * var(--auth-gap));
     }
   }
 }

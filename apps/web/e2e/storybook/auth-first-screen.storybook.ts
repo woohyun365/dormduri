@@ -22,6 +22,15 @@ const QUESTIONS = [
   'auth-page-find-email--empty',
   'auth-page-find-email--found',
   'auth-page-find-email--found-long',
+  'auth-page-two-emails--login',
+  'auth-page-two-emails--start',
+  'auth-page-two-emails--school-email',
+  'auth-page-two-emails--signup-code-unusable',
+  'auth-page-two-emails--login-email',
+  'auth-page-two-emails--login-email-code',
+  'auth-page-two-emails--campus-not-open',
+  'auth-page-two-emails--complete-by-code',
+  'auth-page-two-emails--offer',
 ];
 const PHONES = [
   { width: 390, height: 664 },
@@ -88,6 +97,76 @@ for (const id of QUESTIONS) {
     expect(await pastTheSide(page)).toBeLessThanOrEqual(0);
   });
 }
+
+// From lg the question stands on a panel over the picture, one size from step to step (Owner 2027-01-02).
+test.describe('the panel over the picture', () => {
+  const panel = (page: Page) => page.locator('[data-notice-column]');
+
+  test('has one size from step to step', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const id of [
+      'auth-page-login--empty',
+      'auth-page-signup--email-request',
+      'auth-page-signup--nickname',
+      'auth-page-signup--complete',
+      'auth-page-password-reset--new-password',
+    ]) {
+      await openStory(page, id);
+      const box = (await panel(page).boundingBox())!;
+      expect([box.x, box.y, box.height].map(Math.round), id).toEqual([24, 24, 852]);
+      // 42vw, which counts a scrollbar in where the page has one.
+      expect(Math.abs(box.width - 1440 * 0.42), id).toBeLessThanOrEqual(1);
+    }
+  });
+
+  for (const width of [1024, 1440, 1920, 2560]) {
+    test(`has the notice of a poor connection in its middle at ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openStory(page, 'auth-page-login--empty');
+      const middle = await page.evaluate(() => {
+        const notice = document.createElement('div');
+        notice.className = 'notice fixed inset-x-0 flex justify-center';
+        notice.dataset.shown = '';
+        notice.innerHTML = '<div style="width: 200px; height: 44px"></div>';
+        document.body.append(notice);
+        const { left, width: wide } = notice.firstElementChild!.getBoundingClientRect();
+        return left + wide / 2;
+      });
+      const box = (await panel(page).boundingBox())!;
+      expect(Math.abs(middle - (box.x + box.width / 2))).toBeLessThanOrEqual(8);
+    });
+  }
+
+  // The bears grow with the picture's width, so a wide, low window brought them up to the words.
+  for (const [width, height] of [
+    [1536, 730],
+    [1920, 800],
+    [2560, 945],
+  ] as const) {
+    test(`keeps the bears under the words beside it at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openStory(page, 'auth-page-login--empty');
+      const words = (await page.locator('aside p').last().boundingBox())!;
+      const picture = (await page.locator('aside img').boundingBox())!;
+      // Held to the bottom, the painting has the top of the headphones 43% of its width above its foot.
+      const bears = picture.y + picture.height - picture.width * 0.43;
+      expect(words.y + words.height).toBeLessThanOrEqual(bears);
+    });
+  }
+
+  test('leaves the words beside it room when the page enlarges its text', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openStory(page, 'auth-page-login--empty');
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const words = (await page.locator('aside p').last().boundingBox())!;
+    const box = (await panel(page).boundingBox())!;
+    expect(words.x).toBeGreaterThanOrEqual(box.x + box.width);
+    expect(words.width).toBeGreaterThanOrEqual(300);
+    expect(words.x + words.width).toBeLessThanOrEqual(1024);
+  });
+});
 
 // Forced colors take the fills away and draw every word and icon in one color.
 test.describe('in forced colors', () => {

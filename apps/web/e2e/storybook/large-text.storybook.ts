@@ -41,6 +41,9 @@ const QUESTIONS = [
   'auth-page-signup--complete',
   'auth-page-password-reset--new-password',
   'auth-page-find-email--found-long',
+  'auth-page-two-emails--start',
+  'auth-page-two-emails--signup-code-unusable',
+  'auth-page-two-emails--offer',
   'auth-page-reconsent--light',
 ];
 
