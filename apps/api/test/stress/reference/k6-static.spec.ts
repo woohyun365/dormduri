@@ -29,6 +29,19 @@ describe('부하 script의 계약', () => {
     for (const name of importsOf(read(path))) expect(name).toMatch(/^(node:|\.\.?\/)/u);
   });
 
+  it('준비 요청만 메일이 닿은 뒤 code를 확인하기 전에 잠깐 기다린다', () => {
+    expect(read('k6/client.js')).toMatch(
+      /if \(operation\.startsWith\('prepare-'\)\) sleep\(1 \+ Math\.random\(\)\);\s+return found\.json\('code'\);/u,
+    );
+  });
+
+  it('대입 단계의 정상 로그인은 첫 반복에서 한 간격에 고르게 흩어진다', () => {
+    const guessing = /function guessing\([\s\S]*?\n\}/u.exec(read('k6/capacity.k6.js'))?.[0] ?? '';
+    expect(guessing).toMatch(
+      /if \(slot >= ATTACK_ADDRESSES && exec\.vu\.iterationInScenario === 0\)\s+sleep\(\s+\(\(slot - ATTACK_ADDRESSES\) \/ \(LOAD_ADDRESS_COUNT - ATTACK_ADDRESSES\)\) \*\s+NORMAL_LOGIN_SECONDS \*\s+run\.scale,?\s+\);[\s\S]*setPhase\(/u,
+    );
+  });
+
   it('주소를 적는 header는 제한 시험의 위조 한 곳에만 있다', () => {
     const found = k6Files.flatMap((path) =>
       [

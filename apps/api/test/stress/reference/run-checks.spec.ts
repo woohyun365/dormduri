@@ -10,6 +10,7 @@ import {
   nextSerial,
   notificationArguments,
   problemText,
+  quietMailCounts,
   redact,
   startProblems,
   targetProblems,
@@ -143,6 +144,45 @@ describe('메일 수 대조', () => {
     const sink = { before: 10, after: 30 };
     expect(mailProblem({ sink, api: { before: 100, after: 120 } })).toBeNull();
     expect(mailProblem({ sink, api: { before: 100, after: 121 } })).toContain('20');
+  });
+
+  it('결과를 모르는 메일은 그 수만큼 더 받은 것까지 맞는 것으로 본다', () => {
+    const problem = (received: number, unknown: number) =>
+      mailProblem({
+        sink: { before: 10, after: 10 + received },
+        api: { before: 100, after: 120, unknown },
+      });
+    for (const received of [20, 22, 24]) expect(problem(received, 4)).toBeNull();
+    expect(problem(25, 4)).toContain('25');
+    expect(problem(19, 4)).toContain('19');
+    expect(problem(21, 0)).toContain('21');
+  });
+
+  const counted = (accepted: number, unknown: number, lag: number | null = 0) => ({
+    'api_auth_mail_dispatch_total{outcome="accepted"}': accepted,
+    'api_auth_mail_dispatch_total{outcome="unknown"}': unknown,
+    'api_auth_mail_dispatch_total{outcome="failed"}': 9,
+    ...(lag !== null && { api_auth_mail_outbox_lag_seconds: lag }),
+  });
+  const four = (...last: ReturnType<typeof counted>[]) =>
+    [...Array.from({ length: 4 - last.length }, () => counted(20, 4)), ...last].map((api) => ({
+      api,
+    }));
+
+  it('마지막 표본 넷에서 대기열이 비고 두 수가 그대로일 때만 수를 낸다', () => {
+    expect(quietMailCounts([{ api: counted(3, 0, 5) }, ...four()])).toEqual({
+      api: 20,
+      unknown: 4,
+    });
+    expect(quietMailCounts(four().slice(1))).toBeNull();
+    expect(quietMailCounts(four(counted(21, 4)))).toBeNull();
+    expect(quietMailCounts(four(counted(20, 5)))).toBeNull();
+    expect(quietMailCounts(four(counted(20, 4, 1)))).toBeNull();
+  });
+
+  it('API가 둘이면 두 수를 더하고, 대기열은 값을 낸 쪽만 본다', () => {
+    const both = { apis: [{ values: counted(20, 1) }, { values: counted(5, 2, null) }] };
+    expect(quietMailCounts([both, both, both, both])).toEqual({ api: 25, unknown: 3 });
   });
 });
 

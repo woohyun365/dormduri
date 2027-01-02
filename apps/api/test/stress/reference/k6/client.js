@@ -186,6 +186,8 @@ export function requestCode(path, email, operation) {
     const found = readerCall('/v1/codes/read', { address: email, after });
     if (found.status === 200) {
       codeWait.add(Math.max(0, Date.parse(found.json('receivedAt')) - startedAt));
+      // 메일은 API가 code를 쓸 수 있게 적기 조금 전에 닿는다. 준비 요청은 그사이에 확인해 거절되지 않게 잠깐 기다린다.
+      if (operation.startsWith('prepare-')) sleep(1 + Math.random());
       return found.json('code');
     }
   }

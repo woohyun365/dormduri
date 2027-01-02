@@ -186,6 +186,21 @@ function connectionsOf(samples) {
     });
 }
 
+/** DB가 연결 대부분의 query를 실행하고 있던 표본의 시각. API가 쥔 채 쉬는 연결(idle in transaction)은 API가 CPU를 받지 못할 때도 늘어 뺀다. */
+const databaseFullTimes = (samples) =>
+  samples
+    .filter(
+      ({ source, error, connections }) =>
+        source === 'database' &&
+        !error &&
+        sum(
+          Object.entries(connections)
+            .filter(([key]) => /^dormduri_api\/active/u.test(key))
+            .map(([, count]) => count),
+        ) >= POOL_BUSY,
+    )
+    .map(({ at }) => Date.parse(at));
+
 const inside =
   ({ from, to }) =>
   (sample) => {
@@ -236,6 +251,8 @@ function minuteValues(requests, { from, to }) {
 
 function databaseShare({ window, requests, samples, connections, statements, idle, realtime }) {
   const crowded = connections.filter(({ busy }) => busy >= POOL_BUSY).map(({ at }) => at);
+  const full = databaseFullTimes(samples);
+  const databaseFull = (at) => full.some((time) => Math.abs(time - at) <= SAMPLE_MS);
   let index = 0;
   const crowdedMs = [...requests]
     .sort((left, right) => left.at - right.at)
@@ -244,10 +261,13 @@ function databaseShare({ window, requests, samples, connections, statements, idl
       return index < crowded.length && crowded[index] <= at + SAMPLE_MS;
     })
     .map(({ ms }) => ms);
-  const pool = withApi(samples).map(({ api }) => ({
+  const pool = withApi(samples).map(({ at, api }) => ({
+    at: Date.parse(at),
     total: seriesSum(api, 'api_prisma_pool_connections', ({ state }) => state === 'total'),
     waiting: seriesSum(api, 'api_prisma_pool_connections', ({ state }) => state === 'waiting'),
   }));
+  // 이 gauge가 갱신되지 않는 판은 연결이 있어도 total이 0이다. 그때는 대기 수를 읽지 못한 것이다.
+  const live = pool.some(({ total }) => total > 0);
   const loginHash = increase(samples, 'api_auth_login_password_verify_duration_seconds_sum');
   const otherHash = increase(
     samples,
@@ -257,9 +277,10 @@ function databaseShare({ window, requests, samples, connections, statements, idl
   return {
     seconds: (window.to - window.from) / 1_000,
     busyAverage: average(connections.map(({ busy }) => busy)),
-    // 이 gauge가 갱신되지 않는 판은 연결이 있어도 total이 0이다. 그때는 대기 수를 읽지 못한 것이다.
-    waitingAverage: pool.some(({ total }) => total > 0)
-      ? average(pool.map(({ waiting }) => waiting))
+    waitingAverage: live ? average(pool.map(({ waiting }) => waiting)) : null,
+    // 그 가운데 앞뒤 한 칸 안에서 DB가 연결 대부분의 query를 실행하고 있던 때의 몫.
+    databaseWaitingAverage: live
+      ? average(pool.map(({ at, waiting }) => (databaseFull(at) ? waiting : 0)))
       : null,
     idleBusyAverage: idle,
     apiRequestSeconds: increase(

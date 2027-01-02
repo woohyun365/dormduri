@@ -23,9 +23,16 @@ export function accountProblems(input: {
   readonly attempt: number;
 }): string[];
 export function alignedStart(now: number, stage: Stage): number;
+export function quietMailCounts(
+  samples: readonly {
+    readonly api?: Readonly<Record<string, number | null>>;
+    readonly apis?: readonly { readonly values: Readonly<Record<string, number | null>> }[];
+  }[],
+): { readonly api: number; readonly unknown: number } | null;
 export function mailProblem(input: {
   readonly sink: { readonly before: number; readonly after: number };
-  readonly api: { readonly before: number; readonly after: number };
+  /** unknown은 그 사이에 늘어난, 결과를 모르는 메일의 수. */
+  readonly api: { readonly before: number; readonly after: number; readonly unknown?: number };
 }): string | null;
 export function memoryProblems(availableKiB: number): string[];
 export function notificationArguments(input: {

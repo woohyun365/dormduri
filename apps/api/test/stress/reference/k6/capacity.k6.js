@@ -38,6 +38,8 @@ const ATTACK_ADDRESSES = 64;
 const GUESSES_PER_ADDRESS = 119;
 const BASELINE_SECONDS = 120;
 const ATTACK_SECONDS = 300;
+/** 정상 로그인 하나의 간격. 처음에는 이 간격에 고르게 흩어, 한꺼번에 시작한 로그인이 기준 구간의 값을 부풀리지 않게 한다. */
+const NORMAL_LOGIN_SECONDS = 15;
 const BURST_PER_SECOND = 5;
 const BURST_SEND_SECONDS = 180;
 const BURST_PREPARE_SECONDS = 300;
@@ -174,12 +176,18 @@ export function distributedFailures() {
 /** 앞 2분은 정상 로그인만 있는 기준 구간이다. 그 뒤 5분 동안 앞쪽 64개 주소가 주소마다 한도 바로 아래까지 틀린다. */
 export function guessing({ startedAt }) {
   const slot = addressSlot();
+  if (slot >= ATTACK_ADDRESSES && exec.vu.iterationInScenario === 0)
+    sleep(
+      ((slot - ATTACK_ADDRESSES) / (LOAD_ADDRESS_COUNT - ATTACK_ADDRESSES)) *
+        NORMAL_LOGIN_SECONDS *
+        run.scale,
+    );
   const attacking = Date.now() - startedAt > BASELINE_SECONDS * 1_000 * run.scale;
   setPhase(attacking ? 'attack' : 'baseline');
   if (slot >= ATTACK_ADDRESSES) {
     logIn(poolMember(ATTACK_ACCOUNTS + slot - ATTACK_ADDRESSES), 'login');
     // 정상 로그인 합계는 초당 약 4번이고, 주소마다 600초에 40번이 안 돼 한도 아래다.
-    return sleep(15 + Math.random() * 2);
+    return sleep(NORMAL_LOGIN_SECONDS + Math.random() * 2);
   }
   if (attacking) guess(slot);
   return sleep(2.1);

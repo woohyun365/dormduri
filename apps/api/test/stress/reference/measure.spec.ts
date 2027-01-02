@@ -243,6 +243,35 @@ describe('단계 측정', () => {
     expect(share.waitingAverage).toBe(2);
   });
 
+  it('pool 대기 가운데 앞뒤 5초 안에서 DB가 연결 대부분의 query를 실행하던 때의 몫을 따로 낸다', () => {
+    const share = (active: number, held = 1) =>
+      measureStage({
+        window: WINDOW,
+        k6: empty,
+        samples: every5.flatMap((second) => {
+          const { connections, ...rest } = database(second, second === 30 ? active : 1);
+          return [
+            reference(second, totals, {
+              'api_prisma_pool_connections{state="total"}': 6,
+              'api_prisma_pool_connections{state="waiting"}': 13,
+            }),
+            {
+              ...rest,
+              connections: { ...connections, 'dormduri_api/idle in transaction': held },
+            },
+          ];
+        }),
+        statements,
+        idleBusyAverage: 0,
+      }).share;
+    expect(share(4)).toMatchObject({ waitingAverage: 13, databaseWaitingAverage: 0 });
+    // API가 쥔 채 쉬는 연결은 DB가 일하는 것이 아니다.
+    expect(share(1, 6)).toMatchObject({ waitingAverage: 13, databaseWaitingAverage: 0 });
+    // 표본 열셋 가운데 25·30·35초의 셋
+    expect(share(5).waitingAverage).toBe(13);
+    expect(share(5).databaseWaitingAverage).toBeCloseTo(3);
+  });
+
   it('쓰기 작업의 API 평균과 hash 평균을 낸다', () => {
     const login = measured.writes.find(({ operation }) => operation === 'login');
     expect(login).toMatchObject({ count: 2, p95Ms: 600, routeAverageMs: 400 });

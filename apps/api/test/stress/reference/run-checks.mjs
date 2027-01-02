@@ -1,5 +1,6 @@
 // 단계를 시작하기 전의 확인과 k6에 줄 값. 모두 값만 받아 답하고, 읽고 부르는 일은 run-stage.mjs가 한다.
 import { evaluateStressTarget } from '../safety/stress-target.guard.ts';
+import { seriesSum, seriesValue } from './measure.mjs';
 import { ACCOUNT_POOL_SIZE, burstNeeded, memberAccount, paceOf, usesAccounts } from './stages.js';
 
 /** 전체를 켠 때와 참조 host를 만든 때부터 이 시간 안에 끝나지 않을 단계는 시작하지 않는다. */
@@ -138,12 +139,46 @@ export function clockOffset(answers) {
   return best ? Math.round(best.remote - (best.sentAt + best.answeredAt) / 2) : null;
 }
 
-/** 가짜 메일 서버가 받은 수와 API가 보냈다고 센 수의 차이가 다르면 메일이 다른 곳으로 갔을 수 있다. */
+const apisOf = ({ apis, api }) => (apis ? apis.map(({ values: own }) => own) : [api]);
+const mailCount = (wanted) => (sample) =>
+  apisOf(sample).reduce(
+    (sum, api) =>
+      sum + seriesSum(api, 'api_auth_mail_dispatch_total', ({ outcome }) => outcome === wanted),
+    0,
+  );
+const mailSent = mailCount('accepted');
+const mailUnknown = mailCount('unknown');
+/** 대기열은 DB에 하나이고 발송기를 도는 API가 잰다. 둘이면 값을 낸 쪽이 모두 0이어야 비었다. */
+const mailQueueEmpty = (sample) => {
+  const lags = apisOf(sample)
+    .map((api) => seriesValue(api, 'api_auth_mail_outbox_lag_seconds'))
+    .filter((lag) => lag !== null);
+  return lags.length > 0 && lags.every((lag) => lag === 0);
+};
+/** 마지막 표본 넷(15초) 동안 대기열이 비고 수가 그대로면 API가 보낸 수와 결과를 모르는 수, 아니면 null. */
+export function quietMailCounts(samples) {
+  const last = samples.slice(-4);
+  const [first] = last;
+  const quiet =
+    last.length === 4 &&
+    last.every(
+      (sample) =>
+        mailSent(sample) === mailSent(first) &&
+        mailUnknown(sample) === mailUnknown(first) &&
+        mailQueueEmpty(sample),
+    );
+  return quiet ? { api: mailSent(first), unknown: mailUnknown(first) } : null;
+}
+
+/**
+ * 가짜 메일 서버가 받은 수와 API가 보냈다고 센 수의 차이가 다르면 메일이 다른 곳으로 갔을 수 있다. API가 답을 받지 못해 결과를 모르는
+ * 메일(unknown)은 닿았을 수도 아닐 수도 있어 그만큼은 더 받아도 맞는 것으로 본다.
+ */
 export function mailProblem({ sink, api }) {
   const [received, sent] = [sink.after - sink.before, api.after - api.before];
-  return received === sent
+  return received >= sent && received <= sent + (api.unknown ?? 0)
     ? null
-    : `the mail server received ${received} and the API counted ${sent}`;
+    : `the mail server received ${received} and the API counted ${sent} (unknown ${api.unknown ?? 0})`;
 }
 
 const HIDDEN = [

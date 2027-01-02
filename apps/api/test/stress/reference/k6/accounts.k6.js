@@ -4,8 +4,11 @@ import { sleep } from 'k6';
 
 import { commonOptions, createMember, poolMember, record, run } from './client.js';
 
-/** 한 주소의 code 확인이 60초에 5번을 넘지 않는 간격. */
-const GAP_SECONDS = 13;
+/**
+ * 한 주소의 code 확인이 60초에 5번을 넘지 않고, 계정이 거의 없을 때 가입끼리 부딪혀 실패하지 않는 간격. 13초로 몰면 처음 30초쯤에
+ * 가입 일부가 503으로 끝났고 30초에서는 없었다.
+ */
+const GAP_SECONDS = 30;
 
 export const options = {
   ...commonOptions,

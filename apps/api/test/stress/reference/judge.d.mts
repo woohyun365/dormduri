@@ -29,6 +29,8 @@ export function databaseWaitShare(input: {
   readonly seconds: number;
   readonly busyAverage: number | null;
   readonly waitingAverage: number | null;
+  /** pool 대기 가운데 DB가 연결 대부분의 query를 실행하고 있던 때의 몫. 없으면 DB 탓으로 세는 대기가 없다. */
+  readonly databaseWaitingAverage?: number | null;
   readonly idleBusyAverage: number | null;
   readonly apiRequestSeconds: number | null;
   readonly hashSeconds: number | null;

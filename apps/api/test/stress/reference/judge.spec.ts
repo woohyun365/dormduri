@@ -123,6 +123,7 @@ describe('DB 대기 몫(LT-G2)', () => {
     seconds: 60,
     busyAverage: 1,
     waitingAverage: null,
+    databaseWaitingAverage: null,
     idleBusyAverage: 0,
     apiRequestSeconds: 100,
     hashSeconds: 0,
@@ -169,16 +170,29 @@ describe('DB 대기 몫(LT-G2)', () => {
     expect(result).toMatchObject({ high: 1, share: '모름' });
   });
 
-  it('pool 대기 수를 읽을 수 있으면 그 값을 두 값에 넣고 추정 구간은 쓰지 않는다', () => {
+  it('DB가 일하던 때의 pool 대기는 두 값에 모두 넣고 추정 구간은 쓰지 않는다', () => {
     const result = databaseWaitShare({
       ...base,
       busyAverage: 0.1,
       waitingAverage: 1,
+      databaseWaitingAverage: 1,
       crowdedRequestSeconds: 1_000,
     });
     expect(result.low).toBeCloseTo(0.66);
     expect(result.high).toBeCloseTo(0.66);
     expect(result.share).toBe('절반 이상');
+  });
+
+  it('DB가 일하고 있지 않던 때의 pool 대기는 위값에만 넣는다', () => {
+    const result = databaseWaitShare({
+      ...base,
+      busyAverage: 0.1,
+      waitingAverage: 1,
+      databaseWaitingAverage: 0.25,
+    });
+    expect(result.low).toBeCloseTo(0.21);
+    expect(result.high).toBeCloseTo(0.66);
+    expect(result.share).toBe('모름');
   });
 
   it('읽지 못한 값이 있으면 모름이다', () => {
@@ -246,6 +260,17 @@ describe('기준 5: API instance', () => {
     ['실패율 1%', failing, '절반 미만', failing, '걸림'],
   ] as const)('%s → %s', (_name, measured, share, compared, verdict) => {
     expect(judgeInstance({ minutes: measured, share, compared }).verdict).toBe(verdict);
+  });
+
+  it('DB 몫을 몰라도 비교 구간을 돌리고, hash를 빼서 넘지 않으면 안 걸림이다', () => {
+    const judged = (compared: typeof slow | null) =>
+      judgeInstance({ minutes: slow, share: '모름', compared });
+    expect(judged(null)).toMatchObject({ verdict: '못 잼', needsComparison: true });
+    expect(judged(fine).verdict).toBe('안 걸림');
+    expect(judged(slow)).toMatchObject({ verdict: '못 잼', needsComparison: false });
+    expect(
+      judgeInstance({ minutes: slow, share: '절반 이상', compared: null }).needsComparison,
+    ).toBe(false);
   });
 
   it('비교 구간을 돌려야 하는지 알려 준다', () => {
