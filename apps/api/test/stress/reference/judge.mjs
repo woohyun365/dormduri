@@ -85,12 +85,14 @@ export function judgeConnections({ samples }) {
 
 /**
  * 요청 시간 가운데 DB 연결을 쥐거나 기다린 몫의 범위. 재지 못하는 몫(pool 대기, 로그인 아닌 hash가 줄 선 시간, 일부러 늦춘
- * code 응답)은 한쪽으로 가정하지 않고 아래값과 위값에 나눠 넣는다.
+ * code 응답)은 한쪽으로 가정하지 않고 아래값과 위값에 나눠 넣는다. pool 대기는 host CPU가 꽉 차 API가 연결을 제때 돌려주지 못할 때도
+ * 쌓이므로, 그때 DB가 연결 대부분의 query를 실행하고 있던 몫만 아래값에 넣는다.
  */
 export function databaseWaitShare({
   seconds,
   busyAverage,
   waitingAverage,
+  databaseWaitingAverage,
   idleBusyAverage,
   apiRequestSeconds,
   hashSeconds,
@@ -115,9 +117,10 @@ export function databaseWaitShare({
     codeRequests * CODE_REQUEST_MINIMUM_SECONDS -
     otherHashQueued * HASH_QUEUE_LIMIT_SECONDS;
   const waited = known(waitingAverage) ? waitingAverage * seconds : null;
+  const waitedOnDatabase = known(databaseWaitingAverage) ? databaseWaitingAverage * seconds : 0;
   // 요청이 아닌 일이 쥔 시간은 아래값에서만 뺀다. 위값은 커질 수만 있어 '절반 미만'으로 잘못 읽지 않는다.
   const notRequests = dispatcherSeconds + realtimeSeconds + idleBusyAverage * seconds;
-  const low = Math.min(1, Math.max(0, held + (waited ?? 0) - notRequests) / longest);
+  const low = Math.min(1, Math.max(0, held + waitedOnDatabase - notRequests) / longest);
   const high =
     shortest <= 0 ? 1 : Math.min(1, (held + (waited ?? crowdedRequestSeconds)) / shortest);
   return { low, high, share: low >= 0.5 ? '절반 이상' : high < 0.5 ? '절반 미만' : '모름' };
@@ -178,10 +181,10 @@ export function judgeInstance({ minutes, share, compared }) {
   if (minutes.length < 6) return done(UNKNOWN, '재는 구간이 6분보다 짧음');
   if (!overFiveMinutes(minutes)) return done(CLEAR, '');
   if (share === '절반 이상') return done(CLEAR, 'DB가 원인이라 기준 1~4가 받음');
-  if (share !== '절반 미만') return done(UNKNOWN, 'DB 대기 몫을 가리지 못함');
   if (!compared) return done(UNKNOWN, '비교 구간을 돌리지 않음', true);
   if (compared.length < 6) return done(UNKNOWN, '비교 구간이 6분보다 짧음', true);
-  return overFiveMinutes(compared) ? done(HIT, '') : done(CLEAR, 'hash CPU가 원인');
+  if (!overFiveMinutes(compared)) return done(CLEAR, 'hash CPU가 원인');
+  return share === '절반 미만' ? done(HIT, '') : done(UNKNOWN, 'DB 대기 몫을 가리지 못함');
 }
 
 /** 이 단계의 값을 쓰지 못하는 이유. 비어 있으면 쓴다. 읽지 못한 값도 이유다. */

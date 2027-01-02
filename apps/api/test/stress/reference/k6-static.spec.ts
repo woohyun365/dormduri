@@ -29,6 +29,15 @@ describe('부하 script의 계약', () => {
     for (const name of importsOf(read(path))) expect(name).toMatch(/^(node:|\.\.?\/)/u);
   });
 
+  it('정한 간격과 기다리는 시간을 k6 script가 쓴다', () => {
+    expect(read('k6/accounts.k6.js')).toContain('ACCOUNT_GAP_SECONDS * 1_000');
+    expect(read('k6/client.js')).toContain('sleep(waitBeforeUsingCode(operation, ');
+    expect(read('k6/client.js')).toMatch(
+      /resendWhenBusy\(\s*\(\) => signUp\(person, 'prepare-signup'/u,
+    );
+    expect(read('k6/capacity.k6.js')).toContain('sleep(waitBeforeFirstLogin(');
+  });
+
   it('주소를 적는 header는 제한 시험의 위조 한 곳에만 있다', () => {
     const found = k6Files.flatMap((path) =>
       [
