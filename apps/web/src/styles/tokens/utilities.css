@@ -424,12 +424,18 @@
   border: 1px solid var(--color-stroke-subtle);
   border-radius: 2rem;
   /* On the dark palette, where a shadow is hardly seen, a step lighter than the night it floats on, with a bright line along
-     its top edge; on white the line is not seen. */
+     its top edge and the deeper shadow of the floating tabs (floating-surface). */
   background-color: var(--color-layer-floating);
   box-shadow:
-    inset 0 1px 0 color-mix(in oklab, var(--color-fg-on-brand) 20%, transparent),
-    0 2px 4px color-mix(in oklab, var(--color-media-scrim) 5%, transparent),
-    0 30px 60px -24px color-mix(in oklab, var(--color-media-scrim) 32%, transparent);
+    inset 0 1px 0
+      light-dark(transparent, color-mix(in oklab, var(--color-fg-on-media) 22%, transparent)),
+    0 2px 4px light-dark(color-mix(in oklab, var(--color-media-scrim) 5%, transparent), transparent),
+    0 30px 60px -24px
+      light-dark(color-mix(in oklab, var(--color-media-scrim) 32%, transparent), transparent),
+    0 2px 6px
+      light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 35%, transparent)),
+    0 16px 32px -8px
+      light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 65%, transparent));
 }
 
 @utility auth-panel-over-band {
