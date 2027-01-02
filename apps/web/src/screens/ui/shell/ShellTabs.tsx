@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BearFace } from '../bear';
 import type { BearName } from '../model/bears';
 import { shellCopy, shellTabs, type ShellTab } from '../model/shellCopy';
-import { shownCount } from '../nav/BarIcon';
+import { MOST, shownCount } from '../nav/BarIcon';
 import { FindIcon, HomeFilledIcon, HomeIcon, StoriesIcon, TalksIcon } from './ShellIcons';
 
 /** Where each tab leads: the routes are the app's, so whoever draws the shell names them. */
@@ -54,7 +54,7 @@ export function ShellTabs({
                     <span className="sr-only">, {shellCopy.waitingTalks(count)}</span>
                     <span
                       aria-hidden="true"
-                      className={`shell-count ${dock ? 'absolute top-1.75 left-1/2 ml-1.25' : ''}`}
+                      className={`shell-count ${dock ? `absolute left-1/2 ${count > MOST ? 'top-1.25 ml-2' : 'top-1.75 ml-1.25'}` : ''}`}
                     >
                       {shownCount(count)}
                     </span>

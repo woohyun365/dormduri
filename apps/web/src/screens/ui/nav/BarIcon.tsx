@@ -15,7 +15,7 @@ export const barIcon = (marked: boolean) =>
   `relative inline-flex size-target-primary items-center justify-center rounded-control hover:bg-brand-weak focus-visible:focus-ring ${marked ? 'bg-brand-weak text-fg-brand' : 'text-fg-neutral'}`;
 
 /** The most the badge counts to: a longer number would cover the icon (Owner 2027-01-01). */
-const MOST = 9;
+export const MOST = 9;
 
 export const shownCount = (count: number) => (count > MOST ? `${MOST}+` : `${count}`);
 
@@ -36,7 +36,7 @@ export function BarIcon({ label, icon: Icon, count = 0, countLabel, look = 'bar'
           aria-hidden="true"
           className={
             shell
-              ? 'absolute top-0.75 left-5.75 shell-count'
+              ? `absolute shell-count ${count > MOST ? 'top-0 left-6.5' : 'top-0.75 left-5.75'}`
               : `absolute top-1 min-w-4.5 rounded-full bg-brand-solid px-1 text-center bar-count leading-4.5 font-medium text-fg-on-brand ${count > MOST ? '-right-0.5' : 'right-0.5'}`
           }
         >
