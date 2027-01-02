@@ -454,6 +454,13 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     path,
     expect: page(PAGE_TITLES.unavailable, 503, '60'),
   })),
+  // cookie가 있어 저장한 화면을 쓰지 않는 요청도 같은 화면을 받는다.
+  {
+    mode: 'web-down',
+    path: '/',
+    headers: { Cookie: 'probe=1' },
+    expect: page(PAGE_TITLES.unavailable, 503, '60'),
+  },
   { mode: 'web-down', method: 'POST', path: '/', expect: page(PAGE_TITLES.unavailable, 503, '60') },
   // Web 무응답은 nginx가 upstream 오류 줄을 쓰려는 자리다. query·referer를 붙여 error log 판정(checkErrorLog)의 입력으로 쓴다.
   {
@@ -687,9 +694,26 @@ function prepareHostDirectories(repoRoot) {
       `import http from 'node:http';`,
       `import { webProxyRedirect } from './web-routes.mjs';`,
       `const rules = ${JSON.stringify(readWebProxyRedirect(repoRoot))};`,
+      `let answers = 0;`,
+      // 다음 답을 정하는 자리. 저장하는 요청은 방문자의 header를 Web에 넘기지 않으므로 container 안에서 따로 정한다(setStub).
+      `let next = {};`,
       `http.createServer((req, res) => {`,
+      `  if (req.url.startsWith('/__stub?')) {`,
+      `    next = Object.fromEntries(new URL(req.url, 'http://stub').searchParams);`,
+      `    res.end('set');`,
+      `    return;`,
+      `  }`,
       `  res.setHeader('X-Powered-By', 'stub-web');`,
       `  res.setHeader('X-Stub-Uri', req.url);`,
+      // 답마다 다른 번호: 같은 번호의 답이 다시 오면 ingress가 저장해 둔 답이다(storedAnswerChecks).
+      `  res.setHeader('X-Stub-Answer', String((answers += 1)));`,
+      `  res.setHeader('X-Stub-Encoding', req.headers['accept-encoding'] ?? 'none');`,
+      `  res.setHeader('Cache-Control', 'private, no-store');`,
+      `  res.setHeader('Server-Timing', 'sentry-trace;desc="probe"');`,
+      `  res.setHeader('X-Stub-Visitor', req.headers['x-stub-visitor'] ?? 'none');`,
+      `  res.setHeader('X-Stub-Received', encodeURIComponent(JSON.stringify(req.headers)));`,
+      `  if (next.cookie) res.setHeader('Set-Cookie', 'probe=1');`,
+      `  if (next.status) res.statusCode = Number(next.status);`,
       `  const location = req.headers.cookie ? null : webProxyRedirect(rules, req.url);`,
       `  if (location) {`,
       `    res.writeHead(307, { Location: location });`,
@@ -798,6 +822,8 @@ export function request({
   headers: extraHeaders = {},
   contentLength = 2,
   http2: overHttp2 = false,
+  agent,
+  body: sentBody,
 }) {
   if (overHttp2)
     return requestHttp2({ host, path, method, port: ports.https, address, verify, contentLength });
@@ -832,6 +858,7 @@ export function request({
         path,
         servername: host,
         rejectUnauthorized: verify,
+        agent,
         headers: {
           Host: host,
           ...extraHeaders,
@@ -863,7 +890,7 @@ export function request({
     );
     req.on('timeout', () => req.destroy(new Error('timeout')));
     if (method !== 'GET') req.write('{}');
-    req.end();
+    req.end(sentBody);
   });
 }
 
@@ -1226,6 +1253,229 @@ async function apiRouteChecks({ names, directories }) {
   return rows;
 }
 
+// 저장해 둔 답(snippets/reuse-page.conf·reuse-file.conf)을 실제 nginx에서 본다. stub Web이 답마다 붙이는 번호가 같으면 저장된 답이고
+// 다르면 Web까지 간 것이다. 자정의 앞뒤는 시계를 옮길 수 없어 ingress-config test가 설정의 map으로 본다.
+export const STORED_PAGE_DRAIN_MS = 6_000;
+async function storedAnswerChecks({ names, directories, ports }) {
+  const rows = [];
+  const gzip = { 'Accept-Encoding': 'gzip, deflate, br' };
+  const ask = (path, headers = {}, method = 'GET') =>
+    request({ path, method, ports, headers: { ...gzip, ...headers } });
+  const number = (response) => response.headers?.['x-stub-answer'] ?? `status ${response.status}`;
+  const check = (label, pass, detail) =>
+    rows.push({
+      mode: 'serving',
+      scheme: 'https',
+      method: '—',
+      path: `stored answer: ${label}`,
+      status: detail,
+      pass,
+      problems: pass ? [] : [String(detail)],
+    });
+  // 두 번 물어 둘째가 저장된 답인지.
+  const repeated = async (label, stored, path, headers, method) => {
+    const answers = [
+      number(await ask(path, headers, method)),
+      number(await ask(path, headers, method)),
+    ];
+    check(label, (answers[0] === answers[1]) === stored, answers.join(' → '));
+  };
+
+  for (const path of ['/', '/privacy', '/terms']) await repeated(`${path} is reused`, true, path);
+  const landing = await ask('/');
+  const promoted = await ask('/?utm_source=probe&utm_medium=b&utm_campaign=c');
+  check(
+    'a promotion address gets the same landing',
+    number(landing) === number(promoted),
+    `${number(landing)} → ${number(promoted)}`,
+  );
+  check(
+    'browsers are still told to keep nothing',
+    promoted.headers['cache-control'] === 'private, no-store',
+    promoted.headers['cache-control'],
+  );
+  check(
+    'the page does not name the trace of the request it was drawn for',
+    promoted.headers['server-timing'] === undefined,
+    promoted.headers['server-timing'] ?? 'none',
+  );
+  await sleep(STORED_PAGE_DRAIN_MS);
+  const drawn = await ask('/?utm_source=probe');
+  check(
+    'the landing is drawn again after its time, without the query',
+    number(drawn) !== number(landing) && drawn.headers['x-stub-uri'] === '/',
+    `${number(landing)} → ${number(drawn)} ${drawn.headers['x-stub-uri']}`,
+  );
+  const plain = await ask('/', { 'Accept-Encoding': 'identity' });
+  check(
+    'a browser without gzip gets its own answer',
+    number(plain) !== number(drawn) && plain.headers['x-stub-encoding'] === 'none',
+    `${number(drawn)} → ${number(plain)} ${plain.headers['x-stub-encoding']}`,
+  );
+  await repeated('a request with a cookie is not', false, '/', { Cookie: 'probe=1' });
+  await repeated('for a visitor who came before too', true, '/', {
+    Cookie: '__Host-entry-channel=SEARCH.LANDING.-.2027-01-02.2027-01-02.visited',
+  });
+  await repeated('a screen change inside the app is not', false, '/?_rsc=probe', { RSC: '1' });
+  const inApp = await ask('/?_rsc=probe', { RSC: '1' });
+  check(
+    'a screen change keeps its query',
+    inApp.headers['x-stub-uri'] === '/?_rsc=probe',
+    inApp.headers['x-stub-uri'],
+  );
+  await repeated('a version address is not', false, '/privacy?version=2026-11-01');
+  await repeated('the login screen is not', false, '/login');
+  await repeated('a request to the BFF is not', false, '/api/users/me');
+  await repeated('a request that is not a read is not', false, '/', {}, 'POST');
+
+  // 저장하는 답은 모두가 받으므로 한 방문자의 header가 그 답을 바꿀 수 없어야 한다. 저장하지 않는 요청은 header를 그대로 가진다.
+  const file = '/_next/static/chunks/probe.js';
+  await sleep(STORED_PAGE_DRAIN_MS);
+  // ingress가 Web에 보내는 header의 전부. 요청 번호도 방문자가 적은 글자가 아니라 ingress가 만든 것이다.
+  const sentByIngress = [
+    'accept-encoding',
+    'host',
+    'x-forwarded-for',
+    'x-forwarded-host',
+    'x-forwarded-proto',
+    'x-request-id',
+  ];
+  for (const path of ['/', '/privacy', '/terms', file]) {
+    const first = await request({
+      path,
+      ports,
+      headers: {
+        ...gzip,
+        'Content-Length': '13',
+        'User-Agent': 'visitor-agent',
+        'X-Request-Id': 'visitor-number',
+        'X-Stub-Visitor': 'visitor-header',
+      },
+      body: 'visitor-body!',
+    });
+    const second = await ask(path);
+    const received = decodeURIComponent(first.headers?.['x-stub-received'] ?? '%7B%7D');
+    const names = Object.keys(JSON.parse(received)).sort();
+    check(
+      `${path} is drawn without anything the visitor it is drawn for sent`,
+      names.join() === sentByIngress.join() &&
+        !received.includes('visitor') &&
+        number(first) === number(second),
+      `${names.join(' ')} ${number(first)} → ${number(second)}`,
+    );
+  }
+  for (const [label, path, headers, method] of [
+    ['a request with a cookie', '/', { Cookie: 'probe=1' }],
+    ['a screen change', '/privacy', { RSC: '1' }],
+    ['a version address', '/terms?version=2026-11-01', {}],
+    ['a request that is not a read', '/', {}, 'POST'],
+  ]) {
+    const answer = await ask(path, { ...headers, 'X-Stub-Visitor': 'own' }, method);
+    check(
+      `${label} keeps its headers and its address`,
+      answer.headers['x-stub-visitor'] === 'own' && answer.headers['x-stub-uri'] === path,
+      `${answer.headers['x-stub-visitor']} ${answer.headers['x-stub-uri']}`,
+    );
+  }
+
+  // 저장된 답이 없을 때 온 오류와 Set-Cookie는 저장하지 않는다.
+  const setStub = (query) =>
+    docker([
+      'exec',
+      names.web,
+      'node',
+      '-e',
+      `fetch('http://127.0.0.1:3000/__stub?${query}').then((answer) => process.exit(answer.ok ? 0 : 1))`,
+    ]);
+  await sleep(STORED_PAGE_DRAIN_MS);
+  setStub('status=500');
+  const failed = await ask('/privacy');
+  setStub('');
+  const recovered = await ask('/privacy');
+  check(
+    'an error is not',
+    failed.status === 500 && recovered.status === 200,
+    `${failed.status} → ${recovered.status}`,
+  );
+  setStub('cookie=1');
+  await repeated('an answer that sets a cookie is not', false, '/terms');
+  setStub('');
+
+  await repeated('a script is reused', true, file);
+  await repeated('a style is reused', true, '/_next/static/chunks/probe.css');
+  await repeated('for a member too', true, file, { Cookie: 'probe=1' });
+  await repeated('a font is not', false, '/_next/static/media/probe.woff2');
+  await repeated('a file whose name stays is not', false, '/_next/static/open-source-licenses.txt');
+  setStub('status=404');
+  await repeated('a missing file is not', false, '/_next/static/chunks/gone.js');
+  setStub('');
+
+  // host의 표시 파일 하나로 저장을 끄고 켠다. 점검 mode는 저장된 답이 있어도 바로 점검 화면이다.
+  const flag = async (name, run) => {
+    const path = join(directories.mode, name);
+    // macOS의 bind mount는 파일을 쓰고 지운 것이 container에 조금 늦게 보인다.
+    const seen = async (expected) => {
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const { status } = docker(
+          ['exec', names.ingress, 'test', '-f', `/run/dormduri-mode/${name}`],
+          { allowFailure: true },
+        );
+        if ((status === 0) === expected) return;
+        await sleep(250);
+      }
+      throw new Error(`the ingress did not see the ${name} file change`);
+    };
+    writeFileSync(path, '');
+    chmodSync(path, 0o644);
+    await seen(true);
+    await run();
+    rmSync(path);
+    await seen(false);
+  };
+  await repeated('on before the switch', true, '/');
+  await flag('store-off', async () => {
+    await repeated('the switch turns the pages off', false, '/');
+    await repeated('and the files', false, file);
+  });
+  await repeated('on again', true, '/');
+  await flag('maintenance', async () => {
+    const { status } = await ask('/');
+    check('maintenance mode does not wait for a stored page', status === 503, status);
+  });
+
+  // 배포가 보낼 Web을 바꾸면 앞 Web의 화면을 내지 않는다(이름 파일과 reload, infra/user-host/ssm/rollout.sh).
+  const nameFile = join(directories.mode, 'web-upstream.conf');
+  const point = async (name) => {
+    docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
+    const url = 'http://127.0.0.1:8083/__ingress/web-upstream';
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const seen = docker(['exec', names.ingress, 'curl', '-s', '-m', '1', url], {
+        allowFailure: true,
+      }).stdout.trim();
+      if (seen === `web-upstream=${name}`) return;
+      await sleep(500);
+    }
+    throw new Error(`the ingress did not take the Web name ${name}`);
+  };
+  // 열어 둔 연결은 reload 뒤에도 물러나는 nginx가 앞 Web으로 답하므로 물을 때마다 새로 연결한다.
+  const askAnew = async () => {
+    const answers = [];
+    for (const path of ['/', file])
+      answers.push(number(await request({ path, ports, headers: gzip, agent: false })));
+    return answers;
+  };
+  const before = await askAnew();
+  writeFileSync(nameFile, `set $web_name ${names.web};\n`);
+  chmodSync(nameFile, 0o644);
+  await point(names.web);
+  const after = await askAnew();
+  check('a new Web draws its own landing', before[0] !== after[0], `${before[0]} → ${after[0]}`);
+  check('and its files stay', before[1] === after[1], `${before[1]} → ${after[1]}`);
+  rmSync(nameFile);
+  await point('web');
+  return rows;
+}
+
 async function privateListenerChecks({ names, directories, nginxImage, ports }) {
   const rows = [];
   const containers = { web: names.web, webPeer: names.webPeer, apiPeer: names.apiPeer };
@@ -1497,13 +1747,20 @@ export async function runIngressSmoke({
       // 앞 mode의 렌더 경로 요청이 채운 칸이 빈 뒤에 burst를 보내고, burst가 채운 칸이 빈 뒤에 다음 mode로 간다.
       if (mode === 'rate-limit' || burstSent) await sleep(RENDER_LIMIT_DRAIN_MS);
       burstSent = mode === 'rate-limit';
-      if (mode === 'web-down') docker(['stop', '--timeout', '5', names.web]);
+      if (mode === 'web-down') {
+        docker(['stop', '--timeout', '5', names.web]);
+        // 저장된 화면은 Web이 멈춘 뒤에도 제 시간까지 나간다. 그 시간이 지난 뒤의 답을 본다.
+        await sleep(STORED_PAGE_DRAIN_MS);
+      }
       if (mode === 'maintenance') {
         writeFileSync(join(directories.mode, 'maintenance'), '');
         chmodSync(join(directories.mode, 'maintenance'), 0o644);
       }
       if (mode === 'serving' && !webImage)
-        rows.push(...(await privateListenerChecks({ names, directories, nginxImage, ports })));
+        rows.push(
+          ...(await privateListenerChecks({ names, directories, nginxImage, ports })),
+          ...(await storedAnswerChecks({ names, directories, ports })),
+        );
       for (const testCase of cases) {
         const burst = testCase.burst ? await burstUntilLimited(testCase, ports) : null;
         const response = burst ? burst.response : await request({ ...testCase, ports });

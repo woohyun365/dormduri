@@ -628,6 +628,250 @@ test('the smoke burst judges against the config values and waits long enough for
   assert.match(judge(400, 2_000, false)[0], /no 429 after 400 accepted requests/u);
 });
 
+// The ingress answers the three public pages and the Web's named files from a stored answer, so a crowd of visitors does
+// not take the Web's CPU from login (#1710). Everything a visitor or a moment can change stays outside the store.
+const REUSE_PAGE = 'include /etc/nginx/snippets/reuse-page.conf;';
+const REUSE_FILE = 'include /etc/nginx/snippets/reuse-file.conf;';
+const reusePage = () => read('snippets/reuse-page.conf');
+const reuseFile = () => read('snippets/reuse-file.conf');
+const STORED_PAGES = ['/', '/privacy', '/terms'];
+
+// Reads one `map` of the config and answers it as nginx does: an exact value first, then the patterns in order.
+function nginxMap(variable) {
+  const block = new RegExp(`^map (\\S+) \\$${variable} \\{\\n([\\s\\S]*?)^\\}$`, 'mu').exec(conf);
+  assert.ok(block, `${variable} map`);
+  const unquote = (text) => text.replace(/^(['"])(.*)\1$/u, '$2');
+  const rows = block[2]
+    .split('\n')
+    .map((line) => line.replace(/^\s*#.*$/u, '').trim())
+    .filter(Boolean)
+    .map((line) => /^("[^"]*"|'[^']*'|\S+)\s+("[^"]*"|'[^']*'|\S+);$/u.exec(line))
+    .map((row) => ({ when: unquote(row[1]), then: unquote(row[2]) }));
+  return {
+    source: unquote(block[1]),
+    answer(value) {
+      const exact = rows.find((row) => row.when === value && row.when !== 'default');
+      if (exact) return exact.then;
+      for (const row of rows.filter((item) => item.when.startsWith('~'))) {
+        const insensitive = row.when.startsWith('~*');
+        const match = new RegExp(
+          row.when.slice(insensitive ? 2 : 1),
+          insensitive ? 'iu' : 'u',
+        ).exec(value);
+        if (match)
+          return row.then.replace(
+            /\$\{?(\w+)\}?/gu,
+            (whole, name) => match.groups?.[name] ?? whole,
+          );
+      }
+      const rest = rows.find((row) => row.when === 'default')?.then ?? '';
+      return rest === unquote(block[1]) ? value : rest;
+    },
+  };
+}
+
+test('only the three public pages and the Next.js files are answered from a stored answer', () => {
+  const including = (snippet) =>
+    apexLocations
+      .filter((location) => location.body.includes(snippet))
+      .map((location) => location.path);
+  assert.deepEqual(including(REUSE_PAGE).sort(), STORED_PAGES);
+  assert.deepEqual(including(REUSE_FILE), ['/_next/static/']);
+  // No other server block stores an answer, and nothing stores one outside the two snippets.
+  assert.equal(conf.split(REUSE_PAGE).length - 1, STORED_PAGES.length);
+  assert.equal(conf.split(REUSE_FILE).length - 1, 1);
+  for (const source of [
+    headers,
+    proxyWeb,
+    proxyBff,
+    proxyWebPass,
+    proxyApi,
+    staticPage,
+    jsonAnswer,
+  ])
+    assert.doesNotMatch(source, /proxy_cache/u);
+  assert.doesNotMatch(conf, /^\s*proxy_cache(?!_path)/mu);
+  // A stored page is still counted against the address that asks for it.
+  for (const location of apexLocations.filter((item) => item.body.includes(REUSE_PAGE)))
+    assert.ok(location.body.indexOf(LIMIT_RENDERED) < location.body.indexOf(REUSE_PAGE));
+  // The browser starts its own trace on exactly these pages: their HTML names the trace of the one render.
+  const web = readFileSync(
+    resolve(repoRoot, 'apps/web/src/observability/sentry/stored-pages.ts'),
+    'utf8',
+  );
+  const list = /STORED_PAGES[^=]*= \[([^\]]*)\]/u.exec(web)?.[1];
+  assert.deepEqual(
+    [...(list ?? '').matchAll(/'([^']+)'/gu)].map((match) => match[1]).sort(),
+    STORED_PAGES,
+  );
+});
+
+test('a stored page lives five seconds, for one Web, one side of midnight in Seoul and one encoding', () => {
+  const snippet = reusePage();
+  assert.match(snippet, /^proxy_cache dormduri_pages;$/mu);
+  assert.match(
+    snippet,
+    /^proxy_cache_key "\$web_name\|\$dormduri_store_day\|\$uri\|\$dormduri_store_encoding";$/mu,
+  );
+  // Only a 200 is stored: no error, redirect or not-found page.
+  assert.deepEqual(snippet.match(/^proxy_cache_valid .*$/gmu), ['proxy_cache_valid 200 5s;']);
+  // The Web marks these pages no-store for browsers; that header still reaches them. Set-Cookie stays a reason not to store.
+  assert.match(snippet, /^proxy_ignore_headers Cache-Control Expires Vary;$/mu);
+  // The browser SDK continues a trace named in this header as well as in the HTML.
+  assert.match(snippet, /^proxy_hide_header Server-Timing;$/mu);
+  // The last answer is given only while its replacement is being drawn, never in place of a Web that is down or failed.
+  assert.match(snippet, /^proxy_cache_lock on;$/mu);
+  assert.match(snippet, /^proxy_cache_use_stale updating;$/mu);
+  assert.doesNotMatch(snippet, /background_update/u);
+  assert.match(
+    conf,
+    /^proxy_cache_path \/tmp\/pages levels=1 keys_zone=dormduri_pages:1m max_size=2m inactive=10s use_temp_path=off;$/mu,
+  );
+});
+
+test('a version takes effect at midnight in Seoul on a page drawn after it', () => {
+  const day = nginxMap('dormduri_store_day');
+  assert.equal(day.source, '$time_iso8601');
+  // The image sets no time zone, so the clock nginx writes is UTC: 15:00 is midnight in Seoul.
+  assert.doesNotMatch(dockerfile, /\bTZ\b/u);
+  const before = day.answer('2027-01-02T14:59:59+00:00');
+  const after = day.answer('2027-01-02T15:00:00+00:00');
+  assert.notEqual(before, after);
+  assert.equal(day.answer('2027-01-02T14:59:54+00:00'), before);
+  assert.equal(day.answer('2027-01-02T15:00:04+00:00'), after);
+  assert.notEqual(day.answer('2027-01-03T14:59:59+00:00'), before);
+  assert.notEqual(day.answer('2027-01-03T15:00:00+00:00'), after);
+  // A clock in another zone would put midnight elsewhere: then no second's answer is used in the next.
+  assert.notEqual(day.answer('2027-01-03T00:00:00+09:00'), day.answer('2027-01-03T00:00:01+09:00'));
+});
+
+test('a request that can get another answer is neither stored nor answered from the store', () => {
+  const skip = nginxMap('dormduri_store_skip');
+  assert.equal(
+    skip.source,
+    '$dormduri_store_off$dormduri_store_method$dormduri_store_cookie$http_rsc$dormduri_store_query',
+  );
+  assert.equal(skip.answer(''), '');
+  const method = nginxMap('dormduri_store_method');
+  assert.equal(method.source, '$request_method');
+  assert.deepEqual(['GET', 'HEAD', 'POST', 'OPTIONS'].map(method.answer), ['', '', '1', '1']);
+  assert.equal(skip.answer('a=b'), '1');
+  // A visitor who came before keeps one cookie that only the visit signal reads, and the pages draw the same with it.
+  // Beside any other cookie, such as a login, the request goes to the Web.
+  const cookie = nginxMap('dormduri_store_cookie');
+  assert.equal(cookie.source, '$http_cookie');
+  const contract = readdirSync(resolve(repoRoot, 'packages/product-metrics/contract/src'), {
+    recursive: true,
+  })
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+    .map((file) =>
+      readFileSync(resolve(repoRoot, 'packages/product-metrics/contract/src', file), 'utf8'),
+    )
+    .join('\n');
+  const entry = /ENTRY_SOURCE_COOKIE_NAME = '([^']+)'/u.exec(contract)[1];
+  assert.equal(cookie.answer(''), '');
+  assert.equal(cookie.answer(`${entry}=SEARCH.LANDING.-.2027-01-02.2027-01-02.visited`), '');
+  for (const others of [
+    '__Host-auth-token=a',
+    `${entry}=a; __Host-auth-token=b`,
+    `__Host-auth-token=b; ${entry}=a`,
+    `${entry}x=a`,
+    `x${entry}=a`,
+  ])
+    assert.equal(cookie.answer(others), '1', others);
+  // `?version=` opens another version and a missing one answers 404: a legal address with a query goes to the Web.
+  const query = nginxMap('dormduri_store_query');
+  assert.equal(query.source, '$uri?$args');
+  assert.equal(query.answer('/?utm_source=poster'), '');
+  assert.equal(query.answer('/privacy?'), '');
+  for (const address of ['/privacy?version=2026-11-01', '/terms?version=', '/terms?x=1'])
+    assert.notEqual(query.answer(address), '', address);
+});
+
+test('one host file turns the store off without a reload', () => {
+  const at = (text) => {
+    assert.equal(apex.split(text).length, 2, text);
+    return apex.indexOf(text);
+  };
+  const reset = at("set $dormduri_store_off '';");
+  const flag =
+    /if \(-f \/run\/dormduri-mode\/store-off\) \{\s*set \$dormduri_store_off 1;\s*\}/u.exec(apex);
+  assert.ok(flag && reset < flag.index);
+});
+
+test('a stored answer is asked for without anything the visitor sent, and every other request goes to the Web as it came', () => {
+  // One visitor's request draws the answer everyone gets, so nothing in it may reach the Web: a header can change the
+  // answer, and the HTML holds the query it was asked with (#1710).
+  const own = 'include /etc/nginx/snippets/reuse-request.conf;';
+  const lines = (path) =>
+    read(path)
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(lines('snippets/reuse-request.conf'), [
+    'proxy_pass_request_headers off;',
+    'proxy_pass_request_body off;',
+    // Without this nginx still names the length of the body it drops, and the Web waits for it.
+    'proxy_set_header Content-Length "";',
+    "set $args '';",
+    // proxy-web-pass.conf sends this number, and a visitor can write it.
+    'set $request_id_or_fallback $request_id;',
+  ]);
+  for (const snippet of [reusePage(), reuseFile()]) assert.equal(snippet.split(own).length, 2);
+  // A request that is not stored leaves before the query is dropped, for a location that changes nothing of it. That
+  // location counts it against its address, and answers for a Web that is down as the other pages do.
+  const page = reusePage();
+  const leave =
+    /^error_page 418 = @drawn_page;\nrecursive_error_pages on;\nif \(\$dormduri_store_skip\) \{\n {2}return 418;\n\}$/mu.exec(
+      page,
+    );
+  assert.ok(leave && leave.index < page.indexOf(own));
+  const drawn = apexLocations.find((location) => location.path === '@drawn_page');
+  assert.equal(drawn?.body.trim(), 'include /etc/nginx/snippets/draw-page.conf;');
+  assert.deepEqual(lines('snippets/draw-page.conf'), [LIMIT_RENDERED, PROXY_WEB]);
+});
+
+test('the Web answers the store in the encoding the answer is kept under', () => {
+  const encoding = nginxMap('dormduri_store_encoding');
+  assert.equal(encoding.source, '$http_accept_encoding');
+  for (const value of ['gzip', 'gzip, deflate, br, zstd', 'br, GZIP;q=0.5'])
+    assert.equal(encoding.answer(value), 'gzip', value);
+  for (const value of ['', 'br', 'deflate', 'gzip;q=0', 'br, gzip; q=0.0, identity'])
+    assert.equal(encoding.answer(value), '', value);
+  for (const snippet of [reusePage(), reuseFile()])
+    assert.match(snippet, /^proxy_set_header Accept-Encoding \$dormduri_store_encoding;$/mu);
+});
+
+test('only scripts and styles, whose name follows their content, are stored, compressed, within the room of the container', () => {
+  const snippet = reuseFile();
+  assert.match(snippet, /^proxy_cache dormduri_files;$/mu);
+  assert.match(snippet, /^proxy_cache_key "\$uri";$/mu);
+  assert.deepEqual(snippet.match(/^proxy_cache_valid .*$/gmu), ['proxy_cache_valid 200 1h;']);
+  assert.match(snippet, /^proxy_cache_lock on;$/mu);
+  assert.doesNotMatch(snippet, /use_stale/u);
+  assert.match(snippet, /^proxy_cache_bypass \$dormduri_file_skip;$/mu);
+  assert.match(snippet, /^proxy_no_cache \$dormduri_file_skip;$/mu);
+  const skip = nginxMap('dormduri_file_skip');
+  assert.equal(skip.source, '$dormduri_store_off$dormduri_store_encoding:$uri');
+  assert.equal(skip.answer('1gzip:/_next/static/chunks/0a1b.js'), '1');
+  assert.equal(skip.answer('gzip:/_next/static/chunks/0a1b.js'), '');
+  assert.equal(skip.answer('gzip:/_next/static/chunks/0a1b.css'), '');
+  // Fonts and pictures together outgrow the room this store has, so the Web answers them.
+  for (const other of [
+    'gzip:/_next/static/media/NotoSansKR.latin.2q2x.woff2',
+    'gzip:/_next/static/media/hero.0a1b.webp',
+    ':/_next/static/chunks/0a1b.js',
+    'gzip:/_next/static/open-source-licenses.txt',
+    'gzip:/_next/static/build-id/_buildManifest.js',
+  ])
+    assert.equal(skip.answer(other), '1', other);
+  // nginx trims a store to its size a while after it grew, so the two sizes stay well under the tmpfs they share.
+  const size = (zone) =>
+    Number(new RegExp(`keys_zone=${zone}:\\S+ max_size=(\\d+)m `, 'u').exec(conf)?.[1]);
+  const compose = readFileSync(resolve(repoRoot, 'infra/user-host/compose.yml'), 'utf8');
+  const room = Number(/^ {2}ingress:[\s\S]*?- \/tmp:size=(\d+)m/mu.exec(compose)[1]);
+  assert.ok(size('dormduri_pages') + size('dormduri_files') <= room / 2);
+});
+
 test('the 429 page tells the client when to retry', () => {
   const page = apexLocations.find(
     (location) => location.path === '/__pages/too-many-requests.html',

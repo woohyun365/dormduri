@@ -211,6 +211,36 @@ function observeConfig() {
     body: socketReturn.args[1],
     retryAfter: children(socketAnswer, 'add_header', 'Retry-After')[0]?.args[1] ?? null,
   });
+  // 저장하는 화면의 주소에서 저장한 답을 쓰지 않는 요청은 같은 주소의 둘째 location으로 간다(reuse-page.conf). 그 location은 화면 하나의 주소를
+  // 더하지 않고 나머지 답(한도, Web 무응답, 경로 guard)이 다른 화면과 같아야 하므로, 주소 목록에서만 빼고 아래 대조에는 함께 넣는다.
+  const isNamed = (item) => locationOf(item).path.startsWith('@');
+  const drawn = only(
+    proxied.filter(isNamed),
+    'location for requests a stored page does not answer',
+  );
+  own(drawn, 'web-exact');
+  use(...children(drawn, 'proxy_pass'));
+  const leaving = proxied.filter((item) =>
+    children(item, 'error_page').some((node) => errorPage(node).target.startsWith('@')),
+  );
+  assert.deepEqual(leaving.map((item) => locationOf(item).path).sort(), [
+    '/',
+    '/privacy',
+    '/terms',
+  ]);
+  for (const item of leaving) {
+    const leave = only(
+      children(item, 'error_page').filter((node) => errorPage(node).target.startsWith('@')),
+      'error_page to the second location',
+    );
+    const when = only(children(item, 'if', '($dormduri_store_skip)'), 'store skip');
+    const back = only(children(when, 'return'), 'store skip return');
+    assert.equal(errorPage(leave).target, locationOf(drawn).path);
+    assert.deepEqual(errorPage(leave).codes, [Number(back.args[0])]);
+    // 둘째 location에서도 429·503 안내 화면이 나가게 한다.
+    assert.deepEqual(only(children(item, 'recursive_error_pages'), 'recursive').args, ['on']);
+    use(leave, back);
+  }
   for (const [id, modifier] of [
     ['web-exact', '='],
     ['web-prefix', '^~'],
@@ -308,7 +338,10 @@ function observeConfig() {
     const limitPage = errorPage(limitPages[0]);
     assert.deepEqual(limitPage.codes, [limitStatus]);
     set('rate-limited', {
-      paths: limited.map((item) => locationOf(item).path).sort(),
+      paths: limited
+        .filter((item) => !isNamed(item))
+        .map((item) => locationOf(item).path)
+        .sort(),
       status: limitStatus,
       form: 'page',
       ...pageFacts(limitPage.target, limitStatus),
@@ -316,7 +349,12 @@ function observeConfig() {
   }
   const limitedKeys = new Set(limited.map((item) => item.key));
 
-  const guards = proxied.flatMap((item) => children(item, 'if'));
+  const guards = proxied.flatMap((item) => children(item, 'if', '($uri'));
+  assert.equal(
+    proxied.flatMap((item) => children(item, 'if')).length,
+    guards.length + leaving.length,
+    'no other condition in an allow-list location',
+  );
   assert.equal(guards.length, proxied.length, 'every allow-list location guards the decoded path');
   assert.equal(new Set(guards.map((item) => item.args.join(' '))).size, 1);
   const guardReturns = guards.map((item) => only(children(item, 'return'), 'guard return'));
