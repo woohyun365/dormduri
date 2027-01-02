@@ -717,11 +717,9 @@ test('a stored page lives five seconds, for one Web, one side of midnight in Seo
   assert.deepEqual(snippet.match(/^proxy_cache_valid .*$/gmu), ['proxy_cache_valid 200 5s;']);
   // The Web marks these pages no-store for browsers; that header still reaches them. Set-Cookie stays a reason not to store.
   assert.match(snippet, /^proxy_ignore_headers Cache-Control Expires Vary;$/mu);
-  assert.match(snippet, /^proxy_cache_bypass \$dormduri_store_skip;$/mu);
-  assert.match(snippet, /^proxy_no_cache \$dormduri_store_skip;$/mu);
   // The browser SDK continues a trace named in this header as well as in the HTML.
   assert.match(snippet, /^proxy_hide_header Server-Timing;$/mu);
-  // The last answer is given only while its replacement is being drawn, never in place of a Web that does not answer.
+  // The last answer is given only while its replacement is being drawn, never in place of a Web that is down or failed.
   assert.match(snippet, /^proxy_cache_lock on;$/mu);
   assert.match(snippet, /^proxy_cache_use_stale updating;$/mu);
   assert.doesNotMatch(snippet, /background_update/u);
@@ -751,9 +749,12 @@ test('a request that can get another answer is neither stored nor answered from 
   const skip = nginxMap('dormduri_store_skip');
   assert.equal(
     skip.source,
-    '$dormduri_store_off$dormduri_store_cookie$http_rsc$dormduri_store_query',
+    '$dormduri_store_off$dormduri_store_method$dormduri_store_cookie$http_rsc$dormduri_store_query',
   );
   assert.equal(skip.answer(''), '');
+  const method = nginxMap('dormduri_store_method');
+  assert.equal(method.source, '$request_method');
+  assert.deepEqual(['GET', 'HEAD', 'POST', 'OPTIONS'].map(method.answer), ['', '', '1', '1']);
   assert.equal(skip.answer('a=b'), '1');
   // A visitor who came before keeps one cookie that only the visit signal reads, and the pages draw the same with it.
   // Beside any other cookie, such as a login, the request goes to the Web.
@@ -798,17 +799,33 @@ test('one host file turns the store off without a reload', () => {
   assert.ok(flag && reset < flag.index);
 });
 
-test('the landing is drawn without the query of the visitor it is drawn for', () => {
-  // The HTML holds the query it was asked with, so a stored one would hand it to the next visitor.
-  const args = nginxMap('dormduri_landing_args');
-  assert.equal(args.source, '$http_rsc');
-  assert.equal(args.answer(''), '');
-  assert.equal(args.answer('1'), '$args');
-  const landing = apexLocations.find(
-    (location) => location.modifier === '=' && location.path === '/',
+test('a stored answer is asked for without anything the visitor sent, and every other request goes to the Web as it came', () => {
+  // One visitor's request draws the answer everyone gets, so nothing in it may reach the Web: a header can change the
+  // answer, and the HTML holds the query it was asked with (#1710).
+  for (const [name, snippet] of [
+    ['page', reusePage()],
+    ['file', reuseFile()],
+  ]) {
+    assert.match(snippet, /^proxy_pass_request_headers off;$/mu, name);
+    assert.match(snippet, /^proxy_pass_request_body off;$/mu, name);
+    assert.match(snippet, /^set \$args '';$/mu, name);
+  }
+  // A request that is not stored leaves before the query is dropped, for a location that changes nothing of it. That
+  // location counts it against its address, and answers for a Web that is down as the other pages do.
+  const page = reusePage();
+  const leave =
+    /^error_page 418 = @drawn_page;\nrecursive_error_pages on;\nif \(\$dormduri_store_skip\) \{\n {2}return 418;\n\}$/mu.exec(
+      page,
+    );
+  assert.ok(leave && leave.index < page.indexOf("set $args '';"));
+  const drawn = apexLocations.find((location) => location.path === '@drawn_page');
+  assert.equal(drawn?.body.trim(), 'include /etc/nginx/snippets/draw-page.conf;');
+  assert.deepEqual(
+    read('snippets/draw-page.conf')
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#')),
+    [LIMIT_RENDERED, PROXY_WEB],
   );
-  assert.ok(landing.body.indexOf('set $args $dormduri_landing_args;') >= 0);
-  assert.equal(conf.split('set $args ').length, 2);
 });
 
 test('the Web answers the store in the encoding the answer is kept under', () => {
@@ -822,7 +839,7 @@ test('the Web answers the store in the encoding the answer is kept under', () =>
     assert.match(snippet, /^proxy_set_header Accept-Encoding \$dormduri_store_encoding;$/mu);
 });
 
-test('only files whose name follows their content are stored, compressed, within the room of the container', () => {
+test('only scripts and styles, whose name follows their content, are stored, compressed, within the room of the container', () => {
   const snippet = reuseFile();
   assert.match(snippet, /^proxy_cache dormduri_files;$/mu);
   assert.match(snippet, /^proxy_cache_key "\$uri";$/mu);
@@ -835,8 +852,11 @@ test('only files whose name follows their content are stored, compressed, within
   assert.equal(skip.source, '$dormduri_store_off$dormduri_store_encoding:$uri');
   assert.equal(skip.answer('1gzip:/_next/static/chunks/0a1b.js'), '1');
   assert.equal(skip.answer('gzip:/_next/static/chunks/0a1b.js'), '');
-  assert.equal(skip.answer('gzip:/_next/static/media/NotoSansKR.latin.2q2x.woff2'), '');
+  assert.equal(skip.answer('gzip:/_next/static/chunks/0a1b.css'), '');
+  // Fonts and pictures together outgrow the room this store has, so the Web answers them.
   for (const other of [
+    'gzip:/_next/static/media/NotoSansKR.latin.2q2x.woff2',
+    'gzip:/_next/static/media/hero.0a1b.webp',
     ':/_next/static/chunks/0a1b.js',
     'gzip:/_next/static/open-source-licenses.txt',
     'gzip:/_next/static/build-id/_buildManifest.js',

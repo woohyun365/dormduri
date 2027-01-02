@@ -454,6 +454,13 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     path,
     expect: page(PAGE_TITLES.unavailable, 503, '60'),
   })),
+  // cookie가 있어 저장한 화면을 쓰지 않는 요청도 같은 화면을 받는다.
+  {
+    mode: 'web-down',
+    path: '/',
+    headers: { Cookie: 'probe=1' },
+    expect: page(PAGE_TITLES.unavailable, 503, '60'),
+  },
   { mode: 'web-down', method: 'POST', path: '/', expect: page(PAGE_TITLES.unavailable, 503, '60') },
   // Web 무응답은 nginx가 upstream 오류 줄을 쓰려는 자리다. query·referer를 붙여 error log 판정(checkErrorLog)의 입력으로 쓴다.
   {
@@ -688,7 +695,14 @@ function prepareHostDirectories(repoRoot) {
       `import { webProxyRedirect } from './web-routes.mjs';`,
       `const rules = ${JSON.stringify(readWebProxyRedirect(repoRoot))};`,
       `let answers = 0;`,
+      // 다음 답을 정하는 자리. 저장하는 요청은 방문자의 header를 Web에 넘기지 않으므로 container 안에서 따로 정한다(setStub).
+      `let next = {};`,
       `http.createServer((req, res) => {`,
+      `  if (req.url.startsWith('/__stub?')) {`,
+      `    next = Object.fromEntries(new URL(req.url, 'http://stub').searchParams);`,
+      `    res.end('set');`,
+      `    return;`,
+      `  }`,
       `  res.setHeader('X-Powered-By', 'stub-web');`,
       `  res.setHeader('X-Stub-Uri', req.url);`,
       // 답마다 다른 번호: 같은 번호의 답이 다시 오면 ingress가 저장해 둔 답이다(storedAnswerChecks).
@@ -696,8 +710,9 @@ function prepareHostDirectories(repoRoot) {
       `  res.setHeader('X-Stub-Encoding', req.headers['accept-encoding'] ?? 'none');`,
       `  res.setHeader('Cache-Control', 'private, no-store');`,
       `  res.setHeader('Server-Timing', 'sentry-trace;desc="probe"');`,
-      `  if (req.headers['x-stub-set-cookie']) res.setHeader('Set-Cookie', 'probe=1');`,
-      `  if (req.headers['x-stub-status']) res.statusCode = Number(req.headers['x-stub-status']);`,
+      `  res.setHeader('X-Stub-Visitor', req.headers['x-stub-visitor'] ?? 'none');`,
+      `  if (next.cookie) res.setHeader('Set-Cookie', 'probe=1');`,
+      `  if (next.status) res.statusCode = Number(next.status);`,
       `  const location = req.headers.cookie ? null : webProxyRedirect(rules, req.url);`,
       `  if (location) {`,
       `    res.writeHead(307, { Location: location });`,
@@ -1311,26 +1326,63 @@ async function storedAnswerChecks({ names, directories, ports }) {
   await repeated('a request to the BFF is not', false, '/api/users/me');
   await repeated('a request that is not a read is not', false, '/', {}, 'POST');
 
-  // 저장된 답이 없을 때 온 오류와 Set-Cookie는 저장하지 않는다.
+  // 저장하는 답은 모두가 받으므로 한 방문자의 header가 그 답을 바꿀 수 없어야 한다. 저장하지 않는 요청은 header를 그대로 가진다.
+  const file = '/_next/static/chunks/probe.js';
   await sleep(STORED_PAGE_DRAIN_MS);
-  const failed = await ask('/privacy', { 'X-Stub-Status': '500' });
+  for (const path of ['/', '/privacy', '/terms', file]) {
+    const first = await ask(path, { 'X-Stub-Visitor': 'first' });
+    const second = await ask(path);
+    check(
+      `${path} is drawn without the headers of the visitor it is drawn for`,
+      first.headers['x-stub-visitor'] === 'none' && number(first) === number(second),
+      `${first.headers['x-stub-visitor']} ${number(first)} → ${number(second)}`,
+    );
+  }
+  for (const [label, path, headers, method] of [
+    ['a request with a cookie', '/', { Cookie: 'probe=1' }],
+    ['a screen change', '/privacy', { RSC: '1' }],
+    ['a version address', '/terms?version=2026-11-01', {}],
+    ['a request that is not a read', '/', {}, 'POST'],
+  ]) {
+    const answer = await ask(path, { ...headers, 'X-Stub-Visitor': 'own' }, method);
+    check(
+      `${label} keeps its headers and its address`,
+      answer.headers['x-stub-visitor'] === 'own' && answer.headers['x-stub-uri'] === path,
+      `${answer.headers['x-stub-visitor']} ${answer.headers['x-stub-uri']}`,
+    );
+  }
+
+  // 저장된 답이 없을 때 온 오류와 Set-Cookie는 저장하지 않는다.
+  const setStub = (query) =>
+    docker([
+      'exec',
+      names.web,
+      'node',
+      '-e',
+      `fetch('http://127.0.0.1:3000/__stub?${query}').then((answer) => process.exit(answer.ok ? 0 : 1))`,
+    ]);
+  await sleep(STORED_PAGE_DRAIN_MS);
+  setStub('status=500');
+  const failed = await ask('/privacy');
+  setStub('');
   const recovered = await ask('/privacy');
   check(
     'an error is not',
     failed.status === 500 && recovered.status === 200,
     `${failed.status} → ${recovered.status}`,
   );
-  await repeated('an answer that sets a cookie is not', false, '/terms', {
-    'X-Stub-Set-Cookie': '1',
-  });
+  setStub('cookie=1');
+  await repeated('an answer that sets a cookie is not', false, '/terms');
+  setStub('');
 
-  const file = '/_next/static/chunks/probe.js';
-  await repeated('a named file is reused', true, file);
+  await repeated('a script is reused', true, file);
+  await repeated('a style is reused', true, '/_next/static/chunks/probe.css');
   await repeated('for a member too', true, file, { Cookie: 'probe=1' });
+  await repeated('a font is not', false, '/_next/static/media/probe.woff2');
   await repeated('a file whose name stays is not', false, '/_next/static/open-source-licenses.txt');
-  await repeated('a missing file is not', false, '/_next/static/chunks/gone.js', {
-    'X-Stub-Status': '404',
-  });
+  setStub('status=404');
+  await repeated('a missing file is not', false, '/_next/static/chunks/gone.js');
+  setStub('');
 
   // host의 표시 파일 하나로 저장을 끄고 켠다. 점검 mode는 저장된 답이 있어도 바로 점검 화면이다.
   const flag = async (name, run) => {

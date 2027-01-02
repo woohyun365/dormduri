@@ -168,21 +168,26 @@ Ingress는 private listener와 실시간 socket의 요청을 이름 하나로 �
 방문이 몰리면 회원 Web이 같은 화면을 방문자마다 새로 그리고 같은 파일을 새로 압축하느라 로그인과 CPU를 나눠 쓴다. 그래서 ingress가 누구에게나 같은
 답을 저장해 다시 쓴다. 고른 까닭과 전후 값은 [공개 화면 재사용 evidence](../../docs/evidence/infra/public-page-reuse-evidence.md)에 있다.
 
-| 저장하는 것                                                         | 시간  | 설정                               |
-| ------------------------------------------------------------------- | ----- | ---------------------------------- |
-| Landing(`/`)·`/privacy`·`/terms`의 200 응답                         | 5초   | `ingress/snippets/reuse-page.conf` |
-| `/_next/static/`의 `chunks`·`media` 파일(이름에 내용의 hash가 있음) | 1시간 | `ingress/snippets/reuse-file.conf` |
+| 저장하는 것                                                      | 시간  | 설정                               |
+| ---------------------------------------------------------------- | ----- | ---------------------------------- |
+| Landing(`/`)·`/privacy`·`/terms`의 200 응답                      | 5초   | `ingress/snippets/reuse-page.conf` |
+| `/_next/static/chunks/`의 JS·CSS 파일(이름에 내용의 hash가 있음) | 1시간 | `ingress/snippets/reuse-file.conf` |
 
 - 화면은 목록에 이름으로 적은 셋뿐이다. 로그인한 회원의 요청, 판 주소(`?version=`), 앱 안의 화면 이동, 오류와 404, `Set-Cookie`가 있는 답은 저장하지
   않고 Web이 답한다. 그 밖의 화면과 BFF·API에는 저장이 없다. 화면을 더할 때는 그 HTML에 요청마다 달라지는 값이 없는지 먼저 본다.
 - 법적 문서가 시행되는 KST 00:00부터는 그 앞에 그린 화면을 쓰지 않는다. 게시나 철회는 API의 읽기 창에 더해 5초 안에 보인다. 한동안 아무도 열지 않다가
-  요청이 겹치면 새로 그리는 동안 앞 화면이 한 번 더 나갈 수 있고, 10초 넘게 쓰지 않은 화면은 지우므로 길어도 20초쯤이다.
+  요청이 겹치면 새로 그리는 동안 앞 화면이 한 번 더 나갈 수 있고, 10초 넘게 쓰지 않은 화면은 지우므로 Web이 답하는 동안에는 길어도 20초쯤이다.
 - 보낼 Web이 바뀌면([Web으로 보낼 곳](#web으로-보낼-곳)) 앞 Web이 그린 화면을 쓰지 않는다. 파일은 남아, 배포 앞에 연 화면도 그 파일을 받을 수 있다.
   Ingress를 다시 만들면 모두 빈 채로 시작한다.
-- Web이 답하지 않으면 저장한 시간이 지난 뒤 '일시적 오류' 503이다. 점검 mode는 저장한 화면을 기다리지 않고 바로 '점검 중'이다.
-- Landing은 query를 떼고 Web에 묻는다. HTML에 그 요청의 query가 들어가기 때문이다. 홍보 주소의 표시는 browser가 주소창에서 읽어 보내므로 방문 수는
+- Web이 멈추면 저장한 시간이 지난 뒤 '일시적 오류' 503이다. Web이 떠 있는데 답만 하지 못하면, 새로 그려 달라고 한 요청이 기다리는 동안(길면
+  60초) 함께 온 방문자는 앞 화면을 받고, 방문이 이어지면 이것이 KST 날이 바뀔 때까지 되풀이될 수 있다. 그래서 세 화면만 보고 Web이 정상이라고
+  판단하지 않는다. 그때 앞 화면을 멈추려면 아래 끄기를 쓴다. 점검 mode는 저장한 화면을 기다리지 않고 바로 '점검 중'이다.
+- 저장하는 답은 한 요청으로 그려 모두가 받으므로, ingress는 그 방문자의 header·본문·query를 Web에 넘기지 않고 스스로 정한 header만 보낸다. 저장한
+  답을 쓰지 않는 요청은 같은 주소의 둘째 location(`ingress/snippets/draw-page.conf`)이 받은 그대로 보낸다.
+- Landing의 HTML에는 그 요청의 query가 들어가므로 query를 떼는 것이 특히 중요하다. 홍보 주소의 표시는 browser가 주소창에서 읽어 보내므로 방문 수는
   그대로다. 같은 까닭으로 세 화면의 trace 번호는 방문자가 이어받지 않는다(`apps/web/src/observability/sentry/stored-pages.ts`).
-- 자리는 ingress의 `/tmp`(tmpfs)이고 container memory 한도에 함께 잡힌다.
+- 자리는 ingress의 `/tmp`(tmpfs)이고 container memory 한도에 함께 잡힌다. 글꼴과 그림은 저장하지 않는다. 모두 합치면
+  7 MB가 넘어 지금 자리에서는 배포 앞뒤의 파일이 겹칠 때 여유가 없다. 저장하려면 자리부터 늘린다.
 - **끄기:** host에서 `sudo touch /opt/dormduri/mode/store-off`. Reload 없이 다음 요청부터 모두 Web이 답한다. 켤 때는 그 파일을 지운다. 배포는 이 파일을
   건드리지 않는다. 확인은 `curl -s https://dormduri.com/terms | grep -o 'sentry-trace" content="[0-9a-f]*'`를 바로 이어 두
   번 부른다. 화면을 그릴 때마다 달라지는 번호라, 두 번호가 다르면 꺼진 것이고 같으면 저장한 화면이다.
@@ -190,7 +195,7 @@ Ingress는 private listener와 실시간 socket의 요청을 이름 하나로 �
 
 ### 렌더 경로 요청 한도
 
-Web이 화면을 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리·고객센터 화면과 이미지 최적화)는 요청마다 Web 렌더와 API 읽기를 부른다. 공격이 아니어도
+Web이 화면을 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리·고객센터 화면과 이미지 최적화)는 [저장해 둔 답](#저장해-두는-답)을 쓰지 못하면 요청마다 Web 렌더와 API 읽기를 부른다. 공격이 아니어도
 crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 법적 문서 마지막 성공본으로 떨어지므로, ingress가 Web에 보내기
 전에 방문자 주소마다 한도를 건다(`ingress/snippets/limit-rendered.conf`, zone은 `ingress/conf.d/dormduri.conf`). 한도를 넘은
 요청의 응답은 [경로와 응답](#경로와-응답) 표가 정한다.

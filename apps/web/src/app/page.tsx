@@ -16,7 +16,8 @@ export const viewport: Viewport = { viewportFit: 'cover' };
 // first response for the loader's own timeout (Owner 2026-11-26). Past it the landing draws without the line.
 const REVISION_NOTICES_TIMEOUT_MS = 500;
 
-// The legal revision line reads the public reading API's announced versions per request (D-LU17):
+// The legal revision line reads the public reading API's announced versions each time the Web draws the page
+// (D-LU17); the ingress reuses a drawn page for a few seconds (infra/user-host/README.md).
 // connection() keeps the page out of the build's static output without force-dynamic. Only an API
 // answer draws the line; a kept copy can name a version already in force, so the read keeps no copy
 // and serves none, and with no answer the landing draws without the line. The questions come from the
