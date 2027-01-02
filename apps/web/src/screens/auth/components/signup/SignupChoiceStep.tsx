@@ -3,16 +3,22 @@
 import type { Campus } from '@repo/profile-contract';
 import { useId, useRef, type ReactNode } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
-import type { Choice } from '@/screens/ui/form/ChoiceGroup';
 import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
+import { campusNotOpen } from '../../model/bothEmailsCopy';
 import { CAMPUS_OPTIONS } from '../../model/campusOptions';
 import { flowMoveCopy } from '../../model/frameCopy';
 import type { QuestionSide, QuestionTitle } from '../../model/question';
 import { GENDER_OPTIONS } from '../../model/signupAcademic';
 import { signupAcademicCopy, signupFlowCopy } from '../../model/signupCopy';
-import { AuthQuestion, answerNote, questionAction, questionStack } from '../AuthQuestion';
-import { ChoiceRows } from '../ChoiceRows';
+import {
+  AuthQuestion,
+  answerNote,
+  questionAction,
+  questionStack,
+  type QuestionBack,
+} from '../AuthQuestion';
+import { ChoiceRows, type RowChoice } from '../ChoiceRows';
 import { SignupStepBar } from './SignupFrame';
 
 export type SignupChoiceStepProps<Value extends string> = {
@@ -29,30 +35,53 @@ export type SignupChoiceStepProps<Value extends string> = {
 
 // Step 4, the campus. One outside Chuncheon can sign up and is not matched yet, so picking it stays to say so instead of
 // going on (Owner 2026-12-29).
-export function SignupCampusStep(props: SignupChoiceStepProps<Campus>) {
+// A campus the operators gave no dates this term says that instead (`notOpen`).
+export function SignupCampusStep({
+  notOpen,
+  onBack,
+  ...props
+}: SignupChoiceStepProps<Campus> & {
+  /** The campuses where looking for a roommate does not open, and the term. Without it only Chuncheon is open. */
+  notOpen?: { readonly term: 1 | 2; readonly campuses: readonly Campus[] };
+}) {
   const copy = signupAcademicCopy;
   const picked = CAMPUS_OPTIONS.find((option) => option.value === props.value);
-  const outside = (campus: Campus | null) => campus !== null && campus !== 'CHUNCHEON';
+  const outside = (campus: Campus) =>
+    notOpen ? notOpen.campuses.includes(campus) : campus !== 'CHUNCHEON';
+  const note = (campus: string) =>
+    notOpen ? campusNotOpen(campus, notOpen.term) : copy.outsideChuncheon(campus);
   return (
     <ChoiceStep
       {...props}
       title={copy.campusTitle}
       options={CAMPUS_OPTIONS}
+      back={{ label: flowMoveCopy.previous, onClick: onBack }}
       staysOn={outside}
-      note={picked && outside(picked.value) ? copy.outsideChuncheon(picked.label) : null}
+      note={picked && outside(picked.value) ? note(picked.label) : null}
     />
   );
 }
 
 // Step 4, the gender.
-export function SignupGenderStep(props: SignupChoiceStepProps<'M' | 'F'>) {
-  return <ChoiceStep {...props} title={signupAcademicCopy.genderTitle} options={GENDER_OPTIONS} />;
+export function SignupGenderStep({ onBack, ...props }: SignupChoiceStepProps<'M' | 'F'>) {
+  return (
+    <ChoiceStep
+      {...props}
+      title={signupAcademicCopy.genderTitle}
+      options={GENDER_OPTIONS}
+      back={{ label: flowMoveCopy.previous, onClick: onBack }}
+    />
+  );
 }
 
-// A question answered by one press. What cannot be changed later is said under the choices.
-function ChoiceStep<Value extends string>({
+// A question answered by one press. What holds of every choice is said under them (`under`): of the campus and the gender,
+// that they cannot be changed later.
+export function ChoiceStep<Value extends string>({
   title,
   options,
+  step = 'ACADEMIC_IDENTITY',
+  under = signupAcademicCopy.fixed,
+  back,
   staysOn,
   note = null,
   value,
@@ -60,11 +89,13 @@ function ChoiceStep<Value extends string>({
   focus,
   onChange,
   onNext,
-  onBack,
   from = null,
-}: SignupChoiceStepProps<Value> & {
+}: Omit<SignupChoiceStepProps<Value>, 'onBack'> & {
   title: QuestionTitle;
-  options: readonly Choice<Value>[];
+  options: readonly RowChoice<Value>[];
+  step?: 'ACADEMIC_IDENTITY' | 'EMAIL_VERIFICATION';
+  under?: ReactNode;
+  back: QuestionBack;
   /** The choices that wait for '다음' even when pressed. */
   staysOn?: (value: Value) => boolean;
   /** What the picked choice means for the member. */
@@ -80,8 +111,8 @@ function ChoiceStep<Value extends string>({
       titleId={`${id}-title`}
       title={title}
       from={from}
-      step={<SignupStepBar step="ACADEMIC_IDENTITY" />}
-      back={{ label: flowMoveCopy.previous, onClick: onBack }}
+      step={<SignupStepBar step={step} />}
+      back={back}
       room="choices"
     >
       <form
@@ -96,7 +127,7 @@ function ChoiceStep<Value extends string>({
         <div className={answerNote}>
           <ChoiceRows
             labelledBy={`${id}-title`}
-            describedBy={`${id}-fixed`}
+            describedBy={`${id}-under`}
             options={options}
             value={value}
             onChange={onChange}
@@ -106,8 +137,8 @@ function ChoiceStep<Value extends string>({
             error={error}
             firstRef={firstRef}
           />
-          <p id={`${id}-fixed`} className="text-body-sm text-fg-quiet">
-            {signupAcademicCopy.fixed}
+          <p id={`${id}-under`} className="text-body-sm text-fg-quiet">
+            {under}
           </p>
           <p role="status" className={note ? 'text-body font-medium' : 'sr-only'}>
             {note}

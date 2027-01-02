@@ -89,7 +89,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '인증 골격. 글자 H·A는 디자인 탐색 후보의 이름표로 확정 기록·계획과 같습니다. 화면 분할(H): 1024 이상은 왼쪽 질문과 오른쪽 그림 면, 그 아래는 카드 없는 한 열이고 그림이 있는 화면(로그인, 마침)은 위쪽 띠로 둡니다. 낮은 휴대폰에서는 그림이 먼저 줄어듭니다. 한 열(A): 서비스 상단 막대 아래 카드 없는 한 열. 열 안은 제품 부품으로 만든 견본입니다.',
+          '인증 골격. 글자 H·A는 디자인 탐색 후보의 이름표로 확정 기록·계획과 같습니다. 떠 있는 판(H): 1024 이상은 화면 전체의 밤 그림 위 왼쪽에 질문의 판, 그보다 좁으면 카드 없는 한 열이고 그림이 있는 화면(로그인, 마침)은 위쪽 띠로 둡니다. 낮은 휴대폰에서는 그림이 먼저 줄어듭니다. 한 열(A): 서비스 상단 막대 아래 카드 없는 한 열. 열 안은 제품 부품으로 만든 견본입니다.',
       },
     },
   },
@@ -103,10 +103,10 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const SplitDark: Story = { name: '화면 분할(H) · dark' };
-export const SplitLight: Story = { name: '화면 분할(H) · light', args: { palette: 'light' } };
+export const SplitDark: Story = { name: '떠 있는 판(H) · dark' };
+export const SplitLight: Story = { name: '떠 있는 판(H) · light', args: { palette: 'light' } };
 export const SplitPicture: Story = {
-  name: '화면 분할(H) · 그림 띠 · light',
+  name: '떠 있는 판(H) · 그림 띠 · light',
   args: { palette: 'light', picture: true },
 };
 export const ColumnDark: Story = { name: '한 열(A) · dark', args: { frame: 'column' } };

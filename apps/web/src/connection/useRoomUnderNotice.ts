@@ -4,7 +4,7 @@ type NoticePlace = { lifted: boolean; tight: boolean; over?: number };
 
 /**
  * Where the notice stands, so that nothing of the page stays under it.
- * - Beside a picture panel (`data-notice-column`), in the middle of the form's column.
+ * - On the panel over the picture (`data-notice-column`), in the middle of it.
  * - Over the foot of the screen (`data-notice-floor`: the independent-service notice and the legal links) where the page has
  *   that much empty space above it, or else over the button that stands right on that foot (`data-notice-over`).
  * - Otherwise at the bottom of the screen, with room at the end of the page, so that the last line can be scrolled out from

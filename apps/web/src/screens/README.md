@@ -65,7 +65,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   고지가 막대에 가립니다.
 - 줄바꿈: 제목은 `text-balance`이고, 나머지 글은 root(`authRootProps`·`paletteRootProps`)의 `break-keep`·`text-pretty`·`wrap-break-word`를
   물려받습니다([한국어 줄바꿈](../styles/tokens/README.md#한국어-줄바꿈)).
-- 큰 창: 그림 면이 화면 절반인 골격은 `2xl`(1536px)부터 그림 위 서비스 문구만 랜딩 첫 문구 크기로 키웁니다(제목 `text-display-1`,
+- 큰 창: 그림 위에 서비스 문구를 두는 골격(인증 화면의 골격 H)은 `2xl`(1536px)부터 그림 위 서비스 문구만 랜딩 첫 문구 크기로 키웁니다(제목 `text-display-1`,
   설명 `text-title-3`). form의 제목·label·입력 칸·단추는 창이 커져도 그대로입니다. 읽는 거리와 form 폭이 같기 때문입니다.
 - 그림 위 글자: 제목은 `text-lift`, 강조 낱말은 `text-glow`입니다. 그림이나 글자 자리·크기를 바꾸면 화소 대비를 다시 잽니다.
 - 랜딩에만 두는 것: 등장 motion(`line-rise`·`card-in`·`media-settle`)과 빛나는 알약 단추(`depth-glow`·`lift-on-hover`). 할 일을
@@ -369,7 +369,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   `@/screens/ui/model/connectionCopy`, 모양은 `@/screens/ui/connection`에 있습니다.
 - 안내는 화면을 밀지 않고 위에 뜹니다. 아래에 꼭 보여야 하는 줄(독립 운영 고지와 약관 link)이 있는 화면은 그 줄에 `data-notice-floor`를 걸면, 자리가 있을 때 안내가 그 위에 섭니다.
   그 줄 바로 위에 단추가 붙어 있는 화면은 단추를 싼 상자에 `data-notice-over`를 걸면 단추 위의 빈자리에 섭니다.
-  그 밖에는 page 끝에 여백이 생겨 마지막 줄을 안내 위로 올려 볼 수 있습니다. 그림 면과 나란한 열은 `data-notice-column`을 걸어 그 열 가운데에 둡니다.
+  그 밖에는 page 끝에 여백이 생겨 마지막 줄을 안내 위로 올려 볼 수 있습니다. 그림 위에 뜬 판은 `data-notice-column`을 걸어 그 판 가운데에 둡니다.
   휴대전화에서 화면 아래에 선 단추(`ui/frame`의 `BottomAction`)가 있으면 안내는 그 단추 위에 섭니다.
   종이 여는 알림 창처럼 화면 아래 끝까지 닿을 수 있는 떠 있는 창은 안내(`z-50`)보다 위(`z-60`)에 둡니다. 그 창을 품은 막대도 `z-60`입니다.
 - 서비스가 거부한 답(권한, 없는 기록, 서버 오류)은 다시 묻지 않습니다. 화면의 실패 안내와 다시 불러오기가 받습니다.

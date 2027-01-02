@@ -7,8 +7,11 @@ import { Callout } from '@/screens/ui/form';
 import { useArrivalTitle } from '@/screens/ui/form/focus';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import { loginEmailCopy } from '../../model/bothEmailsCopy';
 import { signupEmailCopy, signupFlowCopy } from '../../model/signupCopy';
+import { flowMoveCopy } from '../../model/frameCopy';
 import { AuthQuestion, questionAction, questionStack } from '../AuthQuestion';
+import { useBothEmails } from '../bothEmails';
 import {
   CodeQuestion,
   EmailRequestForm,
@@ -34,6 +37,8 @@ export type SignupEmailStepProps = {
   redirecting: boolean;
   preparing?: boolean;
   arrived?: boolean;
+  /** Back to the question before it, where there is one. */
+  onBack?: () => void;
   /** The mail help drawn open (stories). */
   helpOpen?: boolean;
 } & EmailCodeHandlers;
@@ -50,6 +55,7 @@ export function SignupEmailStep({
   redirecting,
   preparing = false,
   arrived = false,
+  onBack,
   helpOpen,
   ...handlers
 }: SignupEmailStepProps) {
@@ -61,12 +67,20 @@ export function SignupEmailStep({
     if (returned) returnedRef.current?.focus({ preventScroll: true });
   }, [returned]);
   const copy = signupEmailCopy;
+  const bothEmails = useBothEmails();
   const entering = !verified && code.phase === 'code';
   const from = useCodeQuestionSide(entering, arrived);
   const step = <SignupStepBar step="EMAIL_VERIFICATION" />;
+  const back = onBack ? { label: flowMoveCopy.previous, onClick: onBack } : null;
   if (verified) {
     return (
-      <AuthQuestion titleRef={titleRef} title={copy.verifiedTitle} from={from} step={step}>
+      <AuthQuestion
+        titleRef={titleRef}
+        title={copy.verifiedTitle}
+        from={from}
+        step={step}
+        back={back}
+      >
         <SessionNotice redirecting={redirecting} />
         <div className={questionStack}>
           <p className="text-title-2 font-bold wrap-anywhere">
@@ -97,7 +111,7 @@ export function SignupEmailStep({
         step={step}
         locked={redirecting}
         help={{
-          accountLine: copy.helpRegistered,
+          accountLine: bothEmails ? loginEmailCopy.helpRegistered : copy.helpRegistered,
           links: [
             { href: '/login', label: copy.existingAccount.login },
             { href: '/password-reset', label: copy.existingAccount.reset },
@@ -108,7 +122,7 @@ export function SignupEmailStep({
     );
   }
   return (
-    <AuthQuestion titleRef={titleRef} title={copy.title} from={from} step={step}>
+    <AuthQuestion titleRef={titleRef} title={copy.title} from={from} step={step} back={back}>
       <SessionNotice redirecting={redirecting} />
       <p id={schoolId} className="sr-only">
         {copy.description}
