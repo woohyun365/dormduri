@@ -35,9 +35,10 @@ const field = {
   // The words of what the page shows, as large as a title, with the arrow after them (the topics of the help center).
   title:
     'flex min-h-target-primary max-w-full items-center gap-1.5 rounded-control text-left text-title-2 font-extrabold focus-visible:focus-ring',
-  // The words of what the page shows at the end of a line of tabs (the year of the records).
+  // The words of what the page shows at the end of a line of tabs (the year of the records). The room at their sides keeps
+  // the focus ring off them and moves nothing.
   words:
-    'flex min-h-target-primary items-center gap-1 rounded-control text-left text-body-sm font-semibold focus-visible:focus-ring',
+    '-mx-2 flex min-h-target-primary items-center gap-1 rounded-control px-2 text-left text-body-sm font-semibold focus-visible:focus-ring',
 };
 const chevrons = {
   box: 'size-4 text-fg-muted',
@@ -265,6 +266,19 @@ function optionId(listId: string, at: number): string {
   return `${listId}-${at}`;
 }
 
+/** What of the window shows a list beside the field: under the page's bar, and inside every part that cuts off what leaves it. */
+function seenIn(field: HTMLElement | null): { top: number; bottom: number } {
+  let top = barRoom();
+  let bottom = window.innerHeight;
+  for (let part = field?.parentElement; part && part !== document.body; part = part.parentElement) {
+    if (!/auto|scroll|hidden|clip/u.test(getComputedStyle(part).overflowY)) continue;
+    const box = part.getBoundingClientRect();
+    top = Math.max(top, box.top);
+    bottom = Math.min(bottom, box.bottom);
+  }
+  return { top, bottom };
+}
+
 // The choices, a row each without a box: the one the keyboard is on has the focus's line within its row, the picked one the
 // brand's color, a heavier name and a check. Presses are read on the list, so a choice is not a control of its own.
 function Options<Value extends string>({
@@ -356,7 +370,8 @@ function Options<Value extends string>({
 // The list beside the field from md: under it, or above it when there is less room under it than the list needs and
 // more above. It is never taller than the room on its side (a phone on its side) nor than LIST_MAX_HEIGHT (five
 // choices and half of the sixth, so a longer list shows that it goes on), so it does not cover a choice of another
-// field by its edge. The room is read when it opens and again while the page scrolls or the window changes.
+// field by its edge. The room is read when it opens and again while the page scrolls or the window changes. Inside a part
+// of the page that scrolls (a list beside what it opens) it is the room in that part, which would cut the list off.
 function SelectList<Value extends string>({
   sides,
   fieldRef,
@@ -378,22 +393,24 @@ function SelectList<Value extends string>({
       const element = listRef.current;
       if (!box || !element) return;
       const edges = element.offsetHeight - element.clientHeight;
+      const seen = seenIn(fieldRef.current);
       const next = placeList({
         fieldTop: box.top,
         fieldBottom: box.bottom,
-        viewportHeight: window.innerHeight,
+        viewportHeight: seen.bottom,
         contentHeight: element.scrollHeight + edges,
-        coveredTop: barRoom(),
+        coveredTop: seen.top,
       });
       setPlace((current) =>
         current?.above === next.above && current.maxHeight === next.maxHeight ? current : next,
       );
     };
     measure();
-    window.addEventListener('scroll', measure, { passive: true });
+    // Also the scroll of a part of the page, which does not come up to the window.
+    window.addEventListener('scroll', measure, { passive: true, capture: true });
     window.addEventListener('resize', measure);
     return () => {
-      window.removeEventListener('scroll', measure);
+      window.removeEventListener('scroll', measure, { capture: true });
       window.removeEventListener('resize', measure);
     };
   }, [fieldRef]);

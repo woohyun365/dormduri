@@ -143,6 +143,26 @@ test('a list that is read, empty or not read has no box beside it', async ({ pag
     }
 });
 
+// The list of the years is cut off by the part of the page it stands in, which begins close above it.
+for (const { name, width, height, text } of [
+  { name: 'beside what it opens', width: 1024, height: 768, text: '100%' },
+  { name: 'in a low window', width: 1024, height: 420, text: '100%' },
+  { name: 'in one column with larger text', width: 1024, height: 768, text: '200%' },
+])
+  test(`the years open where the list of records shows them, ${name}`, async ({ page }) => {
+    await openStory(page, 'safety-page-records--default', width, height);
+    await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+    const field = page.getByRole('combobox', { name: recordsCopy.years.name });
+    await field.click();
+    const every = page.getByRole('option', { name: recordsCopy.years.every });
+    await expect(every).toBeInViewport({ ratio: 1 });
+    const [button, years] = [await boxOf(field), await boxOf(page.getByRole('listbox'))];
+    expect(years.y).toBeGreaterThanOrEqual(button.y + button.height);
+    // The focus ring and the shadow have room, so the part never moves sideways.
+    const list = page.getByRole('region', { name: recordsCopy.title });
+    expect(await list.evaluate((part) => part.scrollWidth - part.clientWidth)).toBe(0);
+  });
+
 test('a suspended member has no list beside the inquiry', async ({ page }) => {
   await openStory(page, 'support-page-inquirydetail--withdrawal-open', 1440, 860);
   await expect(page.getByRole('region', { name: inquiriesCopy.title })).toHaveCount(0);
