@@ -73,7 +73,8 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
   단계가 바뀔 때 5초 안쪽으로 움직이다 저절로 멎습니다. 그래서 멈춤 버튼이 없습니다(Owner 2026-12-29). 틀에 `step`을 넘기면 됩니다.
 - 그림은 글자와 같은 장면에 나오게 그립니다([그림](../README.md#그림)). 그림을 바꾸면 그 위 글자의 화소 대비를 다시 잽니다.
 - 골격 H·A는 문서 배경·화면 높이·줄바꿈을, 골격 H는 1536px부터 큰 그림 면 문구도 [화면 root와 큰 창](../README.md#화면-root와-큰-창)대로
-  둡니다. 문구는 곰에 닿지 않게 판 옆의 위쪽에 둡니다.
+  둡니다. 문구는 곰에 닿지 않게 판 옆의 위쪽에 둡니다. 곰은 그림의 폭만큼 커지므로, 폭에 견주어 낮은 창에서는 그림의 폭을 창 높이에 묶습니다
+  (`auth-night-picture`).
 
 ## 로그인 화면
 
@@ -255,7 +256,8 @@ Storybook(`Auth/Page/Two emails`)에서 예시 값으로만 그립니다. 지금
 - browser: [`e2e/storybook/auth-reading-window.storybook.ts`](../../../e2e/storybook/auth-reading-window.storybook.ts)(가입 동의와 재동의의
   문서 창 높이, 남는 제목과 닫기, 키보드로 본문 끝까지 내리기),
   [`e2e/storybook/auth-first-screen.storybook.ts`](../../../e2e/storybook/auth-first-screen.storybook.ts)(390×664와 360×640에서 고지까지 첫 화면에
-  들어옴, 폭 320에서 옆으로 넘치지 않음, 고대비 색에서도 고른 것이 구분됨),
+  들어옴, 폭 320에서 옆으로 넘치지 않음, 1024부터 단계마다 같은 판의 크기와 연결 안내의 자리, 낮은 창과 키운 글자에서 판 옆 문구의 자리, 고대비
+  색에서도 고른 것이 구분됨),
   [`e2e/storybook/large-text.storybook.ts`](../../../e2e/storybook/large-text.storybook.ts)(browser 글자 설정 200%에서 글과 아이콘이 잘리거나 겹치지
   않음), [`e2e/storybook/page-text.storybook.ts`](../../../e2e/storybook/page-text.storybook.ts)(page의 글자만 200%로 키웠을 때의 막대, 이메일 찾기 결과, 비밀번호 규칙마다 한 줄). 옆으로 넘치지 않는 것은 두 파일이
   모든 화면에서 봅니다([큰 글자](../README.md#큰-글자)). 글끼리 겹치는 것도 볼 인증 화면을 더하면 첫 파일의 목록에 story를 더합니다.

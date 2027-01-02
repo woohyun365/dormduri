@@ -137,6 +137,23 @@ test.describe('the panel over the picture', () => {
     });
   }
 
+  // The bears grow with the picture's width, so a wide, low window brought them up to the words.
+  for (const [width, height] of [
+    [1536, 730],
+    [1920, 800],
+    [2560, 945],
+  ] as const) {
+    test(`keeps the bears under the words beside it at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openStory(page, 'auth-page-login--empty');
+      const words = (await page.locator('aside p').last().boundingBox())!;
+      const picture = (await page.locator('aside img').boundingBox())!;
+      // Held to the bottom, the painting has the top of the headphones 43% of its width above its foot.
+      const bears = picture.y + picture.height - picture.width * 0.43;
+      expect(words.y + words.height).toBeLessThanOrEqual(bears);
+    });
+  }
+
   test('leaves the words beside it room when the page enlarges its text', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await openStory(page, 'auth-page-login--empty');
