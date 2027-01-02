@@ -1,8 +1,8 @@
 # BE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-31
-**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16), [#1375의 백오피스 층 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8110976279)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 층 전체와 공용 판정 code, 2026-12-27), [#1375의 기준선 삭제 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8114101565)(domain-model-invariant의 `be.domain.owner-unit/user-account` 기준선과 도구 삭제·남은 공개 entry, 2026-12-27), [#1643](https://github.com/woohyun365/dormduri/issues/1643) 본문의 할 일(`be.domain.one-judgment`, `be.arch.pure-policy`, `be.arch.backoffice-write`, `be.arch.patterns-not-used`, `be.bg.retry-and-time-limit`, 2026-12-31), [#1639의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1639#issuecomment-8254370941)(background-integration-performance의 `be.bg.product-metrics-closing`: 세는 회원과 기간의 뜻, 2026-12-31)
+**확인일**: 2027-01-02
+**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16), [#1375의 백오피스 층 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8110976279)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 층 전체와 공용 판정 code, 2026-12-27), [#1375의 기준선 삭제 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-8114101565)(domain-model-invariant의 `be.domain.owner-unit/user-account` 기준선과 도구 삭제·남은 공개 entry, 2026-12-27), [#1643](https://github.com/woohyun365/dormduri/issues/1643) 본문의 할 일(`be.domain.one-judgment`, `be.arch.pure-policy`, `be.arch.backoffice-write`, `be.arch.patterns-not-used`, `be.bg.retry-and-time-limit`, 2026-12-31), [#1639의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1639#issuecomment-8254370941)(background-integration-performance의 `be.bg.product-metrics-closing`: 세는 회원과 기간의 뜻, 2026-12-31), [#204의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/204#issuecomment-8308884070)(application-architecture의 `be.arch.process-state/auth-short-lived`, 2026-12-06·2027-01-02)
 **근거**: [API 모듈 경계](../../../apps/api/README.md#9-모듈-경계), [platform/http](../../../apps/api/src/platform/http/README.md), [백오피스 API](../../../apps/backoffice-api/README.md), [platform/observability](../../../apps/api/src/platform/observability/README.md), [Domain/SWE/Web/BE pack](../../development/agent-workflows/domain/swe-web/be.md)
 
 `Domain/SWE/Web/BE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -228,6 +228,32 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 - 출처: #1643, Owner 확인 2026-12-31
 - pack 결정: 없음
 
+#### be.arch.process-state/auth-short-lived
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 상태마다 둘로 나눈다. 로그인 실패 횟수와 잠금, code 요청 빈도, code와 증명, session은 DB(unique·조건부 갱신)에 둔다
+  ([인증 정책](../../policies/authentication.md) `AU-R128`). 로그인의 주소 단위 제한, 회원마다의 요청 제한, 실시간 ticket과 연결 제한은 API
+  process 메모리에 둔다. Redis는 들이지 않는다
+  ([인증 정책](../../policies/authentication.md) `AU-R129`). instance 사이 실시간 전달은 PostgreSQL LISTEN/NOTIFY로 한다
+- 제한의 경계: 화면을 그리는 경로의 주소 단위 제한은 ingress가, 인증과 실시간의 제한은 API가 맡는다. ingress는 누가 로그인했는지와 시도가 실패했는지를
+  모르므로 인증 제한을 ingress로 옮기지 않는다
+- 근거: 사용자 API는 평소 instance 하나로 돌아 process 메모리의 횟수를 한곳에서 센다. 부하에서 DB CPU·연결·충돌은 기준을 넘지 않았다. 인증 쓰기 지연의 DB 몫과
+  instance를 늘려야 하는지는 확인하지 못했다([부하 evidence](../../evidence/infra/load-test-redis-evidence.md)). 먼저 막힌 곳은 회원 host의
+  CPU라 저장소를 바꿔도 그 병목은 남는다. 옮기는 비용은 상태 저장 위치와 정확성 test를 다시 쓰는 것이다
+- 기각한 대안: 지금 Redis 도입(필요하다는 값이 없는데 새 dependency·비용·장애 때의 동작이 생긴다), process 메모리의 제한을 지금 DB로 옮김(instance가
+  하나인 동안 정확도는 같고 요청마다 DB 쓰기만 는다), 확인하지 못한 기준을 걸리지 않은 것으로 읽음
+- 재검토 조건: 아래 가운데 하나
+  - 사용자 API instance를 늘 둘 이상 둘 때. process 메모리의 제한을 먼저 공유 저장소(DB나 Redis)로 옮긴다
+  - DB CPU가 평균 70% 이상으로 5분 넘게 이어지거나 CPU credit이 하루 안에 바닥날 속도로 줄 때(RDS `CPUUtilization`, `CPUCreditBalance`, `CPUCreditUsage`)
+  - DB 연결이 한도의 80% 이상에 머물 때(RDS `DatabaseConnections`, `api_prisma_pool_connections`)
+  - 인증 쓰기의 p95가 0.3초를 넘고 그 절반 이상이 DB 대기일 때(`api_http_request_duration_seconds`, `api_prisma_pool_connections{state="waiting"}`와 DB가 실행 중인 연결 수를 함께 본다)
+  - 같은 상태를 고치다 부딪힌 수가 인증 쓰기 요청의 0.1% 이상일 때(`api_prisma_transaction_retries_total`, `api_auth_credential_transitions_total`)
+  - 비밀번호 hash를 뺀 부하에서도 인증 요청이 실패 1%나 p95 1.5초를 넘을 때
+  - 매칭이나 채팅을 열 때, 실제 동시 접속이 237명을 넘을 때, 회원 host의 CPU를 줄인 뒤 부하를 다시 잴 때
+- 출처: #204, #205, #250, #255, Owner 확인 2026-12-06(DB에 두고 부하 값으로 정함)·2027-01-02(들이지 않고 확인하지 못한 기준은 다음 부하 시험에서 잼)
+- pack 결정: [be.arch.process-state](../../development/agent-workflows/domain/swe-web/be.md#bearchprocess-state)
+
 #### be.arch.patterns-not-used
 
 - 판정: Ask
@@ -265,8 +291,9 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 - 기각한 대안: 1초 polling 유지(상시 조회), commit 뒤 같은 process 안에서 바로 호출(다른 process가 쓴 알림을 깨우지 못하고 멈추면
   놓친다), 알림 전용 LISTEN 연결(instance마다 DB 연결이 하나 더 들어 연결 예산을 넘는다), NOTIFY payload에 알림 내용을 실음(8000 bytes
   한도, LISTEN에는 권한 검사가 없어 같은 database에 login하는 모든 role이 읽을 수 있다)
-- 재검토 조건: DB NOTIFY 부하가 측정될 때, 신호 유실이나 지연이 안전망 주기 안에서 받아들일 수 없게 될 때, Redis 같은 message 경로를
-  들일 때
+- 재검토 조건: NOTIFY 대기열이 차기 시작할 때, 신호 유실이나 지연이 안전망 주기 안에서 받아들일 수 없게 될 때, Redis 같은 message 경로를
+  들일 때. 앞 조건 "DB NOTIFY 부하가 측정될 때"는 2027-01-02 부하 시험에서 쟀다. 연결 237개에서 대기열이 차지 않아 고른 선택지를 그대로 두었다
+  ([부하 evidence](../../evidence/infra/load-test-redis-evidence.md#4-실시간-연결과-알림))
 - 출처: #1345, #1180, Owner 확인 2026-12-13(outbox와 NOTIFY)·2026-12-14(알림 소유, LISTEN 연결 공유). 20초 주기는 Owner 결정이 아니다
 - pack 결정: [be.txn.side-effect-delivery](../../development/agent-workflows/domain/swe-web/be.md#betxnside-effect-delivery)
 
