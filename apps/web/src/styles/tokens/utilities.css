@@ -1450,7 +1450,7 @@
   right: -2px;
   bottom: -2px;
   display: grid;
-  width: 34%;
+  width: min(1.625rem, 34%);
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
