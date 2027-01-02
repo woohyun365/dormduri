@@ -2,6 +2,7 @@ import type { CorrectProfileBasicsRequest } from '@repo/account-contract';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CurrentUserProfileBasicsService } from '#user/profiles/current-user/current-user-profile-basics.service.js';
 import { currentUserErrors } from '#user/profiles/errors/current-user.errors.js';
+import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { formatKstDate, subtractDays } from '#platform/time/kst-date.js';
 import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
@@ -17,6 +18,7 @@ const MEMBER = 'user-a';
 const PARTICIPANT = 'participant-a';
 const PAST_PARTICIPANT = 'participant-past';
 const COLLEGE = 'CHUNCHEON_ARTS_ENGINEERING';
+const OTHER_COLLEGE = 'CHUNCHEON_NURSING';
 const SAMCHEOK_COLLEGE = 'SAMCHEOK_ENGINEERING';
 const TO_SAMCHEOK = { campus: 'SAMCHEOK', collegeCode: SAMCHEOK_COLLEGE } as const;
 
@@ -27,6 +29,7 @@ const TO_SAMCHEOK = { campus: 'SAMCHEOK', collegeCode: SAMCHEOK_COLLEGE } as con
 describe('profile basics correction, member side', () => {
   let prisma: PrismaService;
   let service: CurrentUserProfileBasicsService;
+  let participants: SeasonParticipantsService;
   let closeApp: (() => Promise<void>) | null = null;
   let cleanupDb: (() => Promise<void>) | null = null;
 
@@ -102,6 +105,7 @@ describe('profile basics correction, member side', () => {
     closeApp = () => app.close();
     prisma = prismaService;
     service = app.get(CurrentUserProfileBasicsService);
+    participants = app.get(SeasonParticipantsService);
   });
 
   afterAll(async () => {
@@ -209,6 +213,45 @@ describe('profile basics correction, member side', () => {
     await expect(correct({ gender: 'M' })).rejects.toMatchObject(needsGrant);
   });
 
+  it('정정하는 동안 옛 성별로 만들어진 등록 전 참여는 다음에 읽을 때 새 성별로 맞춘다', async () => {
+    await notRegistered();
+    await openChances();
+    await prisma.seasonParticipant.delete({ where: { id: PARTICIPANT } });
+    const now = await prisma.getDatabaseNow();
+    const ensure = (gender: 'M' | 'F') =>
+      participants.ensureCurrentSeasonParticipant(
+        { id: MEMBER, emailVerifiedAt: now, campus: 'CHUNCHEON', gender },
+        now,
+      );
+
+    await correct({ gender: 'F' });
+    // A request that had read the member before the correction makes the participation after it.
+    const made = await ensure('M');
+    expect(made).toMatchObject({ genderSnapshot: 'M' });
+    await prisma.seasonParticipant.update({
+      where: { id: made!.id },
+      data: { dormitoryId: 'dasan', dormitorySelectionState: 'SELECTED' },
+    });
+
+    const followed = { genderSnapshot: 'F', dormitoryId: null };
+    expect(await ensure('F')).toMatchObject({ id: made!.id, ...followed });
+    // A request still holding the gender before does not bring it back.
+    expect(await ensure('M')).toMatchObject(followed);
+    expect(await participation(made!.id)).toMatchObject(followed);
+  });
+
+  it('등록했던 참여는 다시 읽어도 등록한 때의 성별 그대로다', async () => {
+    await prisma.userProfileBasics.update({ where: { userId: MEMBER }, data: { gender: 'F' } });
+    const now = await prisma.getDatabaseNow();
+
+    const read = await participants.ensureCurrentSeasonParticipant(
+      { id: MEMBER, emailVerifiedAt: now, campus: 'CHUNCHEON', gender: 'F' },
+      now,
+    );
+
+    expect(read).toMatchObject({ id: PARTICIPANT, genderSnapshot: 'M', dormitoryId: 'dasan' });
+  });
+
   it('캠퍼스를 새 단과대와 함께 고치고 단과대 변경 횟수와 지난 참여는 그대로 둔다', async () => {
     await notRegistered();
     await openChances();
@@ -233,6 +276,25 @@ describe('profile basics correction, member side', () => {
     for (const id of [PARTICIPANT, PAST_PARTICIPANT]) {
       expect(await participation(id)).toMatchObject({ campusCodeSnapshot: 'CHUNCHEON' });
     }
+  });
+
+  it('답을 잃고 다시 보낸 캠퍼스 정정은 성공하고, 같은 캠퍼스의 다른 단과대는 거절한다', async () => {
+    await notRegistered();
+    // No chance, and one still open: neither is for another college of the campus the member has.
+    const other = { campus: 'CHUNCHEON', collegeCode: OTHER_COLLEGE } as const;
+    await expect(correct(other)).rejects.toMatchObject(needsGrant);
+    await openChances();
+    await expect(correct(other)).rejects.toMatchObject(needsGrant);
+    expect(await basics()).toMatchObject({ campusCorrectionRemaining: 1 });
+    expect(await college()).toBe(COLLEGE);
+
+    const answers = await Promise.allSettled([correct(TO_SAMCHEOK), correct(TO_SAMCHEOK)]);
+    expect(answers.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+    await expect(correct(TO_SAMCHEOK)).resolves.toMatchObject({
+      academicIdentity: { collegeCode: SAMCHEOK_COLLEGE },
+    });
+    expect((await changes()).map(({ type }) => type)).toEqual(['CAMPUS_CORRECTED']);
+    expect(await collegeChanges()).toHaveLength(1);
   });
 
   it('고를 수 없는 단과대면 기회와 캠퍼스가 그대로 남는다', async () => {

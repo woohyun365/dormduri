@@ -126,7 +126,10 @@ describe('BasicsCorrectionPageClient', () => {
 
   it.each([
     ['OPERATOR_GRANT_REQUIRED', '고객센터에 문의하면 정정할 수 있어요.'],
-    ['CURRENT_SEASON_REGISTRATION_LOCK', /참여를 거두거나 룸메이트 찾기가 끝나면 정정할 수 있어요/],
+    [
+      'CURRENT_SEASON_REGISTRATION_LOCK',
+      /참여를 거두거나 이번 학기 일정이 모두 끝나면 정정할 수 있어요/,
+    ],
   ])('shows why in the form place when the read says %s', async (genderBlock, words) => {
     await open('gender', { [BASICS]: [ok({ ...OPEN, genderBlock })] });
 

@@ -16,7 +16,7 @@ export interface CorrectProfileBasicsDeps {
 /**
  * The member's own correction of the campus or the gender with the chance an operator opened (docs/policies/profile-model.md
  * PM-R171, PM-R172), in the caller's Serializable transaction: a refusal at any step gives the chance back. The value the
- * member has already uses no chance, so a save sent again after a lost answer succeeds.
+ * member has already (a campus with its college) uses no chance, so a save sent again after a lost answer succeeds.
  */
 export async function correctProfileBasicsTx(
   tx: Prisma.TransactionClient,
@@ -50,7 +50,11 @@ export async function correctProfileBasicsTx(
   }
 
   const { campus, collegeCode } = correction;
-  if (campus === user.campus) return;
+  if (campus === user.campus) {
+    // The campus chance moves the member to another campus; it is no chance for another college of the same one.
+    if (collegeCode === user.academicIdentity?.collegeCode) return;
+    throw currentUserErrors.profileBasicsGrantRequired();
+  }
   assertChanceUsed(
     await tx.userProfileBasics.updateMany({
       where: { userId: user.id, campusCorrectionRemaining: 1 },

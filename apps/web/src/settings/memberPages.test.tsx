@@ -130,15 +130,18 @@ describe('member pages', () => {
     expect(screen.getByRole('button', { name: /캠퍼스/ })).toBeInTheDocument();
   });
 
-  it('keeps both locked and the rest as it is when the chances cannot be read', async () => {
+  it('opens both pages, which read it again, when the chances cannot be read', async () => {
     stubBff({ [ME]: [ok(makeCurrentUser())], [BASICS]: [refused(500, 'X')] });
     render(<ProfilePageClient />);
 
     expect(await screen.findByText('여성')).toBeInTheDocument();
-    for (const name of [/캠퍼스/, /성별/]) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    for (const [name, href] of [
+      [/캠퍼스/, '/me/profile/campus'],
+      [/성별/, '/me/profile/gender'],
+    ] as const) {
+      expect(await screen.findByRole('link', { name })).toHaveAttribute('href', href);
     }
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/고객센터에 문의하면/)).toBeNull();
   });
 
   it('says a failed read in the card place', async () => {

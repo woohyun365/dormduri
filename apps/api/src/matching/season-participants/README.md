@@ -29,7 +29,7 @@
 - `registration/`: finalize registration command, readiness evaluator, profile history mapper, registration policy.
 - `deregistration/`: deregister command and deregistration fail-closed policy. 이용이 제한된 회원의 탈퇴 앞에서 운영자 대신 철회하는 진입점(`deregisterRestrictedMember`)도 여기 있다. 회원용 철회와 조건·쓰기를 함께 쓰고, 같은 transaction에서 계정이 아직 제한됐는지 다시 확인하며, lifecycle event의 행위자를 운영자로 남긴다.
 - `ports/`: 위 context가 쓰는 port와 token.
-- `participants/`: participant record select/mapper/container command/source policy와 `BlockParticipationQuery`(차단 port의 구현), `unregistered-participation.writer.ts`(회원이 성별을 고치면 끝나지 않은 시즌의 등록한 적 없는 참여에서 성별 사본을 맞추고 기숙사 선택을 비우는 profiles port의 구현, `docs/policies/profile-model.md` PM-R172).
+- `participants/`: participant record select/mapper/container command/source policy와 `BlockParticipationQuery`(차단 port의 구현), `unregistered-participation.writer.ts`(회원이 성별을 고치면 끝나지 않은 시즌의 등록한 적 없는 참여에서 성별 사본을 맞추고 기숙사 선택을 비우는 profiles port의 구현, `docs/policies/profile-model.md` PM-R172). 정정하는 동안 옛 성별로 만들어진 등록 전 참여는 container command가 다음에 읽거나 쓸 때 같은 방법으로 맞춘다.
 - `public-targets/`: public target read snapshot query.
 - `public-target-policy/`: public exposure/relation/action/result pure policy. DB query를 넣지 않는다.
 - `capabilities/`: current-user capability input/mapper/policy.

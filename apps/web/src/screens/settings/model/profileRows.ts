@@ -72,10 +72,10 @@ const wayOf = (href: string, lock: RowLock | undefined) => (lock ? { lock } : { 
 
 // The page's sections: the name others see (the nickname, its own page), then the school and basic values. The
 // campus and the gender open their page only with a chance an operator opened (PM-R171), and say to ask for one until the
-// service tells of it, also while it is read. The nickname, the college and the birth year open their page while the policy allows it (PM-R12, PM-R21, PM-R50~R54) and
-// otherwise say why not (Owner 2026-12-29). The season profile is not here (Owner 2026-12-16). While the account is read
-// the values are null, and after that failed (null) they are left out: the rows open their pages, which say themselves
-// why a value cannot change.
+// service tells of it, also while it is read. The nickname, the college and the birth year open their page while the
+// policy allows it (PM-R12, PM-R21, PM-R50~R54) and otherwise say why not (Owner 2026-12-29). The season profile is not
+// here (Owner 2026-12-16). While the account is read the values are null, and after that failed (null) they are left out:
+// the rows open their pages, which say themselves why a value cannot change.
 export function profileSections(
   account: ProfileAccount | 'reading' | null,
 ): readonly ProfileSection[] {

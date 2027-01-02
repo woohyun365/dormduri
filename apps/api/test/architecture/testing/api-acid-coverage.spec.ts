@@ -390,6 +390,14 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'current season participant backfill은 중복 container 생성 없이 current participation을 복구한다.',
   }),
   entry({
+    path: 'src/matching/season-participants/participants/season-participant-container.command.ts',
+    owner: 'matching/season-participants/participants',
+    coverageClass: 'stale-state-recheck',
+    coverageRefs: ['test/integration/user/profiles/profile-basics-correction.integration.spec.ts'],
+    rationale:
+      '정정하는 동안 옛 성별로 만들어진 등록 전 참여는 계정의 성별을 transaction 안에서 다시 읽어 맞춘다.',
+  }),
+  entry({
     path: 'src/matching/season-participants/profile-draft/upsert-season-profile-draft.command.ts',
     owner: 'matching/season-participants/profile-draft',
     coverageClass: 'stale-state-recheck',

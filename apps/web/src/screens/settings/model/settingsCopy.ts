@@ -130,9 +130,9 @@ export const meCopy = {
 } as const;
 
 const seasonLock = {
-  title: '룸메이트를 찾는 동안에는 정정할 수 없어요',
+  title: '참여하는 동안에는 정정할 수 없어요',
   detail:
-    '참여를 거두거나 룸메이트 찾기가 끝나면 정정할 수 있어요. 거두면 이번 학기에는 다시 참여할 수 없어요.',
+    '참여를 거두거나 이번 학기 일정이 모두 끝나면 정정할 수 있어요. 룸메이트가 정해졌으면 해제가 먼저예요. 거두면 이번 학기에는 다시 참여할 수 없어요.',
 };
 
 // The corrections of the college and the birth year (PM-R50~R54), and of the campus and the gender with a chance an
