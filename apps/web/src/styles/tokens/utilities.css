@@ -395,11 +395,11 @@
   }
 }
 
-/* Short answers side by side, four to a row. Enlarged text takes fewer to a row. */
+/* Short answers side by side, four to a row, also on a screen of 320px with a scrollbar. Enlarged text takes fewer. */
 @utility tile-grid {
   display: grid;
   gap: --spacing(2.5);
-  grid-template-columns: repeat(auto-fill, minmax(max(3.75rem, (100% - --spacing(7.5)) / 4), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(3.5rem, (100% - --spacing(7.5)) / 4), 1fr));
 }
 
 /* The next question of a flow comes in from the side it lies on. Only the place moves: the words are never faint. */

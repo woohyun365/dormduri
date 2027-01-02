@@ -84,12 +84,15 @@ for (const [size, viewport] of [
 }
 
 test('sixteen short answers stand four to a row on the narrowest phone', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await openStory(page, 'mbti');
-  const tops = await page
-    .locator('label')
-    .evaluateAll((tiles) => new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size);
-  expect(tops).toBe(4);
+  // The second width is what a scrollbar of 15px leaves.
+  for (const width of [320, 305]) {
+    await page.setViewportSize({ width, height: 568 });
+    await openStory(page, 'mbti');
+    const rows = await page
+      .locator('label')
+      .evaluateAll((tiles) => new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size);
+    expect(rows, `${width}px`).toBe(4);
+  }
 });
 
 const KINDS = [

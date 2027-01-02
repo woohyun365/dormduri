@@ -29,6 +29,13 @@ const run = (state: RegistrationState, ...actions: RegistrationAction[]) =>
   actions.reduce(registrationReducer, state);
 const at = (place: RegistrationDraft['place'], answers = fullAnswers, answeredBefore = false) =>
   open({ answers, place, answeredBefore, returnTo: null });
+/** What is kept of a registration the member leaves. */
+const draftOf = ({
+  answers,
+  place,
+  answeredBefore,
+  returnTo,
+}: RegistrationState): RegistrationDraft => ({ answers, place, answeredBefore, returnTo });
 
 describe('questions', () => {
   it('asks every field of the contract once, each with all of its answers', () => {
@@ -158,11 +165,11 @@ describe('registration', () => {
   });
 
   it('goes back to where the member was when they leave again before the dormitory is picked', () => {
-    const { from: _from, ...left } = openRegistration(
+    const gone = openRegistration(
       { answers: fullAnswers, place: 'cleanLevel', answeredBefore: false, returnTo: null },
       ['saerom'],
     );
-    const opened = openRegistration(left, ['saerom']);
+    const opened = openRegistration(draftOf(gone), ['saerom']);
     expect(placeReached(opened)).toEqual(questionPlace('cleanLevel', fullAnswers));
     const again = run(opened, { type: 'next', change: { dormitoryId: 'saerom' } });
     expect(again).toMatchObject({ place: 'cleanLevel', returnTo: null });
@@ -172,8 +179,7 @@ describe('registration', () => {
     const undecided = { ...fullAnswers, importantTopics: [], mustMatchTopics: [] };
     const list = at('review', undecided, true);
     expect(list).toMatchObject({ place: 'review', returnTo: null });
-    const { from: _from, ...left } = run(list, { type: 'edit', question: 'cleanLevel' });
-    const opened = open(left);
+    const opened = open(draftOf(run(list, { type: 'edit', question: 'cleanLevel' })));
     expect(opened).toMatchObject({ place: 'cleanLevel', returnTo: 'review' });
     expect(placeReached(opened)).toBeNull();
     expect(run(opened, { type: 'back' }).place).toBe('review');
