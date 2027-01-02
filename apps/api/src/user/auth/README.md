@@ -84,7 +84,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - Login account lock은 Postgres `LoginAttempt`의 5회/5분 기준이고, network throttle은 trusted `request.ip` 기준 30회/1분 burst와 120회/10분 sustained bucket이다.
 - Password reset 성공은 grant consume, password update, session revoke와 함께 같은 serializable transaction에서 해당 subject의 `LoginAttempt`를 제거한다.
 - HMAC lookup dimension은 `AUTH_PERSISTENCE_HMAC_KEY_VERSION:digest` 형식이며 key version과 secret을 함께 rotation한다. raw email/IP/UA를 metric label이나 security event dimension에 저장하지 않는다.
-- Signup(가입 command는 `user/account-lifecycle/registration/`)은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 serializable transaction으로 commit한다.
+- Signup(가입 command는 `user/account-lifecycle/registration/`)은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 transaction으로 commit한다(Read Committed, 규칙은 `user/account-lifecycle/README.md`).
 - Change Password는 password CAS, 기존 session 전체 revoke, replacement session, mail outbox, 필수 audit을 하나의 serializable transaction으로 commit한다. 두 흐름 모두 credential만 반영되는 부분 성공 contract를 만들지 않는다.
 - 이메일 확인 비밀번호 변경(AU-R157)은 로그인 회원의 자기 확인된 주소로 code를 보내고(`send-change-password-code`), 확인하면 그
   회원·주소·목적 `CHANGE_PASSWORD`에 묶인 grant를 주며(`verify-change-password-code`), `change-password/email-code`가 그 grant를

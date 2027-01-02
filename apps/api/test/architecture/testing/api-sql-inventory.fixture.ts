@@ -225,6 +225,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /block\."carriedFromBlockId"\s+IS\s+NULL/i,
       /block\."unblockedAt"\s+IS\s+NULL/i,
       /blocker\."deletedAt"\s+IS\s+NULL/i,
+      /FOR\s+SHARE\s+OF\s+block/i,
     ],
     rationale:
       'a sign-up copies the blocks other members still hold in one statement that also runs with nothing to copy; the generated client has no INSERT … SELECT.',

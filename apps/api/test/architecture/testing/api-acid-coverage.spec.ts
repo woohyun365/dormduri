@@ -64,8 +64,10 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageRefs: [
       'src/user/account-lifecycle/registration/signup.command.spec.ts',
       'test/integration/user/auth/auth-lifecycle.integration.spec.ts',
+      'test/integration/user/auth/signup-concurrency.integration.spec.ts',
     ],
-    rationale: 'signup user/profile 초기 row는 동일 transaction에서 생성되어야 한다.',
+    rationale:
+      'signup user/profile 초기 row는 동일 transaction에서 생성되어야 한다. grant advisory lock과 unique email·nickname, 계정 insert 뒤의 재가입 제한 읽기가 겹침을 지키는 Read Committed라 다른 사람의 가입과 충돌하지 않는다.',
   }),
   entry({
     path: 'src/user/auth/sessions/auth-session.repository.ts',
@@ -445,8 +447,10 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageRefs: [
       'src/safety/blocks/commands/create-block.command.spec.ts',
       'test/integration/safety/social-safety-block.integration.spec.ts',
+      'test/integration/user/auth/signup-concurrency.integration.spec.ts',
     ],
-    rationale: 'block delete는 active block 상태와 event append를 동일 transaction에서 해소한다.',
+    rationale:
+      'block delete는 active block 상태와 event append를 동일 transaction에서 해소한다. 첫 문장의 조건부 갱신이 block row를 잠그는 Read Committed라 겹친 가입이 이은 차단까지 지운다.',
   }),
   entry({
     path: 'src/matching/bookmarks/commands/create-bookmark.command.ts',
