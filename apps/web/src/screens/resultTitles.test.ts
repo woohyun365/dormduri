@@ -84,7 +84,7 @@ describe('notice titles', () => {
   // A short line that stands alone, the grey words of an empty field and the words of the connection pill (Owner 2026-12-31).
   it.each([
     activityCopy.pane.failed,
-    safety.recordsCopy.nothingOpen,
+    ...Object.values(safety.recordsCopy.noneOfKind),
     support.inquiryFormCopy.bodyPlaceholder,
     support.inquiryDetailCopy.replyPlaceholder,
     support.faqCopy.searchPlaceholder,

@@ -15,7 +15,7 @@ import {
   readNicknameTermList,
   termsFindingNickname,
 } from '@repo/moderation-data-access';
-import { recordNicknameMeasure } from '@repo/safety-data-access';
+import { findRunningSeasonId, recordNicknameMeasure } from '@repo/safety-data-access';
 import type { NicknameEnforceRequest, NicknameRestoreOutcome } from '@repo/shared/backoffice';
 import type { BackofficeTransaction } from '#platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '#platform/http/api-error.js';
@@ -51,6 +51,7 @@ export async function replaceNickname(
   const { id: contentMeasureId } = await recordNicknameMeasure(tx, {
     targetUserId: userId,
     nicknameChangeId,
+    seasonId: await findRunningSeasonId(tx, userId, now),
     reason: category,
     operatorAuditEventId,
     now,

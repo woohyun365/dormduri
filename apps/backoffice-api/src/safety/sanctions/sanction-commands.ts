@@ -5,6 +5,7 @@ import {
   type SessionEndSignal,
 } from '@repo/account-data-access';
 import {
+  findRunningSeasonId,
   imposeSanction,
   readMemberRestriction,
   readSanction,
@@ -80,7 +81,7 @@ export async function applyDirectSanction(
     targetUserId: userId,
     reportCaseId: null,
     basis,
-    seasonId: null,
+    seasonId: await findRunningSeasonId(tx, userId, now),
     operatorAuditEventId,
     now,
   });

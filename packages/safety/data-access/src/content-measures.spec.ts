@@ -111,6 +111,7 @@ describe('닉네임 조치', () => {
     await expect(
       recordNicknameMeasure(fake.tx, {
         nicknameChangeId: 'change-1',
+        seasonId: 'season-1',
         targetUserId: 'member-1',
         reason: 'HATE_OR_DISCRIMINATION',
         operatorAuditEventId: 'audit-1',
@@ -122,7 +123,7 @@ describe('닉네임 조치', () => {
       data: {
         targetType: 'NICKNAME',
         targetId: 'change-1',
-        seasonId: null,
+        seasonId: 'season-1',
         reportCaseId: null,
         targetUserId: 'member-1',
         reason: 'HATE_OR_DISCRIMINATION',

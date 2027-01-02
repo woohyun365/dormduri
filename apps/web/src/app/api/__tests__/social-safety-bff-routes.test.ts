@@ -21,6 +21,7 @@ import * as reportDetailRoute from '../reports/[reportId]/route';
 import { GET as listEnforcements } from '../enforcements/route';
 import * as enforcementDetailRoute from '../enforcements/[enforcementNoticeId]/route';
 import { GET as getRecordSummary } from '../records/summary/route';
+import { GET as getRecordYears } from '../records/years/route';
 import { GET as listSupportFaq } from '../support/faq/route';
 import { GET as listSupportTickets, POST as createSupportTicket } from '../support/tickets/route';
 import { GET as getSupportTicket } from '../support/tickets/[ticketId]/route';
@@ -303,6 +304,11 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
       '시즌별 기록 수',
       '/api/records/summary',
       (request: Request) => getRecordSummary(request as NextRequest),
+    ],
+    [
+      '기록이 있는 해',
+      '/api/records/years',
+      (request: Request) => getRecordYears(request as NextRequest),
     ],
   ])(
     '%s BFF는 session과 함께 본인 기록만 묻고, 없거나 남의 것이라는 404를 그대로 넘긴다',

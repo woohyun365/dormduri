@@ -14,8 +14,8 @@ Safety domain의 contract library(`type:contract`, `scope:safety`)입니다. 회
   `ACTION_TAKEN`·`NO_ACTION` 둘로만 보입니다.
 - 신고 목록과 상세의 단계 시각·처리 결과 칸은 값이 없으면 `null`이고 빠지지 않습니다. 조치 종류는 제재 장부 다섯과 임시조치
   둘(`CONTENT_HIDDEN`·`NICKNAME_REPLACED`)뿐입니다.
-- 조치 고지의 범위(`scope`)와 근거(`policyBasis`)는 code입니다. 문장은 사용자 Web이 code마다 하나씩 갖고, 시즌의 조치면 앞에 `seasonLabel`을
-  붙입니다. 규칙은 결정 기록 [`fe.ds.copy-authority`](../../../docs/architecture/decisions/fe.md#fedscopy-authority)에 있습니다.
+- 조치 고지의 범위(`scope`)와 근거(`policyBasis`)는 code입니다. 문장은 사용자 Web이 code마다 하나씩 갖고, `seasonLabel`은 범위와
+  따로 보입니다. 규칙은 결정 기록 [`fe.ds.copy-authority`](../../../docs/architecture/decisions/fe.md#fedscopy-authority)에 있습니다.
 - 조치 고지의 `closure`(`REVOKED`·`REPLACED`·`RESTORED`)는 운영자가 취소하거나 바꾸거나 되돌린 고지에만 있습니다. 취소한 사유는 없습니다.
 - 조치 상세의 이의 칸은 최종 결정이 난 뒤에만 `appealDecision`(결과와 시각)을, 이의의 결정으로 생긴 조치의 상세는 `fromAppealDecision: true`를 싣습니다. 둘 다 운영자가 결정하기 전에는 응답에 없습니다. 운영자의 이유는
   없습니다.
@@ -24,6 +24,8 @@ Safety domain의 contract library(`type:contract`, `scope:safety`)입니다. 회
   PR에는 배포하는 동안 열리지 않는 화면과 되돌리는 순서를 적습니다.
 - 두 목록 query의 시즌 거름은 `seasonId`(시즌 하나)와 `seasonScope=OUTSIDE_SEASON`(기록 요약의 시즌 밖 줄) 가운데 하나만 받습니다.
   함께 보내면 거절합니다. 기록 요약의 수는 끝난 신고와 끝난 조치만 셉니다.
+- 두 목록 query의 `year`는 한국 시간의 네 자리 해 하나입니다. 신고는 접수한 날, 조치는 시작한 날로 거릅니다. 기록이 있는 해는
+  `safetyRecordYearsSchema`가 최신부터 줍니다.
 
 ## 의존 규칙
 

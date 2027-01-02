@@ -81,6 +81,7 @@ export function toReportDetail(report: ReportAnswer, now: Date): ReportDetail {
   return {
     ...row,
     receivedAt: formatDay(report.receivedAt, now),
+    season: submission.seasonLabel,
     // The contract takes an empty text for a report without words.
     detail: submission.detail || null,
     block: blockOf(submission),

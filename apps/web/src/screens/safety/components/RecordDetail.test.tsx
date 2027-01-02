@@ -12,6 +12,7 @@ const report: ReportDetail = {
   targetWithdrawn: false,
   reason: 'HATE_OR_DISCRIMINATION',
   receivedAt: '11월 28일',
+  season: '2027학년도 1학기',
   stage: 'IN_REVIEW',
   detail: null,
   block: 'none',
@@ -32,7 +33,7 @@ const measure: MeasureDetail = {
   action: 'CONTENT_RESTRICTION',
   reason: 'SPAM_OR_AD',
   scope: 'SEASON_MATCHING',
-  season: '2027학년도 1학기 시즌',
+  season: '2027학년도 1학기',
   start: '12월 10일',
   end: '12월 24일',
   active: true,
@@ -66,8 +67,10 @@ describe('ReportDetailScreen', () => {
     expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
       '신고한 것',
       '이유',
+      '시즌',
       '내용',
     ]);
+    expect(screen.getByText('시즌').nextElementSibling).toHaveTextContent(/^2027학년도 1학기$/u);
     expect(screen.getByText('매칭 요청 · 푸른고래님')).toBeVisible();
   });
 
@@ -125,6 +128,15 @@ describe('ReportDetailScreen', () => {
   });
 });
 
+// Which season a record is of stands in its page only, as the list is not by season (Owner 2027-01-01).
+it.each([
+  ['report', <ReportDetailScreen key="r" report={ready({ ...report, season: null })} />],
+  ['measure', <MeasureDetailScreen key="m" measure={ready({ ...measure, season: null })} />],
+])('says that a %s of no season is outside one', (_what, page) => {
+  render(page);
+  expect(screen.getByText('시즌').nextElementSibling).toHaveTextContent(/^비시즌$/u);
+});
+
 describe('MeasureDetailScreen', () => {
   it.each([
     ['its end', {}, '진행 중 · 12월 24일에 풀립니다'],
@@ -143,6 +155,7 @@ describe('MeasureDetailScreen', () => {
     expect(screen.getByRole('heading', { level: 1 }).closest('main')).toHaveTextContent(words);
     expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
       '사유',
+      '시즌',
       '범위',
       '기간',
       '근거',
@@ -157,7 +170,8 @@ describe('MeasureDetailScreen', () => {
     (action, kind) => {
       render(<MeasureDetailScreen measure={ready({ ...measure, action })} />);
 
-      expect(screen.getByText('2027학년도 1학기 시즌 룸메 찾기·매칭')).toBeVisible();
+      expect(screen.getByText('범위').nextElementSibling).toHaveTextContent(/^룸메 찾기·매칭$/u);
+      expect(screen.getByText('시즌').nextElementSibling).toHaveTextContent(/^2027학년도 1학기$/u);
       expect(screen.getByText('위반이 확인된 콘텐츠 또는 프로필')).toBeVisible();
       expect(screen.getByRole('link', { name: /^이의 신청하기/ })).toHaveAttribute(
         'href',

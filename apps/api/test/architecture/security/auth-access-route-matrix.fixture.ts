@@ -596,6 +596,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'protected',
   },
   {
+    controller: SafetyRecordController,
+    handler: 'getYears',
+    method: RequestMethod.GET,
+    path: 'api/records/years',
+    access: 'protected',
+  },
+  {
     controller: EnforcementNoticeController,
     handler: 'listOwn',
     method: RequestMethod.GET,

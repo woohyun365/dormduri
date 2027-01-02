@@ -12,13 +12,17 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 
 - 신고·제재 기록은 고객센터 메뉴에서, 차단 관리는 내 정보에서만 엽니다(Owner 2026-12-28). 신고 하나와 조치 하나의 위 경로는 1024px보다 좁을 때
   '고객센터 › 신고·제재 기록 ›'이고, 막대에서는 기록이 고객센터, 차단 관리가 내 정보의 아이콘을 켭니다.
-- 기록 화면은 1024px부터 목록과 고른 신고나 조치를 나란히 둡니다(Owner 2027-01-01, [목록과 상세](../README.md#목록과-상세)). 기록을 옮겨 열어도 펼친 시즌과 목록의 자리가 남습니다. 이용이
+- 기록 화면은 1024px부터 목록과 고른 신고나 조치를 나란히 둡니다(Owner 2027-01-01, [목록과 상세](../README.md#목록과-상세)). 기록을 옮겨 열어도 고른 탭과 연도, 더 본 기록과 목록의 자리가 남습니다. 이용이
   제한된 회원의 조치 상세에는 목록이 없습니다.
 - 모든 화면은 로그인한 회원 본인의 기록만 보입니다. 없는 기록과 남의 기록은 같은 '찾을 수 없음' 화면입니다.
-- 기록 화면은 위에 진행 중인 조치와 처리 중인 신고를 모두 두고, 끝난 기록은 시즌마다 한 줄로 모두 접습니다(Owner 2026-12-29. 가장 새 시즌만 펼치던 OUX-Q26을
-  바꿈). 시즌의 목록은 그 줄을 펼칠 때 읽습니다. 시즌이 없는 기록(문의에 대한 신고 등)은 끝의 '시즌 밖' 줄입니다.
-- 시즌의 목록은 신고(접수한 때)와 조치(만든 때)를 새것부터 한 줄로 섞어 20개씩 보입니다. 서비스는 두 목록을 따로 주므로
-  `model/seasonRecords.ts`가 합칩니다. 아직 읽지 않은 쪽의 줄이 위로 끼어들 수 있는 줄은 그쪽을 읽을 때까지 보이지 않습니다.
+- 기록 화면은 '진행 중'과 '완료' 두 묶음입니다(Owner 2027-01-01. 시즌마다 접던 2026-12-29의 답을 바꿈). '진행 중'은 진행 중인 조치, 처리 중인 신고 차례로
+  모두 보입니다. '완료'는 신고(접수한 때)와 조치(만든 때)를 새것부터 한 줄로 섞어 20개씩 보입니다. 행이 없는 묶음은 이름도 없습니다.
+- 서비스는 두 목록을 따로 주므로 `model/recordRows.ts`가 합칩니다. 아직 읽지 않은 쪽의 줄이 위로 끼어들 수 있는 줄은 그쪽을 읽을 때까지 보이지 않습니다.
+- 탭(전체·신고·제재)과 연도는 두 묶음에 함께 걸립니다. 연도는 신고를 접수한 날과 조치가 시작한 날의 한국 시간이고, 기록이 있는 해만 고릅니다.
+  기록이 한 해뿐이면 연도 단추가 없습니다. 고른 탭에 기록이 없으면 탭 아래 한 줄이 말합니다.
+- 고른 탭과 연도는 주소(`kind`·`year`)에 남아 새로 고침과 뒤로 가기, 상세에 다녀온 뒤에도 그대로입니다. 목록의 줄, 상세의 위 경로와 '찾을 수 없음'의
+  link가 함께 싣습니다(`components/RecordAddress.ts`). 로그인에서 돌아오는 주소에는 싣지 않습니다.
+- 시즌은 목록에 없고 상세의 '시즌' 줄이 말합니다. 신고는 '이유', 조치는 '사유' 아래이고, 시즌이 없으면 회색 '비시즌'입니다.
 - 신고의 제목은 신고한 종류와 신고 당시 닉네임입니다. 알림과 함께 쓰는 [`../ui/model/reportNames.ts`](../ui/model/reportNames.ts)가 만듭니다. API는 닉네임과 탈퇴 여부만 주고 '님'은 화면이 붙입니다(Owner 2026-12-29). 상대가 탈퇴했으면 '탈퇴한 사용자'이고 '님'을 붙이지 않습니다. 목록과 두 상세의 줄은
   `model/recordNames.ts`가 만듭니다.
 - 신고 상세는 가로 한 줄의 단계와 날짜, 큰 범위의 결과(조치함·조치 없음)만 말합니다. 상대에게 내린 조치의 종류·기간은 말하지 않습니다. 검토를 거치지
@@ -50,18 +54,20 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 
 | 파일                                     | 책임                                                                      |
 | ---------------------------------------- | ------------------------------------------------------------------------- |
-| `components/RecordsScreen.tsx`           | 기록: 목록과 고른 기록의 틀, 진행 중인 것, 시즌마다 접은 지난 기록        |
+| `components/RecordsScreen.tsx`           | 기록: 목록과 고른 기록의 틀, 탭과 연도, '진행 중'과 '완료'                |
 | `components/ReportDetailScreen.tsx`      | 신고 하나: 단계, 결과, 이의, 내가 보낸 내용                               |
 | `components/MeasureDetailScreen.tsx`     | 조치 하나: 기간, 사유, 근거, 이의                                         |
 | `components/BlocksScreen.tsx`            | 차단 목록: 줄마다 해제, 확인 창, 실패                                     |
 | `components/RestrictedScreen.tsx`        | 정지 안내: 조치 내용, 이의 신청, 지금 할 수 있는 일                       |
 | `components/WithdrawalRequestScreen.tsx` | 정지된 회원의 탈퇴 요청: 확인할 내용, 확인 칸, 비밀번호, 보내기           |
 | `components/RecordParts.tsx`             | 두 상세의 칸(이름과 값, 이의 신청), '찾을 수 없음'                        |
+| `components/RecordAddress.ts`            | 고른 탭과 연도를 실은 기록의 주소                                         |
 | `model/safetyAnswers.ts`                 | API 답을 화면 값으로 바꿈, 조치마다의 이의 종류                           |
 | `model/restriction.ts`                   | 정지 안내의 값: 계정을 막은 조치 고르기, 이의의 상태, 함께 진행 중인 조치 |
 | `model/withdrawalRefusal.ts`             | 탈퇴 요청을 받지 않은 답이 화면에서 뜻하는 것                             |
 | `model/recordNames.ts`                   | 기록의 줄과 상세의 제목, 그 아래 한 줄                                    |
-| `model/seasonRecords.ts`                 | 시즌 줄, 두 목록을 한 순서로 합치기, 다음에 읽을 목록 고르기              |
+| `model/recordFilter.ts`                  | 주소의 탭과 연도 읽고 쓰기, 고를 수 있는 해                               |
+| `model/recordRows.ts`                    | 끝난 두 목록을 한 순서로 합치기, 다음에 읽을 목록 고르기                  |
 
 - 해제하면 알약이 알리고 초점은 화면 제목으로 갑니다. 실패하면 이유가 누른 줄 아래에 남고 초점은 그 글로 갑니다. 창을 닫으면 누른 단추로 돌아옵니다.
 
@@ -69,11 +75,12 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 
 [`src/safety`](../../safety)의 page client가 로그인 gate 뒤에서 BFF를 부릅니다(`api/safetyApi.ts`, 탈퇴 요청과 철회는 `api/withdrawalRequestApi.ts`). 문의 상세가 이의 대상의 제목과 link를
 얻는 `hooks/useAppealedRecord.ts`도 여기 있습니다. 정지 안내와 탈퇴 요청은 `hooks/useRestrictedOnly.ts`로 정지되지 않은 회원을 내보냅니다.
-기록의 `layout`(`RecordsLayout.tsx`)이 `RecordsPageClient`로 틀과 목록을 그리고 상세의 page client는 그 안에서 자기 기록만 읽습니다.
+기록의 `layout`(`RecordsLayout.tsx`)이 주소의 탭과 연도를 읽어 `RecordsPageClient`로 틀과 목록을 그리고 상세의 page client는 그 안에서 자기 기록만 읽습니다.
+목록은 상세에 있다 돌아오면 보이던 수만큼 다시 읽습니다. 읽은 것을 잇고 화면 값으로 바꾸는 일은 `recordsRead.ts`가 합니다.
 
 ## 검사
 
-- model unit: `model/*.test.ts`(시즌 줄, 다음 쪽 경계, 같은 시각, 조치 이름, 이의 종류).
-- component: `components/*.test.tsx`. controller: `src/safety/safetyPages.test.tsx`, 로그인 뒤 이의 주소 `src/safety/appealReturn.test.ts`,
+- model unit: `model/*.test.ts`(주소의 탭과 연도, 다음 쪽 경계, 같은 시각, 조치 이름, 이의 종류), 읽은 기록 잇기 `src/safety/recordsRead.test.ts`.
+- component: `components/*.test.tsx`. controller: `src/safety/safetyPages.test.tsx`, 목록과 상세를 오갈 때 `src/safety/recordsLayout.test.tsx`, 로그인 뒤 이의 주소 `src/safety/appealReturn.test.ts`,
   정지 안내와 탈퇴 요청 `src/safety/restrictedPages.test.tsx`.
 - Storybook: `Safety/Page/<화면>`.

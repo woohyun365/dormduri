@@ -11,9 +11,10 @@ import type {
   ReportTargetType,
 } from '@repo/safety-contract';
 import type { LoadState } from '../../ui/model/loadState';
+import type { RecordFilter } from './recordFilter';
 
 // Reports, measures and blocks as the safety pages draw them; the controllers map the API answers into these
-// (./safetyAnswers.ts, ./seasonRecords.ts).
+// (./safetyAnswers.ts, ./recordRows.ts).
 
 /** An operator revoked the measure, put another in its place, or showed the hidden text again. */
 export type MeasureClosure = 'REVOKED' | 'REPLACED' | 'RESTORED';
@@ -73,42 +74,25 @@ export type BlockPage = {
   readonly hasMore: boolean;
 };
 
-/** A report or a measure that has ended, as a season's list draws it (newest first). */
-export type EndedRecord =
+/** A report or a measure as the list draws it. */
+export type RecordEntry =
   | { readonly kind: 'report'; readonly row: ReportRow }
   | { readonly kind: 'measure'; readonly row: MeasureRow };
 
 /** Reading the next page of a list: not asked, running, or failed (the button asks again). */
 export type MoreRead = 'idle' | 'pending' | 'failed';
 
-/** A season's ended records, twenty at a time. */
-export type RecordPage = {
-  readonly rows: readonly EndedRecord[];
-  readonly hasMore: boolean;
-  readonly more: MoreRead;
-};
-
 /**
- * The ended records of one season, folded into one line with how many it holds. Its list is read when the line is
- * opened; none until then.
- */
-export type SeasonRecords = {
-  readonly key: string;
-  /** The season's name; none for the records of no season (a report about an inquiry). */
-  readonly label: string | null;
-  readonly reportCount: number;
-  readonly measureCount: number;
-  readonly records: LoadState<RecordPage> | null;
-};
-
-/**
- * The record page (Owner OUX-Q26): what is still going on (the measures in force, the reports not resolved yet), then
- * the ended records folded by season, newest season first, so a long history stays a few lines.
+ * The records of one tab and one year, or of all (Owner 2027-01-01): what is still going on, the measures in force before the
+ * reports not resolved yet, and what has ended, both kinds in one order, twenty at a time.
  */
 export type SafetyRecords = {
-  readonly activeMeasures: readonly MeasureRow[];
-  readonly openReports: readonly ReportRow[];
-  readonly seasons: readonly SeasonRecords[];
+  /** What they were read for, which is the pick before while another is read. */
+  readonly filter: RecordFilter;
+  /** The years that hold a record of either kind, latest first. */
+  readonly years: readonly number[];
+  readonly open: readonly RecordEntry[];
+  readonly ended: { readonly rows: readonly RecordEntry[]; readonly hasMore: boolean };
 };
 
 /** The inquiry an appeal was written as, shown on the page of what it appeals. */
@@ -123,6 +107,8 @@ export type AppealLink = {
 
 /** One report the member made (Owner OUX-Q25). */
 export type ReportDetail = ReportRow & {
+  /** The name of the season it was made in; none for a report of no season. */
+  readonly season: string | null;
   /** What the member wrote with it; none when they wrote nothing. */
   readonly detail: string | null;
   /** The block asked with the report: not asked, done, or not done. */

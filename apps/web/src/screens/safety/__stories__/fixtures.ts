@@ -1,18 +1,17 @@
+import { everyRecord, type RecordFilter } from '../model/recordFilter';
 import type { Restriction } from '../model/restriction';
 import type {
   BlockRow,
-  EndedRecord,
   MeasureDetail,
   MeasureRow,
+  RecordEntry,
   ReportDetail,
   ReportRow,
   SafetyRecords,
-  SeasonRecords,
 } from '../model/safetyRows';
 
-// Story fixtures of the safety pages (Owner OUX-Q25~Q27): what is still going on (one measure in force, a
-// report received and one under review), the ended records of three seasons (the season now with a resolved report
-// and an ended warning, the season before with two records, a report about an inquiry outside any season), one page
+// Story fixtures of the safety pages (Owner OUX-Q25~Q27), as they read in January 2027: what is still going on (one measure
+// in force, a report received and one under review), the ended records of three years, one page
 // of each record, and three blocks (one with a long reason, one member who can no longer be seen and without a
 // reason).
 export const openReports: ReportRow[] = [
@@ -22,7 +21,7 @@ export const openReports: ReportRow[] = [
     targetNickname: '푸른고래',
     targetWithdrawn: false,
     reason: 'SPAM_OR_AD',
-    receivedAt: '12월 13일',
+    receivedAt: '1월 7일',
     stage: 'RECEIVED',
   },
   {
@@ -31,7 +30,7 @@ export const openReports: ReportRow[] = [
     targetNickname: '새벽버스',
     targetWithdrawn: false,
     reason: 'FALSE_PROFILE',
-    receivedAt: '12월 9일',
+    receivedAt: '1월 3일',
     stage: 'IN_REVIEW',
   },
 ];
@@ -41,8 +40,8 @@ export const activeMeasures: MeasureRow[] = [
     id: 'e3',
     action: 'CONTENT_RESTRICTION',
     reason: 'SPAM_OR_AD',
-    start: '12월 10일',
-    end: '12월 24일',
+    start: '1월 4일',
+    end: '1월 18일',
     active: true,
     closure: null,
   },
@@ -54,7 +53,7 @@ const resolvedReport: ReportRow = {
   targetNickname: '조용한창가',
   targetWithdrawn: false,
   reason: 'HATE_OR_DISCRIMINATION',
-  receivedAt: '11월 28일',
+  receivedAt: '26년 11월 28일',
   stage: 'RESOLVED',
 };
 
@@ -62,18 +61,41 @@ const endedWarning: MeasureRow = {
   id: 'e2',
   action: 'WARNING',
   reason: 'POLICY_VIOLATION',
-  start: '11월 2일',
+  start: '26년 11월 2일',
   end: null,
   active: false,
   closure: null,
 };
 
-export const currentEnded: EndedRecord[] = [
+const endedRecords: RecordEntry[] = [
+  {
+    kind: 'report',
+    row: {
+      ...resolvedReport,
+      id: 'r6',
+      targetType: 'PROFILE',
+      targetNickname: '맑은언덕',
+      reason: 'FALSE_PROFILE',
+      receivedAt: '26년 12월 2일',
+    },
+  },
   { kind: 'report', row: resolvedReport },
   { kind: 'measure', row: endedWarning },
+  {
+    kind: 'measure',
+    row: {
+      id: 'e1',
+      action: 'SUSPENSION',
+      reason: 'SPAM_OR_AD',
+      start: '26년 10월 2일',
+      end: '10월 9일',
+      active: false,
+      closure: null,
+    },
+  },
 ];
-
-export const pastEnded: EndedRecord[] = [
+/** Of two years before: the member who was reported has left, and a report about an inquiry. */
+const earlierRecords: RecordEntry[] = [
   {
     kind: 'report',
     row: {
@@ -82,25 +104,10 @@ export const pastEnded: EndedRecord[] = [
       targetNickname: null,
       targetWithdrawn: true,
       reason: 'PERSONAL_INFO_EXPOSURE',
-      receivedAt: '7월 2일',
+      receivedAt: '25년 7월 2일',
       stage: 'RESOLVED',
     },
   },
-  {
-    kind: 'measure',
-    row: {
-      id: 'e1',
-      action: 'SUSPENSION',
-      reason: 'THREAT',
-      start: '6월 20일',
-      end: '6월 27일',
-      active: false,
-      closure: null,
-    },
-  },
-];
-
-export const noSeasonEnded: EndedRecord[] = [
   {
     kind: 'report',
     row: {
@@ -109,44 +116,48 @@ export const noSeasonEnded: EndedRecord[] = [
       targetNickname: null,
       targetWithdrawn: false,
       reason: 'OTHER',
-      receivedAt: '2025년 3월 4일',
+      receivedAt: '25년 3월 4일',
       stage: 'RESOLVED',
     },
   },
 ];
 
-export const currentSeason: SeasonRecords = {
-  key: 's-2027-1',
-  label: '2027학년도 1학기 시즌',
-  reportCount: 1,
-  measureCount: 1,
-  records: { status: 'ready', value: { rows: currentEnded, hasMore: false, more: 'idle' } },
-};
-
-export const pastSeason: SeasonRecords = {
-  key: 's-2026-2',
-  label: '2026학년도 2학기 시즌',
-  reportCount: 1,
-  measureCount: 1,
-  records: null,
-};
-
-export const noSeason: SeasonRecords = {
-  key: 'none',
-  label: null,
-  reportCount: 1,
-  measureCount: 0,
-  records: null,
-};
+const openRecords: RecordEntry[] = [
+  ...activeMeasures.map((row) => ({ kind: 'measure', row }) as const),
+  ...openReports.map((row) => ({ kind: 'report', row }) as const),
+];
 
 export const records: SafetyRecords = {
-  activeMeasures,
-  openReports,
-  seasons: [currentSeason, pastSeason, noSeason],
+  filter: everyRecord,
+  years: [2027, 2026, 2025],
+  open: openRecords,
+  ended: { rows: endedRecords, hasMore: false },
 };
 
-// A season of many ended reports: its first twenty, then four more.
-const manyReports = (from: number, count: number): EndedRecord[] =>
+const yearsOf: Readonly<Record<number, readonly RecordEntry[]>> = {
+  2027: openRecords,
+  2026: endedRecords,
+  2025: earlierRecords,
+};
+
+/** What the service gives for a tab and a year, of all the years' records. */
+export function recordsOf(filter: RecordFilter): SafetyRecords {
+  const picked = (rows: readonly RecordEntry[]) =>
+    rows.filter(
+      (entry) =>
+        (filter.year === null || yearsOf[filter.year]?.includes(entry)) &&
+        (filter.kind === 'all' || filter.kind === `${entry.kind}s`),
+    );
+  return {
+    filter,
+    years: records.years,
+    open: picked(openRecords),
+    ended: { rows: picked([...endedRecords, ...earlierRecords]), hasMore: false },
+  };
+}
+
+// Many ended reports: the first twenty, then four more.
+const manyReports = (from: number, count: number): RecordEntry[] =>
   Array.from({ length: count }, (_, index) => {
     const day = 30 - from - index;
     return {
@@ -157,10 +168,10 @@ const manyReports = (from: number, count: number): EndedRecord[] =>
         targetNickname: `회원${day}`,
         targetWithdrawn: false,
         reason: index % 3 === 0 ? 'SPAM_OR_AD' : 'OTHER',
-        receivedAt: `11월 ${day}일`,
+        receivedAt: `26년 11월 ${day}일`,
         stage: 'RESOLVED',
       },
-    } satisfies EndedRecord;
+    } satisfies RecordEntry;
   });
 
 export const manyFirst = manyReports(0, 20);
@@ -168,28 +179,32 @@ export const manyNext = manyReports(20, 4);
 
 export const reportReceived: ReportDetail = {
   ...openReports[0]!,
+  season: '2027학년도 1학기',
   detail:
     '대화 첫 메시지부터 다른 앱 홍보 link를 보냈어요. 답하지 않았는데 같은 내용을 세 번 더 보냈어요.',
   block: 'done',
-  stages: { RECEIVED: '12월 13일', IN_REVIEW: null, RESOLVED: null },
+  stages: { RECEIVED: '1월 7일', IN_REVIEW: null, RESOLVED: null },
   result: null,
   appeal: null,
 };
 
 export const reportReviewing: ReportDetail = {
   ...openReports[1]!,
+  season: '2027학년도 1학기',
   detail: '프로필의 학과와 학번이 같은 이름의 다른 학생 것이에요.',
   block: 'none',
-  stages: { RECEIVED: '12월 9일', IN_REVIEW: '12월 10일', RESOLVED: null },
+  stages: { RECEIVED: '1월 3일', IN_REVIEW: '1월 5일', RESOLVED: null },
   result: null,
   appeal: null,
 };
 
 export const reportActionTaken: ReportDetail = {
   ...resolvedReport,
+  receivedAt: '2026년 11월 28일',
+  season: null,
   detail: '요청 메시지에 특정 지역 출신을 비하하는 말이 있었어요.',
   block: 'done',
-  stages: { RECEIVED: '11월 28일', IN_REVIEW: '11월 29일', RESOLVED: '12월 2일' },
+  stages: { RECEIVED: '26년 11월 28일', IN_REVIEW: '26년 11월 29일', RESOLVED: '26년 12월 2일' },
   result: 'ACTION_TAKEN',
   appeal: null,
 };
@@ -210,7 +225,7 @@ export const reportPassedOver: ReportDetail = {
 
 export const reportAppealed: ReportDetail = {
   ...reportNoAction,
-  appeal: { inquiryId: 'q7', status: 'WAITING_OPERATOR', sentAt: '12월 3일' },
+  appeal: { inquiryId: 'q7', status: 'WAITING_OPERATOR', sentAt: '2026년 12월 3일' },
 };
 
 export const reportBare: ReportDetail = {
@@ -222,18 +237,19 @@ export const reportBare: ReportDetail = {
 export const measureActive: MeasureDetail = {
   ...activeMeasures[0]!,
   scope: 'SEASON_MATCHING',
-  season: '2027학년도 1학기 시즌',
+  season: '2027학년도 1학기',
   basis: 'VIOLATING_CONTENT',
   appeal: null,
 };
 
 export const measureAppealed: MeasureDetail = {
   ...measureActive,
-  appeal: { inquiryId: 'q8', status: 'WAITING_USER', sentAt: '12월 11일' },
+  appeal: { inquiryId: 'q8', status: 'WAITING_USER', sentAt: '1월 5일' },
 };
 
 export const measureEnded: MeasureDetail = {
   ...endedWarning,
+  start: '2026년 11월 2일',
   scope: 'RECORD_ONLY',
   season: null,
   basis: 'SERVICE_RULE_VIOLATION',
@@ -246,7 +262,7 @@ export const measureHidden: MeasureDetail = {
   action: 'CONTENT_HIDDEN',
   reason: 'SAFETY_REVIEW',
   scope: 'SEASON_PROFILE_INTRO',
-  start: '12월 12일',
+  start: '1월 6일',
   end: null,
   basis: 'REPORTED_CONTENT_UNDER_REVIEW',
 };
@@ -261,7 +277,7 @@ export const measureRevoked: MeasureDetail = {
   scope: 'SERVICE',
   season: null,
   basis: 'SERIOUS_OR_REPEATED_VIOLATION',
-  end: '12월 13일',
+  end: '1월 7일',
   closure: 'REVOKED',
 };
 export const measureReplaced: MeasureDetail = { ...measureRevoked, id: 'e6', closure: 'REPLACED' };
@@ -277,8 +293,8 @@ export const measureNickname: MeasureDetail = {
   action: 'NICKNAME_REPLACED',
   reason: 'HATE_OR_DISCRIMINATION',
   scope: 'NICKNAME',
-  season: null,
-  start: '12월 12일',
+  season: '2027학년도 1학기',
+  start: '1월 6일',
   end: null,
   basis: 'NICKNAME_RULE_VIOLATION',
 };
@@ -286,30 +302,19 @@ export const measureNicknameRestored: MeasureDetail = {
   ...measureNickname,
   ...taken,
   id: 'e9',
-  end: '12월 14일',
+  end: '1월 8일',
   closure: 'RESTORED',
 };
 export const recordsWithTakenBack: SafetyRecords = {
   ...records,
-  activeMeasures: [],
-  seasons: [
-    {
-      ...currentSeason,
-      reportCount: 0,
-      measureCount: 4,
-      records: {
-        status: 'ready',
-        value: {
-          rows: [measureRevoked, measureReplaced, measureRestored, endedWarning].map((row) => ({
-            kind: 'measure' as const,
-            row,
-          })),
-          hasMore: false,
-          more: 'idle',
-        },
-      },
-    },
-  ],
+  open: [],
+  ended: {
+    rows: [measureRevoked, measureReplaced, measureRestored, endedWarning].map((row) => ({
+      kind: 'measure' as const,
+      row,
+    })),
+    hasMore: false,
+  },
 };
 
 export const blocks: BlockRow[] = [
@@ -330,7 +335,6 @@ export const restrictedSuspended: Restriction = {
   kind: 'SUSPENSION',
   reason: 'SEXUAL_HARASSMENT',
   scope: 'SERVICE',
-  season: null,
   start: '2026년 12월 16일 오후 3:00',
   end: '2027년 1월 15일 오후 3:00',
   basis: 'SERIOUS_OR_REPEATED_VIOLATION',

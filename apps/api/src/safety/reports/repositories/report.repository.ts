@@ -7,6 +7,7 @@ import {
   CLOSED_REPORT_STATUSES,
   OPEN_REPORT_STATUSES,
 } from '../policies/report-open-status.policy.js';
+import { findRecordYears, koreanYearRange } from '../../queries/record-year.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 
 export const reportCaseRecordSelect = {
@@ -83,12 +84,14 @@ export class ReportRepository {
     progress?: ReportProgressFilter;
     seasonId?: string;
     seasonScope?: 'OUTSIDE_SEASON';
+    year?: number;
   }): Promise<ReportListRecord[]> {
     // The cursor and the filter outside seasons are both an OR, so they meet in one AND list.
     const conditions: Prisma.ReportCaseWhereInput[] = [];
     if (input.cursor) conditions.push(reportListCursorWhere(input.cursor));
     if (input.progress) conditions.push(reportProgressWhere(input.progress));
     if (input.seasonId) conditions.push({ seasonId: input.seasonId });
+    if (input.year) conditions.push({ receivedAt: koreanYearRange(input.year) });
     if (input.seasonScope) conditions.push(await this.outsideSeasonWhere(input.reporterUserId));
 
     return this.prisma.reportCase.findMany({
@@ -134,6 +137,18 @@ export class ReportRepository {
       _count: { _all: true },
     });
     return groups.map((group) => ({ seasonId: group.seasonId, count: group._count._all }));
+  }
+
+  /** The years a member made a report in, latest first. */
+  findYears(reporterUserId: string): Promise<number[]> {
+    return findRecordYears(async (before) => {
+      const latest = await this.prisma.reportCase.findFirst({
+        where: { reporterUserId, receivedAt: { lt: before } },
+        orderBy: { receivedAt: 'desc' },
+        select: { receivedAt: true },
+      });
+      return latest && latest.receivedAt;
+    });
   }
 
   async listRecentReceivedAts(input: {

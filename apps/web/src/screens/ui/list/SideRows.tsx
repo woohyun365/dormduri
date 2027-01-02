@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { LoadStatus } from '../feedback/LoadStatus';
 import { Bar, Skeleton } from '../feedback/Skeleton';
 import { activityCopy } from '../model/activityCopy';
@@ -92,28 +92,25 @@ export function SideRow({
   );
 }
 
-/** A group of the rows: under a line that parts it from the one before, and beside the pane under its name alone. */
+/** A group of the rows under its name, with what can be done with them at the end of the name's line. */
 export function SideSection({
-  id,
   title,
+  actions,
   children,
 }: {
-  /** The title's, which names the section. */
-  id: string;
   title: string;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
+  const id = useId();
   return (
-    <section
-      aria-labelledby={id}
-      className="border-t border-stroke-subtle pt-6 pb-4 first:border-t-0 first:pt-0 last:pb-0 panes:border-t-0 panes:pt-0 panes:pb-3.5"
-    >
-      <h2
-        id={id}
-        className="text-body-sm font-semibold text-fg-quiet panes:flex panes:min-h-target-primary panes:items-center panes:px-3"
-      >
-        {title}
-      </h2>
+    <section aria-labelledby={id}>
+      <div className="flex min-h-target-primary flex-wrap items-center justify-between gap-x-5 panes:px-3">
+        <h2 id={id} className="text-body-sm font-semibold text-fg-quiet">
+          {title}
+        </h2>
+        {actions ? <div className="flex gap-5">{actions}</div> : null}
+      </div>
       {children}
     </section>
   );
@@ -123,12 +120,19 @@ export function SideSection({
  * How the read of a list beside what is open goes. The list only helps what is open: when it cannot load it says so in one
  * line, over its last rows if it has them, and the page goes on (fe.ds.windows-and-notices).
  */
-export function SideListStatus({ list }: { list: LoadState<unknown> }) {
+export function SideListStatus({
+  list,
+  changing,
+}: {
+  list: LoadState<unknown>;
+  /** Other rows are read in the place of these (LoadStatus). */
+  changing?: boolean;
+}) {
   const copy = activityCopy.pane;
   const phase = phaseOf(list);
   return (
     <>
-      <LoadStatus side status={phase} copy={copy.load}>
+      <LoadStatus side status={phase} changing={changing} copy={copy.load}>
         <BlankSideRows rows={6} />
       </LoadStatus>
       {phase === 'unavailable' || phase === 'outdated' || phase === 'retrying' ? (

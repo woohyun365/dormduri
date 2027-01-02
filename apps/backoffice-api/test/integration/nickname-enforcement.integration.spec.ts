@@ -232,7 +232,7 @@ describe('backoffice nickname enforcement', () => {
       targetUserId: userId,
       targetType: 'NICKNAME',
       targetId: change.id,
-      seasonId: null,
+      seasonId: openSeason,
       reportCaseId: null,
       reason: 'HATE_OR_DISCRIMINATION',
       status: 'HIDDEN',

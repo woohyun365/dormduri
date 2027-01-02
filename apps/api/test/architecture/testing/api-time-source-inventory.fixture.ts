@@ -212,6 +212,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'registration block ends are derived from the explicit deletion time and sanction ends; the start of the rule is a fixed literal.',
   }),
   entry({
+    path: 'src/safety/queries/record-year.ts',
+    owner: 'safety',
+    category: 'date-arithmetic',
+    rationale:
+      'the bounds of a year in Korean time derive from the year asked for and the times of the records.',
+  }),
+  entry({
     path: 'src/safety/retention/safety-record-disposal.tasks.ts',
     owner: 'safety/retention',
     category: 'date-arithmetic',

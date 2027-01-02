@@ -1,12 +1,6 @@
 import type { EnforcementNotice, ReportListItem } from '@repo/safety-contract';
 import { describe, expect, it } from 'vitest';
-import {
-  nextToRead,
-  OUTSIDE_SEASON,
-  toRecordRows,
-  toSeasonLines,
-  type SeasonPages,
-} from './seasonRecords';
+import { nextToRead, toRecordRows, type RecordPages } from './recordRows';
 
 const now = new Date('2026-12-23T03:00:00.000Z');
 const at = (day: number) => `2026-12-${String(day).padStart(2, '0')}T03:00:00.000Z`;
@@ -38,7 +32,7 @@ const pages = (
   reports: ReportListItem[],
   measures: EnforcementNotice[],
   next: { reports?: string; measures?: string } = {},
-): SeasonPages => ({
+): RecordPages => ({
   reports: {
     items: reports,
     pageInfo: { hasNextPage: Boolean(next.reports), nextCursor: next.reports ?? null },
@@ -48,35 +42,12 @@ const pages = (
     pageInfo: { hasNextPage: Boolean(next.measures), nextCursor: next.measures ?? null },
   },
 });
-const shown = (read: SeasonPages, count = 20) => {
+const shown = (read: RecordPages, count = 20) => {
   const { rows, hasMore } = toRecordRows(read, count, now);
   return { ids: rows.map(({ row }) => row.id), hasMore };
 };
 
-describe('the lines of the ended records', () => {
-  it('keeps the order of the seasons, then the records of none, and leaves out what holds nothing', () => {
-    const season = (seasonId: string, reportCount: number, enforcementCount: number) => ({
-      seasonId,
-      seasonLabel: `${seasonId} 시즌`,
-      reportCount,
-      enforcementCount,
-    });
-    const lines = toSeasonLines({
-      seasons: [season('s3', 0, 1), season('s2', 0, 0), season('s1', 2, 0)],
-      outsideSeason: { reportCount: 1, enforcementCount: 0 },
-    });
-    expect(lines.map(({ key, label }) => [key, label])).toEqual([
-      ['s3', 's3 시즌'],
-      ['s1', 's1 시즌'],
-      [OUTSIDE_SEASON, null],
-    ]);
-    expect(
-      toSeasonLines({ seasons: [], outsideSeason: { reportCount: 0, enforcementCount: 0 } }),
-    ).toEqual([]);
-  });
-});
-
-describe('the two lists of a season in one order', () => {
+describe('the two lists of ended records in one order', () => {
   it('puts the newest first, and the report first of one moment', () => {
     const read = pages([report('r9', 9), report('r5', 5)], [measure('e9', 9), measure('e7', 7)]);
     expect(shown(read)).toEqual({ ids: ['r9', 'e9', 'e7', 'r5'], hasMore: false });
