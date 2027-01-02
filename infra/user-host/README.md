@@ -184,7 +184,8 @@ Ingress는 private listener와 실시간 socket의 요청을 이름 하나로 �
   그대로다. 같은 까닭으로 세 화면의 trace 번호는 방문자가 이어받지 않는다(`apps/web/src/observability/sentry/stored-pages.ts`).
 - 자리는 ingress의 `/tmp`(tmpfs)이고 container memory 한도에 함께 잡힌다.
 - **끄기:** host에서 `sudo touch /opt/dormduri/mode/store-off`. Reload 없이 다음 요청부터 모두 Web이 답한다. 켤 때는 그 파일을 지운다. 배포는 이 파일을
-  건드리지 않는다. 확인은 처리방침의 확인 시각이나 새 게시가 바로 보이는지, 그리고 회원 Web의 CPU가 다시 느는지로 한다.
+  건드리지 않는다. 확인은 `curl -s https://dormduri.com/terms | grep -o 'sentry-trace" content="[0-9a-f]*'`를 바로 이어 두
+  번 부른다. 화면을 그릴 때마다 달라지는 번호라, 두 번호가 다르면 꺼진 것이고 같으면 저장한 화면이다.
 - 다시 볼 때: 세 화면에 로그인 상태나 방문자마다 다른 글을 넣을 때, 정적 파일이 저장 상한보다 커질 때, Web을 여러 instance로 늘릴 때.
 
 ### 렌더 경로 요청 한도
