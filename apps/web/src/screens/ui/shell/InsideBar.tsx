@@ -23,7 +23,7 @@ export function InsideBar({
   return (
     <div data-spacing="steady" className="inside-bar px-2">
       <div
-        className={`mx-auto grid min-h-14 w-full max-w-140 items-center gap-1 ${start ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(--spacing(11),1fr)_minmax(0,auto)_minmax(--spacing(11),1fr)]'}`}
+        className={`mx-auto min-h-14 w-full max-w-140 items-center gap-1 ${start ? 'inside-bar-from-start' : 'inside-bar-line'}`}
       >
         <UpLink
           href={back}

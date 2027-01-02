@@ -732,6 +732,17 @@
   }
 }
 
+/* What stands in it: the title in the middle of the bar, whose two ends are alike, or beside the way back. */
+@utility inside-bar-line {
+  display: grid;
+  grid-template-columns: minmax(--spacing(11), 1fr) minmax(0, auto) minmax(--spacing(11), 1fr);
+}
+
+@utility inside-bar-from-start {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
 /* The dock: the tabs over the foot of the screen, clear of a phone's home indicator. It is the last part of the page, so the
    page ends over it, and beside it the page can be pressed. A low window scrolls it with the page, as the bar. */
 @utility tab-dock {
