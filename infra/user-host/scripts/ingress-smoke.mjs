@@ -711,6 +711,7 @@ function prepareHostDirectories(repoRoot) {
       `  res.setHeader('Cache-Control', 'private, no-store');`,
       `  res.setHeader('Server-Timing', 'sentry-trace;desc="probe"');`,
       `  res.setHeader('X-Stub-Visitor', req.headers['x-stub-visitor'] ?? 'none');`,
+      `  res.setHeader('X-Stub-Received', encodeURIComponent(JSON.stringify(req.headers)));`,
       `  if (next.cookie) res.setHeader('Set-Cookie', 'probe=1');`,
       `  if (next.status) res.statusCode = Number(next.status);`,
       `  const location = req.headers.cookie ? null : webProxyRedirect(rules, req.url);`,
@@ -822,6 +823,7 @@ export function request({
   contentLength = 2,
   http2: overHttp2 = false,
   agent,
+  body: sentBody,
 }) {
   if (overHttp2)
     return requestHttp2({ host, path, method, port: ports.https, address, verify, contentLength });
@@ -888,7 +890,7 @@ export function request({
     );
     req.on('timeout', () => req.destroy(new Error('timeout')));
     if (method !== 'GET') req.write('{}');
-    req.end();
+    req.end(sentBody);
   });
 }
 
@@ -1329,13 +1331,37 @@ async function storedAnswerChecks({ names, directories, ports }) {
   // 저장하는 답은 모두가 받으므로 한 방문자의 header가 그 답을 바꿀 수 없어야 한다. 저장하지 않는 요청은 header를 그대로 가진다.
   const file = '/_next/static/chunks/probe.js';
   await sleep(STORED_PAGE_DRAIN_MS);
+  // ingress가 Web에 보내는 header의 전부. 요청 번호도 방문자가 적은 글자가 아니라 ingress가 만든 것이다.
+  const sentByIngress = [
+    'accept-encoding',
+    'host',
+    'x-forwarded-for',
+    'x-forwarded-host',
+    'x-forwarded-proto',
+    'x-request-id',
+  ];
   for (const path of ['/', '/privacy', '/terms', file]) {
-    const first = await ask(path, { 'X-Stub-Visitor': 'first' });
+    const first = await request({
+      path,
+      ports,
+      headers: {
+        ...gzip,
+        'Content-Length': '13',
+        'User-Agent': 'visitor-agent',
+        'X-Request-Id': 'visitor-number',
+        'X-Stub-Visitor': 'visitor-header',
+      },
+      body: 'visitor-body!',
+    });
     const second = await ask(path);
+    const received = decodeURIComponent(first.headers?.['x-stub-received'] ?? '%7B%7D');
+    const names = Object.keys(JSON.parse(received)).sort();
     check(
-      `${path} is drawn without the headers of the visitor it is drawn for`,
-      first.headers['x-stub-visitor'] === 'none' && number(first) === number(second),
-      `${first.headers['x-stub-visitor']} ${number(first)} → ${number(second)}`,
+      `${path} is drawn without anything the visitor it is drawn for sent`,
+      names.join() === sentByIngress.join() &&
+        !received.includes('visitor') &&
+        number(first) === number(second),
+      `${names.join(' ')} ${number(first)} → ${number(second)}`,
     );
   }
   for (const [label, path, headers, method] of [

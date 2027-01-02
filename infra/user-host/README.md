@@ -182,8 +182,8 @@ Ingress는 private listener와 실시간 socket의 요청을 이름 하나로 �
 - Web이 멈추면 저장한 시간이 지난 뒤 '일시적 오류' 503이다. Web이 떠 있는데 답만 하지 못하면, 새로 그려 달라고 한 요청이 기다리는 동안(길면
   60초) 함께 온 방문자는 앞 화면을 받고, 방문이 이어지면 이것이 KST 날이 바뀔 때까지 되풀이될 수 있다. 그래서 세 화면만 보고 Web이 정상이라고
   판단하지 않는다. 그때 앞 화면을 멈추려면 아래 끄기를 쓴다. 점검 mode는 저장한 화면을 기다리지 않고 바로 '점검 중'이다.
-- 저장하는 답은 한 요청으로 그려 모두가 받으므로, ingress는 그 방문자의 header·본문·query를 Web에 넘기지 않고 스스로 정한 header만 보낸다. 저장한
-  답을 쓰지 않는 요청은 같은 주소의 둘째 location(`ingress/snippets/draw-page.conf`)이 받은 그대로 보낸다.
+- 저장하는 답은 한 요청으로 그려 모두가 받으므로, ingress는 그 방문자의 header·본문·query·요청 번호를 Web에 넘기지 않고 스스로 정한 header만
+  보낸다(`ingress/snippets/reuse-request.conf`). 저장한 답을 쓰지 않는 요청은 같은 주소의 둘째 location(`ingress/snippets/draw-page.conf`)이 받은 그대로 보낸다.
 - Landing의 HTML에는 그 요청의 query가 들어가므로 query를 떼는 것이 특히 중요하다. 홍보 주소의 표시는 browser가 주소창에서 읽어 보내므로 방문 수는
   그대로다. 같은 까닭으로 세 화면의 trace 번호는 방문자가 이어받지 않는다(`apps/web/src/observability/sentry/stored-pages.ts`).
 - 자리는 ingress의 `/tmp`(tmpfs)이고 container memory 한도에 함께 잡힌다. 글꼴과 그림은 저장하지 않는다. 모두 합치면

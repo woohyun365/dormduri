@@ -802,14 +802,21 @@ test('one host file turns the store off without a reload', () => {
 test('a stored answer is asked for without anything the visitor sent, and every other request goes to the Web as it came', () => {
   // One visitor's request draws the answer everyone gets, so nothing in it may reach the Web: a header can change the
   // answer, and the HTML holds the query it was asked with (#1710).
-  for (const [name, snippet] of [
-    ['page', reusePage()],
-    ['file', reuseFile()],
-  ]) {
-    assert.match(snippet, /^proxy_pass_request_headers off;$/mu, name);
-    assert.match(snippet, /^proxy_pass_request_body off;$/mu, name);
-    assert.match(snippet, /^set \$args '';$/mu, name);
-  }
+  const own = 'include /etc/nginx/snippets/reuse-request.conf;';
+  const lines = (path) =>
+    read(path)
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(lines('snippets/reuse-request.conf'), [
+    'proxy_pass_request_headers off;',
+    'proxy_pass_request_body off;',
+    // Without this nginx still names the length of the body it drops, and the Web waits for it.
+    'proxy_set_header Content-Length "";',
+    "set $args '';",
+    // proxy-web-pass.conf sends this number, and a visitor can write it.
+    'set $request_id_or_fallback $request_id;',
+  ]);
+  for (const snippet of [reusePage(), reuseFile()]) assert.equal(snippet.split(own).length, 2);
   // A request that is not stored leaves before the query is dropped, for a location that changes nothing of it. That
   // location counts it against its address, and answers for a Web that is down as the other pages do.
   const page = reusePage();
@@ -817,15 +824,10 @@ test('a stored answer is asked for without anything the visitor sent, and every 
     /^error_page 418 = @drawn_page;\nrecursive_error_pages on;\nif \(\$dormduri_store_skip\) \{\n {2}return 418;\n\}$/mu.exec(
       page,
     );
-  assert.ok(leave && leave.index < page.indexOf("set $args '';"));
+  assert.ok(leave && leave.index < page.indexOf(own));
   const drawn = apexLocations.find((location) => location.path === '@drawn_page');
   assert.equal(drawn?.body.trim(), 'include /etc/nginx/snippets/draw-page.conf;');
-  assert.deepEqual(
-    read('snippets/draw-page.conf')
-      .split('\n')
-      .filter((line) => line && !line.startsWith('#')),
-    [LIMIT_RENDERED, PROXY_WEB],
-  );
+  assert.deepEqual(lines('snippets/draw-page.conf'), [LIMIT_RENDERED, PROXY_WEB]);
 });
 
 test('the Web answers the store in the encoding the answer is kept under', () => {
