@@ -10,7 +10,7 @@ export function TermProfileFrame({
   palette?: AuthPalette;
   children: ReactNode;
 }) {
-  const { className, ...root } = authRootProps(palette, 'basement');
+  const { className, ...root } = authRootProps(palette, 'shell');
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col overflow-x-clip`}>
       {children}

@@ -127,8 +127,8 @@
     0 12px 32px -12px color-mix(in oklab, var(--color-media-scrim) 45%, transparent);
 }
 
-/* A white panel on the faint ground of a page (Owner 2027-01-02): the answers of a question and the parts of a term's profile.
-   The one that is picked has the brand's edge inside it. */
+/* A white panel on the faint ground of a member's screen (Owner 2027-01-02), such as the answers of a question, a profile
+   and a list of rows. The one that is picked has the brand's edge inside it. */
 @utility depth-panel {
   --panel-depth:
     0 1px 2px color-mix(in oklab, var(--color-media-scrim) 5%, transparent),
@@ -140,6 +140,24 @@
   box-shadow:
     inset 0 0 0 2px var(--color-brand-solid),
     var(--panel-depth);
+}
+
+/* The room at the end of a registration: what it stands on is the page, so the shadow follows the picture's own edge. A dark
+   page takes a deeper shadow, and one right under the floor, or the room lies flat on it (Owner 2027-01-03). */
+@utility depth-room {
+  filter: drop-shadow(0 4px 6px light-dark(transparent, #00000059))
+    drop-shadow(
+      0 22px 22px
+        light-dark(color-mix(in oklab, var(--color-media-scrim) 15%, transparent), #000000b3)
+    );
+}
+
+/* The bear on the bed of that room, by the picture's own size. */
+@utility room-bear {
+  position: absolute;
+  top: 33%;
+  left: 14%;
+  width: 21%;
 }
 
 /* A window that hangs over the page under the bar (the newest notifications): wide and faint (Owner 2026-12-29). */

@@ -2,8 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { dormitories, term } from '@/screens/term-profile/__stories__/fixtures';
 import {
   lifestyleAnswers,
+  previewCopy,
   questionTitle,
+  registeredCopy,
   registrationCopy as copy,
+  topicNames,
 } from '@/screens/term-profile/model/copy';
 import type { QuestionId } from '@/screens/term-profile/model/questions';
 
@@ -59,13 +62,52 @@ test('the dormitory waits for the button', async ({ page }) => {
   await expect(question(page, 'grade')).toBeFocused();
 });
 
+test('registering asks once more by the dormitory, and ends at the top of the last screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 500 });
+  await openStory(page, 'preview');
+  const register = { name: previewCopy.register, exact: true };
+  await page.getByRole('button', register).click();
+  const dialog = page.getByRole('alertdialog');
+  const cancel = dialog.getByRole('button', { name: previewCopy.askCancel });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(page.getByRole('button', register)).toBeFocused();
+  await page.getByRole('button', register).click();
+  await dialog.getByRole('button', register).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: registeredCopy.title(term).join(' ') }),
+  ).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('an answer put right comes back to its row', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  for (const name of ['answers', 'last-term']) {
+    await openStory(page, name);
+    const row = page.getByRole('button', { name: new RegExp(`^${topicNames.DRINKING}`) }).last();
+    await row.click();
+    await page.getByRole('radio').first().click();
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport({ ratio: 1 });
+  }
+});
+
 for (const [size, viewport] of [
   ['a low phone', { width: 360, height: 500 }],
   ['a low wide window', { width: 1100, height: 500 }],
 ] as const) {
   test(`the focus never stands under the bar on ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    for (const name of ['many-answers', 'important-topics-both-must-match', 'mbti', 'last-term']) {
+    for (const name of [
+      'many-answers',
+      'important-topics-both-must-match',
+      'mbti',
+      'last-term',
+      'preview',
+      'answers',
+    ]) {
       await openStory(page, name);
       // Measured where the page has come to, not on its way there.
       await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
@@ -102,12 +144,16 @@ const KINDS = [
   'intro-long',
   'resume',
   'last-term',
+  'preview-long-intro',
+  'register-network',
+  'answers',
+  'registered',
 ];
 
 test('every kind of question fits a small phone, and each part to press is large enough', async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 320, height: 568 });
   for (const name of KINDS) {
     await openStory(page, name);

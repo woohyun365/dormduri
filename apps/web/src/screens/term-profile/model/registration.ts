@@ -8,6 +8,7 @@ import {
 import {
   canSkip,
   firstMissing,
+  holdsBack,
   HABIT_QUESTIONS,
   isAnswered,
   questionBeside,
@@ -16,8 +17,16 @@ import {
   type QuestionId,
 } from './questions';
 
-/** Where the member is: at a question, at the list of the answers given before, or past the last question. */
-export type RegistrationPlace = QuestionId | 'review' | 'end';
+/**
+ * Where the member is: at a question, at the list of the answers given before (`review`), past the last question, where they
+ * see how others will see them (`end`), or at the list of every answer opened from there (`answers`).
+ */
+export type RegistrationPlace = QuestionId | 'review' | 'end' | 'answers';
+
+const isList = (place: RegistrationPlace | null) => place === 'review' || place === 'answers';
+const isHabit = (id: QuestionId) => (HABIT_QUESTIONS as readonly QuestionId[]).includes(id);
+const isQuestion = (place: RegistrationPlace): place is QuestionId =>
+  !isList(place) && place !== 'end';
 
 /** The side a screen comes in from. Null for the one a page opens on, which stands still and takes no focus. */
 export type ArrivalSide = 'next' | 'back' | null;
@@ -37,19 +46,23 @@ export interface RegistrationDraft {
 
 export interface RegistrationState extends RegistrationDraft {
   readonly from: ArrivalSide;
+  /** In a list, the answer the member comes back from: the list opens on its row. */
+  readonly row: QuestionId | null;
 }
 
 /**
  * How far the member is among the questions asked one by one. One whose habits were answered before is asked the dormitory
- * and the grade alone. Null at a screen that is no question, and at an answer put right from the list.
+ * and the grade alone. Null at a screen that is no question, at an answer put right from the list, and at one that an
+ * earlier term had no answer to.
  */
 export function placeAmongQuestions(
   state: RegistrationState,
 ): { readonly at: number; readonly of: number } | null {
   const { place, answers, answeredBefore, returnTo } = state;
-  if (place === 'review' || place === 'end' || returnTo === 'review') return null;
+  if (!isQuestion(place) || isList(returnTo)) return null;
   const { at, of } = questionPlace(place, answers);
-  return answeredBefore ? { at: Math.min(at, 2), of: 2 } : { at, of };
+  if (!answeredBefore) return { at, of };
+  return at > 2 ? null : { at, of: 2 };
 }
 
 /** How far the member had come, also while a question before that place is asked again. */
@@ -68,6 +81,10 @@ export type RegistrationAction =
   | { readonly type: 'skip' }
   | { readonly type: 'back' }
   | { readonly type: 'edit'; readonly question: QuestionId }
+  /** Opens the list of every answer. */
+  | { readonly type: 'open' }
+  /** The dormitory could not be registered any more, so another one is asked for. */
+  | { readonly type: 'dormitoryGone' }
   | { readonly type: 'restart' }
   /** The member goes on from where the draft was opened, and the screen there takes the focus. */
   | { readonly type: 'arrive' };
@@ -85,12 +102,14 @@ export function startRegistration(answers: TermProfileAnswers): RegistrationDraf
 /** The first question before a place that needs an answer and has none. The list comes after the dormitory and the grade. */
 function missingBefore(answers: TermProfileAnswers, place: RegistrationPlace): QuestionId | null {
   const all = questionsFor(answers);
-  const before =
-    place === 'end'
-      ? all
-      : all.slice(0, all.indexOf(place === 'review' ? HABIT_QUESTIONS[0] : place));
-  return before.find((id) => !canSkip(id) && !isAnswered(id, answers)) ?? null;
+  const next = place === 'review' ? HABIT_QUESTIONS[0] : place;
+  const before = isQuestion(next) ? all.slice(0, all.indexOf(next)) : all;
+  return before.find((id) => holdsBack(id, answers)) ?? null;
 }
+
+/** The habit an answer has opened, as the sound before sleep. */
+const missingHabit = (answers: TermProfileAnswers) =>
+  questionsFor(answers).find((id) => isHabit(id) && !isAnswered(id, answers)) ?? null;
 
 /**
  * Opens a draft where the member left it. A question before that place that needs an answer and has none comes first, as
@@ -109,6 +128,7 @@ export function openRegistration(
     answers,
     place: missing ?? draft.place,
     from: null,
+    row: null,
     returnTo: draft.returnTo ?? (missing ? draft.place : null),
   };
 }
@@ -117,6 +137,13 @@ export function registrationReducer(
   state: RegistrationState,
   action: RegistrationAction,
 ): RegistrationState {
+  const next = step(state, action);
+  if (next.place === state.place) return next;
+  const comesBack = isList(next.place) && isQuestion(state.place) && next.from === 'back';
+  return { ...next, row: comesBack ? state.place : null };
+}
+
+function step(state: RegistrationState, action: RegistrationAction): RegistrationState {
   switch (action.type) {
     case 'change':
       return { ...state, answers: withAnswers(state.answers, action.change) };
@@ -133,7 +160,22 @@ export function registrationReducer(
     case 'back':
       return goBack(state);
     case 'edit':
-      return { ...state, place: action.question, from: 'next', returnTo: 'review' };
+      return {
+        ...state,
+        place: action.question,
+        from: 'next',
+        returnTo: state.place === 'answers' ? 'answers' : 'review',
+      };
+    case 'open':
+      return { ...state, place: 'answers', from: 'next' };
+    case 'dormitoryGone':
+      return {
+        ...state,
+        answers: withAnswers(state.answers, { dormitoryId: null }),
+        place: 'dormitory',
+        from: 'back',
+        returnTo: 'end',
+      };
     case 'arrive':
       return { ...state, from: 'next' };
     case 'restart':
@@ -144,23 +186,26 @@ export function registrationReducer(
 function goOn(state: RegistrationState): RegistrationState {
   const { place, answers } = state;
   if (place === 'end') return state;
+  if (place === 'answers') return { ...state, place: 'end', from: 'back' };
   if (place === 'review') {
+    // What an earlier term had no answer to is asked once the list is looked over, and leads on from there.
     const missing = firstMissing(answers);
     return missing
-      ? { ...state, place: missing, from: 'next', returnTo: 'review' }
+      ? { ...state, place: missing, from: 'next', returnTo: 'end' }
       : { ...state, place: 'end', from: 'next' };
   }
-  if (!canSkip(place) && !isAnswered(place, answers)) return state;
+  if (holdsBack(place, answers)) return state;
   if (state.returnTo !== null) {
     // A new answer may open a question that was not asked before. What comes after the place is asked in its turn.
-    const missing =
-      state.returnTo === 'review' ? firstMissing(answers) : missingBefore(answers, state.returnTo);
+    const missing = isList(state.returnTo)
+      ? missingHabit(answers)
+      : missingBefore(answers, state.returnTo);
     return missing
       ? { ...state, place: missing, from: 'next' }
       : {
           ...state,
           place: state.returnTo,
-          from: state.returnTo === 'review' ? 'back' : 'next',
+          from: isList(state.returnTo) ? 'back' : 'next',
           returnTo: null,
         };
   }
@@ -170,7 +215,7 @@ function goOn(state: RegistrationState): RegistrationState {
 
 function skip(state: RegistrationState): RegistrationState {
   const { place } = state;
-  if (place === 'review' || place === 'end' || !canSkip(place)) return state;
+  if (!isQuestion(place) || !canSkip(place)) return state;
   const none: AnswerChange =
     place === 'intro'
       ? { intro: '' }
@@ -185,8 +230,13 @@ function goBack(state: RegistrationState): RegistrationState {
   if (place === 'end') {
     return { ...state, place: state.answeredBefore ? 'review' : 'intro', from: 'back' };
   }
+  if (place === 'answers') return { ...state, place: 'end', from: 'back' };
   if (place === 'review') return { ...state, place: 'grade', from: 'back' };
-  if (state.returnTo === 'review') {
+  if (state.returnTo !== null && isList(state.returnTo)) {
+    return { ...state, place: state.returnTo, from: 'back', returnTo: null };
+  }
+  // One whose habits were answered before comes to a question after the grade by way of the list alone.
+  if (state.answeredBefore && place !== 'dormitory' && place !== 'grade') {
     return { ...state, place: 'review', from: 'back', returnTo: null };
   }
   const before = questionBeside(place, -1, answers);

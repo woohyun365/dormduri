@@ -234,7 +234,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   화면에서만 칸에 맞추며, 글자를 키우면 이름이 모두 그 위에 서도록 모서리가 덜 둥글어집니다. 유리와 바탕의 몫은 까만 그림과 흰 그림 위에서도 이름이 4.5:1을 넘는 값입니다. 이 값들이나 `layer-shell`, 탭 이름의
   색을 바꾸면 이름의 대비를 다시 잽니다.
 - 그림자는 창 틀·카드·흰 판·떠 있는 안내와 탭, 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-panel`(고른 답은 `picked-panel`)·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
-  `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
+  `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`·`depth-room`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus
 
@@ -249,7 +249,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   커서가, 고르는 칸은 화살표 색이 알려 줍니다. 진짜 칸이 안 보이는 인증 코드는 적을 자리에 커서를 그립니다. focus를 가리는 overflow 배치를 두지 않습니다. 위에
   붙는 막대를 두면 그 높이만큼 page의 `scroll-padding`을 주어 옮긴 focus가 막대 아래에 서게 하고, 막대 안의 link에는 같은 크기의 음수
   `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`, 한 화면에 하나씩 묻는 화면의 `step-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
-  걸칠 수 있고, 여러 줄 칸은 어느 browser나 글을 쓸 줄만 옮겨 칸의 위쪽이 막대에 걸칠 수 있습니다. 완전히 가리지 않으므로 그대로 둡니다(Owner
+  걸칠 수 있고, WebKit도 키로 옮긴 focus가 조금 걸칠 수 있습니다. 여러 줄 칸은 어느 browser나 글을 쓸 줄만 옮겨 칸의 위쪽이 막대에 걸칠 수 있습니다. 완전히 가리지 않으므로 그대로 둡니다(Owner
   2026-12-30).
 
 ### breakpoint와 reflow

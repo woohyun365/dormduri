@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   dormitories,
@@ -8,10 +9,14 @@ import {
   term,
 } from '../__stories__/fixtures';
 import {
+  answersCopy,
   dormitoryRoom,
   gradeNames,
   lifestyleAnswers,
+  previewCopy,
+  profileCopy,
   questionTitle,
+  registeredCopy,
   registrationCopy as copy,
   resumeCopy,
   reviewCopy,
@@ -19,6 +24,7 @@ import {
 } from '../model/copy';
 import type { QuestionId } from '../model/questions';
 import { startRegistration, type RegistrationDraft } from '../model/registration';
+import type { RegisterResult } from './PreviewStep';
 import { TermProfileRegistration } from './TermProfileRegistration';
 
 const PAST_PICK_MS = 1000;
@@ -37,7 +43,10 @@ const pick = (element: HTMLElement) => {
   act(() => vi.advanceTimersByTime(PAST_PICK_MS));
 };
 
-function show(draft: RegistrationDraft, props: { resumed?: boolean } = {}) {
+function show(
+  draft: RegistrationDraft,
+  props: Partial<ComponentProps<typeof TermProfileRegistration>> = {},
+) {
   const onDraftChange = vi.fn();
   const onLeave = vi.fn();
   render(
@@ -47,7 +56,11 @@ function show(draft: RegistrationDraft, props: { resumed?: boolean } = {}) {
       draft={draft}
       onDraftChange={onDraftChange}
       onLeave={onLeave}
-      end={() => <h1>끝</h1>}
+      member={{ nickname: '고요한새벽', age: 22, bear: 'plain' }}
+      finding={{ from: '1월 26일' }}
+      onRegister={async () => 'registered'}
+      onPublish={async () => 'done'}
+      onLater={() => undefined}
       {...props}
     />,
   );
@@ -63,6 +76,7 @@ const at = (place: RegistrationDraft['place'], answers = noAnswers): Registratio
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('scrollTo', vi.fn());
+  Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
   cleanup();
@@ -202,6 +216,73 @@ describe('TermProfileRegistration', () => {
     expect(title()).toHaveTextContent(reviewCopy.title.join(' '));
     expect(screen.getByText(lifestyleAnswers.cleanLevel.WEEKLY_3_UP)).toBeInTheDocument();
     fireEvent.click(button(reviewCopy.confirm));
-    expect(title()).toHaveTextContent('끝');
+    expect(title()).toHaveTextContent(previewCopy.title);
+  });
+
+  describe('at the end', () => {
+    const card = () => screen.getByRole('region', { name: profileCopy.card(term) });
+    const registerWith = async (result: RegisterResult) => {
+      const onRegister = vi.fn(async () => result);
+      const shown = show(at('end', fullAnswers), { onRegister });
+      fireEvent.click(button(previewCopy.register));
+      const dialog = screen.getByRole('alertdialog', { name: previewCopy.ask('다산관 2인실') });
+      expect(onRegister).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: previewCopy.register }));
+      });
+      expect(onRegister).toHaveBeenCalledWith(fullAnswers);
+      return shown;
+    };
+
+    it('shows the member as others will see them, without drinking', () => {
+      show(at('end', fullAnswers));
+      expect(card()).toHaveTextContent('다산관 2인실 · 3학년 · 22세');
+      expect(
+        within(card())
+          .getAllByRole('term')
+          .map((name) => name.textContent),
+      ).toEqual(['취침 시간', '방 청소', '지내는 방식']);
+      expect(card()).not.toHaveTextContent(lifestyleAnswers.drinkingFrequency.RARELY);
+    });
+
+    it('lets the member put any answer right, the dormitory too', () => {
+      const { onLeave } = show(at('end', fullAnswers));
+      fireEvent.click(button(previewCopy.answers));
+      fireEvent.click(screen.getByRole('button', { name: /^기숙사/ }));
+      fireEvent.click(button(copy.back));
+      expect(title()).toHaveTextContent(answersCopy.title);
+      expect(screen.getByRole('button', { name: /^기숙사/ })).toHaveFocus();
+      expect(onLeave).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: /^기숙사/ }));
+      fireEvent.click(answer(`${dormitories[1]!.name} ${dormitoryRoom(2)}`));
+      fireEvent.click(button(copy.next));
+      fireEvent.click(button(answersCopy.confirm));
+      expect(card()).toHaveTextContent('새롬관 2인실');
+    });
+
+    it('asks once more before it registers, then whether to put the profile up', async () => {
+      await registerWith('registered');
+      expect(title()).toHaveTextContent(registeredCopy.title(term).join(' '));
+      expect(title()).toHaveFocus();
+      expect(button(registeredCopy.publishOn('1월 26일'))).toBeInTheDocument();
+      expect(button(registeredCopy.later)).toBeInTheDocument();
+    });
+
+    it('says what failed over the button, with the answers as they were', async () => {
+      await registerWith('network');
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(screen.getByRole('alert')).toHaveTextContent(previewCopy.network.title);
+      expect(card()).toHaveTextContent(fullAnswers.intro);
+    });
+
+    it('asks for another dormitory when it is gone, and comes back with the rest as it was', async () => {
+      await registerWith('dormitoryGone');
+      expect(title()).toHaveTextContent(titleOf('dormitory'));
+      expect(screen.getByRole('alert')).toHaveTextContent(copy.dormitoryGone.title);
+      fireEvent.click(answer(`${dormitories[1]!.name} ${dormitoryRoom(2)}`));
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.click(button(copy.next));
+      expect(card()).toHaveTextContent('새롬관 2인실 · 3학년');
+    });
   });
 });
