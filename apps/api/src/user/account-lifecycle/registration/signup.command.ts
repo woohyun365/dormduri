@@ -167,7 +167,10 @@ export async function signup(
   );
 
   try {
-    const user = await deps.prisma.runSerializableTransaction(async (tx) => {
+    // Read Committed: when members are few, sign-ups of different people read the same index pages, and Serializable
+    // cancels some of them, at times until their retries run out (#1707). What must hold is kept by the grant lock, the
+    // unique email and nickname, and the order below.
+    const user = await deps.prisma.runReadCommittedTransaction(async (tx) => {
       await acquireVerificationCodePurposeLock(tx, resolvedGrant.subjectKey, 'SIGNUP');
       await consumeVerificationGrantOrThrow(
         tx,
@@ -197,11 +200,6 @@ export async function signup(
         input.legalAcceptances,
         emailVerifiedAt,
       );
-      // The place where a registered email fails its unique key: a blocked one gets the same answer (IE-R5).
-      if (await isRegistrationBlocked(tx, { email: emailNormalized, now: emailVerifiedAt })) {
-        throw new Error(SIGNUP_EMAIL_BLOCKED);
-      }
-
       // The account, its credential, profile basics and identities commit together with the account change
       // record (D-ADB2·D-ADB3).
       const createdUser = await tx.userAccount.create({
@@ -248,6 +246,13 @@ export async function signup(
           },
         },
       });
+
+      // After the account row, never before: the insert waits for a withdrawal of the same email that has not committed
+      // yet, and only a later statement sees the block it leaves. A blocked email gets the answer of a registered one
+      // (IE-R5).
+      if (await isRegistrationBlocked(tx, { email: emailNormalized, now: emailVerifiedAt })) {
+        throw new Error(SIGNUP_EMAIL_BLOCKED);
+      }
 
       if (!createdUser.displayIdentity) {
         throw new Error('[AuthSignupOwner] user display identity row is required');

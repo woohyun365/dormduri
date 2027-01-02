@@ -11,7 +11,7 @@ describe('AuthRegistrationUseCases', () => {
   const userCreate = vi.fn();
   const prisma = {
     getDatabaseNow: vi.fn(),
-    runSerializableTransaction: vi.fn(),
+    runReadCommittedTransaction: vi.fn(),
     userAccount: {
       findUnique: vi.fn(),
       create: accountRowsFrom(userCreate),
@@ -102,7 +102,7 @@ describe('AuthRegistrationUseCases', () => {
       ),
     );
     prisma.legalAcceptanceRecord.createMany.mockResolvedValue({ count: 4 });
-    prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
+    prisma.runReadCommittedTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         $queryRawTyped: prisma.$queryRawTyped,
         collegeMaster: { findFirst: prisma.collegeMaster.findFirst },
@@ -205,7 +205,7 @@ describe('AuthRegistrationUseCases', () => {
 
     await useCases.signup(input, null, requestContext, source);
     await useCases.signup(input, null, requestContext);
-    prisma.runSerializableTransaction.mockRejectedValue(new Error('commit failed'));
+    prisma.runReadCommittedTransaction.mockRejectedValue(new Error('commit failed'));
     await expect(useCases.signup(input, null, requestContext, source)).rejects.toThrow();
 
     expect(signupSources.record.mock.calls).toEqual([
