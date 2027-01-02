@@ -32,7 +32,7 @@
 
 - `registration/`: 가입 nickname 사전 확인 query·admission, 가입 submission admission, 가입 command와 가입 metric recorder. 가입 transaction은
   auth의 grant·session·password policy·hash port(`AuthPasswordHasher`)·보안 사건과 profiles의 `DisplayIdentityModule`, legal 동의 기록을
-  한 serializable transaction으로 묶는다.
+  한 transaction으로 묶는다.
 - `account-deletion/`: 탈퇴 요청 command·service·controller, 선행 조건 policy, hold 원천 조회(`AccountDeletionHoldSourcesQuery`, 회원 탈퇴·운영자 탈퇴와
   `lifecycle`의 보존 풀기가 함께 씀), 즉시 비식별화, retained identity
   snapshot·archive job 생성 위임. 비밀번호 확인은 auth `AuthPasswordVerifier`, 이메일 주소로 찾는 인증 기록 삭제는 auth
@@ -70,12 +70,14 @@
 ## Hard rules
 
 - 가입은 account/password credential/profile basics/display identity/academic identity/legal acceptance/grant consume/initial
-  session/필수 audit/계정 변경 기록을 하나의 serializable transaction으로 commit한다.
+  session/필수 audit/계정 변경 기록을 하나의 transaction으로 commit한다. 회원이 적을 때 서로 다른 사람의 가입이 같은 index page를 읽어 서로를
+  취소하지 않도록 Read Committed다(#1707). 그래서 차례가 규칙이다: grant lock과 소비가 첫 문장이고, 재가입 제한과 이을 기록은 계정 행을 넣은
+  뒤에 읽는다(같은 이메일의 탈퇴가 진행 중이면 그 insert가 탈퇴의 commit을 기다린다).
 - 합성 계정 만들기만 닉네임 예약어 차단을 건너뛴다(`docs/policies/profile-model.md` PM-R170). parser·중복·금칙어는 가입과 같다.
 - 가입 nickname 확인은 active `SIGNUP` grant를 요구하는 현재 사용 가능 여부 조회이며 예약이 아니다. 최종 소유권은 가입 transaction의
   `nicknameNormalized` unique constraint가 결정한다.
 - 재가입이 제한된 이메일(`docs/policies/incident-enforcement.md` IE-R5)의 가입 제출은 이미 가입된 이메일과 같은 응답으로 끝난다. 제한 행은
-  탈퇴 transaction이 만들고, 가입 transaction이 계정을 만들기 직전에 대조한다.
+  탈퇴 transaction이 만들고, 가입 transaction이 계정 행을 넣은 바로 뒤에 대조하고 전체를 되돌린다.
 - 가입은 이을 기록이 있든 없든 같은 문장을 실행하고 같은 응답을 낸다(`docs/policies/incident-enforcement.md` IE-R10). 이을 것이 없을 때 건너뛰는 분기를 두지 않는다.
 - 탈퇴 이유는 탈퇴가 commit된 뒤에 센다. 세지 못하거나 글을 두지 못해도 탈퇴는 성공이고, 이유나 글과 회원 id를 함께 log나 지표에 남기지 않는다. 운영자가 실행한 탈퇴와 복원 재적용은 세지 않는다.
 - 가입 경로는 가입이 commit된 뒤에 넘기고 끝나기를 기다리지 않는다. 남기지 못해도 가입의 답은 같다. 요청 header의 값은 닫힌 목록의 이름으로만 읽고, 읽지

@@ -91,16 +91,23 @@ export class BlockRepository {
     });
   }
 
-  async markUnblocked(input: {
+  /** Lifts the owner's active block of this pair (at most one) and locks its row; null when there is none to lift. */
+  async liftActiveBetween(input: {
     client: BlockRepositoryClient;
-    blockId: string;
+    blockerUserId: string;
+    blockedUserId: string;
     now: Date;
-  }): Promise<BlockRecord> {
-    return input.client.userBlock.update({
-      where: { id: input.blockId },
+  }): Promise<BlockRecord | null> {
+    const [lifted] = await input.client.userBlock.updateManyAndReturn({
+      where: {
+        blockerUserId: input.blockerUserId,
+        blockedUserId: input.blockedUserId,
+        ...ownActiveBlock,
+      },
       data: { unblockedAt: input.now },
       select: blockRecordSelect,
     });
+    return lifted ?? null;
   }
 
   async appendUnblockedEvent(input: {

@@ -36,7 +36,7 @@
 
 ### Registration atomic baseline
 
-- **AC-R12** Signup은 verification grant purpose lock/consume을 첫 authoritative write로 수행하고 account, 비밀번호, 성별·캠퍼스, display identity, academic identity, 계정 변경 기록, legal acceptance, initial session, 필수 `ACCOUNT_SIGNUP_SUCCEEDED` security event를 같은 serializable transaction에서 commit한다.
+- **AC-R12** Signup은 verification grant purpose lock/consume을 첫 authoritative write로 수행하고 account, 비밀번호, 성별·캠퍼스, display identity, academic identity, 계정 변경 기록, legal acceptance, initial session, 필수 `ACCOUNT_SIGNUP_SUCCEEDED` security event를 같은 transaction에서 commit한다. 서로 다른 사람의 가입이 서로를 실패시키지 않도록 Read Committed로 하고, 같은 이메일과 닉네임은 unique constraint가, 겹친 탈퇴와 차단 풀기는 문장 순서와 행 lock이 지킨다.
 - **AC-R13** Signup transaction의 display/academic identity, legal acceptance, session, 필수 event append 중 하나라도 실패하면 verification grant consume과 account 생성까지 모두 rollback한다. 계정만 생성되고 로그인이 필요한 부분 성공 응답은 public contract에 두지 않는다.
 - **AC-R14** 닉네임 사전 확인은 active `SIGNUP` grant가 있는 브라우저에 현재 format/moderation/availability만 알려 주며 reservation을 만들지 않는다. Final signup은 `nicknameNormalized` unique constraint 충돌을 `AUTH_NICKNAME_ALREADY_TAKEN`으로 반환해 사용자를 닉네임 입력 단계로 복구한다.
 
@@ -73,3 +73,4 @@
 | 2027-01-01 | `AC-R23`에 '그 밖의 이유'를 고른 회원이 쓰는 글을 더했다: 받는 때, 남기지 않는 것, 탈퇴와의 관계(Owner 확인)                                                                                                                                                                                                          | #1658         |
 | 2027-01-02 | `AC-R21` 계정 변경 기록에 회원이 캠퍼스나 성별을 고친 일을 더했다(Owner 확인)                                                                                                                                                                                                                                         | #1709         |
 | 2027-01-02 | 가입 transaction이 만드는 것, 계정 변경 기록의 사건, 합성 계정의 지표, 이유를 고르지 않은 탈퇴를 지금 동작대로 적는다. 다른 문서가 고친 사실을 같은 말로 맞춘다(Owner 확인)                                                                                                                                           | #1711         |
+| 2027-01-02 | `AC-R12`에 가입 transaction이 Read Committed이고 같은 이메일·닉네임, 겹친 탈퇴와 차단 풀기를 무엇이 지키는지 적었다. 회원에게 보이는 규칙은 같음(Owner 확인)                                                                                                                                                          | #1707         |

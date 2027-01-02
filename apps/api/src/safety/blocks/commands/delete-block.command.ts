@@ -20,23 +20,22 @@ export class DeleteBlockCommand {
   }): Promise<DeleteBlockResponse> {
     const now = await this.prisma.getDatabaseNow();
 
-    const deleted = await this.prisma.runSerializableTransaction(async (tx) => {
-      const active = await this.repository.findActiveBetween({
+    // The first statement lifts the block and locks its row. A sign-up that is carrying the block holds the same row
+    // (carryUserBlocks.sql), so the copies are deleted only after that sign-up has ended, and a second lift of the same
+    // block finds nothing to lift.
+    const deleted = await this.prisma.runReadCommittedTransaction(async (tx) => {
+      const lifted = await this.repository.liftActiveBetween({
         client: tx,
         blockerUserId: input.authUser.id,
         blockedUserId: input.targetUserId,
+        now,
       });
-      if (!active) {
+      if (!lifted) {
         return false;
       }
 
-      const unblocked = await this.repository.markUnblocked({
-        client: tx,
-        blockId: active.id,
-        now,
-      });
-      await this.repository.appendUnblockedEvent({ client: tx, block: unblocked, now });
-      await deleteCarriedBlocksTx(tx, active.id);
+      await this.repository.appendUnblockedEvent({ client: tx, block: lifted, now });
+      await deleteCarriedBlocksTx(tx, lifted.id);
       return true;
     });
 

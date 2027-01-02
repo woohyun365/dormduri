@@ -334,10 +334,11 @@ describe('Account rejoin', () => {
       const grant = await fixture.signupGrant(EMAIL);
       const token = await fixture.accessToken(OTHER, emailOf(OTHER));
       const { prisma } = fixture.suite;
-      // The block is lifted after the sign-up wrote its rows and before it commits.
-      const run = prisma.runSerializableTransaction.bind(prisma);
+      // The block is lifted after the sign-up wrote its rows and before it commits. The lift waits for that commit, so
+      // its answer is read after the sign-up.
+      const run = prisma.runReadCommittedTransaction.bind(prisma);
       let lifted: Promise<request.Response> | null = null;
-      vi.spyOn(prisma, 'runSerializableTransaction').mockImplementation((work, ...options) =>
+      vi.spyOn(prisma, 'runReadCommittedTransaction').mockImplementation((work, ...options) =>
         run(
           async (tx) => {
             const result = await work(tx);
@@ -351,7 +352,6 @@ describe('Account rejoin', () => {
                   .set('Authorization', `Bearer ${token}`)
                   .send({}),
               );
-              await lifted;
             }
             return result;
           },
