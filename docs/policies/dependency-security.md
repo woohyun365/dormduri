@@ -20,15 +20,15 @@
 
 ## 3. 분류
 
-| 상태                 | 의미                                                               | 요구 증거                                     |
-| -------------------- | ------------------------------------------------------------------ | --------------------------------------------- |
-| `shipped-reachable`  | Production artifact에 있고 현재 요청/worker path에서 실행 가능     | artifact + caller/config/test                 |
-| `shipped-not-called` | Artifact에는 있으나 현재 기능 caller가 없음                        | artifact + repo-wide caller negative evidence |
-| `build-only`         | Build/Storybook/code generation 중에만 사용                        | owner chain + runtime artifact absence        |
-| `test-only`          | Test runner/fixture에서만 사용                                     | owner chain + production artifact absence     |
-| `cli-only`           | Lint/generator/maintenance CLI에서만 사용                          | command owner + runtime artifact absence      |
-| `mixed`              | Patched runtime version과 vulnerable toolchain version이 함께 존재 | version별 owner/artifact evidence             |
-| `unknown`            | Evidence가 아직 부족함                                             | release `NO-GO` for high severity             |
+| 상태                            | 의미                                                               | 요구 증거                                     |
+| ------------------------------- | ------------------------------------------------------------------ | --------------------------------------------- |
+| **DS-R21** `shipped-reachable`  | Production artifact에 있고 현재 요청/worker path에서 실행 가능     | artifact + caller/config/test                 |
+| **DS-R22** `shipped-not-called` | Artifact에는 있으나 현재 기능 caller가 없음                        | artifact + repo-wide caller negative evidence |
+| **DS-R23** `build-only`         | Build/Storybook/code generation 중에만 사용                        | owner chain + runtime artifact absence        |
+| **DS-R24** `test-only`          | Test runner/fixture에서만 사용                                     | owner chain + production artifact absence     |
+| **DS-R25** `cli-only`           | Lint/generator/maintenance CLI에서만 사용                          | command owner + runtime artifact absence      |
+| **DS-R26** `mixed`              | Patched runtime version과 vulnerable toolchain version이 함께 존재 | version별 owner/artifact evidence             |
+| **DS-R27** `unknown`            | Evidence가 아직 부족함                                             | release `NO-GO` for high severity             |
 
 ## 4. 우선순위
 
@@ -88,3 +88,4 @@ merge하지 않는다. Renovate 자동 merge는 `CI summary`가 통과한 branch
 | 2026-10-29 | 규칙 id를 붙이고 모든 ecosystem의 update PR owner를 Renovate 하나로, Dependabot을 alert 전용으로 바꿨다. Security·patch·minor와 Docker digest bot PR은 `CI summary` 통과 뒤 `dev`에 자동 merge한다.                                                                         | #732                     |
 | 2026-12-06 | DS-R18·DS-R19: security·patch·minor·Docker digest bot PR은 Renovate가 건 GitHub 자동 merge(`platformAutomerge`, 저장소 설정 Allow auto-merge)로 merge되고 `dev` 최신 branch 요구가 뒤처진 branch merge를 막는다. 자동 merge를 멈출 때 열린 Renovate PR의 자동 merge도 끈다. | #1142                    |
 | 2026-12-27 | DS-R9·DS-R18: `dev` ruleset의 최신 branch 요구를 끈 것에 맞춰, security·patch·minor·Docker digest bot PR은 `dev`보다 뒤처져 있어도 `CI summary`가 통과하면 merge된다. 함께 깨지는 조합은 `dev` push CI가 잡아 작은 수정 PR로 고친다.                                        | #1591                    |
+| 2027-01-02 | 번호가 없던 규칙에 `DS-R21`~`DS-R27`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                                                                                               | #1711                    |
