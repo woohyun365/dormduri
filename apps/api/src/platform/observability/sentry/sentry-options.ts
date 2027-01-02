@@ -25,6 +25,7 @@ const DATA_COLLECTION_OFF = {
   queues: false,
   stackFrameVariables: false,
   frameContextLines: 0,
+  hostName: false,
 } satisfies Complete<NonNullable<Sentry.NodeOptions['dataCollection']>>;
 
 const EXCLUDED_INTEGRATIONS = new Set([

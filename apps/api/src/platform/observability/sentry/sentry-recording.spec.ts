@@ -3,6 +3,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { io } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The SDK instruments modules while Node loads them, so each test runs the probe app in its own process with the
@@ -259,6 +260,38 @@ describe('API Sentry SDK 기록', { timeout: 60_000 }, () => {
     await flushed;
     expect(spans().map(({ name }) => name)).toContain('POST /probe/withdrawals');
     expect(envelopes.join('\n')).not.toContain(password);
+  });
+
+  it('실시간 메시지 처리가 낸 오류도 한 번, 허용 field로만 보낸다', async () => {
+    const url = await withSentry();
+    const socket = io(url, { transports: ['websocket'], extraHeaders: PRIVATE_HEADERS });
+    try {
+      const answered = new Promise((resolve) => socket.once('exception', resolve));
+      socket.emit('probe:fail', { memo: 'private-data secret' });
+      await answered;
+      await vi.waitFor(() => expect(events()).toHaveLength(1), 10_000);
+      const flushed = new Promise((resolve) => probe?.once('message', resolve));
+      probe?.send('flush');
+      await flushed;
+    } finally {
+      socket.disconnect();
+    }
+
+    expect(events()).toHaveLength(1);
+    expect(events()[0]).toMatchObject({
+      user: { ip_address: null },
+      exception: {
+        values: [
+          {
+            type: 'TypeError',
+            value: 'TypeError',
+            mechanism: { type: 'auto.websocket.nestjs.default_filter', handled: false },
+          },
+        ],
+      },
+    });
+    expect(Object.keys(events()[0] ?? {})).not.toContain('server_name');
+    expect(envelopes.join('\n')).not.toMatch(PRIVATE_VALUES);
   });
 
   it('다른 조직이 시작한 trace는 이어받지 않는다', async () => {

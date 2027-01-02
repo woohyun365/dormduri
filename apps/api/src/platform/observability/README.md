@@ -81,6 +81,7 @@ Adapter import 예외는 `test/architecture/platform/http-transport-boundary.spe
 `sentry/`의 시작 파일은 Nest를 load하는 module(`*.config.ts` 포함)을 import하지 않는다.
 
 - 오류: `ApiExceptionFilter`가 5xx로 답한 예외를 `reportServerError`로 넘긴다. 4xx는 보내지 않고, 보고가 실패해도 응답은 같다.
+  그 filter가 닿지 않는 실시간 메시지 처리의 오류는 SDK가 Nest 기본 filter에서 스스로 보낸다(Nest의 오류 class와 4xx로 답한 오류는 뺌).
   처리되지 않은 rejection과 exception은 SDK가 보낸 뒤 process를 종료 code 1로 끝낸다. `uncaughtException`·`unhandledRejection`
   listener를 더하면 process가 끝나지 않으므로 두지 않는다.
 - 표본 span: HTTP 요청, Nest 단계, 밖으로 나가는 요청, Prisma 동작을 10% 표본으로 보낸다. 요청 이름은 위 route template이고
