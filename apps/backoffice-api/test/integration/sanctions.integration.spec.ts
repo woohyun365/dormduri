@@ -289,6 +289,21 @@ describe('backoffice sanctions', () => {
     }
   });
 
+  it('keeps a measure without a report under the season of the campus the member is at', async () => {
+    // The season that runs is the one of CHUNCHEON, and neither member takes part in it.
+    for (const [campus, season] of [
+      ['CHUNCHEON', seasonId],
+      ['SAMCHEOK', null],
+    ] as const) {
+      const userId = await data.member({ profileBasics: { create: { gender: 'F', campus } } });
+      const { measures } = await impose(userId, measure('WARNING', 'MINOR'));
+      expect(await sanctionRow(measures[0]!.id), campus).toMatchObject({
+        reportCaseId: null,
+        seasonId: season,
+      });
+    }
+  });
+
   it('restricts the season the operator picked, and only one that has not ended', async () => {
     const target = await participant();
     const ended = await data.participant(target.userId, await data.season(-1));

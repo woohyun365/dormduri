@@ -19,7 +19,8 @@
   철회와 새 제재를 함께 쓰고 옛 행에 새 제재 id를 남깁니다. 정지를 정지로 바꾸면 처음 시작부터 세고, 그 끝이 이미 지났으면 거절합니다.
   신고 없는 제재는 신고 id를 비우고 근거(`basis`)를 적습니다.
 - `running-season.ts`: `findRunningSeasonId`가 오늘 진행 중인 시즌(준비 시작일부터 끝나는 날까지)을 찾습니다. 부르는 쪽이 신고 없는 제재와 닉네임 조치의
-  `seasonId`로 적습니다. 캠퍼스마다 시즌이 있으므로 회원이 참여한 시즌을 먼저 고릅니다. 진행 중인 시즌이 없으면 비웁니다.
+  `seasonId`로 적습니다. 캠퍼스마다 시즌이 있으므로 회원이 참여한 진행 중인 시즌이 먼저이고, 없으면 회원 캠퍼스(`UserProfileBasics.campus`)에서
+  진행 중인 시즌입니다. 둘 다 없으면 다른 캠퍼스의 시즌이 진행 중이어도 비웁니다.
 - `participant-visibility.ts`: 끝난 정지의 숨김을 찾고 풉니다. `SeasonParticipant`의 숨김·비활성 열은 풀리지 않은 숨김 행에서 다시 셈합니다.
 - `content-measures.ts`: `hideContent`가 소개(같은 글이 담긴 기록 사본 포함)나 매칭 메모를 숨기고 이의 기간(`@repo/safety-util`의 `CONTENT_MEASURE_APPEAL_DAYS`)의 끝을 적습니다.
   `findDueContentMeasures`와 `deleteHiddenContent`가 기간이 지난 글을 찾아 지웁니다. 지우는 것은 그 조치가 숨긴 글뿐이라 그 뒤에 쓴 글은 남습니다.

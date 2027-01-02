@@ -597,7 +597,8 @@ describe('DB role grant table', () => {
     // no profile, college or birth year of a season.
     // The report feature reads a report with the texts it names, moves its state, appends sanctions, content measures and
     // participation holds, sets the columns they project to (member state, hidden times, a text whose appeal time ran out)
-    // and asks the user API for the retained rows. It takes a sanction or a content measure back by its closing columns
+    // and asks the user API for the retained rows. It reads a member's campus, never the gender next to it, to find the
+    // season a measure without a report falls in. It takes a sanction or a content measure back by its closing columns
     // only and reads what became of a withdrawal it asked for; it never deletes a record or changes what a sanction was.
     // The member detail reads which accounts one person signed up with again and until when the link is kept, never the
     // email hash that found it. The feedback screen reads the counts and the notes, which name no member, and deletes one note at
@@ -657,6 +658,7 @@ describe('DB role grant table', () => {
       'AuthMailOutboxEvent,backoffice_runtime,SELECT,id verificationCodeId status attemptCount providerErrorCategory createdAt completedAt',
       'UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt',
       'UserAccount,backoffice_runtime,UPDATE,status suspendedUntil updatedAt',
+      'UserProfileBasics,backoffice_runtime,SELECT,userId campus',
       'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt',
       'AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAuditEventId createdAt',
       'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized updatedAt',

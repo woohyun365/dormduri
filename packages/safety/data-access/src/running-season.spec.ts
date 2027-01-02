@@ -5,49 +5,86 @@ import { findRunningSeasonId, type RunningSeasonClient } from './running-season.
 const NOW = new Date('2027-01-01T15:30:00.000Z');
 const TODAY = new Date('2027-01-02T00:00:00.000Z');
 
-function fakeClient(running: readonly string[], joined: readonly string[] = []) {
-  const seasons = vi.fn((_input: unknown) => Promise.resolve(running.map((id) => ({ id }))));
-  const participations = vi.fn((_input: unknown) =>
-    Promise.resolve(
-      joined.map((seasonId) => ({
-        id: `participant-of-${seasonId}`,
-        seasonId,
-        season: { seasonEndDate: TODAY },
-      })),
-    ),
-  );
+const CHUNCHEON = { id: 'chuncheon-season', campusCode: 'CHUNCHEON' };
+const SAMCHEOK = { id: 'samcheok-season', campusCode: 'SAMCHEOK' };
+
+function fakeClient({
+  running,
+  joined = [],
+  campus = null,
+}: {
+  readonly running: readonly { readonly id: string; readonly campusCode: string }[];
+  readonly joined?: readonly string[];
+  readonly campus?: string | null;
+}) {
+  const seasons = vi.fn((_input: unknown) => Promise.resolve(running));
+  const basics = vi.fn((_input: unknown) => Promise.resolve(campus === null ? null : { campus }));
   const tx = {
     season: { findMany: seasons },
-    seasonParticipant: { findMany: participations },
+    seasonParticipant: {
+      findMany: () =>
+        Promise.resolve(
+          joined.map((seasonId) => ({
+            id: `participant-of-${seasonId}`,
+            seasonId,
+            season: { seasonEndDate: TODAY },
+          })),
+        ),
+    },
+    userProfileBasics: { findUnique: basics },
   } as unknown as RunningSeasonClient;
-  return { seasons, participations, tx };
+  return { seasons, basics, tx };
 }
+
+const seasonOf = (input: Parameters<typeof fakeClient>[0]) =>
+  findRunningSeasonId(fakeClient(input).tx, 'member-1', NOW);
 
 describe('findRunningSeasonId', () => {
   it('준비 시작일부터 끝나는 날까지를 한국 날짜로 본다', async () => {
-    const { seasons, participations, tx } = fakeClient(['season-1']);
+    const { seasons, tx } = fakeClient({ running: [CHUNCHEON], campus: 'CHUNCHEON' });
 
-    expect(await findRunningSeasonId(tx, 'member-1', NOW)).toBe('season-1');
+    expect(await findRunningSeasonId(tx, 'member-1', NOW)).toBe(CHUNCHEON.id);
     expect(seasons).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { preparationStartDate: { lte: TODAY }, seasonEndDate: { gte: TODAY } },
       }),
     );
-    expect(participations).not.toHaveBeenCalled();
   });
 
   it('진행 중인 시즌이 없으면 비운다', async () => {
-    expect(await findRunningSeasonId(fakeClient([]).tx, 'member-1', NOW)).toBeNull();
+    expect(await seasonOf({ running: [], joined: ['gone'], campus: 'CHUNCHEON' })).toBeNull();
   });
 
-  it('여럿이면 회원이 참여한 시즌을, 참여한 시즌이 없으면 먼저 끝나는 시즌을 고른다', async () => {
-    const running = ['ends-first', 'ends-later'];
+  it('회원이 참여한 진행 중인 시즌이 회원 캠퍼스의 시즌보다 먼저다', async () => {
+    expect(
+      await seasonOf({
+        running: [CHUNCHEON, SAMCHEOK],
+        joined: [SAMCHEOK.id],
+        campus: 'CHUNCHEON',
+      }),
+    ).toBe(SAMCHEOK.id);
+  });
 
-    expect(await findRunningSeasonId(fakeClient(running, ['ends-later']).tx, 'member-1', NOW)).toBe(
-      'ends-later',
-    );
-    expect(await findRunningSeasonId(fakeClient(running, ['gone']).tx, 'member-1', NOW)).toBe(
-      'ends-first',
-    );
+  it('참여한 시즌이 없으면 먼저 끝나는 시즌이 아니라 회원 캠퍼스의 시즌이다', async () => {
+    const { basics, tx } = fakeClient({
+      running: [CHUNCHEON, SAMCHEOK],
+      joined: ['gone'],
+      campus: 'SAMCHEOK',
+    });
+
+    expect(await findRunningSeasonId(tx, 'member-1', NOW)).toBe(SAMCHEOK.id);
+    // The operator role may read these two columns of the table and no other.
+    expect(basics).toHaveBeenCalledWith({
+      where: { userId: 'member-1' },
+      select: { campus: true },
+    });
+  });
+
+  it('다른 캠퍼스의 시즌만 진행 중이면 비운다', async () => {
+    expect(await seasonOf({ running: [CHUNCHEON], campus: 'SAMCHEOK' })).toBeNull();
+  });
+
+  it('회원의 캠퍼스를 모르면 비운다', async () => {
+    expect(await seasonOf({ running: [CHUNCHEON] })).toBeNull();
   });
 });

@@ -205,6 +205,7 @@ UserRecoveryEmail,retention_worker,SELECT DELETE,
 UserRecoveryEmail,app_readonly,SELECT,-secret -content
 UserProfileBasics,app_runtime,SELECT INSERT UPDATE DELETE,
 UserProfileBasics,retention_worker,SELECT DELETE,
+UserProfileBasics,backoffice_runtime,SELECT,userId campus
 UserProfileBasics,app_readonly,SELECT,-secret -content
 AccountChangeEvent,app_runtime,SELECT INSERT,
 AccountChangeEvent,retention_worker,SELECT INSERT,

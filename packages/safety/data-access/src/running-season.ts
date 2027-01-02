@@ -2,12 +2,16 @@ import type { Prisma } from '@repo/database/client';
 import { koreaDate } from './korea-date.js';
 import { findOpenParticipations } from './participant-visibility.js';
 
-export type RunningSeasonClient = Pick<Prisma.TransactionClient, 'season' | 'seasonParticipant'>;
+export type RunningSeasonClient = Pick<
+  Prisma.TransactionClient,
+  'season' | 'seasonParticipant' | 'userProfileBasics'
+>;
 
 /**
- * The season that runs now, from the first day of its preparation to its last (docs/policies/season-lifecycle.md), under
- * which the member's records list a measure that answers no report; null while none runs. Campuses have seasons of their
- * own: the one the member takes part in comes first, then the one that ends first.
+ * The season that runs for a member now, from the first day of its preparation to its last
+ * (docs/policies/season-lifecycle.md), under which the member's records list a measure that answers no report. Each campus
+ * has seasons of its own: the running one the member takes part in comes first, then the one of the member's campus; null
+ * while neither runs, whatever runs on another campus.
  */
 export async function findRunningSeasonId(
   tx: RunningSeasonClient,
@@ -18,11 +22,17 @@ export async function findRunningSeasonId(
   const running = await tx.season.findMany({
     where: { preparationStartDate: { lte: today }, seasonEndDate: { gte: today } },
     orderBy: [{ seasonEndDate: 'asc' }, { id: 'asc' }],
-    select: { id: true },
+    select: { id: true, campusCode: true },
   });
-  if (running.length < 2) return running[0]?.id ?? null;
+  if (running.length === 0) return null;
   const joined = new Set(
     (await findOpenParticipations(tx, userId, now)).map(({ seasonId }) => seasonId),
   );
-  return (running.find(({ id }) => joined.has(id)) ?? running[0])?.id ?? null;
+  const own = running.find(({ id }) => joined.has(id));
+  if (own) return own.id;
+  const member = await tx.userProfileBasics.findUnique({
+    where: { userId },
+    select: { campus: true },
+  });
+  return running.find(({ campusCode }) => campusCode === member?.campus)?.id ?? null;
 }

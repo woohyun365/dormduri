@@ -123,8 +123,10 @@ test('the row of what is open is marked, and below lg the list is not there', as
   ] as const) {
     await openStory(page, story, 1024, 768);
     const list = page.getByRole('region', { name });
-    await expect(list.locator('[aria-current="page"]')).toHaveCount(1);
-    await expect(list.locator('a:not([aria-current])').first()).toBeVisible();
+    // The tabs over the records mark the one that is open too; they are no rows.
+    const rows = list.locator('a:not(nav a)');
+    await expect(rows.and(page.locator('[aria-current="page"]'))).toHaveCount(1);
+    await expect(rows.and(page.locator(':not([aria-current])')).first()).toBeVisible();
     await page.setViewportSize({ width: 1023, height: 768 });
     await expect(list).toHaveCount(0);
     await expect(title(page)).toBeVisible();
