@@ -8,7 +8,7 @@ Dormitory,app_readonly,SELECT,-secret -content
 Season,app_runtime,SELECT INSERT UPDATE DELETE,
 Season,app_readonly,SELECT,-secret -content
 Season,retention_worker,SELECT,id seasonEndDate
-Season,backoffice_runtime,SELECT,id campusCode academicYear semester name matchingStartDate seasonEndDate
+Season,backoffice_runtime,SELECT,id campusCode academicYear semester name preparationStartDate matchingStartDate seasonEndDate
 SeasonDormitoryOperation,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonDormitoryOperation,app_readonly,SELECT,-secret -content
 UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,

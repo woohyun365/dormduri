@@ -146,7 +146,8 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   읽는다. 이 기능은 시즌 프로필 내용을 읽지 않고, 단과대·출생 연도·캠퍼스·성별 열은 열지 않는다.
 - `backoffice_runtime`의 신고·제재 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/safety/reports`·`src/safety/sanctions`가 쓰는 것뿐):
   - 신고: `ReportCase`는 목록·상세에 쓰는 열의 SELECT와 상태 열(`status`·`reviewStartedAt`·`closedAt`·`resolution`·`updatedAt`)의 UPDATE,
-    `ReportCaseEvent`는 INSERT, 시즌 이름과 종료일은 `Season`의 열 SELECT다.
+    `ReportCaseEvent`는 INSERT, 시즌 이름과 종료일은 `Season`의 열 SELECT다. 신고 없이 내린 조치에 적을 진행 중인 시즌을 찾으려고
+    `preparationStartDate`도 읽는다.
   - 제재 장부: `Sanction`·`ParticipantVisibilityHold`·`ContentMeasure`는 SELECT·INSERT와 끝낼 때 쓰는 열의 UPDATE다. 제재는 철회 열
     (`revokedAt`·`revokeReason`·`revokeAuditEventId`·`replacedBySanctionId`), 참여 숨김은 `releasedAt`, 임시조치는 `status`·`closedAt`과 복원 열
     (`restoreReason`·`restoreAuditEventId`)이다. 제재의 종류·기간·대상은 고치지 못한다.

@@ -129,13 +129,14 @@ export function PanesPage({
                 {single && opened ? null : (
                   <PageTitleFocus value={focusName}>
                     {/* relative: what is drawn for screen readers only stays in its scroll. The room at its sides is for the
-                        focus ring of a row. A column, so the list's own action can stand at its end (PickedAction). */}
+                        focus ring of a row, and between the panes for the shadow of a list opened in it (Select). A
+                        column, so the list's own action can stand at its end (PickedAction). */}
                     <section
                       aria-label={title}
                       className={`min-w-0 ${
                         alone
                           ? ''
-                          : 'relative flex flex-col *:shrink-0 lg:-mx-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:px-1 panes:w-82 panes:shrink-0'
+                          : 'relative flex flex-col *:shrink-0 lg:-mx-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:px-1 panes:-mr-6 panes:w-87 panes:shrink-0 panes:pr-6'
                       } ${opened ? 'hidden panes:flex' : ''}`}
                     >
                       {list}

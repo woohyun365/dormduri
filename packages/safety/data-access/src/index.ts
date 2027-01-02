@@ -31,6 +31,7 @@ export {
   type ReportPointer,
 } from './reported-content.js';
 export { requestMemberWithdrawal, requestWithdrawnMemberSettlement } from './retention-requests.js';
+export { findRunningSeasonId, type RunningSeasonClient } from './running-season.js';
 export { SafetyStateError, type SafetyStateErrorCode } from './safety-state-error.js';
 export {
   imposeSanction,

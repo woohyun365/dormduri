@@ -28,6 +28,8 @@ export interface NewContentMeasure extends NewMeasure, MeasuredText {
 }
 
 export interface NewNicknameMeasure extends NewMeasure {
+  /** The season that runs now, under which the member's records list the measure. */
+  readonly seasonId: string | null;
   /** The id of the change that replaces the nickname: a member may get another one while this one can be appealed. */
   readonly nicknameChangeId: string;
 }
@@ -55,12 +57,12 @@ export async function hideContent(
  */
 export function recordNicknameMeasure(
   tx: Pick<ContentMeasureClient, 'contentMeasure'>,
-  { nicknameChangeId, ...input }: NewNicknameMeasure,
+  { nicknameChangeId, seasonId, ...input }: NewNicknameMeasure,
 ): Promise<{ readonly id: string }> {
   return createMeasure(tx, input, {
     targetType: 'NICKNAME',
     targetId: nicknameChangeId,
-    seasonId: null,
+    seasonId,
     reportCaseId: null,
   });
 }

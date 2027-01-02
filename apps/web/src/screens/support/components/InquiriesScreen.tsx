@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { secondaryButton, tallPrimaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus, WaitingMark } from '@/screens/ui/feedback';
@@ -13,6 +13,7 @@ import {
   PickedAction,
   PickedQuestion,
   SideListStatus,
+  SideSection,
   type Picking,
 } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
@@ -97,7 +98,7 @@ export function InquiriesScreen({
             const { rows, hasMore } = inquiries.value[group];
             const closed = group === 'closed';
             return (
-              <Group
+              <SideSection
                 key={group}
                 title={inquiriesCopy.groups[group]}
                 actions={closed && picks && rows.length > 0 ? <PickButtons {...picks} /> : null}
@@ -116,7 +117,7 @@ export function InquiriesScreen({
                     picking={closed ? picks : undefined}
                   />
                 </MoreRows>
-              </Group>
+              </SideSection>
             );
           })}
         </div>
@@ -164,29 +165,6 @@ export function InquiriesScreen({
     >
       {children}
     </ListDetailPage>
-  );
-}
-
-function Group({
-  title,
-  actions,
-  children,
-}: {
-  title: string;
-  actions: ReactNode;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id}>
-      <div className="flex min-h-target-primary flex-wrap items-center justify-between gap-x-5 panes:px-3">
-        <h2 id={id} className="text-body-sm font-semibold text-fg-quiet">
-          {title}
-        </h2>
-        {actions ? <div className="flex gap-5">{actions}</div> : null}
-      </div>
-      {children}
-    </section>
   );
 }
 

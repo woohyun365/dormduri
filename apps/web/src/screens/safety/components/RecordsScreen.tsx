@@ -1,32 +1,31 @@
 'use client';
 
-import { ChevronRight } from 'lucide-react';
-import { createContext, use, useId, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { createContext, use, type ReactNode } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { tabLine, tabLook } from '@/screens/ui/controls/tabLine';
 import {
-  Bar,
   EmptyState,
   LoadStatus,
-  Skeleton,
   StatusWord,
   WaitingMark,
   type BadgeTone,
 } from '@/screens/ui/feedback';
-import type { AuthPalette } from '@/screens/ui/form';
+import { Select, type AuthPalette } from '@/screens/ui/form';
 import { NothingOpen } from '@/screens/ui/frame';
-import {
-  BlankPlainRow,
-  SideListStatus,
-  MoreRows,
-  PlainList,
-  SideRow,
-  SideSection,
-} from '@/screens/ui/list';
+import { MoreRows, PlainList, SideListStatus, SideRow, SideSection } from '@/screens/ui/list';
 import { phaseOf, type LoadState } from '@/screens/ui/model/loadState';
 import { reportReasonLabels } from '@/screens/ui/model/reportNames';
-import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
+import { measurePath, reportPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ListDetailPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
-import { reportName } from '../model/recordNames';
+import {
+  everyRecord,
+  recordAddress,
+  recordKinds,
+  yearChoices,
+  type RecordFilter,
+} from '../model/recordFilter';
+import { reportPageTitle } from '../model/recordNames';
 import {
   measureLabels,
   measureReasonLabels,
@@ -34,12 +33,13 @@ import {
   reportStageLabels,
 } from '../model/safetyCopy';
 import type {
-  EndedRecord,
   MeasureRow,
+  MoreRead,
+  RecordEntry,
   ReportRow,
   SafetyRecords,
-  SeasonRecords,
 } from '../model/safetyRows';
+import { PickedRecords, useRecordAddress } from './RecordAddress';
 
 const stageTones: Record<ReportRow['stage'], BadgeTone> = {
   RECEIVED: 'neutral',
@@ -47,33 +47,42 @@ const stageTones: Record<ReportRow['stage'], BadgeTone> = {
   RESOLVED: 'positive',
 };
 
-// The record of reports and measures (/account/records), one page apart from the block list (Owner OUX-Q6). What is
-// still going on stands on top: the measures in force and the reports not resolved yet. The ended records fold by
-// season below, newest season first, each a line with how many it holds that reads its list when opened, twenty at a
-// time (Owner OUX-Q26, all folded at first 2026-12-29). Every report and measure opens its own page
+// The record of reports and measures (/account/records), one page apart from the block list (Owner OUX-Q6): what is still
+// going on, the measures in force before the reports not resolved yet, and under it what has ended, both kinds in one order,
+// twenty at a time. A group has no name while it has no rows. The tabs pick one kind and the list at their line's end a
+// year, for both groups, and the address keeps them (Owner 2027-01-01). Every report and measure opens its own page
 // (Owner OUX-Q25, OUX-Q27), where a measure is appealed, from lg beside the list, which stays as it is while one after another
 // is opened (Owner 2027-01-01). With nothing reported and no measure the page says what will
 // come here. Its parts have no boxes: each is a name over its rows (Owner 2026-12-28).
 export function RecordsScreen({
   records,
+  filter = everyRecord,
+  changing = false,
   openPath,
   unreadCount,
   restricted,
-  onOpenSeason,
-  onMoreSeason,
+  more = 'idle',
+  onMore,
+  onPickYear,
   onRetry,
   palette = 'auto',
   children,
 }: {
   records: LoadState<SafetyRecords>;
-  /** The report or measure the address opens, by its address. */
+  /** The tab and the year of the address. */
+  filter?: RecordFilter;
+  /** The records of that tab and year are being read; the ones before stay, and fade when that takes a while. */
+  changing?: boolean;
+  /** The report or measure the address opens, by its path. */
   openPath?: string;
   unreadCount: number;
   /** The bar of a suspended or banned member, who opens only the measure on them, in the restriction's frame. */
   restricted?: RestrictedBar;
-  /** Read a season's list: its line opened before it was read, or the read failed and is tried again. */
-  onOpenSeason?: (key: string) => void;
-  onMoreSeason?: (key: string) => void;
+  /** Reading the next ended records. */
+  more?: MoreRead;
+  onMore?: () => void;
+  /** A year, or null for all of them. */
+  onPickYear?: (year: number | null) => void;
   onRetry?: () => void;
   palette?: AuthPalette;
   /** The open record (ReportDetailScreen, MeasureDetailScreen), or RecordUnchosen. */
@@ -81,48 +90,64 @@ export function RecordsScreen({
 }) {
   const opened = openPath !== undefined;
   const empty = records.status === 'ready' && isEmpty(records.value);
+  // A tab or a year that could not be read keeps the way to another one.
+  const tabs =
+    records.status === 'ready' ? !empty : filter.kind !== everyRecord.kind || filter.year !== null;
   return (
-    <ListDetailPage
-      current="records"
-      unreadCount={unreadCount}
-      restricted={restricted}
-      homeHref={AUTH_ARRIVAL_PATH}
-      open={opened ? 'record' : 'list'}
-      alone={!opened && (records.status !== 'ready' || empty)}
-      palette={palette}
-      title={recordsCopy.title}
-      description={opened ? undefined : recordsCopy.description}
-      list={
-        <>
-          {opened ? (
-            <SideListStatus list={records} />
-          ) : (
-            <LoadStatus status={phaseOf(records)} copy={recordsCopy.load} onRetry={onRetry}>
-              <WaitingMark />
-            </LoadStatus>
-          )}
-          {records.status !== 'ready' ? null : empty ? (
-            opened ? null : (
-              <EmptyState
-                picture="shield"
-                title={recordsCopy.empty.title}
-                description={recordsCopy.empty.detail}
+    <PickedRecords value={filter}>
+      <ListDetailPage
+        current="records"
+        unreadCount={unreadCount}
+        restricted={restricted}
+        homeHref={AUTH_ARRIVAL_PATH}
+        open={opened ? 'record' : 'list'}
+        alone={!opened && !tabs}
+        palette={palette}
+        title={recordsCopy.title}
+        description={opened ? undefined : recordsCopy.description}
+        list={
+          <>
+            {tabs ? (
+              <RecordTabs
+                filter={filter}
+                path={openPath ?? servicePaths.records}
+                years={records.status === 'ready' ? records.value.years : []}
+                onPickYear={onPickYear}
               />
-            )
-          ) : (
-            <OpenPath value={openPath}>
-              <Parts
-                records={records.value}
-                onOpenSeason={onOpenSeason}
-                onMoreSeason={onMoreSeason}
-              />
-            </OpenPath>
-          )}
-        </>
-      }
-    >
-      {children}
-    </ListDetailPage>
+            ) : null}
+            {opened ? (
+              <SideListStatus list={records} changing={changing} />
+            ) : (
+              <LoadStatus
+                status={phaseOf(records)}
+                changing={changing}
+                copy={recordsCopy.load}
+                onRetry={onRetry}
+              >
+                <WaitingMark />
+              </LoadStatus>
+            )}
+            {records.status !== 'ready' ? null : empty ? (
+              opened ? null : (
+                <EmptyState
+                  picture="shield"
+                  title={recordsCopy.empty.title}
+                  description={recordsCopy.empty.detail}
+                />
+              )
+            ) : (
+              <OpenPath value={openPath}>
+                <div aria-busy={changing} className={changing ? 'dim-late' : undefined}>
+                  <Groups records={records.value} more={more} onMore={onMore} />
+                </div>
+              </OpenPath>
+            )}
+          </>
+        }
+      >
+        {children}
+      </ListDetailPage>
+    </PickedRecords>
   );
 }
 
@@ -131,167 +156,135 @@ export function RecordUnchosen() {
   return <NothingOpen picture="shield">{recordsCopy.unchosen}</NothingOpen>;
 }
 
-const isEmpty = ({ activeMeasures, openReports, seasons }: SafetyRecords) =>
-  activeMeasures.length === 0 && openReports.length === 0 && seasons.length === 0;
+const isEmpty = ({ years, open, ended }: SafetyRecords) =>
+  years.length === 0 && open.length === 0 && ended.rows.length === 0;
 
 /** The address of the record open beside the list, for the row that leads to it. */
 const OpenPath = createContext<string | undefined>(undefined);
 
-function Parts({
-  records,
-  onOpenSeason,
-  onMoreSeason,
+const EVERY_YEAR = 'ALL';
+
+// The tabs are links that take this entry of the history, as the kinds of the notices, so going back leaves the records at
+// once. Beside an open record they keep it open. The years stand at the end of their line, and under it where large text
+// leaves no room.
+function RecordTabs({
+  filter,
+  path,
+  years,
+  onPickYear,
+}: {
+  filter: RecordFilter;
+  path: string;
+  years: readonly number[];
+  onPickYear?: (year: number | null) => void;
+}) {
+  const choices = yearChoices(years, filter.year);
+  return (
+    // The room over them is for their focus ring, as the list beside a record scrolls in itself.
+    <div className={`${tabLine} mb-3 justify-between lg:pt-1 panes:px-3`}>
+      <nav aria-label={recordsCopy.kindsName}>
+        <ul className="flex flex-wrap gap-x-5">
+          {recordKinds.map((kind) => {
+            const here = filter.kind === kind;
+            return (
+              <li key={kind}>
+                <Link
+                  href={serviceRoute(recordAddress(path, { ...filter, kind }))}
+                  replace
+                  scroll={false}
+                  aria-current={here ? 'page' : undefined}
+                  className={tabLook(here)}
+                >
+                  {recordsCopy.kinds[kind]}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      {choices.length === 0 ? null : (
+        <Select
+          look="words"
+          label={recordsCopy.years.name}
+          labelHidden
+          placeholder={recordsCopy.years.every}
+          windowTitle={recordsCopy.years.name}
+          closeLabel={recordsCopy.years.close}
+          options={[
+            { value: EVERY_YEAR, label: recordsCopy.years.every },
+            ...choices.map((year) => ({ value: String(year), label: recordsCopy.years.one(year) })),
+          ]}
+          value={filter.year === null ? EVERY_YEAR : String(filter.year)}
+          onChange={(year) => onPickYear?.(year === EVERY_YEAR ? null : Number(year))}
+        />
+      )}
+    </div>
+  );
+}
+
+function Groups({
+  records: { filter, open, ended },
+  more,
+  onMore,
 }: {
   records: SafetyRecords;
-  onOpenSeason?: (key: string) => void;
-  onMoreSeason?: (key: string) => void;
+  more: MoreRead;
+  onMore?: () => void;
 }) {
-  const { activeMeasures, openReports, seasons } = records;
-  const id = useId();
+  const hasEnded = ended.rows.length > 0 || ended.hasMore;
+  if (open.length === 0 && !hasEnded)
+    return (
+      <p className="py-14 text-center text-body text-fg-quiet">
+        {recordsCopy.noneOfKind[filter.kind]}
+      </p>
+    );
   return (
-    <div>
-      {activeMeasures.length > 0 ? (
-        <SideSection id={`${id}-measures`} title={recordsCopy.activeMeasures}>
-          <PlainList label={recordsCopy.activeMeasures}>
-            {activeMeasures.map((row) => (
-              <MeasureItem key={row.id} row={row} />
-            ))}
-          </PlainList>
+    <div className="flex flex-col gap-3.5">
+      {open.length > 0 ? (
+        <SideSection title={recordsCopy.open}>
+          <RecordList label={recordsCopy.open} records={open} />
         </SideSection>
       ) : null}
-      {openReports.length > 0 ? (
-        <SideSection id={`${id}-reports`} title={recordsCopy.openReports}>
-          <PlainList label={recordsCopy.openReports}>
-            {openReports.map((row) => (
-              <ReportItem key={row.id} row={row} />
-            ))}
-          </PlainList>
-        </SideSection>
-      ) : null}
-      {activeMeasures.length === 0 && openReports.length === 0 ? (
-        <p className="pb-6 text-body text-fg-quiet panes:px-3 panes:pt-2.5">
-          {recordsCopy.nothingOpen}
-        </p>
-      ) : null}
-      {seasons.length > 0 ? (
-        <SideSection id={`${id}-ended`} title={recordsCopy.ended}>
-          <ul className="flex flex-col">
-            {seasons.map((season) => (
-              <li key={season.key}>
-                <Season season={season} onOpen={onOpenSeason} onMore={onMoreSeason} />
-              </li>
-            ))}
-          </ul>
+      {hasEnded ? (
+        <SideSection title={recordsCopy.ended}>
+          <MoreRows
+            key={recordAddress('', filter)}
+            hasMore={ended.hasMore}
+            more={more}
+            copy={recordsCopy}
+            onMore={onMore}
+          >
+            <RecordList label={recordsCopy.ended} records={ended.rows} />
+          </MoreRows>
         </SideSection>
       ) : null}
     </div>
   );
 }
 
-/** The most rows a season's line gives at first, so its places are as many as what comes. */
-const SEASON_ROWS = 20;
-
-// One season's line: its name and counts, open or folded (a disclosure button over its region). Opening a line asks for
-// its list, which the page reads once, and shows the read under the line; a failed read is tried again from there.
-function Season({
-  season,
-  onOpen,
-  onMore,
-}: {
-  season: SeasonRecords;
-  onOpen?: (key: string) => void;
-  onMore?: (key: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const region = useId();
-  const name = season.label ?? recordsCopy.noSeason;
-  const records = season.records;
+function RecordList({ label, records }: { label: string; records: readonly RecordEntry[] }) {
   return (
-    <>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={region}
-        onClick={() => {
-          // One the tab kept shows at once and is read again behind it; a failed one has its own way to do that.
-          if (!open && records?.status !== 'unavailable') onOpen?.(season.key);
-          setOpen(!open);
-        }}
-        className="flex min-h-15 w-full items-center gap-3.5 rounded-control text-left text-body focus-visible:focus-ring panes:px-3"
-      >
-        <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{name}</span>
-        <span className="text-right text-fg-quiet">
-          {recordsCopy.seasonCounts(season.reportCount, season.measureCount)}
-        </span>
-        <ChevronRight
-          aria-hidden="true"
-          className={`size-5 shrink-0 text-fg-subtle-large ${open ? 'rotate-90' : ''}`}
-        />
-      </button>
-      <div id={region} hidden={!open} className="pb-4">
-        {records === null && !open ? null : (
-          <LoadStatus
-            rowsStand
-            status={records ? phaseOf(records) : 'loading'}
-            copy={recordsCopy.seasonLoad}
-            onRetry={() => onOpen?.(season.key)}
-          >
-            <BlankRecords rows={Math.min(season.reportCount + season.measureCount, SEASON_ROWS)} />
-          </LoadStatus>
-        )}
-        {records?.status !== 'ready' ? null : (
-          <MoreRows
-            hasMore={records.value.hasMore}
-            more={records.value.more}
-            copy={recordsCopy}
-            onMore={() => onMore?.(season.key)}
-          >
-            <PlainList label={name}>
-              {records.value.rows.map((record) => (
-                <EndedItem key={`${record.kind}-${record.row.id}`} record={record} />
-              ))}
-            </PlainList>
-          </MoreRows>
-        )}
-      </div>
-    </>
-  );
-}
-
-function BlankRecords({ rows }: { rows: number }) {
-  return (
-    <Skeleton>
-      <PlainList>
-        {Array.from({ length: rows }, (_, at) => (
-          <BlankPlainRow
-            key={at}
-            dense
-            label={<Bar className={at % 2 ? 'w-32' : 'w-44'} />}
-            note={<Bar className="w-36" />}
-            value={<Bar className="w-16" />}
-          />
-        ))}
-      </PlainList>
-    </Skeleton>
-  );
-}
-
-function EndedItem({ record }: { record: EndedRecord }) {
-  return record.kind === 'report' ? (
-    <ReportItem row={record.row} />
-  ) : (
-    <MeasureItem row={record.row} />
+    <PlainList label={label}>
+      {records.map((record) =>
+        record.kind === 'report' ? (
+          <ReportItem key={`report-${record.row.id}`} row={record.row} />
+        ) : (
+          <MeasureItem key={`measure-${record.row.id}`} row={record.row} />
+        ),
+      )}
+    </PlainList>
   );
 }
 
 function ReportItem({ row }: { row: ReportRow }) {
   const path = reportPath(row.id);
+  const address = useRecordAddress();
   return (
     <SideRow
-      href={serviceRoute(path)}
+      href={address(path)}
       current={use(OpenPath) === path}
       dense
-      label={reportName(row)}
+      label={reportPageTitle(row)}
       note={`${reportReasonLabels[row.reason]} · ${row.receivedAt}`}
       value={<StatusWord tone={stageTones[row.stage]}>{reportStageLabels[row.stage]}</StatusWord>}
     />
@@ -300,9 +293,10 @@ function ReportItem({ row }: { row: ReportRow }) {
 
 function MeasureItem({ row }: { row: MeasureRow }) {
   const path = measurePath(row.id);
+  const address = useRecordAddress();
   return (
     <SideRow
-      href={serviceRoute(path)}
+      href={address(path)}
       current={use(OpenPath) === path}
       dense
       label={measureLabels[row.action]}

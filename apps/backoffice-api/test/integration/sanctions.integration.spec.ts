@@ -238,7 +238,7 @@ describe('backoffice sanctions', () => {
       kind: 'SUSPENSION',
       reportCaseId: null,
       basis: BASIS,
-      seasonId: null,
+      seasonId,
       stepOverrideReason: OVERRIDE,
       endsAt: new Date(row.startsAt.getTime() + 7 * DAY_MS),
       operatorAuditEventId: audit.id,
@@ -266,6 +266,27 @@ describe('backoffice sanctions', () => {
       mailed: true,
     });
     expect(JSON.stringify(notice)).not.toContain(BASIS);
+  });
+
+  it('keeps a measure without a report under no season while none runs', async () => {
+    const target = await participant();
+    const running = await data.db.season.findUniqueOrThrow({ where: { id: seasonId } });
+    await data.db.season.update({
+      where: { id: seasonId },
+      data: { preparationStartDate: new Date(running.seasonEndDate.getTime() - DAY_MS) },
+    });
+    try {
+      const { measures } = await impose(target.userId, measure('WARNING', 'MINOR'));
+      expect(await sanctionRow(measures[0]!.id)).toMatchObject({
+        reportCaseId: null,
+        seasonId: null,
+      });
+    } finally {
+      await data.db.season.update({
+        where: { id: seasonId },
+        data: { preparationStartDate: running.preparationStartDate },
+      });
+    }
   });
 
   it('restricts the season the operator picked, and only one that has not ended', async () => {

@@ -28,8 +28,6 @@ export type Restriction = RestrictionSummary & {
   readonly id: string;
   readonly reason: MeasureRow['reason'];
   readonly scope: EnforcementScope;
-  /** The name of the season it belongs to; none for a measure of no season. */
-  readonly season: string | null;
   readonly start: string;
   /** The end with its time; null for a ban and for a suspension that lasts until an operator lifts it. */
   readonly end: string | null;
@@ -92,7 +90,6 @@ export function toRestriction(
     kind: notice.actionType === 'PERMANENT_BAN' ? 'PERMANENT_BAN' : 'SUSPENSION',
     reason: notice.reasonCategory,
     scope: notice.scope,
-    season: notice.seasonLabel,
     start: formatMoment(notice.effectiveFrom),
     end: notice.effectiveUntil && formatMoment(notice.effectiveUntil),
     basis: notice.policyBasis,

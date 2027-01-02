@@ -7,6 +7,7 @@ import {
   type EnforcementRecordType,
 } from '@repo/safety-util';
 import { PrismaService } from '#platform/database/prisma.service.js';
+import { findRecordYears, koreanYearRange, latestYearsFirst } from '../../queries/record-year.js';
 import type { EnforcementNoticeListCursor } from '../queries/enforcement-notice-list.cursor.js';
 
 const sanctionNoticeSelect = {
@@ -62,6 +63,8 @@ export class EnforcementNoticeRepository {
     status?: EnforcementNoticeStatus;
     seasonId?: string;
     seasonScope?: 'OUTSIDE_SEASON';
+    /** Of the day a notice says the measure began. */
+    year?: number;
   }): Promise<EnforcementNoticeRecord[]> {
     const { userId, cursor, status, now } = input;
     const season = input.seasonScope
@@ -69,6 +72,7 @@ export class EnforcementNoticeRepository {
       : input.seasonId
         ? { seasonId: input.seasonId }
         : {};
+    const began = input.year ? koreanYearRange(input.year) : undefined;
     const orderBy = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
     const take = input.limit + 1;
 
@@ -77,6 +81,7 @@ export class EnforcementNoticeRepository {
       this.prisma.sanction.findMany({
         where: {
           targetUserId: userId,
+          startsAt: began,
           AND: [
             season,
             cursor ? cursorWhere('sanction', cursor) : {},
@@ -90,6 +95,7 @@ export class EnforcementNoticeRepository {
       this.prisma.contentMeasure.findMany({
         where: {
           targetUserId: userId,
+          hiddenAt: began,
           AND: [
             season,
             cursor ? cursorWhere('content-measure', cursor) : {},
@@ -150,6 +156,29 @@ export class EnforcementNoticeRepository {
       seasonId: group.seasonId,
       count: group._count._all,
     }));
+  }
+
+  /** The years a measure on the member began in, latest first. */
+  async findYears(userId: string): Promise<number[]> {
+    const years = await Promise.all([
+      findRecordYears(async (before) => {
+        const latest = await this.prisma.sanction.findFirst({
+          where: { targetUserId: userId, startsAt: { lt: before } },
+          orderBy: { startsAt: 'desc' },
+          select: { startsAt: true },
+        });
+        return latest && latest.startsAt;
+      }),
+      findRecordYears(async (before) => {
+        const latest = await this.prisma.contentMeasure.findFirst({
+          where: { targetUserId: userId, hiddenAt: { lt: before } },
+          orderBy: { hiddenAt: 'desc' },
+          select: { hiddenAt: true },
+        });
+        return latest && latest.hiddenAt;
+      }),
+    ]);
+    return latestYearsFirst(years);
   }
 
   /** The records outside seasons, as the summary puts them: no season id, or one whose season row is gone. */

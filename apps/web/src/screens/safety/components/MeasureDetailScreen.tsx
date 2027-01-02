@@ -3,7 +3,7 @@
 import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import { PaneTitle, RecordPane } from '@/screens/ui/frame';
 import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { crumbs, serviceRoute, toRestriction } from '@/screens/ui/nav';
+import { crumbs, toRestriction } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
 import {
   appealCopy,
@@ -12,15 +12,18 @@ import {
   measureDetailCopy,
   measureLabels,
   measureReasonLabels,
-  measureScope,
+  measureScopeLabels,
+  seasonCopy,
 } from '../model/safetyCopy';
 import type { MeasureDetail, RecordRead } from '../model/safetyRows';
+import { useRecordAddress } from './RecordAddress';
 import {
   AppealPart,
   Facts,
   FactsSkeleton,
   RecordMissing,
   RecordPart,
+  seasonFact,
   toSentAppeal,
 } from './RecordParts';
 import { measurePeriod, MeasureState } from './RecordsScreen';
@@ -43,6 +46,7 @@ export function MeasureDetailScreen({
   const copy = measureDetailCopy;
   const detail = measure.status === 'ready' ? measure.value : null;
   const first = useFirstReading(measure.status === 'loading');
+  const address = useRecordAddress();
   return (
     <RecordPane name={copy.name}>
       <PaneTitle
@@ -50,7 +54,7 @@ export function MeasureDetailScreen({
         trail={
           restricted
             ? toRestriction
-            : [crumbs.support, { href: serviceRoute(servicePaths.records), label: copy.back }]
+            : [crumbs.support, { href: address(servicePaths.records), label: copy.back }]
         }
         title={
           detail
@@ -76,7 +80,9 @@ export function MeasureDetailScreen({
         onRetry={onRetry}
       >
         <RecordPart>
-          <FactsSkeleton labels={[copy.reason, copy.scope, copy.period, copy.basis]} />
+          <FactsSkeleton
+            labels={[copy.reason, seasonCopy.name, copy.scope, copy.period, copy.basis]}
+          />
         </RecordPart>
       </LoadStatus>
       {measure.status === 'missing' ? (
@@ -102,7 +108,8 @@ function Parts({ measure }: { measure: MeasureDetail }) {
                 ? [{ label: copy.closure, value: closureLine(measure.action, measure.closure) }]
                 : []),
               { label: copy.reason, value: measureReasonLabels[measure.reason] },
-              { label: copy.scope, value: measureScope(measure.scope, measure.season) },
+              seasonFact(measure.season),
+              { label: copy.scope, value: measureScopeLabels[measure.scope] },
               { label: copy.period, value: measurePeriod(measure) },
               { label: copy.basis, value: measureBasisLabels[measure.basis] },
             ]}

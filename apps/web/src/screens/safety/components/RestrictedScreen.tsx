@@ -29,7 +29,7 @@ import {
   measureBasisLabels,
   measureLabels,
   measureReasonLabels,
-  measureScope,
+  measureScopeLabels,
 } from '../model/safetyCopy';
 import { AppealKnown, appealWay } from './RecordParts';
 
@@ -157,7 +157,7 @@ function MeasureReading() {
 function Measure({ measure }: { measure: Restriction }) {
   const values = [
     measureReasonLabels[measure.reason],
-    measureScope(measure.scope, measure.season),
+    measureScopeLabels[measure.scope],
     measure.start,
     measure.end ?? (
       <span key="end" className="font-normal text-fg-quiet">

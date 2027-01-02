@@ -33,7 +33,7 @@ export interface NewSanction {
   readonly reportCaseId: string | null;
   /** What the operator found, for a sanction without a report. */
   readonly basis?: string | null;
-  /** The season the report is about, under which the member's records list the sanction. */
+  /** The season the report is about, or the one that runs now; the member's records list the sanction under it. */
   readonly seasonId: string | null;
   /** The participation a content restriction reaches; the other kinds find theirs. */
   readonly participantId: string | null;

@@ -76,71 +76,107 @@ afterEach(() => vi.unstubAllGlobals());
 describe('the record of reports and measures', () => {
   const OPEN_MEASURES = 'GET /api/enforcements?status=ACTIVE&limit=50';
   const OPEN_REPORTS = 'GET /api/reports?progress=OPEN&limit=50';
-  const SUMMARY = 'GET /api/records/summary';
-  const endedReports = (filter: string) => `GET /api/reports?progress=RESOLVED&${filter}&limit=20`;
-  const endedMeasures = (filter: string) => `GET /api/enforcements?status=ENDED&${filter}&limit=20`;
-  const summary = (reportCount: number, enforcementCount: number, outside = 0) =>
-    ok({
-      seasons: [{ seasonId: 's2', seasonLabel: '이번 시즌', reportCount, enforcementCount }],
-      outsideSeason: { reportCount: outside, enforcementCount: 0 },
-    });
+  const YEARS = 'GET /api/records/years';
+  const ENDED_REPORTS = 'GET /api/reports?progress=RESOLVED&limit=20';
+  const ENDED_MEASURES = 'GET /api/enforcements?status=ENDED&limit=20';
+  const years = (...held: number[]) => ok({ years: held });
+  /** The answers of a member's records, all of them empty but the ones given. */
+  const records = (given: Parameters<typeof stubBff>[0] = {}) => ({
+    [OPEN_MEASURES]: [page([])],
+    [OPEN_REPORTS]: [page([])],
+    [ENDED_REPORTS]: [page([])],
+    [ENDED_MEASURES]: [page([])],
+    [YEARS]: [years(2026)],
+    ...given,
+  });
+  const twice = <T,>(answer: () => T) => [answer(), answer()];
+  const addresses = (name: string) =>
+    within(screen.getByRole('list', { name }))
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
 
-  const line = (name: RegExp) => screen.findByRole('button', { name });
-  /** The page with the season's line pressed: it starts folded. */
-  const openSeason = async () => {
-    const page = render(<RecordsPageClient />);
-    fireEvent.click(await line(/이번 시즌/));
-    return page;
-  };
-
-  it('reads what is going on to its end, and a season only once its line is opened', async () => {
-    const calls = stubBff({
-      [OPEN_MEASURES]: [page([measure('e9', 9, 'ACTIVE')])],
-      [OPEN_REPORTS]: [page([report('r9', 9, 'RECEIVED')], 'c1')],
-      'GET /api/reports?progress=OPEN&cursor=c1&limit=50': [page([report('r8', 8, 'IN_REVIEW')])],
-      [SUMMARY]: [summary(1, 1, 1)],
-      [endedReports('seasonId=s2')]: [page([report('r1', 1)])],
-      [endedMeasures('seasonId=s2')]: [page([measure('e2', 2)])],
-      [endedReports('seasonScope=OUTSIDE_SEASON')]: [page([report('r0', 1)])],
-      [endedMeasures('seasonScope=OUTSIDE_SEASON')]: [page([])],
-    });
-    render(<RecordsPageClient />);
-    expect(await line(/이번 시즌/)).toHaveAttribute('aria-expanded', 'false');
-    expect(calls.filter(({ call }) => call.includes('RESOLVED') || call.includes('ENDED'))).toEqual(
-      [],
+  it('reads what is going on to its end, and what has ended of both kinds in one order', async () => {
+    stubBff(
+      records({
+        [OPEN_MEASURES]: [page([measure('e9', 9, 'ACTIVE')])],
+        [OPEN_REPORTS]: [page([report('r9', 9, 'RECEIVED')], 'c1')],
+        'GET /api/reports?progress=OPEN&cursor=c1&limit=50': [page([report('r8', 8, 'IN_REVIEW')])],
+        [ENDED_REPORTS]: [page([report('r3', 3), report('r1', 1)])],
+        [ENDED_MEASURES]: [page([measure('e2', 2)])],
+      }),
     );
-
-    fireEvent.click(button(/이번 시즌/));
-    const season = await screen.findByRole('list', { name: '이번 시즌' });
-    expect(
-      within(season)
-        .getAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual(['/account/records/measures/e2', '/account/records/reports/r1']);
-    expect(
-      within(screen.getByRole('list', { name: '처리 중인 신고' })).getAllByRole('link'),
-    ).toHaveLength(2);
-    expect(calls.filter(({ call }) => call.includes('OUTSIDE_SEASON'))).toEqual([]);
-
-    fireEvent.click(button(/시즌 밖/));
-    expect(await screen.findByRole('link', { name: /프로필 r0/ })).toBeVisible();
+    render(<RecordsPageClient />);
+    await screen.findByRole('list', { name: '완료' });
+    expect(addresses('진행 중')).toEqual([
+      '/account/records/measures/e9',
+      '/account/records/reports/r9',
+      '/account/records/reports/r8',
+    ]);
+    expect(addresses('완료')).toEqual([
+      '/account/records/reports/r3',
+      '/account/records/measures/e2',
+      '/account/records/reports/r1',
+    ]);
   });
 
-  it('shows twenty more of a season from the press, reading on only when it has to', async () => {
+  it('asks a tab for its own kind and the year, and keeps the rows before until they are read', async () => {
+    const late = Promise.withResolvers<ReturnType<typeof page>>();
+    const calls = stubBff(
+      records({
+        [ENDED_REPORTS]: [page([report('r1', 1)])],
+        [ENDED_MEASURES]: [page([measure('e2', 2)])],
+        [YEARS]: [years(2026, 2025), years(2026, 2025)],
+        'GET /api/reports?progress=OPEN&year=2025&limit=50': [page([])],
+        'GET /api/reports?progress=RESOLVED&year=2025&limit=20': [late.promise],
+      }),
+    );
+    const { rerender } = render(<RecordsPageClient />);
+    await screen.findByRole('link', { name: /프로필 r1/ });
+    const before = calls.length;
+
+    rerender(<RecordsPageClient filter={{ kind: 'reports', year: 2025 }} />);
+    await waitFor(() => expect(calls.length).toBe(before + 3));
+    expect(calls.slice(before).map(({ call }) => call)).toEqual([
+      'GET /api/reports?progress=OPEN&year=2025&limit=50',
+      'GET /api/reports?progress=RESOLVED&year=2025&limit=20',
+      YEARS,
+    ]);
+    expect(screen.getByRole('link', { name: /프로필 r1/ })).toBeVisible();
+
+    await act(async () => late.resolve(page([report('r0', 1)])));
+    expect(await screen.findByRole('link', { name: /프로필 r0/ })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /프로필 r1/ })).toBeNull();
+  });
+
+  it('leads to the address of the year pressed, with the tab it was pressed under', async () => {
+    stubBff({
+      [OPEN_REPORTS]: [page([])],
+      [ENDED_REPORTS]: [page([report('r1', 1)])],
+      [YEARS]: [years(2026, 2025)],
+    });
+    render(<RecordsPageClient filter={{ kind: 'reports', year: null }} />);
+    fireEvent.click(await screen.findByRole('combobox', { name: '기간' }));
+    fireEvent.click(screen.getByRole('option', { name: '2025년' }));
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledExactlyOnceWith(
+        '/account/records?kind=reports&year=2025',
+        { scroll: false },
+      ),
+    );
+  });
+
+  it('shows twenty more from the press, reading on only when it has to', async () => {
     const reports = Array.from({ length: 25 }, (_, index) => ({
       ...report(`r${index}`, 1),
       receivedAt: new Date(Date.parse(at(20)) - index * 60_000).toISOString(),
     }));
-    const next = 'GET /api/reports?progress=RESOLVED&seasonId=s2&cursor=c1&limit=20';
-    stubBff({
-      [OPEN_MEASURES]: [page([])],
-      [OPEN_REPORTS]: [page([])],
-      [SUMMARY]: [summary(25, 0)],
-      [endedReports('seasonId=s2')]: [page(reports.slice(0, 20), 'c1')],
-      [endedMeasures('seasonId=s2')]: [page([])],
-      [next]: [offline, page(reports.slice(20))],
-    });
-    await openSeason();
+    stubBff(
+      records({
+        [ENDED_REPORTS]: [page(reports.slice(0, 20), 'c1')],
+        'GET /api/reports?progress=RESOLVED&cursor=c1&limit=20': [offline, page(reports.slice(20))],
+      }),
+    );
+    render(<RecordsPageClient />);
     await screen.findByRole('link', { name: /프로필 r19/ });
 
     fireEvent.click(button('더 보기'));
@@ -153,29 +189,29 @@ describe('the record of reports and measures', () => {
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
   });
 
-  it('reads a season again from its own line after it failed', async () => {
+  it('reads the ended records again after they failed', async () => {
     stubBff({
-      [OPEN_MEASURES]: [page([])],
-      [OPEN_REPORTS]: [page([])],
-      [SUMMARY]: [summary(1, 0)],
-      [endedReports('seasonId=s2')]: [refused(503, 'X'), page([report('r1', 1)])],
-      [endedMeasures('seasonId=s2')]: [page([]), page([])],
+      [OPEN_MEASURES]: twice(() => page([])),
+      [OPEN_REPORTS]: twice(() => page([])),
+      [ENDED_REPORTS]: [refused(503, 'X'), page([report('r1', 1)])],
+      [ENDED_MEASURES]: twice(() => page([])),
+      [YEARS]: twice(() => years(2026)),
     });
-    await openSeason();
+    render(<RecordsPageClient />);
     fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
     expect(await screen.findByRole('link', { name: /프로필 r1/ })).toBeVisible();
   });
 
-  it('goes on reading a season the service did not answer for, and says no failure', async () => {
+  it('goes on reading ended records the service did not answer for, and says no failure', async () => {
     const calls = stubBff({
-      [OPEN_MEASURES]: [page([])],
-      [OPEN_REPORTS]: [page([])],
-      [SUMMARY]: [summary(1, 0)],
-      [endedReports('seasonId=s2')]: [offline, page([report('r1', 1)])],
-      [endedMeasures('seasonId=s2')]: [page([]), page([])],
+      [OPEN_MEASURES]: twice(() => page([])),
+      [OPEN_REPORTS]: twice(() => page([])),
+      [ENDED_REPORTS]: [offline, page([report('r1', 1)])],
+      [ENDED_MEASURES]: twice(() => page([])),
+      [YEARS]: twice(() => years(2026)),
     });
-    await openSeason();
-    const asked = () => calls.filter(({ call }) => call === endedReports('seasonId=s2')).length;
+    render(<RecordsPageClient />);
+    const asked = () => calls.filter(({ call }) => call === ENDED_REPORTS).length;
     await waitFor(() => expect(asked()).toBe(1));
     await act(async () => undefined);
     expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
@@ -185,23 +221,24 @@ describe('the record of reports and measures', () => {
     expect(asked()).toBe(2);
   });
 
-  it('answers a press for more while the season itself is not reached, and goes on by itself', async () => {
+  it('answers a press for more while the records are not reached, and goes on by itself', async () => {
     act(() => tellSession(signedIn() as Parameters<typeof tellSession>[0]));
     const reports = Array.from({ length: 20 }, (_, index) => report(`r${index}`, 1));
     const first = () => page(reports, 'c1');
+    const empty = () => Array.from({ length: 4 }, () => page([]));
     const calls = stubBff({
-      [OPEN_MEASURES]: [page([]), page([])],
-      [OPEN_REPORTS]: [page([]), page([])],
-      [SUMMARY]: [summary(25, 0), summary(25, 0)],
-      [endedReports('seasonId=s2')]: [first(), offline, offline, first()],
-      [endedMeasures('seasonId=s2')]: Array.from({ length: 4 }, () => page([])),
+      [OPEN_MEASURES]: empty(),
+      [OPEN_REPORTS]: empty(),
+      [ENDED_REPORTS]: [first(), offline, offline, first()],
+      [ENDED_MEASURES]: empty(),
+      [YEARS]: Array.from({ length: 4 }, () => years(2026)),
     });
-    const { unmount } = await openSeason();
+    const { unmount } = render(<RecordsPageClient />);
     await screen.findByRole('link', { name: /프로필 r19/ });
     unmount();
 
-    await openSeason();
-    const asked = () => calls.filter(({ call }) => call === endedReports('seasonId=s2')).length;
+    render(<RecordsPageClient />);
+    const asked = () => calls.filter(({ call }) => call === ENDED_REPORTS).length;
     await waitFor(() => expect(asked()).toBe(2));
     fireEvent.click(button('더 보기'));
     act(() => void window.dispatchEvent(new Event('online')));
@@ -215,23 +252,21 @@ describe('the record of reports and measures', () => {
   });
 
   it('says the whole page could not be read when one part failed', async () => {
-    stubBff({
-      [OPEN_MEASURES]: [page([])],
-      [OPEN_REPORTS]: [refused(503, 'X')],
-      [SUMMARY]: [summary(0, 0)],
-    });
+    stubBff(records({ [OPEN_REPORTS]: [refused(503, 'X')] }));
     render(<RecordsPageClient />);
     expect(await screen.findByRole('button', { name: '다시 불러오기' })).toBeVisible();
     expect(screen.queryByText('아직 기록이 없어요')).toBeNull();
   });
 
   it('sends a member whose session ended to the login that comes back here', async () => {
-    const gone = () => refused(401, 'AUTH_SESSION_INVALID');
+    const gone = () => [refused(401, 'AUTH_SESSION_INVALID')];
     stubBff({
-      [OPEN_MEASURES]: [gone()],
-      [OPEN_REPORTS]: [gone()],
-      [SUMMARY]: [gone()],
-      [SESSION]: Array.from({ length: 3 }, () => ok({ status: 'unauthenticated' })),
+      [OPEN_MEASURES]: gone(),
+      [OPEN_REPORTS]: gone(),
+      [ENDED_REPORTS]: gone(),
+      [ENDED_MEASURES]: gone(),
+      [YEARS]: gone(),
+      [SESSION]: Array.from({ length: 5 }, () => ok({ status: 'unauthenticated' })),
     });
     render(<RecordsPageClient />);
     await waitFor(() =>

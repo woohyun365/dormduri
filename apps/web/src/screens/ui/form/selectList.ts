@@ -1,6 +1,6 @@
 /**
  * The list beside a field shows five choices and half of the sixth, so a longer list shows that it goes on (Owner
- * 2026-12-14): the 1px edge and 4px inner space on top, five 44px choices with 2px after each, 22px of the sixth and
+ * 2026-12-14): the 1px edge and 6px inner space on top, five 44px choices with 2px after each, 20px of the sixth and
  * the 1px edge under it.
  */
 export const LIST_MAX_HEIGHT = 258;

@@ -35,12 +35,24 @@ const field = {
   // The words of what the page shows, as large as a title, with the arrow after them (the topics of the help center).
   title:
     'flex min-h-target-primary max-w-full items-center gap-1.5 rounded-control text-left text-title-2 font-extrabold focus-visible:focus-ring',
+  // The words of what the page shows at the end of a line of tabs (the year of the records).
+  words:
+    'flex min-h-target-primary items-center gap-1 rounded-control text-left text-body-sm font-semibold focus-visible:focus-ring',
 };
 const chevrons = {
   box: 'size-4 text-fg-muted',
   line: 'size-6 text-fg-muted',
   row: 'size-5.5 text-fg-subtle-large',
   title: 'size-5.5 text-fg-quiet',
+  words: 'size-4',
+};
+// The list under words alone ends where their line does, with a width of its own.
+const listSides = {
+  box: 'inset-x-0',
+  line: 'inset-x-0',
+  row: 'inset-x-0',
+  title: 'inset-x-0',
+  words: 'right-0 w-58 panes:-right-3',
 };
 const fieldEdges = {
   box: { ...fieldEdge, opened: 'border-stroke-focus' },
@@ -51,6 +63,7 @@ const fieldEdges = {
     invalid: lineEdge.invalid,
   },
   title: { normal: '', opened: '', invalid: '' },
+  words: { normal: '', opened: '', invalid: '' },
 };
 // An invalid line looks the same with the focus and has no text cursor, so for the keyboard its arrow says the place.
 const invalidArrow = 'group-focus-visible/select:text-fg-danger';
@@ -60,6 +73,7 @@ const unpickedWords = {
   line: 'font-medium text-fg-subtle-large',
   row: 'font-medium text-fg-subtle',
   title: 'font-medium text-fg-subtle-large',
+  words: 'font-medium text-fg-subtle',
 };
 
 type ListProps<Value extends string> = {
@@ -209,11 +223,18 @@ export function Select<Value extends string>({
           )}
           <ChevronDown
             aria-hidden="true"
+            strokeWidth={look === 'words' ? 2.2 : undefined}
             className={`${chevrons[look]} ${error && (look === 'line' || look === 'row') ? invalidArrow : ''} shrink-0 ${opened !== null ? 'rotate-180' : ''}`}
           />
         </button>
         {opened === 'list' ? (
-          <SelectList {...list} labelledBy={labelId} fieldRef={buttonRef} onDismiss={close} />
+          <SelectList
+            {...list}
+            labelledBy={labelId}
+            sides={listSides[look]}
+            fieldRef={buttonRef}
+            onDismiss={close}
+          />
         ) : null}
       </div>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
@@ -337,10 +358,16 @@ function Options<Value extends string>({
 // choices and half of the sixth, so a longer list shows that it goes on), so it does not cover a choice of another
 // field by its edge. The room is read when it opens and again while the page scrolls or the window changes.
 function SelectList<Value extends string>({
+  sides,
   fieldRef,
   onDismiss,
   ...list
-}: ListProps<Value> & { fieldRef: RefObject<HTMLButtonElement | null>; onDismiss: () => void }) {
+}: ListProps<Value> & {
+  /** Where its sides stand under the field. */
+  sides: string;
+  fieldRef: RefObject<HTMLButtonElement | null>;
+  onDismiss: () => void;
+}) {
   const listRef = useRef<HTMLUListElement>(null);
   const [place, setPlace] = useState<ListPlace | null>(null);
   useBackDismiss(onDismiss);
@@ -388,7 +415,7 @@ function SelectList<Value extends string>({
       row="min-h-target-primary rounded-control px-3"
       // A measured length: the room the window leaves on that side of the field.
       style={place ? { maxHeight: place.maxHeight } : undefined}
-      className={`absolute inset-x-0 z-20 gap-0.5 rounded-control border border-stroke-subtle bg-layer-floating on-floating p-1 ${place?.above ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+      className={`absolute ${sides} z-20 gap-0.5 rounded-sheet border border-stroke-subtle bg-layer-floating on-floating p-1.5 depth-popover ${place?.above ? 'bottom-full mb-1' : 'top-full mt-1'}`}
     />
   );
 }

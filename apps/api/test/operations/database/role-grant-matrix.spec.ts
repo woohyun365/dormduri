@@ -610,7 +610,7 @@ describe('DB role grant table', () => {
         .filter((row) => !ADMIN_TABLES.includes(row.table))
         .map(describeRow),
     ).toEqual([
-      'Season,backoffice_runtime,SELECT,id campusCode academicYear semester name matchingStartDate seasonEndDate',
+      'Season,backoffice_runtime,SELECT,id campusCode academicYear semester name preparationStartDate matchingStartDate seasonEndDate',
       'ReportCase,backoffice_runtime,SELECT,id reporterUserId targetType targetId targetUserId targetParticipantId targetThreadId targetMessageId targetMatchRequestId seasonId reason riskTier status detail targetSnapshot receivedAt reviewStartedAt closedAt resolution',
       'ReportCase,backoffice_runtime,UPDATE,status reviewStartedAt closedAt resolution updatedAt',
       'ReportCaseEvent,backoffice_runtime,INSERT,',

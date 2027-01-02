@@ -292,6 +292,7 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     { path: '/api/enforcements/sanction.1' },
     { method: 'POST', path: '/api/entry' },
     { path: '/api/records/summary' },
+    { path: '/api/records/years' },
     { path: '/api/blocks' },
     { method: 'DELETE', path: '/api/blocks/user-1' },
     { path: '/api/support/faq' },

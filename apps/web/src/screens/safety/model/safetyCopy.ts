@@ -8,6 +8,7 @@ import type {
 import { APPEAL_DUE_DAYS } from '@repo/shared/support';
 import { loadCopy } from '../../ui/model/loadCopy';
 import { reportReasonLabels } from '../../ui/model/reportNames';
+import type { RecordKind } from './recordFilter';
 import type { MeasureClosure } from './safetyRows';
 
 // The safety pages' words: the record of reports and measures (/account/records) and the block list
@@ -20,16 +21,23 @@ export const recordsCopy = {
   unchosen: '선택한 기록이 없어요',
   /** For a screen reader. */
   description: '조치에 동의하지 않으면 이의를 신청할 수 있습니다.',
-  activeMeasures: '진행 중인 조치',
-  openReports: '처리 중인 신고',
-  nothingOpen: '진행 중인 조치나 처리 중인 신고가 없어요',
-  ended: '지난 기록',
-  noSeason: '시즌 밖',
-  seasonCounts: (reports: number, measures: number) =>
-    [reports > 0 ? `신고 ${reports}` : null, measures > 0 ? `조치 ${measures}` : null]
-      .filter(Boolean)
-      .join(' · '),
-  seasonLoad: loadCopy('이 시즌 기록을'),
+  /** For a screen reader, over the tabs. */
+  kindsName: '기록 종류',
+  kinds: { all: '전체', reports: '신고', measures: '제재' } satisfies Record<RecordKind, string>,
+  /** In place of the rows of a tab without a record. */
+  noneOfKind: {
+    all: '기록이 없어요',
+    reports: '신고 기록이 없어요',
+    measures: '제재 기록이 없어요',
+  } satisfies Record<RecordKind, string>,
+  years: {
+    name: '기간',
+    close: '닫기',
+    every: '전체 기간',
+    one: (year: number) => `${year}년`,
+  },
+  open: '진행 중',
+  ended: '완료',
   more: '더 보기',
   loadingMore: '불러오는 중',
   moreFailed: {
@@ -48,6 +56,9 @@ export const recordsCopy = {
   from: (start: string) => `${start}부터`,
   period: (start: string, end: string) => `${start} ~ ${end}`,
 } as const;
+
+/** The season of a record (Owner 2027-01-01): a fact of its page, also of a record of no season. */
+export const seasonCopy = { name: '시즌', none: '비시즌' } as const;
 
 export const reportStageLabels: Record<ReportMemberStatus, string> = {
   RECEIVED: '접수됨',
@@ -151,7 +162,8 @@ export const measureReasonLabels: Record<EnforcementReasonCategory, string> = {
   ADMIN_ACTION: '운영 조치',
 };
 
-const scopeLabels: Record<EnforcementScope, string> = {
+/** What a measure limits. */
+export const measureScopeLabels: Record<EnforcementScope, string> = {
   NOTICE_ONLY: '안내만 하며 이용 제한은 없습니다',
   RECORD_ONLY: '기록만 남으며 이용 제한은 없습니다',
   SEASON_MATCHING: '룸메 찾기·매칭',
@@ -160,16 +172,6 @@ const scopeLabels: Record<EnforcementScope, string> = {
   MATCH_REQUEST_NOTE: '매칭 요청 메시지',
   NICKNAME: '닉네임',
 };
-
-const seasonScopes: ReadonlySet<EnforcementScope> = new Set([
-  'SEASON_MATCHING',
-  'SEASON_PROFILE_INTRO',
-  'MATCH_REQUEST_NOTE',
-]);
-
-/** What a measure limits, after the name of its season when it limits a season's part. */
-export const measureScope = (scope: EnforcementScope, season: string | null): string =>
-  season && seasonScopes.has(scope) ? `${season} ${scopeLabels[scope]}` : scopeLabels[scope];
 
 /** The ground of a measure, in nouns (Owner 2026-12-31). */
 export const measureBasisLabels: Record<EnforcementPolicyBasis, string> = {

@@ -88,6 +88,7 @@ export const OPENED_BFF_PATHS = Object.freeze([
   '/api/notices',
   '/api/notifications',
   '/api/records/summary',
+  '/api/records/years',
   '/api/reports',
   '/api/users/me',
   '/api/users/me/nickname/check',

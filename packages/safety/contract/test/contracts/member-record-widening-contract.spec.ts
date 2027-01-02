@@ -7,6 +7,7 @@ import {
   reportDetailResponseSchema,
   reportListResponseSchema,
   safetyRecordSummarySchema,
+  safetyRecordYearsSchema,
 } from '@repo/safety-contract';
 
 // The member report and enforcement notice contracts take the shapes the report states, the sanction ledger and the
@@ -176,6 +177,28 @@ describe('member report contract', () => {
       }).success,
     ).toBe(false);
     expect(safetyRecordSummarySchema.safeParse({ ...summary, cursor: 'next' }).success).toBe(false);
+  });
+
+  it('기록이 있는 해는 네 자리 수의 목록이고 다른 칸을 받지 않는다', () => {
+    expect(safetyRecordYearsSchema.parse({ years: [2027, 2026] })).toEqual({ years: [2027, 2026] });
+    expect(safetyRecordYearsSchema.parse({ years: [] })).toEqual({ years: [] });
+    for (const body of [{ years: ['2027'] }, { years: [27] }, { years: [2027], count: 1 }, {}]) {
+      expect(safetyRecordYearsSchema.safeParse(body).success, JSON.stringify(body)).toBe(false);
+    }
+  });
+
+  it('두 목록은 네 자리 해 하나로 거르고 진행 상태와 함께 받는다', () => {
+    for (const schema of [listReportsQuerySchema, listEnforcementNoticesQuerySchema]) {
+      expect(schema.parse({ year: '2026' })).toMatchObject({ year: 2026 });
+      expect(schema.parse({}).year).toBeUndefined();
+      for (const year of ['', '26', '2026.5', '작년', '20266', ['2026', '2027']]) {
+        expect(schema.safeParse({ year }).success, JSON.stringify(year)).toBe(false);
+      }
+    }
+    expect(listReportsQuerySchema.parse({ year: '2026', progress: 'OPEN' })).toMatchObject({
+      year: 2026,
+      progress: 'OPEN',
+    });
   });
 });
 
