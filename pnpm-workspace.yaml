@@ -72,7 +72,7 @@ overrides:
   # --only; nest build hands ignore to tinyglobby. The regression is the watch ignore
   # verdicts for both API sources under the old and new minimatch. Remove it when
   # @swc/cli declares minimatch 11.0.25 or newer.
-  '@swc/cli>minimatch': 11.0.28
+  '@swc/cli>minimatch': 11.0.31
   # Nx 24.2 and the Nest CLI 12.1, their latest releases, pin minimatch exactly (11.0.8 and
   # 11.0.10), inside the GHSA-p9q2-3w37-w9wr range that 11.0.25 fixes.
   # Both run only in development (Nx task graph and affected, nest build and start), never in
@@ -80,7 +80,7 @@ overrides:
   # builds under the old and new minimatch. Remove each line when that parent declares
   # minimatch 11.0.25 or newer.
   '@nestjs/cli>minimatch': 11.0.31
-  'nx>minimatch': 11.0.28
+  'nx>minimatch': 11.0.31
   # The Sentry bundler plugins name rollup and webpack as optional peers and never import
   # them. pnpm fills those peers with the copies that Vite and the Nest CLI bring, which put
   # webpack, Rollup, esbuild and SWC into the API production image through @sentry/node. The
