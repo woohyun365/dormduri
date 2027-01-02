@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// The frame of the five tabs (screens/ui/shell): where the tabs stand at each width, that their names are whole on the
+// The frame of the tabs (screens/ui/shell): where the tabs stand at each width, that their names are whole on the
 // smallest phone and with large text, and that nothing the keyboard goes to stands under the bar or the dock.
 const SHELL = 'ui-membershell';
-const NAMES = ['홈', '찾기', '대화', '이야기', '프로필'];
+const NAMES = ['홈', '찾기', '대화', '프로필'];
 
 async function open(page: Page, story: string, width: number, height: number) {
   await page.setViewportSize({ width, height });

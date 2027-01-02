@@ -5,7 +5,7 @@ import { DocumentBackground } from '../frame/DocumentBackground';
 import { ShellBar } from './ShellBar';
 import { ShellTabs, type ShellTabsProps } from './ShellTabs';
 
-// The frame of the pages of the five tabs: the bar on top, the page, and the tabs, which float over the foot of a phone or a
+// The frame of the pages of the tabs: the bar on top, the page, and the tabs, which float over the foot of a phone or a
 // tablet and stand in the bar of a wide window. On a phone only the first page of a tab has them (`inside` is any other), so
 // they never lie over what such a page has at its foot; in a wide window they stay. The dock takes its room at the end of
 // the page itself, and the page's ground is one token (layer-shell).

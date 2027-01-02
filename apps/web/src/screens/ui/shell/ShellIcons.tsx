@@ -62,15 +62,6 @@ export function TalksIcon(props: IconProps) {
   );
 }
 
-export function StoriesIcon(props: IconProps) {
-  return (
-    <LineIcon {...props}>
-      <path d="M12 6.5c-1.6-1.3-3.9-2-7-2A1.5 1.5 0 0 0 3.5 6v11A1.5 1.5 0 0 0 5 18.5c3.1 0 5.4.7 7 2 1.6-1.3 3.9-2 7-2a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 19 4.5c-3.1 0-5.4.7-7 2z" />
-      <path d="M12 6.5v14" />
-    </LineIcon>
-  );
-}
-
 export function BellIcon(props: IconProps) {
   return (
     <LineIcon {...props}>

@@ -11,7 +11,6 @@ const paths = {
   home: '/a' as Route,
   find: '/b' as Route,
   talks: '/c' as Route,
-  stories: '/d' as Route,
   profile: '/e' as Route,
 };
 
@@ -27,20 +26,14 @@ const bar = () => within(screen.getByRole('banner'));
 const dock = () => within(screen.getAllByRole('navigation', { name: shellCopy.tabsName }).at(-1)!);
 
 describe('MemberShell', () => {
-  it('has the five tabs in their order in the bar and in the dock, and marks the one of the page', () => {
+  it('has the tabs in their order in the bar and in the dock, and marks the one of the page', () => {
     openPage();
     for (const place of [
       within(bar().getByRole('navigation', { name: shellCopy.tabsName })),
       dock(),
     ]) {
       const links = place.getAllByRole('link');
-      expect(links.map((link) => link.textContent)).toEqual([
-        '홈',
-        '찾기',
-        '대화',
-        '이야기',
-        '프로필',
-      ]);
+      expect(links.map((link) => link.textContent)).toEqual(['홈', '찾기', '대화', '프로필']);
       expect(links.map((link) => link.getAttribute('href'))).toEqual(Object.values(paths));
       expect(place.getByRole('link', { current: 'page' })).toHaveAccessibleName('대화');
     }

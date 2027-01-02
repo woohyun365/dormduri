@@ -108,9 +108,9 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   않는 화면을 새로 만들 때만 그 목록에 이유와 함께 더합니다. 붙는 것과 초점이 막대에 가리지 않는 것은 `e2e/storybook/service-bar.storybook.ts`, 화면을 옮길 때와
   주소로 열 때의 자리는 `e2e/service-bar.spec.ts`가 봅니다.
 
-## 다섯 탭의 틀
+## 탭 화면의 틀
 
-로그인한 뒤의 새 화면(홈, 찾기, 대화, 이야기, 프로필)은 `@/screens/ui/shell`의 `MemberShell`에 섭니다([fe.ds.member-shell](../../../../docs/architecture/decisions/fe.md#fedsmember-shell)).
+로그인한 뒤의 새 화면(홈, 찾기, 대화, 프로필)은 `@/screens/ui/shell`의 `MemberShell`에 섭니다([fe.ds.member-shell](../../../../docs/architecture/decisions/fe.md#fedsmember-shell)).
 아직 어느 route도 쓰지 않습니다. 지금 있는 서비스 화면은 위의 회원 머리를 그대로 씁니다.
 
 - 자료: 틀은 값만 받습니다. 탭의 주소(`paths`), 회원이 고른 곰두리(`bear`), 안 읽은 알림 수, 확인할 대화 수는 그리는 쪽이 넘깁니다. 로고가 가는 곳도 같습니다.
@@ -120,7 +120,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 아래 자리: 떠 있는 탭은 화면의 마지막 부분이라 본문이 그 위에서 끝납니다. 화면은 탭 높이를 더하지 않습니다. iPhone의 아래 막대는 `tab-dock`이 비킵니다. 연결 안내는 탭 위에 섭니다.
 - 탭의 면: 유리처럼 뒤가 비치고, 화면 아래로 갈수록 내용이 바탕색으로 옅어집니다(Owner 2027-01-02). 옅어지는 자리까지 page의 끝에 비워 두므로 마지막 줄은 옅어지지 않습니다.
 - 초점: 막대와 탭이 가리고 옅게 하는 자리는 page의 `scroll-padding`(`utilities.css`의 `:root:has(.shell-bar)`)이 비웁니다. iPhone의 아래 막대도 더합니다.
-- 탭 이름: 글자를 키우면 가장 긴 이름이 320px 휴대전화의 다섯째 칸에 들어가는 만큼만 커집니다(`tab-name`).
+- 탭 이름: 글자를 키우면 가장 긴 이름이 320px 휴대전화의 한 칸(넷 가운데 하나)에 들어가는 만큼만 커집니다(`tab-name`).
 - 아이콘: `ShellIcons.tsx`의 선 그림입니다. 고른 홈만 채운 그림이고, 프로필은 회원의 곰두리입니다.
 - 바탕: page의 바탕은 `layer-shell` token 하나입니다.
 - 아직 없는 것: 막대 아래의 공지 띠, 막대 위의 개정 안내 띠, 넓은 창에서 종이 여는 최근 알림 창의 자리, 가로로 든 휴대전화의 옆 safe area. route를 열 때 더합니다.

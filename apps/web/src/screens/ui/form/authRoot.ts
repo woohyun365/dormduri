@@ -14,7 +14,7 @@ const colorScheme: Record<AuthPalette, string> = {
 
 /**
  * What a page stands on: the grey under cards and panels, white for a page whose parts have no boxes, or the ground of the
- * pages of the five tabs.
+ * pages of the tabs.
  */
 export type PageGround = 'basement' | 'plain' | 'shell';
 

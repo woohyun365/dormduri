@@ -9,7 +9,6 @@ const paths: ShellPaths = {
   home: '/#home' as Route,
   find: '/#find' as Route,
   talks: '/#talks' as Route,
-  stories: '/#stories' as Route,
   profile: '/#profile' as Route,
 };
 
@@ -34,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '로그인한 뒤의 다섯 탭 화면이 함께 쓰는 틀입니다(Owner 2027-01-01, 2027-01-02). 휴대전화와 태블릿에서는 떠 있는 탭이 화면 아래에, 1024px부터는 막대 가운데에 섭니다. 탭에서 연 안쪽 화면(`inside`)에는 휴대전화의 떠 있는 탭이 없습니다. 막대에는 로고, 고객센터, 알림만 있습니다.',
+          '로그인한 뒤의 탭 화면이 함께 쓰는 틀입니다(Owner 2027-01-01, 2027-01-02). 휴대전화와 태블릿에서는 떠 있는 탭이 화면 아래에, 1024px부터는 막대 가운데에 섭니다. 탭에서 연 안쪽 화면(`inside`)에는 휴대전화의 떠 있는 탭이 없습니다. 막대에는 로고, 고객센터, 알림만 있습니다.',
       },
     },
   },
@@ -65,7 +64,7 @@ export const Waiting: Story = {
 };
 export const Long: Story = {
   name: '긴 화면',
-  args: { current: 'stories', waitingTalks: 5, children: <Lines count={40} /> },
+  args: { current: 'find', waitingTalks: 5, children: <Lines count={40} /> },
 };
 export const LongDark: Story = {
   name: '긴 화면 · dark',

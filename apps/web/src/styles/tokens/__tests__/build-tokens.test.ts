@@ -571,7 +571,7 @@ describe('contrast pairs', () => {
     }
   });
 
-  // The ground of the pages of the five tabs may change apart from the other layers, and its words stay readable on it.
+  // The ground of the pages of the tabs may change apart from the other layers, and its words stay readable on it.
   it.each(palettes)(
     'keeps the words on the ground of the tabs readable in palette %s',
     (palette) => {

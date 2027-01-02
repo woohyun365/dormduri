@@ -21,7 +21,7 @@
     },
     "layer-shell": {
       "$value": "{primitive.color.ink.25}",
-      "$description": "The ground of the pages of the five tabs (screens/ui/shell), on which their boxes stand. A role of its own, so that their ground changes in one place."
+      "$description": "The ground of the pages of the tabs (screens/ui/shell), on which their boxes stand. A role of its own, so that their ground changes in one place."
     },
     "fg-neutral": {
       "$value": "{primitive.color.ink.950}"

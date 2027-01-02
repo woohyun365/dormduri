@@ -4,7 +4,7 @@ import { BearFace } from '../bear';
 import type { BearName } from '../model/bears';
 import { shellCopy, shellTabs, type ShellTab } from '../model/shellCopy';
 import { MOST, shownCount } from '../nav/BarIcon';
-import { FindIcon, HomeFilledIcon, HomeIcon, StoriesIcon, TalksIcon } from './ShellIcons';
+import { FindIcon, HomeFilledIcon, HomeIcon, TalksIcon } from './ShellIcons';
 
 /** Where each tab leads: the routes are the app's, so whoever draws the shell names them. */
 export type ShellPaths = Readonly<Record<ShellTab, Route>>;
@@ -19,7 +19,7 @@ export type ShellTabsProps = {
   waitingTalks?: number;
 };
 
-// The five tabs of the service (Owner 2027-01-01, 2027-01-02) on one floating surface. `dock` is that of a phone and a
+// The tabs of the service (Owner 2027-01-01, 2027-01-02) on one floating surface. `dock` is that of a phone and a
 // tablet: each name under its icon, at the foot of the screen. `top` is that of a wide window: each name beside its icon, in
 // the middle of the bar. Both are drawn and the width shows one (`tabs-on-top`), so the page needs no second draw.
 export function ShellTabs({
@@ -69,7 +69,7 @@ export function ShellTabs({
   );
 }
 
-const icons = { find: FindIcon, talks: TalksIcon, stories: StoriesIcon };
+const icons = { find: FindIcon, talks: TalksIcon };
 
 function TabIcon({ tab, here, bear }: { tab: ShellTab; here: boolean; bear: BearName }) {
   if (tab === 'profile') {
