@@ -3,15 +3,11 @@ import {
   enforcementNoticeListResponseSchema,
   reportDetailResponseSchema,
   reportListResponseSchema,
-  safetyRecordSummarySchema,
+  safetyRecordYearsSchema,
   type EnforcementNotice,
   type EnforcementNoticeDetail,
   type EnforcementNoticeDetailResponse,
-  type EnforcementNoticeListResponse,
   type ReportDetailResponse,
-  type ReportListItem,
-  type ReportListResponse,
-  type SafetyRecordSummary,
 } from '@repo/safety-contract';
 import {
   blockListResponseSchema,
@@ -20,7 +16,14 @@ import {
   type DeleteBlockResponse,
 } from '@repo/shared/social-safety/block';
 import { signedInRequest, type AccountResult } from '@/auth/api';
-import { leadingRestriction, OUTSIDE_SEASON, SEASON_PAGE } from '@/screens/safety';
+import {
+  leadingRestriction,
+  nextToRead,
+  RECORD_PAGE,
+  type RecordFilter,
+  type RecordPages,
+} from '@/screens/safety';
+import type { RecordsRead } from '../recordsRead';
 
 const REPORTS = '/api/reports';
 const MEASURES = '/api/enforcements';
@@ -60,25 +63,59 @@ async function readAll<T>(
   return { ok: true, data: items };
 }
 
-const readActiveMeasures = (signal?: AbortSignal) =>
+type Year = number | undefined;
+
+const readActiveMeasures = (signal?: AbortSignal, year?: Year) =>
   readAll((cursor) =>
-    readMeasures(queryOf({ status: 'ACTIVE', cursor, limit: LARGEST_PAGE }), signal),
+    readMeasures(queryOf({ status: 'ACTIVE', year, cursor, limit: LARGEST_PAGE }), signal),
   );
+const readOpenReports = (signal?: AbortSignal, year?: Year) =>
+  readAll((cursor) =>
+    readReports(queryOf({ progress: 'OPEN', year, cursor, limit: LARGEST_PAGE }), signal),
+  );
+const readEndedMeasures = (signal?: AbortSignal, year?: Year, cursor?: string) =>
+  readMeasures(queryOf({ status: 'ENDED', year, cursor, limit: RECORD_PAGE }), signal);
+const readEndedReports = (signal?: AbortSignal, year?: Year, cursor?: string) =>
+  readReports(queryOf({ progress: 'RESOLVED', year, cursor, limit: RECORD_PAGE }), signal);
+
+/** What a tab without this kind has of it, without asking. */
+const noRows = { ok: true as const, data: [] };
+const noPage = {
+  ok: true as const,
+  data: { items: [], pageInfo: { hasNextPage: false, nextCursor: null } },
+};
 
 const readMeasure = (id: string, signal?: AbortSignal) =>
   signedInRequest(`${MEASURES}/${encodeURIComponent(id)}`, enforcementNoticeDetailResponseSchema, {
     signal,
   });
 
-const seasonFilter = (season: string) =>
-  season === OUTSIDE_SEASON ? { seasonScope: OUTSIDE_SEASON } : { seasonId: season };
-
-/** The record page's first read: what is still going on, and how much each season holds. */
-export type OpenRecords = {
-  readonly measures: readonly EnforcementNotice[];
-  readonly reports: readonly ReportListItem[];
-  readonly summary: SafetyRecordSummary;
-};
+// Reads the two lists of ended records on until `count` of them can be shown in one order, or both are at their end. A list
+// the tab leaves out is at its end.
+async function readEndedTo(
+  from: RecordPages,
+  count: number,
+  year: Year,
+  signal?: AbortSignal,
+): Promise<AccountResult<RecordPages>> {
+  let pages = from;
+  for (;;) {
+    const list = nextToRead(pages, count);
+    if (list === null) return { ok: true, data: pages };
+    const cursor = pages[list].pageInfo.nextCursor ?? undefined;
+    if (list === 'reports') {
+      const answer = await readEndedReports(signal, year, cursor);
+      if (!answer.ok) return answer;
+      const { items, pageInfo } = answer.data;
+      pages = { ...pages, reports: { items: [...pages.reports.items, ...items], pageInfo } };
+    } else {
+      const answer = await readEndedMeasures(signal, year, cursor);
+      if (!answer.ok) return answer;
+      const { items, pageInfo } = answer.data;
+      pages = { ...pages, measures: { items: [...pages.measures.items, ...items], pageInfo } };
+    }
+  }
+}
 
 /** The restriction's page: its measure (none when the service has none in force) and every measure in force. */
 export type RestrictionRead = {
@@ -88,44 +125,49 @@ export type RestrictionRead = {
 
 // The safety pages' calls through the BFF: the member's reports, the measures on them and their blocks.
 export const safetyApi = {
-  openRecords: async (signal?: AbortSignal): Promise<AccountResult<OpenRecords>> => {
-    const [measures, reports, summary] = await Promise.all([
-      readActiveMeasures(signal),
-      readAll((cursor) =>
-        readReports(queryOf({ progress: 'OPEN', cursor, limit: LARGEST_PAGE }), signal),
-      ),
-      signedInRequest('/api/records/summary', safetyRecordSummarySchema, { signal }),
+  /** The records of one tab and year: what is still going on, and the newest `count` that have ended. */
+  records: async (
+    filter: RecordFilter,
+    count: number,
+    signal?: AbortSignal,
+  ): Promise<AccountResult<RecordsRead>> => {
+    const year = filter.year ?? undefined;
+    const ofReports = filter.kind !== 'measures';
+    const ofMeasures = filter.kind !== 'reports';
+    const [measures, reports, endedMeasures, endedReports, years] = await Promise.all([
+      ofMeasures ? readActiveMeasures(signal, year) : noRows,
+      ofReports ? readOpenReports(signal, year) : noRows,
+      ofMeasures ? readEndedMeasures(signal, year) : noPage,
+      ofReports ? readEndedReports(signal, year) : noPage,
+      signedInRequest('/api/records/years', safetyRecordYearsSchema, { signal }),
     ]);
     if (!measures.ok) return measures;
     if (!reports.ok) return reports;
-    if (!summary.ok) return summary;
+    if (!endedMeasures.ok) return endedMeasures;
+    if (!endedReports.ok) return endedReports;
+    if (!years.ok) return years;
+    const first: RecordPages = { reports: endedReports.data, measures: endedMeasures.data };
+    const ended = await readEndedTo(first, count, year, signal);
+    if (!ended.ok) return ended;
     return {
       ok: true,
-      data: { measures: measures.data, reports: reports.data, summary: summary.data },
+      data: {
+        filter,
+        years: years.data.years,
+        measures: measures.data,
+        reports: reports.data,
+        ended: ended.data,
+        shown: count,
+      },
     };
   },
 
-  /** The resolved reports of one season (or of none), newest first. */
-  endedReports: (
-    season: string,
-    cursor?: string,
-    signal?: AbortSignal,
-  ): Promise<AccountResult<ReportListResponse>> =>
-    readReports(
-      queryOf({ progress: 'RESOLVED', ...seasonFilter(season), cursor, limit: SEASON_PAGE }),
-      signal,
-    ),
-
-  /** The ended measures of one season (or of none), newest first. */
-  endedMeasures: (
-    season: string,
-    cursor?: string,
-    signal?: AbortSignal,
-  ): Promise<AccountResult<EnforcementNoticeListResponse>> =>
-    readMeasures(
-      queryOf({ status: 'ENDED', ...seasonFilter(season), cursor, limit: SEASON_PAGE }),
-      signal,
-    ),
+  /** The ended records read on from `from` until `count` of them can be shown. */
+  moreEnded: (
+    { year }: RecordFilter,
+    from: RecordPages,
+    count: number,
+  ): Promise<AccountResult<RecordPages>> => readEndedTo(from, count, year ?? undefined),
 
   report: (id: string, signal?: AbortSignal): Promise<AccountResult<ReportDetailResponse>> =>
     signedInRequest(`${REPORTS}/${encodeURIComponent(id)}`, reportDetailResponseSchema, {

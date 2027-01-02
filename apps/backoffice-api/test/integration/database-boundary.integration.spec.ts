@@ -36,7 +36,7 @@ describe('backoffice database boundary', () => {
     'SELECT 1 FROM "RetentionAccessLog" LIMIT 1',
     'SELECT 1 FROM "RetentionCase" LIMIT 1',
     'SELECT 1 FROM "UserPasswordCredential" LIMIT 1',
-    'SELECT 1 FROM "UserProfileBasics" LIMIT 1',
+    'SELECT "gender" FROM "UserProfileBasics" LIMIT 1',
     'SELECT 1 FROM "ReportCaseEvent" LIMIT 1',
   ];
   // PostgreSQL lets one granted column carry a SELECT that names no column, so the queue tables are refused by the
@@ -72,7 +72,8 @@ describe('backoffice database boundary', () => {
     'SELECT "id", "senderParticipantId", "body" FROM "ConversationMessage" LIMIT 1',
     'SELECT "participantId", "intro", "introHiddenAt" FROM "SeasonParticipantProfile" LIMIT 1',
     'SELECT "id", "participantId", "intro", "introHiddenAt", "retainedVaultObjectId", "redactedAt" FROM "SeasonParticipantProfileHistory" LIMIT 1',
-    'SELECT "id", "name", "seasonEndDate" FROM "Season" LIMIT 1',
+    'SELECT "id", "name", "preparationStartDate", "seasonEndDate" FROM "Season" LIMIT 1',
+    'SELECT "userId", "campus" FROM "UserProfileBasics" LIMIT 1',
     'SELECT "id", "note", "noteHiddenAt" FROM "MatchRequest" LIMIT 1',
   ];
   // The member lookup reads these columns (operator-access.md OA-R12); the retention user reaches none of the tables.
@@ -294,7 +295,6 @@ describe('backoffice database boundary', () => {
       'SELECT "mbti" FROM "SeasonParticipantProfileHistory" LIMIT 1',
       'UPDATE "SeasonParticipantProfileHistory" SET "source" = "source"',
       'DELETE FROM "SeasonParticipantProfileHistory"',
-      'SELECT "preparationStartDate" FROM "Season" LIMIT 1',
       'UPDATE "Season" SET "academicYear" = "academicYear"',
       'DELETE FROM "Season"',
     ]) {

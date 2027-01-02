@@ -74,8 +74,7 @@ const reading: Record<string, readonly Opened[]> = {
       blank: true,
     },
   ],
-  // Its seasons start folded, so it reads none of their lists.
-  'safety/RecordsPageClient.tsx': [{ page: <RecordsPageClient />, words: '이번 시즌' }],
+  'safety/RecordsPageClient.tsx': [{ page: <RecordsPageClient />, words: '프로필 r1' }],
   'safety/ReportDetailPageClient.tsx': [
     { page: <ReportDetailPageClient id="r1" />, words: '프로필 r1' },
   ],
@@ -142,16 +141,9 @@ const shows = (words: string) =>
 let bff: ReturnType<typeof memberBff>;
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 0)));
 
-/** Presses the line of the season now in the records, whose list starts folded. */
-const openSeason = () => fireEvent.click(screen.getByRole('button', { name: /이번 시즌/ }));
-
-/** Opens the page, and in the records the season now, waits for what it reads, and leaves it. */
-async function visit(page: ReactElement, words: string, season = false) {
+/** Opens the page, waits for what it reads, and leaves it. */
+async function visit(page: ReactElement, words: string) {
   const { unmount } = render(page);
-  if (season) {
-    await screen.findByRole('button', { name: /이번 시즌/ });
-    openSeason();
-  }
   await waitFor(() => expect(shows(words)).toBe(true));
   await waitFor(() => expect(blanks()).toEqual([]));
   await settle();
@@ -636,7 +628,9 @@ describe('a read again that fails', () => {
     expect(shows(words)).toBe(false);
   });
 
-  it('stays under the records of a season when more of them are asked for', async () => {
+  const endedRecords = () => within(screen.getByRole('list', { name: '완료' }));
+
+  it('stays under the ended records when more of them are asked for', async () => {
     const rows = Array.from({ length: 25 }, (_, index) => ({
       id: `e${index}`,
       targetType: 'PROFILE',
@@ -651,92 +645,82 @@ describe('a read again that fails', () => {
     }));
     const list = { items: rows, pageInfo: { hasNextPage: false, nextCursor: null } };
     bff.instead('GET /api/reports', () => ({ status: 200, body: list }));
-    await visit(<RecordsPageClient />, '끝난 신고 0', true);
+    await visit(<RecordsPageClient />, '끝난 신고 0');
     bff.instead('GET /api/reports', () => FAILED);
     render(<RecordsPageClient />);
-    openSeason();
-    const line = screen.getByRole('button', { name: /이번 시즌/ });
-    const season = within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
-    const failure = '이 시즌 기록을 불러오지 못했어요';
-    await waitFor(() => expect(season.getByText(failure)).toBeVisible());
-    const shown = season.getAllByRole('listitem').length;
-    fireEvent.click(season.getByRole('button', { name: '더 보기' }));
+    const failure = '기록을 불러오지 못했어요';
+    await waitFor(() => expect(screen.getByText(failure)).toBeVisible());
+    const shown = endedRecords().getAllByRole('listitem').length;
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     await settle();
     await settle();
-    expect(season.getByText(failure)).toBeVisible();
-    expect(season.getAllByRole('listitem')).toHaveLength(shown);
+    expect(screen.getByText(failure)).toBeVisible();
+    expect(endedRecords().getAllByRole('listitem')).toHaveLength(shown);
 
     bff.instead('GET /api/reports', () => ({ status: 200, body: list }));
-    fireEvent.click(season.getByRole('button', { name: '다시 불러오기' }));
-    await waitFor(() => expect(season.queryByText(failure)).toBeNull());
-    expect(season.queryByRole('alert')).toBeNull();
-    fireEvent.click(season.getByRole('button', { name: '더 보기' }));
-    await waitFor(() => expect(season.getAllByRole('listitem').length).toBeGreaterThan(shown));
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await waitFor(() => expect(screen.queryByText(failure)).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    await waitFor(() =>
+      expect(endedRecords().getAllByRole('listitem').length).toBeGreaterThan(shown),
+    );
   });
 
-  it('brings more records of a season also when asked as soon as the page is drawn', async () => {
+  it('brings more ended records also when asked as soon as the page is drawn', async () => {
     const [record] = (
       usual('GET /api/reports', new URLSearchParams({ progress: 'RESOLVED' })) as {
         items: object[];
       }
     ).items;
     const items = Array.from({ length: 25 }, (_, index) => ({ ...record, id: `e${index}` }));
-    bff.instead('GET /api/reports', () => ({ status: 200, body: list(items) }));
-    await visit(<RecordsPageClient />, '프로필 r1', true);
-    const season = () => {
-      const line = screen.getByRole('button', { name: /이번 시즌/ });
-      return within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
+    bff.instead('GET /api/reports', (query) => ({
+      status: 200,
+      body: list(query.get('progress') === 'OPEN' ? [] : items),
+    }));
+    await visit(<RecordsPageClient />, '프로필 r1');
+    let shown = 0;
+    const press = () => {
+      shown = endedRecords().getAllByRole('listitem').length;
+      fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     };
     render(
-      <AtOnce press={openSeason}>
+      <AtOnce press={press}>
         <RecordsPageClient />
       </AtOnce>,
     );
-    const shown = season().getAllByRole('listitem').length;
     expect(shown).toBeGreaterThan(0);
-    fireEvent.click(season().getByRole('button', { name: '더 보기' }));
-    await waitFor(() => expect(season().getAllByRole('listitem').length).toBeGreaterThan(shown));
-  });
-
-  it('stays under the records of a season when the login changes, with the way to read them', async () => {
-    await visit(<RecordsPageClient />, '프로필 r1', true);
-    bff.instead('GET /api/reports', () => FAILED);
-    render(<RecordsPageClient />);
-    openSeason();
-    const line = screen.getByRole('button', { name: /이번 시즌/ });
-    const season = within(document.getElementById(line.getAttribute('aria-controls') ?? '')!);
-    const failure = '이 시즌 기록을 불러오지 못했어요';
-    await waitFor(() => expect(season.getByText(failure)).toBeVisible());
-    act(() => dropMemory());
-    // The page's own values went too, and come back with its way to read again.
-    bff.usual('GET /api/reports');
-    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
-    await screen.findByRole('button', { name: /이번 시즌/ });
-    openSeason();
-    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
-    await waitFor(() => expect(shows('프로필 r1')).toBe(true));
-    await waitFor(() => expect(blanks()).toEqual([]));
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('keeps the way to read a season again when the login changes after only that season failed', async () => {
-    await visit(<RecordsPageClient />, '프로필 r1', true);
-    bff.instead('GET /api/reports', (query) =>
-      query.get('progress') === 'OPEN' ? { status: 200, body: list([]) } : FAILED,
+    await waitFor(() =>
+      expect(endedRecords().getAllByRole('listitem').length).toBeGreaterThan(shown),
     );
-    render(<RecordsPageClient />);
-    openSeason();
-    const failure = '이 시즌 기록을 불러오지 못했어요';
-    await waitFor(() => expect(screen.getByText(failure)).toBeVisible());
-    await settle();
-    act(() => dropMemory());
-    expect(shows('프로필 r1')).toBe(false);
-    expect(screen.getByText(failure)).toBeVisible();
-    bff.usual('GET /api/reports');
-    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
-    await waitFor(() => expect(shows('프로필 r1')).toBe(true));
-    expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it.each([
+    ['every read of the reports', () => FAILED],
+    [
+      'only the read of the ended ones',
+      (query: URLSearchParams) =>
+        query.get('progress') === 'OPEN' ? { status: 200, body: list([]) } : FAILED,
+    ],
+  ])(
+    'keeps the way to read the records again when the login changes after %s failed',
+    async (_what, reply) => {
+      await visit(<RecordsPageClient />, '프로필 r1');
+      bff.instead('GET /api/reports', reply);
+      render(<RecordsPageClient />);
+      const failure = '기록을 불러오지 못했어요';
+      await waitFor(() => expect(screen.getByText(failure)).toBeVisible());
+      await settle();
+      act(() => dropMemory());
+      expect(shows('프로필 r1')).toBe(false);
+      expect(screen.getByText(failure)).toBeVisible();
+      bff.usual('GET /api/reports');
+      fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+      await waitFor(() => expect(shows('프로필 r1')).toBe(true));
+      await waitFor(() => expect(blanks()).toEqual([]));
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
 
   it.each([
     ['the help center', <SupportHomePageClient key="h" mayBeSignedIn />, '질문 q1', 0],
@@ -940,32 +924,22 @@ describe('what the member changed or opened', () => {
       'GET /api/notices',
     ],
     ['the blocks', <BlocksPageClient key="b" />, '막은 회원', 'GET /api/blocks'],
-    [
-      'the records of a season',
-      <RecordsPageClient key="r" />,
-      '프로필 r1',
-      'GET /api/reports',
-      true,
-    ],
+    ['the records', <RecordsPageClient key="r" />, '프로필 r1', 'GET /api/reports'],
     ['the notifications', <NotificationsPageClient key="m" />, '문의 t1', 'GET /api/notifications'],
-  ])(
-    'keeps the focus where it is when %s got one more',
-    async (_what, page, words, call, season = false) => {
-      await visit(page, words, season);
-      const check = bff.hold(SESSION);
-      bff.grow(call);
-      render(page);
-      if (season) openSeason();
-      const rows = () => document.querySelectorAll('main li').length;
-      const before = rows();
-      const bell = document.querySelector<HTMLElement>('a[href="/notifications"]');
-      bell?.focus();
-      check();
-      await waitFor(() => expect(rows()).toBeGreaterThan(before));
-      await settle();
-      expect(bell).toHaveFocus();
-    },
-  );
+  ])('keeps the focus where it is when %s got one more', async (_what, page, words, call) => {
+    await visit(page, words);
+    const check = bff.hold(SESSION);
+    bff.grow(call);
+    render(page);
+    const rows = () => document.querySelectorAll('main li').length;
+    const before = rows();
+    const bell = document.querySelector<HTMLElement>('a[href="/notifications"]');
+    bell?.focus();
+    check();
+    await waitFor(() => expect(rows()).toBeGreaterThan(before));
+    await settle();
+    expect(bell).toHaveFocus();
+  });
 
   it('is there the next time: a notification that was read', async () => {
     const page = <NotificationsPageClient />;
@@ -984,38 +958,23 @@ describe('what the member changed or opened', () => {
     expect(screen.getByRole('link', { name: /문의 t1/ })).not.toHaveTextContent('안 읽음');
   });
 
-  it('is there and read again when its line opens: the records of an earlier season', async () => {
-    const season = (seasonId: string, seasonLabel: string) => ({
-      seasonId,
-      seasonLabel,
-      reportCount: 1,
-      enforcementCount: 1,
-    });
-    bff.instead('GET /api/records/summary', () => ({
-      status: 200,
-      body: {
-        seasons: [season('s2', '이번 시즌'), season('s1', '앞 시즌')],
-        outsideSeason: { reportCount: 0, enforcementCount: 0 },
-      },
-    }));
-    const line = () => screen.getByRole('button', { name: /앞 시즌/ });
-    const list = () => document.getElementById(line().getAttribute('aria-controls') ?? '');
-    const ended = () => bff.calls.filter((call) => call === 'GET /api/reports').length;
+  it('is there and read again: the records of another tab and year', async () => {
+    const page = <RecordsPageClient filter={{ kind: 'reports', year: 2026 }} />;
+    const ended = () => screen.getByRole('list', { name: '완료' });
+    await visit(<RecordsPageClient />, '프로필 r1');
+    const first = render(page);
+    // Its own list is read: the one of every record has the measure too.
+    await waitFor(() => expect(within(ended()).getAllByRole('link')).toHaveLength(1));
+    first.unmount();
 
-    const { unmount } = render(<RecordsPageClient />);
-    await waitFor(() => expect(line()).toBeVisible());
-    fireEvent.click(line());
-    await waitFor(() => expect(list()).toHaveTextContent('프로필 r1'));
-    unmount();
-
-    render(<RecordsPageClient />);
+    const before = bff.calls.length;
+    render(page);
+    expect(within(ended()).getAllByRole('link')).toHaveLength(1);
+    expect(ended()).toHaveTextContent('프로필 r1');
     await settle();
-    const before = ended();
-    fireEvent.click(line());
-    expect(list()).toHaveTextContent('프로필 r1');
-    await settle();
-    expect(ended()).toBe(before + 1);
-    expect(list()).toHaveTextContent('프로필 r1');
+    const reads = bff.calls.slice(before).filter((call) => call === 'GET /api/reports');
+    expect(reads).toHaveLength(2);
+    expect(ended()).toHaveTextContent('프로필 r1');
   });
 });
 
@@ -1108,7 +1067,6 @@ describe('a read outside usePageRead', () => {
     const without = drawing.filter(
       (file) => !readFileSync(path.join(src, file), 'utf8').includes("from '@/auth/pageMemory'"),
     );
-    expect(drawing).toContain('safety/hooks/useSeasonRecords.ts');
     expect(without.sort()).toEqual(Object.keys(keepsNothing).sort());
   });
 });

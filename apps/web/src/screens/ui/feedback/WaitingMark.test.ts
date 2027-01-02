@@ -10,8 +10,6 @@ const BOTH: Record<string, string> = {
   'notices/components/NoticeDetailScreen.tsx':
     'one notice: the empty state is a notice that is gone',
   'safety/components/RecordParts.tsx': 'one record: the empty state is a record that is gone',
-  'safety/components/RecordsScreen.tsx':
-    'the rows of a season are never none and their number is known; the list of seasons waits blank',
   'support/components/InquiryDetailScreen.tsx':
     'one inquiry: the empty state is an inquiry that is gone',
   'support/components/SupportHomeScreen.tsx':

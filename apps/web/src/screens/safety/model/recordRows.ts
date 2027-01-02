@@ -3,45 +3,15 @@ import type {
   EnforcementNoticeListResponse,
   ReportListItem,
   ReportListResponse,
-  SafetyRecordSummary,
 } from '@repo/safety-contract';
 import { toMeasureRow, toReportRow } from './safetyAnswers';
-import type { EndedRecord } from './safetyRows';
+import type { RecordEntry } from './safetyRows';
 
-/** The line of the records outside any season; the same word as the lists' `seasonScope` filter. */
-export const OUTSIDE_SEASON = 'OUTSIDE_SEASON';
+/** How many ended records the page shows at a time. */
+export const RECORD_PAGE = 20;
 
-/** How many records a season's line shows at a time. */
-export const SEASON_PAGE = 20;
-
-export type SeasonLine = {
-  /** A season's id, or OUTSIDE_SEASON. */
-  readonly key: string;
-  readonly label: string | null;
-  readonly reportCount: number;
-  readonly measureCount: number;
-};
-
-/** The lines of GET /api/records/summary that hold a record: the seasons as the service orders them, then the rest. */
-export function toSeasonLines({ seasons, outsideSeason }: SafetyRecordSummary): SeasonLine[] {
-  return [
-    ...seasons.map((season) => ({
-      key: season.seasonId,
-      label: season.seasonLabel,
-      reportCount: season.reportCount,
-      measureCount: season.enforcementCount,
-    })),
-    {
-      key: OUTSIDE_SEASON,
-      label: null,
-      reportCount: outsideSeason.reportCount,
-      measureCount: outsideSeason.enforcementCount,
-    },
-  ].filter(({ reportCount, measureCount }) => reportCount + measureCount > 0);
-}
-
-/** What was read of one season's two lists, each newest first. */
-export type SeasonPages = {
+/** What was read of the two lists of ended records, each newest first. */
+export type RecordPages = {
   readonly reports: Pick<ReportListResponse, 'items' | 'pageInfo'>;
   readonly measures: Pick<EnforcementNoticeListResponse, 'items' | 'pageInfo'>;
 };
@@ -57,7 +27,7 @@ function compare(a: Entry, b: Entry): number {
   return a.kind === 'report' ? -1 : 1;
 }
 
-function merge({ reports, measures }: SeasonPages) {
+function merge({ reports, measures }: RecordPages) {
   const reportEntries = reports.items.map((item): Entry => ({
     kind: 'report',
     at: Date.parse(item.receivedAt),
@@ -81,7 +51,7 @@ function merge({ reports, measures }: SeasonPages) {
 }
 
 /** The list to read on before `count` records can be shown; null when there are enough or none is left. */
-export function nextToRead(pages: SeasonPages, count: number): keyof SeasonPages | null {
+export function nextToRead(pages: RecordPages, count: number): keyof RecordPages | null {
   const { listed, edges } = merge(pages);
   if (listed.length >= count) return null;
   const [first] = edges.sort(compare);
@@ -89,12 +59,12 @@ export function nextToRead(pages: SeasonPages, count: number): keyof SeasonPages
   return first.kind === 'report' ? 'reports' : 'measures';
 }
 
-/** The first `count` ended records of a season, both kinds in one order. */
+/** The first `count` ended records, both kinds in one order. */
 export function toRecordRows(
-  pages: SeasonPages,
+  pages: RecordPages,
   count: number,
   now: Date,
-): { readonly rows: readonly EndedRecord[]; readonly hasMore: boolean } {
+): { readonly rows: readonly RecordEntry[]; readonly hasMore: boolean } {
   const { listed, edges } = merge(pages);
   return {
     rows: listed

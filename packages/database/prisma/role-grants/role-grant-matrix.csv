@@ -8,7 +8,7 @@ Dormitory,app_readonly,SELECT,-secret -content
 Season,app_runtime,SELECT INSERT UPDATE DELETE,
 Season,app_readonly,SELECT,-secret -content
 Season,retention_worker,SELECT,id seasonEndDate
-Season,backoffice_runtime,SELECT,id campusCode academicYear semester name matchingStartDate seasonEndDate
+Season,backoffice_runtime,SELECT,id campusCode academicYear semester name preparationStartDate matchingStartDate seasonEndDate
 SeasonDormitoryOperation,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonDormitoryOperation,app_readonly,SELECT,-secret -content
 UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -205,6 +205,7 @@ UserRecoveryEmail,retention_worker,SELECT DELETE,
 UserRecoveryEmail,app_readonly,SELECT,-secret -content
 UserProfileBasics,app_runtime,SELECT INSERT UPDATE DELETE,
 UserProfileBasics,retention_worker,SELECT DELETE,
+UserProfileBasics,backoffice_runtime,SELECT,userId campus
 UserProfileBasics,app_readonly,SELECT,-secret -content
 AccountChangeEvent,app_runtime,SELECT INSERT,
 AccountChangeEvent,retention_worker,SELECT INSERT,

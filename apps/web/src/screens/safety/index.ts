@@ -20,13 +20,12 @@ export {
   toReportDetail,
   toReportRow,
 } from './model/safetyAnswers';
-export type { MoreRead } from './model/safetyRows';
 export {
-  nextToRead,
-  OUTSIDE_SEASON,
-  SEASON_PAGE,
-  toRecordRows,
-  toSeasonLines,
-  type SeasonPages,
-} from './model/seasonRecords';
+  everyRecord,
+  recordAddress,
+  toRecordFilter,
+  type RecordFilter,
+} from './model/recordFilter';
+export type { MoreRead, SafetyRecords } from './model/safetyRows';
+export { nextToRead, RECORD_PAGE, toRecordRows, type RecordPages } from './model/recordRows';
 export { mapWithdrawalRefusal } from './model/withdrawalRefusal';

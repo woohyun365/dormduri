@@ -20,8 +20,9 @@ import {
   inquiryTone,
   supportStatusLabels,
 } from '@/screens/support';
-import { appealCopy } from '../model/safetyCopy';
+import { appealCopy, seasonCopy } from '../model/safetyCopy';
 import type { AppealLink } from '../model/safetyRows';
+import { useRecordAddress } from './RecordAddress';
 
 /** A part of a record's page: no box, with a line that parts it from the one before. */
 export function RecordPart({ children }: { children: ReactNode }) {
@@ -34,6 +35,13 @@ export function RecordPart({ children }: { children: ReactNode }) {
 
 /** One line of a record's facts; a muted line says what is not there. */
 export type Fact = { readonly label: string; readonly value: ReactNode; readonly muted?: boolean };
+
+/** The season of a record, also of one that has none. */
+export const seasonFact = (season: string | null): Fact => ({
+  label: seasonCopy.name,
+  value: season ?? seasonCopy.none,
+  muted: season === null,
+});
 
 const line =
   'flex gap-5 py-3 text-body max-md:flex-col max-md:gap-0.5 large-text:flex-col large-text:gap-0.5';
@@ -175,13 +183,14 @@ export function RecordMissing({
 }: {
   copy: { readonly title: string; readonly detail: string; readonly action: string };
 }) {
+  const address = useRecordAddress();
   return (
     <EmptyState
       picture="document"
       title={copy.title}
       description={copy.detail}
       action={
-        <UpLink href={serviceRoute(servicePaths.records)} className={secondaryButton}>
+        <UpLink href={address(servicePaths.records)} className={secondaryButton}>
           {copy.action}
         </UpLink>
       }

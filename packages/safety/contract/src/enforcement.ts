@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { memberAppealDecisionSchema, memberAppealTicketSchema } from './appeal.js';
 import { isoDateTimeStringSchema } from './date.js';
 import { recordSeasonScopeSchema, refuseSeasonIdWithSeasonScope } from './season.js';
+import { recordYearFilterSchema } from './year.js';
 
 // The five sanction kinds map to the value of the same name. A content measure maps to NICKNAME_REPLACED when it replaced
 // the nickname and to CONTENT_HIDDEN when it hid a text.
@@ -78,6 +79,7 @@ export const listEnforcementNoticesQuerySchema = z
     status: enforcementNoticeStatusSchema.optional(),
     seasonId: z.string().trim().min(1).max(128).optional(),
     seasonScope: recordSeasonScopeSchema.optional(),
+    year: recordYearFilterSchema.optional(),
   })
   .superRefine(refuseSeasonIdWithSeasonScope);
 

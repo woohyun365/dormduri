@@ -167,8 +167,8 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   보안 기록·변경 이력의 열, 닉네임 재검사가 쓰는 `UserDisplayIdentity.updatedAt`, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열, 끝낼
   session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열, 학업 변경 기회를 열 수 있는지 보는
   `UserAcademicIdentityChangeAllowance`의 남은 기회 수와 `SeasonParticipant`·`SeasonParticipantProfileHistory`·`Season`의
-  id·원천·학년도 열, 닉네임을 임시 닉네임으로 바꾸고 되돌릴 때 보는 시즌 프로필과 그 이력의 닉네임 사본 정규화 열과 `SeasonMatchHistoryEntry`의
-  id·상대 참여 id·상대 닉네임 열, 다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`의 두 계정 id·보관 끝 열, 회원을 가리키지 않는 회원 의견 기간과 건수와 글, 제품 분석 합계와 그 화면이 쓰는 `Season`의 캠퍼스·학기·매칭 시작 날짜 열이다(회원마다 있는 가입 경로와 이을 기록의 이메일 hash, 요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열과 이의 결정 열(결과·결정 시각·감사 사건 id) UPDATE, 메일로 온 이의를 옮겨 적는 `SupportTicket` INSERT(결정 열과 FAQ 출발 열은 뺌), 메시지와 회원
+  id·원천·학년도 열, 신고 없이 내린 조치와 닉네임 바꾸기에 적을 시즌을 고르는 `Season`의 준비 시작일 열과 `UserProfileBasics`의 회원 번호·캠퍼스 열, 닉네임을 임시 닉네임으로 바꾸고 되돌릴 때 보는 시즌 프로필과 그 이력의 닉네임 사본 정규화 열과 `SeasonMatchHistoryEntry`의
+  id·상대 참여 id·상대 닉네임 열, 다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`의 두 계정 id·보관 끝 열, 회원을 가리키지 않는 회원 의견 기간과 건수와 글, 제품 분석 합계와 그 화면이 쓰는 `Season`의 캠퍼스·학기·매칭 시작 날짜 열이다(회원마다 있는 가입 경로와 이을 기록의 이메일 hash, 요청 IP·browser hash, session token hash, 단과대·출생 연도, 성별, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열과 이의 결정 열(결과·결정 시각·감사 사건 id) UPDATE, 메일로 온 이의를 옮겨 적는 `SupportTicket` INSERT(결정 열과 FAQ 출발 열은 뺌), 메시지와 회원
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
   `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT, 학업 변경 기회를 여는 `UserAcademicIdentityChangeAllowance` INSERT와 남은 기회·초기화 까닭(`resetReason`)·수정 시각(`updatedAt`) 열 UPDATE, 신고 처리가 쓰는 신고 상태 열 UPDATE와 `ReportCaseEvent` INSERT, 제재·참여 숨김·임시조치
   장부의 INSERT(숨김 해제, 임시조치 끝과 복원, 제재 철회는 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 닉네임을 바꾸고 되돌리는 `UserDisplayIdentity`의 닉네임 세 열·수정 시각과 시즌 프로필·그 이력·`SeasonMatchHistoryEntry`의 닉네임 사본 열 UPDATE와 `UserDisplayIdentityNicknameChangeEvent` INSERT, 탈퇴한 피신고인의 보존 요청과 이용이 제한된 회원의 탈퇴 요청(`SafetyRetentionRequest`)
@@ -217,7 +217,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   2026-11-10 readiness는 실패하거나 되돌린 migration 행이 하나라도 있으면 준비되지 않았다고 답함. 바꾼 이유: 되돌림 표시가 있는 행은 다시 적용한
   뒤에도 남아, 문서대로 정리해도 준비 상태가 돌아오지 않음. 출처 #1590, Owner 확인 2026-12-27.
   2026-12-27 `backoffice_runtime`은 `Season`에서 id·학년도·이름·끝 날짜만 읽음. 바꾼 이유: 백오피스가 제품 분석 합계를 시즌과 견주고 홍보 링크를 만듦(재검토
-  조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"). 회원마다 있는 가입 경로는 읽지 않음. 출처 #1639, Owner 확인 2026-12-31
+  조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"). 회원마다 있는 가입 경로는 읽지 않음. 출처 #1639, Owner 확인 2026-12-31.
+  2026-12-31 `backoffice_runtime`은 `Season`의 준비 시작일과 `UserProfileBasics`를 읽지 않음. 바꾼 이유: 신고 없이 내린 조치와 닉네임 교체에 그 회원의
+  진행 중인 시즌을 적음(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"). 성별은 읽지 않음. 출처 #1692, Owner 확인 2027-01-02
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).

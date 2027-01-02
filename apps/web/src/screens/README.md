@@ -173,7 +173,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   `BlankPlainRow`입니다. 막대가 올 글과 같은 줄·간격에 서야 내용이 와도 화면이 밀리지 않습니다.
 - 비어 있을 수 있는 목록: 답이 없으면 `EmptyState`를 보이는 목록(알림함, 내 문의, 공지, 신고·조치 기록, 차단 목록)은 막대도 상자도 그리지 않고 `WaitingMark`를
   둡니다. 0.5초까지는 비어 있고, 넘기면 빈 안내의 그림 자리에 원이 돕니다. 답이 와야 있을지 아는 것(알림함의 탭)도 목록과 함께 놓습니다. 늘 내용이 있는 목록(자주
-  묻는 질문)과 줄 수를 아는 목록(시즌 안의 기록), 기록 하나를 여는 화면은 막대입니다. `ui/feedback/WaitingMark.test.ts`가 `EmptyState`와 막대를 함께 쓰는 파일을
+  묻는 질문)과 줄 수를 아는 목록, 기록 하나를 여는 화면은 막대입니다. `ui/feedback/WaitingMark.test.ts`가 `EmptyState`와 막대를 함께 쓰는 파일을
   막고, 둘 다 맞는 화면은 까닭과 함께 그 목록에 적습니다.
 - 줄 수: 알면(기록 수) 그만큼, 모르면 흔한 만큼 둡니다. 길이를 읽기만 아는 상자(회원이 쓴 글, 끝난 신고의 결과) 아래의 칸 이름은 내용이 올 때
   밀릴 수 있습니다. `e2e/storybook/loading-layout.storybook.ts`가 읽기 전후의 같은 글이 같은 높이에 있는지 보고, 밀릴 수 있는 화면은
@@ -299,7 +299,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 [fe.ds.list-beside-detail](../../../../docs/architecture/decisions/fe.md#fedslist-beside-detail)).
 
 - 틀은 `@/screens/ui/nav`의 `ListDetailPage`입니다(머리와 메뉴 없이 두 칸만 쓰는 것은 `ui/frame/PanesPage.tsx`). 목록 route의 `layout`이 이 틀과 목록을 그리고, `page`는 고른 것이나 '고른 것이
-  없음'(`NothingOpen`)만 그립니다. 그래서 줄을 옮겨도 목록을 다시 읽지 않고 스크롤과 펼친 줄이 남습니다.
+  없음'(`NothingOpen`)만 그립니다. 그래서 줄을 옮겨도 목록을 다시 읽지 않고 스크롤과 더 본 줄이 남습니다.
 - `open`은 주소가 연 것입니다. `talk`(대화)는 모든 폭에서 틀을 고정하고, `record`(기록)는 좁은 화면에서 화면째 움직입니다. `alone`은 목록을 읽는 중이거나 비었거나 읽지 못해 고를 것이 없을 때입니다.
 - 상세는 `PaneTitle`로 제목을 두고 `TalkFrame`(대화)이나 `RecordPane`(기록)에 담습니다. 큰 화면 제목은 목록의 이름이고, 그때도 `h1`은 연 것의 제목입니다.
 - 목록의 줄은 `SideRow`, 묶음은 `SideSection`입니다. 고른 줄은 회색 면과 `aria-current`로 알립니다. 상세 옆에서 읽지 못하면 `SideListStatus`가 회색 한 줄로 알리고 본문은 그대로입니다.

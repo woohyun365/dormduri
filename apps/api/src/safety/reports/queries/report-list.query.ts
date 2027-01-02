@@ -25,6 +25,7 @@ export class ReportListQuery {
       progress: query.progress,
       seasonId: query.seasonId,
       seasonScope: query.seasonScope,
+      year: query.year,
     });
     const targetNames = await this.targetNameQuery.findByReport(records);
     return this.presenter.toListResponse({ records, targetNames, limit: query.limit });

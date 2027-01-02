@@ -4,6 +4,7 @@ import {
   reportDetailResponseSchema,
   reportListResponseSchema,
   safetyRecordSummarySchema,
+  safetyRecordYearsSchema,
   type ReportListItem,
 } from '@repo/safety-contract';
 import request from 'supertest';
@@ -402,6 +403,53 @@ describe('member safety records integration', () => {
       seasons: [],
       outsideSeason: { reportCount: 0, enforcementCount: 0 },
     });
+  });
+
+  it('목록은 한국 시간으로 그해에 접수한 신고만 주고 진행 상태와 함께 거른 채로 다음 쪽을 잇는다', async () => {
+    const newYear = new Date('2026-12-31T15:00:00.000Z');
+    const ended = { status: 'RESOLVED', closedAt: newYear, resolution: 'NO_ACTION' } as const;
+    await seedReport('last-year-ended', at(1), ended);
+    await seedReport('last-year', new Date(newYear.getTime() - 1));
+    await seedReport('this-year', newYear);
+
+    expect((await listIds('year=2027')).ids).toEqual(['this-year']);
+    expect((await listIds('year=2026&progress=RESOLVED')).ids).toEqual(['last-year-ended']);
+    expect((await listIds('year=2025')).ids).toEqual([]);
+    const first = await listIds('year=2026&limit=1');
+    expect(first.ids).toEqual(['last-year']);
+    expect(
+      await listIds(`year=2026&limit=1&cursor=${encodeURIComponent(first.next ?? '')}`),
+    ).toEqual({ ids: ['last-year-ended'], next: null });
+    expect((await get('/api/reports?year=26')).status).toBe(400);
+  });
+
+  it('기록이 있는 해는 본인의 신고와 조치를 합쳐 최신부터 한 번씩이다', async () => {
+    const years = async () =>
+      safetyRecordYearsSchema.parse((await get('/api/records/years')).body).years;
+    expect(await years()).toEqual([]);
+
+    await seedReport('last-moment-of-2025', new Date('2025-12-31T14:59:59.999Z'));
+    await seedReport('first-of-2027', new Date('2026-12-31T15:00:00.000Z'));
+    await seedReport('other-1', new Date('2023-06-01T00:00:00.000Z'), {
+      reporterUserId: 'other-user',
+    });
+    const sanction = (targetUserId: string, startsAt: Date) => ({
+      targetUserId,
+      kind: 'WARNING' as const,
+      severity: 'MINOR' as const,
+      reason: 'OTHER' as const,
+      startsAt,
+      operatorAuditEventId: 'audit-1',
+    });
+    await adminPrisma.sanction.createMany({
+      data: [
+        sanction('viewer-user', at(1)),
+        sanction('viewer-user', new Date('2025-03-01T00:00:00.000Z')),
+        sanction('other-user', new Date('2022-06-01T00:00:00.000Z')),
+      ],
+    });
+
+    expect(await years()).toEqual([2027, 2026, 2025]);
   });
 
   it('DB는 단계와 시각·결과가 맞지 않는 신고를 거부한다', async () => {

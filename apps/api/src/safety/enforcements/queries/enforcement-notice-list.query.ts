@@ -32,6 +32,7 @@ export class EnforcementNoticeListQuery {
       status: query.status,
       seasonId: query.seasonId,
       seasonScope: query.seasonScope,
+      year: query.year,
     });
     const seasons = await this.seasonQuery.findByIds([
       ...new Set(records.flatMap(({ seasonId }) => (seasonId === null ? [] : [seasonId]))),

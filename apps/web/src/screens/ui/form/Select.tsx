@@ -35,12 +35,25 @@ const field = {
   // The words of what the page shows, as large as a title, with the arrow after them (the topics of the help center).
   title:
     'flex min-h-target-primary max-w-full items-center gap-1.5 rounded-control text-left text-title-2 font-extrabold focus-visible:focus-ring',
+  // The words of what the page shows at the end of a line of tabs (the year of the records). The room at their sides keeps
+  // the focus ring off them and moves nothing.
+  words:
+    '-mx-2 flex min-h-target-primary items-center gap-1 rounded-control px-2 text-left text-body-sm font-semibold focus-visible:focus-ring',
 };
 const chevrons = {
   box: 'size-4 text-fg-muted',
   line: 'size-6 text-fg-muted',
   row: 'size-5.5 text-fg-subtle-large',
   title: 'size-5.5 text-fg-quiet',
+  words: 'size-4',
+};
+// The list under words alone ends where their line does, with a width of its own.
+const listSides = {
+  box: 'inset-x-0',
+  line: 'inset-x-0',
+  row: 'inset-x-0',
+  title: 'inset-x-0',
+  words: 'right-0 w-58 panes:-right-3',
 };
 const fieldEdges = {
   box: { ...fieldEdge, opened: 'border-stroke-focus' },
@@ -51,6 +64,7 @@ const fieldEdges = {
     invalid: lineEdge.invalid,
   },
   title: { normal: '', opened: '', invalid: '' },
+  words: { normal: '', opened: '', invalid: '' },
 };
 // An invalid line looks the same with the focus and has no text cursor, so for the keyboard its arrow says the place.
 const invalidArrow = 'group-focus-visible/select:text-fg-danger';
@@ -60,6 +74,7 @@ const unpickedWords = {
   line: 'font-medium text-fg-subtle-large',
   row: 'font-medium text-fg-subtle',
   title: 'font-medium text-fg-subtle-large',
+  words: 'font-medium text-fg-subtle',
 };
 
 type ListProps<Value extends string> = {
@@ -209,11 +224,18 @@ export function Select<Value extends string>({
           )}
           <ChevronDown
             aria-hidden="true"
+            strokeWidth={look === 'words' ? 2.2 : undefined}
             className={`${chevrons[look]} ${error && (look === 'line' || look === 'row') ? invalidArrow : ''} shrink-0 ${opened !== null ? 'rotate-180' : ''}`}
           />
         </button>
         {opened === 'list' ? (
-          <SelectList {...list} labelledBy={labelId} fieldRef={buttonRef} onDismiss={close} />
+          <SelectList
+            {...list}
+            labelledBy={labelId}
+            sides={listSides[look]}
+            fieldRef={buttonRef}
+            onDismiss={close}
+          />
         ) : null}
       </div>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
@@ -242,6 +264,19 @@ export function Select<Value extends string>({
 
 function optionId(listId: string, at: number): string {
   return `${listId}-${at}`;
+}
+
+/** What of the window shows a list beside the field: under the page's bar, and inside every part that cuts off what leaves it. */
+function seenIn(field: HTMLElement | null): { top: number; bottom: number } {
+  let top = barRoom();
+  let bottom = window.innerHeight;
+  for (let part = field?.parentElement; part && part !== document.body; part = part.parentElement) {
+    if (!/auto|scroll|hidden|clip/u.test(getComputedStyle(part).overflowY)) continue;
+    const box = part.getBoundingClientRect();
+    top = Math.max(top, box.top);
+    bottom = Math.min(bottom, box.bottom);
+  }
+  return { top, bottom };
 }
 
 // The choices, a row each without a box: the one the keyboard is on has the focus's line within its row, the picked one the
@@ -335,12 +370,19 @@ function Options<Value extends string>({
 // The list beside the field from md: under it, or above it when there is less room under it than the list needs and
 // more above. It is never taller than the room on its side (a phone on its side) nor than LIST_MAX_HEIGHT (five
 // choices and half of the sixth, so a longer list shows that it goes on), so it does not cover a choice of another
-// field by its edge. The room is read when it opens and again while the page scrolls or the window changes.
+// field by its edge. The room is read when it opens and again while the page scrolls or the window changes. Inside a part
+// of the page that scrolls (a list beside what it opens) it is the room in that part, which would cut the list off.
 function SelectList<Value extends string>({
+  sides,
   fieldRef,
   onDismiss,
   ...list
-}: ListProps<Value> & { fieldRef: RefObject<HTMLButtonElement | null>; onDismiss: () => void }) {
+}: ListProps<Value> & {
+  /** Where its sides stand under the field. */
+  sides: string;
+  fieldRef: RefObject<HTMLButtonElement | null>;
+  onDismiss: () => void;
+}) {
   const listRef = useRef<HTMLUListElement>(null);
   const [place, setPlace] = useState<ListPlace | null>(null);
   useBackDismiss(onDismiss);
@@ -351,22 +393,24 @@ function SelectList<Value extends string>({
       const element = listRef.current;
       if (!box || !element) return;
       const edges = element.offsetHeight - element.clientHeight;
+      const seen = seenIn(fieldRef.current);
       const next = placeList({
         fieldTop: box.top,
         fieldBottom: box.bottom,
-        viewportHeight: window.innerHeight,
+        viewportHeight: seen.bottom,
         contentHeight: element.scrollHeight + edges,
-        coveredTop: barRoom(),
+        coveredTop: seen.top,
       });
       setPlace((current) =>
         current?.above === next.above && current.maxHeight === next.maxHeight ? current : next,
       );
     };
     measure();
-    window.addEventListener('scroll', measure, { passive: true });
+    // Also the scroll of a part of the page, which does not come up to the window.
+    window.addEventListener('scroll', measure, { passive: true, capture: true });
     window.addEventListener('resize', measure);
     return () => {
-      window.removeEventListener('scroll', measure);
+      window.removeEventListener('scroll', measure, { capture: true });
       window.removeEventListener('resize', measure);
     };
   }, [fieldRef]);
@@ -388,7 +432,7 @@ function SelectList<Value extends string>({
       row="min-h-target-primary rounded-control px-3"
       // A measured length: the room the window leaves on that side of the field.
       style={place ? { maxHeight: place.maxHeight } : undefined}
-      className={`absolute inset-x-0 z-20 gap-0.5 rounded-control border border-stroke-subtle bg-layer-floating on-floating p-1 ${place?.above ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+      className={`absolute ${sides} z-20 gap-0.5 rounded-sheet border border-stroke-subtle bg-layer-floating on-floating p-1.5 depth-popover ${place?.above ? 'bottom-full mb-1' : 'top-full mt-1'}`}
     />
   );
 }

@@ -74,7 +74,6 @@ describe('the quiet retry', () => {
       'auth/flows/reconsent/ReconsentPageClient.tsx',
       'hooks/usePageRead.ts',
       'legal/api/legal-documents-bundle.api.ts',
-      'safety/hooks/useSeasonRecords.ts',
     ]);
   });
 
@@ -98,11 +97,6 @@ describe('the quiet retry', () => {
       'realtime/realtimeConnection.ts: realtimeApi.takeTicket': unseen,
       'safety/hooks/useAppealedRecord.ts: safetyApi.measure': handed,
       'safety/hooks/useAppealedRecord.ts: safetyApi.report': handed,
-      // The season's first records go through readUntilReached; the next ones are pressed for.
-      'safety/hooks/useSeasonRecords.ts: safetyApi.endedMeasures': pressed,
-      'safety/hooks/useSeasonRecords.ts: safetyApi.endedMeasures (2)': pressed,
-      'safety/hooks/useSeasonRecords.ts: safetyApi.endedReports': pressed,
-      'safety/hooks/useSeasonRecords.ts: safetyApi.endedReports (2)': pressed,
       'settings/CorrectionPageClient.tsx: currentUserApi.read': pressed,
       'settings/NicknamePageClient.tsx: currentUserApi.read': pressed,
       'settings/RecoveryEmailPageClient.tsx: accountApi.readRecoveryEmail': pressed,

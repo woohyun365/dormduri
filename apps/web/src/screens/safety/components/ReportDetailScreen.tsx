@@ -9,16 +9,24 @@ import {
   reportTargetLabels,
 } from '@/screens/ui/model/reportNames';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { crumbs, serviceRoute } from '@/screens/ui/nav';
+import { crumbs } from '@/screens/ui/nav';
 import { reportPageTitle } from '../model/recordNames';
-import { appealCopy, recordsCopy, reportDetailCopy, reportStageLabels } from '../model/safetyCopy';
+import {
+  appealCopy,
+  recordsCopy,
+  reportDetailCopy,
+  reportStageLabels,
+  seasonCopy,
+} from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
+import { useRecordAddress } from './RecordAddress';
 import {
   AppealPart,
   Facts,
   FactsSkeleton,
   RecordMissing,
   RecordPart,
+  seasonFact,
   toSentAppeal,
 } from './RecordParts';
 
@@ -40,11 +48,12 @@ export function ReportDetailScreen({
   const copy = reportDetailCopy;
   const detail = report.status === 'ready' ? report.value : null;
   const first = useFirstReading(report.status === 'loading');
+  const address = useRecordAddress();
   return (
     <RecordPane name={copy.name}>
       <PaneTitle
         look="page"
-        trail={[crumbs.support, { href: serviceRoute(servicePaths.records), label: copy.back }]}
+        trail={[crumbs.support, { href: address(servicePaths.records), label: copy.back }]}
         title={
           detail
             ? reportPageTitle(detail)
@@ -103,7 +112,7 @@ function PartsReading() {
         <Skeleton className="text-title-3">
           <WordsBar of={copy.sent} />
         </Skeleton>
-        <FactsSkeleton labels={[copy.target, copy.reason, copy.detail]} />
+        <FactsSkeleton labels={[copy.target, copy.reason, seasonCopy.name, copy.detail]} />
       </RecordPart>
     </div>
   );
@@ -135,6 +144,7 @@ function Parts({ report }: { report: ReportDetail }) {
               value: `${reportTargetLabels[report.targetType]} · ${reportedMember(report)}`,
             },
             { label: copy.reason, value: reportReasonLabels[report.reason] },
+            seasonFact(report.season),
             {
               label: copy.detail,
               value: report.detail ?? copy.noDetail,

@@ -136,6 +136,7 @@ const answers: Record<string, (query: URLSearchParams) => unknown> = {
     seasons: [{ seasonId: 's2', seasonLabel: '이번 시즌', reportCount: 1, enforcementCount: 1 }],
     outsideSeason: { reportCount: 0, enforcementCount: 0 },
   }),
+  'GET /api/records/years': () => ({ years: [2026] }),
   'GET /api/reports': (query) => list(query.get('progress') === 'RESOLVED' ? [report] : []),
   'GET /api/enforcements': (query) => list(query.get('status') === 'ENDED' ? [measure] : []),
   'GET /api/reports/r1': () => ({

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { memberAppealTicketSchema } from './appeal.js';
 import { isoDateTimeStringSchema } from './date.js';
 import { recordSeasonScopeSchema, refuseSeasonIdWithSeasonScope } from './season.js';
+import { recordYearFilterSchema } from './year.js';
 
 export const REPORT_DETAIL_MAX_LENGTH = 2_000;
 
@@ -83,6 +84,7 @@ export const listReportsQuerySchema = z
     progress: reportProgressFilterSchema.optional(),
     seasonId: seasonIdSchema.optional(),
     seasonScope: recordSeasonScopeSchema.optional(),
+    year: recordYearFilterSchema.optional(),
   })
   .superRefine(refuseSeasonIdWithSeasonScope);
 

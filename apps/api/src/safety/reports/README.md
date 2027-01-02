@@ -7,7 +7,7 @@
 - `POST /api/reports`: target context, canonical report reason, optional block action, false report disclaimer를 받아 신고를 접수한다.
 - Create response는 접수 상태 `RECEIVED`만 반환한다. 이미 검토 중인 신고에 합쳐진 재전송도 같다.
 - 새 신고는 회원당 24시간에 10건까지다([신고 정책](../../../../../docs/policies/incident-enforcement.md) 신고 한도). 넘으면 429 `REPORT_RATE_LIMITED`에 `retryAt`과 `Retry-After`를 준다. 합쳐진 재전송은 세지 않는다.
-- `GET /api/reports`: 본인 신고 목록. `progress`(열림·처리 완료), `seasonId` 또는 `seasonScope=OUTSIDE_SEASON`으로 거른다. 시즌 밖은 시즌이 없거나 시즌 행이 없어진 신고다.
+- `GET /api/reports`: 본인 신고 목록. `progress`(열림·처리 완료), 접수한 해(`year`, 한국 시간), `seasonId` 또는 `seasonScope=OUTSIDE_SEASON`으로 거른다. 시즌 밖은 시즌이 없거나 시즌 행이 없어진 신고다.
 - `GET /api/reports/:reportId`: 본인 신고 하나의 단계·단계 시각·큰 범위 결과, 본인이 보낸 내용, 이 신고를 가리키는 가장 늦은 본인 이의 문의. 남의 신고와 없는 신고는 같은 404다.
 - 목록과 상세의 `targetNickname`은 신고 당시 닉네임이다. 접수 때 저장한 닉네임이 없는 신고는 지금 시즌 프로필의 닉네임, 그것도 없으면 null이다. 상대가 탈퇴했으면 `targetWithdrawn`이 true이고 닉네임은 null이다. '님'과 닉네임 대신 보일 문구는 Web이 붙인다. 저장하는 알림에는 닉네임을 싣지 않고, 알림함을 읽을 때 같은 값을 붙인다(`notifications/report-notification-name.registration.ts`).
 - 신고에는 파일을 첨부하지 않는다. 첨부 칸이 든 요청은 400이다.

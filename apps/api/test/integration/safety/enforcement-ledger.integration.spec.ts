@@ -4,6 +4,7 @@ import {
   enforcementNoticeDetailResponseSchema,
   enforcementNoticeListResponseSchema,
   safetyRecordSummarySchema,
+  safetyRecordYearsSchema,
 } from '@repo/safety-contract';
 import request from 'supertest';
 import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
@@ -378,6 +379,36 @@ describe('enforcement ledger integration', () => {
     const summary = safetyRecordSummarySchema.parse((await get('/api/records/summary')).body);
     expect(summary.seasons).toMatchObject([{ seasonId: SEASON_ID, enforcementCount: 1 }]);
     expect(summary.outsideSeason.enforcementCount).toBe(1);
+  });
+
+  it('연도 거름은 두 장부의 시작한 날을 한국 시간으로 보고, 늦게 적은 조치도 시작한 해에 둔다', async () => {
+    const newYear = new Date('2026-12-31T15:00:00.000Z');
+    const lastMoment = new Date(newYear.getTime() - 1);
+    await adminPrisma.sanction.createMany({
+      data: [
+        sanction('this-year', newYear),
+        sanction('last-year', lastMoment),
+        sanction('written-late', newYear, { startsAt: new Date('2025-06-01T00:00:00.000Z') }),
+        sanction('others', at(1), { targetUserId: 'other-user' }),
+      ],
+    });
+    await adminPrisma.contentMeasure.createMany({
+      data: [measure('this-year', newYear), measure('last-year', at(1))],
+    });
+
+    expect(new Set((await listIds('year=2027')).ids)).toEqual(
+      new Set(['content-measure.this-year', 'sanction.this-year']),
+    );
+    expect((await listIds('year=2025')).ids).toEqual(['sanction.written-late']);
+    expect((await listIds('year=2026&status=ENDED')).ids).toEqual(['sanction.last-year']);
+    const first = await listIds('year=2026&limit=1');
+    expect(first.ids).toEqual(['sanction.last-year']);
+    expect(
+      await listIds(`year=2026&limit=1&cursor=${encodeURIComponent(first.next ?? '')}`),
+    ).toEqual({ ids: ['content-measure.last-year'], next: null });
+    expect(safetyRecordYearsSchema.parse((await get('/api/records/years')).body).years).toEqual([
+      2027, 2026, 2025,
+    ]);
   });
 
   it('상세의 이의 문의는 이 조치를 가리키는 본인 문의 가운데 가장 늦은 하나다', async () => {
