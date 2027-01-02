@@ -695,6 +695,11 @@
     }
   }
 
+  /* All of the ring stands on that face and none of it on the glass. */
+  & a:focus-visible {
+    outline-offset: calc(--spacing(0.75) * -1 - var(--focus-ring-width));
+  }
+
   @media print {
     display: none;
   }
