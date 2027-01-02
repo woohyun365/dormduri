@@ -680,7 +680,8 @@
 
   /* The tab of the page stands on a face of its own, so that its name in the brand's color is read over anything that
      passes under the glass. So does the tab the keyboard is on, whose ring is drawn on that face. The face is one size
-     however wide the tab is (Owner 2027-01-03), and only a tab narrower than it makes it smaller. */
+     however wide the tab is (Owner 2027-01-03), and only a tab narrower than it makes it smaller. Its ends are half
+     circles at the usual text, and less round as the text grows, so that the whole name stands on it. */
   & a:is([aria-current='page'], :focus-visible) {
     isolation: isolate;
 
@@ -692,7 +693,7 @@
       z-index: -1;
       width: min(100% + 2px, --spacing(17.5));
       translate: -50% 0;
-      border-radius: 9999px;
+      border-radius: max(12px, 46px - 1.0625rem);
       background-color: light-dark(
         color-mix(in oklab, var(--color-layer-glass-chosen) 86%, transparent),
         color-mix(in oklab, var(--color-layer-glass-chosen) 92%, transparent)

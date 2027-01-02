@@ -145,6 +145,39 @@ test('the tab the keyboard is on has its ring on the face it stands on, one size
   }
 });
 
+test('the whole name of the chosen tab stands on its face, with large text too', async ({
+  page,
+}) => {
+  await enlarge(page);
+  for (const width of [320, 390]) {
+    for (const tab of ['home', 'profile']) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/iframe.html?id=${SHELL}--long&args=current:${tab}&viewMode=story`);
+      const chosen = tabs(page).locator('a[aria-current="page"]');
+      await expect(chosen).toBeVisible();
+      const room = await chosen.evaluate(async (link) => {
+        await document.fonts.ready;
+        const face = getComputedStyle(link, '::before');
+        const words = document.createRange();
+        words.selectNodeContents(link.querySelector(':scope > span:last-of-type')!);
+        const name = words.getBoundingClientRect();
+        const place = link.getBoundingClientRect();
+        const [wide, high, corner] = [face.width, face.height, face.borderRadius].map(
+          parseFloat,
+        ) as [number, number, number];
+        // A corner larger than half the face is drawn as half of it.
+        const radius = Math.min(corner, wide / 2, high / 2);
+        // The lower corner of the letters, from the middle of the face: a line keeps a fifth of its height under them.
+        const x = name.width / 2 - (wide / 2 - radius);
+        const y =
+          name.bottom - name.height / 5 - (place.top + place.height / 2) - (high / 2 - radius);
+        return radius - Math.hypot(Math.max(x, 0), Math.max(y, 0));
+      });
+      expect(room, `${tab} at ${width}px`).toBeGreaterThanOrEqual(0);
+    }
+  }
+});
+
 test('the dock stands clear of a phone’s home indicator', async ({ page }) => {
   await open(page, `${SHELL}--long`, 390, 844);
   const devtools = await page.context().newCDPSession(page);
