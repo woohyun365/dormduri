@@ -252,7 +252,7 @@ overrides:
   '@sentry/bundler-plugins>glob': 15.0.20
   '@swc/cli>minimatch': 11.0.28
   '@nestjs/cli>minimatch': 11.0.31
-  nx>minimatch: 11.0.28
+  nx>minimatch: 11.0.31
   '@sentry/bundler-plugins>rollup': '-'
   '@sentry/bundler-plugins>webpack': '-'
 
@@ -14027,7 +14027,7 @@ snapshots:
       json5: 2.2.3
       jsonc-parser: 3.3.1
       lines-and-columns: 2.0.3
-      minimatch: 11.0.28
+      minimatch: 11.0.31
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0
