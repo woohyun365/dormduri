@@ -119,12 +119,27 @@
   animation: card-in var(--duration-settle) var(--ease-emphasized) both;
 }
 
-/* Depth, for window frames, cards and text that floats above the page only. Shadows mix the scrim role into transparency, so they follow the palette,
+/* Depth, for window frames, cards, the tabs that float over a page (floating-surface) and text that floats above the page only. Shadows mix the scrim role into transparency, so they follow the palette,
    dark included; nothing else uses a shadow. */
 @utility depth-card {
   box-shadow:
     0 1px 2px color-mix(in oklab, var(--color-media-scrim) 18%, transparent),
     0 12px 32px -12px color-mix(in oklab, var(--color-media-scrim) 45%, transparent);
+}
+
+/* A white panel on the faint ground of a page (Owner 2027-01-02): the answers of a question and the parts of a term's profile.
+   The one that is picked has the brand's edge inside it. */
+@utility depth-panel {
+  --panel-depth:
+    0 1px 2px color-mix(in oklab, var(--color-media-scrim) 5%, transparent),
+    0 12px 28px -14px color-mix(in oklab, var(--color-media-scrim) 22%, transparent);
+  box-shadow: var(--panel-depth);
+}
+
+@utility picked-panel {
+  box-shadow:
+    inset 0 0 0 2px var(--color-brand-solid),
+    var(--panel-depth);
 }
 
 /* A window that hangs over the page under the bar (the newest notifications): wide and faint (Owner 2026-12-29). */
@@ -380,6 +395,13 @@
   }
 }
 
+/* Short answers side by side, four to a row, also on a screen of 320px with a scrollbar. Enlarged text takes fewer. */
+@utility tile-grid {
+  display: grid;
+  gap: --spacing(2.5);
+  grid-template-columns: repeat(auto-fill, minmax(max(3.5rem, (100% - --spacing(7.5)) / 4), 1fr));
+}
+
 /* The next question of a flow comes in from the side it lies on. Only the place moves: the words are never faint. */
 @keyframes question-in {
   from {
@@ -600,9 +622,255 @@
   }
 }
 
+/* The bar over one question of a flow: the way back, how far the member is and the way past. It stays as the service bar
+   does, and the room under it is the page's in the same way: the bar's height with room for a focus ring. */
+@utility step-bar {
+  @variant bar-stays {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+
+    & button {
+      scroll-margin-top: --spacing(-16);
+
+      @variant lg {
+        scroll-margin-top: --spacing(-21);
+      }
+    }
+  }
+}
+
+:root:has(.step-bar) {
+  @variant bar-stays {
+    scroll-padding-top: min(4rem, max(64px, 20vw));
+
+    @variant lg {
+      scroll-padding-top: min(5.25rem, max(84px, 26.25vw));
+    }
+  }
+}
+
 /* The tallest a window under the service bar gets: it hangs from the bar's end and leaves a little room below. */
 @utility max-h-bar-window {
   max-height: calc(100dvh - --spacing(22));
+}
+
+/* The pages of the tabs (screens/ui/shell): a window wide enough for the tabs in the bar. From lg, and only where the
+   shell has the room at the size the page's text has, as `panes`. */
+@custom-variant tabs-on-top {
+  @media (min-width: 64rem) {
+    @container shell (min-width: 60rem) {
+      @slot;
+    }
+  }
+}
+
+/* Their bar: on the page's own ground, which shows through a little, and staying at the top as the service's bar does. */
+@utility shell-bar {
+  --spacing: min(0.25rem, max(4px, 1.25vw));
+  --spacing-target-primary: min(2.75rem, max(44px, 13.75vw));
+  background-color: color-mix(in oklab, var(--color-layer-shell) 88%, transparent);
+  backdrop-filter: blur(16px);
+
+  @variant bar-stays {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+
+    & :is(a, button):not([role='dialog'] *) {
+      scroll-margin-block: --spacing(-26);
+    }
+  }
+}
+
+/* The dock: the tabs over the foot of the screen, clear of a phone's home indicator. It is the last part of the page, so the
+   page ends over it, and beside it the page can be pressed. A low window scrolls it with the page, as the bar. */
+@utility tab-dock {
+  display: flex;
+  justify-content: center;
+  --face-inset: --spacing(0.75);
+  --face-width: min(100% + 2px, --spacing(17.5));
+  --face-corner: max(12px, 46px - 1.0625rem);
+  --dock-foot: max(--spacing(3), env(safe-area-inset-bottom));
+  padding-inline: max(--spacing(4), env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-bottom: var(--dock-foot);
+  pointer-events: none;
+
+  & > nav {
+    width: 100%;
+    max-width: 30rem;
+    pointer-events: auto;
+  }
+
+  @variant bar-stays {
+    position: sticky;
+    bottom: 0;
+    z-index: 40;
+
+    /* A tab is in sight, though it stands in the page's scroll-padding: what the focus brings into sight is as tall, and
+       higher up. */
+    & a {
+      --up: calc(--spacing(28) + env(safe-area-inset-bottom));
+      scroll-margin-block: var(--up) calc(-1 * var(--up));
+    }
+
+    /* What passes under the tabs runs out at the very foot of the screen, under them. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      z-index: -1;
+      height: calc(var(--dock-foot) + --spacing(3.5));
+      background-image: linear-gradient(
+        to top,
+        color-mix(in oklab, var(--color-layer-shell) 80%, transparent),
+        transparent
+      );
+    }
+  }
+
+  @media print {
+    display: none;
+  }
+}
+
+/* A tab on the glass. That of the page stands on a face of its own, so that its name in the brand's color is read over
+   anything that passes under the glass. So do the tab the keyboard is on, whose ring is drawn on that face, and the tab
+   under a mouse. */
+@utility floating-tab {
+  &:is([aria-current='page'], :focus-visible) {
+    @apply floating-tab-face;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      @apply floating-tab-face;
+    }
+  }
+
+  &:focus-visible {
+    outline-style: none;
+
+    &::before {
+      @apply focus-ring-inset;
+    }
+  }
+}
+
+/* The face is as wide as the tab, and in the dock of one size however wide the tab is (Owner 2027-01-03), where only a tab
+   narrower than it makes it smaller. Its ends are half circles at the usual text, and in the dock less round as the text
+   grows, so that the whole name stands on it. */
+@utility floating-tab-face {
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--face-inset, --spacing(1.25));
+    left: 50%;
+    z-index: -1;
+    width: var(--face-width, 100%);
+    translate: -50% 0;
+    border-radius: var(--face-corner, 9999px);
+    background-color: light-dark(
+      color-mix(in oklab, var(--color-layer-glass-chosen) 86%, transparent),
+      color-mix(in oklab, var(--color-layer-glass-chosen) 92%, transparent)
+    );
+    box-shadow:
+      inset 0 1px 0
+        light-dark(transparent, color-mix(in oklab, var(--color-fg-on-media) 18%, transparent)),
+      0 1px 4px
+        light-dark(
+          color-mix(in oklab, var(--color-media-scrim) 10%, transparent),
+          color-mix(in oklab, var(--color-media-scrim) 40%, transparent)
+        );
+  }
+}
+
+/* The surface the tabs float on, as of glass (Owner 2027-01-02, 2027-01-03): the color and the shape of what is under it
+   show through a little out of focus, a faint blue in it tells it from a white box, and its edge catches the light. In the
+   dark palette its shadow is deeper, for it to be seen on a dark ground. */
+@utility floating-surface {
+  background-color: light-dark(
+    color-mix(in oklab, var(--color-layer-glass) 58%, transparent),
+    color-mix(in oklab, var(--color-layer-glass) 72%, transparent)
+  );
+  backdrop-filter: blur(4px) saturate(200%);
+  box-shadow:
+    inset 0 0 0 1px
+      light-dark(
+        color-mix(in oklab, var(--color-fg-on-media) 70%, transparent),
+        color-mix(in oklab, var(--color-fg-on-media) 14%, transparent)
+      ),
+    inset 0 1px 1px
+      light-dark(
+        var(--color-fg-on-media),
+        color-mix(in oklab, var(--color-fg-on-media) 22%, transparent)
+      ),
+    inset 0 -1px 3px
+      light-dark(color-mix(in oklab, var(--color-brand-solid) 12%, transparent), transparent),
+    0 0 0 0.5px
+      light-dark(color-mix(in oklab, var(--color-brand-solid) 15%, transparent), transparent),
+    0 1px 3px light-dark(color-mix(in oklab, var(--color-media-scrim) 8%, transparent), transparent),
+    0 14px 30px -14px
+      light-dark(color-mix(in oklab, var(--color-media-scrim) 34%, transparent), transparent),
+    0 2px 6px
+      light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 35%, transparent)),
+    0 16px 32px -8px
+      light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 65%, transparent));
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-layer-glass);
+  }
+}
+
+/* The name of a tab in the dock: text-label, which grows with the text until the longest name fills its fifth of a
+   320px phone. */
+@utility tab-name {
+  font-size: min(0.8125rem, max(13px, 5.6vw));
+  line-height: 1.3;
+}
+
+/* How many wait, on an icon of the shell or beside a tab's name. */
+@utility shell-count {
+  min-width: --spacing(4.5);
+  padding-inline: --spacing(1.25);
+  border-radius: 9999px;
+  background-color: var(--color-danger-solid);
+  color: var(--color-fg-on-danger);
+  font-size: --spacing(3);
+  line-height: --spacing(4.5);
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--color-layer-shell);
+}
+
+/* A member's bear in its circle (screens/ui/bear), with a faint edge where its ground is close to the page's. */
+@utility bear-face {
+  display: block;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-media-scrim) 5%, transparent);
+}
+
+/* The bear of the tab the member is on: a ring in the brand's color, clear of the face. */
+@utility bear-face-here {
+  box-shadow:
+    0 0 0 2px var(--color-layer-floating),
+    0 0 0 4px var(--color-brand-solid);
+}
+
+/* What the keyboard or an address moves the page to stands clear of the shell's bar and dock, with room for a focus ring. */
+:root:has(.shell-bar) {
+  @variant bar-stays {
+    scroll-padding-block: min(4.5rem, max(72px, 22vw))
+      calc(min(7.25rem, max(116px, 36.25vw)) + env(safe-area-inset-bottom));
+
+    @media (min-width: 64rem) {
+      scroll-padding-top: 6.5rem;
+    }
+  }
 }
 
 /* The boxes of several lines (screens/ui/form/TextAreaField.tsx) grow with what is written, so they have no handle to drag;
@@ -781,6 +1049,18 @@
     }
   }
 
+  /* Over the tabs that float over the foot of the screen (screens/ui/shell): under lg, and in a wider window while the text is
+     too large for the tabs in the bar (tabs-on-top), which the rem of the page tells and no media query does. */
+  body:has([data-bottom-action='tabs']) & {
+    @media (height >= 30rem) {
+      bottom: 4rem;
+    }
+
+    @media (width >= 64rem) and (height >= 30rem) {
+      bottom: clamp(0rem, (61rem - 100vw) * 1000000, 4rem);
+    }
+  }
+
   /* Over the box to write in of a talk, which stays at the bottom of the window (screens/ui/talk/TalkFrame.tsx). */
   body:has([data-bottom-action='talk']) & {
     @media (width < 48rem) and (height >= 34rem) {
@@ -870,6 +1150,32 @@
     @variant large-text {
       clip-path: inset(57px 0 0);
     }
+  }
+}
+
+/* Over the bar and the tabs of the shell (screens/ui/shell) it would lie sharp, over what can be pressed there, so it ends
+   under the bar and over the tabs. Where the tabs are in the bar, which the rem
+   of the page tells (tabs-on-top), the bar is higher and nothing is at the foot. */
+:root:has(.shell-bar)::view-transition {
+  --unit: min(0.25rem, max(4px, 1.25vw));
+  --on-top: 0rem;
+
+  @media (min-width: 64rem) {
+    --on-top: clamp(0rem, (100vw - 61rem) * 1000000, 64rem);
+  }
+
+  @variant bar-stays {
+    clip-path: inset(calc(14 * var(--unit) + min(var(--on-top), 8 * var(--unit))) 0 0);
+  }
+}
+
+:root:has(.tab-dock)::view-transition {
+  --tabs: calc(
+    max(3 * var(--unit), env(safe-area-inset-bottom)) + 16 * var(--unit) - var(--on-top)
+  );
+
+  @variant bar-stays {
+    mask-image: linear-gradient(to top, transparent var(--tabs), #000 var(--tabs));
   }
 }
 

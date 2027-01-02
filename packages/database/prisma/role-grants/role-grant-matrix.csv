@@ -5,12 +5,17 @@ CollegeMaster,app_runtime,SELECT INSERT UPDATE DELETE,
 CollegeMaster,app_readonly,SELECT,-secret -content
 Dormitory,app_runtime,SELECT INSERT UPDATE DELETE,
 Dormitory,app_readonly,SELECT,-secret -content
+Dormitory,backoffice_runtime,SELECT,id campusCode nameKo roomType genderPolicy matchingSupported isActive sortOrder
 Season,app_runtime,SELECT INSERT UPDATE DELETE,
 Season,app_readonly,SELECT,-secret -content
 Season,retention_worker,SELECT,id seasonEndDate
-Season,backoffice_runtime,SELECT,id campusCode academicYear semester name preparationStartDate matchingStartDate seasonEndDate
+Season,backoffice_runtime,SELECT,id campusCode academicYear semester name preparationStartDate matchingStartDate matchingEndDate firstRoomSelectionDate residenceStartDate semesterEndDate seasonEndDate updatedAt
+Season,backoffice_runtime,INSERT,id campusCode academicYear semester name preparationStartDate matchingStartDate matchingEndDate firstRoomSelectionDate residenceStartDate semesterEndDate seasonEndDate createdAt updatedAt
+Season,backoffice_runtime,UPDATE,preparationStartDate matchingStartDate matchingEndDate firstRoomSelectionDate residenceStartDate semesterEndDate seasonEndDate updatedAt
 SeasonDormitoryOperation,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonDormitoryOperation,app_readonly,SELECT,-secret -content
+SeasonDormitoryOperation,backoffice_runtime,SELECT INSERT,
+SeasonDormitoryOperation,backoffice_runtime,UPDATE,isOperated roomSelectionDate updatedAt
 UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,
 UserDismissedNotice,app_readonly,SELECT,-secret -content
 UserDismissedNotice,retention_worker,SELECT,userId

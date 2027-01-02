@@ -77,6 +77,14 @@
               "hex": "#191d36"
             }
           },
+          "880": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.0824, 0.098, 0.1882],
+              "alpha": 1,
+              "hex": "#151930"
+            }
+          },
           "900": {
             "$value": {
               "colorSpace": "srgb",
@@ -117,6 +125,14 @@
               "components": [0.2627, 0.3255, 1],
               "alpha": 1,
               "hex": "#4353ff"
+            }
+          },
+          "800": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.1961, 0.2275, 0.4392],
+              "alpha": 1,
+              "hex": "#323a70"
             }
           },
           "850": {
@@ -294,6 +310,15 @@
     "layer-plain": {
       "$value": "{primitive.color.dark.night.950}"
     },
+    "layer-shell": {
+      "$value": "{primitive.color.dark.night.880}"
+    },
+    "layer-glass": {
+      "$value": "{primitive.color.dark.ultramarine.850}"
+    },
+    "layer-glass-chosen": {
+      "$value": "{primitive.color.dark.ultramarine.800}"
+    },
     "fg-neutral": {
       "$value": "{primitive.color.dark.night.50}"
     },
@@ -343,6 +368,21 @@
       "$value": "{primitive.color.dark.green.900}"
     },
     "mark-profile": {
+      "$value": "{primitive.color.dark.violet.900}"
+    },
+    "bear-blue": {
+      "$value": "{primitive.color.dark.ultramarine.850}"
+    },
+    "bear-peach": {
+      "$value": "{primitive.color.dark.orange.900}"
+    },
+    "bear-rose": {
+      "$value": "{primitive.color.dark.red.900}"
+    },
+    "bear-mint": {
+      "$value": "{primitive.color.dark.green.900}"
+    },
+    "bear-lilac": {
       "$value": "{primitive.color.dark.violet.900}"
     },
     "fg-on-mark-positive": {

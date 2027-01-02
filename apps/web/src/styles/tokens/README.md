@@ -60,6 +60,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 묶음         | 역할                                                               | 쓰는 곳                                                                                              |
 | ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain` | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕                                     |
+| 탭 화면      | `layer-shell`                                                      | 탭 화면의 바탕                                                                                       |
+| 떠 있는 탭   | `layer-glass`, `layer-glass-chosen`                                | 유리에 섞는 색, 고른 탭이 서는 밝은 바탕                                                             |
+| 곰두리       | `bear-<색>`                                                        | 회원 곰두리 얼굴의 원 바탕                                                                           |
 | 글자         | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-on-brand`    | 본문 → 보조 글자 → 설명 글자, 강조 글자·링크, 주 행동 위 글자                                        |
 | 옅은 글자    | `fg-subtle`, `fg-subtle-large`                                     | 입력 안내처럼 없어도 되는 글자. `-large`는 24px(`title-2`)부터의 글자와 글자 옆 작은 그림에만 씁니다 |
 | 선           | `stroke-neutral`, `stroke-subtle`, `stroke-focus`                  | control 경계, 장식 구분선, focus 표시                                                                |
@@ -83,6 +86,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
 - `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림, 설정과 그 아래 화면, 도착, 재동의, 이용 제한, 없는 주소)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
+- `layer-shell`은 탭 화면의 바탕입니다(Owner 2027-01-01). 밝은 화면의 값은 `layer-basement`와 같고, 어두운 화면의 값은 떠 있는 것의 그림자가 보이도록 `layer-basement`보다 밝은 남색입니다(Owner 2027-01-03).
+  그 위 글자의 대비는 `__tests__/build-tokens.test.ts`가 따로 봅니다.
 - `layer-bubble`은 라이트에서 흰색이고 어두운 화면에서 아래 층보다 밝습니다(Owner 2026-12-29).
 - 창과 펼친 목록(`layer-floating`) 안의 회색 면은 `control-fill-floating`입니다. 어두운 화면에서 `control-fill`은 창보다 어두워 구멍처럼 보입니다(Owner 2026-12-29). 창의 상자에 `on-floating`을
   걸면 그 안의 `bg-control-fill`이 이 값이 되므로 부품은 class를 바꾸지 않습니다.
@@ -90,6 +95,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - `mark-<뜻>`은 알림 종류의 원 바탕이고 그림을 받치는 장식입니다. 문의 `inquiry`, 신고 `report`, 조치 `measure`, 풀림과 대화 `positive`, 닉네임·프로필
   `profile`입니다. 상태 역할의 옅은 면보다 진해 흰 바탕 위에서 원이 보입니다. 라이트의 안 읽은 줄 위에서는
   `mark-profile`과 그 면의 밝기가 비슷해 원의 가장자리가 거의 보이지 않습니다. 뜻은 문장이 전하므로 대비 짝으로 재지 않습니다.
+- `bear-<색>`은 회원 곰두리 얼굴의 원 바탕입니다(`@/screens/ui/bear`). 지금 값은 `mark-<뜻>`과 같지만 뜻이 없는 장식이라 이름을 나눕니다. 대비 짝으로 재지 않습니다.
 - 그림 속 묘사 색(형광펜 표시, 창 단추)은 UI 의미 역할과 이름을 나눕니다. 한 값을 두 쓰임이 나눠 쓰면 한쪽을 고칠 때 다른 화면이
   함께 바뀝니다.
 - 상태 역할은 인증 화면이 처음 보이며 더했습니다. `<상태>`는 막는 상태 `danger`(칸 오류·요청 실패), 막지 않는 주의 `caution`, 통과한
@@ -108,6 +114,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 앞                                               | 뒤                                | 기준  |
 | ------------------------------------------------ | --------------------------------- | ----- |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | 네 층                             | 4.5:1 |
+| `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `layer-shell`                     | 4.5:1 |
+| `fg-danger`                                      | `layer-shell`                     | 4.5:1 |
+| `stroke-focus`                                   | `layer-shell`                     | 3:1   |
 | `fg-on-brand`                                    | `brand-solid`                     | 4.5:1 |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `brand-weak`, `unread-weak`       | 4.5:1 |
 | `fg-on-mark-positive`                            | `mark-positive`                   | 4.5:1 |
@@ -152,6 +161,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `label`, `body-sm`                    | 13 / 1.5, 15 / 1.5             | 안 읽어도 되는 글, 설명·날짜·작은 고지·표            |
 | `body`                                | 17 / 1.5                       | 본문, 줄 이름                                        |
 | `body-lg`                             | 17 / 1.75                      | 끝까지 읽는 긴 문서(법적 문서)의 본문                |
+| `chip`, `choice`                      | 16 / 1.5, 18 / 1.5             | 나란히 놓인 짧은 답, 한 줄에 하나씩 선 답            |
 | `title-3`, `title-2`, `title-1`       | 20 / 1.4, 24 / 1.35, 28 / 1.3  | section·card·page 제목                               |
 | `page`                                | 36 / 1.3                       | 768px부터의 회원 화면 제목(그보다 좁으면 `title-1`)  |
 | `display-3`, `display-2`, `display-1` | 32 / 1.25, 40 / 1.2, 48 / 1.15 | 랜딩 같은 큰 제목. weight 700이 단계에 들어 있습니다 |
@@ -205,6 +215,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 눕힌 휴대폰: `on-side:`는 높이 216~480px에 폭 560px 이상인 화면입니다. 화면 위 창에만 씁니다. 창 둘레의 여백을 줄이고, 고를 것이
   있는 확인 창은 넓혀서 두 단추를 나란히 두고 고를 것을 두 칸씩 둡니다. `short:`와 겹치는 높이에서는 `on-side:`가 이기고, 창 위의 여백을 더 줄입니다.
 - 붙는 막대: `bar-stays:`는 높이 480px(30rem) 이상인 화면입니다. 서비스 화면의 막대가 위에 붙는 때와 같습니다.
+- 막대의 탭: `tabs-on-top:`은 1024px 이상이고 탭 화면의 폭이 글자 크기의 60배 이상일 때입니다. page의 글자만 키워도 탭이 아래로 내려갑니다.
 - 큰 글자: `large-text:`는 화면 폭이 글자 크기의 17.5배보다 좁을 때(휴대폰에서 글자 설정을 크게 키운 화면)입니다. `data-spacing="steady"`를
   단 요소 안에서는 그때 간격·아이콘·누를 자리를 보통 글자 크기의 px로 두어 글자만 커집니다. 상단 막대, 띠와 중요 공지 창에 씁니다.
   모서리도 보통 글자 크기의 px로 두어, 커진 모서리가 창 안의 글과 단추를 자르지 않습니다. 화면 위 창과 끝났다는 알약에도 씁니다.
@@ -214,9 +225,15 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 확대한 화면: `enlarged:`는 폭 384px 이하이면서 높이 320px 이하(PC 화면을 400%로 확대한 화면)입니다. 중요 공지 창의 단추 줄 여백을 줄여 단추 셋을 한 줄에 두고
   본문의 자리를 지키는 데만 씁니다.
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30),
-  `rounded-sheet`(16px), 화면 가운데에 서는 창의 `rounded-window`(24px, Owner 2026-12-29). 둥근
+  `rounded-sheet`(16px), 한 줄에 하나씩 선 답의 `rounded-choice`(20px, Owner 2027-01-02), 화면 가운데에 서는 창과 흰 판의 `rounded-window`(24px, Owner 2026-12-29). 둥근
   pill은 `rounded-full`입니다. 한 줄이면 알약이고 늘어나면 모서리만 둥근 추가 문의 칸은 `rounded-composer`(누르는 칸 높이의 절반)입니다.
-- 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
+- 떠 있는 탭의 면은 유리 같은 `floating-surface`입니다(Owner 2027-01-02, 2027-01-03). 아래의 색과 모양이 조금만 흐리게(4px) 비치는 `layer-glass` 58%(어두운 화면 72%)에
+  빛나는 가장자리와 그림자를 둡니다. 어두운 화면의 그림자는 어두운 바탕에서도 보이도록 더 진합니다. 유리에 연한 파란색이 섞여 흰 판 위에서도 구분됩니다. OS에서 투명도를 줄이면 비치지 않습니다.
+- 유리 위의 탭(`floating-tab`)은 뒤로 무엇이 지나가도 이름이 읽히도록 고르지 않은 이름이 `fg-neutral`이고, 고른 탭과 키보드의 초점이 선 탭, 마우스를 올린 탭은 `layer-glass-chosen` 86%(어두운 화면 92%)의
+  바탕 위에 섭니다. 초점 선은 그 바탕 안쪽에 그립니다. 막대 가운데의 바탕은 탭의 폭을 채웁니다. 화면 아래(`tab-dock`)의 바탕은 70×58px 타원으로, 화면이 넓어져도 그대로이고 한 칸이 그보다 좁은
+  화면에서만 칸에 맞추며, 글자를 키우면 이름이 모두 그 위에 서도록 모서리가 덜 둥글어집니다. 유리와 바탕의 몫은 까만 그림과 흰 그림 위에서도 이름이 4.5:1을 넘는 값입니다. 이 값들이나 `layer-shell`, 탭 이름의
+  색을 바꾸면 이름의 대비를 다시 잽니다.
+- 그림자는 창 틀·카드·흰 판·떠 있는 안내와 탭, 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-panel`(고른 답은 `picked-panel`)·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus
@@ -231,7 +248,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   focus도 빨간색 하나입니다(`focus-on-danger`, Owner 2026-12-29). 빨간 선과 파란 선을 함께 긋지 않습니다. 밑줄 칸은 오류인 동안 초점이 있어도 줄이 굵어지지 않습니다. 자리는 글자
   커서가, 고르는 칸은 화살표 색이 알려 줍니다. 진짜 칸이 안 보이는 인증 코드는 적을 자리에 커서를 그립니다. focus를 가리는 overflow 배치를 두지 않습니다. 위에
   붙는 막대를 두면 그 높이만큼 page의 `scroll-padding`을 주어 옮긴 focus가 막대 아래에 서게 하고, 막대 안의 link에는 같은 크기의 음수
-  `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
+  `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`, 한 화면에 하나씩 묻는 화면의 `step-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
   걸칠 수 있고, 여러 줄 칸은 어느 browser나 글을 쓸 줄만 옮겨 칸의 위쪽이 막대에 걸칠 수 있습니다. 완전히 가리지 않으므로 그대로 둡니다(Owner
   2026-12-30).
 
