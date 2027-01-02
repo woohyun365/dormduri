@@ -1450,11 +1450,16 @@
   right: -2px;
   bottom: -2px;
   display: grid;
-  width: 1.625rem;
-  height: 1.625rem;
+  width: 34%;
+  aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
   background-color: var(--color-brand-solid);
   color: var(--color-fg-on-brand);
   box-shadow: 0 0 0 3px var(--color-layer-floating);
+
+  & > svg {
+    width: 54%;
+    height: auto;
+  }
 }

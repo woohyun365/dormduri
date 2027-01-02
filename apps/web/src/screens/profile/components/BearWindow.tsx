@@ -16,7 +16,8 @@ export type BearChange = 'idle' | 'running' | 'failed';
 // The window in which a member changes their bear (Owner 2027-01-02): the one they look at now, large, over the nine to
 // choose from, and the two answers. It opens on the bear they have. The choices are radio buttons, so the arrow keys go
 // through them and a screen reader hears each by its name; the large face only repeats the choice. On a low screen the faces
-// scroll between the title and the answers. Changing to the bear they have already sends nothing.
+// scroll between the title and the answers. Changing to the bear they have already sends nothing. While the change is sent
+// the choices only stop answering: disabled, the one that sent it with Enter would lose the focus.
 export function BearWindow({
   bear,
   change = 'idle',
@@ -64,7 +65,7 @@ export function BearWindow({
         >
           <div className="flex flex-col gap-4.5 md:gap-5.5">
             <BearFace bear={chosen} className="mx-auto size-26 md:size-33" />
-            <fieldset disabled={running} className="min-w-0">
+            <fieldset className="min-w-0">
               <legend className="sr-only">{bearCopy.title}</legend>
               <div className="bear-choices">
                 {bearNames.map((name) => (
@@ -75,14 +76,17 @@ export function BearWindow({
                       name={`${id}-bear`}
                       value={name}
                       checked={chosen === name}
-                      onChange={() => setChosen(name)}
+                      aria-disabled={running ? 'true' : undefined}
+                      onChange={() => {
+                        if (!running) setChosen(name);
+                      }}
                       className="sr-only"
                     />
                     <BearFace bear={name} className="size-full" />
                     <span className="sr-only">{bearLabels[name]}</span>
                     {chosen === name ? (
                       <span aria-hidden="true" className="bear-choice-mark">
-                        <Check className="size-3.5" strokeWidth={3.5} />
+                        <Check strokeWidth={3.5} />
                       </span>
                     ) : null}
                   </label>

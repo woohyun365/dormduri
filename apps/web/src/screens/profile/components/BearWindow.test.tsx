@@ -63,7 +63,9 @@ describe('BearWindow', () => {
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
     expect(onChange).not.toHaveBeenCalled();
     expect(onKeep).not.toHaveBeenCalled();
-    expect(radio('판다')).toBeDisabled();
+    fireEvent.click(radio('판다'));
+    expect(radio('헤드폰')).toBeChecked();
+    expect(radio('헤드폰')).toHaveFocus();
   });
 
   it('says a failure over the answers and lets the member press again', () => {

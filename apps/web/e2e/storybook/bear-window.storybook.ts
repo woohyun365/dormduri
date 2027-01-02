@@ -61,6 +61,12 @@ test('the arrow keys choose, and the large face shows the choice', async ({ page
   await page.keyboard.press('ArrowRight');
   await expect(dialog.getByRole('radio', { name: '잠옷 모자' })).toBeChecked();
   expect(await shown()).not.toBe(before);
+});
+
+test('Tab goes from the nine on to the answers', async ({ page }) => {
+  await open(page, 390, 844);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('radio', { name: '헤드폰' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
 });
