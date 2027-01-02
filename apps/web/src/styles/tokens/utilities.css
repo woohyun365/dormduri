@@ -397,13 +397,27 @@
 
 /* The login, signup and password-reset pages (screens/auth AuthSplitFrame, Owner 2027-01-02). From lg the night room fills
    the window and the question stands on a panel that floats over its left side, as tall as the window and as wide from step
-   to step. Below lg the picture is a band, and the panel's round top lies over its foot. `auth-split` is the page root. */
-@utility auth-split {
-  --auth-panel: clamp(28.75rem, 42vw, 38.75rem);
+   to step. Below lg the picture is a band, and the panel's round top lies over its foot. The notice of a poor connection
+   stands outside the page's root and reads the panel's place too, so it is set here. Text the page itself enlarges leaves
+   the words beside the panel half of the window. */
+:root {
+  --auth-panel: clamp(min(28.75rem, 50vw), 42vw, 38.75rem);
   --auth-gap: 1.5rem;
 }
 
 @utility auth-panel {
+  --auth-panel-line: color-mix(in oklab, var(--color-layer-floating) 87%, var(--color-fg-neutral));
+
+  /* The bars of the steps to come and the dividers, as clear of the panel as they are of a phone's page. */
+  [data-palette='dark'] & {
+    --color-stroke-subtle: var(--auth-panel-line);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    [data-palette='auto'] & {
+      --color-stroke-subtle: var(--auth-panel-line);
+    }
+  }
   width: var(--auth-panel);
   min-height: calc(100svh - 2 * var(--auth-gap));
   margin: var(--auth-gap);
@@ -425,6 +439,11 @@
 
 @utility auth-band {
   max-height: clamp(9.375rem, 35svh, 18.25rem);
+
+  /* On a tablet the wider picture needs the height, or the logo lies on the bears. */
+  @media (width >= 48rem) {
+    max-height: 24rem;
+  }
 }
 
 /* The dark the room's picture ends in. Its palette is the dark one (ArtPanel). */
@@ -894,10 +913,10 @@
     }
   }
 
-  /* Beside a picture panel, in the middle of the form's column, unless it would cover the column's last line there. */
+  /* Over the picture's panel (auth-panel), in its middle, unless it would cover the panel's last line there. */
   body:has([data-notice-column]) &:not([data-tight]) {
     @media (width >= 64rem) {
-      right: 50%;
+      right: calc(100% - var(--auth-panel) - 2 * var(--auth-gap));
     }
   }
 }

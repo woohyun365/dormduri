@@ -134,6 +134,11 @@ describe('SignupCodeStep', () => {
     expect(screen.queryByText(signupCodeCopy.hint)).not.toBeInTheDocument();
   });
 
+  it('moves the focus to the field after an error', () => {
+    const { field } = show({ error: signupCodeCopy.unusable, focus: { target: 'code', id: 1 } });
+    expect(field).toHaveFocus();
+  });
+
   it('asks once while a check runs, and says it runs', () => {
     const { onNext, field } = show({ checking: true });
     fireEvent.submit(field.closest('form')!);
@@ -279,5 +284,8 @@ describe('LoginEmailOfferScreen', () => {
     show(codeAsked);
     expect(screen.getByLabelText(emailCodeCopy.codeLabel)).toBeEnabled();
     expect(screen.queryByRole('link', { name: signupEmailCopy.existingAccount.login })).toBeNull();
+    // A code goes to any address here, so nothing says that one in use gets another mail.
+    const help = screen.getByText(emailCodeCopy.help.spam).closest('ul')!;
+    expect(within(help).getAllByRole('listitem', { hidden: true })).toHaveLength(2);
   });
 });

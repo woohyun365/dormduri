@@ -23,7 +23,8 @@ export type LoginEmailOfferScreenProps = {
 } & EmailCodeHandlers;
 
 // Asked once, after the login, of a member who signed up with a school address alone: the address in daily use, then the
-// code asked for it. Nothing waits for it, so the way on without it stands right under the button.
+// code asked for it. Nothing waits for it, so the way on without it stands right under the button. The code is mailed to any
+// address, one of another account too, so the mail help has no line about accounts.
 export function LoginEmailOfferScreen({
   email,
   onEmailChange,
@@ -39,12 +40,7 @@ export function LoginEmailOfferScreen({
   return (
     <AuthSplitFrame palette={palette} bothEmails step={code.phase}>
       {entering ? (
-        <CodeQuestion
-          {...handlers}
-          code={code}
-          from={from}
-          help={{ accountLine: copy.offer.helpRegistered, links: [] }}
-        />
+        <CodeQuestion {...handlers} code={code} from={from} help={{ links: [] }} />
       ) : (
         <AuthQuestion title={copy.offer.title} from={from}>
           <EmailRequestForm

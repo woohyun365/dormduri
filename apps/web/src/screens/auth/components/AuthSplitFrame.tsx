@@ -43,11 +43,11 @@ export function AuthSplitFrame({
   const { className, ...root } = authRootProps(palette, 'plain');
   return (
     <BothEmailsProvider on={bothEmails}>
-      <div {...root} className={`${className} auth-split flex min-h-svh flex-col lg:flow-root`}>
+      <div {...root} className={`${className} flex min-h-svh flex-col lg:flow-root`}>
         <ArtPanel band={picture} finished={finished} step={step} onHomeClick={onHomeClick} />
         <div
           data-notice-column=""
-          className={`relative flex shrink-0 grow basis-auto overflow-x-clip flex-col items-center px-gutter pb-3 airy:pb-5 lg:auth-panel lg:px-10 lg:pt-8 ${picture ? 'bg-layer-plain pt-3 max-lg:airy:pt-4.5 max-lg:auth-panel-over-band' : 'pt-3.5'}`}
+          className={`relative flex shrink-0 grow basis-auto overflow-x-clip flex-col items-center px-gutter pb-3 airy:pb-5 lg:auth-panel lg:on-floating lg:px-10 lg:pt-8 ${picture ? 'bg-layer-plain pt-3 max-lg:airy:pt-4.5 max-lg:auth-panel-over-band' : 'pt-3.5'}`}
         >
           <header
             className={`h-8 items-center justify-center ${picture ? 'hidden lg:flex' : 'flex'}`}

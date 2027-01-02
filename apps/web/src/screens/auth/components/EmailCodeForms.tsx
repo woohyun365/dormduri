@@ -138,7 +138,7 @@ export function EmailRequestForm({
 
 /** What the mail help says beyond the shared words: why any address may get no mail, and where to go then. */
 export type DeliveryHelpContent = {
-  readonly accountLine: string;
+  readonly accountLine?: string;
   readonly links: readonly { readonly href: Route; readonly label: string }[];
 };
 
@@ -287,7 +287,7 @@ function DeliveryHelp({
         <ul className="flex list-disc flex-col gap-1 pl-5 text-fg-quiet">
           <li>{copy.spam}</li>
           <li>{copy.resend}</li>
-          <li>{accountLine}</li>
+          {accountLine ? <li>{accountLine}</li> : null}
         </ul>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <button type="button" onClick={onReenterEmail} className={textLink}>

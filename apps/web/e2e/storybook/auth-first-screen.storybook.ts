@@ -98,6 +98,59 @@ for (const id of QUESTIONS) {
   });
 }
 
+// From lg the question stands on a panel over the picture, one size from step to step (Owner 2027-01-02).
+test.describe('the panel over the picture', () => {
+  const panel = (page: Page) => page.locator('[data-notice-column]');
+
+  test('has one size from step to step', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const id of [
+      'auth-page-login--empty',
+      'auth-page-signup--email-request',
+      'auth-page-signup--nickname',
+      'auth-page-signup--complete',
+      'auth-page-password-reset--new-password',
+    ]) {
+      await openStory(page, id);
+      const box = (await panel(page).boundingBox())!;
+      expect([box.x, box.y, box.height].map(Math.round), id).toEqual([24, 24, 852]);
+      // 42vw, which counts a scrollbar in where the page has one.
+      expect(Math.abs(box.width - 1440 * 0.42), id).toBeLessThanOrEqual(1);
+    }
+  });
+
+  for (const width of [1024, 1440, 1920, 2560]) {
+    test(`has the notice of a poor connection in its middle at ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openStory(page, 'auth-page-login--empty');
+      const middle = await page.evaluate(() => {
+        const notice = document.createElement('div');
+        notice.className = 'notice fixed inset-x-0 flex justify-center';
+        notice.dataset.shown = '';
+        notice.innerHTML = '<div style="width: 200px; height: 44px"></div>';
+        document.body.append(notice);
+        const { left, width: wide } = notice.firstElementChild!.getBoundingClientRect();
+        return left + wide / 2;
+      });
+      const box = (await panel(page).boundingBox())!;
+      expect(Math.abs(middle - (box.x + box.width / 2))).toBeLessThanOrEqual(8);
+    });
+  }
+
+  test('leaves the words beside it room when the page enlarges its text', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openStory(page, 'auth-page-login--empty');
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const words = (await page.locator('aside p').last().boundingBox())!;
+    const box = (await panel(page).boundingBox())!;
+    expect(words.x).toBeGreaterThanOrEqual(box.x + box.width);
+    expect(words.width).toBeGreaterThanOrEqual(300);
+    expect(words.x + words.width).toBeLessThanOrEqual(1024);
+  });
+});
+
 // Forced colors take the fills away and draw every word and icon in one color.
 test.describe('in forced colors', () => {
   test.beforeEach(async ({ page }) => {

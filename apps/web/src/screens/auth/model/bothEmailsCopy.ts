@@ -51,7 +51,6 @@ export const loginEmailCopy = {
     title: ['자주 쓰는 이메일도', '등록할까요?'] satisfies QuestionTitle,
     hint: '이 이메일로도 로그인하고 비밀번호를 찾을 수 있어요.',
     later: '나중에 할게요',
-    helpRegistered: '다른 계정에서 쓰는 이메일이면 코드 대신 안내 메일이 가요.',
   },
 } as const;
 
