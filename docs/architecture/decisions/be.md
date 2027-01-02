@@ -232,26 +232,30 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: 상태마다 둘로 나눈다. 로그인 실패 횟수와 잠금, code 요청 빈도, code와 증명, session은 DB(unique·조건부 갱신)에 둔다
-  ([인증 정책](../../policies/authentication.md) `AU-R128`). 로그인의 주소 단위 제한, 회원마다의 요청 제한, 실시간 ticket과 연결 제한은 API
-  process 메모리에 둔다. Redis는 들이지 않는다
-  ([인증 정책](../../policies/authentication.md) `AU-R129`). instance 사이 실시간 전달은 PostgreSQL LISTEN/NOTIFY로 한다
+- 고른 선택지: Redis는 들이지 않는다([인증 정책](../../policies/authentication.md) `AU-R129`). 로그인 실패 횟수와 잠금, code 요청 빈도, code와
+  증명, session은 DB(unique·조건부 갱신)에 둔다([인증 정책](../../policies/authentication.md) `AU-R128`). 로그인의 주소 단위 제한, 회원마다의 요청
+  제한, 실시간 ticket과 연결 제한은 API process 메모리에 둔다
 - 제한의 경계: 화면을 그리는 경로의 주소 단위 제한은 ingress가, 인증과 실시간의 제한은 API가 맡는다. ingress는 누가 로그인했는지와 시도가 실패했는지를
   모르므로 인증 제한을 ingress로 옮기지 않는다
-- 근거: 사용자 API는 평소 instance 하나로 돌아 process 메모리의 횟수를 한곳에서 센다. 부하에서 DB CPU·연결·충돌은 기준을 넘지 않았다. 인증 쓰기 지연의 DB 몫과
-  instance를 늘려야 하는지는 확인하지 못했다([부하 evidence](../../evidence/infra/load-test-redis-evidence.md)). 먼저 막힌 곳은 회원 host의
-  CPU라 저장소를 바꿔도 그 병목은 남는다. 옮기는 비용은 상태 저장 위치와 정확성 test를 다시 쓰는 것이다
-- 기각한 대안: 지금 Redis 도입(필요하다는 값이 없는데 새 dependency·비용·장애 때의 동작이 생긴다), process 메모리의 제한을 지금 DB로 옮김(instance가
-  하나인 동안 정확도는 같고 요청마다 DB 쓰기만 는다), 확인하지 못한 기준을 걸리지 않은 것으로 읽음
-- 재검토 조건: 아래 가운데 하나
-  - 사용자 API instance를 늘 둘 이상 둘 때. process 메모리의 제한을 먼저 공유 저장소(DB나 Redis)로 옮긴다
-  - DB CPU가 평균 70% 이상으로 5분 넘게 이어지거나 CPU credit이 하루 안에 바닥날 속도로 줄 때(RDS `CPUUtilization`, `CPUCreditBalance`, `CPUCreditUsage`)
-  - DB 연결이 한도의 80% 이상에 머물 때(RDS `DatabaseConnections`, `api_prisma_pool_connections`)
-  - 인증 쓰기의 p95가 0.3초를 넘고 그 절반 이상이 DB 대기일 때(`api_http_request_duration_seconds`, `api_prisma_pool_connections{state="waiting"}`와 DB가 실행 중인 연결 수를 함께 본다)
-  - 같은 상태를 고치다 부딪힌 수가 인증 쓰기 요청의 0.1% 이상일 때(`api_prisma_transaction_retries_total`, `api_auth_credential_transitions_total`)
-  - 비밀번호 hash를 뺀 부하에서도 인증 요청이 실패 1%나 p95 1.5초를 넘을 때
-  - 매칭이나 채팅을 열 때, 실제 동시 접속이 237명을 넘을 때, 회원 host의 CPU를 줄인 뒤 부하를 다시 잴 때
-- 출처: #204, #205, #250, #255, Owner 확인 2026-12-06(DB에 두고 부하 값으로 정함)·2027-01-02(들이지 않고 확인하지 못한 기준은 다음 부하 시험에서 잼)
+- 근거: `AU-R129`의 셋째 조건(인증 응답의 p95)이 부하 시험의 237명에서 넘어 검토했다. 먼저 막힌 곳이 회원 host의 CPU라 저장소를 바꿔도 그 병목은
+  남는다. DB CPU·연결·충돌은 기준을 넘지 않았다. 인증 쓰기 지연의 DB 몫과 instance를 늘려야 하는지는 확인하지 못했다
+  ([부하 evidence](../../evidence/infra/load-test-redis-evidence.md)). 옮기는 비용은 상태 저장 위치와 정확성 test를 다시 쓰는 것이다
+- 기각한 대안: 지금 Redis 도입(필요하다는 값이 없는데 새 dependency·비용·장애 때의 동작이 생긴다), process 메모리의 제한을 지금 DB로 옮김(요청마다 DB
+  쓰기가 는다. 옮기지 않는 대신 API를 다시 띄우거나 배포할 때 횟수를 처음부터 다시 세는 것을 받아들인다), 확인하지 못한 기준을 걸리지 않은 것으로 읽음
+- 재검토 조건: `AU-R129`의 조건이 운영에서 보이거나 아래 때가 오면 다시 연다. 부하 시험의 기준과 재는 방법은
+  [참조 환경 부하 단계](../../../apps/api/test/stress/reference/README.md)가 소유하고, 여기에는 운영에서 볼 metric만 적는다
+  - instance: 사용자 API를 늘 둘 이상 두기 전에 process 메모리의 제한을 공유 저장소(DB나 Redis)로 옮긴다
+  - DB 병목: RDS `CPUUtilization` 평균 70% 이상이 5분 넘게 이어질 때, `CPUCreditBalance`가 하루 안에 바닥날 속도로 줄 때, `DatabaseConnections`나
+    `api_prisma_pool_connections`가 한도의 80% 이상에 머물 때. `WriteIOPS`는 문턱을 정하지 않았고 이번 시험에서 판정하지 않았다
+  - 인증 응답: `api_http_request_duration_seconds`의 로그인·재설정·session 갱신 p95가 계속 높을 때. 먼저 회원 host의 CPU와 hash 시간
+    (`api_auth_login_password_verify_duration_seconds`)을 본다. 둘로 설명되지 않으면 DB 몫을 본다. `api_prisma_pool_connections{state="waiting"}`만으로는
+    DB 탓과 CPU 탓을 가르지 못하고 DB가 실행 중인 연결 수는 운영 metric이 없어, 부하 시험에서 가른다
+  - 상태 충돌: `api_prisma_transaction_retries_total`과 `api_auth_session_renewals_total`의 `stale`·`reused`를 더한 수가 인증 쓰기 요청
+    (`api_http_requests_total`)의 0.1% 이상일 때
+  - 부하 시험을 다시 할 때: 회원 host의 CPU를 줄인 뒤(#1705), 매칭이나 채팅을 열기 전, 실시간 연결(`api_realtime_connected_sockets`)이 237개를 넘을
+    때. 확인하지 못한 두 기준을 이때 잰다
+- 출처: #204, #205, #250, #255, Owner 확인 2026-12-06(DB에 두고 부하 값으로 정함)·2027-01-02(들이지 않고 확인하지 못한 기준은 나중에 잼). 문턱 값,
+  재는 방법, process 메모리의 제한을 그대로 두는 것, 제한의 경계는 Owner 결정이 아니다
 - pack 결정: [be.arch.process-state](../../development/agent-workflows/domain/swe-web/be.md#bearchprocess-state)
 
 #### be.arch.patterns-not-used
@@ -292,8 +296,9 @@ route template은 [platform/observability README](../../../apps/api/src/platform
   놓친다), 알림 전용 LISTEN 연결(instance마다 DB 연결이 하나 더 들어 연결 예산을 넘는다), NOTIFY payload에 알림 내용을 실음(8000 bytes
   한도, LISTEN에는 권한 검사가 없어 같은 database에 login하는 모든 role이 읽을 수 있다)
 - 재검토 조건: NOTIFY 대기열이 차기 시작할 때, 신호 유실이나 지연이 안전망 주기 안에서 받아들일 수 없게 될 때, Redis 같은 message 경로를
-  들일 때. 앞 조건 "DB NOTIFY 부하가 측정될 때"는 2027-01-02 부하 시험에서 쟀다. 연결 237개에서 대기열이 차지 않아 고른 선택지를 그대로 두었다
-  ([부하 evidence](../../evidence/infra/load-test-redis-evidence.md#4-실시간-연결과-알림))
+  들일 때. 앞 조건 "DB NOTIFY 부하가 측정될 때"는 2027-01-02 부하 시험에서 쟀다. 연결 237개에서 대기열은 차지 않았지만 알림 일부가 15초
+  넘게 늦었고 가장 늦은 것은 안전망 주기를 넘었다. 놓친 신호인지 회원 host의 CPU가 꽉 찬 탓인지 가르지 못했다. 고른 선택지는 그대로 두고 host CPU를 줄인
+  뒤(#1705) 다시 잰다. 이 판단은 Owner 결정이 아니다([부하 evidence](../../evidence/infra/load-test-redis-evidence.md#4-실시간-연결과-알림))
 - 출처: #1345, #1180, Owner 확인 2026-12-13(outbox와 NOTIFY)·2026-12-14(알림 소유, LISTEN 연결 공유). 20초 주기는 Owner 결정이 아니다
 - pack 결정: [be.txn.side-effect-delivery](../../development/agent-workflows/domain/swe-web/be.md#betxnside-effect-delivery)
 
