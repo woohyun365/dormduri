@@ -160,7 +160,7 @@ const contrastPairs: Array<[string, string, number]> = [
   ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand'].flatMap((fg) =>
     layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
   ),
-  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand', 'fg-danger'].map(
+  ...['fg-neutral', 'fg-muted', 'fg-quiet', 'fg-brand', 'fg-danger', 'fg-caution'].map(
     (fg): [string, string, number] => [fg, 'layer-shell', 4.5],
   ),
   ['stroke-focus', 'layer-shell', 3],

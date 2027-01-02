@@ -245,6 +245,12 @@ export const RegisterDormitoryGone: Story = {
   play: register,
 };
 
+export const RegisterDormitoryGoneDark: Story = {
+  ...RegisterDormitoryGone,
+  name: '만들지 못함 · 기숙사가 없어짐 · dark',
+  args: { ...RegisterDormitoryGone.args, palette: 'dark' },
+};
+
 export const Answers: Story = { name: '답 고치기', args: { draft: at('answers') } };
 
 export const Registered: Story = {

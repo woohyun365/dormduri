@@ -86,7 +86,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
 - `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림, 설정과 그 아래 화면, 도착, 재동의, 이용 제한, 없는 주소)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
-- `layer-shell`은 탭 화면의 바탕입니다(Owner 2027-01-01). 밝은 화면의 값은 `layer-basement`와 같고, 어두운 화면의 값은 떠 있는 것의 그림자가 보이도록 `layer-basement`보다 밝은 남색입니다(Owner 2027-01-03).
+- `layer-shell`은 탭 화면과 1학기 프로필을 만드는 화면의 바탕입니다(Owner 2027-01-01). 밝은 화면의 값은 `layer-basement`와 같고, 어두운 화면의 값은 떠 있는 것의 그림자가 보이도록 `layer-basement`보다 밝은 남색입니다(Owner 2027-01-03).
   그 위 글자의 대비는 `__tests__/build-tokens.test.ts`가 따로 봅니다.
 - `layer-bubble`은 라이트에서 흰색이고 어두운 화면에서 아래 층보다 밝습니다(Owner 2026-12-29).
 - 창과 펼친 목록(`layer-floating`) 안의 회색 면은 `control-fill-floating`입니다. 어두운 화면에서 `control-fill`은 창보다 어두워 구멍처럼 보입니다(Owner 2026-12-29). 창의 상자에 `on-floating`을
@@ -115,7 +115,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | ------------------------------------------------ | --------------------------------- | ----- |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | 네 층                             | 4.5:1 |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `layer-shell`                     | 4.5:1 |
-| `fg-danger`                                      | `layer-shell`                     | 4.5:1 |
+| `fg-danger`, `fg-caution`                        | `layer-shell`                     | 4.5:1 |
 | `stroke-focus`                                   | `layer-shell`                     | 3:1   |
 | `fg-on-brand`                                    | `brand-solid`                     | 4.5:1 |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `brand-weak`, `unread-weak`       | 4.5:1 |
