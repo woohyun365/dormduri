@@ -14,14 +14,14 @@
 ## 검색 owner / detail owner
 
 - **RS-R1** roommate-search는 **여러 사람의 카드용 summary list 조회**를 소유한다.
-- **RS-R2** profile API(`GET /api/profiles/:targetId`)는 **detail 조회**만 소유한다.
+- **RS-R2** profile API(`GET /api/profiles/:userId`)는 **detail 조회**만 소유한다.
 - **RS-R3** 이 문서에서 별도 단서 없이 쓰는 `browse` / `탐색`은 기본적으로 **roommate-search summary 탐색**을 뜻한다.
 - **RS-R4** roommate-search는 season state와 scope purpose에 따라 **신규 후보 탐색 list** 또는 **post-match cohort review list**를 제공한다. 현재 active matched 상태인 target은 public target 자체가 아니어서가 아니라, 신규 후보가 아니므로 discovery list에서 제외한다. 단, `SEASON_POST_MATCH + SAME_BUILDING_ONLY` cohort review에서는 신규 후보 탐색이 아니므로 active matched target도 같은 기숙사 cohort에 포함할 수 있다.
 - **RS-R5** 카드 목록은 `exposure.listSummaryVisible = true`인 target만 반환한다.
-- **RS-R6** Search response item에는 정상 summary entry에서 진입했음을 증명하는 `detailEntryToken`을 포함한다. 이 token은 권한 부여 수단이 아니라 context proof이며, detail API는 token 검증 후에도 요청 시점의 정책을 다시 계산한다.
+- **RS-R6** Search response item과 매칭 요청 카드에는 정상 summary entry에서 진입했음을 증명하는 `detailEntryToken`을 포함한다. 이 token은 발급 뒤 짧은 시간만 유효하다. 권한 부여 수단이 아니라 context proof이며, detail API는 token 검증 후에도 요청 시점의 정책을 다시 계산한다.
 - **RS-R7** 정상 summary entry에서 detail로 진입한 경우, full detail 권한이 없어도 서버는 retained payload를 복원하지 않고 `detailState = TOMBSTONE`, `canViewFull = false`, `detailViewable = true`인 안내 shell을 반환할 수 있다.
 - **RS-R8** 목록 응답 이후 target이 탈퇴/비식별화/숨김/매칭 상태 변경/registration snapshot redaction 등으로 full detail을 더 이상 제공할 수 없어도, 유효한 entry context가 있으면 tombstone으로 degrade할 수 있다.
-- **RS-R9** URL 직접 입력, 임의 targetId 호출, token 없음/위조/만료처럼 정상 entry context를 확인할 수 없는 detail 호출은 `404 PROFILE_NOT_VISIBLE` 또는 동등한 permission error로 fail-closed 처리한다.
+- **RS-R9** URL 직접 입력, 임의 targetId 호출, token 없음/위조/만료처럼 정상 entry context를 확인할 수 없는 detail 호출은 `404 PROFILE_NOT_VISIBLE` 또는 동등한 permission error로 fail-closed 처리한다. 확정된 매칭 상대(`MATCHED_PARTNER`)의 상세는 result-read context로 열리므로 token이 없어도 된다.
 
 ## 정책 용어 / capability 계층
 
@@ -78,7 +78,7 @@
 | **RS-R40** `SEASON_POST_MATCH` | 전체                                    | `CAMPUS_MERGED`                       | active matched target을 제외한 registration 완료 participant                             | `GENERAL` target은 action-closed list-summary browse. matched partner detail/score는 search가 아니라 result-read context로만 유지하며 target deletion/de-identification 정책이 우선                                                                     |
 | **RS-R41** `SEASON_POST_MATCH` | registration 완료 + `ASSIGNED`          | `SAME_BUILDING_ONLY`                  | 같은 기숙사 registration 완료 participant. active matched target 포함 가능               | `POST_MATCH_COHORT_REVIEW` 목적의 same-dorm cohort list. 신규 후보/action 목적이 아니므로 filter/score/action은 닫고 `NICKNAME` cursor만 제공한다                                                                                                       |
 
-**RS-R42** `SEASON_OPEN`과 `SEASON_MATCHING`의 API 기본 roommate-search scope는 `CAMPUS_MERGED` summary browse다. Frontend는 registration 완료 + `ASSIGNED` viewer에게 `SAME_BUILDING_ONLY`를 먼저 요청할 수 있다. 미등록/selection-required viewer도 `SAME_BUILDING_ONLY` scope toggle 자체는 열 수 있지만, 이 scope는 등록 안내를 위한 gate/empty list이며 detail/score/action/filter를 열지 않는다. 철회 viewer의 `SAME_BUILDING_ONLY`도 같은 시즌 action pool 복귀가 불가하다는 제한 안내를 제공한다. `CAMPUS_MERGED`는 넓은 공개 요약 preview이므로 detail/score/action/filter를 열지 않는다. registration 완료 + `ASSIGNED` viewer의 `SAME_BUILDING_ONLY`는 같은 기숙사 boundary 안에서 detail/score/action/filter를 여는 scope이지만, live `ActiveMatch` viewer에게는 같은 건물 summary list만 제공하고 신규 action/detail CTA는 닫는다. `SEASON_POST_MATCH + SAME_BUILDING_ONLY`는 action 후보 탐색이 아니라 같은 기숙사 cohort review이므로 active matched target을 포함할 수 있지만, filter/score/action은 열지 않는다.
+**RS-R42** `SEASON_OPEN`과 `SEASON_MATCHING`의 API 기본 roommate-search scope는 `CAMPUS_MERGED` summary browse다. Frontend는 registration 완료 + `ASSIGNED` viewer에게 `SAME_BUILDING_ONLY`를 먼저 요청할 수 있다. 미등록/selection-required viewer도 `SAME_BUILDING_ONLY` scope toggle 자체는 열 수 있지만, 이 scope는 등록 안내를 위한 gate/empty list이며 detail/score/action/filter를 열지 않는다. 철회 viewer의 `SAME_BUILDING_ONLY`도 같은 시즌 action pool 복귀가 불가하다는 제한 안내를 제공한다. `CAMPUS_MERGED`는 넓은 공개 요약 preview이므로 filter를 열지 않는다. Detail/score/action은 scope가 아니라 target마다 정하므로, 이 scope에서도 같은 기숙사 target은 조건이 맞으면 열리고 다른 기숙사 target은 닫힌다. registration 완료 + `ASSIGNED` viewer의 `SAME_BUILDING_ONLY`는 같은 기숙사 boundary 안에서 detail/score/action/filter를 여는 scope이지만, live `ActiveMatch` viewer에게는 같은 건물 summary list만 제공하고 신규 action/detail CTA는 닫는다. `SEASON_POST_MATCH + SAME_BUILDING_ONLY`는 action 후보 탐색이 아니라 같은 기숙사 cohort review이므로 active matched target을 포함할 수 있지만, filter/score/action은 열지 않는다.
 
 ### `SEASON_POST_MATCH` summary scope
 
@@ -93,10 +93,11 @@
 | code                                          | 의미                                                                          |
 | --------------------------------------------- | ----------------------------------------------------------------------------- |
 | **RS-R46** `MATCHED_TARGETS_EXCLUDED`         | active matched target은 신규 후보가 아니므로 discovery list에서 제외됐다      |
-| **RS-R47** `DISCOVERY_ACTIONABLE_ONLY`        | 현재 list는 신규 후보 탐색/action candidate 중심으로 구성됐다                 |
+| **RS-R47** `DISCOVERY_ACTIONABLE_ONLY`        | 현재 결과에 bookmark나 match request를 할 수 있는 target이 하나 이상 있다     |
 | **RS-R48** `SCOPE_RESTRICTED_BY_VIEWER_STATE` | viewer의 registration/selection 상태 때문에 사용할 수 있는 scope가 제한됐다   |
 | **RS-R49** `POST_MATCH_ACTION_CLOSED`         | post-match 기간에는 summary browse는 가능하지만 신규 action은 닫혀 있다       |
 | **RS-R50** `DETAIL_UNAVAILABLE_BY_POLICY`     | 일부 summary-visible target은 detail 진입 시 정책 안내 tombstone이 될 수 있다 |
+| **RS-R128** `FILTER_RESULT_EMPTY`             | 필터를 적용한 결과가 0명이다                                                  |
 
 **RS-R51** Notice는 `code`, `severity`, optional `message`로 구성한다. 정책 검증과 서버 테스트는 `code` 중심으로 고정하고, 문구는 제품 surface에서 override할 수 있다. Safety/hidden/deleted로 제외된 target 수나 identity는 notice로 노출하지 않는다. Active matched 제외 count도 roommate-search response 1차 계약에는 포함하지 않으며, 필요하면 별도 집계 service가 제공한다.
 
@@ -124,30 +125,31 @@
 
 ### Bookmark action/list contract
 
-**RS-R64** `actions.canBookmark`는 target이 bookmark 가능한지를 나타내는 action capability다. 실제 bookmark relation과 list는 `bookmarks`가 소유하며, 이 문서는 public target projection이 bookmark owner에게 제공해야 하는 read 기준만 정의한다.
+**RS-R64** `actions.canBookmark`는 target이 bookmark 가능한지를 나타내는 action capability다. 실제 bookmark relation과 list는 `bookmarks`가 소유하며, 이 문서는 public target projection이 bookmark owner에게 제공해야 하는 read 기준만 정의한다. 상대에게 알리지 않는 것과 시즌 종료 뒤 만료는 [matching-lifecycle.md](./matching-lifecycle.md) `ML-R55`·`ML-R65`를 따른다.
 
 | 항목                          | 정책                                                                                                                                                              |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **RS-R65** action open        | same-dormitory, detail-viewable, registration 완료, hidden/deactivated/withdrawn/expired/deleted/deidentified 제외, `SEASON_OPEN`/`SEASON_MATCHING` action window |
 | **RS-R66** action closed      | 다른 dormitory, summary-only target, result-only target, `SEASON_POST_MATCH`, `roomSelectionDate` 이후, viewer/target matched 확정                                |
-| **RS-R67** list target filter | active bookmark row가 있어도 현재 public target으로 노출 불가하면 list에서 제외 또는 tombstone/degrade                                                            |
-| **RS-R68** sort               | `RECENT`는 bookmark relation 시간 기준. `MATCH_SCORE`는 현재 visible target subset에만 적용                                                                       |
+| **RS-R67** list target filter | active bookmark row가 있어도 현재 public target으로 노출 불가하면 list에서 제외한다. 다른 사람과 매칭된 target은 점수 없이 남는다                                 |
+| **RS-R68** sort               | `RECENT`는 bookmark relation 시간 기준. `MATCH_SCORE`는 최근에 담은 200개 가운데 현재 visible target에만 적용하고, 점수가 없는 target은 뒤에 둔다                 |
 | **RS-R69** empty state        | 저장된 row가 없거나 visible target이 없으면 empty list와 `emptyState` metadata를 반환                                                                             |
 
 ### Summary card field set
 
 **RS-R70** 모든 summary-visible target은 detail 가능 여부와 무관하게 동일 field set을 사용한다.
 
-| 필드                                                          | 정책                                                                                                           |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **RS-R71** `profileSummary.nickname`                          | registration 완료 target은 `SeasonParticipantProfile.nicknameSnapshot`; 탈퇴/비식별 target은 tombstone display |
-| **RS-R72** `profileSummary.intro`                             | season profile 소개                                                                                            |
-| **RS-R73** `profileSummary.smokingBehavior`                   | 핵심 생활 마찰 정보                                                                                            |
-| **RS-R74** `profileSummary.sleepHabit`                        | 핵심 생활 마찰 정보                                                                                            |
-| **RS-R75** `profileSummary.relationshipStyle`                 | 관계 성향 정보                                                                                                 |
-| **RS-R76** `exposure.canViewFull` / `exposure.detailViewable` | detail 가능 여부                                                                                               |
-| **RS-R77** `exposure.scoreVisible` / `matchScore?`            | score 가능 target에만 포함                                                                                     |
-| **RS-R78** `actions`                                          | `canRequestMatch`, `canStartChat`를 안정적으로 boolean 제공                                                    |
+| 필드                                                                                        | 정책                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **RS-R71** `profileSummary.nickname`                                                        | `SeasonParticipantProfile.nicknameSnapshot`. 탈퇴/비식별 target은 search result에서 빠진다                                                                                                                |
+| **RS-R72** `profileSummary.intro`                                                           | season profile 소개. 운영 조치로 가린 소개는 원문 대신 안내 문구([incident-enforcement.md](./incident-enforcement.md) `IE-R4`)                                                                            |
+| **RS-R73** `profileSummary.smokingBehavior`                                                 | 핵심 생활 마찰 정보                                                                                                                                                                                       |
+| **RS-R74** `profileSummary.sleepHabit`                                                      | 핵심 생활 마찰 정보                                                                                                                                                                                       |
+| **RS-R75** `profileSummary.relationshipStyle`                                               | 관계 성향 정보                                                                                                                                                                                            |
+| **RS-R76** `exposure.canViewFull` / `exposure.detailViewable`                               | detail 가능 여부                                                                                                                                                                                          |
+| **RS-R77** `exposure.scoreVisible` / `matchScore?`                                          | score 가능 target에만 포함                                                                                                                                                                                |
+| **RS-R78** `actions`                                                                        | `canBookmark`, `canRequestMatch`, `canStartChat`를 안정적으로 boolean 제공하고 닫힌 이유를 `unavailableReasons`로 준다. 대기 중인 신청이 있거나 신청 한도·재신청 대기에 걸리면 `canRequestMatch`를 닫는다 |
+| **RS-R129** `bookmark` / `pendingMatchRequest?` / `activeChatThread?` / `detailEntryToken?` | 내 bookmark 여부, 두 사람 사이의 대기 중인 신청, 열린 대화방, detail 진입 token                                                                                                                           |
 
 **RS-R79** `messageToRoommate`는 summary/detail/request schema에서 제거한다. `collegeCode`/`birthYear`는 account academic identity에서 registration snapshot으로 고정되고, `grade`/`mbti`는 season additional profile이다. 이 값들은 summary 기본 field set에는 포함하지 않으며, manifest가 허용하는 detail-capable scope filter에서만 사용한다.
 
@@ -155,9 +157,9 @@
 
 - **RS-R80** Full detail은 `exposure.canViewFull = true` target만 허용한다.
 - **RS-R81** 정상 summary entry에서 진입했지만 full detail을 볼 수 없는 target은 `detailEntryToken` 검증 후 tombstone shell로 안내할 수 있다.
-- **RS-R82** `detailEntryToken`이 없거나 위조/만료/다른 viewer·season·target에 대해 재사용되면 direct/probing 접근으로 보고 `404 PROFILE_NOT_VISIBLE`로 닫는다.
+- **RS-R82** `detailEntryToken`이 없거나 위조/만료/다른 viewer·season·target에 대해 재사용되면 direct/probing 접근으로 보고 `404 PROFILE_NOT_VISIBLE`로 닫는다. 확정된 매칭 상대는 token 없이 열 수 있지만, 위조·만료 등 맞지 않는 token을 보내면 똑같이 `404`다.
 - **RS-R83** `matchScore`는 `exposure.scoreVisible = true` target에만 포함한다.
-- **RS-R84** `compatibility` 상세 payload는 `exposure.scoreVisible = true`이고 full detail이 열린 경우에만 포함한다. Payload는 shared allowlist axis id, normalized score/bucket, hidden notice code만 포함하며 raw lifestyle value, viewer/target condition value, scoring matrix/debug key를 포함하지 않는다.
+- **RS-R84** `compatibility` 상세 payload는 `exposure.scoreVisible = true`이고 full detail이 열린 경우에만 포함한다. Payload는 shared allowlist axis id, normalized score/bucket, 항목별 비교 글(target의 생활패턴 답과 viewer 자신의 조건·생활패턴 답의 표시 문구), hidden notice code만 포함한다. Target의 원하는 룸메 조건, raw enum code, scoring matrix/debug key는 포함하지 않는다.
 - **RS-R85** `drinkingFrequency`, `drinkingTolerance`는 public non-exposure 필드이므로 summary와 detail 둘 다에서 보이지 않는다. Compatibility에서도 음주 축은 public axis로 노출하지 않고 정책상 제외 notice code만 제공한다.
 - **RS-R86** 타인의 roommate condition fields는 detail에 노출하지 않는다.
 - **RS-R87** 미등록 viewer 또는 selection-required viewer는 시즌 기간 등록 완료 target summary를 볼 수 있으나, detail/score/match/chat action은 닫힌다.
@@ -168,19 +170,19 @@
 
 ### Manifest 제공 방식
 
-| surface                                      | 정책                                                                                                                            |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **RS-R89** Search response embedded manifest | 모든 search response에 현재 `scope`, `purpose`, `filter`, `sort`, `manifestRevision`, `availabilityNotices`를 포함한다          |
-| **RS-R90** Preflight endpoint                | scope toggle/bottom sheet를 미리 구성하기 위해 같은 manifest를 제공한다. 실제 제출 검증은 search response/owner가 다시 수행한다 |
-| **RS-R91** manifestRevision                  | scope-specific manifest hash + active college catalog revision을 포함한다. 보안 토큰이 아니라 drift detection key다             |
-| **RS-R92** stale manifest                    | stale preflight로 불가능한 query가 제출되면 `400 INVALID_ROOMMATE_SEARCH_QUERY`로 닫고 최신 manifest 기반 재동기화를 유도한다   |
+| surface                                      | 정책                                                                                                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **RS-R89** Search response embedded manifest | 모든 search response에 현재 `scope`, `purpose`, `filter`, `sort`, `manifestRevision`, `availabilityNotices`를 포함한다                         |
+| **RS-R90** Preflight endpoint                | scope toggle/bottom sheet를 미리 구성하기 위해 같은 manifest를 제공한다. 실제 제출 검증은 search response/owner가 다시 수행한다                |
+| **RS-R91** manifestRevision                  | 필터 정책 버전, 캠퍼스, 시즌 상태, scope, purpose, 기준 연도, active college code를 이어 붙인 값이다. 보안 토큰이 아니라 drift detection key다 |
+| **RS-R92** stale manifest                    | stale preflight로 불가능한 query가 제출되면 `400 INVALID_ROOMMATE_SEARCH_QUERY`로 닫고 최신 manifest 기반 재동기화를 유도한다                  |
 
 ### Scope purpose와 필터 가능 범위
 
 | scope / purpose                                                                                  | 필터 정책                                                                                                                  | 정렬 정책                                                         |
 | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | **RS-R93** `CAMPUS_MERGED` / broad preview                                                       | 필터 없음. 넓은 미리보기 목록이며 summary-safe filter도 제공하지 않는다                                                    | `NICKNAME` cursor                                                 |
-| **RS-R94** `SAME_BUILDING_ONLY` / actionable detail discovery (`SEASON_OPEN`, `SEASON_MATCHING`) | detail-capable target을 대상으로 lifestyle public fields + academic/additional filters를 제공한다                          | `MATCH_SCORE` cursor를 기본 후보로 제공, `NICKNAME` fallback 가능 |
+| **RS-R94** `SAME_BUILDING_ONLY` / actionable detail discovery (`SEASON_OPEN`, `SEASON_MATCHING`) | detail-capable target을 대상으로 정해 둔 lifestyle field 8개(`RS-R98`) + academic/additional filters를 제공한다            | `MATCH_SCORE` cursor를 기본 후보로 제공, `NICKNAME` fallback 가능 |
 | **RS-R95** `SAME_BUILDING_ONLY` / broad preview (`SEASON_MATCHING` live `ActiveMatch`)           | 이미 매칭된 viewer의 같은 건물 summary list. 신규 후보 action/detail surface가 아니므로 filter를 제공하지 않는다           | `NICKNAME` cursor                                                 |
 | **RS-R96** `SAME_BUILDING_ONLY` / cohort review (`SEASON_POST_MATCH`)                            | 결과 회고용 same-dorm cohort list. 신규 action 목적이 아니므로 additional/detail filter와 score sort는 1차 제공하지 않는다 | `NICKNAME` cursor                                                 |
 
@@ -188,14 +190,14 @@
 
 ### Filter field contract
 
-| field                              | query shape                                                                                 | 허용 scope                                       | 정책                                                                                                                        |
-| ---------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| **RS-R98** lifestyle public fields | dotted scalar params (`smokingBehavior=NO` 등)                                              | `SAME_BUILDING_ONLY` actionable detail discovery | 상대의 공개 가능한 생활/수면 profile field 기반 filter                                                                      |
-| **RS-R99** `college`               | `college.operator`, `college.values[]`                                                      | `SAME_BUILDING_ONLY` actionable detail discovery | viewer campus active college catalog 안에서 `INCLUDE` 또는 `EXCLUDE` 단일 operator만 허용                                   |
-| **RS-R100** `grade`                | `grade.operator`, `grade.values[]` 또는 구현 단계의 동등 normalized shape                   | `SAME_BUILDING_ONLY` actionable detail discovery | season additional profile 기반 filter                                                                                       |
-| **RS-R101** `mbtiTraits`           | `mbtiTraits.energy`, `mbtiTraits.perception`, `mbtiTraits.decision`, `mbtiTraits.lifestyle` | `SAME_BUILDING_ONLY` actionable detail discovery | profile write는 full MBTI를 요구하지만 search는 각 차원 one-of 또는 wildcard(null)를 허용                                   |
-| **RS-R102** `ageBand`              | `ageBand.values[]`                                                                          | `SAME_BUILDING_ONLY` actionable detail discovery | 한국식 나이 code를 account `birthYear` snapshot의 season reference year 기준 bucket으로 변환해 계산                         |
-| **RS-R103** `minScore`             | `minScore=90\|80\|70\|60`                                                                   | `SAME_BUILDING_ONLY` actionable detail discovery | query-time score calculation 이후 적용되는 post-score threshold filter. `minScore`만 요청해도 `MATCH_SCORE` 정렬로 적용된다 |
+| field                       | query shape                                                                                 | 허용 scope                                       | 정책                                                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **RS-R98** lifestyle fields | dotted scalar params (`smokingBehavior=NO` 등)                                              | `SAME_BUILDING_ONLY` actionable detail discovery | 상대의 `smokingBehavior`, `bedtime`, `wakeTime`, `noiseSensitivity`, `cleanLevel`, `sleepHabit`, `indoorEating`, `relationshipStyle` 8개만 filter로 쓴다. `sleepHabit=HAS`는 잠버릇이 있는 target 전체다 |
+| **RS-R99** `college`        | `college.operator`, `college.values[]`                                                      | `SAME_BUILDING_ONLY` actionable detail discovery | viewer campus active college catalog 안에서 `INCLUDE` 또는 `EXCLUDE` 단일 operator만 허용                                                                                                                |
+| **RS-R100** `grade`         | `grade.operator`, `grade.values[]`                                                          | `SAME_BUILDING_ONLY` actionable detail discovery | season additional profile 기반 filter. `INCLUDE`만 허용                                                                                                                                                  |
+| **RS-R101** `mbtiTraits`    | `mbtiTraits.energy`, `mbtiTraits.perception`, `mbtiTraits.decision`, `mbtiTraits.lifestyle` | `SAME_BUILDING_ONLY` actionable detail discovery | profile write는 full MBTI를 요구하지만 search는 각 차원 one-of 또는 wildcard(null)를 허용                                                                                                                |
+| **RS-R102** `ageBand`       | `ageBand.values[]`                                                                          | `SAME_BUILDING_ONLY` actionable detail discovery | 값은 `20`, `21`, `22`, `23`, `24`, `25_PLUS`. 한국식 나이 code를 account `birthYear` snapshot의 season reference year(시즌 종료일의 연도) 기준으로 변환해 계산                                           |
+| **RS-R103** `minScore`      | `minScore=90\|80\|70\|60`                                                                   | `SAME_BUILDING_ONLY` actionable detail discovery | query-time score calculation 이후 적용되는 post-score threshold filter. `minScore`만 요청해도 `MATCH_SCORE` 정렬로 적용된다                                                                              |
 
 공통 validation:
 
@@ -229,7 +231,7 @@
 중요:
 
 - **RS-R120** Cursor-only pagination을 사용하며 offset compatibility bridge를 두지 않는다.
-- **RS-R121** Request는 `limit`, `cursor?`, `scope`, `sort`, dotted filters를 사용한다. Response는 `pageInfo.nextCursor`, `pageInfo.hasNextPage`, `availabilityNotices`, manifest를 제공한다.
+- **RS-R121** Request는 `limit`(기본 20, 최대 50), `cursor?`, `scope`, `sort`, dotted filters를 사용한다. Response는 `pageInfo.nextCursor`, `pageInfo.hasNextPage`, `availabilityNotices`, manifest를 제공한다.
 - **RS-R122** Cursor는 HMAC signed opaque token이며 viewer/season/scope/sort/query digest/last item boundary/expiry를 포함한다.
 - **RS-R123** Cursor TTL은 10분이다. 만료, signature mismatch, query digest mismatch는 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
 - **RS-R124** `MATCH_SCORE` sort는 `SAME_BUILDING_ONLY` actionable detail discovery에서만 제공한다. `CAMPUS_MERGED`와 `SEASON_POST_MATCH` cohort review는 `NICKNAME` sort를 사용한다.
@@ -266,3 +268,4 @@
 | 2026-12-11 | 검색 query root 문장의 계정 table 이름을 `UserAccount`로 고쳤다(계정 row 분할, 규칙 뜻은 같음)                                                                                                                                                                                                                                                             | #1194              |
 | 2026-12-24 | 북마크 소유 module 이름을 `bookmarks`로 고쳤다(폴더 이동, 규칙 뜻은 같음)                                                                                                                                                                                                                                                                                  |
 | 2027-01-02 | 번호가 없던 규칙에 `RS-R1`~`RS-R127`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                                                                                                                                                                              | #1711              |
+| 2027-01-02 | detail token, 카드와 상세가 주는 값, 필터가 받는 값, 안내 code(RS-R128), 북마크 목록을 지금 동작대로 적고 카드의 나머지 칸(RS-R129)을 더한다(Owner 확인)                                                                                                                                                                                                   | #1711              |
