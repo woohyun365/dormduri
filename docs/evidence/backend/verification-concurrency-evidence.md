@@ -4,7 +4,8 @@
 > 이 문서는 인증 code 규칙의 owner가 아닙니다. 현재 규칙은 [인증 정책](../../policies/authentication.md) `AU-R93`이, transaction helper는
 > [platform/database README](../../../apps/api/src/platform/database/README.md#lock으로-순서를-지키는-read-committed-transaction)가 소유합니다.
 
-여러 사람이 동시에 인증 code를 요청하면 일부가 503으로 끝나던 문제의 재현 방법, 원인, 대안, 수정 전후 측정을 기록합니다.
+여러 사람이 동시에 인증 code를 요청하면 일부가 503으로 끝나던 문제의 재현 방법, 원인, 대안, 수정 전후 측정을 기록합니다. 같은 원인으로
+동시 가입이 실패하던 문제는 §8에 적습니다.
 
 ## 1. 문제와 관측
 
@@ -112,12 +113,59 @@ Read Committed로 낮춰도 되는 근거는 셋입니다.
   여전히 실패합니다.
 - §4의 page 관측, §5의 IP index 비교, 위 event loop 측정은 일회성 probe로 쟀고 저장소에 두지 않아 §2 명령으로는 다시 만들 수 없습니다.
   상한이 2초로 돌아가면 `apps/api/test/integration/platform/prisma-pool.integration.spec.ts`가 실패합니다.
-- 가입 제출, 비밀번호 재설정 제출, 메일 발송 결과 기록은 Serializable로 남아 있습니다. 여러 사람이 이 단계를 동시에 끝낼 때의 충돌은 재지 않았습니다.
+- 비밀번호 재설정 제출과 메일 발송 결과 기록은 Serializable로 남아 있습니다. 여러 사람이 이 단계를 동시에 끝낼 때의 충돌은 재지 않았습니다.
 - 격리 수준, 읽는 문장, index, PostgreSQL major 판이 바뀌면 §2 명령으로 다시 잽니다.
 
-## 8. Interview map
+## 8. 가입 제출의 같은 문제 (#1707, 2027-01-02)
+
+가입 제출도 grant lock을 잡은 Serializable transaction이었습니다. 회원이 거의 없을 때 서로 다른 40명이 함께 가입을 끝내면 일부가 503
+`TRANSACTION_RETRY_EXHAUSTED`를 받았습니다. 서비스를 막 연 때가 이 조건입니다.
+
+```bash
+# §2의 일회용 DB를 씁니다. 수정 전을 잴 때만 가입 command를 되돌립니다.
+git checkout 5a12cd3c2 -- apps/api/src/user/account-lifecycle/registration/signup.command.ts
+
+DATABASE_URL='postgresql://dormduri_dev:dormduri_dev_password@localhost:55704/dormduri?schema=public' \
+  pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
+  test/integration/user/auth/signup-concurrency.integration.spec.ts -t '서로 다른 40명'
+```
+
+| 40명이 동시에 가입 (다섯 번) | 수정 전 (`5a12cd3c2`) | 수정 후   |
+| ---------------------------- | --------------------- | --------- |
+| 503을 받은 사람              | 0·20·0·0·0            | 0·0·0·0·0 |
+| 충돌 재시도                  | 23·106·10·36·15       | 0·0·0·0·0 |
+
+503은 회차마다 나지 않지만 재시도는 모든 회차에 났습니다. 그래서 회귀 test는 503과 재시도가 모두 0인지 봅니다.
+
+**원인.** 가입은 계정, 프로필, 닉네임, 학적, 동의, 세션, 보안 사건을 여러 table에 쓰면서 외래 key와 unique 확인, 재가입 제한, 이을 기록을
+읽습니다. 회원이 적으면 이 읽기가 모든 가입에 같은 index page이거나 index 전체입니다.
+
+- 수정 전 가입 여섯 건의 `SIReadLock`을 보니 계정과 프로필의 기본 key, 동의 기록, grant index는 같은 page를, 재가입 제한과 이을 기록
+  index는 전체를 여섯 건이 함께 기억했습니다(일회성 관측).
+- PostgreSQL log에서 취소된 문장은 동의 기록·보안 사건·세션의 INSERT, 계정 조회, COMMIT에 걸쳐 있었습니다. 한 table의 문제가 아니라서
+  읽기 하나를 고치는 것으로는 없어지지 않습니다.
+
+**고침.** 가입을 Read Committed로 낮추고, Serializable이 대신 지켜 주던 겹침을 하나씩 다른 수단으로 지킵니다.
+
+| 겹치는 일                    | 지키는 수단                                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 같은 grant로 두 번 가입      | 첫 문장의 advisory lock과 grant의 조건부 소비                                                         |
+| 같은 이메일, 같은 닉네임     | unique 제약                                                                                           |
+| 같은 이메일의 탈퇴           | 계정 행을 넣는 문장이 탈퇴의 commit을 기다리고, 재가입 제한과 이을 기록은 그 뒤에 읽습니다.           |
+| 이어질 차단을 상대가 푸는 일 | 가입은 이을 차단 행을 `FOR SHARE`로 잠그고, 풀기는 그 행을 조건부로 갱신한 뒤에 이어진 행을 지웁니다. |
+
+재시도를 늘리는 안은 §5와 같은 이유로, 가입 transaction 안의 읽기를 밖으로 빼는 안은 외래 key와 unique 확인의 읽기가 그대로 남아
+기각했습니다.
+
+회귀 보호는 위 spec입니다. 가입을 Serializable로 되돌리거나, 재가입 제한을 계정 행보다 먼저 읽거나, `FOR SHARE`를 빼거나, 풀기에서 이어진
+행을 지우지 않으면 해당 test가 실패하는 것을 하나씩 바꿔 확인했습니다.
+
+로컬 단일 장비와 instance 하나의 값이고, 비밀번호 hash는 미리 만들어 transaction이 겹치게 했습니다. 운영에서의 비율은 재지 않았습니다.
+
+## 9. Interview map
 
 - 서로 다른 사람의 요청이 왜 충돌했나: §4. 행이 아니라 index page를 읽은 것으로 기억합니다.
 - 왜 처음에는 한 IP의 문제로 보였나: §4. Table이 크면 IP index의 page만 겹칩니다.
 - 격리 수준을 낮춰도 안전한 이유는: §5의 근거 셋.
+- 가입에서는 격리 수준 대신 무엇이 겹침을 막나: §8의 표.
 - 무엇이 아직 측정되지 않았나: §7.

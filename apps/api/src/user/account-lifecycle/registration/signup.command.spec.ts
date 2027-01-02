@@ -28,7 +28,7 @@ describe('signup command', () => {
   const userCreate = vi.fn();
   const prisma = {
     getDatabaseNow: vi.fn(),
-    runSerializableTransaction: vi.fn(),
+    runReadCommittedTransaction: vi.fn(),
     userAccount: {
       create: accountRowsFrom(userCreate),
       findUnique: vi.fn(),
@@ -133,7 +133,7 @@ describe('signup command', () => {
     prisma.$queryRawTyped.mockResolvedValue([{ id: 'code-1' }]);
     prisma.verificationCode.updateMany.mockResolvedValue({ count: 1 });
     prisma.registrationBlock.findFirst.mockResolvedValue(null);
-    prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
+    prisma.runReadCommittedTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         $queryRawTyped: prisma.$queryRawTyped,
         collegeMaster: { findFirst: prisma.collegeMaster.findFirst },
@@ -186,7 +186,7 @@ describe('signup command', () => {
     });
     expect(verificationService.isSignupAdmitted).toHaveBeenCalledWith(input.email.toLowerCase());
     expect(verificationService.resolveVerificationGrant).not.toHaveBeenCalled();
-    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).not.toHaveBeenCalled();
   });
 
   it('signup grant의 email subject가 입력 email과 다르면 가입 검증 전에 거부한다', async () => {
@@ -198,7 +198,7 @@ describe('signup command', () => {
     });
 
     expect(nicknamePolicy.validate).not.toHaveBeenCalled();
-    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).not.toHaveBeenCalled();
   });
 
   it('그 메일로 인증됐지만 이미 쓰였거나 밀린 grant이고 계정이 있으면 가입됨으로 답한다', async () => {
@@ -221,7 +221,7 @@ describe('signup command', () => {
       select: { id: true },
     });
     expect(submissionAdmission.consume).not.toHaveBeenCalled();
-    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -272,7 +272,7 @@ describe('signup command', () => {
     });
 
     expect(nicknamePolicy.validate).not.toHaveBeenCalled();
-    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).not.toHaveBeenCalled();
   });
 
   it('비밀번호 정책 위반은 hash와 signup transaction 전에 거부한다', async () => {
@@ -300,7 +300,7 @@ describe('signup command', () => {
     expect(passwordHasher.hashSignupPassword).not.toHaveBeenCalled();
     expect(nicknamePolicy.validate).not.toHaveBeenCalled();
     expect(sessionService.prepareSessionIssue).not.toHaveBeenCalled();
-    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).not.toHaveBeenCalled();
     expect(credentialMetrics.recordPasswordPolicyRejected).toHaveBeenCalledWith(
       'signup',
       'too_short',
@@ -315,7 +315,7 @@ describe('signup command', () => {
       code: 'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE',
       retryAfterSeconds: 2,
     });
-    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).not.toHaveBeenCalled();
     expect(credentialMetrics.recordPasswordPolicyRejected).not.toHaveBeenCalled();
   });
 
@@ -351,7 +351,7 @@ describe('signup command', () => {
     });
     expect(nicknamePolicy.validate).not.toHaveBeenCalled();
     expect(passwordHasher.hashSignupPassword).not.toHaveBeenCalled();
-    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).not.toHaveBeenCalled();
     expect(credentialMetrics.recordPasswordPolicyRejected).toHaveBeenCalledWith('signup', 'common');
   });
 
@@ -391,7 +391,7 @@ describe('signup command', () => {
     });
 
     expect(nicknamePolicy.validate).toHaveBeenCalledWith(input.nickname);
-    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).not.toHaveBeenCalled();
     expect(prisma.legalDocumentVersion.findMany).not.toHaveBeenCalled();
     expect(prisma.legalAcceptanceRecord.createMany).not.toHaveBeenCalled();
     expect(sessionService.prepareSessionIssue).not.toHaveBeenCalled();
@@ -414,7 +414,7 @@ describe('signup command', () => {
     const result = await signup(deps as never, input, verificationGrant);
 
     expect(nicknamePolicy.validate).toHaveBeenCalledWith('테스터');
-    expect(prisma.runSerializableTransaction).toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).toHaveBeenCalled();
     expect(prisma.legalDocumentVersion.findMany).toHaveBeenCalledTimes(4);
     expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(1);
     const createUserCalls = prisma.userAccount.create.mock.calls as unknown as Array<
@@ -543,9 +543,9 @@ describe('signup command', () => {
     });
   });
 
-  it('signup 최초 session은 account와 같은 serializable transaction에서 생성한다', async () => {
+  it('signup 최초 session은 account와 같은 transaction에서 생성한다', async () => {
     let transactionOpen = false;
-    prisma.runSerializableTransaction.mockImplementation(
+    prisma.runReadCommittedTransaction.mockImplementation(
       async (callback: (tx: unknown) => Promise<unknown>) => {
         transactionOpen = true;
         try {
@@ -741,7 +741,7 @@ describe('signup command', () => {
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
 
-  it('재가입이 제한된 이메일은 계정을 만들지 않고 가입됨으로 답한다', async () => {
+  it('재가입이 제한된 이메일의 가입은 transaction 전체를 되돌리고 가입됨으로 답한다', async () => {
     prisma.registrationBlock.findFirst.mockResolvedValue({ id: 'block-1' });
 
     await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
@@ -749,7 +749,8 @@ describe('signup command', () => {
       code: 'AUTH_EMAIL_ALREADY_REGISTERED',
     });
 
-    expect(prisma.userAccount.create).not.toHaveBeenCalled();
+    await expect(prisma.runReadCommittedTransaction.mock.results[0]?.value).rejects.toThrow();
+    expect(prisma.legalAcceptanceRecord.createMany).not.toHaveBeenCalled();
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
 
@@ -784,7 +785,7 @@ describe('signup command', () => {
       '[AuthSignupOwner] user display identity row is required',
     );
 
-    expect(prisma.runSerializableTransaction).toHaveBeenCalled();
+    expect(prisma.runReadCommittedTransaction).toHaveBeenCalled();
     expect(prisma.verificationCode.updateMany).toHaveBeenCalledTimes(1);
     expect(prisma.legalAcceptanceRecord.createMany).not.toHaveBeenCalled();
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
@@ -827,14 +828,14 @@ describe('signup command', () => {
       'session store unavailable',
     );
 
-    expect(prisma.runSerializableTransaction).toHaveBeenCalledTimes(1);
+    expect(prisma.runReadCommittedTransaction).toHaveBeenCalledTimes(1);
     expect(sessionService.appendPreparedSession).toHaveBeenCalledTimes(1);
     expect(securityEvents.recordInTransaction).not.toHaveBeenCalled();
   });
 
   it('transaction이 충돌 재시도를 다 쓰면 가입 실패 응답으로 바꾸지 않고 재시도 소진 오류를 전파한다', async () => {
     const exhausted = new SerializableTransactionRetryExhaustedError(new Error('conflict'));
-    prisma.runSerializableTransaction.mockRejectedValue(exhausted);
+    prisma.runReadCommittedTransaction.mockRejectedValue(exhausted);
 
     await expect(signup(deps as never, input, verificationGrant)).rejects.toBe(exhausted);
 

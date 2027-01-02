@@ -64,6 +64,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageRefs: [
       'src/user/account-lifecycle/registration/signup.command.spec.ts',
       'test/integration/user/auth/auth-lifecycle.integration.spec.ts',
+      'test/integration/user/auth/signup-concurrency.integration.spec.ts',
     ],
     rationale: 'signup user/profile 초기 row는 동일 transaction에서 생성되어야 한다.',
   }),
@@ -445,6 +446,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageRefs: [
       'src/safety/blocks/commands/create-block.command.spec.ts',
       'test/integration/safety/social-safety-block.integration.spec.ts',
+      'test/integration/user/auth/signup-concurrency.integration.spec.ts',
     ],
     rationale: 'block delete는 active block 상태와 event append를 동일 transaction에서 해소한다.',
   }),
