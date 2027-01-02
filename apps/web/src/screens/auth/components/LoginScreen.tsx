@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, type FormEvent, type ReactNode, type Ref } fr
 import { tallPrimaryButton } from '@/screens/ui/controls';
 import { Checkbox, FormField, ResultNote, type AuthPalette } from '@/screens/ui/form';
 import { useFocusAfterResult } from '@/screens/ui/form/focus';
+import { bothEmailsLoginCopy } from '../model/bothEmailsCopy';
 import { loginCopy } from '../model/loginCopy';
 import type {
   LoginFieldErrors,
@@ -44,6 +45,8 @@ export type LoginScreenProps = {
   onRememberMeChange: (value: boolean) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   palette?: AuthPalette;
+  /** Either address logs in, the school's or the one in daily use. */
+  bothEmails?: boolean;
 };
 
 // The login screen (frame H), with both fields on one screen (Owner 2026-12-28). The form is never disabled before a try:
@@ -77,7 +80,9 @@ export function LoginScreen({
   onRememberMeChange,
   onSubmit,
   palette,
+  bothEmails = false,
 }: LoginScreenProps) {
+  const words = bothEmails ? bothEmailsLoginCopy : loginCopy;
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -108,7 +113,7 @@ export function LoginScreen({
       : null;
 
   return (
-    <AuthSplitFrame picture palette={palette}>
+    <AuthSplitFrame picture palette={palette} bothEmails={bothEmails}>
       <AuthQuestion title={loginCopy.title} room="login">
         <div className="flex flex-col gap-3 max-lg:airy:gap-3.5 lg:airy:gap-5.5">
           {/* POST, so that a submit no script handles never puts the password in the address. */}
@@ -125,17 +130,17 @@ export function LoginScreen({
                 <p className="text-body-sm text-fg-quiet">{routeStatus.message}</p>
               ) : null}
               <p id={schoolEmailId} className="sr-only">
-                {loginCopy.description}
+                {words.description}
               </p>
               <FormField
                 look="line"
                 labelHidden
-                label={loginCopy.emailLabel}
+                label={words.emailLabel}
                 type="email"
                 name="email"
                 inputMode="email"
                 autoComplete="username"
-                placeholder={loginCopy.emailLabel}
+                placeholder={words.emailLabel}
                 value={values.email}
                 onChange={onEmailChange}
                 error={fieldErrors.email}
@@ -204,9 +209,11 @@ export function LoginScreen({
           </form>
           <div className="flex flex-col items-center gap-2 text-body-sm max-lg:airy:gap-2.5 lg:airy:gap-3.5">
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-              <Link href="/find-email" className={quietTextLink}>
-                {loginCopy.findEmail}
-              </Link>
+              {bothEmails ? null : (
+                <Link href="/find-email" className={quietTextLink}>
+                  {loginCopy.findEmail}
+                </Link>
+              )}
               <Link href="/password-reset" className={quietTextLink}>
                 {loginCopy.findPassword}
               </Link>
@@ -217,7 +224,7 @@ export function LoginScreen({
             <p className="text-fg-quiet">
               {loginCopy.noAccount}{' '}
               <Link href="/signup" className={textLink}>
-                {loginCopy.signup}
+                {words.signup}
               </Link>
             </p>
           </div>

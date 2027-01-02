@@ -9,6 +9,9 @@ import { isHandPress } from './handPress';
 /** How long a pressed choice shows as picked before the next question comes. */
 const PICK_SHOWN_MS = 220;
 
+/** A choice with what picking it means, said under its name. */
+export type RowChoice<Value extends string> = Choice<Value> & { readonly hint?: string };
+
 // The choices that answer a question, one to a row (Owner 2026-12-28): native radios, so the arrow keys move the choice
 // and a screen reader hears a group named by the question. The radio lies clear over its whole row. Pressing it picks the
 // row and goes on (`onPress`); a choice moved by the keyboard or set by a screen reader (`isHandPress`) stays, as the
@@ -26,7 +29,7 @@ export function ChoiceRows<Value extends string>({
 }: {
   /** The id of the question's title. */
   labelledBy: string;
-  options: readonly Choice<Value>[];
+  options: readonly RowChoice<Value>[];
   value: Value | null;
   onChange: (value: Value) => void;
   /** A row was pressed with a pointer, picked before or not. */
@@ -79,7 +82,14 @@ export function ChoiceRows<Value extends string>({
               }}
               className="peer absolute inset-0 size-full cursor-pointer opacity-0"
             />
-            {option.label}
+            {option.hint ? (
+              <span className="flex flex-col gap-0.5 py-3.5">
+                <span>{option.label}</span>{' '}
+                <span className="text-body-sm font-normal text-fg-quiet">{option.hint}</span>
+              </span>
+            ) : (
+              option.label
+            )}
             <Check
               aria-hidden="true"
               strokeWidth={2.6}

@@ -65,7 +65,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   고지가 막대에 가립니다.
 - 줄바꿈: 제목은 `text-balance`이고, 나머지 글은 root(`authRootProps`·`paletteRootProps`)의 `break-keep`·`text-pretty`·`wrap-break-word`를
   물려받습니다([한국어 줄바꿈](../styles/tokens/README.md#한국어-줄바꿈)).
-- 큰 창: 그림 면이 화면 절반인 골격은 `2xl`(1536px)부터 그림 위 서비스 문구만 랜딩 첫 문구 크기로 키웁니다(제목 `text-display-1`,
+- 큰 창: 그림 위에 서비스 문구를 두는 골격(인증 화면의 골격 H)은 `2xl`(1536px)부터 그림 위 서비스 문구만 랜딩 첫 문구 크기로 키웁니다(제목 `text-display-1`,
   설명 `text-title-3`). form의 제목·label·입력 칸·단추는 창이 커져도 그대로입니다. 읽는 거리와 form 폭이 같기 때문입니다.
 - 그림 위 글자: 제목은 `text-lift`, 강조 낱말은 `text-glow`입니다. 그림이나 글자 자리·크기를 바꾸면 화소 대비를 다시 잽니다.
 - 랜딩에만 두는 것: 등장 motion(`line-rise`·`card-in`·`media-settle`)과 빛나는 알약 단추(`depth-glow`·`lift-on-hover`). 할 일을

@@ -52,6 +52,8 @@ export function EmailRequestForm({
   locked = false,
   notice,
   hint,
+  hintId,
+  later,
   field = { label: emailCodeCopy.emailLabel, placeholder: emailCodeCopy.emailPlaceholder },
 }: {
   code: EmailCodeState;
@@ -66,6 +68,10 @@ export function EmailRequestForm({
   notice?: ReactNode;
   /** Another way for a member this question is not for, under the field. */
   hint?: ReactNode;
+  /** The hint's id, where the field is described by it. */
+  hintId?: string;
+  /** The way on without an address, under the button. */
+  later?: ReactNode;
   /** The field's words when the address is not the school one (the email finding's recovery address). */
   field?: { label: string; placeholder: string; describedBy?: string };
 }) {
@@ -105,7 +111,11 @@ export function EmailRequestForm({
           disabled={pending}
           inputRef={emailRef}
         />
-        {hint ? <p className="text-body-sm text-fg-quiet">{hint}</p> : null}
+        {hint ? (
+          <p id={hintId} className="text-body-sm text-fg-quiet">
+            {hint}
+          </p>
+        ) : null}
       </div>
       <div {...questionAction}>
         <CodeNotice notice={code.notice} focusRef={noticeRef} />
@@ -117,6 +127,7 @@ export function EmailRequestForm({
         >
           <WaitLabel label={emailCodeCopy.request} seconds={code.requestWaitSeconds} />
         </button>
+        {later}
       </div>
       <p role="status" className="sr-only">
         {code.requesting ? emailCodeCopy.requesting : ''}

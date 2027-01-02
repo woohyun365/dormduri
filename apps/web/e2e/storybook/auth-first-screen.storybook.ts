@@ -22,6 +22,15 @@ const QUESTIONS = [
   'auth-page-find-email--empty',
   'auth-page-find-email--found',
   'auth-page-find-email--found-long',
+  'auth-page-two-emails--login',
+  'auth-page-two-emails--start',
+  'auth-page-two-emails--school-email',
+  'auth-page-two-emails--signup-code-unusable',
+  'auth-page-two-emails--login-email',
+  'auth-page-two-emails--login-email-code',
+  'auth-page-two-emails--campus-not-open',
+  'auth-page-two-emails--complete-by-code',
+  'auth-page-two-emails--offer',
 ];
 const PHONES = [
   { width: 390, height: 664 },

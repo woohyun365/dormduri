@@ -380,6 +380,56 @@
   }
 }
 
+/* The login, signup and password-reset pages (screens/auth AuthSplitFrame, Owner 2027-01-02). From lg the night room fills
+   the window and the question stands on a panel that floats over its left side, as tall as the window and as wide from step
+   to step. Below lg the picture is a band, and the panel's round top lies over its foot. `auth-split` is the page root. */
+@utility auth-split {
+  --auth-panel: clamp(28.75rem, 42vw, 38.75rem);
+  --auth-gap: 1.5rem;
+}
+
+@utility auth-panel {
+  width: var(--auth-panel);
+  min-height: calc(100svh - 2 * var(--auth-gap));
+  margin: var(--auth-gap);
+  border: 1px solid var(--color-stroke-subtle);
+  border-radius: 2rem;
+  /* On the dark palette a step lighter than the night it floats on. */
+  background-color: var(--color-layer-floating);
+  box-shadow:
+    0 2px 4px color-mix(in oklab, var(--color-media-scrim) 5%, transparent),
+    0 30px 60px -24px color-mix(in oklab, var(--color-media-scrim) 32%, transparent);
+}
+
+@utility auth-panel-over-band {
+  margin-top: -1.875rem;
+  border-radius: 1.75rem 1.75rem 0 0;
+}
+
+@utility auth-band {
+  max-height: clamp(9.375rem, 35svh, 18.25rem);
+}
+
+/* The dark the room's picture ends in. Its palette is the dark one (ArtPanel). */
+@utility auth-night {
+  background-color: color-mix(
+    in oklab,
+    var(--color-layer-default) 55%,
+    var(--color-layer-basement)
+  );
+}
+
+@utility auth-night-picture {
+  left: 30%;
+  mask-image: linear-gradient(90deg, transparent, black 22%);
+}
+
+@utility auth-night-words {
+  top: 10svh;
+  left: calc(var(--auth-panel) + var(--auth-gap) + 5vw);
+  right: 2.5rem;
+}
+
 /* The next question of a flow comes in from the side it lies on. Only the place moves: the words are never faint. */
 @keyframes question-in {
   from {
