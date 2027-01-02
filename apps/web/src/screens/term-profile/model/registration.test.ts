@@ -15,6 +15,7 @@ import {
 import {
   openRegistration,
   placeAmongQuestions,
+  placeReached,
   registrationReducer,
   startRegistration,
   type RegistrationAction,
@@ -27,7 +28,7 @@ const open = (draft: RegistrationDraft) => openRegistration(draft, ids);
 const run = (state: RegistrationState, ...actions: RegistrationAction[]) =>
   actions.reduce(registrationReducer, state);
 const at = (place: RegistrationDraft['place'], answers = fullAnswers, answeredBefore = false) =>
-  open({ answers, place, answeredBefore });
+  open({ answers, place, answeredBefore, returnTo: null });
 
 describe('questions', () => {
   it('asks every field of the contract once, each with all of its answers', () => {
@@ -127,11 +128,55 @@ describe('registration', () => {
   });
 
   it('asks the dormitory again when it is gone from the list, and goes back to where the member was', () => {
-    const draft = { answers: fullAnswers, place: 'end', answeredBefore: false } as const;
+    const draft = {
+      answers: fullAnswers,
+      place: 'end',
+      answeredBefore: false,
+      returnTo: null,
+    } as const;
     const gone = openRegistration(draft, ['saerom']);
     expect(gone).toMatchObject({ place: 'dormitory', answers: { dormitoryId: null } });
     const again = run(gone, { type: 'next', change: { dormitoryId: 'saerom' } });
     expect(again).toMatchObject({ place: 'end', from: 'next', returnTo: null });
+  });
+
+  it('leaves no question out when the dormitory is asked again halfway', () => {
+    const half = { ...noAnswers, dormitoryId: 'dasan', grade: '3' } as const;
+    const leftAt = (
+      place: 'bedtime' | 'phoneTolerance' | 'importantTopics',
+      answers = fullAnswers,
+    ) => openRegistration({ answers, place, answeredBefore: false, returnTo: null }, ['saerom']);
+    const again = { type: 'next', change: { dormitoryId: 'saerom' } } as const;
+    const first = run(leftAt('bedtime', half), again);
+    expect(first).toMatchObject({ place: 'bedtime', returnTo: null });
+    const second = run(first, { type: 'next', change: { lifestyle: { bedtime: '24_02' } } });
+    expect(second.place).toBe('wakeTime');
+    const undecided = { ...fullAnswers, importantTopics: [], mustMatchTopics: [] };
+    for (const place of ['phoneTolerance', 'importantTopics'] as const) {
+      expect(run(leftAt(place, undecided), again)).toMatchObject({ place, returnTo: null });
+    }
+  });
+
+  it('goes back to where the member was when they leave again before the dormitory is picked', () => {
+    const { from: _from, ...left } = openRegistration(
+      { answers: fullAnswers, place: 'cleanLevel', answeredBefore: false, returnTo: null },
+      ['saerom'],
+    );
+    const opened = openRegistration(left, ['saerom']);
+    expect(placeReached(opened)).toEqual(questionPlace('cleanLevel', fullAnswers));
+    const again = run(opened, { type: 'next', change: { dormitoryId: 'saerom' } });
+    expect(again).toMatchObject({ place: 'cleanLevel', returnTo: null });
+  });
+
+  it('comes back to the list with an answer that was being put right when the member left', () => {
+    const undecided = { ...fullAnswers, importantTopics: [], mustMatchTopics: [] };
+    const list = at('review', undecided, true);
+    expect(list).toMatchObject({ place: 'review', returnTo: null });
+    const { from: _from, ...left } = run(list, { type: 'edit', question: 'cleanLevel' });
+    const opened = open(left);
+    expect(opened).toMatchObject({ place: 'cleanLevel', returnTo: 'review' });
+    expect(placeReached(opened)).toBeNull();
+    expect(run(opened, { type: 'back' }).place).toBe('review');
   });
 
   it('shows the answers of an earlier term in one list after the dormitory and the grade', () => {

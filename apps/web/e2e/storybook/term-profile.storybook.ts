@@ -59,6 +59,39 @@ test('the dormitory waits for the button', async ({ page }) => {
   await expect(question(page, 'grade')).toBeFocused();
 });
 
+for (const [size, viewport] of [
+  ['a low phone', { width: 360, height: 500 }],
+  ['a low wide window', { width: 1100, height: 500 }],
+] as const) {
+  test(`the focus never stands under the bar on ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    for (const name of ['many-answers', 'important-topics-both-must-match', 'mbti', 'last-term']) {
+      await openStory(page, name);
+      // Measured where the page has come to, not on its way there.
+      await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+      const parts = page.locator('main').locator('input, button');
+      for (let at = 0; at < (await parts.count()); at += 1) {
+        const under = await parts.nth(at).evaluate((part) => {
+          const top = () => part.getBoundingClientRect().top;
+          window.scrollTo(0, top() + window.scrollY - 1);
+          (part as HTMLElement).focus();
+          return document.querySelector('header')!.getBoundingClientRect().bottom - top();
+        });
+        expect.soft(under, `${name} ${at}`).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+}
+
+test('sixteen short answers stand four to a row on the narrowest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openStory(page, 'mbti');
+  const tops = await page
+    .locator('label')
+    .evaluateAll((tiles) => new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size);
+  expect(tops).toBe(4);
+});
+
 const KINDS = [
   'dormitory-picked',
   'many-answers',

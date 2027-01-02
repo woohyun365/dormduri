@@ -13,7 +13,7 @@ import { dormitories, fullAnswers, lastTermAnswers, noAnswers, term } from './fi
 const at = (
   place: RegistrationDraft['place'],
   answers: RegistrationDraft['answers'] = fullAnswers,
-): RegistrationDraft => ({ answers, place, answeredBefore: false });
+): RegistrationDraft => ({ answers, place, answeredBefore: false, returnTo: null });
 
 /** The answers up to a question that is asked for the first time. */
 const upTo = { ...noAnswers, dormitoryId: 'dasan', grade: '3' } as const;
@@ -168,6 +168,7 @@ export const LastTerm: Story = {
       answers: { ...lastTermAnswers, dormitoryId: 'dasan', grade: '3' },
       place: 'review',
       answeredBefore: true,
+      returnTo: null,
     },
   },
 };

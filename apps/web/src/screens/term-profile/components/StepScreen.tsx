@@ -35,7 +35,7 @@ export function StepScreen({
 }) {
   return (
     <>
-      <header className="z-10 bg-layer-basement bar-stays:sticky bar-stays:top-0 lg:pt-5">
+      <header className="step-bar bg-layer-basement lg:pt-5">
         <div className="relative mx-auto flex h-14 w-full max-w-140 items-center justify-center">
           {back ? (
             <button

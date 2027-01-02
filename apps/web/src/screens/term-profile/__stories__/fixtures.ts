@@ -2,7 +2,7 @@ import { NO_ANSWERS, type DormitoryChoice, type TermProfileAnswers } from '../mo
 import type { TermNames } from '../model/copy';
 
 // What the stories and tests of a term's profile show. Invented, but for the names of the dormitories.
-export const term: TermNames = { name: '1학기', fullName: '2027년 1학기' };
+export const term: TermNames = { name: '1학기' };
 
 export const dormitories: readonly DormitoryChoice[] = [
   { id: 'dasan', name: '다산관', roomType: 2 },

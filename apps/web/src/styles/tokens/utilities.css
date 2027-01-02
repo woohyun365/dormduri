@@ -399,7 +399,7 @@
 @utility tile-grid {
   display: grid;
   gap: --spacing(2.5);
-  grid-template-columns: repeat(auto-fill, minmax(max(4.25rem, (100% - --spacing(7.5)) / 4), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(3.75rem, (100% - --spacing(7.5)) / 4), 1fr));
 }
 
 /* The next question of a flow comes in from the side it lies on. Only the place moves: the words are never faint. */
@@ -618,6 +618,34 @@
     /* The bar keeps its size there (data-spacing="steady"), and so does its room. */
     @variant large-text {
       scroll-padding-top: 64px;
+    }
+  }
+}
+
+/* The bar over one question of a flow: the way back, how far the member is and the way past. It stays as the service bar
+   does, and the room under it is the page's in the same way: the bar's height with room for a focus ring. */
+@utility step-bar {
+  @variant bar-stays {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+
+    & button {
+      scroll-margin-top: --spacing(-16);
+
+      @variant lg {
+        scroll-margin-top: --spacing(-21);
+      }
+    }
+  }
+}
+
+:root:has(.step-bar) {
+  @variant bar-stays {
+    scroll-padding-top: min(4rem, max(64px, 20vw));
+
+    @variant lg {
+      scroll-padding-top: min(5.25rem, max(84px, 26.25vw));
     }
   }
 }

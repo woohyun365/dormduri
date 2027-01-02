@@ -28,12 +28,15 @@ export interface RegistrationDraft {
   readonly place: RegistrationPlace;
   /** The habits were answered in an earlier term, so they are looked over in one list and not asked again. */
   readonly answeredBefore: boolean;
+  /**
+   * Where the member goes back to from a question out of its turn: the list, for an answer put right there, or the place
+   * they had come to when a question before it had to be asked again. Null where the questions come in order.
+   */
+  readonly returnTo: RegistrationPlace | null;
 }
 
 export interface RegistrationState extends RegistrationDraft {
   readonly from: ArrivalSide;
-  /** One answer is put right, and where the member goes back to with it. */
-  readonly returnTo: RegistrationPlace | null;
 }
 
 /**
@@ -47,6 +50,11 @@ export function placeAmongQuestions(
   if (place === 'review' || place === 'end' || returnTo === 'review') return null;
   const { at, of } = questionPlace(place, answers);
   return answeredBefore ? { at: Math.min(at, 2), of: 2 } : { at, of };
+}
+
+/** How far the member had come, also while a question before that place is asked again. */
+export function placeReached(state: RegistrationState): ReturnType<typeof placeAmongQuestions> {
+  return placeAmongQuestions({ ...state, place: state.returnTo ?? state.place, returnTo: null });
 }
 
 export type AnswerChange = Parameters<typeof withAnswers>[1];
@@ -70,7 +78,18 @@ export function startRegistration(answers: TermProfileAnswers): RegistrationDraf
     answers,
     place: 'dormitory',
     answeredBefore: HABIT_QUESTIONS.every((id) => answers.lifestyle[id] !== null),
+    returnTo: null,
   };
+}
+
+/** The first question before a place that needs an answer and has none. The list comes after the dormitory and the grade. */
+function missingBefore(answers: TermProfileAnswers, place: RegistrationPlace): QuestionId | null {
+  const all = questionsFor(answers);
+  const before =
+    place === 'end'
+      ? all
+      : all.slice(0, all.indexOf(place === 'review' ? HABIT_QUESTIONS[0] : place));
+  return before.find((id) => !canSkip(id) && !isAnswered(id, answers)) ?? null;
 }
 
 /**
@@ -84,16 +103,13 @@ export function openRegistration(
   const { dormitoryId } = draft.answers;
   const gone = dormitoryId !== null && !dormitoryIds.includes(dormitoryId);
   const answers = gone ? { ...draft.answers, dormitoryId: null } : draft.answers;
-  const missing = firstMissing(answers);
-  const all: readonly RegistrationPlace[] = questionsFor(answers);
-  const reached = all.includes(draft.place) ? all.indexOf(draft.place) : all.length;
-  const passed = missing !== null && all.indexOf(missing) < reached;
+  const missing = missingBefore(answers, draft.place);
   return {
     ...draft,
     answers,
-    place: passed ? missing : draft.place,
+    place: missing ?? draft.place,
     from: null,
-    returnTo: passed ? draft.place : null,
+    returnTo: draft.returnTo ?? (missing ? draft.place : null),
   };
 }
 
@@ -136,8 +152,9 @@ function goOn(state: RegistrationState): RegistrationState {
   }
   if (!canSkip(place) && !isAnswered(place, answers)) return state;
   if (state.returnTo !== null) {
-    // A new answer may open a question that was not asked before.
-    const missing = firstMissing(answers);
+    // A new answer may open a question that was not asked before. What comes after the place is asked in its turn.
+    const missing =
+      state.returnTo === 'review' ? firstMissing(answers) : missingBefore(answers, state.returnTo);
     return missing
       ? { ...state, place: missing, from: 'next' }
       : {

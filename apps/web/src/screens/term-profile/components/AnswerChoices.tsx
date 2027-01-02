@@ -56,7 +56,7 @@ export function AnswerChoices({
       {options.map((option, at) => (
         <label
           key={option.value}
-          className={`relative flex scroll-my-16 items-center has-focus-visible:focus-ring forced-colors:border ${
+          className={`relative flex items-center has-focus-visible:focus-ring forced-colors:border ${
             look === 'rows'
               ? 'min-h-15.5 gap-3 rounded-choice bg-layer-default px-5 py-3 text-choice font-semibold depth-panel has-checked:picked-panel has-checked:text-fg-brand'
               : tile

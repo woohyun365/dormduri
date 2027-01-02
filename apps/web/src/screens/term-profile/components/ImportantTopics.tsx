@@ -49,7 +49,7 @@ export function ImportantTopics({
           return (
             <label
               key={topic}
-              className={`relative flex scroll-my-16 items-center px-4.5 has-focus-visible:focus-ring forced-colors:border ${tile}`}
+              className={`relative flex items-center px-4.5 has-focus-visible:focus-ring forced-colors:border ${tile}`}
             >
               <input
                 ref={at === 0 ? firstRef : undefined}

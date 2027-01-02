@@ -47,7 +47,7 @@ export function AnswerReview({
                 <button
                   type="button"
                   onClick={() => onEdit(row.id)}
-                  className="flex min-h-14 w-full scroll-my-16 items-center gap-3 rounded-control py-2 text-left focus-visible:focus-ring"
+                  className="flex min-h-14 w-full items-center gap-3 rounded-control py-2 text-left focus-visible:focus-ring"
                 >
                   <span className="shrink-0 text-body font-medium">{row.name}</span>
                   <span className="line-clamp-2 min-w-0 flex-1 text-right text-body-sm text-fg-quiet">

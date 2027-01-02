@@ -8,6 +8,7 @@ import { QUESTIONS } from '../model/questions';
 import {
   openRegistration,
   placeAmongQuestions,
+  placeReached,
   registrationReducer,
   type RegistrationDraft,
 } from '../model/registration';
@@ -48,7 +49,7 @@ export function TermProfileRegistration({
     (ids) => openRegistration(draft, ids),
   );
   const [asksToResume, setAsksToResume] = useState(resumed);
-  const { answers, place, answeredBefore, from } = state;
+  const { answers, place, answeredBefore, returnTo, from } = state;
 
   const tell = useRef(onDraftChange);
   useEffect(() => {
@@ -57,8 +58,8 @@ export function TermProfileRegistration({
   const opened = useRef(state);
   useEffect(() => {
     if (opened.current === state) return;
-    tell.current({ answers, place, answeredBefore });
-  }, [state, answers, place, answeredBefore]);
+    tell.current({ answers, place, answeredBefore, returnTo });
+  }, [state, answers, place, answeredBefore, returnTo]);
 
   const back = () => {
     if (place === QUESTIONS[0]) onLeave();
@@ -69,7 +70,7 @@ export function TermProfileRegistration({
     <TermProfileFrame palette={palette}>
       {asksToResume ? (
         <ResumeStep
-          place={placeAmongQuestions(state)}
+          place={placeReached(state)}
           onResume={() => {
             setAsksToResume(false);
             dispatch({ type: 'arrive' });

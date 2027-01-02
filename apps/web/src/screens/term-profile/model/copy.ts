@@ -5,10 +5,9 @@ import { HABIT_QUESTIONS, WISH_QUESTIONS, type LifestyleField, type QuestionId }
 // The words of the registration of a term's profile (Owner 2027-01-03). The names and dates of the term and the
 // dormitories come from outside. An answer is said here as the member says it; the codes are the contract's.
 
-/** The term a profile is for, as the service names it: '1학기' and '2027년 1학기'. */
+/** The term a profile is for, as the service names it: '1학기'. */
 export interface TermNames {
   readonly name: string;
-  readonly fullName: string;
 }
 
 /** A question's words, broken into two lines on a phone. */

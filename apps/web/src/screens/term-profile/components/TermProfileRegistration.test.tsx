@@ -57,6 +57,7 @@ const at = (place: RegistrationDraft['place'], answers = noAnswers): Registratio
   answers: { ...answers, dormitoryId: 'dasan', grade: '3' },
   place,
   answeredBefore: false,
+  returnTo: null,
 });
 
 beforeEach(() => {
