@@ -5,6 +5,7 @@ import {
   alignedStart,
   clockOffset,
   k6Command,
+  mailLedger,
   mailProblem,
   memoryProblems,
   nextSerial,
@@ -156,6 +157,22 @@ describe('메일 수 대조', () => {
     expect(problem(25, 4)).toContain('25');
     expect(problem(19, 4)).toContain('19');
     expect(problem(21, 0)).toContain('21');
+  });
+
+  it('견줄 때마다 그사이에 늘어난 수만 보고, 모르는 메일도 그사이의 몫만 넘긴다', () => {
+    const mail = mailLedger({ sink: 10, api: 100, unknown: 7 });
+    expect(mail.compare({ sink: 32, api: 120, unknown: 9 })).toBeNull();
+    // 앞 구간의 모르는 메일 아홉은 이 구간의 차이를 덮지 않는다.
+    expect(mail.compare({ sink: 53, api: 140, unknown: 9 })).toContain('21');
+    expect(mail.compare({ sink: 63, api: 150, unknown: 9 })).toBeNull();
+  });
+
+  it('새 API가 0에서 세기 시작하면 API의 두 수만 0에서 견준다', () => {
+    const mail = mailLedger({ sink: 30, api: 120, unknown: 4 });
+    mail.countFromZero();
+    expect(mail.compare({ sink: 35, api: 4, unknown: 1 })).toBeNull();
+    mail.countFromZero();
+    expect(mail.compare({ sink: 41, api: 4, unknown: 1 })).toContain('6');
   });
 
   const counted = (accepted: number, unknown: number, lag: number | null = 0) => ({

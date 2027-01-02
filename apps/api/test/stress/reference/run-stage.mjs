@@ -25,7 +25,7 @@ import {
   alignedStart,
   clockOffset,
   k6Command,
-  mailProblem,
+  mailLedger,
   memoryProblems,
   nextSerial,
   notificationArguments,
@@ -325,20 +325,15 @@ async function main() {
     record.heapLimitBytes = Number(await referenceCommand(run, 'heap-limit'));
     undo.push(await startSamples(samplesPath));
 
-    let mail = await settledMail(samplesPath);
+    const mail = mailLedger(await settledMail(samplesPath));
     const compareMail = async (since) => {
-      const now = await settledMail(samplesPath, since);
-      record.mailProblem ??= mailProblem({
-        sink: { before: mail.sink, after: now.sink },
-        api: { before: mail.api, after: now.api, unknown: now.unknown - mail.unknown },
-      });
-      mail = now;
+      const problem = mail.compare(await settledMail(samplesPath, since));
+      record.mailProblem ??= problem;
     };
-    // 작업을 받은 새 API는 메일 수를 0에서 센다. 회원만 두는 단계는 메일을 보내지 않는다.
-    const countFromZero = () => Object.assign(mail, { api: 0, unknown: 0 });
+    // 회원만 두는 단계는 메일을 보내지 않는다.
     const beforeHandOver = async () => {
       await compareMail();
-      countFromZero();
+      mail.countFromZero();
     };
     // 새 API를 부하 전에 준비하는 단계. 도중에 준비하는 단계는 performRollout이 한다.
     if (stage.rollout && stage.rollout.prepareAfterSeconds === undefined)
@@ -358,7 +353,7 @@ async function main() {
             ...{ plan: stage.rollout, startedAt, times: (record.rollout = {}), command, pause },
             beforeHandOver,
           })
-        : stage.during && restartDuring(stage.during, compareMail, countFromZero),
+        : stage.during && restartDuring(stage.during, compareMail, mail.countFromZero),
     ).then(
       () => null,
       (error) => problemText(error, [token]),

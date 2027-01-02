@@ -243,33 +243,52 @@ describe('단계 측정', () => {
     expect(share.waitingAverage).toBe(2);
   });
 
-  it('pool 대기 가운데 앞뒤 5초 안에서 DB가 연결 대부분의 query를 실행하던 때의 몫을 따로 낸다', () => {
-    const share = (active: number, held = 1) =>
+  describe('pool 대기 가운데 같은 때 DB가 연결 대부분의 query를 실행하던 몫', () => {
+    type DatabaseSample = ReturnType<typeof database>;
+    const shareWith = (databaseAt: (second: number) => object[]) =>
       measureStage({
         window: WINDOW,
         k6: empty,
-        samples: every5.flatMap((second) => {
-          const { connections, ...rest } = database(second, second === 30 ? active : 1);
-          return [
-            reference(second, totals, {
-              'api_prisma_pool_connections{state="total"}': 6,
-              'api_prisma_pool_connections{state="waiting"}': 13,
-            }),
-            {
-              ...rest,
-              connections: { ...connections, 'dormduri_api/idle in transaction': held },
-            },
-          ];
-        }),
+        samples: every5.flatMap((second) => [
+          reference(second, totals, {
+            'api_prisma_pool_connections{state="total"}': 6,
+            'api_prisma_pool_connections{state="waiting"}': 13,
+          }),
+          ...databaseAt(second),
+        ]),
         statements,
         idleBusyAverage: 0,
       }).share;
-    expect(share(4)).toMatchObject({ waitingAverage: 13, databaseWaitingAverage: 0 });
-    // API가 쥔 채 쉬는 연결은 DB가 일하는 것이 아니다.
-    expect(share(1, 6)).toMatchObject({ waitingAverage: 13, databaseWaitingAverage: 0 });
-    // 표본 열셋 가운데 25·30·35초의 셋
-    expect(share(5).waitingAverage).toBe(13);
-    expect(share(5).databaseWaitingAverage).toBeCloseTo(3);
+    const held = (sample: DatabaseSample, count: number) => ({
+      ...sample,
+      connections: { ...sample.connections, 'dormduri_api/idle in transaction': count },
+    });
+
+    it('연결 다섯 이상에서 실행하던 표본과 같은 때의 대기만 센다', () => {
+      const at30 = (active: number) =>
+        shareWith((second) => [database(second, second === 30 ? active : 1)]);
+      expect(at30(4)).toMatchObject({ waitingAverage: 13, databaseWaitingAverage: 0 });
+      // 표본 열셋 가운데 30초의 하나. 바로 앞뒤의 25·35초에는 DB가 일하지 않았다.
+      expect(at30(5).waitingAverage).toBe(13);
+      expect(at30(5).databaseWaitingAverage).toBeCloseTo(1);
+    });
+
+    it('API가 쥔 채 쉬는 연결은 DB가 일하는 것으로 세지 않는다', () => {
+      const share = shareWith((second) => [held(database(second, 1), 6)]);
+      expect(share).toMatchObject({ waitingAverage: 13, databaseWaitingAverage: 0 });
+    });
+
+    it('DB 표본이 없거나 읽지 못한 때의 대기는 DB 몫으로 세지 않는다', () => {
+      const only30 = shareWith((second) => (second === 30 ? [database(second, 5)] : []));
+      // 25·30·35초. 5초보다 먼 때의 표본으로는 말하지 않는다.
+      expect(only30.databaseWaitingAverage).toBeCloseTo(3);
+      const unread = shareWith((second) => [
+        second === 30
+          ? database(second, 5)
+          : { source: 'database', at: iso(second), error: 'timeout' },
+      ]);
+      expect(unread.databaseWaitingAverage).toBeCloseTo(1);
+    });
   });
 
   it('쓰기 작업의 API 평균과 hash 평균을 낸다', () => {

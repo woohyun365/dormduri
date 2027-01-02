@@ -2,13 +2,8 @@
 import exec from 'k6/execution';
 import { sleep } from 'k6';
 
+import { ACCOUNT_GAP_SECONDS } from '../stages.js';
 import { commonOptions, createMember, poolMember, record, run } from './client.js';
-
-/**
- * 한 주소의 code 확인이 60초에 5번을 넘지 않고, 계정이 거의 없을 때 가입끼리 부딪혀 실패하지 않는 간격. 13초로 몰면 처음 30초쯤에
- * 가입 일부가 503으로 끝났고 30초에서는 없었다.
- */
-const GAP_SECONDS = 30;
 
 export const options = {
   ...commonOptions,
@@ -29,9 +24,10 @@ export const options = {
 
 export default function accounts() {
   // 한꺼번에 보내지 않게 첫 요청을 간격 안에 고르게 흩는다.
-  if (exec.vu.iterationInScenario === 0) sleep(((exec.vu.idInTest - 1) / run.users) * GAP_SECONDS);
+  if (exec.vu.iterationInScenario === 0)
+    sleep(((exec.vu.idInTest - 1) / run.users) * ACCOUNT_GAP_SECONDS);
   const startedAt = Date.now();
   record('prepared', createMember(poolMember(exec.scenario.iterationInTest)) ? 'ok' : 'error');
-  const left = GAP_SECONDS * 1_000 - (Date.now() - startedAt);
+  const left = ACCOUNT_GAP_SECONDS * 1_000 - (Date.now() - startedAt);
   if (left > 0) sleep(left / 1_000);
 }

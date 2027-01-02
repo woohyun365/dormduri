@@ -5,7 +5,12 @@ import exec from 'k6/execution';
 import { randomSeed, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
 
-import { ACCOUNT_POOL_SIZE, LOAD_ADDRESS_COUNT } from '../stages.js';
+import {
+  ACCOUNT_POOL_SIZE,
+  LOAD_ADDRESS_COUNT,
+  resendWhenBusy,
+  waitBeforeUsingCode,
+} from '../stages.js';
 
 const SITE = 'dormduri.com';
 export const ORIGIN = `https://${SITE}`;
@@ -186,8 +191,7 @@ export function requestCode(path, email, operation) {
     const found = readerCall('/v1/codes/read', { address: email, after });
     if (found.status === 200) {
       codeWait.add(Math.max(0, Date.parse(found.json('receivedAt')) - startedAt));
-      // 메일은 API가 code를 쓸 수 있게 적기 조금 전에 닿는다. 준비 요청은 그사이에 확인해 거절되지 않게 잠깐 기다린다.
-      if (operation.startsWith('prepare-')) sleep(1 + Math.random());
+      sleep(waitBeforeUsingCode(operation, Math.random()));
       return found.json('code');
     }
   }
@@ -249,5 +253,10 @@ export function createMember(person) {
       .outcome !== 'ok'
   )
     return false;
-  return signUp(person, 'prepare-signup', 'prepare-legal').outcome === 'ok';
+  return (
+    resendWhenBusy(
+      () => signUp(person, 'prepare-signup', 'prepare-legal'),
+      () => sleep(1 + Math.random()),
+    ).outcome === 'ok'
+  );
 }

@@ -181,6 +181,27 @@ export function mailProblem({ sink, api }) {
     : `the mail server received ${received} and the API counted ${sent} (unknown ${api.unknown ?? 0})`;
 }
 
+/**
+ * 메일 수를 견줄 때마다 기준을 그때의 수로 옮긴다. 작업을 받은 새 API는 메일 수를 0에서 세므로 그때는 기준도 0에서 센다. 메일 서버는
+ * 그대로라 받은 수는 이어서 센다.
+ */
+export function mailLedger(first) {
+  let before = first;
+  return {
+    compare(now) {
+      const problem = mailProblem({
+        sink: { before: before.sink, after: now.sink },
+        api: { before: before.api, after: now.api, unknown: now.unknown - before.unknown },
+      });
+      before = now;
+      return problem;
+    },
+    countFromZero() {
+      before = { ...before, api: 0, unknown: 0 };
+    },
+  };
+}
+
 const HIDDEN = [
   [/[\w.+-]+@[\w.-]+/gu, '<email>'],
   [/\bLt\.[a-z0-9.]+/gu, '<password>'],

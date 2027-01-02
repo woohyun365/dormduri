@@ -29,17 +29,13 @@ describe('부하 script의 계약', () => {
     for (const name of importsOf(read(path))) expect(name).toMatch(/^(node:|\.\.?\/)/u);
   });
 
-  it('준비 요청만 메일이 닿은 뒤 code를 확인하기 전에 잠깐 기다린다', () => {
+  it('정한 간격과 기다리는 시간을 k6 script가 쓴다', () => {
+    expect(read('k6/accounts.k6.js')).toContain('ACCOUNT_GAP_SECONDS * 1_000');
+    expect(read('k6/client.js')).toContain('sleep(waitBeforeUsingCode(operation, ');
     expect(read('k6/client.js')).toMatch(
-      /if \(operation\.startsWith\('prepare-'\)\) sleep\(1 \+ Math\.random\(\)\);\s+return found\.json\('code'\);/u,
+      /resendWhenBusy\(\s*\(\) => signUp\(person, 'prepare-signup'/u,
     );
-  });
-
-  it('대입 단계의 정상 로그인은 첫 반복에서 한 간격에 고르게 흩어진다', () => {
-    const guessing = /function guessing\([\s\S]*?\n\}/u.exec(read('k6/capacity.k6.js'))?.[0] ?? '';
-    expect(guessing).toMatch(
-      /if \(slot >= ATTACK_ADDRESSES && exec\.vu\.iterationInScenario === 0\)\s+sleep\(\s+\(\(slot - ATTACK_ADDRESSES\) \/ \(LOAD_ADDRESS_COUNT - ATTACK_ADDRESSES\)\) \*\s+NORMAL_LOGIN_SECONDS \*\s+run\.scale,?\s+\);[\s\S]*setPhase\(/u,
-    );
+    expect(read('k6/capacity.k6.js')).toContain('sleep(waitBeforeFirstLogin(');
   });
 
   it('주소를 적는 header는 제한 시험의 위조 한 곳에만 있다', () => {

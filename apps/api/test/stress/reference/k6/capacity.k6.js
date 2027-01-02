@@ -5,11 +5,14 @@ import { sleep } from 'k6';
 
 import {
   ATTACK_ACCOUNTS,
+  ATTACK_ADDRESSES,
   DISTRIBUTED_FAILURES,
   FAILURE_FROM,
   LOAD_ADDRESS_COUNT,
+  NORMAL_LOGIN_SECONDS,
   burstAccount,
   distributedFailureAccount,
+  waitBeforeFirstLogin,
   wrongPasswordTurn,
 } from '../stages.js';
 import {
@@ -34,12 +37,9 @@ const attemptNumber = Number(__ENV.LOAD_TEST_ATTEMPT);
 const at = (value) => `${Math.round(value * run.scale)}s`;
 const seconds = (value) => `${Math.max(5, Math.round(value * run.scale))}s`;
 
-const ATTACK_ADDRESSES = 64;
 const GUESSES_PER_ADDRESS = 119;
 const BASELINE_SECONDS = 120;
 const ATTACK_SECONDS = 300;
-/** 정상 로그인 하나의 간격. 처음에는 이 간격에 고르게 흩어, 한꺼번에 시작한 로그인이 기준 구간의 값을 부풀리지 않게 한다. */
-const NORMAL_LOGIN_SECONDS = 15;
 const BURST_PER_SECOND = 5;
 const BURST_SEND_SECONDS = 180;
 const BURST_PREPARE_SECONDS = 300;
@@ -177,11 +177,7 @@ export function distributedFailures() {
 export function guessing({ startedAt }) {
   const slot = addressSlot();
   if (slot >= ATTACK_ADDRESSES && exec.vu.iterationInScenario === 0)
-    sleep(
-      ((slot - ATTACK_ADDRESSES) / (LOAD_ADDRESS_COUNT - ATTACK_ADDRESSES)) *
-        NORMAL_LOGIN_SECONDS *
-        run.scale,
-    );
+    sleep(waitBeforeFirstLogin(slot) * run.scale);
   const attacking = Date.now() - startedAt > BASELINE_SECONDS * 1_000 * run.scale;
   setPhase(attacking ? 'attack' : 'baseline');
   if (slot >= ATTACK_ADDRESSES) {

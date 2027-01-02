@@ -186,20 +186,31 @@ function connectionsOf(samples) {
     });
 }
 
-/** DB가 연결 대부분의 query를 실행하고 있던 표본의 시각. API가 쥔 채 쉬는 연결(idle in transaction)은 API가 CPU를 받지 못할 때도 늘어 뺀다. */
-const databaseFullTimes = (samples) =>
-  samples
-    .filter(
-      ({ source, error, connections }) =>
-        source === 'database' &&
+/**
+ * 그 시각에 가장 가까운 DB 표본이 연결 대부분에서 query를 실행하고 있었는지. 앞뒤의 다른 표본까지 넓히면 DB가 잠깐 바빴던 때의 곁에 쌓인
+ * 대기도 DB 몫이 된다. 읽지 못한 표본이 가장 가까우면 모르는 것이라 세지 않는다. API가 쥔 채 쉬는 연결(idle in transaction)은 API가 CPU를
+ * 받지 못할 때도 늘어 뺀다.
+ */
+function databaseFullAt(samples) {
+  const seen = samples
+    .filter(({ source }) => source === 'database')
+    .map(({ at, error, connections }) => ({
+      at: Date.parse(at),
+      full:
         !error &&
         sum(
           Object.entries(connections)
             .filter(([key]) => /^dormduri_api\/active/u.test(key))
             .map(([, count]) => count),
         ) >= POOL_BUSY,
-    )
-    .map(({ at }) => Date.parse(at));
+    }));
+  return (time) => {
+    let nearest = null;
+    for (const sample of seen)
+      if (!nearest || Math.abs(sample.at - time) < Math.abs(nearest.at - time)) nearest = sample;
+    return nearest !== null && nearest.full && Math.abs(nearest.at - time) <= SAMPLE_MS;
+  };
+}
 
 const inside =
   ({ from, to }) =>
@@ -251,8 +262,7 @@ function minuteValues(requests, { from, to }) {
 
 function databaseShare({ window, requests, samples, connections, statements, idle, realtime }) {
   const crowded = connections.filter(({ busy }) => busy >= POOL_BUSY).map(({ at }) => at);
-  const full = databaseFullTimes(samples);
-  const databaseFull = (at) => full.some((time) => Math.abs(time - at) <= SAMPLE_MS);
+  const databaseFull = databaseFullAt(samples);
   let index = 0;
   const crowdedMs = [...requests]
     .sort((left, right) => left.at - right.at)
@@ -278,7 +288,7 @@ function databaseShare({ window, requests, samples, connections, statements, idl
     seconds: (window.to - window.from) / 1_000,
     busyAverage: average(connections.map(({ busy }) => busy)),
     waitingAverage: live ? average(pool.map(({ waiting }) => waiting)) : null,
-    // 그 가운데 앞뒤 한 칸 안에서 DB가 연결 대부분의 query를 실행하고 있던 때의 몫.
+    // 그 가운데 같은 때 DB가 연결 대부분의 query를 실행하고 있던 몫.
     databaseWaitingAverage: live
       ? average(pool.map(({ at, waiting }) => (databaseFull(at) ? waiting : 0)))
       : null,

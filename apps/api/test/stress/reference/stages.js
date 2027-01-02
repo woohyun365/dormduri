@@ -19,6 +19,32 @@ export const distributedFailureAccount = (iteration) =>
 /** 몰림 섞음이 attempt번째 실행에서 쓰는 계정. place는 0~239다. */
 export const burstAccount = (attempt, place) => ATTACK_ACCOUNTS - attempt * BURST_ACCOUNTS + place;
 
+/**
+ * accounts 단계에서 한 사람이 계정을 만드는 간격. 한 주소의 code 확인이 60초에 5번을 넘지 않고, 계정이 거의 없을 때 가입끼리 부딪히는
+ * 일을 줄인다(#1707). 간격만으로 없어지지는 않아 부딪힌 가입은 다시 보낸다.
+ */
+export const ACCOUNT_GAP_SECONDS = 30;
+/** 준비 요청이 다른 요청과 부딪혀 503이면 wait 뒤에 다시 보낸다. 여섯 번까지다. 다른 답은 그대로 돌려준다. */
+export function resendWhenBusy(send, wait) {
+  let answer = send();
+  for (let attempt = 1; attempt < 6 && answer.status === 503; attempt += 1) {
+    wait();
+    answer = send();
+  }
+  return answer;
+}
+/** code 메일은 API가 code를 쓸 수 있게 적기 조금 전에 닿는다. 준비 요청은 거절되지 않게 확인하기 전에 그만큼 기다린다. */
+export const waitBeforeUsingCode = (operation, random) =>
+  operation.startsWith('prepare-') ? 1 + random : 0;
+
+/** 대입 단계에서 앞쪽 주소는 틀리고 나머지 주소는 이 간격으로 정상 로그인한다. */
+export const ATTACK_ADDRESSES = 64;
+export const NORMAL_LOGIN_SECONDS = 15;
+/** 정상 로그인이 기준 구간의 첫 1초에 몰리지 않게 첫 로그인 전에 기다리는 시간. 한 간격 안에 고르게 흩어진다. */
+export const waitBeforeFirstLogin = (slot) =>
+  (Math.max(0, slot - ATTACK_ADDRESSES) / (LOAD_ADDRESS_COUNT - ATTACK_ADDRESSES)) *
+  NORMAL_LOGIN_SECONDS;
+
 /** 주소 하나마다의 한도(제품 값 그대로). 단계 표가 이 안에 드는지 test가 본다. */
 export const ADDRESS_LIMITS = Object.freeze({
   codeCheck: { limit: 5, seconds: 60 },

@@ -34,6 +34,15 @@ export function mailProblem(input: {
   /** unknown은 그 사이에 늘어난, 결과를 모르는 메일의 수. */
   readonly api: { readonly before: number; readonly after: number; readonly unknown?: number };
 }): string | null;
+export interface MailCounts {
+  readonly sink: number;
+  readonly api: number;
+  readonly unknown: number;
+}
+export function mailLedger(first: MailCounts): {
+  compare(now: MailCounts): string | null;
+  countFromZero(): void;
+};
 export function memoryProblems(availableKiB: number): string[];
 export function notificationArguments(input: {
   readonly stage: Stage;
