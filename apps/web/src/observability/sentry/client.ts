@@ -3,6 +3,7 @@ import { resolveOperationalDeviceClass } from '../operational/operational-contex
 import { installSentryNameGuards } from './client-guards';
 import { readSentryRuntimeConfig } from './config';
 import { buildClientSentryOptions } from './options';
+import { dropStoredPageTrace } from './stored-pages';
 
 let initialized = false;
 
@@ -11,6 +12,7 @@ export function initializeSentryClient(): boolean {
   try {
     const config = readSentryRuntimeConfig('client');
     if (!config.captureEnabled) return false;
+    dropStoredPageTrace();
     installSentryNameGuards(Sentry.init(buildClientSentryOptions(config)));
     Sentry.setTag(
       'deviceClass',
