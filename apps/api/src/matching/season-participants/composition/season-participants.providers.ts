@@ -35,6 +35,10 @@ import {
 import { BlockParticipationQuery } from '../participants/block-participation.query.js';
 import { BLOCK_PARTICIPATION_PORT } from '../ports/block-participation.port.js';
 import { createSeasonParticipantSourceOwner } from '../participants/season-participant-source.policy.js';
+import {
+  UnregisteredParticipationRegistration,
+  UnregisteredParticipationWriter,
+} from '../participants/unregistered-participation.writer.js';
 import { createSeasonParticipantPublicTargetOwner } from '../public-targets/registration-snapshot.query.js';
 import { SeasonProfileIntroModerationAdapter } from '../profile-draft/adapters/season-profile-intro-moderation.adapter.js';
 
@@ -46,6 +50,8 @@ export const SEASON_PARTICIPANTS_PROVIDERS: Provider[] = [
   SeasonProfileIntroModerationAdapter,
   SeasonIdentityEditLock,
   SeasonIdentityEditLockRegistration,
+  UnregisteredParticipationWriter,
+  UnregisteredParticipationRegistration,
   AccountDeletionSeasonQuery,
   SeasonParticipantAccountDeletionRegistration,
   { provide: BLOCK_PARTICIPATION_PORT, useClass: BlockParticipationQuery },

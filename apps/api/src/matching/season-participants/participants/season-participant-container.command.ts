@@ -1,4 +1,5 @@
 import type { Prisma } from '@repo/database/client';
+import { findMemberWithIdentities } from '#user/members/context/member-context.reader.js';
 import type {
   SeasonParticipantUseCaseDeps,
   DbClient,
@@ -9,6 +10,7 @@ import {
   type CurrentSeasonParticipantRecord,
   type SeasonParticipantEnsureInput,
 } from './season-participant-records.js';
+import { followGenderTx } from './unregistered-participation.writer.js';
 
 export function buildSeasonParticipantCreateData(
   user: SeasonParticipantEnsureInput,
@@ -71,7 +73,27 @@ export function createSeasonParticipantContainerOwner(deps: SeasonParticipantUse
       select: currentSeasonParticipantSelect,
     });
 
-    return mapCurrentSeasonParticipantRecord(participant);
+    const record = mapCurrentSeasonParticipantRecord(participant);
+    if (record.registeredAt || record.genderSnapshot === user.gender) return record;
+    return followCorrectedGender(user.id, seasonId, now, tx);
+  }
+
+  /**
+   * A participation made while the member corrected the gender can hold the one before, which the correction did not see.
+   * The next read or write of it finds the two apart and takes what the account has now (profile-model.md PM-R172).
+   */
+  async function followCorrectedGender(
+    userId: string,
+    seasonId: string,
+    now: Date,
+    tx?: Prisma.TransactionClient,
+  ): Promise<CurrentSeasonParticipantRecord | null> {
+    const follow = async (client: Prisma.TransactionClient) => {
+      const member = await findMemberWithIdentities(client, userId);
+      if (member) await followGenderTx(client, { userId, gender: member.gender, now });
+      return findCurrentSeasonParticipant(userId, seasonId, client);
+    };
+    return tx ? follow(tx) : deps.prisma.runSerializableTransaction(follow);
   }
 
   async function findCurrentSeasonParticipant(

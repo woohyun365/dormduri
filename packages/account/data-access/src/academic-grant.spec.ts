@@ -4,6 +4,7 @@ import {
   hasSeasonRegistration,
   MemberAcademicGrantError,
   type MemberAcademicGrantClient,
+  type MemberAcademicGrantKind,
 } from './academic-grant.js';
 
 const NOW = new Date('2026-12-24T03:00:00.000Z');
@@ -16,6 +17,7 @@ describe('academic change grant', () => {
       updateMany: answers({ count: 1 }),
       createMany: answers({ count: 1 }),
     },
+    userProfileBasics: { updateMany: answers({ count: 1 }) },
     seasonParticipant: {
       findMany: answers([
         { id: 'participant-1', seasonId: 'season-1' },
@@ -30,7 +32,7 @@ describe('academic change grant', () => {
     accountChangeEvent: { create: answers({ id: 'change-1' }) },
   });
   let tx: ReturnType<typeof createClient>;
-  const grant = (kind: 'COLLEGE' | 'BIRTH_YEAR') =>
+  const grant = (kind: MemberAcademicGrantKind) =>
     grantAcademicChange(tx as unknown as MemberAcademicGrantClient, {
       userId: 'member-1',
       kind,
@@ -61,6 +63,24 @@ describe('academic change grant', () => {
       data: { birthYearCorrectionRemaining: 1 },
     });
     expect(tx.userAcademicIdentityChangeAllowance.createMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['CAMPUS', 'campusCorrectionRemaining'],
+    ['GENDER', 'genderCorrectionRemaining'],
+  ] as const)('opens the %s correction only where none is open', async (kind, chance) => {
+    await grant(kind);
+
+    expect(tx.userProfileBasics.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { userId: 'member-1', [chance]: 0 },
+      data: { [chance]: 1 },
+    });
+    expect(tx.userAcademicIdentityChangeAllowance.updateMany).not.toHaveBeenCalled();
+
+    tx.accountChangeEvent.create.mockClear();
+    tx.userProfileBasics.updateMany.mockResolvedValue({ count: 0 });
+    await expect(grant(kind)).rejects.toMatchObject({ code: 'GRANT_NOT_NEEDED' });
+    expect(tx.accountChangeEvent.create).not.toHaveBeenCalled();
   });
 
   it('makes the row of a member without one from the last season they registered in', async () => {
@@ -112,10 +132,11 @@ describe('academic change grant', () => {
   ])('refuses %s before it writes anything', async (_name, code, arrange) => {
     arrange();
 
-    for (const kind of ['COLLEGE', 'BIRTH_YEAR'] as const) {
+    for (const kind of ['COLLEGE', 'BIRTH_YEAR', 'CAMPUS', 'GENDER'] as const) {
       await expect(grant(kind)).rejects.toMatchObject({ name: 'MemberAcademicGrantError', code });
     }
 
+    expect(tx.userProfileBasics.updateMany).not.toHaveBeenCalled();
     expect(tx.userAcademicIdentityChangeAllowance.updateMany).not.toHaveBeenCalled();
     expect(tx.userAcademicIdentityChangeAllowance.createMany).not.toHaveBeenCalled();
     expect(tx.accountChangeEvent.create).not.toHaveBeenCalled();

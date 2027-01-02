@@ -309,6 +309,24 @@ describe('backoffice database boundary', () => {
     ).rejects.toThrow(/birthYearCorrection_check/u);
   });
 
+  it('lets dormduri_backoffice open a correction of the campus and the gender, and change neither', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    for (const sql of [
+      'SELECT "userId", "campusCorrectionRemaining", "genderCorrectionRemaining" FROM "UserProfileBasics" LIMIT 1',
+      'UPDATE "UserProfileBasics" SET "campusCorrectionRemaining" = 1, "genderCorrectionRemaining" = 1, "updatedAt" = now()',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      'SELECT "gender" FROM "UserProfileBasics" LIMIT 1',
+      'UPDATE "UserProfileBasics" SET "gender" = \'F\'',
+      'UPDATE "UserProfileBasics" SET "campus" = \'SAMCHEOK\'',
+      'DELETE FROM "UserProfileBasics"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+  });
+
   it('lets dormduri_backoffice read the product metrics and hand out a promotion link, and reach no signup source', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     const linkId = randomUUID();

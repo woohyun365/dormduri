@@ -131,7 +131,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   NICKNAME_REVIEW_DISMISS: '닉네임 검토 문제 없음',
   PROMOTION_LINK_CREATE: '홍보 링크 만들기',
   PROMOTION_LINK_END: '홍보 링크 끝내기',
-  USER_ACADEMIC_GRANT: '회원 학업 변경 기회 열기',
+  USER_ACADEMIC_GRANT: '회원 정보 변경 기회 열기',
   SANCTION_IMPOSE: '신고 없이 조치',
   SANCTION_REVOKE: '조치 취소',
   SANCTION_REPLACE: '조치 바꾸기',

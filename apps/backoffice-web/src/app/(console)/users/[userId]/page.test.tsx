@@ -84,11 +84,11 @@ describe('/users/:id', () => {
   it('offers each action only with its permission', async () => {
     await open({ purpose: 'SUPPORT_HANDLING' }, { without: ['admin:user:academic-grant'] });
     expect(screen.getByRole('button', { name: '모든 접속 끝내기' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '학업 변경 기회 열기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '정보 변경 기회 열기' })).toBeNull();
     cleanup();
     await open({ purpose: 'SUPPORT_HANDLING' }, { without: ['admin:user:session-end'] });
     expect(screen.queryByRole('button', { name: '모든 접속 끝내기' })).toBeNull();
-    expect(screen.getByRole('button', { name: '학업 변경 기회 열기' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '정보 변경 기회 열기' })).toBeInTheDocument();
   });
 
   it('offers to close the review only from a review, with its permission', async () => {

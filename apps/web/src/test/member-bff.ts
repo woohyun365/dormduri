@@ -85,6 +85,7 @@ const notification = {
 const answers: Record<string, (query: URLSearchParams) => unknown> = {
   'POST /api/auth/session/resolve': () => signedIn(),
   'GET /api/users/me': () => makeCurrentUser(),
+  'GET /api/users/me/profile-basics': () => ({ campusBlock: null, genderBlock: null }),
   'GET /api/auth/recovery-email': () => ({ status: 'REGISTERED', email: 'me@example.com' }),
   'GET /api/auth/sessions': () => ({
     sessions: [

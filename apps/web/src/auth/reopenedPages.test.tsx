@@ -19,6 +19,7 @@ import MeasureDetailPageClient from '@/safety/MeasureDetailPageClient';
 import RecordsPageClient from '@/safety/RecordsPageClient';
 import ReportDetailPageClient from '@/safety/ReportDetailPageClient';
 import RestrictedPageClient from '@/safety/RestrictedPageClient';
+import BasicsCorrectionPageClient from '@/settings/BasicsCorrectionPageClient';
 import CorrectionPageClient from '@/settings/CorrectionPageClient';
 import MePageClient from '@/settings/MePageClient';
 import NicknamePageClient from '@/settings/NicknamePageClient';
@@ -77,6 +78,10 @@ const reading: Record<string, readonly Opened[]> = {
   'safety/RecordsPageClient.tsx': [{ page: <RecordsPageClient />, words: '프로필 r1' }],
   'safety/ReportDetailPageClient.tsx': [
     { page: <ReportDetailPageClient id="r1" />, words: '프로필 r1' },
+  ],
+  'settings/BasicsCorrectionPageClient.tsx': [
+    { page: <BasicsCorrectionPageClient field="campus" />, words: '춘천캠퍼스' },
+    { page: <BasicsCorrectionPageClient field="gender" />, words: '여성' },
   ],
   'settings/CorrectionPageClient.tsx': [
     { page: <CorrectionPageClient field="college" />, words: 'IT대' },
