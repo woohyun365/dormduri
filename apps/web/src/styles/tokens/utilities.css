@@ -662,7 +662,7 @@
     }
 
     /* The page fades into its ground toward the foot of the screen (Owner 2027-01-02): no line of it runs sharp around the
-       tabs, and under their names it is faint enough for them to be read over anything. */
+       tabs, and under their names it is faint enough (80%) for them to be read over anything, black too. */
     &::before {
       content: '';
       position: absolute;
@@ -688,7 +688,10 @@
 /* The surface the tabs float on, as of glass (Owner 2027-01-02): the color and the shape of what is under it show through out
    of focus, and its edge catches the light. */
 @utility floating-surface {
-  background-color: color-mix(in oklab, var(--color-layer-floating) 60%, transparent);
+  background-color: light-dark(
+    color-mix(in oklab, var(--color-layer-floating) 62%, transparent),
+    color-mix(in oklab, var(--color-layer-floating) 58%, transparent)
+  );
   backdrop-filter: blur(12px) saturate(185%);
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--color-layer-floating) 50%, transparent),
