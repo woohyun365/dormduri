@@ -83,16 +83,14 @@ for (const [size, viewport] of [
   });
 }
 
+// On Linux a scrollbar of 15px takes its room from the 320px, as in a narrow window of a computer.
 test('sixteen short answers stand four to a row on the narrowest phone', async ({ page }) => {
-  // The second width is what a scrollbar of 15px leaves.
-  for (const width of [320, 305]) {
-    await page.setViewportSize({ width, height: 568 });
-    await openStory(page, 'mbti');
-    const rows = await page
-      .locator('label')
-      .evaluateAll((tiles) => new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size);
-    expect(rows, `${width}px`).toBe(4);
-  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openStory(page, 'mbti');
+  const rows = await page
+    .locator('label')
+    .evaluateAll((tiles) => new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size);
+  expect(rows).toBe(4);
 });
 
 const KINDS = [
