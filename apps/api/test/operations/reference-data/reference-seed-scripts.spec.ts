@@ -20,7 +20,7 @@ describe('reference seed scripts', () => {
 
     expect(summary).toMatchObject({
       campuses: 3,
-      dormitories: 14,
+      dormitories: 15,
       matchingDormitories: 12,
     });
     expect(

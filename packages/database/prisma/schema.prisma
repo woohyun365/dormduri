@@ -914,6 +914,13 @@ model Season {
   name                       String
   preparationStartDate       DateTime                    @db.Date
   matchingStartDate          DateTime                    @db.Date
+  // A term without matching has no end of matching. The three Season_*_check CHECKs of migration 20270103020000 keep the
+  // order of the dates; a row written before them, or by code that does not know them, has none of the four.
+  matchingEndDate            DateTime?                   @db.Date
+  // The day members are told about, not the day matching closes.
+  firstRoomSelectionDate     DateTime?                   @db.Date
+  residenceStartDate         DateTime?                   @db.Date
+  semesterEndDate            DateTime?                   @db.Date
   seasonEndDate              DateTime                    @db.Date
   overrideState              SeasonOverrideState?
   overrideReason             String?
@@ -934,6 +941,7 @@ model Season {
   userBookmarks              UserBookmark[]
 
   @@unique([campusCode, academicYear, semester])
+  @@unique([campusCode, preparationStartDate])
   @@index([campusCode, matchingStartDate])
   @@index([campusCode, seasonEndDate])
 }
@@ -2323,6 +2331,8 @@ model GlobalNotice {
   expiresAt           DateTime?         @db.Timestamptz(3)
   maintenanceStartsAt DateTime?         @db.Timestamptz(3)
   maintenanceEndsAt   DateTime?         @db.Timestamptz(3)
+  // The operator pins the title to the home of the members, whatever the severity.
+  showsOnHome         Boolean           @default(false)
   withdrawnAt         DateTime?         @db.Timestamptz(3)
   revision            Int               @default(1)
   createdByAdminId    String?
@@ -2953,6 +2963,8 @@ enum AdminAuditAction {
   PROMOTION_LINK_CREATE
   PROMOTION_LINK_END
   MEMBER_FEEDBACK_NOTE_DELETE
+  SEASON_CREATE
+  SEASON_UPDATE
 }
 
 enum AdminAuditTargetType {
@@ -2976,6 +2988,7 @@ enum AdminAuditTargetType {
   SANCTION
   CONTENT_MEASURE
   PROMOTION_LINK
+  SEASON
 }
 
 enum AdminAuditResult {

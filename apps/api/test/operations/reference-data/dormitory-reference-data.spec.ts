@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- seed reference data is plain JS and intentionally imported for regression coverage
 import { CAMPUS_REFERENCE_DATA } from '../../../prisma/seeds/reference/common/campus-reference-data.js';
@@ -26,7 +28,7 @@ describe('dormitory reference seed data', () => {
     ]);
   });
 
-  it('2026 공식 운영 생활관을 캠퍼스별로 제공한다', () => {
+  it('학교가 운영하는 생활관을 캠퍼스별로 제공한다', () => {
     const namesForCampus = (campusCode: DormitoryReferenceRow['campusCode']) =>
       dormitoryReferenceData
         .filter((dormitory) => dormitory.campusCode === campusCode)
@@ -41,7 +43,7 @@ describe('dormitory reference seed data', () => {
       '이룸관',
       '다온관',
     ]);
-    expect(namesForCampus('SAMCHEOK')).toEqual(['해솔관', '두타관', '언장관']);
+    expect(namesForCampus('SAMCHEOK')).toEqual(['해솔관', '두타관', '언장관', '새빛관']);
     expect(namesForCampus('DOGYE')).toEqual([
       '가온관',
       '도원관',
@@ -69,6 +71,41 @@ describe('dormitory reference seed data', () => {
   it('제한 코호트 생활관은 운영 master에 남기되 matching catalog에서는 닫는다', () => {
     expect(
       dormitoryReferenceData.filter((item) => !item.matchingSupported).map((item) => item.nameKo),
-    ).toEqual(['국제생활관', '국제인재양성관']);
+    ).toEqual(['국제생활관', '국제인재양성관', '언장관']);
+  });
+
+  it('season-lifecycle.md의 캠퍼스별 생활관 표와 같다', () => {
+    const policy = readFileSync(
+      path.resolve(process.cwd(), '../../docs/policies/season-lifecycle.md'),
+      'utf8',
+    );
+    const campuses = { 춘천캠퍼스: 'CHUNCHEON', 삼척캠퍼스: 'SAMCHEOK', 도계캠퍼스: 'DOGYE' };
+    const genders = { 남: 'M', 여: 'F', '남/여': 'BOTH' };
+    const documented = Object.entries(campuses).flatMap(([heading, campusCode]) => {
+      const section = policy.split(`### ${heading}\n`)[1]?.split('\n### ')[0] ?? '';
+      return [
+        ...section.matchAll(
+          /^\| \*\*SL-R\d+\*\* (.+?) +\| (\d)인실 +\| (\S+) +\| (지원|미지원) +\|/gmu,
+        ),
+      ].map(([, nameKo, roomType, gender, matching]) => ({
+        campusCode,
+        nameKo,
+        roomType: Number(roomType),
+        genderPolicy: genders[gender as keyof typeof genders],
+        matchingSupported: matching === '지원',
+      }));
+    });
+
+    expect(documented).toEqual(
+      dormitoryReferenceData.map(
+        ({ campusCode, nameKo, roomType, genderPolicy, matchingSupported }) => ({
+          campusCode,
+          nameKo,
+          roomType,
+          genderPolicy,
+          matchingSupported,
+        }),
+      ),
+    );
   });
 });
