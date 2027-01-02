@@ -64,9 +64,10 @@ test('the name of a row on a panel stays on one line beside a value too long for
     });
   expect(await lines('이름과 값이 긴 줄')).toBe(1);
   expect(await lines('줄 하나에 들어가지 않는')).toBeGreaterThan(1);
-  const beside = await page.evaluate(() => {
-    const { scrollWidth, clientWidth } = document.documentElement;
-    return scrollWidth - clientWidth;
+  // Asks the page to scroll sideways: with the gutter kept for a scrollbar the two widths differ without any overflow.
+  const sideways = await page.evaluate(() => {
+    window.scrollTo({ left: 10_000, behavior: 'instant' });
+    return window.scrollX;
   });
-  expect(beside).toBe(0);
+  expect(sideways).toBe(0);
 });
