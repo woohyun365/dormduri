@@ -15,7 +15,7 @@
 ### `Season`
 
 - 캠퍼스별 단일 시즌
-- 준비 시작 / 매칭 시작 / 시즌 종료를 소유
+- 준비 시작 / 매칭 시작 / 매칭 종료 / 거주 시작 / 학기 마지막 날 / 시즌 종료를 소유
 - override를 통해 예외 상태를 강제할 수 있음
 
 핵심 필드:
@@ -25,7 +25,13 @@
 - `semester`
 - `preparationStartDate`
 - `matchingStartDate`
+- `matchingEndDate`: 비어 있으면 매칭이 없는 학기다
+- `firstRoomSelectionDate`: 회원에게 알리는 가장 빠른 호실 선택일이고 매칭이 닫히는 날이 아니다. 비울 수 있다
+- `residenceStartDate`
+- `semesterEndDate`
 - `seasonEndDate`
+
+`matchingEndDate`부터 `semesterEndDate`까지 네 열은 아직 기간 계산에 쓰지 않는다. 지금의 기간은 아래 `쿼리 기준`대로 계산한다.
 
 ### `SeasonDormitoryOperation`
 
@@ -48,6 +54,11 @@
 ## 정합성 제약
 
 - `Season`는 `(campusCode, academicYear, semester)`로 유일해야 한다.
+- `Season`는 `(campusCode, preparationStartDate)`로도 유일해야 한다.
+- 네 날짜의 순서는 DB의 CHECK가 지킨다. 거주 시작과 학기 마지막 날은 함께 있거나 함께 없고, 없으면 매칭 종료와 가장 빠른 호실 선택일도 없다.
+  - 매칭이 있는 학기: 준비 시작 ≤ 매칭 시작 ≤ 매칭 종료 < 거주 시작 < 학기 마지막 날 (`Season_matching_dates_check`, `Season_term_dates_check`)
+  - 매칭이 없는 학기: 준비 시작과 매칭 시작이 거주 시작보다 앞이다. 비울 수 없는 매칭 시작에는 거주 시작 전날을 적는다 (`Season_term_dates_check`)
+  - 가장 빠른 호실 선택일: 매칭 시작과 매칭 종료 사이 (`Season_first_room_selection_check`)
 - `SeasonDormitoryOperation`는 `(seasonId, dormitoryId)`로 유일해야 한다.
 - 운영 기숙사 목록은 `Season.campusCode`와 동일한 캠퍼스의 `Dormitory`만 참조해야 한다.
 - `matchingStartDate <= roomSelectionDate <= seasonEndDate` 규칙을 운영/API 레벨에서 검증해야 한다.

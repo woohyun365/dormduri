@@ -29,6 +29,10 @@ Season,semester,operational
 Season,name,operational
 Season,preparationStartDate,operational
 Season,matchingStartDate,operational
+Season,matchingEndDate,operational
+Season,firstRoomSelectionDate,operational
+Season,residenceStartDate,operational
+Season,semesterEndDate,operational
 Season,seasonEndDate,operational
 Season,overrideState,operational
 Season,overrideReason,content
@@ -743,6 +747,7 @@ GlobalNotice,publishedAt,operational
 GlobalNotice,expiresAt,operational
 GlobalNotice,maintenanceStartsAt,operational
 GlobalNotice,maintenanceEndsAt,operational
+GlobalNotice,showsOnHome,operational
 GlobalNotice,withdrawnAt,operational
 GlobalNotice,revision,operational
 GlobalNotice,createdByAdminId,reference

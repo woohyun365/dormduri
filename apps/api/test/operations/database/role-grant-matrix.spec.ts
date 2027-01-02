@@ -604,14 +604,20 @@ describe('DB role grant table', () => {
     // email hash that found it. The feedback screen reads the counts and the notes, which name no member, and deletes one note at
     // a time. The product metrics screen reads
     // the totals and the campus, semester and matching start of a season, never the signup source of a member; it adds
-    // promotion links and ends them, and deletes none.
+    // promotion links and ends them, and deletes none. An operator makes a season and changes its dates and the dormitories it
+    // operates: the grant leaves out the override columns, the year and semester of a season that exists, and every delete.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
         .filter((row) => !ADMIN_TABLES.includes(row.table))
         .map(describeRow),
     ).toEqual([
-      'Season,backoffice_runtime,SELECT,id campusCode academicYear semester name preparationStartDate matchingStartDate seasonEndDate',
+      'Dormitory,backoffice_runtime,SELECT,id campusCode nameKo roomType genderPolicy matchingSupported isActive sortOrder',
+      'Season,backoffice_runtime,SELECT,id campusCode academicYear semester name preparationStartDate matchingStartDate matchingEndDate firstRoomSelectionDate residenceStartDate semesterEndDate seasonEndDate updatedAt',
+      'Season,backoffice_runtime,INSERT,id campusCode academicYear semester name preparationStartDate matchingStartDate matchingEndDate firstRoomSelectionDate residenceStartDate semesterEndDate seasonEndDate createdAt updatedAt',
+      'Season,backoffice_runtime,UPDATE,preparationStartDate matchingStartDate matchingEndDate firstRoomSelectionDate residenceStartDate semesterEndDate seasonEndDate updatedAt',
+      'SeasonDormitoryOperation,backoffice_runtime,SELECT INSERT,',
+      'SeasonDormitoryOperation,backoffice_runtime,UPDATE,isOperated roomSelectionDate updatedAt',
       'ReportCase,backoffice_runtime,SELECT,id reporterUserId targetType targetId targetUserId targetParticipantId targetThreadId targetMessageId targetMatchRequestId seasonId reason riskTier status detail targetSnapshot receivedAt reviewStartedAt closedAt resolution',
       'ReportCase,backoffice_runtime,UPDATE,status reviewStartedAt closedAt resolution updatedAt',
       'ReportCaseEvent,backoffice_runtime,INSERT,',

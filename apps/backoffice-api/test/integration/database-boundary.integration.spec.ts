@@ -16,7 +16,8 @@ import {
  * member columns it reads only those the member lookup and the nickname check use. It writes the end time of a session and
  * appends the two records of that action (AU-R155). For the academic grant (PM-R51, PM-R52) it reads which seasons a member
  * registered in and writes the member's chances. It replaces a nickname where the service shows it and appends the change
- * (community-safety.md 닉네임 제재 특칙). It writes nothing else there.
+ * (community-safety.md 닉네임 제재 특칙). It makes a season and changes its dates and the dormitories it operates
+ * (data-retention.md DR-R152). It writes nothing else there.
  */
 describe('backoffice database boundary', () => {
   let sandbox: IntegrationSandbox;
@@ -307,6 +308,54 @@ describe('backoffice database boundary', () => {
         [userId],
       ),
     ).rejects.toThrow(/birthYearCorrection_check/u);
+  });
+
+  it('lets dormduri_backoffice make a season and change its dates and dormitories, and neither rename, force nor delete one', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    await sandbox.admin.query(
+      `INSERT INTO "CampusMaster" ("code", "nameKo", "isOperated") VALUES ('DOGYE', '도계캠퍼스', true)`,
+    );
+    await sandbox.admin.query(
+      `INSERT INTO "Dormitory" ("id", "campusCode", "nameKo", "roomType", "genderPolicy")
+       VALUES ('term-hall', 'DOGYE', '가온관', 2, 'BOTH')`,
+    );
+    for (const sql of [
+      'SELECT "id", "campusCode", "nameKo", "roomType", "genderPolicy", "matchingSupported", "isActive", "sortOrder" FROM "Dormitory" LIMIT 1',
+      `INSERT INTO "Season"
+         ("id", "campusCode", "academicYear", "semester", "name", "preparationStartDate", "matchingStartDate", "matchingEndDate",
+          "firstRoomSelectionDate", "residenceStartDate", "semesterEndDate", "seasonEndDate", "createdAt", "updatedAt")
+       VALUES ('term', 'DOGYE', 2027, 1, '2027년 1학기', '2027-01-12', '2027-01-26', '2027-02-16',
+          '2027-02-12', '2027-02-27', '2027-08-31', '2027-08-31', now(), now())`,
+      `INSERT INTO "SeasonDormitoryOperation" ("seasonId", "dormitoryId", "isOperated", "roomSelectionDate", "createdAt", "updatedAt")
+       VALUES ('term', 'term-hall', true, '2027-02-12', now(), now())`,
+      'SELECT "matchingEndDate", "firstRoomSelectionDate", "residenceStartDate", "semesterEndDate", "updatedAt" FROM "Season" LIMIT 1',
+      'SELECT * FROM "SeasonDormitoryOperation" LIMIT 1',
+      `UPDATE "Season"
+       SET "preparationStartDate" = '2027-01-13', "matchingStartDate" = '2027-01-27', "matchingEndDate" = '2027-02-17',
+           "firstRoomSelectionDate" = NULL, "residenceStartDate" = '2027-02-28', "semesterEndDate" = '2027-08-30',
+           "seasonEndDate" = '2027-08-30', "updatedAt" = now()
+       WHERE "id" = 'term'`,
+      `UPDATE "SeasonDormitoryOperation" SET "isOperated" = false, "roomSelectionDate" = '2027-02-17', "updatedAt" = now()`,
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      'UPDATE "Season" SET "semester" = "semester"',
+      'UPDATE "Season" SET "name" = "name"',
+      'UPDATE "Season" SET "campusCode" = "campusCode"',
+      'UPDATE "Season" SET "overrideState" = NULL',
+      'SELECT "overrideState" FROM "Season" LIMIT 1',
+      'SELECT "overrideReason" FROM "Season" LIMIT 1',
+      `INSERT INTO "Season" ("id", "campusCode", "academicYear", "semester", "name", "preparationStartDate", "matchingStartDate", "seasonEndDate", "overrideState")
+       VALUES ('forced', 'DOGYE', 2028, 1, 'f', '2028-01-12', '2028-01-26', '2028-08-31', 'SEASON_OPEN')`,
+      'UPDATE "SeasonDormitoryOperation" SET "dormitoryId" = "dormitoryId"',
+      'DELETE FROM "SeasonDormitoryOperation"',
+      'UPDATE "Dormitory" SET "isActive" = "isActive"',
+      'INSERT INTO "Dormitory" ("id") VALUES (\'d\')',
+      'DELETE FROM "Dormitory"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
   });
 
   it('lets dormduri_backoffice open a correction of the campus and the gender, and change neither', async () => {

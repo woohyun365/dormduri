@@ -102,6 +102,7 @@ describe('member safety records integration', () => {
         id: NEXT_SEASON_ID,
         name,
         academicYear: season.academicYear + 1,
+        preparationStartDate: new Date(season.preparationStartDate.getTime() + 180 * 86_400_000),
         matchingStartDate: new Date(season.matchingStartDate.getTime() + 180 * 86_400_000),
       },
     });
