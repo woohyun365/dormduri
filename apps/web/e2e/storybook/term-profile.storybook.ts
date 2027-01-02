@@ -82,6 +82,27 @@ test('registering asks once more by the dormitory, and ends at the top of the la
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test('the words of the last screen stand still when its picture comes late', async ({ page }) => {
+  let bring = () => {};
+  const held = new Promise<void>((resolve) => (bring = resolve));
+  await page.route(/\/room[^/]*\.webp/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/iframe.html?id=${PAGE}registered&viewMode=story`, { waitUntil: 'commit' });
+  const title = page.locator('#storybook-root h1');
+  await expect(title).toBeVisible();
+  const top = () => title.evaluate((words) => Math.round(words.getBoundingClientRect().top));
+  const room = page.locator('#storybook-root img').first();
+  const isHere = () => room.evaluate((picture: HTMLImageElement) => picture.naturalWidth > 0);
+  expect(await isHere()).toBe(false);
+  // The web font comes in its own time and may change the words, not where they begin.
+  const before = await top();
+  bring();
+  await expect.poll(isHere).toBe(true);
+  expect(await top()).toBe(before);
+});
+
 test('an answer put right comes back to its row', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   for (const name of ['answers', 'last-term']) {

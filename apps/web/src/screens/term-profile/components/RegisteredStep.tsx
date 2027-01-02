@@ -46,8 +46,17 @@ export function RegisteredStep({
   return (
     <main className="mx-auto flex w-full max-w-130 flex-1 flex-col px-gutter pt-18.5 lg:pt-25">
       <div aria-hidden="true" className="relative mx-auto w-70 max-w-full depth-room">
+        {/* It keeps its room before it is here, so the words do not move. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- drawn with the words under it (fe.ds.picture-with-words). */}
-        <img src={room.src} alt="" decoding="sync" fetchPriority="high" className="w-full" />
+        <img
+          src={room.src}
+          width={room.width}
+          height={room.height}
+          alt=""
+          decoding="sync"
+          fetchPriority="high"
+          className="w-full"
+        />
         {/* eslint-disable-next-line @next/next/no-img-element -- the same. */}
         <img src={bear.src} alt="" decoding="sync" className="room-bear" />
       </div>
