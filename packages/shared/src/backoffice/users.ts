@@ -236,7 +236,12 @@ export const backofficeUserSessionEndResponseSchema = z.strictObject({
 });
 
 /** What the member may correct once more. The operator neither sees nor sets the value. */
-export const backofficeAcademicGrantKindSchema = z.enum(['COLLEGE', 'BIRTH_YEAR']);
+export const backofficeAcademicGrantKindSchema = z.enum([
+  'COLLEGE',
+  'BIRTH_YEAR',
+  'CAMPUS',
+  'GENDER',
+]);
 /** The member asked, or a report or mismatch review found it. */
 export const backofficeAcademicGrantReasonSchema = z.enum(['MEMBER_REQUEST', 'REVIEW_FINDING']);
 export const backofficeAcademicGrantRequestSchema = z.strictObject({

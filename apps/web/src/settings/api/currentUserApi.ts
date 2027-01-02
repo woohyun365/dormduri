@@ -1,6 +1,9 @@
 import {
   currentUserNicknameCheckResponseSchema,
+  profileBasicsEditStateSchema,
+  type CorrectProfileBasicsRequest,
   type CurrentUserNicknameCheckResponse,
+  type ProfileBasicsEditState,
   type UpdateCurrentUserRequest,
 } from '@repo/account-contract';
 import {
@@ -21,6 +24,18 @@ export const currentUserApi = {
     signedInRequest('/api/users/me', updateCurrentUserResponseSchema, {
       method: 'PATCH',
       body: change,
+    }),
+
+  /** Whether the member can correct the campus and the gender now, which the member's own values do not say. */
+  readBasics: (signal?: AbortSignal): Promise<AccountResult<ProfileBasicsEditState>> =>
+    signedInRequest('/api/users/me/profile-basics', profileBasicsEditStateSchema, { signal }),
+
+  correctBasics: (
+    correction: CorrectProfileBasicsRequest,
+  ): Promise<AccountResult<CurrentUserResponse>> =>
+    signedInRequest('/api/users/me/profile-basics', currentUserResponseSchema, {
+      method: 'PATCH',
+      body: correction,
     }),
 
   checkNickname: (nickname: string): Promise<AccountResult<CurrentUserNicknameCheckResponse>> =>

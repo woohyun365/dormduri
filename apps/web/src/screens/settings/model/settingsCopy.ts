@@ -129,8 +129,15 @@ export const meCopy = {
   requestNote: '고객센터 문의로 접수해요.',
 } as const;
 
-// The corrections of the college and the birth year (PM-R50~R54), in the nickname change's frame: the value now, which
-// is picked anew in its place, the rule, and one question before it changes. A refusal that another try cannot change takes the form's place.
+const seasonLock = {
+  title: '참여하는 동안에는 정정할 수 없어요',
+  detail:
+    '참여를 거두거나 이번 학기 일정이 모두 끝나면 정정할 수 있어요. 룸메이트가 정해졌으면 해제가 먼저예요. 거두면 이번 학기에는 다시 참여할 수 없어요.',
+};
+
+// The corrections of the college and the birth year (PM-R50~R54), and of the campus and the gender with a chance an
+// operator opened (PM-R171), in the nickname change's frame: the value now, which is picked anew in its place, the rule,
+// and one question before it changes. A refusal that another try cannot change takes the form's place.
 export const correctionCopy = {
   back: '내 프로필',
   submit: '정정하기',
@@ -168,6 +175,46 @@ export const correctionCopy = {
     },
     saved: '출생연도를 정정했어요',
   },
+  campus: {
+    title: '캠퍼스 정정',
+    current: '지금 캠퍼스',
+    label: '캠퍼스',
+    placeholder: '캠퍼스를 선택해요',
+    rule: '한 번만 정정할 수 있어요. 단과대도 새 캠퍼스에서 다시 선택해 주세요.',
+    same: '지금 캠퍼스와 같아요.',
+    unavailable: '선택할 수 없는 캠퍼스예요. 다시 선택해 주세요.',
+    confirm: {
+      title: '캠퍼스를 정정할까요?',
+      detail: (next: string) =>
+        `'${next}'${withRo(next)} 정정해요. 다시 바꾸려면 고객센터에 문의해야 해요.`,
+    },
+    saved: '캠퍼스를 정정했어요',
+    /** A registered member withdraws first (PM-R172), in place of `blocked`'s own words. */
+    seasonLock,
+  },
+  /** The college of the new campus, picked with it. */
+  campusCollege: {
+    label: '새 캠퍼스의 단과대',
+    placeholder: '단과대를 선택해요',
+    missing: '새 캠퍼스의 단과대를 선택해 주세요.',
+    unavailable: '선택할 수 없는 단과대예요. 다시 선택해 주세요.',
+  },
+  gender: {
+    title: '성별 정정',
+    current: '지금 성별',
+    label: '성별',
+    placeholder: '성별을 선택해요',
+    rule: '한 번만 정정할 수 있어요.',
+    same: '지금 성별과 같아요.',
+    unavailable: '선택할 수 없는 성별이에요. 다시 선택해 주세요.',
+    confirm: {
+      title: '성별을 정정할까요?',
+      detail: (next: string) =>
+        `'${next}'${withRo(next)} 정정해요. 다시 바꾸려면 고객센터에 문의해야 해요.`,
+    },
+    saved: '성별을 정정했어요',
+    seasonLock,
+  },
   blocked: {
     CURRENT_SEASON_REGISTRATION_LOCK: {
       title: '시즌 등록 중에는 정정할 수 없어요',
@@ -184,6 +231,10 @@ export const correctionCopy = {
     ACADEMIC_CORRECTION_CYCLE_UNAVAILABLE: {
       title: '지금은 정정할 수 없어요',
       detail: '다음 시즌 일정이 정해지면 정정할 수 있어요.',
+    },
+    OPERATOR_GRANT_REQUIRED: {
+      title: '직접 정정할 수 없어요',
+      detail: '고객센터에 문의하면 정정할 수 있어요.',
     },
   },
 } as const;

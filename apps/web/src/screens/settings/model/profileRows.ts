@@ -1,4 +1,7 @@
-import type { AcademicIdentityEditUnavailableReason } from '@repo/account-contract';
+import type {
+  AcademicIdentityEditUnavailableReason,
+  ProfileBasicsEditBlock,
+} from '@repo/account-contract';
 import type { RowLock } from '../../ui/model/lockedRow';
 import { profileCopy } from './settingsCopy';
 import { monthDay, type SettingsRow } from './settingsRows';
@@ -22,8 +25,8 @@ export function birthYearText(year: number): string {
   return profileCopy.birthYear(year);
 }
 
-/** Why the member cannot correct an academic value now, by the read or by the refusal of a save. */
-export type AcademicEditBlock = AcademicIdentityEditUnavailableReason;
+/** Why the member cannot correct a value now, by the read or by the refusal of a save. */
+export type CorrectionBlock = AcademicIdentityEditUnavailableReason | ProfileBasicsEditBlock;
 
 /** The account-level profile (PM-R1~R5) as the page shows it; the route turns codes into the catalog's names. */
 export type ProfileAccount = {
@@ -34,8 +37,11 @@ export type ProfileAccount = {
   readonly college: string;
   readonly birthYear: number;
   /** null: the member can correct it now. */
-  readonly collegeBlock: AcademicEditBlock | null;
-  readonly birthYearBlock: AcademicEditBlock | null;
+  readonly collegeBlock: CorrectionBlock | null;
+  readonly birthYearBlock: CorrectionBlock | null;
+  /** Left out while it is not read: the member has no chance to correct these two until the service says so. */
+  readonly campusBlock?: CorrectionBlock | null;
+  readonly genderBlock?: CorrectionBlock | null;
 };
 
 export type ProfileSection = {
@@ -44,12 +50,13 @@ export type ProfileSection = {
   readonly rows: readonly SettingsRow[];
 };
 
-function academicLock(block: AcademicEditBlock | null | undefined): RowLock | undefined {
+function correctionLock(block: CorrectionBlock | null | undefined): RowLock | undefined {
   const { locks } = profileCopy;
   switch (block) {
     case 'CURRENT_SEASON_REGISTRATION_LOCK':
       return { reason: locks.season };
     case 'BIRTH_YEAR_LOCKED_AFTER_REGISTRATION':
+    case 'OPERATOR_GRANT_REQUIRED':
       return { reason: locks.support, ask: true };
     case 'COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED':
       return { reason: locks.collegeUsed, ask: true };
@@ -63,20 +70,21 @@ function academicLock(block: AcademicEditBlock | null | undefined): RowLock | un
 /** A row opens its page, or says why the value cannot change. */
 const wayOf = (href: string, lock: RowLock | undefined) => (lock ? { lock } : { href });
 
-// The page's sections: the name others see (the nickname, its own page), then the school and basic values. Campus
-// changes only on the operator's side (PM-R32) and gender has no page to change it, so both are locked always. The
-// nickname, the college and the birth year open their page while the policy allows it (PM-R12, PM-R21, PM-R50~R54) and
-// otherwise say why not (Owner 2026-12-29). The season profile is not here (Owner 2026-12-16). While the account is read
-// the values are null, and after that failed (null) they are left out: the rows open their pages, which say themselves
-// why a value cannot change.
+// The page's sections: the name others see (the nickname, its own page), then the school and basic values. The
+// campus and the gender open their page only with a chance an operator opened (PM-R171), and say to ask for one until the
+// service tells of it, also while it is read. The nickname, the college and the birth year open their page while the
+// policy allows it (PM-R12, PM-R21, PM-R50~R54) and otherwise say why not (Owner 2026-12-29). The season profile is not
+// here (Owner 2026-12-16). While the account is read the values are null, and after that failed (null) they are left out:
+// the rows open their pages, which say themselves why a value cannot change.
 export function profileSections(
   account: ProfileAccount | 'reading' | null,
 ): readonly ProfileSection[] {
-  const { rows, sections, locks } = profileCopy;
+  const { rows, sections } = profileCopy;
   const member = account === 'reading' ? null : account;
   const read = <T>(draw: (values: ProfileAccount) => T): T | null | undefined =>
     member ? draw(member) : account === null ? undefined : null;
-  const support: RowLock = { reason: locks.support, ask: true };
+  const basicsLock = (block: CorrectionBlock | null | undefined) =>
+    correctionLock(block === undefined ? 'OPERATOR_GRANT_REQUIRED' : block);
   return [
     {
       key: 'display',
@@ -98,25 +106,25 @@ export function profileSections(
           key: 'campus',
           label: rows.campus,
           value: read((values) => values.campus),
-          lock: support,
+          ...wayOf(mePaths.campus, basicsLock(member?.campusBlock)),
         },
         {
           key: 'gender',
           label: rows.gender,
           value: read((values) => values.gender),
-          lock: support,
+          ...wayOf(mePaths.gender, basicsLock(member?.genderBlock)),
         },
         {
           key: 'college',
           label: rows.college,
           value: read((values) => values.college),
-          ...wayOf(mePaths.college, academicLock(member?.collegeBlock)),
+          ...wayOf(mePaths.college, correctionLock(member?.collegeBlock)),
         },
         {
           key: 'birthYear',
           label: rows.birthYear,
           value: read((values) => birthYearText(values.birthYear)),
-          ...wayOf(mePaths.birthYear, academicLock(member?.birthYearBlock)),
+          ...wayOf(mePaths.birthYear, correctionLock(member?.birthYearBlock)),
         },
       ],
     },

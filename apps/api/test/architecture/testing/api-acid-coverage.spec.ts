@@ -390,6 +390,14 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'current season participant backfill은 중복 container 생성 없이 current participation을 복구한다.',
   }),
   entry({
+    path: 'src/matching/season-participants/participants/season-participant-container.command.ts',
+    owner: 'matching/season-participants/participants',
+    coverageClass: 'stale-state-recheck',
+    coverageRefs: ['test/integration/user/profiles/profile-basics-correction.integration.spec.ts'],
+    rationale:
+      '정정하는 동안 옛 성별로 만들어진 등록 전 참여는 계정의 성별을 transaction 안에서 다시 읽어 맞춘다.',
+  }),
+  entry({
     path: 'src/matching/season-participants/profile-draft/upsert-season-profile-draft.command.ts',
     owner: 'matching/season-participants/profile-draft',
     coverageClass: 'stale-state-recheck',
@@ -557,6 +565,14 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     ],
     rationale:
       'user update owner는 display/academic identity command에 transaction owner contract를 제공한다.',
+  }),
+  entry({
+    path: 'src/user/profiles/current-user/current-user-profile-basics.service.ts',
+    owner: 'user/profiles/current-user',
+    coverageClass: 'transaction-atomicity',
+    coverageRefs: ['test/integration/user/profiles/profile-basics-correction.integration.spec.ts'],
+    rationale:
+      '캠퍼스·성별 정정은 기회, 값, 단과대, 등록 전 참여의 성별, 변경 기록을 한 transaction에서 함께 바꾼다.',
   }),
   entry({
     path: 'src/user/account-lifecycle/retention/auth-security-record-archive.handler.ts',

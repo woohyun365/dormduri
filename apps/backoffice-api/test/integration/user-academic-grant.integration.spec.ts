@@ -103,6 +103,19 @@ describe('backoffice academic change grant of a member', () => {
     operator = support,
     body: object = { kind, reason: REASON },
   ) => test.http.post(`/users/${userId}/academic-grants`).set(bearer(operator.token)).send(body);
+  const giveBasics = (userId: string) =>
+    sandbox.admin.query(
+      `INSERT INTO ${sandbox.table('UserProfileBasics')} ("userId", "gender", "campus") VALUES ($1, 'F', 'CHUNCHEON')`,
+      [userId],
+    );
+  const basicsOf = async (userId: string) =>
+    (
+      await sandbox.admin.query<Record<string, unknown>>(
+        `SELECT "gender", "campus", "campusCorrectionRemaining", "genderCorrectionRemaining"
+         FROM ${sandbox.table('UserProfileBasics')} WHERE "userId" = $1`,
+        [userId],
+      )
+    ).rows[0] ?? null;
   const allowanceOf = async (userId: string) =>
     (
       await sandbox.admin.query<Allowance>(
@@ -133,10 +146,9 @@ describe('backoffice academic change grant of a member', () => {
   const overlapped = async <T>(
     holder: Client,
     requests: readonly (() => PromiseLike<T>)[],
+    chances = 'UserAcademicIdentityChangeAllowance',
   ): Promise<T[]> => {
-    await holder.query(
-      `LOCK TABLE ${sandbox.table('UserAcademicIdentityChangeAllowance')} IN SHARE ROW EXCLUSIVE MODE`,
-    );
+    await holder.query(`LOCK TABLE ${sandbox.table(chances)} IN SHARE ROW EXCLUSIVE MODE`);
     const answers = Promise.all(requests.map((send) => send()));
     await expect
       .poll(
@@ -144,9 +156,9 @@ describe('backoffice academic change grant of a member', () => {
           (
             await sandbox.admin.query<{ waiting: number }>(
               `SELECT count(*)::int AS "waiting" FROM pg_stat_activity
-               WHERE "wait_event_type" = 'Lock' AND "query" LIKE '%"UserAcademicIdentityChangeAllowance"%'
+               WHERE "wait_event_type" = 'Lock' AND "query" LIKE $2
                  AND "query" LIKE $1`,
-              [`%${sandbox.schema}%`],
+              [`%${sandbox.schema}%`, `%"${chances}"%`],
             )
           ).rows[0]!.waiting,
         { timeout: 5_000 },
@@ -273,6 +285,77 @@ describe('backoffice academic change grant of a member', () => {
     expect((await recordsOf(target)).changes).toHaveLength(4);
   });
 
+  it.each([
+    ['CAMPUS', 'campusCorrectionRemaining'],
+    ['GENDER', 'genderCorrectionRemaining'],
+  ] as const)(
+    'opens the %s correction alone, one at a time and again once it is used',
+    async (kind, chance) => {
+      const target = await member();
+      await giveBasics(target);
+      const none = {
+        gender: 'F',
+        campus: 'CHUNCHEON',
+        campusCorrectionRemaining: 0,
+        genderCorrectionRemaining: 0,
+      };
+
+      const { body } = await open(target, kind).expect(200);
+
+      expect(body).toEqual({ kind });
+      expect(await basicsOf(target)).toEqual({ ...none, [chance]: 1 });
+      const records = await recordsOf(target);
+      expect(records.audits).toMatchObject([{ metadata: { kind, reason: REASON } }]);
+      expect(records.changes).toMatchObject([
+        {
+          type: 'ACADEMIC_CHANGE_GRANTED',
+          metadata: null,
+          operatorAuditEventId: records.audits[0]!.id,
+        },
+      ]);
+
+      await open(target, kind).expect(409);
+      expect(await recordsOf(target)).toEqual(records);
+      await sandbox.admin.query(
+        `UPDATE ${sandbox.table('UserProfileBasics')} SET "${chance}" = 0 WHERE "userId" = $1`,
+        [target],
+      );
+      await open(target, kind).expect(200);
+    },
+  );
+
+  it.each(['CAMPUS', 'GENDER'] as const)(
+    'opens one of two overlapping %s corrections, and none for a member who withdrew',
+    async (kind) => {
+      const target = await member();
+      await giveBasics(target);
+      const holder = new Client({ connectionString: adminDatabaseUrl() });
+      await holder.connect();
+      try {
+        await holder.query('BEGIN');
+        const answers = await overlapped(
+          holder,
+          [() => open(target, kind), () => open(target, kind)],
+          'UserProfileBasics',
+        );
+        expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+      } finally {
+        await holder.end();
+      }
+      const records = await recordsOf(target);
+      expect(records.audits).toHaveLength(1);
+      expect(records.changes).toHaveLength(1);
+
+      // A withdrawal deletes the basics, and the chance with them.
+      await sandbox.admin.query(
+        `UPDATE ${sandbox.table('UserAccount')} SET "deletedAt" = now() WHERE "id" = $1`,
+        [target],
+      );
+      await open(target, kind).expect(409);
+      expect(await recordsOf(target)).toEqual(records);
+    },
+  );
+
   it.each<[string, BackofficeAcademicGrantKind, Parameters<typeof member>[0]]>([
     ['a college change the member never used', 'COLLEGE', { registered: [2025] }],
     ['a college change that is left', 'COLLEGE', { allowance: { collegeChangeRemaining: 1 } }],
@@ -331,7 +414,7 @@ describe('backoffice academic change grant of a member', () => {
     for (const body of [
       {},
       { kind: 'COLLEGE' },
-      { kind: 'GENDER', reason: REASON },
+      { kind: 'NICKNAME', reason: REASON },
       { kind: 'COLLEGE', reason: 'CURIOUS' },
       { kind: 'COLLEGE', reason: REASON, collegeCode: 'CHUNCHEON_NURSING' },
     ]) {

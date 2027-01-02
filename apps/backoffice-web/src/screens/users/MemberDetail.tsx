@@ -26,7 +26,7 @@ import { EmailText, TimeText } from '@/ui/text';
 import { AcademicGrantDialog } from './AcademicGrantDialog';
 import { EarlierAccounts } from './EarlierAccounts';
 import { EndSessionsDialog } from './EndSessionsDialog';
-import { ACADEMIC_GRANT_KIND_LABELS, MEMBER_STATUS } from './member-labels';
+import { ACADEMIC_GRANT_KIND_OBJECTS, MEMBER_STATUS } from './member-labels';
 import { MemberMeasures, type MemberAccount } from './MemberMeasures';
 import { MemberRecords } from './MemberRecords';
 import { NicknameEnforceDialog } from './NicknameEnforceDialog';
@@ -138,7 +138,7 @@ export function MemberDetail({
     setConfirming(null);
     setMessage(
       success(
-        `${ACADEMIC_GRANT_KIND_LABELS[result.data.kind]}를 한 번 고칠 기회를 열었습니다. 회원에게 알림이 가지 않으니 문의 답변으로 알려 주세요.`,
+        `${ACADEMIC_GRANT_KIND_OBJECTS[result.data.kind]} 한 번 고칠 기회를 열었습니다. 회원에게 알림이 가지 않으니 문의 답변으로 알려 주세요.`,
       ),
     );
   }
@@ -316,7 +316,7 @@ export function MemberDetail({
                 disabled={pending !== null}
                 onClick={() => confirm('academic')}
               >
-                학업 변경 기회 열기
+                정보 변경 기회 열기
               </Button>
             </div>
           ) : null}

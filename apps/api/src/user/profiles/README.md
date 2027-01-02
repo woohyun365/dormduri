@@ -12,14 +12,19 @@ profiles nor `members`. In user, `accounts`, `auth` and `identity` import nothin
 - `CurrentUserController`: `GET`·`PATCH /api/users/me`, `PATCH /api/users/me/onboarding` delegation. `CurrentUserService` is its thin
   controller-facing facade, not a cross-domain user data access point. Account deletion (`POST /api/users/me/delete`) is
   `account-lifecycle`.
+- `CurrentUserProfileBasicsController`: `GET`·`PATCH /api/users/me/profile-basics`, whether the signed-in member can correct the campus or
+  gender now and the correction itself. It is a route of its own: an earlier Web reads `/users/me` with a strict schema and refuses a field it
+  does not know. `CurrentUserProfileBasicsService` owns the Serializable transaction.
 - `CurrentUserNicknameCheckController`: `POST /api/users/me/nickname/check`, the signed-in member's nickname check before a
   save. `CurrentUserNicknameCheckQuery` spends the member's budget, then asks `DisplayIdentityNicknamePolicyService` in the
   save order without the season lock and change cooldown; it saves and reserves nothing.
 - `CurrentUserViewModule` / `CurrentUserViewService`: the current authenticated user read model assembly (no mutation), re-exported to
   feature read models by `members/current-user/current-user-view*.ts`.
-- `ProfileSeasonPortsModule` (`ports/`): the two season answers profiles needs from matching. `IdentityEditLockRegistry` says whether a season
+- `ProfileSeasonPortsModule` (`ports/`): what profiles needs from matching's seasons. `IdentityEditLockRegistry` says whether a season
   registration locks the nickname and academic identity, with the caller's transaction client; `season-participants` implements it.
-  `CurrentUserSeasonStatusRegistry` gives the season and matching part of the current-user screen; `matches` implements it. Both are
+  `CurrentUserSeasonStatusRegistry` gives the season and matching part of the current-user screen; `matches` implements it.
+  The unregistered participation port (`ports/unregistered-participation.port.ts`) carries a corrected gender to a participation that was never
+  registered; `season-participants` implements it. All are
   [required ports](../../platform/README.md): the app does not start without an implementation.
 - `ProfileSafetyPortsModule` (`ports/`): `NicknameMeasureRegistry` says whether a measure that replaced a nickname still stands;
   `social-safety` implements it, and it is a required port as well. `ReplacedNicknamePolicy` (`identity/display/`) finds the measures in the
@@ -44,6 +49,8 @@ The product boundary is:
 - `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance, use of the birth-year correction an operator opened (`docs/policies/profile-model.md` PM-R51),
   and why neither can change now (`academic-identity-edit.query.ts`). That query answers the current-user screen by the rules the save uses and writes nothing. Under the season lock it
   answers that reason alone and reads no more; `canEditAcademicIdentity` is false only when both the college and the birth year are closed.
+- `identity/basics/`: campus and gender correction with the chance an operator opened (`docs/policies/profile-model.md` PM-R171, PM-R172). The
+  campus takes a college of the new campus with it. The same value again changes nothing and spends nothing, so a repeated save succeeds.
 - `identity/audit/`: display/academic identity change audit append/query helpers.
 - `identity/retention/`: nickname/academic identity audit archive handlers and their registration.
 - `ports/`: season ports that matching implements, which answer in current-user vocabulary and carry no season row, and the nickname measure
@@ -81,8 +88,8 @@ Architecture specs own cross-cutting fitness rules:
 - Display nickname update: `identity/display/update-display-identity.command.ts`, `identity/display/display-identity.repository.ts`,
   `identity/display/display-identity-edit.policy.ts`, `identity/display/nickname-cooldown.policy.ts`; shared nickname invariant
   provider: `identity/display/display-identity-nickname-policy.service.ts`, `identity/display/display-identity.module.ts`.
-- Academic identity correction: `identity/academic/`.
-- Season lock on nickname and academic identity: `apps/api/src/matching/season-participants/identity-lock`; season and matching part of the current-user
+- Academic identity correction: `identity/academic/`; campus and gender correction: `identity/basics/`.
+- Season lock on nickname, academic identity, campus and gender: `apps/api/src/matching/season-participants/identity-lock`; season and matching part of the current-user
   screen: `apps/api/src/matching/matches/application/current-user-season-status.query.ts`.
 - Identity audit and its retained payload archive handlers: `identity/audit/`, `identity/retention/`.
 - Onboarding notice dismissal: `apps/api/src/user/accounts/onboarding`; account deletion: `apps/api/src/user/account-lifecycle/account-deletion`.

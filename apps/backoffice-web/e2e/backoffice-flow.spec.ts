@@ -1215,8 +1215,8 @@ test('the case handling operator opens one college change of a member, once', as
     await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
   };
   await find();
-  await page.getByRole('button', { name: '학업 변경 기회 열기' }).click();
-  const grant = page.getByRole('alertdialog', { name: '학업 변경 기회 열기' });
+  await page.getByRole('button', { name: '정보 변경 기회 열기' }).click();
+  const grant = page.getByRole('alertdialog', { name: '정보 변경 기회 열기' });
   await grant.getByLabel('무엇을 고치게 할지', { exact: true }).selectOption({ label: '단과대' });
   await grant.getByLabel('사유', { exact: true }).selectOption({ label: '회원 요청' });
   await accessible(page);
@@ -1227,7 +1227,7 @@ test('the case handling operator opens one college change of a member, once', as
   expect(await collegeChangesLeft(member)).toBe(1);
 
   // The chance is still there, so another one is refused.
-  await page.getByRole('button', { name: '학업 변경 기회 열기' }).click();
+  await page.getByRole('button', { name: '정보 변경 기회 열기' }).click();
   await grant.getByLabel('무엇을 고치게 할지', { exact: true }).selectOption({ label: '단과대' });
   await grant.getByLabel('사유', { exact: true }).selectOption({ label: '회원 요청' });
   await grant.getByRole('button', { name: '기회 열기' }).click();
@@ -1239,7 +1239,7 @@ test('the case handling operator opens one college change of a member, once', as
   await find();
   await page.getByRole('tab', { name: '변경 이력' }).click();
   await expect(page.getByRole('region', { name: '계정 변경 이력' })).toContainText(
-    '운영자가 학업 변경 기회를 엶',
+    '운영자가 정보 변경 기회를 엶',
   );
 });
 

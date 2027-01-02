@@ -13,13 +13,13 @@
 
 ## 기본 식별/표시 필드
 
-| 필드                    | owner                                                        | 정책                                                                                                                             |
-| ----------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| **PM-R1** `nickname`    | `UserDisplayIdentity`                                        | 사용자 표시 이름. service-wide case-insensitive unique                                                                           |
-| **PM-R2** `gender`      | `UserProfileBasics` / `SeasonParticipant.genderSnapshot`     | 가입 identity이며, 시즌 참여 row 생성 시 snapshot으로 고정해 matching/search 조건에 사용                                         |
-| **PM-R3** `campus`      | `UserProfileBasics` / `SeasonParticipant.campusCodeSnapshot` | 계정 레벨 속성이며, 시즌 참여 row 생성 시 snapshot으로 고정                                                                      |
-| **PM-R4** `collegeCode` | `UserAcademicIdentity` / registration snapshot               | 계정 학업 identity. registration finalize 시 season profile/history snapshot에 복사                                              |
-| **PM-R5** `birthYear`   | `UserAcademicIdentity` / registration snapshot               | 계정 학업/연령 identity. registration finalize 시 season profile/history snapshot에 복사하고 search `ageBand` 계산 source로 사용 |
+| 필드                    | owner                                                        | 정책                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **PM-R1** `nickname`    | `UserDisplayIdentity`                                        | 사용자 표시 이름. service-wide case-insensitive unique                                                                                                                         |
+| **PM-R2** `gender`      | `UserProfileBasics` / `SeasonParticipant.genderSnapshot`     | 가입 identity이며, 시즌 참여 row 생성 시 snapshot으로 고정해 matching/search 조건에 사용. 회원이 성별을 고치면 아직 등록하지 않은 이번 시즌 참여의 값도 함께 바꾼다(`PM-R172`) |
+| **PM-R3** `campus`      | `UserProfileBasics` / `SeasonParticipant.campusCodeSnapshot` | 계정 레벨 속성이며, 시즌 참여 row 생성 시 snapshot으로 고정                                                                                                                    |
+| **PM-R4** `collegeCode` | `UserAcademicIdentity` / registration snapshot               | 계정 학업 identity. registration finalize 시 season profile/history snapshot에 복사                                                                                            |
+| **PM-R5** `birthYear`   | `UserAcademicIdentity` / registration snapshot               | 계정 학업/연령 identity. registration finalize 시 season profile/history snapshot에 복사하고 search `ageBand` 계산 source로 사용                                               |
 
 **PM-R6** `UserProfile`은 더 이상 profile owner가 아니다. Signup/auth는 계정과 표시 identity, 학업 identity를 생성할 뿐, lifestyle/condition/intro를 orchestration하지 않는다. Auth API와 auth module은 lifestyle parser를 소유하지 않으며, lifestyle/condition validation source는 shared lifestyle contract와 season-participants/profile domain이다.
 
@@ -72,15 +72,20 @@
 | **PM-R29** 수집 시점 | 회원가입 학적 정보 단계([account.md AC-R8](./account.md))                    |
 | **PM-R30** 타입      | `CHUNCHEON`, `SAMCHEOK`, `DOGYE` 등 확장 가능 구조                           |
 | **PM-R31** 현재 운영 | `CHUNCHEON`만 매칭 서비스 운영. 타 캠퍼스는 가입 가능하나 매칭 서비스 미제공 |
-| **PM-R32** 변경      | 관리자 요청으로만 변경                                                       |
+| **PM-R32** 변경      | 운영자가 고칠 기회를 열면 회원이 한 번 고친다(`PM-R171`)                     |
 
 **PM-R33** 캠퍼스는 계정 레벨 속성으로 취급한다.
-매칭 필터링과 기숙사 건물 범위를 결정하지만, 사용자 자율 변경 대상은 아니다.
+매칭 필터링과 기숙사 건물 범위를 결정하며, 회원이 아무 때나 바꾸는 값은 아니다.
 캠퍼스 운영 상태, 비운영 캠퍼스 기능 범위, 매칭 참여 자격 상세는 [access-eligibility.md](./access-eligibility.md)를 참조한다.
 
 ### 성별
 
-**PM-R34** `gender`는 회원가입 학적 정보 단계([account.md AC-R8](./account.md))에서 필수로 받는다.
+**PM-R34** `gender`는 회원가입 학적 정보 단계([account.md AC-R8](./account.md))에서 필수로 받는다. 가입한 뒤에는 운영자가 고칠 기회를 열면 회원이 한 번 고친다(`PM-R171`).
+
+### 캠퍼스와 성별을 고칠 기회
+
+1. **PM-R171** 캠퍼스와 성별은 평소에 회원이 바꿀 수 없다. 잘못 고른 회원이 문의하면 운영자가 확인하고 캠퍼스나 성별을 고칠 기회를 한 번 열고, 회원이 설정에서 직접 고친다. 기회는 값마다 한 번에 하나만 열리고, 회원이 쓴 뒤에는 다시 열 수 있다. 운영자는 값을 보거나 정하지 않는다. 기회를 열 때마다 관리자 감사와 계정 변경 기록이 남고, 회원이 고치면 무엇을 고쳤는지만 계정 변경 기록에 남는다. 기회가 없으면 API는 `PROFILE_BASICS_GRANT_REQUIRED`를 반환한다. 단과대는 캠퍼스에 딸린 값이라(`PM-R40`) 캠퍼스를 고칠 때 새 캠퍼스의 단과대를 함께 고르며, 이 단과대 변경은 `PM-R52`의 횟수를 쓰지 않고 학업 변경 이력에 남는다.
+2. **PM-R172** 이번 시즌에 등록한 회원은 참여를 먼저 거두어야 캠퍼스와 성별을 고칠 수 있다. 정해진 룸메이트가 있으면 해제가 먼저이고, 참여를 거둘 수 없는 때([season-participation.md](./season-participation.md#시즌-참여-철회--재등록--계정-삭제와의-분리))에는 시즌이 끝난 뒤에 고친다. 등록한 동안 API는 `PROFILE_BASICS_LOCKED_BY_REGISTRATION`을 반환하고, 거절된 정정은 기회를 쓰지 않는다. 성별을 고치면 끝나지 않은 시즌에서 등록한 적이 없는 참여의 성별을 함께 바꾸고 고른 건물을 비운다. 등록했던 참여와 지난 시즌의 캠퍼스·성별은 바뀌지 않는다.
 
 ## 학업 identity 정책
 
@@ -387,4 +392,5 @@ Readiness / correction 규칙:
 | 2026-12-11 | 성별·캠퍼스의 저장 table을 프로필 기본 정보(`UserProfileBasics`)로 고치고, 합성 계정 만들기만 예약어 차단을 건너뛰는 예외(PM-R170)를 더했다                                                                                                                                                                                                                                                                                                                                    | #1194          |
 | 2026-12-24 | 운영자가 단과대 변경 기회나 출생 연도 정정 기회를 한 번 열 수 있게 하고 `support/admin override` 문장을 바꿨다(`PM-R51`·`PM-R52`·`PM-R55`·`PM-R103`). 학업 변경 이력은 회원의 변경만 담으므로 값 목록과 쓰임을 줄이고(`PM-R64`·`PM-R66`·`PM-R67`) 신고·조치 참조 열을 적은 `PM-R71`을 지웠다. 이 번호는 다시 쓰지 않는다(Owner 확인)                                                                                                                                           | #1151          |
 | 2026-12-25 | 운영자가 닉네임을 임시 닉네임으로 바꾸거나 되돌릴 때 시즌 snapshot과 매칭 이력의 닉네임도 바꾼다고 적었다(`PM-R13`·`PM-R23`)(Owner 확인)                                                                                                                                                                                                                                                                                                                                       | #1151          |
+| 2027-01-02 | 운영자가 캠퍼스나 성별을 고칠 기회를 한 번 열고 회원이 직접 고치는 규칙(`PM-R171`)과 시즌에 등록한 회원의 처리(`PM-R172`)를 더하고, `PM-R2`·`PM-R32`·`PM-R33`·`PM-R34`를 그에 맞췄다(Owner 확인)                                                                                                                                                                                                                                                                               | #1709          |
 | 2027-01-02 | 예약어의 일치 방식, 단과대 변경의 횟수, 그냥 자요의 입력을 지금 동작대로 적는다. 다른 문서가 고친 사실을 같은 말로 맞춘다(Owner 확인)                                                                                                                                                                                                                                                                                                                                          | #1711          |

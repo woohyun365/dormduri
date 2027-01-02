@@ -1,5 +1,6 @@
 import {
   academicIdentityEditUnavailableReasonSchema,
+  profileBasicsEditBlockSchema,
   currentUserNicknameCheckRejectionReasonSchema,
 } from '@repo/account-contract';
 import { describe, expect, it } from 'vitest';
@@ -49,6 +50,15 @@ describe('save refusals', () => {
     expect(mapCorrectionSaveRefusal('birthYear', { code })).toEqual({ kind: 'failed' });
   });
 
+  it.each([
+    ['PROFILE_BASICS_GRANT_REQUIRED', 'OPERATOR_GRANT_REQUIRED'],
+    ['PROFILE_BASICS_LOCKED_BY_REGISTRATION', 'CURRENT_SEASON_REGISTRATION_LOCK'],
+  ])('reads %s of a campus or a gender as the reason it is held', (code, reason) => {
+    for (const field of ['campus', 'gender'] as const) {
+      expect(mapCorrectionSaveRefusal(field, { code })).toEqual({ kind: 'blocked', reason });
+    }
+  });
+
   it.each([undefined, 'INTERNAL', 'constructor', '__proto__'])(
     'leaves a correction refused as %s to another try',
     (code) => {
@@ -56,9 +66,14 @@ describe('save refusals', () => {
     },
   );
 
-  it('has words for every reason an academic value is held', () => {
+  it('has words for every reason a value is held', () => {
     expect(Object.keys(correctionCopy.blocked).sort()).toEqual(
-      [...academicIdentityEditUnavailableReasonSchema.options].sort(),
+      [
+        ...new Set([
+          ...academicIdentityEditUnavailableReasonSchema.options,
+          ...profileBasicsEditBlockSchema.options,
+        ]),
+      ].sort(),
     );
   });
 });
