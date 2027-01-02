@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { devices, expect, test, type Locator, type Page } from '@playwright/test';
 
 // The frame of the tabs (screens/ui/shell): where the tabs stand at each width, that their names are whole on the
 // smallest phone and with large text, and that nothing the keyboard goes to stands under the bar or the dock.
@@ -24,6 +24,15 @@ const enlarge = (page: Page) =>
   });
 
 const tabs = (page: Page) => page.locator('nav[aria-label="주요 화면"]:visible');
+const faceOf = (link: Locator) =>
+  link.evaluate((tab) => {
+    const face = getComputedStyle(tab, '::before');
+    return {
+      drawn: face.content !== 'none',
+      width: parseFloat(face.width),
+      tab: tab.clientWidth,
+    };
+  });
 const scrollToEnd = (page: Page) =>
   page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
 
@@ -149,24 +158,36 @@ test('the chosen tab in the bar stands on a face that holds its icon, its name a
   page,
 }) => {
   await open(page, `${SHELL}--waiting`, 1280, 800);
-  const all = tabs(page).getByRole('link');
-  const faceOf = (link: Locator) =>
-    link.evaluate((tab) => {
-      const face = getComputedStyle(tab, '::before');
-      return {
-        drawn: face.content !== 'none',
-        width: parseFloat(face.width),
-        tab: tab.clientWidth,
-      };
-    });
-  for (const tab of await all.all()) {
+  for (const tab of await tabs(page).getByRole('link').all()) {
     const chosen = (await tab.getAttribute('aria-current')) === 'page';
     const face = await faceOf(tab);
     expect(face.drawn).toBe(chosen);
     if (chosen) expect(face.width).toBeCloseTo(face.tab, 0);
   }
-  await all.nth(1).hover();
-  expect((await faceOf(all.nth(1))).drawn).toBe(true);
+});
+
+test('a tab under a mouse stands on a face too, and gives it back when the mouse leaves', async ({
+  browser,
+  baseURL,
+}) => {
+  // The phone of this project has no mouse, so a window that has one is opened.
+  const context = await browser.newContext({ ...devices['Desktop Chrome'], baseURL });
+  const page = await context.newPage();
+  await open(page, `${SHELL}--waiting`, 1280, 800);
+  const drawn = async () => {
+    const faces: boolean[] = [];
+    for (const tab of await tabs(page).getByRole('link').all())
+      faces.push((await faceOf(tab)).drawn);
+    return faces;
+  };
+  const home = tabs(page).getByRole('link', { name: '홈' });
+  await expect(home).not.toHaveAttribute('aria-current');
+  expect(await drawn()).toEqual([false, true, false, false, false]);
+  await home.hover();
+  expect(await drawn()).toEqual([true, true, false, false, false]);
+  await page.mouse.move(640, 600);
+  expect(await drawn()).toEqual([false, true, false, false, false]);
+  await context.close();
 });
 
 test('the whole name of the chosen tab stands on its face, with large text too', async ({
