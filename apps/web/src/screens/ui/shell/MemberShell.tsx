@@ -33,7 +33,7 @@ export function MemberShell({
         tabs={<ShellTabs place="top" {...tabs} />}
       />
       <main
-        className={`mx-auto flex w-full max-w-168 flex-1 flex-col px-4 pt-3 lg:max-w-266 lg:px-10 tabs-on-top:pt-4 tabs-on-top:pb-14 ${inside ? 'pb-4' : 'pb-10'}`}
+        className={`mx-auto flex w-full max-w-168 flex-1 flex-col px-4 pt-3 pb-4 lg:max-w-266 lg:px-10 tabs-on-top:pt-4 tabs-on-top:pb-14`}
       >
         {children}
       </main>

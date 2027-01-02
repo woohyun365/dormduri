@@ -62,6 +62,18 @@ export function TalksIcon(props: IconProps) {
   );
 }
 
+/** Two people: the requests, the roommate settled on and the terms before. */
+export function MatchesIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <circle cx="9" cy="8" r="3.6" />
+      <path d="M2.8 20c0-3.6 2.7-5.8 6.2-5.8s6.2 2.2 6.2 5.8" />
+      <path d="M15.8 4.8a3.6 3.6 0 0 1 0 6.5" />
+      <path d="M17.8 14.6c2.1.8 3.4 2.7 3.4 5.4" />
+    </LineIcon>
+  );
+}
+
 export function BellIcon(props: IconProps) {
   return (
     <LineIcon {...props}>

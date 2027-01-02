@@ -11,6 +11,7 @@ const paths = {
   home: '/a' as Route,
   find: '/b' as Route,
   talks: '/c' as Route,
+  matches: '/d' as Route,
   profile: '/e' as Route,
 };
 
@@ -33,7 +34,13 @@ describe('MemberShell', () => {
       dock(),
     ]) {
       const links = place.getAllByRole('link');
-      expect(links.map((link) => link.textContent)).toEqual(['홈', '찾기', '대화', '프로필']);
+      expect(links.map((link) => link.textContent)).toEqual([
+        '홈',
+        '찾기',
+        '대화',
+        '매칭',
+        '프로필',
+      ]);
       expect(links.map((link) => link.getAttribute('href'))).toEqual(Object.values(paths));
       expect(place.getByRole('link', { current: 'page' })).toHaveAccessibleName('대화');
     }
@@ -58,12 +65,12 @@ describe('MemberShell', () => {
     expect(links[2]!.querySelector('[aria-hidden="true"]:not(svg)')).toHaveTextContent(/^9\+$/u);
   });
 
-  it('says how many talks wait, and shows up to nine', () => {
-    openPage({ waitingTalks: 12 });
-    const link = dock().getByRole('link', {
-      name: `${shellCopy.tabs.talks}, ${shellCopy.waitingTalks(12)}`,
-    });
-    expect(within(link).getByText('9+')).toHaveAttribute('aria-hidden', 'true');
+  it('says how many talks and requests wait, and shows up to nine', () => {
+    openPage({ waitingTalks: 12, waitingMatches: 2 });
+    const talks = dock().getByRole('link', { name: '대화, 안 읽은 대화 12개' });
+    expect(within(talks).getByText('9+')).toHaveAttribute('aria-hidden', 'true');
+    const matches = dock().getByRole('link', { name: '매칭, 답할 요청 2건' });
+    expect(within(matches).getByText('2')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('leaves the dock out of a page opened from a tab, whose tabs stay in the bar', () => {

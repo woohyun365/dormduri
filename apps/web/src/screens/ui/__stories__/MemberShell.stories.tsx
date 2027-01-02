@@ -9,6 +9,7 @@ const paths: ShellPaths = {
   home: '/#home' as Route,
   find: '/#find' as Route,
   talks: '/#talks' as Route,
+  matches: '/#matches' as Route,
   profile: '/#profile' as Route,
 };
 
@@ -59,12 +60,12 @@ export const ProfileDark: Story = {
   args: { current: 'profile', palette: 'dark' },
 };
 export const Waiting: Story = {
-  name: '안 읽은 알림과 확인할 대화가 열을 넘음',
-  args: { current: 'find', unreadCount: 12, waitingTalks: 12 },
+  name: '안 읽은 알림, 대화, 답할 요청이 열을 넘음',
+  args: { current: 'find', unreadCount: 12, waitingTalks: 12, waitingMatches: 12 },
 };
 export const Long: Story = {
   name: '긴 화면',
-  args: { current: 'find', waitingTalks: 5, children: <Lines count={40} /> },
+  args: { current: 'find', waitingTalks: 5, waitingMatches: 2, children: <Lines count={40} /> },
 };
 export const LongDark: Story = {
   name: '긴 화면 · dark',

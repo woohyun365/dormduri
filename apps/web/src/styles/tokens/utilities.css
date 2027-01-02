@@ -661,22 +661,37 @@
       scroll-margin-block: var(--up) calc(-1 * var(--up));
     }
 
-    /* The page fades into its ground toward the foot of the screen (Owner 2027-01-02): no line of it runs sharp around the
-       tabs, and under their names it is faint enough (86%) for them to be read over anything, black too. */
+    /* What passes under the tabs runs out at the very foot of the screen, under them. */
     &::before {
       content: '';
       position: absolute;
-      inset: --spacing(-10) 0 0;
+      inset: auto 0 0;
       z-index: -1;
+      height: calc(var(--dock-foot) + --spacing(3.5));
       background-image: linear-gradient(
         to top,
-        color-mix(in oklab, var(--color-layer-shell) 94%, transparent),
-        color-mix(in oklab, var(--color-layer-shell) 86%, transparent)
-          calc(var(--dock-foot) + --spacing(7)),
-        color-mix(in oklab, var(--color-layer-shell) 28%, transparent)
-          calc(var(--dock-foot) + --spacing(16)),
+        color-mix(in oklab, var(--color-layer-shell) 80%, transparent),
         transparent
       );
+    }
+  }
+
+  /* The tab of the page stands on a face of its own, so that its name in the brand's color is read over anything that
+     passes under the glass. */
+  & a[aria-current='page'] {
+    isolation: isolate;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: --spacing(0.75) -1px;
+      z-index: -1;
+      border-radius: 9999px;
+      background-color: light-dark(
+        color-mix(in oklab, var(--color-layer-floating) 86%, transparent),
+        color-mix(in oklab, var(--color-layer-floating) 88%, transparent)
+      );
+      box-shadow: 0 1px 4px color-mix(in oklab, var(--color-media-scrim) 10%, transparent);
     }
   }
 
@@ -689,10 +704,10 @@
    of focus, and its edge catches the light. */
 @utility floating-surface {
   background-color: light-dark(
-    color-mix(in oklab, var(--color-layer-floating) 62%, transparent),
-    color-mix(in oklab, var(--color-layer-floating) 58%, transparent)
+    color-mix(in oklab, var(--color-layer-floating) 52%, transparent),
+    color-mix(in oklab, var(--color-layer-floating) 67%, transparent)
   );
-  backdrop-filter: blur(12px) saturate(185%);
+  backdrop-filter: blur(10px) saturate(200%);
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--color-layer-floating) 50%, transparent),
     inset 0 0 0 1px color-mix(in oklab, var(--color-fg-on-media) 10%, transparent),
@@ -705,10 +720,10 @@
   }
 }
 
-/* The name of a tab in the dock: text-label, which grows with the text until the longest name fills its quarter of a
+/* The name of a tab in the dock: text-label, which grows with the text until the longest name fills its fifth of a
    320px phone. */
 @utility tab-name {
-  font-size: min(0.8125rem, max(13px, 7vw));
+  font-size: min(0.8125rem, max(13px, 5.6vw));
   line-height: 1.3;
 }
 
@@ -1035,7 +1050,7 @@
 }
 
 /* Over the bar and the tabs of the shell (screens/ui/shell) it would lie sharp, over what can be pressed there, so it ends
-   under the bar and, as the page itself does (tab-dock), fades out at the tabs. Where the tabs are in the bar, which the rem
+   under the bar and over the tabs. Where the tabs are in the bar, which the rem
    of the page tells (tabs-on-top), the bar is higher and nothing is at the foot. */
 :root:has(.shell-bar)::view-transition {
   --unit: min(0.25rem, max(4px, 1.25vw));
@@ -1056,12 +1071,7 @@
   );
 
   @variant bar-stays {
-    mask-image: linear-gradient(
-      to top,
-      transparent var(--tabs),
-      rgb(0 0 0 / 72%) var(--tabs),
-      #000 calc(var(--tabs) + 10 * var(--unit))
-    );
+    mask-image: linear-gradient(to top, transparent var(--tabs), #000 var(--tabs));
   }
 }
 
