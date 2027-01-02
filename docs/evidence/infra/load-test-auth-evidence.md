@@ -75,8 +75,8 @@ host CPU의 평균, DB 멈춤을 뺀 값, 대입 앞뒤의 p95, §4의 표는 �
   도구의 동작 때문이라 5xx와 따로 적습니다.
 - 인증만 보낸 100명은 로그인 p95 0.50초(host CPU 38%), 237명은 5.0초(75%)입니다. 237명 단계에는 DB 멈춤이 섞였고, 그때를 빼면 1.2초에 5xx 0건입니다. 두 단계는 DB의 CPU
   credit이 0이 된 뒤에 돌아, 그 앞에 돈 섞음의 100명(0.22초)과 바로 견줄 수 없습니다.
-- [비밀번호 용량 runbook](../../runbooks/observability/auth-password-capacity-rehearsal-runbook.md)의 H 단계도 돌렸습니다. 회원 없이 로그인·틀린 비밀번호·가입·재설정·변경을 [부하 도구](../../../apps/api/test/stress/reference/k6/capacity.k6.js)가 정한
-  비율로 보내고 H3만 공개 화면 읽기를 더한 부하라, 위 표와 바로 견주지 않습니다. H1·H2·H3·H4·H6·H7은 로그인이 모두
+- [비밀번호 용량 runbook](../../runbooks/observability/auth-password-capacity-rehearsal-runbook.md)의 H 단계도 돌렸습니다. 회원 없이 인증 요청만 보내는 부하이고(H3만 공개 화면 읽기를 더함),
+  단계마다의 작업과 비율은 [부하 도구](../../../apps/api/test/stress/reference/k6/capacity.k6.js)가 정합니다. 섞음이 달라 위 표와 바로 견주지 않습니다. H1·H2·H3·H4·H6·H7은 로그인이 모두
   성공했고 p95가 0.11초에서 0.24초입니다. 틀린 비밀번호만 보내는 H9는 모두 거절됐습니다. H5는 무효이고(§6) H8은 돌리지 않았습니다.
 
 ### 비밀번호와 인증 항목
