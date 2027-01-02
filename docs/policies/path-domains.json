@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2027-01-03",
-    "basis": "#1726"
+    "basis": "#1712"
   },
   "productRoots": [
     "apps/**",
@@ -274,6 +274,7 @@
     },
     {
       "globs": [
+        "apps/web/src/screens/profile/**",
         "apps/web/src/screens/settings/**",
         "apps/web/src/settings/**",
         "apps/web/src/app/settings/**",
