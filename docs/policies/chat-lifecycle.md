@@ -54,7 +54,7 @@
 
 | 전이/상황                                    | 사용자-facing current state                                                                                     | realtime/outbox                    | lifecycle event trace                                                              | retention workflow                                            |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| **CH-R18** direct/matched thread 생성·재개   | `OPEN`, 쓰기 가능                                                                                               | thread/message 변경 outbox append  | `THREAD_CREATED` 또는 `THREAD_REOPENED` 후보                                       | 없음                                                          |
+| **CH-R18** direct/matched thread 생성·재개   | `OPEN`, 쓰기 가능                                                                                               | thread/message 변경 outbox append  | `THREAD_CREATED` 또는 `THREAD_REOPENED`                                            | 없음                                                          |
 | **CH-R19** room selection cutoff             | non-matched direct thread를 `READ_ONLY`로 전환. active matched pair thread는 `seasonEndDate` 전까지 `OPEN` 유지 | `chat.thread.updated`              | `THREAD_READ_ONLY` / `ROOM_SELECTION_CUTOFF` 후보                                  | 없음                                                          |
 | **CH-R20** season end sweep                  | `READ_ONLY` 또는 archive 후보                                                                                   | `chat.thread.updated` 또는 archive | `THREAD_READ_ONLY` 또는 `THREAD_ARCHIVED` / season reason                          | archive 조건 충족 시 `ArchiveJob(THREAD_RETENTION)` 후보      |
 | **CH-R21** participant withdrawal            | 관련 thread를 `READ_ONLY` 또는 fail-closed surface로 전환                                                       | `chat.thread.updated`              | `THREAD_READ_ONLY` / `PARTICIPANT_WITHDRAWN` 후보                                  | 없음                                                          |
@@ -64,14 +64,16 @@
 
 ## 생성/쓰기 권한
 
-| 상황                                                                             | 정책                                                                                                |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **CH-R25** 같은 dormitory, registration 완료, public target detail/action 가능   | non-matched direct chat 생성/쓰기 후보                                                              |
-| **CH-R26** active matched pair                                                   | matched pair thread는 `SEASON_MATCHING` + `SEASON_POST_MATCH` 동안 `seasonEndDate` 전까지 쓰기 가능 |
-| **CH-R27** 기숙사별 `roomSelectionDate` 이후                                     | 신규 match request와 non-matched direct write는 닫힘                                                |
-| **CH-R28** 캠퍼스 `seasonEndDate` 이후                                           | matched pair thread도 read-only/archive 전환 대상                                                   |
-| **CH-R29** hidden/deactivated/withdrawn/expired/deleted/deidentified participant | 신규 chat action fail-closed                                                                        |
-| **CH-R30** 양방향 active block 중 하나라도 존재                                  | 신규 send/resume fail-closed                                                                        |
+| 상황                                                                             | 정책                                                                                                            |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **CH-R25** 같은 dormitory, registration 완료, public target detail/action 가능   | non-matched direct chat 생성/쓰기 후보                                                                          |
+| **CH-R26** active matched pair                                                   | matched pair thread는 `SEASON_MATCHING` + `SEASON_POST_MATCH` 동안 `seasonEndDate` 전까지 쓰기 가능             |
+| **CH-R27** 기숙사별 `roomSelectionDate` 이후                                     | 신규 match request와 non-matched direct write는 닫힘                                                            |
+| **CH-R28** 캠퍼스 `seasonEndDate` 이후                                           | matched pair thread도 read-only/archive 전환 대상                                                               |
+| **CH-R29** hidden/deactivated/withdrawn/expired/deleted/deidentified participant | 신규 chat action fail-closed                                                                                    |
+| **CH-R30** 양방향 active block 중 하나라도 존재                                  | 신규 send/resume fail-closed                                                                                    |
+| **CH-R58** 메시지 길이와 보내는 빠르기                                           | 메시지 하나는 1~1,000자다. 짧은 시간에 너무 많이 보내면 거절하고 얼마 뒤 다시 보낼 수 있는지 알린다             |
+| **CH-R59** 보낸 메시지 지우기                                                    | 회원이 보낸 메시지를 지우는 기능은 두지 않는다. 보관과 파기는 [data-retention.md](./data-retention.md)를 따른다 |
 
 **CH-R31** non-matched direct chat은 매칭 수락 전 상대를 알아보기 위한 대화 surface로 사용할 수 있다. 다만 match request 생성은 chat UI 자체가 아니라 `actions.canRequestMatch = true`인 프로필/탐색/상세 surface에서만 수행한다.
 
@@ -146,8 +148,6 @@ chat owner가 제공하는 capability를 따라 `seasonEndDate` 전까지 유지
 
 | 구현 항목                                        | 관련 이슈                 |
 | ------------------------------------------------ | ------------------------- |
-| block side-effect port adapter                   | #196                      |
-| lazy explicit resume/send regression             | #196 / #198               |
 | notification payload privacy 정합화              | #196 / #220               |
 | replay window/Redis/managed realtime 운영 재점검 | #250 / #251 / #252 / #254 |
 
@@ -163,3 +163,4 @@ chat owner가 제공하는 capability를 따라 `seasonEndDate` 전까지 유지
 | 2026-12-13 | 보관 원문 상태를 소유하는 경계 문장에서 지운 검토 경계(`retention review`)를 뺐다(Owner 확인)                                                                                                         | #1218                  |
 | 2026-12-22 | 고위험 신고를 부르는 말을 운영자 경보(operator alert)에서 우선 확인으로 바꿨다. 채팅 규칙은 그대로다(Owner 확인)                                                                                      | #1371                  |
 | 2027-01-02 | 번호가 없던 규칙에 `CH-R2`~`CH-R57`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                          | #1711                  |
+| 2027-01-02 | 메시지 길이와 보내는 빠르기(CH-R58)를 더하고, 끝난 후행 구현 행을 지운다. 보낸 메시지를 지우는 기능을 두지 않는 것(CH-R59)을 더한다(Owner 확인)                                                       | #1711                  |

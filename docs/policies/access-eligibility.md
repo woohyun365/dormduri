@@ -73,7 +73,7 @@
 
 **AE-R32** 기숙사 선택은 가벼운 preference 선택이 아니라, **registration 완료와 매칭 풀 진입을 위한 필수 입력**으로 본다. 단, registration 완료 자체는 저장된 기숙사 선택과 complete season profile을 함께 재검증하는 별도 finalize 단계에서만 확정된다.
 
-**AE-R33** 사용자용 기숙사 **선택 목록**은 **current season의 운영 기숙사만** 노출한다. future season preview/사전 노출은 이 목록 책임이 아니며, 필요 시 별도 query/API로 분리한다.
+**AE-R33** 사용자용 기숙사 **선택 목록**은 **current season의 운영 기숙사** 가운데 생활관이 `isActive`·`matchingSupported`이고 사용자의 캠퍼스·성별에 맞는 것만 노출한다. future season preview/사전 노출은 이 목록 책임이 아니며, 필요 시 별도 query/API로 분리한다.
 
 ## 캠퍼스 정책
 
@@ -108,11 +108,11 @@
 | **AE-R48** 채팅                | 불가                                                                | 가능                                                                                         |
 | **AE-R49** 과거 이력 열람      | **가능** (본인 이력)                                                | 가능                                                                                         |
 
-**AE-R50** 비운영 캠퍼스 사용자에게는 운영 필요 기능을 비활성화하고 Main 진입 시 "이 캠퍼스는 현재 매칭 서비스를 운영하지 않습니다" 배너를 표시한다. 운영 캠퍼스가 아니거나 current season operated dormitory가 0개이면 `UNASSIGNED` 자동 등록 완료를 만들지 않고 registration unavailable / selection unavailable 상태로 안내한다.
+**AE-R50** 비운영 캠퍼스 사용자에게는 운영 필요 기능을 비활성화하고 홈 탭을 "해당 캠퍼스는 서비스 운영 준비 중이에요!" 안내 화면으로 덮는다. 운영 캠퍼스가 아니거나 current season operated dormitory가 0개이면 `UNASSIGNED` 자동 등록 완료를 만들지 않고 `registrationUnavailable = true`와 이유 code(`UNSUPPORTED_CAMPUS`, `NO_SELECTABLE_DORMITORY` 등)로 안내한다.
 
 ### 비운영 캠퍼스의 사용자용 조회 해석
 
-- **AE-R51** 사용자용 기숙사 선택 목록은 빈 결과로 해석한다.
+- **AE-R51** 사용자용 기숙사 선택 목록은 current season이 없으므로 빈 결과가 아니라 `409 SEASON_PROFILE_DRAFT_NOT_ALLOWED`로 응답한다.
 - **AE-R52** 사용자용 `current season` 조회 리소스는 별도로 두지 않는다.
 - **AE-R53** 사용자용 공개 프로필 탐색은 current season registration 완료 cohort가 없으므로 타인 browse 비활성화로 해석한다.
 - 즉, 비운영 캠퍼스는 가입/표시 identity/과거 이력 열람은 가능하지만, season registration finalize와 match/chat 리소스는 제공하지 않는다.
@@ -172,3 +172,4 @@
 | 2026-12-23 | 가입 자격 문장에 탈퇴 뒤 재가입 제한(`IE-R5`) 참조를 더했다(Owner 확인)                                                                                                                                                                                                                                                                | #1461      |
 | 2026-12-27 | 가입 자격 문장에 다시 가입한 계정에 이어지는 기록(`IE-R10`) 참조를 더했다(Owner 확인)                                                                                                                                                                                                                                                  | #1565      |
 | 2027-01-02 | 번호가 없던 규칙에 `AE-R2`~`AE-R66`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                                                                                                                                                           | #1711      |
+| 2027-01-02 | 비운영 캠퍼스의 안내와 응답을 지금 동작대로 적는다(Owner 확인)                                                                                                                                                                                                                                                                         | #1711      |

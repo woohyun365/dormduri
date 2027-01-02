@@ -62,10 +62,10 @@
 
 **ML-R20** **1차: UI/도메인 capability 게이팅** — 조건/프로필 완성도에 따라 `scoreVisible`을 분기한다.
 
-| capability                        | 조건                                              | 표시                               | 설명                         |
-| --------------------------------- | ------------------------------------------------- | ---------------------------------- | ---------------------------- |
-| **ML-R21** `scoreVisible = true`  | viewer와 target 모두 complete season profile 보유 | `perspectiveScore(viewer, target)` | viewer 기준 단방향 정상 점수 |
-| **ML-R22** `scoreVisible = false` | 위 전제 중 하나라도 미충족                        | 잠금                               | 점수 비노출                  |
+| capability                        | 조건                                                                                                                                                                          | 표시                               | 설명                         |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------- |
+| **ML-R21** `scoreVisible = true`  | viewer와 target 모두 registration 완료 + complete season profile이고, `SEASON_OPEN`/`SEASON_MATCHING`에 같은 기숙사이면서 둘 다 미매칭이거나 target이 viewer의 확정 매칭 상대 | `perspectiveScore(viewer, target)` | viewer 기준 단방향 정상 점수 |
+| **ML-R22** `scoreVisible = false` | 위 전제 중 하나라도 미충족                                                                                                                                                    | 잠금                               | 점수 비노출                  |
 
 **ML-R23** `perspectiveScore(A, B)`는 A의 조건/특성으로 B의 행동/패턴을 평가한다. 현재 시즌 search/detail/active match surface에서는 **viewer/target 모두 complete season profile**이고 해당 owner가 `scoreVisible = true`로 판단할 때만 이 점수를 생성/노출한다. 과거 match history detail은 현재 profile로 재계산하지 않고, history materialization 시점에 저장된 `SeasonMatchHistoryEntry.matchScore` snapshot을 viewer 기준 과거 점수로 노출할 수 있다.
 
@@ -89,7 +89,7 @@
 
 ### 색상 2계층
 
-#### 1계층: 매칭도 뱃지 (UserCard, 홈 매칭 카드)
+#### 1계층: 매칭도 뱃지 (룸메이트 찾기 카드, 매칭 요청·확정 카드)
 
 전체 매칭도 점수 기반 4단계.
 
@@ -100,62 +100,63 @@
 | **ML-R33** fair      | 50~69% | 하늘 (sky)   | 주의 필요, 갈등 요소 존재   |
 | **ML-R34** low       | <50%   | 회색 (gray)  | 갈등 다수                   |
 
-임계값 설계 근거: T1=5(2쌍=10점), T2=3(5쌍=15점), dynamicMax=35. T1 쌍 1개 0점 시 -14% → 86%(good 경계). T1+T2 복합 0점 시 ~69%(fair).
+임계값 설계 근거: T1=5(2쌍=10점), T2=3(5쌍=15점), dynamicMax=35. T1 쌍 1개 0점 시 -14% → 86%(excellent 경계). T1+T2 복합 0점 시 ~69%(fair).
 
 #### 2계층-A: 항목별 비교 (Compatibility Axis)
 
 **ML-R35** 상대 생활패턴과 viewer의 원하는 룸메 조건을 1:1로 비교한 항목별 점수 기반 4단계. 시간대처럼 인접한 한 칸 차이(예: 67점)와 통화·미디어 70점 조합은 수용 가능하더라도 실제 생활 조율이 필요하므로 `medium`으로 표현한다. 항목별 `high`는 71점 이상으로 두어 70점 이하의 부분 수용 조합과 구분한다.
 
-| 레벨                        | 점수   | 색상                     | 의미                      |
-| --------------------------- | ------ | ------------------------ | ------------------------- |
-| **ML-R36** high             | 71%+   | emerald-600 / emerald-50 | 잘 맞아요                 |
-| **ML-R37** medium           | 50~70% | sky-500 / sky-50         | 괜찮을 수 있어요          |
-| **ML-R38** low              | <50%   | amber-600 / amber-50     | 주의                      |
-| **ML-R39** unknown/disabled | —      | gray-500 / gray-50       | 비활성 (게이팅/null 필드) |
+| 레벨                        | 점수   | 색상                     | 의미                                                                                   |
+| --------------------------- | ------ | ------------------------ | -------------------------------------------------------------------------------------- |
+| **ML-R36** high             | 71%+   | emerald-700 / emerald-50 | 잘 맞음                                                                                |
+| **ML-R37** medium           | 50~70% | blue-700 / blue-50       | 조율 가능                                                                              |
+| **ML-R38** low              | <50%   | slate-700 / slate-100    | 서로 다름                                                                              |
+| **ML-R39** unknown/disabled | —      | slate-600 / slate-100    | 정보 없음 (null 필드). 기상 시간이 `FLEXIBLE`이라 점수에서 뺀 항목은 `유동적`으로 표시 |
 
 #### 2계층-B: 축별/레이더 비교 (Compatibility Dimension)
 
 **ML-R40** 여러 항목을 묶은 축별 점수와 레이더 차트는 항목별 표현보다 조금 더 보수적으로 4단계를 나눈다. 전체 매칭도 뱃지의 85/70/50 임계값은 변경하지 않는다.
 
-**ML-R41** 축별 묶음은 사용자에게 해석되는 생활 흐름 기준으로 구성한다. 레이더는 8개 축(Octagon)으로 고정하여 `흡연 → 수면리듬 → 잠버릇 → 수면환경 → 소음기기 → 청소루틴 → 체온성향 → 친밀도` 순서로 읽히게 한다. `SLEEP_HABIT`은 잠버릇과 viewer의 잠귀 민감도만 다루고, `SLEEP_ENVIRONMENT`는 잠들 때 화면·스피커 사용으로 좁힌다. 온도 민감도는 청소·취식에서 분리해 에어컨/난방 기준을 독립적으로 판단한다. Dimension id와 axis id가 같은 문자열을 공유할 수 있으나 Contract에서는 `dimensions[].id`와 `axes[].id` 위치로 구분한다.
+**ML-R41** 축별 묶음은 사용자에게 해석되는 생활 흐름 기준으로 구성한다. 레이더는 8개 축(Octagon)으로 고정하여 `흡연 → 수면 리듬 → 잠버릇 → 수면 환경 → 통화·미디어 → 청소 루틴 → 온도 조절 → 친밀도` 순서로 읽히게 한다. `SLEEP_HABIT`은 잠버릇과 viewer의 잠귀 민감도만 다루고, `SLEEP_ENVIRONMENT`는 잠들 때 화면·스피커 사용으로 좁힌다. 온도 민감도는 청소·취식에서 분리해 에어컨/난방 기준을 독립적으로 판단한다. Dimension id와 axis id가 같은 문자열을 공유할 수 있으나 Contract에서는 `dimensions[].id`와 `axes[].id` 위치로 구분한다.
 
 | Dimension id                    | 사용자-facing 축 | 포함 axis                           |
 | ------------------------------- | ---------------- | ----------------------------------- |
 | **ML-R42** `SMOKING`            | 흡연             | `SMOKING`                           |
-| **ML-R43** `SLEEP_RHYTHM`       | 수면리듬         | `BEDTIME`, `WAKE_TIME`              |
+| **ML-R43** `SLEEP_RHYTHM`       | 수면 리듬        | `BEDTIME`, `WAKE_TIME`              |
 | **ML-R44** `SLEEP_HABIT`        | 잠버릇           | `SLEEP_HABIT`                       |
-| **ML-R45** `SLEEP_ENVIRONMENT`  | 수면환경         | `SCREEN_USAGE`, `SLEEP_ENVIRONMENT` |
-| **ML-R46** `DEVICE_USAGE`       | 소음기기         | `PHONE`, `EARPHONE`                 |
-| **ML-R47** `CLEAN_SPACE`        | 청소루틴         | `CLEAN_LEVEL`, `INDOOR_EATING`      |
-| **ML-R48** `TEMPERATURE`        | 체온성향         | `TEMPERATURE`                       |
+| **ML-R45** `SLEEP_ENVIRONMENT`  | 수면 환경        | `SCREEN_USAGE`, `SLEEP_ENVIRONMENT` |
+| **ML-R46** `DEVICE_USAGE`       | 통화·미디어      | `PHONE`, `EARPHONE`                 |
+| **ML-R47** `CLEAN_SPACE`        | 청소 루틴        | `CLEAN_LEVEL`, `INDOOR_EATING`      |
+| **ML-R48** `TEMPERATURE`        | 온도 조절        | `TEMPERATURE`                       |
 | **ML-R49** `RELATIONSHIP_STYLE` | 친밀도           | `RELATIONSHIP`                      |
 
-| 레벨                        | 점수   | 색상                     | 의미                      |
-| --------------------------- | ------ | ------------------------ | ------------------------- |
-| **ML-R50** high             | 70%+   | emerald-600 / emerald-50 | 잘 맞아요                 |
-| **ML-R51** medium           | 50~69% | sky-500 / sky-50         | 괜찮을 수 있어요          |
-| **ML-R52** low              | <50%   | amber-600 / amber-50     | 주의                      |
-| **ML-R53** unknown/disabled | —      | gray-500 / gray-50       | 비활성 (게이팅/null 필드) |
+| 레벨                        | 점수   | 색상                     | 의미                           |
+| --------------------------- | ------ | ------------------------ | ------------------------------ |
+| **ML-R50** high             | 70%+   | emerald-700 / emerald-50 | 잘 맞음                        |
+| **ML-R51** medium           | 50~69% | blue-700 / blue-50       | 조율 가능                      |
+| **ML-R52** low              | <50%   | slate-700 / slate-100    | 서로 다름                      |
+| **ML-R53** unknown/disabled | —      | slate-600 / slate-100    | 정보 없음 (비교한 항목이 없음) |
 
 ## 북마크
 
 **ML-R54** 북마크는 `bookmarks`가 소유하는 viewer-private saved candidate relation이다. 매칭 상태 머신 자체가 아니며, match request/chat 생성 권한을 열지 않는다.
 
-| 항목                          | 정책                                                                                                                                                                                                                                     |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **ML-R55** 성격               | 비공개 저장. 상대에게 알리지 않음                                                                                                                                                                                                        |
-| **ML-R56** owner              | `bookmarks`                                                                                                                                                                                                                              |
-| **ML-R57** 상한               | 무제한. abuse/운영 지표가 필요하면 후속 제한 가능                                                                                                                                                                                        |
-| **ML-R58** create/delete 허용 | `SEASON_OPEN` 또는 `SEASON_MATCHING`, viewer/target registration 완료, 같은 dormitory, target detail-viewable, `actions.canBookmark=true`                                                                                                |
-| **ML-R59** create/delete 금지 | `OFF_SEASON`, `SEASON_POST_MATCH`, viewer/target 미등록, 다른 dormitory, viewer 이미 매칭 확정, target 이미 매칭 확정, 기숙사별 `roomSelectionDate` 이후 action-closed, hidden/deactivated/withdrawn/expired/deleted/deidentified target |
-| **ML-R60** list 의미          | 현재 viewer가 저장한 active bookmark 중 현재 public target으로 노출 가능한 candidate list                                                                                                                                                |
-| **ML-R61** list 제외/degrade  | target `hiddenByAdminAt`, `deactivatedAt`, `participantStatus WITHDRAWN/EXPIRED`, `user.deletedAt`, deidentified, registration/profile/snapshot invalid                                                                                  |
-| **ML-R62** 정렬               | `RECENT` 기본. `MATCH_SCORE`는 visible target subset에만 적용하는 선택 정렬                                                                                                                                                              |
-| **ML-R63** empty metadata     | active bookmark가 없거나 모두 제외되면 empty bookmark list와 `emptyState` metadata 제공                                                                                                                                                  |
-| **ML-R64** block side-effect  | block create 시 양방향 active bookmark 제거. unblock 시 bookmark 자동 복원 금지                                                                                                                                                          |
-| **ML-R65** 시즌 종료          | 캠퍼스 `seasonEndDate` 이후 active bookmark expire/sweep                                                                                                                                                                                 |
-| **ML-R66** 상대 매칭 확정 후  | 신규 bookmark 불가. 기존 bookmark 표시는 list 제외/degrade 또는 history owner 정책을 따른다                                                                                                                                              |
-| **ML-R67** 본인 매칭 확정 후  | 신규 bookmark 불가, 기존 결과 열람만 가능                                                                                                                                                                                                |
+| 항목                         | 정책                                                                                                                                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ML-R55** 성격              | 비공개 저장. 상대에게 알리지 않음                                                                                                                                                                                                        |
+| **ML-R56** owner             | `bookmarks`                                                                                                                                                                                                                              |
+| **ML-R57** 상한              | 무제한. abuse/운영 지표가 필요하면 후속 제한 가능                                                                                                                                                                                        |
+| **ML-R58** create 허용       | `SEASON_OPEN` 또는 `SEASON_MATCHING`, viewer/target registration 완료, 같은 dormitory, target detail-viewable, `actions.canBookmark=true`                                                                                                |
+| **ML-R59** create 금지       | `OFF_SEASON`, `SEASON_POST_MATCH`, viewer/target 미등록, 다른 dormitory, viewer 이미 매칭 확정, target 이미 매칭 확정, 기숙사별 `roomSelectionDate` 이후 action-closed, hidden/deactivated/withdrawn/expired/deleted/deidentified target |
+| **ML-R236** delete           | 현재 시즌이 있으면 위 create 조건과 관계없이 가능. `SEASON_POST_MATCH`와 매칭 확정 뒤에도 해제할 수 있다                                                                                                                                 |
+| **ML-R60** list 의미         | 현재 viewer가 저장한 active bookmark 중 현재 public target으로 노출 가능한 candidate list                                                                                                                                                |
+| **ML-R61** list 제외         | target `hiddenByAdminAt`, `deactivatedAt`, `participantStatus WITHDRAWN/EXPIRED`, `user.deletedAt`, deidentified, registration/profile/snapshot invalid                                                                                  |
+| **ML-R62** 정렬              | `RECENT` 기본. `MATCH_SCORE`는 최근 저장한 북마크 200개 안의 visible target subset에만 적용하는 선택 정렬                                                                                                                                |
+| **ML-R63** empty metadata    | active bookmark가 없거나 모두 제외되면 empty bookmark list와 `emptyState` metadata 제공                                                                                                                                                  |
+| **ML-R64** block side-effect | block create 시 양방향 active bookmark 제거. unblock 시 bookmark 자동 복원 금지                                                                                                                                                          |
+| **ML-R65** 시즌 종료         | 캠퍼스 `seasonEndDate` 이후 active bookmark expire/sweep                                                                                                                                                                                 |
+| **ML-R66** 상대 매칭 확정 후 | 신규 bookmark 불가. 기존 bookmark는 점수 없이 list에 남고 해제할 수 있다                                                                                                                                                                 |
+| **ML-R67** 본인 매칭 확정 후 | 신규 bookmark 불가. 기존 bookmark는 열람과 해제만 가능                                                                                                                                                                                   |
 
 ## 상태 전이
 
@@ -166,28 +167,30 @@
                                             │                    │
                                             ├─ 5일/`roomSelectionDate` 만료 → EXPIRED
                                             ├─ 거절 ───────────────────────→ REJECTED
-                                            └─ 발신 취소 ─────────────────→ CANCELLED
+                                            ├─ 발신 취소 ─────────────────→ CANCELLED_BY_REQUESTER
+                                            └─ 시스템 종료 ───────────────→ CANCELLED_BY_SYSTEM
 
 [ACTIVE] ──상호 합의 해제 또는 관리자 개입──→ [UNMATCHED]
+[ACTIVE] ──시즌 종료──→ [SEASON_ENDED]
 ```
 
 ### 핵심 해석
 
 - **ML-R68** 매칭 요청과 대화는 **완전 분리**한다.
 - **ML-R69** `PENDING`은 match request 상태이고, 채팅 상태를 의미하지 않는다.
-- **ML-R70** 수신자가 request를 수락하면 곧바로 `ACTIVE`가 된다.
+- **ML-R70** 수신자가 request를 수락하면 request는 `ACCEPTED`가 되고 매칭은 곧바로 `ACTIVE`가 된다.
 - **ML-R71** 채팅 UI는 match request 생성 surface가 아니며, match request는 **대화방 선행 조건 없이 허용된 프로필/탐색/상세 surface**에서 생성한다.
 
 ### 터미널 상태별 재교류 규칙
 
 > **ML-R72** 재교류 규칙은 **캠퍼스 시즌 단위**로 적용된다. 같은 방향(A→B) request는 `seasonEndDate` 전까지 누적 생성 5회, terminal 진입 후 cooldown 2일을 따른다. A→B와 B→A는 서로 독립된 direction으로 계산한다.
 
-| 터미널 상태            | 출발      | 같은 방향 재신청                    | 역방향 신청 |
-| ---------------------- | --------- | ----------------------------------- | ----------- |
-| **ML-R73** `EXPIRED`   | `PENDING` | 가능 (2일 cooldown + 방향별 5회 내) | 가능        |
-| **ML-R74** `REJECTED`  | `PENDING` | 가능 (2일 cooldown + 방향별 5회 내) | 가능        |
-| **ML-R75** `CANCELLED` | `PENDING` | 가능 (2일 cooldown + 방향별 5회 내) | 가능        |
-| **ML-R76** `UNMATCHED` | `ACTIVE`  | 가능 (2일 cooldown + 방향별 5회 내) | 가능        |
+| 터미널 상태                         | 출발      | 같은 방향 재신청                    | 역방향 신청 |
+| ----------------------------------- | --------- | ----------------------------------- | ----------- |
+| **ML-R73** `EXPIRED`                | `PENDING` | 가능 (2일 cooldown + 방향별 5회 내) | 가능        |
+| **ML-R74** `REJECTED`               | `PENDING` | 가능 (2일 cooldown + 방향별 5회 내) | 가능        |
+| **ML-R75** `CANCELLED_BY_REQUESTER` | `PENDING` | 가능 (2일 cooldown + 방향별 5회 내) | 가능        |
+| **ML-R76** `UNMATCHED`              | `ACTIVE`  | 가능 (2일 cooldown + 방향별 5회 내) | 가능        |
 
 ### 차단 시 전이 (오케스트레이션)
 
@@ -221,10 +224,10 @@
 | ---------------------------------- | ------------------------------------------------------------------------------- |
 | **ML-R83** 생성 surface            | 대화방 선행 조건 없이 `actions.canRequestMatch = true`인 summary/detail surface |
 | **ML-R84** 채팅 UI                 | request 생성 surface가 아님                                                     |
-| **ML-R85** 동시 pending request    | 사용자당 3건                                                                    |
+| **ML-R85** 동시 pending request    | 보낸 request 기준 사용자당 3건                                                  |
 | **ML-R86** same pair live pending  | 최대 1건                                                                        |
 | **ML-R87** request 만료            | 5일 또는 기숙사별 `roomSelectionDate` 도달 시점 중 먼저 오는 시점               |
-| **ML-R88** cooldown                | `CANCELLED / REJECTED / EXPIRED / UNMATCHED` 후 2일                             |
+| **ML-R88** cooldown                | `CANCELLED_BY_REQUESTER / REJECTED / EXPIRED / UNMATCHED` 후 2일                |
 | **ML-R89** 방향별 요청 생성 횟수   | 같은 시즌, 같은 방향 기준 5회                                                   |
 | **ML-R90** 방향별 횟수 reset       | 캠퍼스 `seasonEndDate`                                                          |
 | **ML-R91** next season 재요청      | 허용                                                                            |
@@ -248,18 +251,18 @@
 - current season이 존재하고 `SEASON_MATCHING`이며 해당 기숙사 `roomSelectionDate` 전이다.
 - 양쪽 모두 registration complete 상태다: `REGISTERED + ASSIGNED + registeredAt + complete season profile + SEASON_REGISTRATION snapshot`.
 - 양쪽 모두 같은 캠퍼스/성별/기숙사 action cohort이며 hidden/deactivated/deleted/withdrawn 상태가 아니다.
-- 어느 한쪽이라도 상태가 terminal하게 invalid해졌으면 pending request는 stale로 보고 fail-closed 처리한다. Participant visibility/registration/profile snapshot/dormitory/season cutoff invalid처럼 request 자체가 더 이상 성립하지 않는 경우에는 `CANCELLED_BY_SYSTEM + MATCH_PRECONDITION_FAILED`로 닫는다. 자발적 철회/decline은 기존처럼 `WITHDRAWN_PARTICIPANT`를 사용하고, 일시적인 actor 권한 오류는 accept 요청 error로 닫는다.
+- 어느 한쪽이라도 상태가 terminal하게 invalid해졌으면 pending request는 stale로 보고 fail-closed 처리한다. Participant visibility/registration/profile snapshot/dormitory/season cutoff invalid처럼 request 자체가 더 이상 성립하지 않는 경우에는 `CANCELLED_BY_SYSTEM + MATCH_PRECONDITION_FAILED`로 닫는다. 자발적 철회/decline은 기존처럼 `WITHDRAWN_PARTICIPANT`를 사용하고, 일시적인 actor 권한 오류는 accept 요청 error로 닫는다. 조건이 깨져 request를 닫은 accept 요청은 error가 아니라 취소된 request와 `activeMatch: null`을 담은 성공 응답을 받는다. 어느 한쪽에 이미 `ACTIVE` 매칭이 있으면 error로 답한다.
 
 ### request 수신 화면 최소 정보셋
 
 **ML-R99** direct match request 수신 화면은 수신자가 수락/거절 전 최소한 아래 정보를 확인할 수 있어야 한다.
 
-| 항목                      | 정책                                                                                |
-| ------------------------- | ----------------------------------------------------------------------------------- |
-| **ML-R100** 프로필 요약   | [roommate-searching.md](./roommate-searching.md)의 summary card projection을 재사용 |
-| **ML-R101** 매칭점수      | `scoreVisible = true`일 때 현재 매칭도/호환성 점수를 함께 제공                      |
-| **ML-R102** optional note | 값이 있을 때 함께 노출. request payload이며 profile field가 아님                    |
-| **ML-R103** `채팅하기`    | chat owner capability가 허용할 때만 제공                                            |
+| 항목                      | 정책                                                                                                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ML-R100** 프로필 요약   | [roommate-searching.md](./roommate-searching.md)의 summary card projection을 재사용                                                                                                                |
+| **ML-R101** 매칭점수      | `scoreVisible = true`일 때 현재 매칭도/호환성 점수를 함께 제공                                                                                                                                     |
+| **ML-R102** optional note | 값이 있을 때 함께 노출. request payload이며 profile field가 아님. 운영자가 가린 note는 받은 사람에게 원문 대신 `운영 정책에 따라 가린 메시지입니다.`로 보이고, 보낸 사람은 원문과 조치 안내를 본다 |
+| **ML-R103** `채팅하기`    | chat owner capability가 허용할 때만 제공                                                                                                                                                           |
 
 **ML-R104** 즉, direct request 수신 화면의 contract는 **`summary projection + score capability + optional note + chat capability`**다. Exact summary field set은 [roommate-searching.md](./roommate-searching.md)가 user-facing owner이고, field source/non-exposure 원칙은 [profile-model.md](./profile-model.md)를 따른다. `messageToRoommate`는 request 수신 화면의 profile field가 아니다.
 
@@ -277,7 +280,7 @@
 | 항목                                              | 정책                                                |
 | ------------------------------------------------- | --------------------------------------------------- |
 | **ML-R108** prior chat requirement                | 없음                                                |
-| **ML-R109** `쪽지보내기` 의미                     | 채팅 UI 진입                                        |
+| **ML-R109** `채팅하기` 의미                       | 채팅 UI 진입                                        |
 | **ML-R110** thread 생성 시점                      | 첫 메시지 전송 시                                   |
 | **ML-R111** pending request 중 채팅               | 허용                                                |
 | **ML-R112** open conversation 존재 시 request CTA | profile surface에서 독립 노출                       |
@@ -319,7 +322,7 @@ nickname/profile/매칭점수는 local lookup이나 재계산으로 보강하지
 
 ### history / 집계 원칙
 
-- **ML-R133** `ACTIVE`에 도달한 관계는 **성공 매칭 이력**으로 영속 보존한다.
+- **ML-R133** `ACTIVE`에 도달한 관계는 **성공 매칭 이력**으로 남긴다. 보존 기간은 [data-retention.md DR-R35](./data-retention.md)의 3년을 따른다.
 - **ML-R134** 이후 상호 합의 해제로 `UNMATCHED`가 되면, 같은 relation row는 `endReason = UNMATCHED_BY_MUTUAL_CONSENT`를 기록한다.
 - **ML-R135** 따라서 집계는 최소 아래 둘을 모두 구분할 수 있어야 한다.
   - `ACTIVE` 도달 수
@@ -339,7 +342,7 @@ nickname/profile/매칭점수는 local lookup이나 재계산으로 보강하지
 | 층위                                              | 기준                                                                                                                                                                                                                                                                    |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **ML-R142** 운영 지표                             | `ACTIVE` 도달                                                                                                                                                                                                                                                           |
-| **ML-R143** 사용자-facing 시즌 결과               | `seasonEndDate` 시점의 past-season snapshot success                                                                                                                                                                                                                     |
+| **ML-R143** 사용자-facing 시즌 결과               | `seasonEndDate` 다음 날(KST)부터 만드는 past-season snapshot의 success. 수락된 request는 request 이력으로 따로 만들지 않고 매칭 이력으로만 남긴다                                                                                                                       |
 | **ML-R144** 사용자-facing 과거 counterpart detail | 최종 매칭 상대(`MATCHED_SUCCESS`)만 허용. `UNMATCHED_AFTER_SUCCESS`는 “매칭 후 해제된 이력” summary로만 남기고 counterpart final detail을 열지 않음                                                                                                                     |
 | **ML-R145** 사용자-facing 과거 counterpart score  | `MATCHED_SUCCESS` final counterpart detail에서만 `SeasonMatchHistoryEntry.matchScore` snapshot을 노출. 현재 profile로 재계산하지 않으며 tombstone detail에는 score를 포함하지 않음                                                                                      |
 | **ML-R146** 사용자-facing 과거 compatibility      | match history materialization 시점의 공개 가능 `PublicProfileCompatibility` projection과 `compatibilitySchemaVersion`을 함께 저장한다. 알려진 버전·strict contract·동일 `matchScore`를 모두 만족할 때만 노출하며 현재 profile 기반 재계산이나 추정 backfill은 금지한다. |
@@ -378,15 +381,15 @@ nickname/profile/매칭점수는 local lookup이나 재계산으로 보강하지
 
 ### 상태별 리스트 원칙
 
-| 상태                                                        | 리스트 표현                    |
-| ----------------------------------------------------------- | ------------------------------ |
-| **ML-R164** 탐색 가능                                       | 일반 카드                      |
-| **ML-R165** terminal request (`EXPIRED/REJECTED/CANCELLED`) | 비활성 카드 + `요청 종료` 뱃지 |
-| **ML-R166** `ACTIVE`                                        | 하단 정렬 + `매칭 완료` 카드   |
-| **ML-R167** `UNMATCHED`                                     | 비활성 카드 + `매칭 해제` 뱃지 |
-| **ML-R168** 차단 (Block)                                    | 양방향 리스트 제거             |
+| 상태                                                                                         | 리스트 표현                                                                               |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **ML-R164** 탐색 가능                                                                        | 일반 카드                                                                                 |
+| **ML-R165** terminal request (`EXPIRED/REJECTED/CANCELLED_BY_REQUESTER/CANCELLED_BY_SYSTEM`) | 매칭 탭 요청 목록의 비활성 카드에 상태별로 `기간 만료`/`거절됨`/`취소됨`/`요청 종료` 표시 |
+| **ML-R166** `ACTIVE`                                                                         | 하단 정렬 + `매칭 완료` 카드                                                              |
+| **ML-R167** `UNMATCHED`                                                                      | 비활성 카드 + `매칭 해제` 뱃지                                                            |
+| **ML-R168** 차단 (Block)                                                                     | 양방향 리스트 제거                                                                        |
 
-> **ML-R169** system-cancel된 pending request는 리스트에서는 `요청 종료`처럼 중립적으로 표시하고, 상세에서는 `다른 매칭 완료로 종료` 같은 원인을 설명할 수 있다.
+> **ML-R169** system-cancel된 pending request는 요청 목록에서는 `요청 종료`로 중립적으로 표시하고, 활동 기록에서는 자동 종료로 묶어 내 매칭 확정이나 상대 매칭 확정 같은 원인을 설명한다.
 
 ### 매칭 완료 유저
 
@@ -415,15 +418,16 @@ nickname/profile/매칭점수는 local lookup이나 재계산으로 보강하지
 ## Current matching overview read contract
 
 **ML-R183** 현재 시즌의 보낸/받은 request와 `ACTIVE` relation은 하나의 current overview read로 제공한다.
-overview는 history를 포함하지 않으며 history는 별도 owner/read path에서 읽는다. group projection은
+overview는 지난 시즌 history를 포함하지 않으며 history는 별도 owner/read path에서 읽는다.
+이번 시즌의 매칭과 끝난 request는 `activity`로 함께 제공한다. group projection은
 pair-only 제품 계약에 존재하지 않는다.
 
 | 항목                              | 계약                                                                                                                                                                                          |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **ML-R184** 시간 기준             | API가 기록한 `serverNow`를 응답한다. FE는 countdown 표시에는 사용할 수 있지만 action 허용을 재판정하지 않는다.                                                                                |
-| **ML-R185** season                | `id`, canonical four-season `state`, viewer 기숙사의 `roomSelectionDate`를 함께 제공한다.                                                                                                     |
+| **ML-R185** season                | `id`, canonical four-season `state`, viewer 기숙사의 `roomSelectionDate`, `seasonEndDate`를 함께 제공한다.                                                                                    |
 | **ML-R186** capability            | current matching surface를 읽을 수 있는지와 public reason만 제공한다. 내부 moderation/audit 사유는 노출하지 않는다.                                                                           |
-| **ML-R187** request rows          | sent/received를 분리하고 각 row에 `canAccept`/`canReject`/`canCancel` 및 단일 public disabled reason을 제공한다.                                                                              |
+| **ML-R187** request rows          | sent/received를 분리하고 각 row의 `actions.accept`/`actions.reject`/`actions.cancel`마다 `allowed`와 public `reason`을 따로 제공한다.                                                         |
 | **ML-R188** active relation       | current `ACTIVE` result와 unmatch progress만 제공한다. `SEASON_POST_MATCH`에서는 result를 유지하되 request/unmatch action은 닫힌다.                                                           |
 | **ML-R189** ordering / pagination | current-season request는 `createdAt DESC, id DESC`의 안정 순서로 전부 반환한다. pending 동시 상한이 작고 terminal row도 current state 설명에 필요하므로 이 read에는 pagination을 두지 않는다. |
 | **ML-R190** consistency           | due pending request 정리, request row, active relation은 한 serializable read snapshot에서 읽는다. mutation 직후 FE는 optimistic merge 대신 overview를 다시 읽는다.                           |
@@ -490,7 +494,7 @@ withdrawn, deleted, deidentified target과 raw audit/moderation payload는 curre
 **ML-R219** 3인실 기숙사의 room capacity와 room type은 기숙사 운영·배정 metadata다. 학생 대상 매칭 기능은
 객실 수용 인원과 무관하게 **2인 매칭만 지원**하며, 3인 group matching을 제공하지 않는다.
 
-- **ML-R220** FE는 room capacity 또는 `getMatchGroupSize()` 결과로 group 전용 card, progress, dialog, action을
+- **ML-R220** FE는 room capacity로 group 전용 card, progress, dialog, action을
   노출하지 않는다.
 - **ML-R221** BFF/API/BE는 group route와 group lifecycle command를 제공하지 않는다.
 - **ML-R222** shared contract와 Prisma schema는 group matching 상태/aggregate를 export하거나 저장하지 않는다.
@@ -509,15 +513,15 @@ withdrawn, deleted, deidentified target과 raw audit/moderation payload는 curre
 
 **ML-R226** 매칭 관련 기능(매칭 신청, 수락, 해제, 결과 확인)은 아래 조건을 모두 충족해야 사용할 수 있다.
 
-| 조건                               | 설명                                                                                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **ML-R227** 회원가입 완료          | 이메일 인증 + 기본 정보 입력                                                                                                                           |
-| **ML-R228** 운영 캠퍼스            | `campus.isOperated = true` (현재 CHUNCHEON만 해당)                                                                                                     |
-| **ML-R229** current season         | 시즌이 열려 있고 사용자용 current season이 존재                                                                                                        |
-| **ML-R230** 시즌 registration 완료 | `REGISTERED + ASSIGNED + registeredAt + complete season profile + registration snapshot`                                                               |
-| **ML-R231** 기숙사 선택 확정       | registration 전 selection draft(`SELECTED + dormitoryId`)만으로는 부족하며, registration finalize에서 saved valid selection이 `ASSIGNED`로 확정된 상태 |
-| **ML-R232** 시즌 상태              | 실제 match request/수락은 `SEASON_MATCHING` + 해당 기숙사 `roomSelectionDate` 전에서만 허용                                                            |
-| **ML-R233** safety/visibility      | deleted/deactivated/hidden participant는 match action 불가                                                                                             |
+| 조건                               | 설명                                                                                                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ML-R227** 회원가입 완료          | 이메일 인증 + 기본 정보 입력                                                                                                                                            |
+| **ML-R228** 운영 캠퍼스            | `campus.isOperated = true` (현재 CHUNCHEON만 해당)                                                                                                                      |
+| **ML-R229** current season         | 시즌이 열려 있고 사용자용 current season이 존재                                                                                                                         |
+| **ML-R230** 시즌 registration 완료 | `REGISTERED + ASSIGNED + registeredAt + complete season profile + registration snapshot`                                                                                |
+| **ML-R231** 기숙사 선택 확정       | registration 전 selection draft(`SELECTED + dormitoryId`)만으로는 부족하며, registration finalize에서 saved valid selection이 `ASSIGNED`로 확정된 상태                  |
+| **ML-R232** 시즌 상태              | 실제 match request/수락은 `SEASON_MATCHING` + 해당 기숙사 `roomSelectionDate` 전에서만 허용. 대기 중인 request의 거절과 취소는 현재 시즌 안에서 이 기간과 관계없이 허용 |
+| **ML-R233** safety/visibility      | deleted/deactivated/hidden participant는 match action 불가                                                                                                              |
 
 상세 자격 정책은 [access-eligibility.md](./access-eligibility.md)를, 등록/노출/대화와의 관계는 [season-participation.md](./season-participation.md)를 참조한다.
 
@@ -592,3 +596,4 @@ withdrawn, deleted, deidentified target과 raw audit/moderation payload는 curre
 | 2026-12-24 | 북마크 소유 module 이름을 `bookmarks`로 고쳤다(폴더 이동, 규칙 뜻은 같음)                                                                                                                                                                                                                                                                                                               |
 | 2026-12-28 | 차단을 푸는 자리를 내 정보로 고쳤다(차단 관리는 내 정보에서만 들어감, 차단 규칙은 같음, Owner 확인)                                                                                                                                                                                                                                                                                     | #1606                    |
 | 2027-01-02 | 번호가 없던 규칙에 `ML-R1`~`ML-R235`를 붙였다. 글과 뜻은 그대로다(Owner 확인)                                                                                                                                                                                                                                                                                                           | #1711                    |
+| 2027-01-02 | 요청의 상태 이름과 응답, 북마크의 담기와 해제(ML-R236), 점수의 노출 조건, 화면의 색과 이름, 이력이 생기는 때를 지금 동작대로 적는다(Owner 확인)                                                                                                                                                                                                                                         | #1711                    |
