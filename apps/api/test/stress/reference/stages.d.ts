@@ -54,6 +54,16 @@ export const ATTACK_ACCOUNTS: number;
 export const DISTRIBUTED_FAILURES: Readonly<Record<'perSecond' | 'seconds', number>>;
 export function distributedFailureAccount(iteration: number): number;
 export function burstAccount(attempt: number, place: number): number;
+export const ACCOUNT_GAP_SECONDS: number;
+export function resendWhenBusy<Answer extends { readonly status?: number }>(
+  send: () => Answer,
+  wait: () => void,
+): Answer;
+/** random은 0 이상 1 미만이다. */
+export function waitBeforeUsingCode(operation: string, random: number): number;
+export const ATTACK_ADDRESSES: number;
+export const NORMAL_LOGIN_SECONDS: number;
+export function waitBeforeFirstLogin(slot: number): number;
 export const MEMBER_PACES: Readonly<Record<'mixed' | 'reconnect', MemberPace>>;
 export function paceOf(stage: Pick<Stage, 'profile'>): MemberPace;
 export function secondsToJoin(members: number, pace: Pick<MemberPace, 'loginsPerSecond'>): number;

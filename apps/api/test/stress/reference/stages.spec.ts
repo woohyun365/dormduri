@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ACCOUNT_GAP_SECONDS,
   ACCOUNT_LIMITS,
   ACCOUNT_POOL_SIZE,
   ADDRESS_LIMITS,
   ATTACK_ACCOUNTS,
+  ATTACK_ADDRESSES,
   CODE_CHECK_GAP_SECONDS,
   DISTRIBUTED_FAILURES,
   FAILURE_FROM,
   JOURNEY_SECONDS,
   LOAD_ADDRESS_COUNT,
   MEMBER_PACES,
+  NORMAL_LOGIN_SECONDS,
   RUN_ORDER,
   STAGES,
   burstAccount,
@@ -20,13 +23,64 @@ import {
   loginFailurePlan,
   loginsPerAddress,
   memberAccount,
+  resendWhenBusy,
   usesAccounts,
+  waitBeforeFirstLogin,
+  waitBeforeUsingCode,
   worstAccountReads,
   worstAddressRequests,
   wrongPasswordTurn,
 } from './stages.js';
 
 const journeys = Object.entries(STAGES).filter(([, stage]) => stage.script === 'journey');
+
+describe('계정 준비', () => {
+  it('가입이 부딪히던 간격(13초)보다 넓고, 단계 안에 계정을 모두 만든다', () => {
+    expect(ACCOUNT_GAP_SECONDS).toBeGreaterThanOrEqual(30);
+    const { users = 0, minutes = 0 } = STAGES.accounts ?? {};
+    const rounds = Math.ceil(ACCOUNT_POOL_SIZE / users);
+    expect(rounds * ACCOUNT_GAP_SECONDS).toBeLessThanOrEqual(minutes * 60);
+  });
+
+  it('부딪혀 503이면 기다렸다 다시 보내고, 여섯 번까지만 보낸다', () => {
+    const sending = (...statuses: number[]) => {
+      let [sent, waited] = [0, 0];
+      const answer = resendWhenBusy(
+        () => ({ status: statuses[Math.min(sent++, statuses.length - 1)] ?? 0 }),
+        () => void (waited += 1),
+      );
+      return { status: answer.status, sent, waited };
+    };
+    expect(sending(201)).toEqual({ status: 201, sent: 1, waited: 0 });
+    expect(sending(503, 503, 201)).toEqual({ status: 201, sent: 3, waited: 2 });
+    // 저장됐는지 모르는 답은 다시 보내지 않는다.
+    expect(sending(504, 201)).toEqual({ status: 504, sent: 1, waited: 0 });
+    expect(sending(503)).toEqual({ status: 503, sent: 6, waited: 5 });
+  });
+
+  it('준비 요청만 code를 쓰기 전에 1~2초 기다린다', () => {
+    expect(waitBeforeUsingCode('prepare-check-code', 0)).toBe(1);
+    expect(waitBeforeUsingCode('prepare-check-code', 0.5)).toBe(1.5);
+    expect(waitBeforeUsingCode('send-code', 0.5)).toBe(0);
+  });
+});
+
+describe('대입 단계의 정상 로그인', () => {
+  it('첫 로그인이 한 간격 안에 고르게 흩어지고, 틀리는 주소는 기다리지 않는다', () => {
+    const slots = Array.from({ length: LOAD_ADDRESS_COUNT }, (_, slot) => slot);
+    const waits = slots.slice(ATTACK_ADDRESSES).map(waitBeforeFirstLogin);
+    for (const slot of slots.slice(0, ATTACK_ADDRESSES)) expect(waitBeforeFirstLogin(slot)).toBe(0);
+    // 어느 1초에도 고르게 나눈 수보다 하나 넘게 몰리지 않는다.
+    const even = Math.ceil(waits.length / NORMAL_LOGIN_SECONDS);
+    for (let second = 0; second < NORMAL_LOGIN_SECONDS; second += 1)
+      expect(
+        waits.filter((wait) => Math.floor(wait) === second).length,
+        `${second}초`,
+      ).toBeLessThanOrEqual(even);
+    expect(Math.max(...waits)).toBeLessThan(NORMAL_LOGIN_SECONDS);
+    expect(NORMAL_LOGIN_SECONDS).toBeGreaterThanOrEqual(15);
+  });
+});
 
 describe('H 단계의 틀린 비밀번호', () => {
   it('한 단계 안에서 같은 계정을 두 번 틀리지 않는다', () => {

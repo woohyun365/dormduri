@@ -19,18 +19,18 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
-import { seriesSum, seriesValue } from './measure.mjs';
 import { performRollout, prepareApi, startWithOneApi } from './rollout.mjs';
 import {
   accountProblems,
   alignedStart,
   clockOffset,
   k6Command,
-  mailProblem,
+  mailLedger,
   memoryProblems,
   nextSerial,
   notificationArguments,
   problemText,
+  quietMailCounts,
   redact,
   startProblems,
   targetProblems,
@@ -202,38 +202,18 @@ async function clockDifference() {
   return clockOffset(answers);
 }
 
-const apisOf = ({ apis, api }) => (apis ? apis.map(({ values: own }) => own) : [api]);
-const mailSent = (sample) =>
-  apisOf(sample).reduce(
-    (sent, api) =>
-      sent +
-      seriesSum(api, 'api_auth_mail_dispatch_total', ({ outcome }) => outcome === 'accepted'),
-    0,
-  );
-/** 대기열은 DB에 하나이고 발송기를 도는 API가 잰다. 둘이면 값을 낸 쪽이 모두 0이어야 비었다. */
-const mailQueueEmpty = (sample) => {
-  const lags = apisOf(sample)
-    .map((api) => seriesValue(api, 'api_auth_mail_outbox_lag_seconds'))
-    .filter((lag) => lag !== null);
-  return lags.length > 0 && lags.every((lag) => lag === 0);
-};
-
-/** 대기열이 비고 보낸 수가 15초 동안 그대로인 때의 두 수. since 앞의 표본은 그 뒤에 나간 메일을 모르므로 보지 않는다. */
+/** 대기열이 비고 API가 센 수가 15초 동안 그대로인 때의 수. since 앞의 표본은 그 뒤에 나간 메일을 모르므로 보지 않는다. */
 async function settledMail(samplesPath, since = 0) {
   const deadline = Date.now() + MAIL_WAIT_MS;
   while (Date.now() < deadline) {
-    const last = readSamples(samplesPath)
-      .filter(
+    const counts = quietMailCounts(
+      readSamples(samplesPath).filter(
         ({ source, at, api }) =>
           source === 'reference' && Date.parse(at) >= since && api && Object.keys(api).length,
-      )
-      .slice(-4);
-    const [first] = last;
-    const quiet =
-      last.length === 4 &&
-      last.every((sample) => mailSent(sample) === mailSent(first) && mailQueueEmpty(sample));
+      ),
+    );
     const { accepted } = await reader('GET', '/v1/stats');
-    if (quiet) return { sink: accepted, api: mailSent(first) };
+    if (counts) return { sink: accepted, ...counts };
     await pause(5_000);
   }
   throw new Error('the mail queue did not become empty');
@@ -345,19 +325,15 @@ async function main() {
     record.heapLimitBytes = Number(await referenceCommand(run, 'heap-limit'));
     undo.push(await startSamples(samplesPath));
 
-    let mail = await settledMail(samplesPath);
+    const mail = mailLedger(await settledMail(samplesPath));
     const compareMail = async (since) => {
-      const now = await settledMail(samplesPath, since);
-      record.mailProblem ??= mailProblem({
-        sink: { before: mail.sink, after: now.sink },
-        api: { before: mail.api, after: now.api },
-      });
-      mail = now;
+      const problem = mail.compare(await settledMail(samplesPath, since));
+      record.mailProblem ??= problem;
     };
-    // 작업을 받은 새 API는 메일 수를 0에서 센다. 회원만 두는 단계는 메일을 보내지 않는다.
+    // 회원만 두는 단계는 메일을 보내지 않는다.
     const beforeHandOver = async () => {
       await compareMail();
-      mail.api = 0;
+      mail.countFromZero();
     };
     // 새 API를 부하 전에 준비하는 단계. 도중에 준비하는 단계는 performRollout이 한다.
     if (stage.rollout && stage.rollout.prepareAfterSeconds === undefined)
@@ -377,7 +353,7 @@ async function main() {
             ...{ plan: stage.rollout, startedAt, times: (record.rollout = {}), command, pause },
             beforeHandOver,
           })
-        : stage.during && restartDuring(stage.during, compareMail, () => (mail.api = 0)),
+        : stage.during && restartDuring(stage.during, compareMail, mail.countFromZero),
     ).then(
       () => null,
       (error) => problemText(error, [token]),
