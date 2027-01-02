@@ -131,12 +131,14 @@ describe('Sign-up under concurrent submissions', () => {
     const MEMBER = 'rejoining';
     const EMAIL = emailOf(MEMBER);
 
-    /** Waits until another connection of this database waits for a row or transaction of an open one. */
-    async function untilSomeoneWaits() {
+    /** Waits until one connection waits for what the transaction of this backend holds. */
+    async function untilSomeoneWaitsFor(tx: Prisma.TransactionClient) {
+      const [holder] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
       await vi.waitFor(
         async () => {
           const waiting = await auth.adminQuery(
-            `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+            `SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))`,
+            [holder?.pid],
           );
           expect(waiting).toBe(1);
         },
@@ -164,7 +166,7 @@ describe('Sign-up under concurrent submissions', () => {
             const result = await work(tx);
             if (!started) {
               started = meanwhile();
-              await untilSomeoneWaits();
+              await untilSomeoneWaitsFor(tx);
             }
             return result;
           }, options);

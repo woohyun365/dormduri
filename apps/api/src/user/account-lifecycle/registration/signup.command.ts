@@ -168,8 +168,8 @@ export async function signup(
 
   try {
     // Read Committed: when members are few, sign-ups of different people read the same index pages, and Serializable
-    // cancels all but one of them (#1707). What must hold is kept by the grant lock, the unique email and nickname, and
-    // the order below.
+    // cancels some of them, at times until their retries run out (#1707). What must hold is kept by the grant lock, the
+    // unique email and nickname, and the order below.
     const user = await deps.prisma.runReadCommittedTransaction(async (tx) => {
       await acquireVerificationCodePurposeLock(tx, resolvedGrant.subjectKey, 'SIGNUP');
       await consumeVerificationGrantOrThrow(

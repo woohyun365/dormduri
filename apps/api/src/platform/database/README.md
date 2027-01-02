@@ -51,11 +51,13 @@ page까지 기억하므로, 서로 다른 사람의 행이 같은 page에 있으
 ([evidence](../../../../../docs/evidence/backend/verification-concurrency-evidence.md)).
 
 - 첫 문장에서 lock을 잡는다(advisory lock이나, 조건부 갱신이 잡는 행 lock). Read Committed는 문장마다 snapshot을 새로 잡으므로 lock을 얻은 뒤의 읽기가 앞 transaction이 commit한 값을 본다.
-- 판단에 쓰는 행은 다음 셋 가운데 하나로 지킨다. 어느 것도 아니면 `runSerializableTransaction`을 쓴다.
+- 판단에 쓰는 행은 다음 넷 가운데 하나여야 한다. 어느 것도 아니면 `runSerializableTransaction`을 쓴다.
   - 같은 lock을 잡는 transaction만 그 행을 바꾼다.
   - 갱신 조건(`updateMany`의 `where`)이 상태를 다시 확인한다.
   - 그 행을 바꾸는 transaction이 끝나기를 기다리게 하는 문장 뒤에 읽는다. 가입은 계정 행을 넣으면서 같은 이메일의 탈퇴를 기다리고, 그 뒤에
     재가입 제한을 읽는다. 이 차례를 바꾸면 겹친 탈퇴가 남긴 제한을 놓친다.
+  - 읽은 뒤에 바뀌어도 결과가 이 transaction이 먼저 끝난 것과 같다. 그 행을 바꾸는 transaction이 이 transaction이 쓰는 행을 읽고 판단하지
+    않을 때만 그렇다. 가입이 읽는 단과대와 약관 판이 이 경우다. 약관 게시와 철회는 회원 행을 읽지 않는다.
 - deadlock은 위 재시도 규칙대로 다시 시도하고, metric과 소진 응답도 같다.
 - 쓰는 파일은 `test/architecture/testing/api-acid-coverage.spec.ts`에 lock과 동시 요청 test를 등록한다.
 
