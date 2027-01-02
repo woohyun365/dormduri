@@ -184,58 +184,58 @@
 | **RS-R95** `SAME_BUILDING_ONLY` / broad preview (`SEASON_MATCHING` live `ActiveMatch`)           | 이미 매칭된 viewer의 같은 건물 summary list. 신규 후보 action/detail surface가 아니므로 filter를 제공하지 않는다           | `NICKNAME` cursor                                                 |
 | **RS-R96** `SAME_BUILDING_ONLY` / cohort review (`SEASON_POST_MATCH`)                            | 결과 회고용 same-dorm cohort list. 신규 action 목적이 아니므로 additional/detail filter와 score sort는 1차 제공하지 않는다 | `NICKNAME` cursor                                                 |
 
-`CAMPUS_MERGED`에서 필터를 두지 않는 이유는 field가 summary에 보인다는 사실만으로 그 field를 filtering oracle로 열면 scope purpose가 흐려지기 때문이다. `summary-only` exposure는 list-summary projection을 안정적으로 제공하기 위한 노출 계층이고, filter availability는 별도 manifest owner가 `scope purpose + viewer state + season state`로 결정한다.
+**RS-R97** `CAMPUS_MERGED`에서 필터를 두지 않는 이유는 field가 summary에 보인다는 사실만으로 그 field를 filtering oracle로 열면 scope purpose가 흐려지기 때문이다. `summary-only` exposure는 list-summary projection을 안정적으로 제공하기 위한 노출 계층이고, filter availability는 별도 manifest owner가 `scope purpose + viewer state + season state`로 결정한다.
 
 ### Filter field contract
 
 | field                              | query shape                                                                                 | 허용 scope                                       | 정책                                                                                                                        |
 | ---------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| **RS-R97** lifestyle public fields | dotted scalar params (`smokingBehavior=NO` 등)                                              | `SAME_BUILDING_ONLY` actionable detail discovery | 상대의 공개 가능한 생활/수면 profile field 기반 filter                                                                      |
-| **RS-R98** `college`               | `college.operator`, `college.values[]`                                                      | `SAME_BUILDING_ONLY` actionable detail discovery | viewer campus active college catalog 안에서 `INCLUDE` 또는 `EXCLUDE` 단일 operator만 허용                                   |
-| **RS-R99** `grade`                 | `grade.operator`, `grade.values[]` 또는 구현 단계의 동등 normalized shape                   | `SAME_BUILDING_ONLY` actionable detail discovery | season additional profile 기반 filter                                                                                       |
-| **RS-R100** `mbtiTraits`           | `mbtiTraits.energy`, `mbtiTraits.perception`, `mbtiTraits.decision`, `mbtiTraits.lifestyle` | `SAME_BUILDING_ONLY` actionable detail discovery | profile write는 full MBTI를 요구하지만 search는 각 차원 one-of 또는 wildcard(null)를 허용                                   |
-| **RS-R101** `ageBand`              | `ageBand.values[]`                                                                          | `SAME_BUILDING_ONLY` actionable detail discovery | 한국식 나이 code를 account `birthYear` snapshot의 season reference year 기준 bucket으로 변환해 계산                         |
-| **RS-R102** `minScore`             | `minScore=90\|80\|70\|60`                                                                   | `SAME_BUILDING_ONLY` actionable detail discovery | query-time score calculation 이후 적용되는 post-score threshold filter. `minScore`만 요청해도 `MATCH_SCORE` 정렬로 적용된다 |
+| **RS-R98** lifestyle public fields | dotted scalar params (`smokingBehavior=NO` 등)                                              | `SAME_BUILDING_ONLY` actionable detail discovery | 상대의 공개 가능한 생활/수면 profile field 기반 filter                                                                      |
+| **RS-R99** `college`               | `college.operator`, `college.values[]`                                                      | `SAME_BUILDING_ONLY` actionable detail discovery | viewer campus active college catalog 안에서 `INCLUDE` 또는 `EXCLUDE` 단일 operator만 허용                                   |
+| **RS-R100** `grade`                | `grade.operator`, `grade.values[]` 또는 구현 단계의 동등 normalized shape                   | `SAME_BUILDING_ONLY` actionable detail discovery | season additional profile 기반 filter                                                                                       |
+| **RS-R101** `mbtiTraits`           | `mbtiTraits.energy`, `mbtiTraits.perception`, `mbtiTraits.decision`, `mbtiTraits.lifestyle` | `SAME_BUILDING_ONLY` actionable detail discovery | profile write는 full MBTI를 요구하지만 search는 각 차원 one-of 또는 wildcard(null)를 허용                                   |
+| **RS-R102** `ageBand`              | `ageBand.values[]`                                                                          | `SAME_BUILDING_ONLY` actionable detail discovery | 한국식 나이 code를 account `birthYear` snapshot의 season reference year 기준 bucket으로 변환해 계산                         |
+| **RS-R103** `minScore`             | `minScore=90\|80\|70\|60`                                                                   | `SAME_BUILDING_ONLY` actionable detail discovery | query-time score calculation 이후 적용되는 post-score threshold filter. `minScore`만 요청해도 `MATCH_SCORE` 정렬로 적용된다 |
 
 공통 validation:
 
-1. **RS-R103** 상대의 원하는 룸메 조건 기반 필터는 두지 않는다.
-2. **RS-R104** `CAMPUS_MERGED`에서 어떤 filter든 요청하면 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
-3. **RS-R105** `SAME_BUILDING_ONLY`라도 current purpose가 cohort review이거나 detail/action discovery가 아니면 additional/detail filter를 닫는다.
-4. **RS-R106** 같은 field에서 include와 exclude를 동시에 허용하지 않는다.
-5. **RS-R107** `excludeMyCollege` 같은 FE convenience shortcut은 BE contract에 두지 않는다. FE는 current-user/manifest를 바탕으로 `college.operator=EXCLUDE&college.values[]=...`를 구성한다.
-6. **RS-R108** Valid filter 결과가 0명이면 400이 아니라 200 empty list + `FILTER_RESULT_EMPTY` availability notice를 반환한다.
-7. **RS-R109** Nested filter는 GET dotted query params로 직렬화하고, API boundary normalizer가 query digest 계산 전에 typed normalized object로 변환한다.
-8. **RS-R110** `minScore`는 DB candidate filter가 아니라 score 계산 이후의 post-score filter다. `minScore + sort=NICKNAME`은 의미 충돌이므로 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
+1. **RS-R104** 상대의 원하는 룸메 조건 기반 필터는 두지 않는다.
+2. **RS-R105** `CAMPUS_MERGED`에서 어떤 filter든 요청하면 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
+3. **RS-R106** `SAME_BUILDING_ONLY`라도 current purpose가 cohort review이거나 detail/action discovery가 아니면 additional/detail filter를 닫는다.
+4. **RS-R107** 같은 field에서 include와 exclude를 동시에 허용하지 않는다.
+5. **RS-R108** `excludeMyCollege` 같은 FE convenience shortcut은 BE contract에 두지 않는다. FE는 current-user/manifest를 바탕으로 `college.operator=EXCLUDE&college.values[]=...`를 구성한다.
+6. **RS-R109** Valid filter 결과가 0명이면 400이 아니라 200 empty list + `FILTER_RESULT_EMPTY` availability notice를 반환한다.
+7. **RS-R110** Nested filter는 GET dotted query params로 직렬화하고, API boundary normalizer가 query digest 계산 전에 typed normalized object로 변환한다.
+8. **RS-R111** `minScore`는 DB candidate filter가 아니라 score 계산 이후의 post-score filter다. `minScore + sort=NICKNAME`은 의미 충돌이므로 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
 
 ### Option source
 
 | option                         | source                                                                            |
 | ------------------------------ | --------------------------------------------------------------------------------- |
-| **RS-R111** lifestyle enum     | shared const/schema                                                               |
-| **RS-R112** grade enum         | shared const/schema                                                               |
-| **RS-R113** MBTI full options  | shared 16-combo const/schema                                                      |
-| **RS-R114** MBTI trait options | shared dimension const/schema                                                     |
-| **RS-R115** ageBand            | 한국식 나이 label과 season reference year/birthYear 변환에서 계산한 shared bucket |
-| **RS-R116** college            | viewer campus active `CollegeMaster` catalog 또는 동등 reference endpoint         |
+| **RS-R112** lifestyle enum     | shared const/schema                                                               |
+| **RS-R113** grade enum         | shared const/schema                                                               |
+| **RS-R114** MBTI full options  | shared 16-combo const/schema                                                      |
+| **RS-R115** MBTI trait options | shared dimension const/schema                                                     |
+| **RS-R116** ageBand            | 한국식 나이 label과 season reference year/birthYear 변환에서 계산한 shared bucket |
+| **RS-R117** college            | viewer campus active `CollegeMaster` catalog 또는 동등 reference endpoint         |
 
 ## 정렬 / pagination 정책
 
 | 정렬                      | 정책                                                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **RS-R117** `NICKNAME`    | `SeasonParticipantProfile.nicknameNormalizedSnapshot + participantId` cursor boundary                                                       |
-| **RS-R118** `MATCH_SCORE` | viewer 기준 query-time score calculation 결과를 사용하고, `matchScore DESC + nickname + participantId` deterministic cursor boundary를 사용 |
+| **RS-R118** `NICKNAME`    | `SeasonParticipantProfile.nicknameNormalizedSnapshot + participantId` cursor boundary                                                       |
+| **RS-R119** `MATCH_SCORE` | viewer 기준 query-time score calculation 결과를 사용하고, `matchScore DESC + nickname + participantId` deterministic cursor boundary를 사용 |
 
 중요:
 
-- **RS-R119** Cursor-only pagination을 사용하며 offset compatibility bridge를 두지 않는다.
-- **RS-R120** Request는 `limit`, `cursor?`, `scope`, `sort`, dotted filters를 사용한다. Response는 `pageInfo.nextCursor`, `pageInfo.hasNextPage`, `availabilityNotices`, manifest를 제공한다.
-- **RS-R121** Cursor는 HMAC signed opaque token이며 viewer/season/scope/sort/query digest/last item boundary/expiry를 포함한다.
-- **RS-R122** Cursor TTL은 10분이다. 만료, signature mismatch, query digest mismatch는 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
-- **RS-R123** `MATCH_SCORE` sort는 `SAME_BUILDING_ONLY` actionable detail discovery에서만 제공한다. `CAMPUS_MERGED`와 `SEASON_POST_MATCH` cohort review는 `NICKNAME` sort를 사용한다.
-- **RS-R124** `MATCH_SCORE` 계산은 user-facing request 시점의 최신 public target policy와 filter 결과를 기준으로 수행한다.
-- **RS-R125** `minScore` threshold는 cursor `queryDigest`에 포함된다. 같은 cursor를 다른 threshold에 재사용하면 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
-- **RS-R126** Score cache/projection은 1차 canonical 정책이 아니다. 성능 병목이 실측되면 bounded cache를 별도 후속으로 도입하되, cache는 correctness source가 아니라 performance hint로만 취급한다.
+- **RS-R120** Cursor-only pagination을 사용하며 offset compatibility bridge를 두지 않는다.
+- **RS-R121** Request는 `limit`, `cursor?`, `scope`, `sort`, dotted filters를 사용한다. Response는 `pageInfo.nextCursor`, `pageInfo.hasNextPage`, `availabilityNotices`, manifest를 제공한다.
+- **RS-R122** Cursor는 HMAC signed opaque token이며 viewer/season/scope/sort/query digest/last item boundary/expiry를 포함한다.
+- **RS-R123** Cursor TTL은 10분이다. 만료, signature mismatch, query digest mismatch는 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
+- **RS-R124** `MATCH_SCORE` sort는 `SAME_BUILDING_ONLY` actionable detail discovery에서만 제공한다. `CAMPUS_MERGED`와 `SEASON_POST_MATCH` cohort review는 `NICKNAME` sort를 사용한다.
+- **RS-R125** `MATCH_SCORE` 계산은 user-facing request 시점의 최신 public target policy와 filter 결과를 기준으로 수행한다.
+- **RS-R126** `minScore` threshold는 cursor `queryDigest`에 포함된다. 같은 cursor를 다른 threshold에 재사용하면 `400 INVALID_ROOMMATE_SEARCH_QUERY`다.
+- **RS-R127** Score cache/projection은 1차 canonical 정책이 아니다. 성능 병목이 실측되면 bounded cache를 별도 후속으로 도입하되, cache는 correctness source가 아니라 performance hint로만 취급한다.
 
 ## 변경 이력
 

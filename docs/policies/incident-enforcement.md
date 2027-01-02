@@ -291,22 +291,22 @@ ACTIVE ──(임시조치)──→ HIDDEN ──(이의 없음/30일)──→
 - 채팅 보관과 3년 뒤 삭제: 개인정보보호법 제15조 제1항 제1호 및 처리방침 고지. 보관 전환 때 원문을 제한 보관소로 분리하고 3년 뒤 대화와 함께 지운다. 그동안 열람은 보존 사유·승인·접근 로그 기준으로 제한
 - 접속 로그 2년 보관: 안전성 확보조치 기준
 
-이 구조는 data-retention.md의 보관 전환 3년 삭제 + 탈퇴 시 식별 정보 비식별화 + 제한 retained identity vault 구조와 정합한다. 추가 보관이 필요한 경우에도 보존 사유와 접근 근거를 retained identity access log로 남긴다.
+**IE-R111** 이 구조는 data-retention.md의 보관 전환 3년 삭제 + 탈퇴 시 식별 정보 비식별화 + 제한 retained identity vault 구조와 정합한다. 추가 보관이 필요한 경우에도 보존 사유와 접근 근거를 retained identity access log로 남긴다.
 
 ## 제품 이용약관 금지행위 조항 기준
 
-**IE-R111** 이 목록은 제품 이용약관과 신고/제재 사용자 안내에 반영해야 하는 금지행위 기준이다.
+**IE-R112** 이 목록은 제품 이용약관과 신고/제재 사용자 안내에 반영해야 하는 금지행위 기준이다.
 
 ### 금지행위 목록
 
-1. **IE-R112** 성적 수치심을 유발하는 언행
-2. **IE-R113** 신체적 안전을 위협하는 언행 (협박, 스토킹 등)
-3. **IE-R114** 타인의 동의 없는 개인정보 공개
-4. **IE-R115** 성별을 허위로 기재하여 서비스를 이용하는 행위
-5. **IE-R116** 건물 배정 등 중요 정보를 허위로 기재하는 행위
-6. **IE-R117** 특정 성적 지향·성별·인종·장애 등을 이유로 타인을 배제하는 표현
-7. **IE-R118** 원치 않는 반복적 연락 또는 상업적·광고성 행위
-8. **IE-R119** 서비스의 정상적 운영을 방해하는 행위
+1. **IE-R113** 성적 수치심을 유발하는 언행
+2. **IE-R114** 신체적 안전을 위협하는 언행 (협박, 스토킹 등)
+3. **IE-R115** 타인의 동의 없는 개인정보 공개
+4. **IE-R116** 성별을 허위로 기재하여 서비스를 이용하는 행위
+5. **IE-R117** 건물 배정 등 중요 정보를 허위로 기재하는 행위
+6. **IE-R118** 특정 성적 지향·성별·인종·장애 등을 이유로 타인을 배제하는 표현
+7. **IE-R119** 원치 않는 반복적 연락 또는 상업적·광고성 행위
+8. **IE-R120** 서비스의 정상적 운영을 방해하는 행위
 
 ### 제재 문구 초안
 
@@ -320,31 +320,31 @@ ACTIVE ──(임시조치)──→ HIDDEN ──(이의 없음/30일)──→
 
 | 시나리오                                | 카테고리           | 경중 | 대응                            |
 | --------------------------------------- | ------------------ | ---- | ------------------------------- |
-| **IE-R120** 채팅: 가벼운 비속어         | 기타               | 경미 | 경고 → 누적 시 콘텐츠 제한      |
-| **IE-R121** 채팅: 스팸                  | 스팸/광고          | 경미 | 경고 → 일시정지                 |
-| **IE-R122** 채팅: 성희롱/협박           | 성희롱 또는 협박   | 즉시 | 즉시 정지 + 수사 협조 가능 고지 |
-| **IE-R123** 채팅: 타인 정보 유포        | 타인 개인정보 유포 | 중대 | 메시지 운영 조치 + 콘텐츠 제한  |
-| **IE-R124** 프로필: 허위 생활패턴       | 허위 프로필        | 경미 | 피드백 → 경고 → 누적 시 제한    |
-| **IE-R125** 프로필: 건물 허위 기재      | 허위 프로필        | 중대 | 콘텐츠 제한 → 일시정지          |
-| **IE-R126** 프로필: 성별 사칭           | 성별 사칭          | 즉시 | 즉시 영구정지                   |
-| **IE-R127** 공개 영역: 혐오 표현 (단발) | 혐오/차별 표현     | 경미 | 경고 + 콘텐츠 제한              |
-| **IE-R128** 공개 영역: 혐오 표현 (반복) | 혐오/차별 표현     | 중대 | 콘텐츠 제한 → 일시정지          |
-| **IE-R129** 공개 영역: 타인 배제 표현   | 혐오/차별 표현     | 중대 | 콘텐츠 제한 + 경고              |
-| **IE-R130** 확정 후 노쇼                | 기타               | 경미 | 관리자 판단 (증거 기반)         |
-| **IE-R131** 다중 계정                   | —                  | —    | 구조적 방지 (이메일 1인 1계정)  |
+| **IE-R121** 채팅: 가벼운 비속어         | 기타               | 경미 | 경고 → 누적 시 콘텐츠 제한      |
+| **IE-R122** 채팅: 스팸                  | 스팸/광고          | 경미 | 경고 → 일시정지                 |
+| **IE-R123** 채팅: 성희롱/협박           | 성희롱 또는 협박   | 즉시 | 즉시 정지 + 수사 협조 가능 고지 |
+| **IE-R124** 채팅: 타인 정보 유포        | 타인 개인정보 유포 | 중대 | 메시지 운영 조치 + 콘텐츠 제한  |
+| **IE-R125** 프로필: 허위 생활패턴       | 허위 프로필        | 경미 | 피드백 → 경고 → 누적 시 제한    |
+| **IE-R126** 프로필: 건물 허위 기재      | 허위 프로필        | 중대 | 콘텐츠 제한 → 일시정지          |
+| **IE-R127** 프로필: 성별 사칭           | 성별 사칭          | 즉시 | 즉시 영구정지                   |
+| **IE-R128** 공개 영역: 혐오 표현 (단발) | 혐오/차별 표현     | 경미 | 경고 + 콘텐츠 제한              |
+| **IE-R129** 공개 영역: 혐오 표현 (반복) | 혐오/차별 표현     | 중대 | 콘텐츠 제한 → 일시정지          |
+| **IE-R130** 공개 영역: 타인 배제 표현   | 혐오/차별 표현     | 중대 | 콘텐츠 제한 + 경고              |
+| **IE-R131** 확정 후 노쇼                | 기타               | 경미 | 관리자 판단 (증거 기반)         |
+| **IE-R132** 다중 계정                   | —                  | —    | 구조적 방지 (이메일 1인 1계정)  |
 
 ## SeasonParticipant visibility projection boundary
 
-**IE-R132** 신고/제재 owner는 신고 접수, 심사, 운영 결정, 증거 보관을 소유한다. `SeasonParticipant.hiddenByAdminAt/hiddenReasonCode/hiddenReasonDetail`는 그 원장이 아니라, review/system/admin decision 이후 season-participants가 public exposure와 신규 action을 빠르게 닫기 위해 소비하는 **participant-level current projection**이다.
+**IE-R133** 신고/제재 owner는 신고 접수, 심사, 운영 결정, 증거 보관을 소유한다. `SeasonParticipant.hiddenByAdminAt/hiddenReasonCode/hiddenReasonDetail`는 그 원장이 아니라, review/system/admin decision 이후 season-participants가 public exposure와 신규 action을 빠르게 닫기 위해 소비하는 **participant-level current projection**이다.
 
 | projection reason              | 의미                                                             | 비고                                              |
 | ------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------- |
-| **IE-R133** `POLICY_VIOLATION` | 확정된 정책 위반으로 public exposure/action을 닫음               | 신고 접수만으로 설정하지 않음                     |
-| **IE-R134** `SAFETY_REVIEW`    | 안전 검토 결과 또는 검토 중 운영 결정으로 exposure/action을 닫음 | social-safety 원장/hold model은 후속 owner가 소유 |
-| **IE-R135** `ADMIN_REQUEST`    | 운영자 수동 결정으로 닫음                                        | 운영 로그와 사유는 내부용                         |
-| **IE-R136** `OTHER`            | 위 taxonomy로 표현하기 어려운 예외적 운영 결정                   | user-facing payload에 raw detail을 노출하지 않음  |
+| **IE-R134** `POLICY_VIOLATION` | 확정된 정책 위반으로 public exposure/action을 닫음               | 신고 접수만으로 설정하지 않음                     |
+| **IE-R135** `SAFETY_REVIEW`    | 안전 검토 결과 또는 검토 중 운영 결정으로 exposure/action을 닫음 | social-safety 원장/hold model은 후속 owner가 소유 |
+| **IE-R136** `ADMIN_REQUEST`    | 운영자 수동 결정으로 닫음                                        | 운영 로그와 사유는 내부용                         |
+| **IE-R137** `OTHER`            | 위 taxonomy로 표현하기 어려운 예외적 운영 결정                   | user-facing payload에 raw detail을 노출하지 않음  |
 
-**IE-R137** User block은 viewer-specific relation이므로 participant-level hidden reason으로 저장하지 않는다. #196 구현에서 report/block/enforcement workflow가 커지면 `ParticipantVisibilityHold`/`ParticipantSafetyHold` 또는 동등한 active hold model을 social-safety owner가 도입하고, `SeasonParticipant.hidden*`는 그 결과를 반영하는 projection으로만 갱신한다.
+**IE-R138** User block은 viewer-specific relation이므로 participant-level hidden reason으로 저장하지 않는다. #196 구현에서 report/block/enforcement workflow가 커지면 `ParticipantVisibilityHold`/`ParticipantSafetyHold` 또는 동등한 active hold model을 social-safety owner가 도입하고, `SeasonParticipant.hidden*`는 그 결과를 반영하는 projection으로만 갱신한다.
 
 ## 연동 정책
 
@@ -368,9 +368,9 @@ ACTIVE ──(임시조치)──→ HIDDEN ──(이의 없음/30일)──→
 
 ## RRPD disclosure와 운영 증거 접근
 
-**IE-R138** 신고/제재/분쟁/수사기관 협조에서 삭제 사용자의 nickname audit, season profile history, match history snapshot, chat message body 원문이 필요한 경우 일반 product API를 통해 복원하지 않는다. 해당 payload는 RRPD(`RetainedVaultObject`)로 분리 보관된 경우에만, 운영 disclosure workflow에서 승인된 백오피스 요청([operator-access.md OA-R11](./operator-access.md))을 요구하고 `RetentionAccessLog`를 남긴 뒤 제한적으로 복원할 수 있다.
+**IE-R139** 신고/제재/분쟁/수사기관 협조에서 삭제 사용자의 nickname audit, season profile history, match history snapshot, chat message body 원문이 필요한 경우 일반 product API를 통해 복원하지 않는다. 해당 payload는 RRPD(`RetainedVaultObject`)로 분리 보관된 경우에만, 운영 disclosure workflow에서 승인된 백오피스 요청([operator-access.md OA-R11](./operator-access.md))을 요구하고 `RetentionAccessLog`를 남긴 뒤 제한적으로 복원할 수 있다.
 
-**IE-R139** 운영자는 retained vault payload를 자유 조회할 수 없으며, 신고 건·제재 건·분쟁 대응·적법한 외부기관 요청처럼 목적과 승인 근거가 있는 경우에만 접근한다. 접근 로그는 payload 폐기 이후에도 감사 목적의 별도 보존 대상이며, user-facing 화면/소켓/cache에는 복원된 원문을 전달하지 않는다.
+**IE-R140** 운영자는 retained vault payload를 자유 조회할 수 없으며, 신고 건·제재 건·분쟁 대응·적법한 외부기관 요청처럼 목적과 승인 근거가 있는 경우에만 접근한다. 접근 로그는 payload 폐기 이후에도 감사 목적의 별도 보존 대상이며, user-facing 화면/소켓/cache에는 복원된 원문을 전달하지 않는다.
 
 ## 변경 이력
 

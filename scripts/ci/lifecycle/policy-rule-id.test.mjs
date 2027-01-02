@@ -1,7 +1,7 @@
 // Rule ids of the policy documents (docs/policies/README.md `규칙 id와 인용`). The check reads the shape of a line, not
-// its meaning, so it promises only this: the number of lines without an id stays what this file records per document,
-// one id is not written twice in a document, and an id carries the prefix of its document. Whether a line without an
-// id is a rule is for the author and the reviewer.
+// its meaning, so it promises only this: the number of lines that do not start with an id stays what this file records
+// per document, one id is not written twice in a document, and an id carries the prefix of its document. Whether a
+// line without an id is a rule is for the author and the reviewer.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -23,8 +23,8 @@ const UNNUMBERED_LINES = {
   'community-safety': 8,
   'data-retention': 27,
   'dependency-security': 12,
-  'incident-enforcement': 25,
-  'legal-basis': 11,
+  'incident-enforcement': 24,
+  'legal-basis': 12,
   'matching-algorithm': 24,
   'matching-lifecycle': 14,
   'notification-inbox': 2,
@@ -32,7 +32,7 @@ const UNNUMBERED_LINES = {
   'operator-access': 7,
   'production-runtime-safety': 7,
   'profile-model': 2,
-  'roommate-searching': 5,
+  'roommate-searching': 4,
   'season-lifecycle': 16,
   'season-participation': 11,
   'service-boundary': 0,
@@ -44,6 +44,8 @@ const REPEATED_IDS = { 'legal-basis': ['LB-R1', 'LB-R2', 'LB-R8'] };
 const BORROWED_IDS = { 'legal-basis': ['DR-R4'] };
 
 const RULE_ID = /\*\*([A-Z]{2,3}-R\d+)\*\*/gu;
+// An id cited in the middle of a line is not the id of that line. A table row may start with its row number.
+const STARTS_WITH_ID = /^(?:\|\s*(?:\d+\s*\|\s*)?|[-*] |\d+\. |> )?\*\*[A-Z]{2,3}-R\d+\*\*/u;
 const SKIPPED_SECTION = /변경 이력|문서 범위/u;
 
 // Table rows, top-level list items, paragraphs and quotes outside code blocks and the skipped sections. A wrapped or
@@ -91,7 +93,7 @@ export function policyLines(text) {
 }
 
 const idsIn = (text) => [...text.matchAll(RULE_ID)].map((match) => match[1]);
-const unnumbered = (text) => policyLines(text).filter((line) => idsIn(line).length === 0).length;
+const unnumbered = (text) => policyLines(text).filter((line) => !STARTS_WITH_ID.test(line)).length;
 const repeated = (text) => {
   const ids = idsIn(text);
   return [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))].sort();
@@ -157,6 +159,8 @@ test('the line reader sees a rule in every shape and skips what is not a line of
     '**AA-R3** 문단',
     '이어진 줄',
     '',
+    '다른 번호(**BB-R9**)를 인용한 번호 없는 문단',
+    '',
     '번호 없는 문단',
     '',
     '> 번호 없는 인용',
@@ -171,8 +175,8 @@ test('the line reader sees a rule in every shape and skips what is not a line of
     '| --- | --- |',
     '| 2027-01-01 | 견본 |',
   ].join('\n');
-  assert.equal(policyLines(sample).length, 7);
-  assert.equal(unnumbered(sample), 4);
+  assert.equal(policyLines(sample).length, 8);
+  assert.equal(unnumbered(sample), 5);
   assert.deepEqual(repeated(`${sample}\n**AA-R2**`), ['AA-R2']);
-  assert.deepEqual(borrowed(`${sample}\n**BB-R1**`, 'AA'), ['BB-R1']);
+  assert.deepEqual(borrowed(sample, 'AA'), ['BB-R9']);
 });
