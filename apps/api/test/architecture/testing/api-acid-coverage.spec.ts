@@ -559,6 +559,14 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'user update owner는 display/academic identity command에 transaction owner contract를 제공한다.',
   }),
   entry({
+    path: 'src/user/profiles/current-user/current-user-profile-basics.service.ts',
+    owner: 'user/profiles/current-user',
+    coverageClass: 'transaction-atomicity',
+    coverageRefs: ['test/integration/user/profiles/profile-basics-correction.integration.spec.ts'],
+    rationale:
+      '캠퍼스·성별 정정은 기회, 값, 단과대, 등록 전 참여의 성별, 변경 기록을 한 transaction에서 함께 바꾼다.',
+  }),
+  entry({
     path: 'src/user/account-lifecycle/retention/auth-security-record-archive.handler.ts',
     owner: 'user/account-lifecycle/retention',
     coverageClass: 'retention-archive',

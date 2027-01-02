@@ -134,7 +134,7 @@
   `@/screens/auth/{login,find-email,signup,password-reset,reconsent}`, `@/screens/account`와 화면마다 하나인
   `@/screens/account/{password,devices,delete}`)와 `@/screens/ui/**`만 import하고 한 흐름·화면은 다른 흐름·화면의 entry를 import하지 않음,
   `apps/web/src/app/settings-routes.test.ts`: `/settings`·`/settings/recovery-email`·`/settings/about`·`/me`·`/me/nickname`·
-  `/me/profile`·`/me/profile/{college,birth-year}`는 `src/settings` controller로 로그인을 확인하고 그 route 파일과 controller는
+  `/me/profile`·`/me/profile/{campus,gender,college,birth-year}`는 `src/settings` controller로 로그인을 확인하고 그 route 파일과 controller는
   공개 entry(`@/screens/settings`)와 `@/screens/ui/**`만 import함(계정·인증 화면의 공개 entry는 이동 경로와 거절 판단),
   `apps/web/src/app/support-routes.test.ts`: `/support`·`/support/faq`·`/support/faq/[id]`·`/support/inquiries`·`/support/inquiries/new`·
   `/support/inquiries/[id]`는 `src/support` controller를 그리고 그 route 파일과 controller는 공개 entry(`@/screens/support`)와
@@ -150,8 +150,8 @@
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
   `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
 - 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, 그 판 목록 둘(`/privacy/versions`, `/terms/versions`), `/login`, `/find-email`, `/signup`, `/password-reset`,
-  `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 여덟(`/settings`, `/settings/recovery-email`, `/settings/about`,
-  `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
+  `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 열(`/settings`, `/settings/recovery-email`, `/settings/about`,
+  `/me`, `/me/nickname`, `/me/profile`, `/me/profile/campus`, `/me/profile/gender`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
   `/support/faq`, `/support/faq/[id]`, `/support/inquiries`, `/support/inquiries/new`, `/support/inquiries/[id]`), 알림함(`/notifications`), 공지
   둘(`/notices`, `/notices/[noticeId]`), 신고·제재 기록과 차단 관리 넷(`/account/records`, `/account/records/reports/[id]`,
   `/account/records/measures/[id]`, `/account/blocks`), 정지된 회원의 화면 둘(`/restricted`, `/restricted/withdrawal`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 마흔이다.

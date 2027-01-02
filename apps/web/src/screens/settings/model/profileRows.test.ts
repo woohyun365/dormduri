@@ -64,6 +64,21 @@ describe('the rows of the profile', () => {
     expect(noCycle.college?.lock?.ask).toBeUndefined();
   });
 
+  it('opens the campus and the gender only with a chance, which the season holds', () => {
+    const open = rowsOf({ ...account, campusBlock: null, genderBlock: 'OPERATOR_GRANT_REQUIRED' });
+    expect(open.campus).toMatchObject({ href: '/me/profile/campus' });
+    expect(open.campus?.lock).toBeUndefined();
+    expect(open.gender?.href).toBeUndefined();
+    expect(open.gender?.lock).toEqual({
+      reason: '고객센터에 문의하면 바꿀 수 있어요.',
+      ask: true,
+    });
+
+    const held = rowsOf({ ...account, genderBlock: 'CURRENT_SEASON_REGISTRATION_LOCK' });
+    expect(held.gender?.lock).toEqual({ reason: '시즌 등록 중에는 바꿀 수 없어요.' });
+    expect(rowsOf({ ...account, genderBlock: null }).gender?.href).toBe('/me/profile/gender');
+  });
+
   it('opens the pages of what may change while the member is read and after that failed', () => {
     for (const values of ['reading', null] as const) {
       const rows = rowsOf(values);

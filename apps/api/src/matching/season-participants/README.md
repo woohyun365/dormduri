@@ -9,7 +9,7 @@
 - `SeasonParticipantsModule`: current season profile/participation route와 public provider wiring을 제공한다.
 - `SeasonParticipantsService`: controller-facing facade와 lifecycle sweep facade다. 직접 Prisma/Dormitories/Chat concrete dependency를 조립하지 않는다.
 - `CurrentSeasonParticipationViewQuery`: current-user response의 season participation segment를 만든다.
-- `SeasonIdentityEditLock`: 등록을 마친 참가자의 닉네임·학업 정보 잠금 판정이다. profiles가 정한 `user/profiles/ports/identity-edit-lock.port.ts`에
+- `SeasonIdentityEditLock`: 등록을 마친 참가자의 닉네임·학업 정보·캠퍼스·성별 잠금 판정이다. profiles가 정한 `user/profiles/ports/identity-edit-lock.port.ts`에
   구현으로 등록하므로 profiles의 닉네임·학업 정보 수정 code는 이 module을 import하지 않는다. 받은 transaction client로 참가자를 읽는다.
 - `AccountDeletionSeasonQuery`: 탈퇴가 묻는 지금 시즌과 그 시즌의 참여다. account-lifecycle의 port에 구현으로 등록하므로 탈퇴 code는 이 module과
   seasons를 import하지 않는다.
@@ -29,7 +29,7 @@
 - `registration/`: finalize registration command, readiness evaluator, profile history mapper, registration policy.
 - `deregistration/`: deregister command and deregistration fail-closed policy. 이용이 제한된 회원의 탈퇴 앞에서 운영자 대신 철회하는 진입점(`deregisterRestrictedMember`)도 여기 있다. 회원용 철회와 조건·쓰기를 함께 쓰고, 같은 transaction에서 계정이 아직 제한됐는지 다시 확인하며, lifecycle event의 행위자를 운영자로 남긴다.
 - `ports/`: 위 context가 쓰는 port와 token.
-- `participants/`: participant record select/mapper/container command/source policy와 `BlockParticipationQuery`(차단 port의 구현).
+- `participants/`: participant record select/mapper/container command/source policy와 `BlockParticipationQuery`(차단 port의 구현), `unregistered-participation.writer.ts`(회원이 성별을 고치면 끝나지 않은 시즌의 등록한 적 없는 참여에서 성별 사본을 맞추고 기숙사 선택을 비우는 profiles port의 구현, `docs/policies/profile-model.md` PM-R172).
 - `public-targets/`: public target read snapshot query.
 - `public-target-policy/`: public exposure/relation/action/result pure policy. DB query를 넣지 않는다.
 - `capabilities/`: current-user capability input/mapper/policy.
@@ -72,7 +72,7 @@
 - Use-case composition and provider factory wiring: `application/season-participant-write-owner.ts` and `composition/`.
 - Verified season action user and season context assertion/query: `application/season-action-user.query.ts`, `application/season-context.query.ts`.
 - Current-user season segment: `application/current-season-participation-view.query.ts`.
-- 닉네임·학업 정보 시즌 잠금: `policies/identity-lock.policy.ts`, `identity-lock/`.
+- 닉네임·학업 정보·캠퍼스·성별 시즌 잠금: `policies/identity-lock.policy.ts`, `identity-lock/`.
 - Current-season participant guard/context: `context/`.
 - Profile draft behavior: `profile-draft/`.
 - Dormitory selection behavior: `dormitory-selection/` plus `matching/dormitories/selection-catalog/` port implementation.

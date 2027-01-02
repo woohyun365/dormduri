@@ -42,6 +42,7 @@ import { AccountDeletionController } from '#user/account-lifecycle/account-delet
 import { WithdrawalRequestController } from '#user/account-lifecycle/withdrawal-request/withdrawal-request.controller.js';
 import { RegistrationController } from '#user/account-lifecycle/registration/registration.controller.js';
 import { CurrentUserController } from '#user/profiles/current-user/current-user.controller.js';
+import { CurrentUserProfileBasicsController } from '#user/profiles/current-user/current-user-profile-basics.controller.js';
 import { CurrentUserNicknameCheckController } from '#user/profiles/current-user/current-user-nickname-check.controller.js';
 
 export type AccessMode = 'public' | 'optional' | 'protected';
@@ -271,6 +272,22 @@ export const expectedRoutes: ExpectedRoute[] = [
     handler: 'checkCurrentUserNickname',
     method: RequestMethod.POST,
     path: 'api/users/me/nickname/check',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
+  },
+  {
+    controller: CurrentUserProfileBasicsController,
+    handler: 'readProfileBasicsEditState',
+    method: RequestMethod.GET,
+    path: 'api/users/me/profile-basics',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
+  },
+  {
+    controller: CurrentUserProfileBasicsController,
+    handler: 'correctProfileBasics',
+    method: RequestMethod.PATCH,
+    path: 'api/users/me/profile-basics',
     access: 'protected',
     capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
   },

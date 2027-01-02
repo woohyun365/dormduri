@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // The settings and member routes on the new screen layer (fe.comp.route-entry-import-guard): `/settings`,
-// `/settings/recovery-email`, `/settings/about`, `/me`, `/me/profile`, `/me/nickname` and the two corrections. The
+// `/settings/recovery-email`, `/settings/about`, `/me`, `/me/profile`, `/me/nickname` and the four corrections. The
 // route files and their controllers (src/settings) reach the screens only through a public entry or @/screens/ui. The
 // screens lint blocks deep imports only inside src/screens, so this test reads the files outside it.
 const webSrc = path.join(process.cwd(), 'src');
@@ -37,6 +37,8 @@ const pages: Readonly<Record<string, string>> = {
   'app/me/page.tsx': '@/settings/MePageClient',
   'app/me/profile/page.tsx': '@/settings/ProfilePageClient',
   'app/me/nickname/page.tsx': '@/settings/NicknamePageClient',
+  'app/me/profile/campus/page.tsx': '@/settings/BasicsCorrectionPageClient',
+  'app/me/profile/gender/page.tsx': '@/settings/BasicsCorrectionPageClient',
   'app/me/profile/college/page.tsx': '@/settings/CorrectionPageClient',
   'app/me/profile/birth-year/page.tsx': '@/settings/CorrectionPageClient',
 };

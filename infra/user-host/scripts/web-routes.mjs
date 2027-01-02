@@ -40,7 +40,9 @@ export const OPENED_PAGES = Object.freeze([
   '/me/nickname',
   '/me/profile',
   '/me/profile/birth-year',
+  '/me/profile/campus',
   '/me/profile/college',
+  '/me/profile/gender',
   '/notices',
   '/notifications',
   '/password-reset',
@@ -92,6 +94,7 @@ export const OPENED_BFF_PATHS = Object.freeze([
   '/api/reports',
   '/api/users/me',
   '/api/users/me/nickname/check',
+  '/api/users/me/profile-basics',
 ]);
 const ROUTE_FILE = /^(?:page|route)\.(?:tsx?|jsx?|mdx?)$/u;
 // app 루트의 metadata 파일 → 내보내는 경로. Next.js file convention(robots·sitemap·icon) 가운데 지금 쓰는 것만 둔다.

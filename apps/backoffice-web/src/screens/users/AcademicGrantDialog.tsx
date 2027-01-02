@@ -11,7 +11,7 @@ import type { ResultMessage } from '@/ui/result-message';
 import { ACADEMIC_GRANT_KIND_LABELS, ACADEMIC_GRANT_REASON_LABELS } from './member-labels';
 
 /**
- * Opening one academic change of a member (profile-model.md PM-R51, PM-R52), confirmed with a fixed reason. The member
+ * Opening one change of a member's own values (profile-model.md PM-R51, PM-R52, PM-R171), confirmed with a fixed reason. The member
  * makes the change; the operator neither sees nor sets the value.
  */
 export function AcademicGrantDialog({
@@ -34,7 +34,7 @@ export function AcademicGrantDialog({
     <Overlay
       id="academic-grant"
       variant="confirm"
-      title="학업 변경 기회 열기"
+      title="정보 변경 기회 열기"
       description="회원이 한 번 고칠 수 있게 합니다. 연 뒤에는 거둘 수 없습니다."
       onClose={onClose}
       busy={pending}
@@ -46,7 +46,7 @@ export function AcademicGrantDialog({
     >
       <form
         id="academic-grant-form"
-        aria-label="학업 변경 기회 열기"
+        aria-label="정보 변경 기회 열기"
         className="flex flex-col gap-4"
         onSubmit={submit}
       >

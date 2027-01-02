@@ -56,6 +56,7 @@ const bodies: Record<string, unknown> = {
   'notices/dismissals/route.ts': { noticeId: 'notice-1' },
   'realtime/connection-failures/route.ts': { reason: 'CONNECT_TIMEOUT' },
   'users/me/nickname/check/route.ts': { nickname: '새이름' },
+  'users/me/profile-basics/route.ts': { gender: 'F' },
   'users/me/onboarding/route.ts': { noticeKey: SERVICE_INTRO_NOTICE_KEY },
   'users/me/withdrawal-request/route.ts': { password: 'entered-again-1' },
 };

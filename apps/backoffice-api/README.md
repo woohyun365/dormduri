@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 의견의 건수와 글, 제품 분석 보고서와 홍보 링크, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 의견의 건수와 글, 제품 분석 보고서와 홍보 링크, 회원 찾기·상세와 접속 끝내기·정보 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
 열기·보존 걸기와 풀기, 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
@@ -59,7 +59,7 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
 | `src/compliance/legal`                              | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
 | `src/engagement/notices`                            | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
 | `src/engagement/support`                            | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
-| `src/user/users`                                    | 회원 찾기·상세, 코드 메일 조회, 접속 모두 끝내기, 학업 변경 기회 열기, 인증 사건 목록·집계(§11)                                                                                   |
+| `src/user/users`                                    | 회원 찾기·상세, 코드 메일 조회, 접속 모두 끝내기, 정보 변경 기회 열기, 인증 사건 목록·집계(§11)                                                                                   |
 | `src/compliance/retention`                          | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람·보존 요청과 결정, 한 번 열기, 보존 반영과 목록, 거부·실패의 열람 기록 짝(§12)                                                          |
 | `src/engagement/faq`                                | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
 | `src/engagement/member-feedback`                    | 회원 의견의 끝난 기간별 건수와 적은 수 합치기, 직접 쓴 글 읽기와 지우기(§18)                                                                                                      |
@@ -86,7 +86,7 @@ platform ← operator ← compliance ← moderation ← user ← engagement ← 
   회수와 비밀번호 변경·재설정은 바로 끝낸다. 요청마다 마지막 활동 시각을 옮기되, 화면이 스스로 보내는 요청의 route
   (`@RequirePermission(…, { background: true })`)는 옮기지 않는다. 만료 판정과 권한은 다른 route와 같다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 금칙어의 추가·수정, 회원의 학업 변경 기회 열기, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 금칙어의 추가·수정, 회원의 정보 변경 기회 열기, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
   code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정과 신고 없는 조치 가운데 이용 정지·영구정지, 제재의 취소·변경(이의의 결정으로 하는 것도 같음), 이용이 제한된 회원의 탈퇴 실행은 재인증을 요구한다(`OA-R4`).
   신고 결정, 신고 없는 조치, 이의 결정은 본문에 따라 갈리므로 route 선언이 아니라 `ReportsService`·`SanctionsService`·`AppealsService`가 확인한다. passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
@@ -323,9 +323,9 @@ pnpm backoffice-api:test:integration:prepared
 
 ## 11. 회원 조회와 운영 조치
 
-운영자가 회원을 여는 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md) `OA-R12`이고, 회원을 읽고 session을 끝내고 학업 변경 기회를 여는 함수는
+운영자가 회원을 여는 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md) `OA-R12`이고, 회원을 읽고 session을 끝내고 정보 변경 기회를 여는 함수는
 [`@repo/account-data-access`](../../packages/account/data-access/README.md)가 소유한다. 이 API(`src/user/users`)는 권한·감사·응답 형식을
-맡는다. 읽는 route는 모두 `admin:user:read`, 접속 끝내기는 `admin:user:session-end`, 학업 변경 기회 열기는 `admin:user:academic-grant`와 직전 5분 passkey 재인증(`OA-R4`)이다. 찾기와 상세는 같은 응답을 준다.
+맡는다. 읽는 route는 모두 `admin:user:read`, 접속 끝내기는 `admin:user:session-end`, 정보 변경 기회 열기는 `admin:user:academic-grant`와 직전 5분 passkey 재인증(`OA-R4`)이다. 찾기와 상세는 같은 응답을 준다.
 
 - 찾기(`POST /users/lookup`): 학교 메일 전체나 닉네임 전체 가운데 하나와 업무 목적을 본문으로 받는다. 찾는 값이 URL과 접속 log에 남지
   않게 하려고 GET을 쓰지 않는다. 찾은 회원이 없으면 대상 id 없는 열람 행(metadata는 목적·`lookup`·`matches: 0`)을 commit한 뒤
@@ -336,15 +336,15 @@ pnpm backoffice-api:test:integration:prepared
   대상 id 없이 열람 행 하나(metadata는 목적·`lookup: 'CODE_MAIL'`·`matches`는 요청 수)를 남기고, 이 행도 1시간 30건에 들어간다.
   주소는 사용자 API와 같은 HMAC 값으로 찾는다. 비밀이 다르면 오류 없이 요청이 없는 것처럼 보이므로, 배포가
   `dist/cli/lookup-key-check.js`로 저장된 값 하나와 견준다([단계 배포](../../infra/release/runbooks/backoffice-stage-deploy.md#조회-비밀-확인)).
-- 응답: 메일 hash는 앞 8자만 준다. 요청 IP·browser hash와 단과대·출생 연도 값은 DB 권한부터 없다. 탈퇴한 회원은 id·종류·상태·시각만
+- 응답: 메일 hash는 앞 8자만 준다. 요청 IP·browser hash와 단과대·출생 연도·성별 값은 DB 권한부터 없다. 탈퇴한 회원은 id·종류·상태·시각만
   준다. `codeMail`은 그 회원의 학교 메일로 읽은 위와 같은 값이고 탈퇴한 회원은 `null`이다. 복구 메일 확인과 이메일 찾기 코드는 회원이
   적은 다른 주소로 기록되므로 여기에 없고, 그 주소로 조회해야 나온다.
 - 접속 모두 끝내기(`POST /users/:userId/sessions/end`): 사유 code를 받아 그 회원의 끝나지 않은 session을 모두 끝내고 끝낸 수를 준다. 규칙은
   [인증 정책](../../docs/policies/authentication.md) `AU-R155`다. 감사 행(`USER_SESSIONS_END`, metadata는 사유), session 종료, 보안 사건, 계정 변경
   기록, 열린 실시간 연결을 끊는 신호가 한 Read Committed transaction이다. 끝낼 session이 없어도 0으로 성공하고 기록을 남긴다. 없는 회원은
   `not_found`, 탈퇴한 회원은 `conflict`이고 아무것도 남기지 않는다. 정지된 회원의 session도 끝낸다. 상태는 바꾸지 않으므로 회원은 다시 로그인할 수 있다.
-- 학업 변경 기회 열기(`POST /users/:userId/academic-grants`): 종류(`COLLEGE`·`BIRTH_YEAR`)와 사유 code를 받아 회원이 단과대나 출생 연도를 한 번 고칠
-  기회를 열고 종류만 돌려준다. 규칙은 [프로필 정책](../../docs/policies/profile-model.md) `PM-R51`·`PM-R52`다. 감사 행(`USER_ACADEMIC_GRANT`, metadata는
+- 정보 변경 기회 열기(`POST /users/:userId/academic-grants`): 종류(`COLLEGE`·`BIRTH_YEAR`·`CAMPUS`·`GENDER`)와 사유 code를 받아 회원이 그 값을 한 번 고칠
+  기회를 열고 종류만 돌려준다. 규칙은 [프로필 정책](../../docs/policies/profile-model.md) `PM-R51`·`PM-R52`·`PM-R171`이다. 감사 행(`USER_ACADEMIC_GRANT`, metadata는
   종류와 사유), 남은 기회, 계정 변경 기록이 한 Serializable transaction이다. 없는 회원은 `not_found`, 탈퇴했거나 기회가 이미 있거나 기회 없이도 고칠 수
   있는 회원은 `conflict`이고 아무것도 남기지 않는다. 연 기회를 거두는 기능과 기한은 없고, 회원에게 알림을 보내지 않는다.
 - 인증 사건 집계(`GET /users/auth-events/daily`)와 목록(`GET /users/auth-events`): 한국 날짜로 90일까지의 기간을 받는다. 집계는 로그인
