@@ -1,4 +1,5 @@
 import type { Prisma } from '@repo/database/client';
+import { findMemberWithIdentities } from '#user/members/context/member-context.reader.js';
 import type {
   SeasonParticipantUseCaseDeps,
   DbClient,
@@ -88,11 +89,8 @@ export function createSeasonParticipantContainerOwner(deps: SeasonParticipantUse
     tx?: Prisma.TransactionClient,
   ): Promise<CurrentSeasonParticipantRecord | null> {
     const follow = async (client: Prisma.TransactionClient) => {
-      const basics = await client.userProfileBasics.findUnique({
-        where: { userId },
-        select: { gender: true },
-      });
-      if (basics) await followGenderTx(client, { userId, gender: basics.gender, now });
+      const member = await findMemberWithIdentities(client, userId);
+      if (member) await followGenderTx(client, { userId, gender: member.gender, now });
       return findCurrentSeasonParticipant(userId, seasonId, client);
     };
     return tx ? follow(tx) : deps.prisma.runSerializableTransaction(follow);
