@@ -94,8 +94,8 @@ catalog:
   '@eslint/js': 10.0.1
   '@playwright/test': 1.66.1
   '@sentry/cli': 4.9.0
-  '@sentry/nestjs': 11.29.0
-  '@sentry/nextjs': 11.29.0
+  '@sentry/nestjs': 11.30.0
+  '@sentry/nextjs': 11.30.0
   '@tailwindcss/postcss': 4.3.5
   '@storybook/addon-docs': 11.1.2
   '@storybook/nextjs-vite': 11.1.2
