@@ -617,8 +617,6 @@
 
 /* Their bar: on the page's own ground, which shows through a little, and staying at the top as the service's bar does. */
 @utility shell-bar {
-  --glass: var(--color-layer-floating);
-
   --spacing: min(0.25rem, max(4px, 1.25vw));
   --spacing-target-primary: min(2.75rem, max(44px, 13.75vw));
   background-color: color-mix(in oklab, var(--color-layer-shell) 88%, transparent);
@@ -640,6 +638,9 @@
 @utility tab-dock {
   display: flex;
   justify-content: center;
+  --face-inset: --spacing(0.75);
+  --face-width: min(100% + 2px, --spacing(17.5));
+  --face-corner: max(12px, 46px - 1.0625rem);
   --dock-foot: max(--spacing(3), env(safe-area-inset-bottom));
   padding-inline: max(--spacing(4), env(safe-area-inset-left), env(safe-area-inset-right));
   padding-bottom: var(--dock-foot);
@@ -678,57 +679,71 @@
     }
   }
 
-  /* The tab of the page stands on a face of its own, so that its name in the brand's color is read over anything that
-     passes under the glass. So does the tab the keyboard is on, whose ring is drawn on that face. The face is one size
-     however wide the tab is (Owner 2027-01-03), and only a tab narrower than it makes it smaller. Its ends are half
-     circles at the usual text, and less round as the text grows, so that the whole name stands on it. */
-  & a:is([aria-current='page'], :focus-visible) {
-    isolation: isolate;
+  @media print {
+    display: none;
+  }
+}
 
-    &::before {
-      content: '';
-      position: absolute;
-      inset-block: --spacing(0.75);
-      left: 50%;
-      z-index: -1;
-      width: min(100% + 2px, --spacing(17.5));
-      translate: -50% 0;
-      border-radius: max(12px, 46px - 1.0625rem);
-      background-color: light-dark(
-        color-mix(in oklab, var(--color-layer-glass-chosen) 86%, transparent),
-        color-mix(in oklab, var(--color-layer-glass-chosen) 92%, transparent)
-      );
-      box-shadow:
-        inset 0 1px 0
-          light-dark(transparent, color-mix(in oklab, var(--color-fg-on-media) 18%, transparent)),
-        0 1px 4px
-          light-dark(
-            color-mix(in oklab, var(--color-media-scrim) 10%, transparent),
-            color-mix(in oklab, var(--color-media-scrim) 40%, transparent)
-          );
+/* A tab on the glass. That of the page stands on a face of its own, so that its name in the brand's color is read over
+   anything that passes under the glass. So do the tab the keyboard is on, whose ring is drawn on that face, and the tab
+   under a mouse. */
+@utility floating-tab {
+  &:is([aria-current='page'], :focus-visible) {
+    @apply floating-tab-face;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      @apply floating-tab-face;
     }
   }
 
-  & a:focus-visible {
+  &:focus-visible {
     outline-style: none;
 
     &::before {
       @apply focus-ring-inset;
     }
   }
+}
 
-  @media print {
-    display: none;
+/* The face is as wide as the tab, and in the dock of one size however wide the tab is (Owner 2027-01-03), where only a tab
+   narrower than it makes it smaller. Its ends are half circles at the usual text, and in the dock less round as the text
+   grows, so that the whole name stands on it. */
+@utility floating-tab-face {
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--face-inset, --spacing(1.25));
+    left: 50%;
+    z-index: -1;
+    width: var(--face-width, 100%);
+    translate: -50% 0;
+    border-radius: var(--face-corner, 9999px);
+    background-color: light-dark(
+      color-mix(in oklab, var(--color-layer-glass-chosen) 86%, transparent),
+      color-mix(in oklab, var(--color-layer-glass-chosen) 92%, transparent)
+    );
+    box-shadow:
+      inset 0 1px 0
+        light-dark(transparent, color-mix(in oklab, var(--color-fg-on-media) 18%, transparent)),
+      0 1px 4px
+        light-dark(
+          color-mix(in oklab, var(--color-media-scrim) 10%, transparent),
+          color-mix(in oklab, var(--color-media-scrim) 40%, transparent)
+        );
   }
 }
 
 /* The surface the tabs float on, as of glass (Owner 2027-01-02, 2027-01-03): the color and the shape of what is under it
    show through a little out of focus, a faint blue in it tells it from a white box, and its edge catches the light. In the
-   bar, whose ground is not white, it is white (--glass), so that the names in it are read. */
+   dark palette its shadow is deeper, for it to be seen on a dark ground. */
 @utility floating-surface {
   background-color: light-dark(
-    color-mix(in oklab, var(--glass, var(--color-layer-glass)) 58%, transparent),
-    color-mix(in oklab, var(--glass, var(--color-layer-glass)) 72%, transparent)
+    color-mix(in oklab, var(--color-layer-glass) 58%, transparent),
+    color-mix(in oklab, var(--color-layer-glass) 72%, transparent)
   );
   backdrop-filter: blur(4px) saturate(200%);
   box-shadow:
@@ -746,11 +761,16 @@
       light-dark(color-mix(in oklab, var(--color-brand-solid) 12%, transparent), transparent),
     0 0 0 0.5px
       light-dark(color-mix(in oklab, var(--color-brand-solid) 15%, transparent), transparent),
-    0 1px 3px color-mix(in oklab, var(--color-media-scrim) 8%, transparent),
-    0 14px 30px -14px color-mix(in oklab, var(--color-media-scrim) 34%, transparent);
+    0 1px 3px light-dark(color-mix(in oklab, var(--color-media-scrim) 8%, transparent), transparent),
+    0 14px 30px -14px
+      light-dark(color-mix(in oklab, var(--color-media-scrim) 34%, transparent), transparent),
+    0 2px 6px
+      light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 35%, transparent)),
+    0 16px 32px -8px
+      light-dark(transparent, color-mix(in oklab, var(--color-media-scrim) 65%, transparent));
 
   @media (prefers-reduced-transparency: reduce) {
-    background-color: var(--glass, var(--color-layer-glass));
+    background-color: var(--color-layer-glass);
   }
 }
 

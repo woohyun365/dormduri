@@ -48,9 +48,9 @@ export function ShellTabs({
               <Link
                 href={paths[tab]}
                 aria-current={here ? 'page' : undefined}
-                className={`relative flex items-center justify-center rounded-full focus-visible:focus-ring-inset ${
+                className={`relative flex items-center justify-center floating-tab ${
                   dock ? 'min-w-0 flex-1 flex-col gap-px tab-name' : 'gap-2 px-4.5 text-body'
-                } ${here ? 'font-bold text-fg-brand' : `font-semibold hover:text-fg-neutral ${dock ? 'text-fg-neutral' : 'text-fg-quiet'}`}`}
+                } ${here ? 'font-bold text-fg-brand' : 'font-semibold text-fg-neutral'}`}
               >
                 <TabIcon tab={tab} here={here} bear={bear} />
                 <span>{shellCopy.tabs[tab]}</span>

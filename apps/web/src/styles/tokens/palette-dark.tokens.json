@@ -77,6 +77,14 @@
               "hex": "#191d36"
             }
           },
+          "880": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [0.0824, 0.098, 0.1882],
+              "alpha": 1,
+              "hex": "#151930"
+            }
+          },
           "900": {
             "$value": {
               "colorSpace": "srgb",
@@ -303,7 +311,7 @@
       "$value": "{primitive.color.dark.night.950}"
     },
     "layer-shell": {
-      "$value": "{primitive.color.dark.night.950}"
+      "$value": "{primitive.color.dark.night.880}"
     },
     "layer-glass": {
       "$value": "{primitive.color.dark.ultramarine.850}"

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // The frame of the tabs (screens/ui/shell): where the tabs stand at each width, that their names are whole on the
 // smallest phone and with large text, and that nothing the keyboard goes to stands under the bar or the dock.
@@ -143,6 +143,30 @@ test('the tab the keyboard is on has its ring on the face it stands on, one size
       NAMES.map(() => ({ link: 'none', ring: 'solid', inside: true, width: face, height: 58 })),
     );
   }
+});
+
+test('the chosen tab in the bar stands on a face that holds its icon, its name and its number', async ({
+  page,
+}) => {
+  await open(page, `${SHELL}--waiting`, 1280, 800);
+  const all = tabs(page).getByRole('link');
+  const faceOf = (link: Locator) =>
+    link.evaluate((tab) => {
+      const face = getComputedStyle(tab, '::before');
+      return {
+        drawn: face.content !== 'none',
+        width: parseFloat(face.width),
+        tab: tab.clientWidth,
+      };
+    });
+  for (const tab of await all.all()) {
+    const chosen = (await tab.getAttribute('aria-current')) === 'page';
+    const face = await faceOf(tab);
+    expect(face.drawn).toBe(chosen);
+    if (chosen) expect(face.width).toBeCloseTo(face.tab, 0);
+  }
+  await all.nth(1).hover();
+  expect((await faceOf(all.nth(1))).drawn).toBe(true);
 });
 
 test('the whole name of the chosen tab stands on its face, with large text too', async ({
