@@ -12,6 +12,8 @@ import {
   type NestModule,
 } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
+import { IoAdapter } from '@nestjs/platform-socket.io';
+import { SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@repo/database/client';
 import type { AddressInfo } from 'node:net';
@@ -58,6 +60,15 @@ class ProbeController {
   }
 }
 
+/** Nest applies no global filter to a gateway, so this error ends in its own filter. */
+@WebSocketGateway({ transports: ['websocket'] })
+class ProbeGateway {
+  @SubscribeMessage('probe:fail')
+  fail(client: unknown, { memo }: { memo: string }) {
+    throw new TypeError(`member@example.com ${memo}`);
+  }
+}
+
 @Controller('health')
 class HealthController {
   @Get('ready')
@@ -72,6 +83,7 @@ const writesRequestLogs = process.env.PROBE_REQUEST_LOGS === '1';
 @Module({
   controllers: [ProbeController, HealthController],
   providers: [
+    ProbeGateway,
     ...(writesRequestLogs
       ? [
           { provide: observabilityConfig.KEY, useFactory: observabilityConfig },
@@ -103,6 +115,7 @@ const COMMANDS: Record<string, () => void> = {
 };
 
 const app = await NestFactory.create(ProbeModule, createHttpAdapter(false), { logger: false });
+app.useWebSocketAdapter(new IoAdapter(app));
 await app.listen(0, '127.0.0.1');
 process.on('message', (command: string) => COMMANDS[command]?.());
 process.send?.({ port: (app.getHttpServer().address() as AddressInfo).port });
