@@ -249,7 +249,7 @@ overrides:
   '@prisma/config>effect': 3.22.6
   prisma>mysql2: 3.27.0
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 15.0.20
-  '@sentry/bundler-plugins>glob': 15.0.17
+  '@sentry/bundler-plugins>glob': 15.0.20
   '@swc/cli>minimatch': 11.0.28
   '@nestjs/cli>minimatch': 11.0.31
   nx>minimatch: 11.0.28
@@ -5924,10 +5924,6 @@ packages:
   glob-to-regexp@0.4.1:
     resolution: {integrity: sha512-lkX1HJXwyMcprw/5YUZc2s7DrpAiHB21/V+E1rHUrVNokkvB6bqMzT0VfV6/86ZNabt1k14YOIaT7nDvOX3Iiw==}
 
-  glob@15.0.17:
-    resolution: {integrity: sha512-ZClFXPgIQl/n2mIs2fLmWdbzqW73zXTxz3woo0+UkRHC+eN3HqP/y52rWgDtjjXdTJr/lG8gbExvZBAQKWvLHw==}
-    engines: {node: 20 || >=22}
-
   glob@15.0.20:
     resolution: {integrity: sha512-zbhDoU5polLwHCs+HMtGxj9JmcOtIu/hZu1nJ2l5HPpG/63m5/RN+hxbbrkQ482YYTgcOLiU0XL8tTuHACVrzQ==}
     engines: {node: 20 || >=22}
@@ -10434,7 +10430,7 @@ snapshots:
   '@sentry/bundler-plugins@11.29.0':
     dependencies:
       '@sentry/core': 11.29.0
-      glob: 15.0.17
+      glob: 15.0.20
       magic-string: 1.4.5
       oxc-parser: 0.152.0
       sentry: 0.50.0
@@ -13294,16 +13290,10 @@ snapshots:
   glob-to-regexp@0.4.1:
     optional: true
 
-  glob@15.0.17:
-    dependencies:
-      minimatch: 11.0.28
-      path-scurry: 4.1.8
-
   glob@15.0.20:
     dependencies:
       minimatch: 11.0.31
       path-scurry: 4.1.8
-    optional: true
 
   globals@16.4.0: {}
 
