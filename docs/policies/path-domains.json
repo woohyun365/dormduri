@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2027-01-01",
-    "basis": "#1639"
+    "date": "2027-01-03",
+    "basis": "#1726"
   },
   "productRoots": [
     "apps/**",
@@ -308,6 +308,7 @@
     {
       "globs": [
         "apps/web/src/main/tabs/profile/**",
+        "apps/web/src/screens/term-profile/**",
         "apps/web/src/main/routes/ProfileRoute.tsx",
         "apps/web/src/app/main/profile/**"
       ],

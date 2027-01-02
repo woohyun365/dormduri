@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, type Ref } from 'react';
 import type { Choice } from '@/screens/ui/form/ChoiceGroup';
 import { FieldError } from '@/screens/ui/form/FieldError';
-import { isHandPress } from './handPress';
+import { isHandPress } from '@/screens/ui/form/handPress';
 
 /** How long a pressed choice shows as picked before the next question comes. */
 const PICK_SHOWN_MS = 220;
