@@ -247,13 +247,13 @@ route template은 [platform/observability README](../../../apps/api/src/platform
   - instance: 사용자 API를 늘 둘 이상 두기 전에 부하 시험을 다시 하고, process 메모리의 제한을 공유 저장소(DB나 Redis)로 옮긴다
   - DB 병목: RDS `CPUUtilization` 평균 70% 이상이 5분 넘게 이어질 때, `CPUCreditBalance`가 하루 안에 바닥날 속도로 줄 때, `DatabaseConnections`가
     DB 연결 한도의 80% 이상이나 쓰는 중인 pool 연결(`api_prisma_pool_connections`의 `total`에서 `idle`을 뺀 값)이 요청용 pool 한도의 80% 이상에 5분 넘게
-    머물 때. `total`은 한가한 때에도 한도에 머물러 보지 않는다. 이 값에는 보존 작업의 pool도 들어 있다. `WriteIOPS`는 문턱을 정하지
-    않았고 이번 시험에서 판정하지 않았다
+    머물 때. `total`은 한가한 때에도 한도에 머물러 보지 않는다. 이 값에는 보존 작업의 pool도 들어 있다. 회원 host의 CPU가
+    꽉 차도 쓰는 중인 연결이 늘 수 있어 host CPU를 먼저 본다. `WriteIOPS`는 문턱을 정하지 않았고 이번 시험에서 판정하지 않았다
   - 인증 응답: `api_http_request_duration_seconds`의 로그인·재설정·session 갱신 p95가 계속 높을 때. 작업마다의 운영 문턱은 정하지 않았다.
     모든 경로를 합친 p95가 5분 넘게 1초를 넘으면 경보(`ApiP95LatencyHigh`)가 울리니 그때 이 경로들을 본다. 먼저 회원 host의 CPU와 hash 시간
     (`api_auth_login_password_verify_duration_seconds`)을 본다. 둘로 설명되지 않으면 DB 몫을 본다. `api_prisma_pool_connections{state="waiting"}`만으로는
-    DB 탓과 CPU 탓을 가르지 못하므로, 같은 때 DB에서 실행 중인 session 수(RDS `DBLoad`)를 함께 본다. 기다림이 쌓이는데 `DBLoad`가 DB의 vCPU 수보다
-    낮으면 DB가 일하느라 밀린 것이 아니다. 1분 값이라 짧게 몰린 것은 보지 못한다
+    DB 탓과 CPU 탓을 가르지 못한다. DB에서 실행 중인 session 수(RDS `DBLoad`)를 함께 보되 이것으로도 확정하지 않는다. 이번 시험의 1분 최댓값은 DB가 멈춘
+    단계와 회원 host의 CPU가 꽉 찬 단계에서 겹쳤다. 가르는 일은 부하 시험이 맡는다
   - 상태 충돌: `api_prisma_transaction_retries_total`과 `api_auth_session_renewals_total`의 `stale`·`reused`를 더한 수가 인증 쓰기 요청
     (`api_http_requests_total`)의 0.1% 이상일 때
   - 부하 시험을 다시 할 때: 회원 host의 CPU를 줄인 뒤(#1705), 매칭이나 채팅을 열기 전, 사용자 API를 늘 둘 이상 두기 전, 실시간 연결
