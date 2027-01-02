@@ -1,0 +1,207 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  dormitories,
+  fullAnswers,
+  lastTermAnswers,
+  noAnswers,
+  term,
+} from '../__stories__/fixtures';
+import {
+  dormitoryRoom,
+  gradeNames,
+  lifestyleAnswers,
+  questionTitle,
+  registrationCopy as copy,
+  resumeCopy,
+  reviewCopy,
+  topicNames,
+} from '../model/copy';
+import type { QuestionId } from '../model/questions';
+import { startRegistration, type RegistrationDraft } from '../model/registration';
+import { TermProfileRegistration } from './TermProfileRegistration';
+
+const PAST_PICK_MS = 1000;
+const titleOf = (id: QuestionId) => questionTitle(id, term).join(' ');
+const title = () => screen.getByRole('heading', { level: 1 });
+const answer = (name: string) => screen.getByRole('radio', { name });
+const button = (name: string) => screen.getByRole('button', { name });
+/** A press of a mouse or a finger, as jsdom gives it: a click that counts one. */
+const press = (element: HTMLElement) => {
+  fireEvent.click(element, { detail: 1 });
+  act(() => vi.advanceTimersByTime(PAST_PICK_MS));
+};
+/** What the arrow keys and a screen reader do. */
+const pick = (element: HTMLElement) => {
+  fireEvent.click(element, { detail: 0 });
+  act(() => vi.advanceTimersByTime(PAST_PICK_MS));
+};
+
+function show(draft: RegistrationDraft, props: { resumed?: boolean } = {}) {
+  const onDraftChange = vi.fn();
+  const onLeave = vi.fn();
+  render(
+    <TermProfileRegistration
+      term={term}
+      dormitories={dormitories}
+      draft={draft}
+      onDraftChange={onDraftChange}
+      onLeave={onLeave}
+      end={() => <h1>끝</h1>}
+      {...props}
+    />,
+  );
+  return { onDraftChange, onLeave };
+}
+const at = (place: RegistrationDraft['place'], answers = noAnswers): RegistrationDraft => ({
+  answers: { ...answers, dormitoryId: 'dasan', grade: '3' },
+  place,
+  answeredBefore: false,
+  returnTo: null,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('scrollTo', vi.fn());
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('TermProfileRegistration', () => {
+  it('waits for 다음 at the dormitory, which cannot be changed later', () => {
+    show(startRegistration(noAnswers));
+    expect(button(copy.next)).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button(copy.next));
+    expect(title()).toHaveTextContent(titleOf('dormitory'));
+    expect(answer(`${dormitories[0]!.name} ${dormitoryRoom(2)}`)).toHaveFocus();
+
+    press(answer(`${dormitories[0]!.name} ${dormitoryRoom(2)}`));
+    expect(title()).toHaveTextContent(titleOf('dormitory'));
+    expect(button(copy.next)).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(button(copy.next));
+    expect(title()).toHaveTextContent(titleOf('grade'));
+  });
+
+  it('goes on by one press, and moves the focus and what is read to the new question', () => {
+    const { onDraftChange } = show(at('bedtime'));
+    expect(screen.queryByRole('button', { name: copy.next })).toBeNull();
+    press(answer(lifestyleAnswers.bedtime['24_02']));
+    expect(title()).toHaveTextContent(titleOf('wakeTime'));
+    expect(title()).toHaveFocus();
+    expect(screen.getByRole('radiogroup', { name: titleOf('wakeTime') })).toBeInTheDocument();
+    expect(onDraftChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        place: 'wakeTime',
+        answers: expect.objectContaining({
+          lifestyle: expect.objectContaining({ bedtime: '24_02' }),
+        }),
+      }),
+    );
+  });
+
+  it('shows no 다음 while a pressed answer is on its way to the next question', () => {
+    show(at('bedtime'));
+    fireEvent.click(answer(lifestyleAnswers.bedtime['24_02']), { detail: 1 });
+    expect(answer(lifestyleAnswers.bedtime['24_02'])).toBeChecked();
+    expect(screen.queryByRole('button', { name: copy.next })).toBeNull();
+  });
+
+  it('stays while the keyboard goes over the answers, and goes on by 다음', () => {
+    show(at('bedtime'));
+    pick(answer(lifestyleAnswers.bedtime.BEFORE_22));
+    pick(answer(lifestyleAnswers.bedtime['22_24']));
+    expect(title()).toHaveTextContent(titleOf('bedtime'));
+    fireEvent.click(button(copy.next));
+    expect(title()).toHaveTextContent(titleOf('wakeTime'));
+  });
+
+  it('goes back to an answer that stands, and on from it', () => {
+    const { onLeave } = show(at('wakeTime', fullAnswers));
+    fireEvent.click(button(copy.back));
+    expect(title()).toHaveTextContent(titleOf('bedtime'));
+    expect(title()).toHaveFocus();
+    expect(answer(lifestyleAnswers.bedtime['24_02'])).toBeChecked();
+    fireEvent.click(button(copy.next));
+    expect(title()).toHaveTextContent(titleOf('wakeTime'));
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it('leaves from the first question', () => {
+    const { onLeave } = show(startRegistration(noAnswers));
+    fireEvent.click(button(copy.leave));
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
+
+  it('passes a wish without an answer, and offers that for no habit', () => {
+    show(at('smokingTolerance', fullAnswers));
+    fireEvent.click(button(copy.skip));
+    expect(title()).toHaveTextContent(titleOf('indoorEatingTolerance'));
+    cleanup();
+    show(at('bedtime'));
+    expect(screen.queryByRole('button', { name: copy.skip })).toBeNull();
+  });
+
+  it('says under both questions on drinking that no one else sees the answer', () => {
+    for (const id of ['drinkingFrequency', 'drinkingTolerance'] as const) {
+      show(at(id, fullAnswers));
+      expect(screen.getByRole('radiogroup')).toHaveAccessibleDescription(copy.drinkingNote);
+      cleanup();
+    }
+  });
+
+  it('takes two important topics, and tells a third why it is not taken', () => {
+    show(at('importantTopics', { ...fullAnswers, importantTopics: [], mustMatchTopics: [] }));
+    const topic = (name: string) => screen.getByRole('checkbox', { name });
+    expect(button(copy.next)).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(topic(topicNames.DRINKING));
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.click(topic(topicNames.SMOKING));
+    fireEvent.click(topic(topicNames.INDOOR_EATING));
+    expect(topic(topicNames.INDOOR_EATING)).not.toBeChecked();
+    expect(topic(topicNames.INDOOR_EATING)).toHaveAccessibleDescription(copy.topicsFull);
+    expect(screen.getByRole('status')).toHaveTextContent(copy.topicsFull);
+
+    const must = screen.getByRole('switch', { name: copy.mustMatch('SMOKING') });
+    expect(must).not.toBeChecked();
+    fireEvent.click(must);
+    expect(must).toBeChecked();
+  });
+
+  it('asks a member who left whether to go on, and goes on where they were', () => {
+    const { onDraftChange } = show(at('cleanLevel', fullAnswers), { resumed: true });
+    expect(title()).toHaveTextContent(resumeCopy.title.join(' '));
+    expect(onDraftChange).not.toHaveBeenCalled();
+    fireEvent.click(button(resumeCopy.resume));
+    expect(title()).toHaveTextContent(titleOf('cleanLevel'));
+    expect(title()).toHaveFocus();
+  });
+
+  it('keeps the answers of a member who starts again', () => {
+    show(at('cleanLevel', fullAnswers), { resumed: true });
+    fireEvent.click(button(resumeCopy.restart));
+    expect(title()).toHaveTextContent(titleOf('dormitory'));
+    expect(answer(`${dormitories[0]!.name} ${dormitoryRoom(2)}`)).toBeChecked();
+  });
+
+  it('lets a member of an earlier term look the answers over and put one right', () => {
+    show(startRegistration(lastTermAnswers));
+    fireEvent.click(answer(`${dormitories[1]!.name} ${dormitoryRoom(2)}`));
+    fireEvent.click(button(copy.next));
+    press(answer(gradeNames['4+']));
+    expect(title()).toHaveTextContent(reviewCopy.title.join(' '));
+    const habits = screen.getByRole('region', { name: reviewCopy.habits });
+    fireEvent.click(
+      within(habits).getByRole('button', {
+        name: new RegExp(lifestyleAnswers.cleanLevel.WEEKLY_1_2),
+      }),
+    );
+    press(answer(lifestyleAnswers.cleanLevel.WEEKLY_3_UP));
+    expect(title()).toHaveTextContent(reviewCopy.title.join(' '));
+    expect(screen.getByText(lifestyleAnswers.cleanLevel.WEEKLY_3_UP)).toBeInTheDocument();
+    fireEvent.click(button(reviewCopy.confirm));
+    expect(title()).toHaveTextContent('끝');
+  });
+});

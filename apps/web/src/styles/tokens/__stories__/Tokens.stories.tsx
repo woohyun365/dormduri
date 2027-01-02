@@ -94,6 +94,8 @@ const textSamples: Sample[] = [
   { token: 'text-body-sm', className: 'text-body-sm' },
   { token: 'text-body', className: 'text-body' },
   { token: 'text-body-lg', className: 'text-body-lg' },
+  { token: 'text-chip', className: 'text-chip' },
+  { token: 'text-choice', className: 'text-choice' },
   { token: 'text-title-3', className: 'text-title-3 font-bold' },
   { token: 'text-title-2', className: 'text-title-2 font-bold' },
   { token: 'text-title-1', className: 'text-title-1 font-bold' },
@@ -143,6 +145,7 @@ const radiusSamples: Sample[] = [
   { token: 'radius-panel', className: 'size-16 rounded-panel border-2 border-stroke-neutral' },
   { token: 'radius-action', className: 'size-16 rounded-action border-2 border-stroke-neutral' },
   { token: 'radius-sheet', className: 'size-16 rounded-sheet border-2 border-stroke-neutral' },
+  { token: 'radius-choice', className: 'size-16 rounded-choice border-2 border-stroke-neutral' },
   { token: 'radius-window', className: 'size-16 rounded-window border-2 border-stroke-neutral' },
 ];
 

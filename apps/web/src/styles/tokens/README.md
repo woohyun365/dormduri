@@ -152,6 +152,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `label`, `body-sm`                    | 13 / 1.5, 15 / 1.5             | 안 읽어도 되는 글, 설명·날짜·작은 고지·표            |
 | `body`                                | 17 / 1.5                       | 본문, 줄 이름                                        |
 | `body-lg`                             | 17 / 1.75                      | 끝까지 읽는 긴 문서(법적 문서)의 본문                |
+| `chip`, `choice`                      | 16 / 1.5, 18 / 1.5             | 나란히 놓인 짧은 답, 한 줄에 하나씩 선 답            |
 | `title-3`, `title-2`, `title-1`       | 20 / 1.4, 24 / 1.35, 28 / 1.3  | section·card·page 제목                               |
 | `page`                                | 36 / 1.3                       | 768px부터의 회원 화면 제목(그보다 좁으면 `title-1`)  |
 | `display-3`, `display-2`, `display-1` | 32 / 1.25, 40 / 1.2, 48 / 1.15 | 랜딩 같은 큰 제목. weight 700이 단계에 들어 있습니다 |
@@ -214,9 +215,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 확대한 화면: `enlarged:`는 폭 384px 이하이면서 높이 320px 이하(PC 화면을 400%로 확대한 화면)입니다. 중요 공지 창의 단추 줄 여백을 줄여 단추 셋을 한 줄에 두고
   본문의 자리를 지키는 데만 씁니다.
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30),
-  `rounded-sheet`(16px), 화면 가운데에 서는 창의 `rounded-window`(24px, Owner 2026-12-29). 둥근
+  `rounded-sheet`(16px), 한 줄에 하나씩 선 답의 `rounded-choice`(20px, Owner 2027-01-02), 화면 가운데에 서는 창과 흰 판의 `rounded-window`(24px, Owner 2026-12-29). 둥근
   pill은 `rounded-full`입니다. 한 줄이면 알약이고 늘어나면 모서리만 둥근 추가 문의 칸은 `rounded-composer`(누르는 칸 높이의 절반)입니다.
-- 그림자는 창 틀·카드·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
+- 그림자는 창 틀·카드·흰 판·떠 있는 안내와 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-panel`(고른 답은 `picked-panel`)·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus
@@ -231,7 +232,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   focus도 빨간색 하나입니다(`focus-on-danger`, Owner 2026-12-29). 빨간 선과 파란 선을 함께 긋지 않습니다. 밑줄 칸은 오류인 동안 초점이 있어도 줄이 굵어지지 않습니다. 자리는 글자
   커서가, 고르는 칸은 화살표 색이 알려 줍니다. 진짜 칸이 안 보이는 인증 코드는 적을 자리에 커서를 그립니다. focus를 가리는 overflow 배치를 두지 않습니다. 위에
   붙는 막대를 두면 그 높이만큼 page의 `scroll-padding`을 주어 옮긴 focus가 막대 아래에 서게 하고, 막대 안의 link에는 같은 크기의 음수
-  `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
+  `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`, 한 화면에 하나씩 묻는 화면의 `step-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
   걸칠 수 있고, 여러 줄 칸은 어느 browser나 글을 쓸 줄만 옮겨 칸의 위쪽이 막대에 걸칠 수 있습니다. 완전히 가리지 않으므로 그대로 둡니다(Owner
   2026-12-30).
 

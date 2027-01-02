@@ -65,6 +65,12 @@
         "unit": "px"
       }
     },
+    "choice": {
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      }
+    },
     "window": {
       "$value": {
         "value": 24,
