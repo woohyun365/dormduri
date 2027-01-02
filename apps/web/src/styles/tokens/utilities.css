@@ -1405,3 +1405,56 @@
 @utility brand-as-text {
   --color-fg-brand: currentColor;
 }
+
+/* The nine bears to choose from in a window (screens/profile), three in a row: as large as the mockup's, and smaller where
+   the window of a 320px phone has no room for that. */
+@utility bear-choices {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-around;
+  row-gap: --spacing(3.5);
+
+  @media (min-width: 48rem) {
+    justify-content: space-evenly;
+    row-gap: --spacing(4.5);
+  }
+}
+
+/* One of them: the chosen one has a ring in the brand's color and a mark; the one the keyboard is on, a ring outside that. */
+@utility bear-choice {
+  position: relative;
+  display: block;
+  width: min(--spacing(19), 22cqi);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: pointer;
+
+  @media (min-width: 48rem) {
+    width: --spacing(21);
+  }
+
+  &:has(:checked) > .bear-face {
+    box-shadow:
+      0 0 0 3px var(--color-layer-floating),
+      0 0 0 6px var(--color-brand-solid);
+  }
+
+  &:has(:focus-visible) {
+    outline: var(--focus-ring-width) solid var(--color-stroke-focus);
+    outline-offset: calc(6px + var(--focus-ring-offset));
+  }
+}
+
+@utility bear-choice-mark {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  width: 1.625rem;
+  height: 1.625rem;
+  place-items: center;
+  border-radius: 50%;
+  background-color: var(--color-brand-solid);
+  color: var(--color-fg-on-brand);
+  box-shadow: 0 0 0 3px var(--color-layer-floating);
+}
