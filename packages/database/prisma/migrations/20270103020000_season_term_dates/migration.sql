@@ -4,7 +4,8 @@
 -- code before this migration still writes its rows.
 -- A notice can be pinned to the home of the members. Every notice starts unpinned.
 -- Prisma runs the statements one by one, so one explicit transaction keeps a failed run from leaving half of it: a season
--- whose dates cannot be filled in order fails a CHECK below and nothing changes.
+-- whose dates cannot be filled in order fails a CHECK below and nothing changes. `prisma migrate deploy` then reports only
+-- an aborted transaction; the PostgreSQL log names the constraint.
 BEGIN;
 
 -- AlterEnum: an operator makes a season or changes one.
@@ -57,7 +58,7 @@ ALTER TABLE "Season" ADD CONSTRAINT "Season_matching_dates_check" CHECK (
       AND "residenceStartDate" < "semesterEndDate")
   );
 
--- CreateIndex: the season of a day is the one of its campus that started preparing last, so two cannot start on one day.
+-- CreateIndex: the seasons of a campus do not overlap, so two of them cannot start preparing on one day.
 CREATE UNIQUE INDEX "Season_campusCode_preparationStartDate_key" ON "Season"("campusCode", "preparationStartDate");
 
 COMMIT;

@@ -1,7 +1,7 @@
 # DB 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2027-01-02
+**확인일**: 2027-01-03
 **확인 근거**: [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(migration-seed-compatibility의 `db.migration.change-strategy`·`db.migration.rollback-path`, integrity-retention-lifecycle의 `db.integrity.role-separation`·`db.integrity.retention-execution`과 pack 밖 결정의 Owner 확인 날짜), [#862의 사람 조회 `RetentionCase.id` 결정 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6715462160)(`db.integrity.role-separation`, 2026-11-08), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`db.integrity.role-separation`의 pool 처분·readiness 열, `db.integrity.recovery-target`의 RPO 10분, 2026-11-09·10), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(`db.integrity.role-separation`의 `backoffice_retention`, `db.integrity.retention-execution`의 관리자 기록 정리 위치, `db.integrity.audit-tables`의 관리자 감사와 FK `Restrict`, 2026-11-21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(schema-modeling의 `db.schema.history-model/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 재동의 필요 판의 회원 수 검사, 2026-11-25), [#1194의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1194#issuecomment-7618712465)(schema-modeling의 `db.schema.history-model/account`, 2026-12-06), [#1639의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1639#issuecomment-8254370941)(schema-modeling의 `db.schema.product-metrics`, integrity-retention-lifecycle의 `db.integrity.role-separation`: 제품 분석 합계와 홍보 링크, 2026-12-31), [#1709의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1709#issuecomment-8306601966)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 캠퍼스·성별의 남은 기회 수, 2027-01-02)
 **근거**: [Database operator scripts](../../../infra/database/README.md), [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md), [Backup and restore drill runbook](../../../infra/database/runbooks/backup-restore.md), [Data retention](../../policies/data-retention.md#rrpd-db-접근-통제와-운영-관측), [Domain/SWE/Web/DB pack](../../development/agent-workflows/domain/swe-web/db.md)
 
@@ -168,11 +168,11 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열, 정보 변경 기회를 열 수 있는지 보는
   `UserAcademicIdentityChangeAllowance`와 `UserProfileBasics`의 남은 기회 수와 `SeasonParticipant`·`SeasonParticipantProfileHistory`·`Season`의
   id·원천·학년도 열, 신고 없이 내린 조치와 닉네임 바꾸기에 적을 시즌을 고르는 `Season`의 준비 시작일 열과 `UserProfileBasics`의 회원 번호·캠퍼스 열, 닉네임을 임시 닉네임으로 바꾸고 되돌릴 때 보는 시즌 프로필과 그 이력의 닉네임 사본 정규화 열과 `SeasonMatchHistoryEntry`의
-  id·상대 참여 id·상대 닉네임 열, 다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`의 두 계정 id·보관 끝 열, 회원을 가리키지 않는 회원 의견 기간과 건수와 글, 제품 분석 합계와 그 화면이 쓰는 `Season`의 캠퍼스·학기·매칭 시작 날짜 열이다(회원마다 있는 가입 경로와 이을 기록의 이메일 hash, 요청 IP·browser hash, session token hash, 단과대·출생 연도, 성별, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열과 이의 결정 열(결과·결정 시각·감사 사건 id) UPDATE, 메일로 온 이의를 옮겨 적는 `SupportTicket` INSERT(결정 열과 FAQ 출발 열은 뺌), 메시지와 회원
+  id·상대 참여 id·상대 닉네임 열, 다시 가입한 회원의 전 계정을 찾는 `AccountCarryover`의 두 계정 id·보관 끝 열, 회원을 가리키지 않는 회원 의견 기간과 건수와 글, 제품 분석 합계와 그 화면이 쓰는 `Season`의 캠퍼스·학기·매칭 시작 날짜 열, 운영자가 시즌을 만들고 고칠 때 보는 `Season`의 나머지 날짜와 수정 시각 열·`SeasonDormitoryOperation`·`Dormitory`의 목록 열(이름·캠퍼스·인실·성별·매칭 지원·운영 여부·순서)이다(회원마다 있는 가입 경로와 이을 기록의 이메일 hash, 요청 IP·browser hash, session token hash, 단과대·출생 연도, 성별, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열과 이의 결정 열(결과·결정 시각·감사 사건 id) UPDATE, 메일로 온 이의를 옮겨 적는 `SupportTicket` INSERT(결정 열과 FAQ 출발 열은 뺌), 메시지와 회원
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
   `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT, 정보 변경 기회를 여는 `UserAcademicIdentityChangeAllowance` INSERT와 남은 기회·초기화 까닭(`resetReason`)·수정 시각(`updatedAt`) 열 UPDATE, `UserProfileBasics`의 캠퍼스·성별 남은 기회와 수정 시각 열 UPDATE, 신고 처리가 쓰는 신고 상태 열 UPDATE와 `ReportCaseEvent` INSERT, 제재·참여 숨김·임시조치
   장부의 INSERT(숨김 해제, 임시조치 끝과 복원, 제재 철회는 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 닉네임을 바꾸고 되돌리는 `UserDisplayIdentity`의 닉네임 세 열·수정 시각과 시즌 프로필·그 이력·`SeasonMatchHistoryEntry`의 닉네임 사본 열 UPDATE와 `UserDisplayIdentityNicknameChangeEvent` INSERT, 탈퇴한 피신고인의 보존 요청과 이용이 제한된 회원의 탈퇴 요청(`SafetyRetentionRequest`)
-  INSERT, 홍보 링크(`PromotionLink`)의 INSERT와 끝낸 시각 UPDATE뿐이다. 그 요청에서 읽는 것은 탈퇴 요청의 결과를 보일 열(종류·대상 회원·요청 시각·건너뛴 시각과 이유·시즌 끝 날짜)뿐이고 신고 id와 감사 사건 id는 없다. 알림의 내용·읽음 열과 문의의 메일 회신 칸은 읽지 않고, 지우는 권한은 회원 의견 글(`MemberFeedbackNote`) 하나뿐이다(임시조치로 지우는 글은 본문 열을 비움)
+  INSERT, 홍보 링크(`PromotionLink`)의 INSERT와 끝낸 시각 UPDATE, 시즌을 만들고 고치는 `Season`의 INSERT(강제 상태 열은 뺌)와 날짜·수정 시각 열 UPDATE, `SeasonDormitoryOperation`의 INSERT와 운영 여부·호실 선택일·수정 시각 열 UPDATE뿐이다. 그 요청에서 읽는 것은 탈퇴 요청의 결과를 보일 열(종류·대상 회원·요청 시각·건너뛴 시각과 이유·시즌 끝 날짜)뿐이고 신고 id와 감사 사건 id는 없다. 알림의 내용·읽음 열과 문의의 메일 회신 칸은 읽지 않고, 지우는 권한은 회원 의견 글(`MemberFeedbackNote`) 하나뿐이다(임시조치로 지우는 글은 본문 열을 비움)
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
   default privilege로 runtime에 새 table DML 자동 부여(RRPD·감사 table이 처음부터 열림), 관리자 기록 폐기·익명화를
@@ -234,7 +234,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
   (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)·2026-12-25(백오피스의 닉네임 바꾸기 권한)·2026-12-27
-  (readiness가 되돌림 표시 행을 세지 않음)·2026-12-31(제품 분석 합계와 홍보 링크)
+  (readiness가 되돌림 표시 행을 세지 않음)·2026-12-31(제품 분석 합계와 홍보 링크)·2027-01-03(백오피스의 시즌 쓰기 권한)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution
