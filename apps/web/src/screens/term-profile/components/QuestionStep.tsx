@@ -6,11 +6,16 @@ import {
   type LifestyleData,
   type PublicProfileAdditional,
 } from '@repo/profile-contract';
-import { SEASON_PROFILE_INTRO_MAX_LENGTH } from '@repo/shared/season/participation';
 import { useId, useRef, useState, type RefObject } from 'react';
 import { tallPrimaryButton } from '@/screens/ui/controls';
+import { ResultNote } from '@/screens/ui/form';
 import { useArrivalTitle } from '@/screens/ui/form/focus';
-import type { DormitoryChoice, TermProfileAnswers, Topic } from '../model/answers';
+import {
+  INTRO_MAX_LENGTH,
+  type DormitoryChoice,
+  type TermProfileAnswers,
+  type Topic,
+} from '../model/answers';
 import {
   dormitoryRoom,
   gradeNames,
@@ -22,6 +27,7 @@ import {
 import {
   canSkip,
   isAnswered,
+  isIntroTooLong,
   isLifestyleQuestion,
   isWishQuestion,
   type QuestionId,
@@ -39,6 +45,8 @@ export type QuestionStepProps = {
   dormitories: readonly DormitoryChoice[];
   /** How far the member is. Null for one answer put right by itself. */
   place: { readonly at: number; readonly of: number } | null;
+  /** The dormitory picked before can no longer be registered, so it is asked again. */
+  dormitoryGone?: boolean;
   from: ArrivalSide;
   onChange: (change: AnswerChange) => void;
   onToggleImportant: (topic: Topic) => void;
@@ -59,6 +67,7 @@ export function QuestionStep({
   term,
   dormitories,
   place,
+  dormitoryGone = false,
   from,
   onChange,
   onToggleImportant,
@@ -140,6 +149,15 @@ export function QuestionStep({
           </p>
         ) : null}
         <StepFoot>
+          {question === 'dormitory' && dormitoryGone ? (
+            <div className="pb-2">
+              <ResultNote
+                tone="caution"
+                title={copy.dormitoryGone.title}
+                detail={copy.dormitoryGone.detail}
+              />
+            </div>
+          ) : null}
           {staysOn || stood || (answered && !pressed) ? (
             <>
               <button
@@ -152,7 +170,11 @@ export function QuestionStep({
               </button>
               {answered ? null : (
                 <p id={`${id}-needs`} className="sr-only">
-                  {question === 'intro' ? copy.nextNeedsIntro : copy.nextNeedsAnswer}
+                  {question !== 'intro'
+                    ? copy.nextNeedsAnswer
+                    : isIntroTooLong(answers)
+                      ? copy.nextNeedsShorterIntro(INTRO_MAX_LENGTH)
+                      : copy.nextNeedsIntro}
                 </p>
               )}
             </>
@@ -224,7 +246,7 @@ function IntroBox({
   areaRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const id = useId();
-  const most = SEASON_PROFILE_INTRO_MAX_LENGTH;
+  const most = INTRO_MAX_LENGTH;
   return (
     <label className={`mt-4 flex cursor-text flex-col has-focus-visible:focus-ring ${panel}`}>
       <textarea
@@ -239,7 +261,7 @@ function IntroBox({
       />
       <span
         aria-hidden="true"
-        className="px-5 pb-3.5 text-right text-label text-fg-quiet tabular-nums"
+        className={`px-5 pb-3.5 text-right text-label tabular-nums ${value.trim().length > most ? 'text-fg-danger' : 'text-fg-quiet'}`}
       >
         {copy.introCount(value.length, most)}
       </span>

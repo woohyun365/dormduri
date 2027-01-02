@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, fn, userEvent } from 'storybook/test';
+import { expect, fn, screen, userEvent, within } from 'storybook/test';
 import '@/styles/authFont';
+import type { RegisterResult } from '../components/PreviewStep';
+import type { FindingRoommates } from '../components/RegisteredStep';
 import { TermProfileRegistration } from '../components/TermProfileRegistration';
-import { withAnswers } from '../model/answers';
-import { registrationCopy, reviewCopy } from '../model/copy';
+import { INTRO_MAX_LENGTH, withAnswers } from '../model/answers';
+import { previewCopy, registeredCopy, registrationCopy, reviewCopy } from '../model/copy';
 import { startRegistration, type RegistrationDraft } from '../model/registration';
 import { dormitories, fullAnswers, lastTermAnswers, noAnswers, term } from './fixtures';
 
@@ -29,7 +31,11 @@ const meta = {
     draft: startRegistration(noAnswers),
     onDraftChange: fn(),
     onLeave: fn(),
-    end: () => <h1 className="p-gutter text-title-1 font-extrabold">마지막 질문 뒤</h1>,
+    member: { nickname: '고요한새벽', age: 22, bear: 'plain' },
+    finding: { from: '1월 26일' } as FindingRoommates,
+    onRegister: async (): Promise<RegisterResult> => 'registered',
+    onPublish: async (): Promise<'done' | 'failed' | 'network'> => 'done',
+    onLater: fn(),
     palette: 'light',
   },
 } satisfies Meta<typeof TermProfileRegistration>;
@@ -145,9 +151,12 @@ export const IntroEmpty: Story = {
   args: { draft: at('intro', { ...fullAnswers, intro: '' }) },
 };
 export const IntroLong: Story = {
-  name: '소개 · 200자',
+  name: '소개 · 100자',
   args: {
-    draft: at('intro', { ...fullAnswers, intro: '가나다라마 바사아자 '.repeat(20).slice(0, 200) }),
+    draft: at('intro', {
+      ...fullAnswers,
+      intro: '가나다라마 바사아자 '.repeat(10).slice(0, INTRO_MAX_LENGTH),
+    }),
   },
 };
 
@@ -177,12 +186,100 @@ export const LastTermDark: Story = {
   name: '지난 답이 있음 · 모아 보기 · dark',
   args: { ...LastTerm.args, palette: 'dark' },
 };
+// Opened at the question and not by a press, as a question reached by one slides in and is measured on its way.
 export const LastTermEditing: Story = {
-  ...LastTerm,
   name: '지난 답이 있음 · 하나 고치기',
+  args: { draft: { ...LastTerm.args!.draft!, place: 'cleanLevel', returnTo: 'review' } },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /^방 청소.*정리해요$/ }));
     await expect(canvas.getByRole('button', { name: registrationCopy.next })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: reviewCopy.confirm })).toBeNull();
   },
+};
+
+const register: NonNullable<Story['play']> = async ({ canvas }) => {
+  await userEvent.click(canvas.getByRole('button', { name: previewCopy.register }));
+  const dialog = await screen.findByRole('alertdialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: previewCopy.register }));
+};
+
+export const Preview: Story = { name: '이렇게 보여요', args: { draft: at('end') } };
+export const PreviewDark: Story = {
+  ...Preview,
+  name: '이렇게 보여요 · dark',
+  args: { ...Preview.args, palette: 'dark' },
+};
+export const PreviewNoIntro: Story = {
+  name: '이렇게 보여요 · 소개 없음',
+  args: { draft: at('end', { ...fullAnswers, intro: '' }) },
+};
+export const PreviewLongIntro: Story = {
+  name: '이렇게 보여요 · 소개 100자',
+  args: {
+    draft: at('end', {
+      ...fullAnswers,
+      intro: '가나다라마 바사아자 '.repeat(10).slice(0, INTRO_MAX_LENGTH),
+    }),
+  },
+};
+export const PreviewAsking: Story = {
+  ...Preview,
+  name: '이렇게 보여요 · 기숙사를 한 번 더 물음',
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: previewCopy.register }));
+    await expect(await screen.findByRole('alertdialog')).toBeVisible();
+  },
+};
+export const PreviewRegistering: Story = {
+  name: '이렇게 보여요 · 만드는 중',
+  args: { ...Preview.args, onRegister: () => new Promise(() => undefined) },
+  play: register,
+};
+export const RegisterNetwork: Story = {
+  name: '만들지 못함 · 연결 끊김',
+  args: { ...Preview.args, onRegister: async () => 'network' },
+  play: register,
+};
+export const RegisterDormitoryGone: Story = {
+  name: '만들지 못함 · 기숙사가 없어짐',
+  // The one picked has left the list. Opened there for the same reason as one answer put right.
+  args: { ...Preview.args, dormitories: dormitories.slice(1) },
+};
+
+export const RegisterDormitoryGoneDark: Story = {
+  ...RegisterDormitoryGone,
+  name: '만들지 못함 · 기숙사가 없어짐 · dark',
+  args: { ...RegisterDormitoryGone.args, palette: 'dark' },
+};
+
+export const Answers: Story = { name: '답 고치기', args: { draft: at('answers') } };
+
+export const Registered: Story = {
+  name: '만들었음 · 시작 전',
+  args: { ...Preview.args },
+  play: register,
+};
+export const RegisteredDark: Story = {
+  ...Registered,
+  name: '만들었음 · 시작 전 · dark',
+  args: { ...Registered.args, palette: 'dark' },
+};
+export const RegisteredOpen: Story = {
+  ...Registered,
+  name: '만들었음 · 룸메이트를 찾는 중',
+  args: { ...Registered.args, finding: 'open' },
+};
+export const Publishing: Story = {
+  name: '만들었음 · 공개하는 중',
+  args: { ...Registered.args, onPublish: () => new Promise(() => undefined) },
+  play: async (context) => {
+    await register(context);
+    await userEvent.click(
+      await context.canvas.findByRole('button', { name: registeredCopy.publishOn('1월 26일') }),
+    );
+  },
+};
+export const PublishNetwork: Story = {
+  ...Publishing,
+  name: '공개하지 못함 · 연결 끊김',
+  args: { ...Registered.args, onPublish: async () => 'network' },
 };

@@ -1,5 +1,5 @@
 import { ROOMMATE_CONDITION_FIELDS, type LifestyleData } from '@repo/profile-contract';
-import type { TermProfileAnswers } from './answers';
+import { INTRO_MAX_LENGTH, type TermProfileAnswers } from './answers';
 
 export type LifestyleField = keyof LifestyleData;
 
@@ -54,7 +54,7 @@ export function isAnswered(id: QuestionId, answers: TermProfileAnswers): boolean
   if (isLifestyleQuestion(id)) return answers.lifestyle[id] !== null;
   if (id === 'dormitory') return answers.dormitoryId !== null;
   if (id === 'importantTopics') return answers.importantTopics.length > 0;
-  if (id === 'intro') return answers.intro.trim() !== '';
+  if (id === 'intro') return answers.intro.trim() !== '' && !isIntroTooLong(answers);
   return answers[id] !== null;
 }
 
@@ -75,9 +75,20 @@ export function questionBeside(
   return all[all.indexOf(id) + by] ?? null;
 }
 
-/** The first question that needs an answer and has none. */
+/** An intro of an earlier term may be longer than one is now. */
+export function isIntroTooLong({ intro }: TermProfileAnswers): boolean {
+  return intro.trim().length > INTRO_MAX_LENGTH;
+}
+
+/** Whether the question keeps the member from going on: it needs an answer and has none, or its answer does not do. */
+export function holdsBack(id: QuestionId, answers: TermProfileAnswers): boolean {
+  if (id === 'intro') return isIntroTooLong(answers);
+  return !canSkip(id) && !isAnswered(id, answers);
+}
+
+/** The first question that keeps the member from going on. */
 export function firstMissing(answers: TermProfileAnswers): QuestionId | null {
-  return questionsFor(answers).find((id) => !canSkip(id) && !isAnswered(id, answers)) ?? null;
+  return questionsFor(answers).find((id) => holdsBack(id, answers)) ?? null;
 }
 
 /** Where a question stands among the member's own, the first one 1. */

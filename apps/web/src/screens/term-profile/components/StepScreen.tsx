@@ -27,7 +27,8 @@ export function StepScreen({
   titleId?: string;
   /** What a run of questions is about, over the title. */
   kicker?: string;
-  place?: { readonly at: number; readonly of: number };
+  /** How far the member is, or that every question is behind them. */
+  place?: { readonly at: number; readonly of: number } | 'past';
   back?: StepBack;
   onSkip?: () => void;
   from: ArrivalSide;
@@ -35,7 +36,7 @@ export function StepScreen({
 }) {
   return (
     <>
-      <header className="step-bar bg-layer-basement lg:pt-5">
+      <header className="step-bar bg-layer-shell lg:pt-5">
         <div className="relative mx-auto flex h-14 w-full max-w-140 items-center justify-center">
           {back ? (
             <button
@@ -49,14 +50,18 @@ export function StepScreen({
           ) : null}
           {place ? (
             <>
-              <p className="sr-only">{registrationCopy.place(place.at, place.of)}</p>
+              {place === 'past' ? null : (
+                <p className="sr-only">{registrationCopy.place(place.at, place.of)}</p>
+              )}
               <div
                 aria-hidden="true"
                 className="h-1 w-full max-w-57.5 overflow-hidden rounded-full bg-brand-solid/18 max-md:mx-20 forced-colors:border"
               >
                 <div
                   className="h-full rounded-full bg-brand-solid forced-colors:border-t-4"
-                  style={{ width: `${(place.at / (place.of + 1)) * 100}%` }}
+                  style={{
+                    width: place === 'past' ? '100%' : `${(place.at / (place.of + 1)) * 100}%`,
+                  }}
                 />
               </div>
             </>

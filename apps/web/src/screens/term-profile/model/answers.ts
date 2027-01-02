@@ -23,6 +23,16 @@ export type Topic = (typeof TOPICS)[number];
 
 export const MAX_IMPORTANT_TOPICS = 2;
 
+/** Four lines on a phone (Owner 2027-01-03). The contract of today's service takes more, and stays as it is. */
+export const INTRO_MAX_LENGTH = 100;
+
+/** What a profile shows of the habits, the same three of everyone (Owner 2027-01-03). */
+export const SHOWN_HABITS = [
+  'bedtime',
+  'cleanLevel',
+  'relationshipStyle',
+] as const satisfies readonly (keyof LifestyleData)[];
+
 /** A dormitory the member can register. */
 export type DormitoryChoice = {
   readonly id: string;

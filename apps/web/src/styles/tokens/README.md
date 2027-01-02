@@ -60,7 +60,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 묶음         | 역할                                                               | 쓰는 곳                                                                                              |
 | ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | 층           | `layer-basement`, `layer-default`, `layer-floating`, `layer-plain` | page 바탕 → 그 위 panel·card → 떠 있는 면, 상자 없는 page의 바탕                                     |
-| 탭 화면      | `layer-shell`                                                      | 탭 화면의 바탕                                                                                       |
+| 탭 화면      | `layer-shell`                                                      | 탭 화면과 1학기 프로필을 만드는 화면의 바탕                                                          |
 | 떠 있는 탭   | `layer-glass`, `layer-glass-chosen`                                | 유리에 섞는 색, 고른 탭이 서는 밝은 바탕                                                             |
 | 곰두리       | `bear-<색>`                                                        | 회원 곰두리 얼굴의 원 바탕                                                                           |
 | 글자         | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand`, `fg-on-brand`    | 본문 → 보조 글자 → 설명 글자, 강조 글자·링크, 주 행동 위 글자                                        |
@@ -86,7 +86,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
 - `layer-plain`은 상자 없이 줄과 글만 있는 화면(알림, 설정과 그 아래 화면, 도착, 재동의, 이용 제한, 없는 주소)의 바탕입니다. 라이트에서 흰색, 다크에서 `layer-basement`와 같은 값입니다(Owner 2026-12-28).
-- `layer-shell`은 탭 화면의 바탕입니다(Owner 2027-01-01). 밝은 화면의 값은 `layer-basement`와 같고, 어두운 화면의 값은 떠 있는 것의 그림자가 보이도록 `layer-basement`보다 밝은 남색입니다(Owner 2027-01-03).
+- `layer-shell`은 탭 화면과 1학기 프로필을 만드는 화면의 바탕입니다(Owner 2027-01-01). 밝은 화면의 값은 `layer-basement`와 같고, 어두운 화면의 값은 떠 있는 것의 그림자가 보이도록 `layer-basement`보다 밝은 남색입니다(Owner 2027-01-03).
   그 위 글자의 대비는 `__tests__/build-tokens.test.ts`가 따로 봅니다.
 - `layer-bubble`은 라이트에서 흰색이고 어두운 화면에서 아래 층보다 밝습니다(Owner 2026-12-29).
 - 창과 펼친 목록(`layer-floating`) 안의 회색 면은 `control-fill-floating`입니다. 어두운 화면에서 `control-fill`은 창보다 어두워 구멍처럼 보입니다(Owner 2026-12-29). 창의 상자에 `on-floating`을
@@ -115,7 +115,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | ------------------------------------------------ | --------------------------------- | ----- |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | 네 층                             | 4.5:1 |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `layer-shell`                     | 4.5:1 |
-| `fg-danger`                                      | `layer-shell`                     | 4.5:1 |
+| `fg-danger`, `fg-caution`                        | `layer-shell`                     | 4.5:1 |
 | `stroke-focus`                                   | `layer-shell`                     | 3:1   |
 | `fg-on-brand`                                    | `brand-solid`                     | 4.5:1 |
 | `fg-neutral`, `fg-muted`, `fg-quiet`, `fg-brand` | `brand-weak`, `unread-weak`       | 4.5:1 |
@@ -234,7 +234,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   화면에서만 칸에 맞추며, 글자를 키우면 이름이 모두 그 위에 서도록 모서리가 덜 둥글어집니다. 유리와 바탕의 몫은 까만 그림과 흰 그림 위에서도 이름이 4.5:1을 넘는 값입니다. 이 값들이나 `layer-shell`, 탭 이름의
   색을 바꾸면 이름의 대비를 다시 잽니다.
 - 그림자는 창 틀·카드·흰 판·떠 있는 안내와 탭, 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-panel`(고른 답은 `picked-panel`)·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
-  `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
+  `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`·`depth-room`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
 
 ### 타깃·focus
 
@@ -250,7 +250,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   붙는 막대를 두면 그 높이만큼 page의 `scroll-padding`을 주어 옮긴 focus가 막대 아래에 서게 하고, 막대 안의 link에는 같은 크기의 음수
   `scroll-margin`을 주어 focus가 page를 움직이지 않게 합니다(`service-bar`, 한 화면에 하나씩 묻는 화면의 `step-bar`). Firefox는 일부라도 보이는 것은 옮기지 않아 focus가 막대에 조금
   걸칠 수 있고, 여러 줄 칸은 어느 browser나 글을 쓸 줄만 옮겨 칸의 위쪽이 막대에 걸칠 수 있습니다. 완전히 가리지 않으므로 그대로 둡니다(Owner
-  2026-12-30).
+  2026-12-30). `step-bar`에서는 WebKit도 키로 거꾸로 옮긴 focus가 막대에 조금 걸칠 수 있습니다.
 
 ### breakpoint와 reflow
 

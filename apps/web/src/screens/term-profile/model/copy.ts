@@ -1,13 +1,14 @@
 import type { LifestyleData } from '@repo/profile-contract';
-import type { TermProfileAnswers, Topic } from './answers';
+import { SHOWN_HABITS, type DormitoryChoice, type TermProfileAnswers, type Topic } from './answers';
 import { HABIT_QUESTIONS, WISH_QUESTIONS, type LifestyleField, type QuestionId } from './questions';
 
 // The words of the registration of a term's profile (Owner 2027-01-03). The names and dates of the term and the
 // dormitories come from outside. An answer is said here as the member says it; the codes are the contract's.
 
-/** The term a profile is for, as the service names it: '1학기'. */
+/** The term a profile is for, as the service names it: '1학기' and '2027년 1학기'. */
 export interface TermNames {
   readonly name: string;
+  readonly fullName: string;
 }
 
 /** A question's words, broken into two lines on a phone. */
@@ -217,16 +218,23 @@ export function dormitoryRoom(roomType: number): string {
   return `${roomType}인실`;
 }
 
+/** '다산관 2인실' */
+export function roomName({ name, roomType }: DormitoryChoice): string {
+  return `${name} ${dormitoryRoom(roomType)}`;
+}
+
 export const registrationCopy = {
   next: '다음',
   skip: '건너뛰기',
   back: '이전 질문',
+  /** Back to a screen that is no question, or from one. */
+  backOut: '뒤로',
   leave: '나가기',
   place: (at: number, of: number) => `질문 ${of}개 중 ${at}번째`,
   wishes: '룸메이트에게 바라는 것',
   /** What the dormitory asks for, and what registering fixes. */
   dormitoryNote: (term: TermNames) =>
-    `합격한 기숙사를 골라 주세요. 등록하면 ${term.name} 동안 바꿀 수 없어요.`,
+    `합격한 기숙사를 골라 주세요. 프로필을 만들면 ${term.name} 동안 바꿀 수 없어요.`,
   /** Drinking is shown to no one (PM-R157). */
   drinkingNote: '점수에만 쓰고 다른 사람에게 보이지 않아요.',
   topicsNote: '두 가지까지 고를 수 있어요.',
@@ -236,8 +244,13 @@ export const registrationCopy = {
   introLabel: '소개',
   introCount: (length: number, most: number) => `${length}/${most}`,
   introCountRead: (length: number, most: number) => `${most}자 가운데 ${length}자를 썼어요`,
+  dormitoryGone: {
+    title: '그 기숙사는 이제 고를 수 없어요',
+    detail: '다른 기숙사를 골라 주세요. 다른 답은 그대로예요.',
+  },
   nextNeedsAnswer: '답을 고르면 넘어갈 수 있어요',
   nextNeedsIntro: '소개를 쓰면 넘어갈 수 있어요',
+  nextNeedsShorterIntro: (most: number) => `소개를 ${most}자까지 줄이면 넘어갈 수 있어요`,
 } as const;
 
 export const resumeCopy = {
@@ -259,6 +272,72 @@ export const reviewCopy = {
   none: '답하지 않음',
   confirm: '이대로 쓸게요',
 } as const;
+
+/** The list of every answer, opened from how others will see the member. */
+export const answersCopy = {
+  title: '답 고치기',
+  place: '기숙사와 학년',
+  dormitory: '기숙사',
+  grade: '학년',
+  confirm: '다 고쳤어요',
+} as const;
+
+export const profileCopy = {
+  card: (term: TermNames) => `${term.name} 프로필`,
+  who: (dormitory: DormitoryChoice | undefined, grade: TermProfileAnswers['grade'], age: number) =>
+    [dormitory ? roomName(dormitory) : null, grade ? gradeNames[grade] : null, `${age}세`]
+      .filter(Boolean)
+      .join('\u00a0· '),
+} as const;
+
+const failures = {
+  network: {
+    title: '연결이 끊겼어요',
+    detail: '쓴 답은 그대로예요. 연결을 확인하고 다시 눌러 주세요.',
+  },
+  failed: {
+    title: '지금은 처리하지 못했어요',
+    detail: '쓴 답은 그대로예요. 잠시 뒤 다시 눌러 주세요.',
+  },
+} as const;
+
+/** Drinking is shown to no one (PM-R157). */
+export const previewCopy = {
+  ...failures,
+  title: '이렇게 보여요',
+  answers: '답 고치기',
+  note: '프로필을 만들어도 아직 나만 볼 수 있어요. 술에 대한 답은 공개해도 보이지 않아요.',
+  register: '프로필 만들기',
+  ask: (room: string) => `${room}이 맞나요?`,
+  askNote: (term: TermNames) => `만들면 ${term.name} 동안 바꿀 수 없어요.`,
+  askCancel: '다시 볼게요',
+  registering: '프로필을 만들고 있어요',
+} as const;
+
+export const registeredCopy = {
+  network: { ...failures.network, detail: '연결을 확인하고 다시 눌러 주세요.' },
+  failed: { ...failures.failed, detail: '잠시 뒤 다시 눌러 주세요.' },
+  title: (term: TermNames) => [`${term.name} 프로필을`, '만들었어요'] satisfies QuestionWords,
+  before: (from: string) =>
+    [`룸메이트 찾기는 ${from}에 시작해요.`, '그날 바로 공개할까요?'] satisfies QuestionWords,
+  open: (room: string) =>
+    [
+      `공개하면 ${room} 사람들에게 보이고,`,
+      '다른 사람의 프로필도 자세히 볼 수 있어요.',
+    ] satisfies QuestionWords,
+  publishOn: (from: string) => `${from}에 공개하기`,
+  publishNow: '지금 공개하기',
+  later: '나중에 공개할게요',
+  publishing: '공개하고 있어요',
+} as const;
+
+/** The habits a profile shows, by name with the member's answers. */
+export function shownHabits({ lifestyle }: TermProfileAnswers) {
+  return SHOWN_HABITS.map((id) => {
+    const labels: Readonly<Record<string, string>> = lifestyleAnswers[id];
+    return { id, name: answerNames[id], value: labels[lifestyle[id] ?? ''] ?? reviewCopy.none };
+  });
+}
 
 export type ReviewGroup = {
   readonly name: string;
@@ -297,5 +376,30 @@ export function reviewGroups(answers: TermProfileAnswers): readonly ReviewGroup[
         { id: 'intro', name: reviewCopy.intro, value: answers.intro.trim() || reviewCopy.none },
       ],
     },
+  ];
+}
+
+/** Every answer, the dormitory and the grade first. */
+export function answerGroups(
+  answers: TermProfileAnswers,
+  dormitory: DormitoryChoice | undefined,
+): readonly ReviewGroup[] {
+  return [
+    {
+      name: answersCopy.place,
+      rows: [
+        {
+          id: 'dormitory',
+          name: answersCopy.dormitory,
+          value: dormitory ? roomName(dormitory) : reviewCopy.none,
+        },
+        {
+          id: 'grade',
+          name: answersCopy.grade,
+          value: answers.grade ? gradeNames[answers.grade] : reviewCopy.none,
+        },
+      ],
+    },
+    ...reviewGroups(answers),
   ];
 }

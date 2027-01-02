@@ -1,8 +1,8 @@
 import { lifestyleSchema } from '@repo/profile-contract';
 import { describe, expect, it } from 'vitest';
 import { dormitories, fullAnswers, lastTermAnswers, noAnswers } from '../__stories__/fixtures';
-import { canMustMatch, mustMatchChoices, TOPICS, withAnswers } from './answers';
-import { lifestyleAnswers, lifestyleOptions, reviewGroups } from './copy';
+import { canMustMatch, INTRO_MAX_LENGTH, mustMatchChoices, TOPICS, withAnswers } from './answers';
+import { lifestyleAnswers, lifestyleOptions, reviewGroups, shownHabits } from './copy';
 import {
   canSkip,
   firstMissing,
@@ -93,6 +93,58 @@ describe('what must match', () => {
   it('takes two important topics and no third', () => {
     const third = run(at('importantTopics'), { type: 'toggleImportant', topic: 'INDOOR_EATING' });
     expect(third.answers.importantTopics).toEqual(['SMOKING', 'CLEAN_LEVEL']);
+  });
+});
+
+describe('the end of the registration', () => {
+  it('shows the same three habits of everyone, and never drinking', () => {
+    expect(shownHabits(fullAnswers).map(({ id }) => id)).toEqual([
+      'bedtime',
+      'cleanLevel',
+      'relationshipStyle',
+    ]);
+  });
+
+  it('opens the answers and comes back to how others see the member', () => {
+    const answers = run(at('end'), { type: 'open' });
+    const editing = run(answers, { type: 'edit', question: 'dormitory' });
+    expect(placeAmongQuestions(editing)).toBeNull();
+    expect(run(editing, { type: 'back' })).toMatchObject({ place: 'answers', from: 'back' });
+    const changed = run(editing, { type: 'next', change: { dormitoryId: 'saerom' } });
+    expect(changed).toMatchObject({ place: 'answers', from: 'back', returnTo: null });
+    for (const type of ['next', 'back'] as const) {
+      expect(run(changed, { type })).toMatchObject({ place: 'end', from: 'back' });
+    }
+  });
+
+  it('never leaves the list of every answer with one that is needed and gone', () => {
+    const list = run(at('end'), { type: 'open' });
+    const emptied = run(
+      list,
+      { type: 'edit', question: 'importantTopics' },
+      { type: 'toggleImportant', topic: 'SMOKING' },
+      { type: 'toggleImportant', topic: 'CLEAN_LEVEL' },
+      { type: 'back' },
+    );
+    for (const type of ['next', 'back'] as const) {
+      const asked = run(emptied, { type });
+      expect(asked).toMatchObject({ place: 'importantTopics', returnTo: 'answers' });
+      const again = run(asked, { type: 'toggleImportant', topic: 'SMOKING' }, { type: 'next' });
+      expect(again).toMatchObject({ place: 'answers', returnTo: null });
+      expect(run(again, { type }).place).toBe('end');
+    }
+  });
+
+  it('tells no place among the questions while one is asked again at the end', () => {
+    expect(placeAmongQuestions(run(at('end'), { type: 'dormitoryGone' }))).toBeNull();
+  });
+
+  it('asks for another dormitory when the one picked can no longer be registered', () => {
+    const gone = run(at('end'), { type: 'dormitoryGone' });
+    expect(gone).toMatchObject({ place: 'dormitory', returnTo: 'end' });
+    expect(gone.answers.dormitoryId).toBeNull();
+    const again = run(gone, { type: 'next', change: { dormitoryId: 'saerom' } });
+    expect(again).toMatchObject({ place: 'end', returnTo: null });
   });
 });
 
@@ -213,6 +265,40 @@ describe('registration', () => {
     const before = { ...fullAnswers, importantTopics: [], mustMatchTopics: [] };
     const list = at('review', before, true);
     expect(run(list, { type: 'next' }).place).toBe('importantTopics');
+  });
+
+  it('goes on from what an earlier term had no answer to, without the list again', () => {
+    const before = { ...fullAnswers, importantTopics: [], mustMatchTopics: [] };
+    const asked = run(at('review', before, true), { type: 'next' });
+    expect(placeAmongQuestions(asked)).toBeNull();
+    expect(run(asked, { type: 'back' })).toMatchObject({ place: 'review', returnTo: null });
+    const left = open(draftOf(asked));
+    for (const state of [asked, left]) {
+      const answered = run(state, { type: 'toggleImportant', topic: 'SMOKING' }, { type: 'next' });
+      expect(answered).toMatchObject({ place: 'end', from: 'next', returnTo: null });
+      expect(run(answered, { type: 'back' }).place).toBe('review');
+    }
+  });
+
+  it('comes back to the row of the answer put right, and asks nothing else before the list is done', () => {
+    const before = { ...fullAnswers, importantTopics: [], mustMatchTopics: [] };
+    const editing = run(at('review', before, true), { type: 'edit', question: 'cleanLevel' });
+    for (const type of ['next', 'back'] as const) {
+      expect(run(editing, { type })).toMatchObject({ place: 'review', row: 'cleanLevel' });
+    }
+    const left = run(editing, { type: 'next' }, { type: 'back' }, { type: 'next' });
+    expect(left).toMatchObject({ place: 'review', from: 'next', row: null });
+  });
+
+  it('asks for a shorter introduction when one of an earlier term is longer than it can be now', () => {
+    const long = { ...fullAnswers, intro: '가'.repeat(INTRO_MAX_LENGTH + 1) };
+    const asked = run(at('review', long, true), { type: 'next' });
+    expect(asked).toMatchObject({ place: 'intro', returnTo: 'end' });
+    expect(run(asked, { type: 'next' }).place).toBe('intro');
+    const shorter = { type: 'next', change: { intro: '가'.repeat(INTRO_MAX_LENGTH) } } as const;
+    expect(run(asked, shorter).place).toBe('end');
+    const skipped = run(asked, { type: 'skip' });
+    expect(skipped).toMatchObject({ place: 'end', answers: { intro: '' } });
   });
 
   it('counts the questions this member gets', () => {

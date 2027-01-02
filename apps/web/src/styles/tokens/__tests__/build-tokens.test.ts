@@ -585,6 +585,16 @@ describe('contrast pairs', () => {
     },
   );
 
+  // Why a dormitory cannot be picked any more is said on the same ground.
+  it.each(palettes)(
+    'keeps a caution on the ground of the tabs readable in palette %s',
+    (palette) => {
+      const tokens = loadTokens(tokensDir, { palette });
+      const contrast = contrastRatio(colorOf(tokens, 'fg-caution'), colorOf(tokens, 'layer-shell'));
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it.each(palettes)('keeps every color opaque in palette %s', (palette) => {
     const colors = [...loadTokens(tokensDir, { palette }).values()].filter(
       (token) => token.type === 'color',
