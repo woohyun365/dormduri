@@ -677,8 +677,8 @@
   }
 
   /* The tab of the page stands on a face of its own, so that its name in the brand's color is read over anything that
-     passes under the glass. */
-  & a[aria-current='page'] {
+     passes under the glass. So does the tab the keyboard is on, for its ring to be seen. */
+  & a:is([aria-current='page'], :focus-visible) {
     isolation: isolate;
 
     &::before {
@@ -709,9 +709,16 @@
   );
   backdrop-filter: blur(10px) saturate(200%);
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--color-layer-floating) 50%, transparent),
-    inset 0 0 0 1px color-mix(in oklab, var(--color-fg-on-media) 10%, transparent),
-    inset 0 1px 1px color-mix(in oklab, var(--color-fg-on-media) 16%, transparent),
+    inset 0 0 0 1px
+      light-dark(
+        color-mix(in oklab, var(--color-fg-on-media) 55%, transparent),
+        color-mix(in oklab, var(--color-fg-on-media) 14%, transparent)
+      ),
+    inset 0 1px 1px
+      light-dark(
+        color-mix(in oklab, var(--color-fg-on-media) 88%, transparent),
+        color-mix(in oklab, var(--color-fg-on-media) 22%, transparent)
+      ),
     0 1px 3px color-mix(in oklab, var(--color-media-scrim) 8%, transparent),
     0 14px 30px -14px color-mix(in oklab, var(--color-media-scrim) 34%, transparent);
 

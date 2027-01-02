@@ -225,8 +225,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-action`(14px, 화면의 할 일 하나인 큰 단추, Owner 2026-12-30),
   `rounded-sheet`(16px), 화면 가운데에 서는 창의 `rounded-window`(24px, Owner 2026-12-29). 둥근
   pill은 `rounded-full`입니다. 한 줄이면 알약이고 늘어나면 모서리만 둥근 추가 문의 칸은 `rounded-composer`(누르는 칸 높이의 절반)입니다.
-- 떠 있는 탭의 면은 유리 같은 `floating-surface`입니다(Owner 2027-01-02). 아래의 색과 모양이 흐리게 비치는 `layer-floating` 52%(어두운 화면 67%)에 빛나는 가장자리와 그림자를 둡니다. OS에서 투명도를 줄이면
-  비치지 않습니다. 뒤로 무엇이 지나가도 이름이 읽히도록 고르지 않은 이름은 `fg-neutral`이고, 고른 탭은 `layer-floating` 86%(어두운 화면 88%)의 둥근 바탕 위에 섭니다(`tab-dock`). 밝은 화면의 52%는 까만 그림 위에서, 어두운
+- 떠 있는 탭의 면은 유리 같은 `floating-surface`입니다(Owner 2027-01-02). 아래의 색과 모양이 흐리게 비치는 `layer-floating` 52%(어두운 화면 67%)에 빛나는 가장자리(흰 선 55%, 어두운 화면 14%)와 그림자를 둡니다. OS에서 투명도를 줄이면
+  비치지 않습니다. 뒤로 무엇이 지나가도 이름이 읽히도록 고르지 않은 이름은 `fg-neutral`이고, 화면 아래의 고른 탭과 키보드의 초점이 선 탭은 `layer-floating` 86%(어두운 화면 88%)의 둥근 바탕 위에 섭니다(`tab-dock`). 막대 가운데의 탭은 거의 비치지 않는 막대 위라 바탕을 두지 않습니다. 밝은 화면의 52%는 까만 그림 위에서, 어두운
   화면의 67%는 흰 그림 위에서 이름이 4.5:1을 넘는 만큼 비치는 값입니다. 면과 둥근 바탕의 값, `layer-shell`이나 탭 이름의 색을 바꾸면 이름의 대비를 다시 잽니다.
 - 그림자는 창 틀·카드·떠 있는 안내와 탭, 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-popover`·`depth-notice`·`depth-glow`·
   `text-lift`·`text-glow`, 오려 낸 그림의 `depth-letter`이고, 그림자 색은 scrim 역할을 투명도와 섞어 palette를 따릅니다. 화면은 Tailwind `shadow-*`를 쓰지 않습니다.
